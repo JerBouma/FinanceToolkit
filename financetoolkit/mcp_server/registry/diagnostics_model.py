@@ -165,6 +165,10 @@ MISSING_DATA_PATTERN = re.compile(
     r"|\bwindow of '\w+:\d+' that includes it is missing\.$"
     # A ticker for which the test finds no bubble: an answer, not missing data.
     r"|^No bubble episode is found for\b"
+    # Portfolio construction: weights held partly in cash (or borrowed) or scaled to one, returns in
+    # several currencies added up as listed, and a late listing that shortens the sample.
+    r"|^The weights sum to \d+\.\d+(?::| and are scaled)"
+    r"|^The assets' prices are in different currencies\b|^The sample starts on\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

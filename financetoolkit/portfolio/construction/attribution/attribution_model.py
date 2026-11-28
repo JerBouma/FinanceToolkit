@@ -471,7 +471,37 @@ def get_scenario_returns(
     return pd.DataFrame(rows).T
 
 
-def get_stress_test(scenario_returns: pd.DataFrame, weights: pd.Series) -> pd.DataFrame:
+def get_scenario_cash_returns(
+    yields: pd.Series, scenarios: dict[str, tuple[str, str]]
+) -> pd.Series:
+    """
+    The return of cash over each scenario: the average annualized yield of the days within
+    it (such as that of a 13-week Treasury bill), compounded annually over its calendar days,
+    (1 + ȳ)^(days / 365) - 1.
+
+    Args:
+        yields (pd.Series): The annualized yield by date, as a decimal (0.05 is 5%).
+        scenarios (dict[str, tuple[str, str]]): The start and end date per scenario.
+
+    Returns:
+        pd.Series: The cash return per scenario; NaN where no yield falls within it.
+    """
+    dates = pd.to_datetime(yields.index.astype(str))
+    returns = {}
+
+    for name, (start, end) in scenarios.items():
+        start_date, end_date = pd.Timestamp(start), pd.Timestamp(end)
+        average = yields[(dates >= start_date) & (dates <= end_date)].mean()
+        returns[name] = (1 + average) ** ((end_date - start_date).days / 365) - 1
+
+    return pd.Series(returns, dtype=float)
+
+
+def get_stress_test(
+    scenario_returns: pd.DataFrame,
+    weights: pd.Series,
+    cash_returns: pd.Series | None = None,
+) -> pd.DataFrame:
     """
     The return of a buy-and-hold portfolio in each scenario, such as a past crisis: how much
     the portfolio would have gained or lost had it been held through it.
@@ -483,9 +513,15 @@ def get_stress_test(scenario_returns: pd.DataFrame, weights: pd.Series) -> pd.Da
     positions, or a hedge without the positions it hedges), they cannot be scaled to the
     portfolio and the Portfolio Return is empty.
 
+    Weights that sum to Σw other than one hold the rest, 1 - Σw, as cash (borrowed below
+    zero): the assets with data earn Σw times their scaled return and the cash its return,
+    R = Σw Σ_i w_i r_i / Σ_i w_i + (1 - Σw) r_cash, summed over the assets with data.
+
     Args:
         scenario_returns (pd.DataFrame): The return per scenario (rows) and asset (columns).
         weights (pd.Series): The weight per asset.
+        cash_returns (pd.Series | None, optional): The return of cash per scenario, for
+            weights that do not sum to one. Defaults to None, a return of zero.
 
     Returns:
         pd.DataFrame: Per scenario the Portfolio Return and the Coverage.
@@ -494,9 +530,14 @@ def get_stress_test(scenario_returns: pd.DataFrame, weights: pd.Series) -> pd.Da
     available = scenario_returns.notna()
     coverage = available.mul(weights.abs(), axis=1).sum(axis=1) / weights.abs().sum()
     net_weight = available.mul(weights, axis=1).sum(axis=1)
-    portfolio = scenario_returns.fillna(0).mul(weights, axis=1).sum(
-        axis=1
-    ) / net_weight.where(net_weight > 0)
+    total = float(weights.sum())
+    portfolio = (
+        scenario_returns.fillna(0).mul(weights, axis=1).sum(axis=1)
+        / net_weight.where(net_weight > 0)
+        * total
+    )
+    if cash_returns is not None:
+        portfolio = portfolio + (1 - total) * cash_returns.reindex(portfolio.index)
 
     return pd.DataFrame({"Portfolio Return": portfolio, "Coverage": coverage})
 

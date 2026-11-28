@@ -468,3 +468,32 @@ def test_unknown_contributions_make_their_period_unknown():
 
     assert table.loc["2024-01"].notna().all()
     assert table.loc["2024-02"].isna().all()
+
+
+def test_get_scenario_cash_returns_compounds_the_average_yield():
+    dates = pd.period_range("2022-01-03", "2022-01-31", freq="D")
+    yields = pd.Series(np.linspace(0.01, 0.03, len(dates)), index=dates)
+    cash = attribution_model.get_scenario_cash_returns(
+        yields,
+        {
+            "January": ("2022-01-03", "2022-01-31"),
+            "Earlier": ("2021-01-01", "2021-02-01"),
+        },
+    )
+
+    assert cash["January"] == pytest.approx(1.02 ** (28 / 365) - 1)
+    assert np.isnan(cash["Earlier"])
+
+
+def test_get_stress_test_holds_the_rest_of_the_weights_as_cash():
+    scenario_returns = pd.DataFrame({"A": [-0.2], "B": [np.nan]}, index=["Crash"])
+    weights = pd.Series({"A": 0.4, "B": 0.4})
+    stress = attribution_model.get_stress_test(
+        scenario_returns, weights, pd.Series({"Crash": 0.01})
+    )
+
+    # B has no price, so A stands in for the invested 0.8, and the cash earns 1%.
+    assert stress.loc["Crash", "Portfolio Return"] == pytest.approx(
+        0.8 * -0.2 + 0.2 * 0.01
+    )
+    assert stress.loc["Crash", "Coverage"] == pytest.approx(0.5)

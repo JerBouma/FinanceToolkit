@@ -164,6 +164,9 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
 
 BENCHMARK_TICKER = "Benchmark"
 
+# How far weights may sum from one before the rest is held as cash (or the weights are scaled).
+WEIGHT_SUM_TOLERANCE = 1e-6
+
 
 PORTFOLIO_TICKER = "Portfolio"
 

@@ -7407,6 +7407,10 @@ def get_discrete_allocation(
     short position is bounded only by |n_i| p_i - |t_i| ≤ D, with D the deviation of the
     greedy allocation, which no better allocation can exceed.
 
+    Weights that do not sum to one invest Σw V and hold the rest, (1 - Σw) V, as cash, which
+    is part of the leftover cash and its target; above one the leftover cash is negative, the
+    amount borrowed.
+
     See Cornuejols, G., Peña, J. and Tütüncü, R. (2018), "Optimization Methods in
     Finance", 2nd edition, Cambridge University Press.
 
@@ -7415,7 +7419,7 @@ def get_discrete_allocation(
     - PyPortfolioOpt, DiscreteAllocation.greedy_portfolio (greedy allocation): https://pyportfolioopt.readthedocs.io/en/latest/Postprocessing.html#pypfopt.discrete_allocation.DiscreteAllocation.greedy_portfolio
 
     Args:
-        weights (pd.Series): The weight per asset, summing to one.
+        weights (pd.Series): The weight per asset; the rest, 1 - Σw, is held as cash.
         prices (pd.Series): The price of one share per asset.
         portfolio_value (float, optional): The amount to invest. Defaults to 10000.
         method (str, optional): Options are: "integer" (the integer programme), "greedy" (the greedy
@@ -7424,7 +7428,7 @@ def get_discrete_allocation(
     Returns:
         pd.DataFrame: Per asset the Price, Shares, Amount (shares times price), Target
         Weight and Weight (the amount over the portfolio value), and a "Leftover Cash" row
-        with the amount that is not invested.
+        with the amount that is not invested (negative when borrowed).
     """
     check_option("method", method, DISCRETE_ALLOCATION_METHODS)
     if not portfolio_value > 0:
@@ -7436,10 +7440,15 @@ def get_discrete_allocation(
 
     price = prices.to_numpy()
     target = weights.to_numpy(dtype=float) * portfolio_value
+    # The amount the weights invest, Σw V, which the shares are bought with; the rest of the
+    # portfolio value is held as cash (or, below zero, borrowed) on top of what is left over.
+    invested = float(target.sum())
+    if not invested > 0:
+        raise ValueError("The weights must invest a positive net amount.")
 
     # The greedy allocation, which also bounds the integer programme below.
     shares = np.floor(target / price)
-    cash = portfolio_value - shares @ price
+    cash = invested - shares @ price
     for _ in range(len(price)):
         shortfall = target - shares * price
         candidates = np.flatnonzero((shortfall > 0) & (price <= cash))
@@ -7484,8 +7493,8 @@ def get_discrete_allocation(
                     ),
                     LinearConstraint(
                         np.concatenate([scaled_price, np.zeros(assets), [1.0]]),
-                        portfolio_value / scale,
-                        portfolio_value / scale,
+                        invested / scale,
+                        invested / scale,
                     ),
                 ],
                 integrality=np.concatenate([np.ones(assets), np.zeros(assets + 1)]),
@@ -7496,7 +7505,7 @@ def get_discrete_allocation(
             if result.x is None:
                 continue
             candidate = np.round(result.x[:assets])
-            candidate_cash = portfolio_value - candidate @ price
+            candidate_cash = invested - candidate @ price
             if candidate_cash < -FEASIBILITY_TOLERANCE * portfolio_value:
                 message = "the allocation costs more than the portfolio value"
                 continue
@@ -7520,7 +7529,14 @@ def get_discrete_allocation(
         },
         index=weights.index,
     )
-    table.loc["Leftover Cash"] = [np.nan, np.nan, cash, 0.0, cash / portfolio_value]
+    leftover = cash + portfolio_value - invested
+    table.loc["Leftover Cash"] = [
+        np.nan,
+        np.nan,
+        leftover,
+        1 - float(weights.sum()),
+        leftover / portfolio_value,
+    ]
     return table
 
 

@@ -4729,3 +4729,20 @@ def test_onc_clusters_nested_clustered_optimization_but_not_herc():
         optimization_model.get_hierarchical_equal_risk_contribution_weights(
             covariance, cluster_criterion="onc"
         )
+
+
+def test_get_discrete_allocation_holds_the_rest_of_the_weights_as_cash():
+    prices = pd.Series({"A": 10.0, "B": 25.0})
+    held = optimization_model.get_discrete_allocation(
+        pd.Series({"A": 0.3, "B": 0.5}), prices, 1000, method="integer"
+    )
+    borrowed = optimization_model.get_discrete_allocation(
+        pd.Series({"A": 0.6, "B": 0.6}), prices, 1000, method="greedy"
+    )
+
+    assert held.loc[["A", "B"], "Shares"].tolist() == [30, 20]
+    assert held.loc[
+        "Leftover Cash", ["Amount", "Target Weight", "Weight"]
+    ].tolist() == pytest.approx([200, 0.2, 0.2])
+    assert borrowed.loc[["A", "B"], "Shares"].tolist() == [60, 24]
+    assert borrowed.loc["Leftover Cash", "Amount"] == pytest.approx(-200)

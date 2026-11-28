@@ -28,6 +28,7 @@ _MODULES = {
         "get_look_through_exposure",
         "get_money_weighted_return",
         "get_period_contributions",
+        "get_scenario_cash_returns",
         "get_scenario_returns",
         "get_stress_test",
     ],
@@ -322,6 +323,7 @@ __all__ = [
     "get_risk_measure_programme",
     "get_risk_parity_weights",
     "get_robust_covariance",
+    "get_scenario_cash_returns",
     "get_scenario_returns",
     "get_schur_complementary_weights",
     "get_semicovariance",
@@ -376,6 +378,7 @@ if TYPE_CHECKING:
         get_look_through_exposure,
         get_money_weighted_return,
         get_period_contributions,
+        get_scenario_cash_returns,
         get_scenario_returns,
         get_stress_test,
     )

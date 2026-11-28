@@ -103,14 +103,12 @@ def get_fund_weights(
         result = pd.DataFrame(
             {
                 fund: pd.Series(
-                    pd.to_numeric(
-                        holdings.loc[fund, "Weight"], errors="coerce"
-                    ).to_numpy(),
-                    index=label_holdings(holdings.loc[fund]),
+                    pd.to_numeric(lines["Weight"], errors="coerce").to_numpy(),
+                    index=label_holdings(lines.droplevel(0)),
                 )
                 .groupby(level=0)
                 .sum()
-                for fund in holdings.index.get_level_values(0).unique()
+                for fund, lines in holdings.groupby(level=0, sort=False)
             }
         )
     if result is None:

@@ -99,10 +99,13 @@ class GreeksOptions:
 
         By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
         date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date and the dividend yield the
-        dividends of the 365 days up to that date relative to its close, so an earlier start date only uses what was
-        known on that date. The exception is a date in the first year of the price history: without a full year
-        before it, it takes the dividend yield of the first date that has one.
+        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
+        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
+        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
+        first year of the price history: without a full year before it, the volatility is taken over the returns
+        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
+        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
+        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -276,10 +279,13 @@ class GreeksOptions:
 
         By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
         date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date and the dividend yield the
-        dividends of the 365 days up to that date relative to its close, so an earlier start date only uses what was
-        known on that date. The exception is a date in the first year of the price history: without a full year
-        before it, it takes the dividend yield of the first date that has one.
+        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
+        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
+        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
+        first year of the price history: without a full year before it, the volatility is taken over the returns
+        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
+        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
+        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -867,7 +873,7 @@ class GreeksOptions:
     ):
         """
         Calculate the vega of an option based on the Black Scholes Model: how much the option value changes for a
-        1.00 change in the volatility of the underlying asset.
+        one percentage point change in the volatility of the underlying asset.
 
         The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
         vega is the rate of change of the option price with respect to the volatility of the underlying asset.
@@ -1874,10 +1880,13 @@ class GreeksOptions:
 
         By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
         date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date and the dividend yield the
-        dividends of the 365 days up to that date relative to its close, so an earlier start date only uses what was
-        known on that date. The exception is a date in the first year of the price history: without a full year
-        before it, it takes the dividend yield of the first date that has one.
+        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
+        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
+        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
+        first year of the price history: without a full year before it, the volatility is taken over the returns
+        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
+        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
+        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -3627,10 +3636,13 @@ class GreeksOptions:
 
         By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
         date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date and the dividend yield the
-        dividends of the 365 days up to that date relative to its close, so an earlier start date only uses what was
-        known on that date. The exception is a date in the first year of the price history: without a full year
-        before it, it takes the dividend yield of the first date that has one.
+        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
+        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
+        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
+        first year of the price history: without a full year before it, the volatility is taken over the returns
+        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
+        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
+        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values

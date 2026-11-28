@@ -112,7 +112,7 @@ def get_vega(
 ) -> float:
     """
     Calculate the Option Vega using the Black-Scholes formula: how much the option value
-    changes for a 1.00 change in the volatility of the underlying asset.
+    changes for a one percentage point change in the volatility of the underlying asset.
 
     Args:
         stock_price (float): Current stock price.

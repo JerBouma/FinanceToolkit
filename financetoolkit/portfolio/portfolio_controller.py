@@ -8,7 +8,7 @@ from importlib import resources
 import numpy as np
 import pandas as pd
 
-from financetoolkit import yfinance_model
+from financetoolkit import currencies_model, yfinance_model
 from financetoolkit.helpers import get_non_trading_days
 from financetoolkit.historical_model import convert_daily_to_other_period
 from financetoolkit.portfolio import (
@@ -150,7 +150,8 @@ class Portfolio:
                 "monthly", "quarterly" or "yearly". Defaults to None, the definition's frequency or quarterly.
             currency (str | None): The currency weights, holdings and definitions are valued in, e.g. "USD" or
                 "EUR". Defaults to None, the currency most of the portfolio trades in: the currency with the
-                largest share of the weights, or for holdings the currency of most tickers.
+                largest share of the weights, for holdings the currency of most tickers and for transactions the
+                currency most is invested in, in its major unit (pounds for London listings quoted in pence).
 
         Raises:
             ValueError: If the provided configuration file is not in YAML format.
@@ -253,10 +254,15 @@ class Portfolio:
         self._daily_historical_data: pd.DataFrame = pd.DataFrame()
         self._weekly_historical_data: pd.DataFrame = pd.DataFrame()
         self._historical_statistics: pd.DataFrame = pd.DataFrame()
+        # The dates each ticker did not trade while another did, before a conversion gives those
+        # dates the move of the exchange rate as a return.
+        self._non_trading_days: pd.DataFrame = pd.DataFrame()
 
         # Benchmark Historical Data
         self._benchmark_tickers: dict[str, str] = {}
         self._daily_benchmark_data: pd.DataFrame = pd.DataFrame()
+        # The dates of the portfolio on which the benchmark did not trade.
+        self._benchmark_non_trading_days: pd.Series = pd.Series(dtype=bool)
         self._weekly_benchmark_data: pd.DataFrame = pd.DataFrame()
         self._benchmark_specific_prices: pd.Series = pd.Series()
         self._benchmark_transaction_dividends: pd.Series = pd.Series()
@@ -336,22 +342,35 @@ class Portfolio:
         return self._toolkit
 
     def _ticker_currencies(self, toolkit: Toolkit) -> dict[str, str]:
-        """The currency every ticker is quoted in, according to its historical statistics."""
+        """
+        The currency every ticker is quoted in, according to its historical statistics, or for a
+        currency or crypto pair without them (FinancialModelingPrep has no profile for BTCUSD)
+        the currency its symbol ends in.
+        """
+        # The currency of a pair, used where the statistics give none.
+        currencies_by_ticker = {
+            str(ticker): currency
+            for ticker in toolkit._tickers
+            if (currency := currencies_model.get_quote_currency(str(ticker)))
+        }
         try:
             statistics = toolkit.get_historical_statistics()
         except Exception:  # noqa: BLE001 - the statistics are optional
-            return {}
+            return currencies_by_ticker
         if statistics is None or statistics.empty or "Currency" not in statistics.index:
-            return {}
+            return currencies_by_ticker
         currencies = statistics.loc["Currency"]
         # A single ticker comes back as one column, which gives a single value.
         if not isinstance(currencies, pd.Series):
             currencies = pd.Series({toolkit._tickers[0]: currencies})
-        return {
-            str(ticker): str(currency)
-            for ticker, currency in currencies.items()
-            if isinstance(currency, str) and len(currency) == 3  # noqa: PLR2004
-        }
+        currencies_by_ticker.update(
+            {
+                str(ticker): str(currency)
+                for ticker, currency in currencies.items()
+                if isinstance(currency, str) and len(currency) == 3  # noqa: PLR2004
+            }
+        )
+        return currencies_by_ticker
 
     def _get_exchange_rates(
         self, rate_tickers: list[str | None], start_date: str
@@ -464,6 +483,7 @@ class Portfolio:
             self._daily_historical_data = pd.DataFrame()
             self._weekly_historical_data = pd.DataFrame()
             self._historical_statistics = pd.DataFrame()
+            self._non_trading_days = pd.DataFrame()
             self._latest_price = pd.Series()
             self._positions_overview = pd.DataFrame()
 
@@ -471,6 +491,7 @@ class Portfolio:
         self._toolkit_instance = None
         self._benchmark_tickers = {}
         self._daily_benchmark_data = pd.DataFrame()
+        self._benchmark_non_trading_days = pd.Series(dtype=bool)
         self._weekly_benchmark_data = pd.DataFrame()
         self._benchmark_specific_prices = pd.Series()
         self._benchmark_transaction_dividends = pd.Series()
@@ -1477,8 +1498,8 @@ class Portfolio:
 
         if ticker_currencies and not benchmark_currency:
             logger.warning(
-                "Could not determine the currency of the benchmark %s, so its prices are "
-                "left unconverted and assumed to be in the currency of the transactions.",
+                "No currency data found for the benchmark %s, so its prices are left "
+                "unconverted and taken to be in the currency of the transactions.",
                 benchmark_name,
             )
 
@@ -1513,6 +1534,10 @@ class Portfolio:
             )
         }
         self._daily_benchmark_data = aligned_by_currency[main_currency]
+        self._benchmark_non_trading_days = pd.Series(
+            ~self._daily_benchmark_data.index.isin(daily_benchmark_data.index),
+            index=self._daily_benchmark_data.index,
+        )
 
         # Aggregated from the converted daily data, so each day is converted at its own rate.
         self._weekly_benchmark_data = (
@@ -1574,20 +1599,22 @@ class Portfolio:
         reporting currency is the `currency` of the Portfolio or else the currency most is
         invested in, with the amounts compared in dollars. Prices and costs are converted at
         the exchange rate of each transaction's day (or the last one before it), and a
-        transaction without such a rate raises a ValueError. Prices in pence (GBp) and pounds
-        without a `currency` are expressed in pounds. The historical data then follows the currency of the
+        transaction without such a rate raises a ValueError. Without a `currency`, prices in pence
+        (GBp), alone or next to pounds, are expressed in pounds. The historical data then follows the currency of the
         transactions.
         """
         currencies = self._portfolio_dataset[self._currency_column]
         known = currencies.dropna().astype(str)
         price_units = {portfolio_model.get_price_unit(currency) for currency in known}
         # Nothing to convert when every transaction is in the same unit as the reporting currency;
-        # pence and pounds are one major currency but still differ by a factor of 100.
+        # pence and pounds are one major currency but still differ by a factor of 100, so an account
+        # in pence alone is reported in pounds, as one of pence and pounds is.
         if not price_units or (
             len(price_units) == 1
             and (
-                self._currency is None
-                or portfolio_model.get_price_unit(self._currency) in price_units
+                portfolio_model.get_price_unit(self._currency) in price_units
+                if self._currency
+                else next(iter(price_units))[1] == 1
             )
         ):
             return
@@ -1783,6 +1810,11 @@ class Portfolio:
         }
 
         self._daily_historical_data = self._ticker_historical_data("daily")
+        self._non_trading_days = (
+            get_non_trading_days(self._daily_historical_data, "Close")
+            if not self._daily_historical_data.empty
+            else pd.DataFrame()
+        )
 
         if self._daily_historical_data.empty and not self._api_key:
             logger.error(
@@ -1822,6 +1854,31 @@ class Portfolio:
                 # A missing or NaN currency code would send a bogus 'NAN=X' and 404.
                 if data_currency and not pd.isna(data_currency):
                     data_currencies[ticker] = str(data_currency)
+                # FinancialModelingPrep has no profile for a crypto pair such as BTCUSD, whose
+                # symbol ends in the currency its prices are quoted in.
+                elif quote_currency := currencies_model.get_quote_currency(ticker):
+                    data_currencies[ticker] = quote_currency
+
+            # A ticker with prices but no known currency cannot be converted, so its prices are
+            # added up with the others as they are.
+            closes = (
+                self._daily_historical_data["Close"]
+                if "Close" in self._daily_historical_data.columns.get_level_values(0)
+                else pd.DataFrame()
+            )
+            unknown_currencies = [
+                ticker
+                for ticker in self._tickers
+                if ticker not in data_currencies
+                and ticker in closes.columns
+                and closes[ticker].notna().any()
+            ]
+            if unknown_currencies:
+                logger.warning(
+                    "No currency data found for %s, so their prices are left unconverted and "
+                    "taken to be in the currency of their transactions.",
+                    ", ".join(sorted(unknown_currencies)),
+                )
 
             # A transaction without a currency (a dataset without a currency column) was made
             # in the currency its ticker is quoted in.
@@ -2171,16 +2228,17 @@ class Portfolio:
         cash amount of that transaction on that date, so the comparison is matched in money rather than
         in share count, and the benchmark's dividends are received as cash as well. The "Portfolio"
         row divides by the same capital as its Return, so its Alpha compares like with like.
-        - Volatility: The annualized volatility of the asset's daily returns over the most recent 252
-        trading days. For the aggregated "Portfolio" row, this is derived from the full covariance matrix
-        of the underlying asset returns over the same days (Var_p = w^T * Cov * w, Markowitz, 1952)
-        rather than a weighted average of individual volatilities, since the latter ignores diversification
-        from imperfectly correlated assets.
-        - Benchmark Volatility: The annualized volatility of the benchmark's daily returns over the most
+        - Volatility: The annualized volatility of the asset's daily returns over its own most recent 252
+        trading days, so a cryptocurrency that trades every day does not shorten the year of a stock next to
+        it. For the aggregated "Portfolio" row, this is derived from the full covariance matrix of the
+        underlying asset returns over the portfolio's most recent 252 trading days, the dates on which a held
+        asset traded (Var_p = w^T * Cov * w, Markowitz, 1952) rather than a weighted average of individual
+        volatilities, since the latter ignores diversification from imperfectly correlated assets.
+        - Benchmark Volatility: The annualized volatility of the benchmark's daily returns over its most
         recent 252 trading days.
         - Alpha: The alpha is based on the difference between the asset's return and the benchmark return.
         - Beta: The beta of the asset's daily returns against the benchmark's over the most recent 252
-        trading days, the window of the Volatility column. A beta >1 indicates that the asset is more
+        trading days both share, the window of the Volatility column. A beta >1 indicates that the asset is more
         volatile than the benchmark and a beta <1 indicates that the asset is less volatile than the benchmark.
         - Weight: The weight of the asset in the portfolio based on the latest market value and the total
         market value of the portfolio. With short positions the total is the net value, so a weight can
@@ -2268,12 +2326,20 @@ class Portfolio:
             return pd.DataFrame()
 
         # A trailing year of 252 trading days for the volatility and the beta alike, rather than the current calendar year, which holds only a few returns early in January.  # noqa: E501
+        # Each ticker's own trading days: next to a cryptocurrency the data has every calendar day, on which a stock's price is carried forward (a return of 0, or the move of the exchange rate once converted), which would shorten its year to about eight months.  # noqa: E501
+        asset_returns = helpers.get_trading_day_returns(
+            self._daily_historical_data["Adj Close"], self._non_trading_days
+        )
+        benchmark_returns = helpers.get_trading_day_returns(
+            self._daily_benchmark_data[["Adj Close"]],
+            self._benchmark_non_trading_days.to_frame("Adj Close"),
+        )["Adj Close"]
         if self._portfolio_volatilities.empty:
             asset_volatility = overview_model.calculate_trailing_volatility(
-                self._daily_historical_data["Return"]
+                asset_returns
             )
             benchmark_volatility = overview_model.calculate_trailing_volatility(
-                self._daily_benchmark_data["Return"]
+                benchmark_returns
             )
 
             self._portfolio_volatilities = pd.concat(
@@ -2285,8 +2351,7 @@ class Portfolio:
 
         if self._portfolio_beta.empty:
             self._portfolio_beta = overview_model.calculate_trailing_beta(
-                self._daily_historical_data["Return"],
-                self._daily_benchmark_data["Return"],
+                asset_returns, benchmark_returns
             )
 
         cumulative_dividends = self._cumulative_dividends()
@@ -2312,7 +2377,7 @@ class Portfolio:
                 volatilities=self._portfolio_volatilities,
                 betas=self._portfolio_beta,
                 include_portfolio=include_portfolio,
-                asset_returns=self._daily_historical_data["Return"],
+                asset_returns=asset_returns,
                 dividends=self._dividends_since_transactions(cumulative_dividends),
                 benchmark_dividends=self._dividends_since_transactions(
                     self._benchmark_dividends_per_ticker
@@ -2794,7 +2859,8 @@ class Portfolio:
         The cash flows are every purchase (money in, including costs), every sale (money
         out, after costs), every cash dividend received (money out, on its ex-dividend date)
         and the latest value of the positions still held, on the last date of the
-        historical data.
+        historical data. A position still held without a price has an unknown Latest Value, so
+        its Money-Weighted Return and the Portfolio's are NaN, as in the portfolio overview.
 
         For more information, see the following book:
 
@@ -2934,8 +3000,12 @@ class Portfolio:
                 net_volume = float(
                     transactions["Volume"][identifiers == identifier].sum()
                 )
-                latest_value = net_volume * float(
-                    self._latest_price.get(identifier, 0.0)
+                # A position that is still held but has no price has an unknown value, as in
+                # the portfolio overview; one that was sold in full is worth nothing.
+                latest_value = (
+                    0.0
+                    if np.isclose(net_volume, 0)
+                    else net_volume * float(self._latest_price.get(identifier, np.nan))
                 )
                 latest_values[identifier] = latest_value
             all_flows = pd.concat(
@@ -2959,6 +3029,18 @@ class Portfolio:
                 "First Transaction": dates.min().strftime("%Y-%m-%d"),
                 "Money-Weighted Return": money_weighted,
             }
+
+        unpriced = sorted(
+            str(identifier)
+            for identifier, value in latest_values.items()
+            if np.isnan(value)
+        )
+        if unpriced:
+            logger.warning(
+                "No price data found for %s, so the value still held and the money-weighted "
+                "return of the Portfolio are unknown.",
+                ", ".join(unpriced),
+            )
 
         result = pd.DataFrame(rows).T
         numeric = [
@@ -3980,7 +4062,8 @@ class Portfolio:
 
         The returns are the total returns of the assets (dividends reinvested) and the
         weights the Current Weight of the positions overview, so a purchase or a sale
-        changes the weights from the next day on and is no return itself.
+        changes the weights from the next day on and is no return itself. While a holding has no
+        price the weights are unknown, and so are the contributions of those periods (NaN).
 
         For more information, see the following sources:
 
@@ -4063,8 +4146,11 @@ class Portfolio:
         # Every day a position earns its weight at the previous close; the first day has
         # no close before it.
         contributions = (weights.shift(1) * returns).iloc[1:]
+        # A day whose weights are unknown (a holding without a price) has an unknown return.
         if frequency is None:
-            table = contributions.assign(Portfolio=contributions.sum(axis=1))
+            table = contributions.assign(
+                Portfolio=contributions.sum(axis=1, skipna=False)
+            )
         else:
             table = attribution_model.get_period_contributions(contributions, frequency)
         table.index.name = "Date"

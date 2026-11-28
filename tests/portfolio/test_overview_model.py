@@ -10,6 +10,8 @@ import pytest
 from financetoolkit.portfolio.overview_model import (
     _calculate_portfolio_volatility,
     calculate_contributed_capital,
+    calculate_trailing_beta,
+    calculate_trailing_volatility,
     create_portfolio_overview,
     create_positions_overview,
     create_profit_and_loss_overview,
@@ -887,3 +889,58 @@ def test_the_portfolio_volatility_uses_one_set_of_dates_for_every_pair():
     assert volatility == pytest.approx(expected)
     # Far below either asset's volatility of about 0.48, as they offset each other.
     assert volatility < 0.1
+
+
+def _stock_next_to_a_coin():
+    """Returns of a stock that trades on weekdays next to a coin that trades every day."""
+    days = pd.period_range("2023-01-01", periods=600, freq="D")
+    generator = np.random.default_rng(7)
+    coin = pd.Series(generator.normal(0, 0.03, len(days)), index=days)
+    stock = pd.Series(generator.normal(0, 0.01, len(days)), index=days)
+    stock[days.dayofweek >= 5] = np.nan  # noqa: PLR2004
+    return pd.DataFrame({"STOCK": stock, "COIN": coin})
+
+
+def test_the_trailing_volatility_keeps_the_trading_days_of_each_asset():
+    returns = _stock_next_to_a_coin()
+
+    volatility = calculate_trailing_volatility(returns)
+
+    for column in returns.columns:
+        own = returns[column].dropna().iloc[-252:]
+        assert len(own) == 252  # noqa: PLR2004
+        assert volatility[column] == pytest.approx(own.std() * np.sqrt(252))
+    # The last 252 rows hold only about 180 returns of the stock.
+    assert returns["STOCK"].iloc[-252:].count() < 200  # noqa: PLR2004
+    assert calculate_trailing_volatility(returns["STOCK"]) == pytest.approx(
+        volatility["STOCK"]
+    )
+
+
+def test_the_trailing_beta_uses_the_last_days_both_traded():
+    returns = _stock_next_to_a_coin()
+    benchmark = returns["STOCK"] * 0.5 + returns["COIN"] * 0.1
+
+    betas = calculate_trailing_beta(returns, benchmark)
+
+    paired = pd.concat([returns["STOCK"], benchmark], axis=1).dropna().iloc[-252:]
+    assert len(paired) == 252  # noqa: PLR2004
+    assert betas["STOCK"] == pytest.approx(
+        paired.iloc[:, 0].cov(paired.iloc[:, 1]) / paired.iloc[:, 1].var()
+    )
+
+
+def test_the_portfolio_volatility_uses_the_trading_days_of_the_portfolio():
+    returns = _stock_next_to_a_coin()
+    returns.loc[returns.index.dayofweek >= 5, "COIN"] = np.nan  # noqa: PLR2004
+    weights = pd.Series({"STOCK": 0.5, "COIN": 0.5})
+
+    volatility = _calculate_portfolio_volatility(
+        weights, pd.Series({"STOCK": 0.0, "COIN": 0.0}), returns
+    )
+
+    # Neither asset trades on weekends, so the window holds 252 weekdays, not 180.
+    recent = returns.dropna(how="all").iloc[-252:]
+    assert volatility == pytest.approx(
+        float(np.sqrt(weights @ (recent.cov() * 252) @ weights))
+    )

@@ -444,3 +444,27 @@ def test_period_contributions_add_up_to_the_compounded_return():
         ],
         first + second,
     )
+
+
+def test_an_unknown_cash_flow_makes_the_money_weighted_return_unknown():
+    flows = pd.Series(
+        [-1000.0, np.nan],
+        index=pd.to_datetime(["2022-01-03", "2024-01-03"]),
+    )
+
+    assert np.isnan(attribution_model.get_money_weighted_return(flows))
+    # Known, the same flow gives a rate.
+    assert attribution_model.get_money_weighted_return(
+        flows.fillna(1210.0)
+    ) == pytest.approx(0.1, abs=1e-3)
+
+
+def test_unknown_contributions_make_their_period_unknown():
+    days = pd.period_range("2024-01-01", "2024-02-29", freq="D")
+    contributions = pd.DataFrame({"A": 0.001, "B": 0.002}, index=days)
+    contributions.loc["2024-02-10", "A"] = np.nan
+
+    table = attribution_model.get_period_contributions(contributions, "M")
+
+    assert table.loc["2024-01"].notna().all()
+    assert table.loc["2024-02"].isna().all()

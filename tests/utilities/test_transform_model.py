@@ -243,3 +243,23 @@ def test_the_transform_decorator_rounds_like_the_method():
     assert Owner().get_values(transform="pct_change")["A"].tolist()[1:] == [2.0, 0.33]
     assert Owner().get_values(rounding=4, transform="pct_change")["A"].iloc[2] == 0.3333
     assert Owner().get_values()["A"].tolist() == [1.0, 3.0, 4.0]
+
+
+def test_a_gap_is_named_only_for_the_countries_asked_for(caplog):
+    data = monthly(
+        [[1, 1], [2, 2], [np.nan, np.nan], [4, 4], [5, 5]], ["United States", "G7"]
+    )
+
+    statistics_model.finalize_dataset(
+        data,
+        start_date=None,
+        end_date=None,
+        default_rounding=None,
+        axis="rows",
+        row_slice=True,
+        transform="sma:2",
+        countries="USA",
+    )
+
+    assert "United States has no value for 2020-03" in caplog.text
+    assert "G7" not in caplog.text

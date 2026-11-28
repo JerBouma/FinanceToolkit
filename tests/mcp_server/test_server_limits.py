@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import requests
+from mcp.server.fastmcp.exceptions import ToolError
 
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.analytics import analytics_model
@@ -39,7 +40,11 @@ def captured(monkeypatch):
 
 
 def call(tool, **arguments):
-    return str(asyncio.run(mcp_controller.mcp.call_tool(tool, arguments)))
+    # A refused call raises a ToolError, which the client receives flagged as an error.
+    try:
+        return str(asyncio.run(mcp_controller.mcp.call_tool(tool, arguments)))
+    except ToolError as refusal:
+        return str(refusal)
 
 
 def test_a_simulation_larger_than_the_server_allows_is_refused(captured):

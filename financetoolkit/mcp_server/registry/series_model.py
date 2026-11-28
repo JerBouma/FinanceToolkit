@@ -240,7 +240,9 @@ def combine_series(
 ) -> pd.DataFrame:
     """
     Combines the series of every reference. A name that two references share (AAPL's
-    price-to-earnings and price-to-book ratio) gets the indicator added to it.
+    price-to-earnings and price-to-book ratio) gets the indicator added to it, and a name
+    that is still shared (the indicator with other arguments) the arguments in which the
+    references differ, e.g. "AAPL Relative Strength Index (window=50)".
 
     Args:
         frames (list[tuple[SeriesReference, pd.DataFrame]]): The series per reference.
@@ -265,4 +267,30 @@ def combine_series(
                 }
             )
         )
+
+    sharing: dict[str, list[SeriesReference]] = {}
+    for (reference, _), frame in zip(frames, renamed, strict=True):
+        for name in frame.columns:
+            sharing.setdefault(name, []).append(reference)
+    for position, ((reference, _), frame) in enumerate(
+        zip(frames, renamed, strict=True)
+    ):
+        names = {}
+        for name in frame.columns:
+            others = sharing[name]
+            differing = [
+                argument
+                for argument in dict.fromkeys(
+                    key for other in others for key in other.arguments
+                )
+                if len({other.arguments.get(argument) for other in others}) > 1
+            ]
+            given = [
+                f"{argument}={reference.arguments[argument]}"
+                for argument in differing
+                if argument in reference.arguments
+            ]
+            if len(others) > 1 and given:
+                names[name] = f"{name} ({', '.join(given)})"
+        renamed[position] = frame.rename(columns=names)
     return pd.concat(renamed, axis=1)

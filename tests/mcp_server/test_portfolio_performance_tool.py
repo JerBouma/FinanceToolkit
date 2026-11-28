@@ -8,6 +8,7 @@ import pytest
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from financetoolkit.mcp_server.registry.registry_controller import MAX_TRANSACTIONS
+from tests.mcp_server.answers import answer_text
 
 
 @pytest.fixture
@@ -33,12 +34,7 @@ def captured(monkeypatch):
 
 
 def call(indicator="get_portfolio_overview", **arguments):
-    result = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "portfolio_performance", {"indicator": indicator, **arguments}
-        )
-    )
-    return str(result)
+    return answer_text("portfolio_performance", {"indicator": indicator, **arguments})
 
 
 def test_both_portfolio_tools_are_registered():

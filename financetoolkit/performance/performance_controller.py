@@ -585,7 +585,18 @@ class Performance:
                 if within_period
                 else self._historical_data[period]
             )
-            self._data_cache[key] = frame.loc[:, column][
+            columns = frame.loc[:, column]
+            # The Return of a period compounds the daily returns within it, as get_returns
+            # does, so the first period of the range has one too: the close-to-close Return
+            # of the period data has no close before the first period to start from.
+            if column == "Return" and not within_period and period != "daily":
+                columns = performance_model.get_returns(
+                    self._historical_data["daily"]["Return"].loc[
+                        self._start_date : self._end_date
+                    ],
+                    period,
+                )[columns.columns]
+            self._data_cache[key] = columns[
                 self._benchmark_name if benchmark else self._tickers_with_returns
             ]
 
@@ -1253,6 +1264,9 @@ class Performance:
         The formula is as follows:
 
         - Capital Asset Pricing Model = Risk Free Rate + Beta * (Benchmark Returns — Risk Free Rate)
+
+        Where the Benchmark Returns are the daily returns within each period compounded, as `get_returns` gives
+        them, so the first period of the date range has a value as well.
 
         The CAPM here uses the benchmark's realised return of each period, so the result is the return the asset
         should have earned given what the market actually did. That makes it a yardstick for Jensen's Alpha rather
@@ -2532,6 +2546,9 @@ class Performance:
 
             - Alpha = Asset's Actual Return — Benchmark's Actual Return
 
+        Where the actual returns are the daily returns within each period compounded, as `get_returns` gives
+        them, so the first period of the date range has a value as well.
+
         With the annualized method it is the Active Premium (or annualized active return) of Bacon
         (2008) instead, one value per ticker over the whole date range:
 
@@ -2800,6 +2817,9 @@ class Performance:
         The formula is as follows:
 
         - Treynor Ratio = (Portfolio's Return — Risk-Free Rate) / Portfolio Beta
+
+        Where the Portfolio's Return is the daily returns within each period compounded, as `get_returns` gives
+        them, so the first period of the date range has a value as well.
 
         The modified Treynor ratio of Bacon (2008) divides by the systematic risk instead, Beta times
         the volatility of the benchmark, which expresses the excess return per unit of market-driven

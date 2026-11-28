@@ -174,7 +174,13 @@ def test_discovery_refuses_arguments_the_endpoints_would_ignore(
 
 
 def _call_tool(tool, arguments):
-    result = asyncio.run(mcp_controller.mcp.call_tool(tool, arguments))
+    from mcp.server.fastmcp.exceptions import ToolError  # noqa: PLC0415
+
+    # A refusal is raised as a ToolError, so the client sees it flagged as an error.
+    try:
+        result = asyncio.run(mcp_controller.mcp.call_tool(tool, arguments))
+    except ToolError as refusal:
+        return str(refusal).removeprefix(f"Error executing tool {tool}: ")
     content = result[0] if isinstance(result, tuple) else result
     return "".join(getattr(item, "text", "") for item in content)
 

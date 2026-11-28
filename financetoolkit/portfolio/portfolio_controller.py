@@ -618,6 +618,19 @@ class Portfolio:
         """
         today = pd.Timestamp.today()
 
+        # An ISIN is read as its ticker here, as the Toolkit of the prices reads it, so the
+        # holding matches its own prices (the transactions convert them again, as given).
+        if holdings is not None:
+            holdings = {
+                yfinance_model.convert_isin_to_ticker(ticker): shares
+                for ticker, shares in holdings.items()
+            }
+        if isinstance(weights, dict):
+            weights = {
+                yfinance_model.convert_isin_to_ticker(ticker): weight
+                for ticker, weight in weights.items()
+            }
+
         if holdings is not None:
             start = start_date or (today - pd.DateOffset(years=5)).strftime("%Y-%m-%d")
             tickers = list(holdings)

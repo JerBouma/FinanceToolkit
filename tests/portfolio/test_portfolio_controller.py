@@ -229,6 +229,27 @@ def test_holdings_are_bought_at_the_traded_close(monkeypatch):
     assert held._portfolio_dataset["Price"].iloc[0] == pytest.approx(close)
 
 
+def test_a_holding_given_by_isin_is_read_as_its_ticker(monkeypatch):
+    from financetoolkit import yfinance_model  # noqa: PLC0415
+
+    monkeypatch.setattr(Portfolio, "_price_toolkit", _offline_price_toolkit)
+    monkeypatch.setattr(
+        Portfolio, "_ticker_currencies", lambda self, toolkit: {"AAPL": "USD"}
+    )
+    monkeypatch.setattr(
+        yfinance_model,
+        "convert_isin_to_ticker",
+        lambda isin: "AAPL" if isin == "US0378331005" else isin,
+    )
+
+    held = Portfolio(holdings={"US0378331005": 10}, start_date="2019-12-31")
+
+    assert held._portfolio_dataset.index.get_level_values(1).unique().tolist() == [
+        "AAPL"
+    ]
+    assert held._portfolio_dataset["Volume"].tolist() == [10.0]
+
+
 def test_a_portfolio_in_two_currencies_is_valued_in_one(monkeypatch):
     prices = pd.read_pickle("tests/datasets/historical_dataset.pickle")
     pounds_per_dollar = pd.DataFrame(

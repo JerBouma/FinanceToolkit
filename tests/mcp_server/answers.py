@@ -1,6 +1,22 @@
 """Reads the answers of the MCP tools in the tests."""
 
+import asyncio
 import json
+
+from mcp.server.fastmcp.exceptions import ToolError
+
+
+def answer_text(tool: str, arguments: dict) -> str:
+    """
+    The text of a tool's answer, or of its refusal: a refused call (an unknown indicator, an
+    invalid value) raises a ToolError, which a client receives flagged as an error.
+    """
+    from financetoolkit.mcp_server import mcp_controller  # noqa: PLC0415
+
+    try:
+        return asyncio.run(mcp_controller.mcp.call_tool(tool, arguments))[0].text
+    except ToolError as refusal:
+        return str(refusal)
 
 
 def records(table: dict) -> list[dict]:

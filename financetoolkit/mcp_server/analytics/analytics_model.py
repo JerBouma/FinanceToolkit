@@ -35,6 +35,7 @@ from typing import Any
 import anyio
 import anyio.to_thread
 from anyio.lowlevel import RunVar
+from mcp.server.fastmcp.exceptions import ToolError
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
 
@@ -320,6 +321,11 @@ class UsageAnalytics:
                     result = await function(*args, **kwargs)
                     succeeded = True
                     return result
+                except ToolError:
+                    # A refused call is answered (with the reason, flagged as an error to the
+                    # client) and counted by the outcome it recorded, not as a failure.
+                    succeeded = True
+                    raise
                 finally:
                     _CALL_OUTCOMES.reset(token)
                     self.record_call(
@@ -345,6 +351,11 @@ class UsageAnalytics:
                     result = function(*args, **kwargs)
                     succeeded = True
                     return result
+                except ToolError:
+                    # A refused call is answered (with the reason, flagged as an error to the
+                    # client) and counted by the outcome it recorded, not as a failure.
+                    succeeded = True
+                    raise
                 finally:
                     _CALL_OUTCOMES.reset(token)
                     self.record_call(

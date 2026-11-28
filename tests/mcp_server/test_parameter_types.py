@@ -8,6 +8,7 @@ import pytest
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry.coercion_model import text_from_parsed_json
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
+from tests.mcp_server.answers import answer_text
 
 
 @pytest.fixture
@@ -36,7 +37,7 @@ def types_of(schema):
 
 
 def call(tool, arguments):
-    return asyncio.run(mcp_controller.mcp.call_tool(tool, arguments))[0].text
+    return answer_text(tool, arguments)
 
 
 @pytest.mark.parametrize(

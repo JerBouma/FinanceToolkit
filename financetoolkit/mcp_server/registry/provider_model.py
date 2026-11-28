@@ -692,6 +692,55 @@ class ToolkitProvider:
             if isinstance(currency, str) and currency
         }
 
+    def get_listings(self, **toolkit_arguments: Any) -> dict[str, dict[str, str]]:
+        """
+        Return how each ticker is listed, as Yahoo Finance describes it: its exchange, the
+        currency its prices are quoted in (GBp for a London listing) and its instrument
+        type (EQUITY, ETF, MUTUALFUND, ...).
+
+        Used to name the currency of prices, the listing an ISIN was read as, and a ticker
+        that exists but has no financial statements (a fund).
+
+        Args:
+            **toolkit_arguments (Any): The arguments of get_toolkit_instance (tickers,
+                start_date, end_date, quarterly, benchmark_ticker, ...).
+
+        Returns:
+            dict[str, dict[str, str]]: Per ticker, its "Exchange Name", "Currency" and
+                "Instrument Type" where known; empty when they cannot be told.
+        """
+        # The keys of the request, as for the call itself (see get_transformation_notes).
+        toolkit_arguments["api_key"] = (
+            resolve_api_key() or toolkit_arguments.get("api_key") or self._api_key
+        )
+        toolkit_arguments["fred_api_key"] = (
+            resolve_fred_api_key()
+            or toolkit_arguments.get("fred_api_key")
+            or self._fred_api_key
+        )
+        try:
+            toolkit = self.get_toolkit_instance(**toolkit_arguments)
+            with hold_lock(self.instance_lock(toolkit)):
+                statistics = toolkit.get_historical_statistics()
+        except Exception:  # noqa: BLE001
+            return {}
+
+        if isinstance(statistics, pd.Series):
+            statistics = statistics.to_frame(toolkit._tickers[0])
+        if not isinstance(statistics, pd.DataFrame):
+            return {}
+
+        return {
+            str(ticker): {
+                field: value
+                for field, value in statistics[ticker].items()
+                if field in ("Exchange Name", "Currency", "Instrument Type")
+                and isinstance(value, str)
+                and value
+            }
+            for ticker in statistics.columns
+        }
+
     def get_transformation_notes(
         self,
         tickers: list[str],
@@ -756,6 +805,28 @@ class ToolkitProvider:
 
         with hold_lock(self.instance_lock(toolkit)):
             fy_adj: dict = dict(getattr(toolkit, "_fiscal_year_adjustments", {}))
+            prices = getattr(toolkit, "_daily_historical_data", pd.DataFrame())
+
+        # A ticker without prices keeps an empty column in the Toolkit; its absence is only
+        # logged by the call that downloads the prices, so every later answer of the kept
+        # Toolkit (a Value at Risk with an empty row) says it in the same words.
+        if (
+            isinstance(prices, pd.DataFrame)
+            and isinstance(prices.columns, pd.MultiIndex)
+            and "Close" in prices.columns.get_level_values(0)
+        ):
+            closes = prices["Close"]
+            without_prices = [
+                ticker
+                for ticker in dict.fromkeys(ticker.upper() for ticker in tickers)
+                if ticker in closes.columns and closes[ticker].isna().all()
+            ]
+            if without_prices:
+                notes.append(
+                    "No data found for the following tickers: "
+                    + ", ".join(without_prices)
+                )
+
         fy_tickers = []
 
         for ticker, adjustments in fy_adj.items():
@@ -1176,9 +1247,15 @@ class ToolkitProvider:
             Econometrics,
         )
 
-        return getattr(Econometrics(data=data, changes=changes), method_name)(
+        result = getattr(Econometrics(data=data, changes=changes), method_name)(
             **method_kwargs
         )
+
+        # Named after its method as for tickers (call_method), not a column called 0.
+        if isinstance(result, pd.Series) and result.name is None:
+            result = result.to_frame(name=readable_name(method_name))
+
+        return result
 
     def call_standalone_module_functionality(
         self,

@@ -93,3 +93,25 @@ def test_fmp_adjusted_close_is_not_rounded_to_two_decimals():
         22.18 / (24.87 - 0.2775) - 1
     )
     assert adjusted.iloc[1] / adjusted.iloc[0] == pytest.approx(24.87 / 24.47)
+
+
+def test_a_return_without_dividends_is_the_price_return(monkeypatch):
+    from financetoolkit import Toolkit, toolkit_controller
+
+    columns = []
+
+    def historical_data(**kwargs):
+        columns.append(kwargs["return_column"])
+        return pd.DataFrame(), []
+
+    monkeypatch.setattr(toolkit_controller, "_get_historical_data", historical_data)
+    toolkit = Toolkit(
+        ["KO"], api_key="FINANCIAL_MODELING_PREP_KEY", start_date="2025-01-01"
+    )
+    monkeypatch.setattr(toolkit, "get_treasury_data", lambda **kwargs: None)
+
+    toolkit.get_historical_data(include_dividends=False)
+    toolkit.get_historical_data(include_dividends=True, overwrite=True)
+
+    # The adjusted close holds the dividends, so without them the Return is on the Close.
+    assert columns == ["Close", "Adj Close"]

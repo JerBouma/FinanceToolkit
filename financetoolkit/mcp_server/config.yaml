@@ -1540,9 +1540,26 @@ blocked_periods:
 # Applied by the tool wrapper when the caller leaves a parameter unset, so a broad
 # question gets a focused, token-friendly answer. An explicit value always wins, and
 # the Python methods keep their own defaults. lookback_days/lookahead_days replace the
-# tool's default date range (five years) when the caller left both dates unset.
+# tool's default date range (five years) when the caller left both dates unset. A
+# "tool.*" key applies to every indicator of that tool that takes the parameter.
 # ──────────────────────────────────────────────────────────────────────────────
 method_defaults:
+  # A risk measure per week, month, quarter or year, as the risk tool describes period,
+  # from the daily returns within each period: over the period returns of the whole range,
+  # two years are two yearly returns (a maximum drawdown of 0). within_period=false asks
+  # for the measure over the period returns.
+  risk.*:
+    within_period:
+      value: true
+      only_with:
+        period: ["weekly", "monthly", "quarterly", "yearly"]
+        rolling: null
+  # A correlation of two yearly returns is 1 or -1; monthly returns give a usable matrix
+  # for any range of a few months.
+  performance.get_correlation_matrix:
+    period: "monthly"
+  performance.get_covariance_matrix:
+    period: "monthly"
   # The zone of a distress score (Distress, Grey, Safe) by the cut-offs of the model asked
   # for, so they are not applied by hand. zone=false leaves it out.
   get_altman_z_score:
@@ -1641,6 +1658,7 @@ noted_defaults:
   - "threshold"
   - "period"
   - "scale"
+  - "within_period"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Methods whose answer is only of use in full

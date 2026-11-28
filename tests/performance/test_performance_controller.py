@@ -752,7 +752,8 @@ def _daily_returns_in(performance_module, ticker: str, year: str) -> pd.Series:
 
 
 def _year_return(performance_module, ticker: str, year: str) -> float:
-    return performance_module._historical_data["yearly"]["Return"].loc[year, ticker]
+    # The daily returns within the year compounded, as get_returns gives it.
+    return (1 + _daily_returns_in(performance_module, ticker, year)).prod() - 1
 
 
 def _drawdowns(returns: pd.Series) -> pd.Series:
@@ -1258,7 +1259,12 @@ def test_the_rolling_appraisal_ratio_starts_after_one_window(performance_module)
     ratio = performance_module.get_appraisal_ratio(
         period="monthly", rolling=12, rounding=10
     )
-    returns = performance_module._historical_data["monthly"]["Return"]
+    returns = performance_model.get_returns(
+        performance_module._historical_data["daily"]["Return"].loc[
+            performance_module._start_date :
+        ],
+        "monthly",
+    )
     risk_free = performance_module._risk_free_rate_data["monthly"]
     first_return = returns["AAPL"].first_valid_index()
 
@@ -2134,3 +2140,20 @@ def test_bull_bear_beta_on_long_periods_advises_a_longer_date_range(
     assert result.empty
     assert "Use a longer date range." in caplog.text
     assert "Use quarterly or yearly periods." not in caplog.text
+
+
+def test_the_alpha_of_each_period_is_the_difference_of_its_returns(performance_module):
+    alpha = performance_module.get_alpha(period="quarterly", rounding=10)
+    returns = performance_module.get_returns(period="quarterly", rounding=10)
+    difference = returns[["AAPL", "MSFT"]].sub(returns["Benchmark"], axis=0)
+
+    # The first quarter of the range has an Alpha as well, as it has a Return.
+    assert alpha.index[0] == returns.index[0]
+    pd.testing.assert_frame_equal(
+        alpha,
+        difference,
+        check_names=False,
+        check_freq=False,
+        check_column_type=False,
+        atol=1e-8,
+    )

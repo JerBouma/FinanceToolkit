@@ -375,6 +375,7 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
         full_text_methods=configuration.get("full_text_methods", []),
         tickers_optional=configuration.get("tickers_optional", []),
         parameter_limits=configuration.get("parameter_limits", {}),
+        undated_methods=configuration.get("undated_methods", []),
     )
 
     utility_registry = UtilityToolRegistry(

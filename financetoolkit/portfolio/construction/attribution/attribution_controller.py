@@ -214,6 +214,26 @@ class AttributionConstruction:
                     continue
             stocks.append(asset)
 
+        if stocks and by != "holdings":
+            # A fund without weightings of this kind (a gold fund has no countries) is not
+            # classified by its profile, which holds where the fund itself is registered or
+            # the sector of its manager, so it counts as "Unclassified". Only ETFs and funds
+            # have fund information.
+            information = self._fund_function("information", stocks)
+            funds_without = [
+                asset
+                for asset in stocks
+                if information is not None and asset in information.columns
+            ]
+            if funds_without:
+                logger.warning(
+                    "No %s weightings data is available for the funds %s, so their weight "
+                    "counts as Unclassified.",
+                    by,
+                    ", ".join(funds_without),
+                )
+            stocks = [asset for asset in stocks if asset not in funds_without]
+
         if stocks:
             if by == "holdings":
                 for asset in stocks:
@@ -267,7 +287,13 @@ class AttributionConstruction:
 
         Notes:
         - Fund holdings lists often show only the largest positions; the rest is reported as
-          "Other". Assets without a known classification are "Unclassified".
+          "Other". Assets without a known classification are "Unclassified", and so is a fund
+          without sector or country weightings (such as a gold fund by country): its profile
+          holds where the fund is registered, not what it holds.
+        - The fund weightings and holdings are the latest Financial Modeling Prep publishes,
+          whatever the Toolkit's dates. Their "Updated At" (see toolkit.etf.get_holdings) is
+          the date Financial Modeling Prep updated them; the positions themselves can be
+          weeks older, and differ in date between funds.
 
         As an example:
 

@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from financetoolkit.helpers import label_holdings
+
 if TYPE_CHECKING:
     from financetoolkit.toolkit_controller import Toolkit
 
@@ -56,12 +58,13 @@ def get_fund_weights(
 
     Args:
         kind (str): The weights to retrieve. Options are: "sector" (sector weightings),
-            "country" (country weightings), "holdings" (the weight of each holding).
+            "country" (country weightings), "holdings" (the weight of each holding),
+            "information" (the fund information, whose columns tell which tickers are funds).
         tickers (list[str]): The funds.
         api_key (str): The Financial Modeling Prep API key; without one there are no weights.
         own_tickers (list[str]): The tickers of the caller's Toolkit.
         own_fund_data (Callable[[str], pd.DataFrame | pd.Series | None]): Returns a fund
-            dataset ("sector_weightings", "country_weightings" or "holdings") of the caller's
+            dataset ("sector_weightings", "country_weightings", "holdings" or "information") of the caller's
             own tickers.
         start (str): The start date (YYYY-MM-DD) of the Toolkit of other funds.
         end (str): The end date (YYYY-MM-DD) of the Toolkit of other funds.
@@ -85,6 +88,8 @@ def get_fund_weights(
         result = fund_data("sector_weightings")
     elif kind == "country":
         result = fund_data("country_weightings")
+    elif kind == "information":
+        result = fund_data("information")
     else:
         holdings = fund_data("holdings")
         if holdings is None or holdings.empty:
@@ -92,10 +97,19 @@ def get_fund_weights(
         # One fund comes back indexed by holding, several by fund and holding.
         if not isinstance(holdings.index, pd.MultiIndex):
             holdings = pd.concat({tickers[0]: holdings})
-        weights = pd.to_numeric(holdings["Weight"], errors="coerce")
+        # A holding without a symbol (a bond, cash, physical gold) is named by its ISIN or
+        # name, so it stays a line of its own rather than joining every other one in an
+        # empty name.
         result = pd.DataFrame(
             {
-                fund: weights.loc[fund].groupby(level=0).sum()
+                fund: pd.Series(
+                    pd.to_numeric(
+                        holdings.loc[fund, "Weight"], errors="coerce"
+                    ).to_numpy(),
+                    index=label_holdings(holdings.loc[fund]),
+                )
+                .groupby(level=0)
+                .sum()
                 for fund in holdings.index.get_level_values(0).unique()
             }
         )

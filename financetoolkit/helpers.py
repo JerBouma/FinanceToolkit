@@ -947,6 +947,27 @@ def split_values(values: Iterable | str | float | None) -> list:
     ]
 
 
+def label_holdings(holdings: pd.DataFrame) -> pd.Index:
+    """
+    Labels the holdings of one fund by their symbol, and a holding without one (a bond, cash,
+    a future or physical gold) by its ISIN or, without that, its name, so such holdings stay
+    apart rather than all sharing an empty label.
+
+    Args:
+        holdings (pd.DataFrame): The holdings of one fund, indexed by symbol, with the ISIN
+            and Name columns where the source has them.
+
+    Returns:
+        pd.Index: The label of every holding, in the order of the rows.
+    """
+    labels = pd.Series(holdings.index.astype(str), index=holdings.index)
+    for fallback in ("ISIN", "Name"):
+        if fallback in holdings:
+            missing = labels.str.strip().isin(["", "nan", "None"])
+            labels = labels.where(~missing, holdings[fallback].astype(str))
+    return pd.Index(labels.to_numpy(), name=holdings.index.name)
+
+
 def require_api_key(api_key: str | None, data: str) -> None:
     """
     Warns and raises when data from FinancialModelingPrep is requested without an API key.

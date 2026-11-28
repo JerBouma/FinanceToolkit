@@ -8,6 +8,7 @@ from financetoolkit.portfolio.construction.construction_controller import (
     PortfolioConstruction,
 )
 from financetoolkit.portfolio.construction.optimization import optimization_model
+from financetoolkit.portfolio.sources import funds_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # pylint: disable=missing-function-docstring,redefined-outer-name
@@ -2106,3 +2107,57 @@ def test_a_missing_api_key_is_reported_once(portfolio_module, caplog):
     errors = [record for record in caplog.records if record.levelname == "ERROR"]
     assert len(errors) == 1
     assert "Financial Modeling Prep API key" in errors[0].getMessage()
+
+
+def test_a_fund_without_weightings_of_the_kind_is_unclassified(test_toolkit, caplog):
+    # MSFT stands in for a gold fund: it has fund information but no country weightings,
+    # and its profile names where the fund is registered, which is not what it holds.
+    construction = _offline_construction(test_toolkit)
+    construction._profile_function = lambda: pd.DataFrame(
+        {"AAPL": {"Country": "US"}, "MSFT": {"Country": "IE"}}
+    )
+    construction._benchmark_name = None
+    construction._fund_function = lambda kind, tickers: (
+        pd.DataFrame({"MSFT": {"Name": "Gold Fund"}})
+        if kind == "information"
+        else pd.DataFrame()
+    )
+
+    exposure = construction.get_look_through_exposure(
+        weights={"AAPL": 0.7, "MSFT": 0.3}, by="country"
+    )["Exposure"]
+
+    assert exposure.to_dict() == pytest.approx(
+        {"United States": 0.7, "Unclassified": 0.3}
+    )
+    assert "Ireland" not in exposure.index
+    assert (
+        "No country weightings data is available for the funds MSFT, so their weight counts as Unclassified."
+        in caplog.text
+    )
+
+
+def test_fund_holdings_without_a_symbol_stay_apart():
+    holdings = pd.DataFrame(
+        {
+            "Name": ["Treasury 2030", "Gold", "Apple"],
+            "ISIN": ["US912", "", "US037"],
+            "Weight": [0.6, 0.3, 0.1],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("BND", ""), ("BND", ""), ("BND", "AAPL")], names=[None, "Asset"]
+        ),
+    )
+
+    weights = funds_model.get_fund_weights(
+        "holdings",
+        ["BND"],
+        api_key="key",
+        own_tickers=["BND"],
+        own_fund_data=lambda dataset: holdings,
+        start="2026-01-01",
+        end="2026-11-27",
+        other_toolkit=None,
+    )
+
+    assert weights["BND"].to_dict() == {"AAPL": 0.1, "Gold": 0.3, "US912": 0.6}

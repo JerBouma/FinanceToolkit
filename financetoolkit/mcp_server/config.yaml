@@ -1652,6 +1652,19 @@ full_text_methods:
   - "get_earnings_call_transcripts"
 
 # ──────────────────────────────────────────────────────────────────────────────
+# Indicators that answer with the latest published data whatever the date range
+# Fund holdings and weightings are the latest Financial Modeling Prep publishes; a
+# start_date or end_date given to these is named in the answer as ignored, so it is
+# not read as the date of the positions.
+# ──────────────────────────────────────────────────────────────────────────────
+undated_methods:
+  - "etf.get_holdings"
+  - "etf.get_concentration"
+  - "etf.get_overlap"
+  - "etf.get_active_share"
+  - "portfolio.get_look_through_exposure"
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Toolkit methods that may be called without tickers
 # Market-wide snapshots that answer the same for any ticker; the Toolkit they are
 # reached through is built with a placeholder.

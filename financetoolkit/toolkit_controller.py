@@ -1434,6 +1434,10 @@ class Toolkit:
                 end=self._end_date,
                 other_toolkit=self._other_toolkit,
             ),
+            # Prices passed to the Toolkit come without the currency they are listed in.
+            currency_function=(
+                self._get_listing_currencies if self._historical.empty else None
+            ),
             rounding=self._rounding,
             start_date=self._start_date,
             end_date=self._end_date,

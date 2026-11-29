@@ -531,18 +531,18 @@ class ETF:
             end_date="2025-12-31",
         )
 
-        toolkit.etf.get_holdings().loc["QQQ"].head()
+        toolkit.etf.get_holdings(show_columns=["Name", "Weight", "Cumulative Weight", "Security"]).loc["QQQ"].head()
         ```
 
         Which returns:
 
-        | Asset   | Name                  | ISIN         | CUSIP     |      Shares |   Weight |   Market Value | Updated At          |
-        |:--------|:----------------------|:-------------|:----------|------------:|---------:|---------------:|:--------------------|
-        | NVDA    | NVIDIA Corp           | US67066G1040 | 67066G104 | 1.81778e+08 |   0.0808 |    3.88388e+10 | 2026-10-31 15:30:02 |
-        | AAPL    | Apple Inc             | US0378331005 | 037833100 | 1.10079e+08 |   0.0799 |    3.84077e+10 | 2026-10-31 15:30:02 |
-        | MSFT    | Microsoft Corp        | US5949181045 | 594918104 | 5.60069e+07 |   0.0617 |    2.96915e+10 | 2026-10-31 15:30:02 |
-        | MU      | Micron Technology Inc | US5951121038 | 595112103 | 2.35156e+07 |   0.0457 |    2.19699e+10 | 2026-10-31 15:30:02 |
-        | AMZN    | Amazon.com Inc        | US0231351067 | 023135106 | 8.13519e+07 |   0.0412 |    1.98328e+10 | 2026-10-31 15:30:02 |
+        | Asset   | Name           |   Weight |   Cumulative Weight | Security   |
+        |:--------|:---------------|---------:|--------------------:|:-----------|
+        | AAPL    | Apple Inc      |   0.0918 |              0.0918 | True       |
+        | MSFT    | Microsoft Corp |   0.0644 |              0.1562 | True       |
+        | NVDA    | NVIDIA Corp    |   0.0637 |              0.2199 | True       |
+        | AMZN    | Amazon.com Inc |   0.0467 |              0.2666 | True       |
+        | TSLA    | Tesla Inc      |   0.0353 |              0.3019 | True       |
         """
         if limit is not None and (
             isinstance(limit, bool)
@@ -1225,12 +1225,13 @@ class ETF:
 
         |                              | VOO     | QQQ     | RSP      |
         |:-----------------------------|:--------|:--------|:---------|
-        | Number of Holdings           | 507.0   | 105.0   | 507.0    |
-        | Largest Holding              | NVDA    | NVDA    | PTC      |
-        | Largest Weight               | 0.084   | 0.0814  | 0.003    |
-        | Top 10 Weight                | 0.3913  | 0.4665  | 0.0266   |
-        | Herfindahl-Hirschman Index   | 0.023   | 0.0316  | 0.002    |
-        | Effective Number of Holdings | 43.4661 | 31.6935 | 497.7398 |
+        | Number of Holdings           | 514.0   | 101.0   | 504.0    |
+        | Largest Holding              | AAPL    | AAPL    | MRNA     |
+        | Largest Weight               | 0.0769  | 0.0918  | 0.0032   |
+        | Top 10 Weight                | 0.3725  | 0.4593  | 0.0269   |
+        | Herfindahl-Hirschman Index   | 0.0217  | 0.0313  | 0.002    |
+        | Effective Number of Holdings | 46.0154 | 31.9602 | 488.5411 |
+        | Cash and Derivatives Weight  | 0.0006  | 0.0024  | 0.0014   |
         """
         weights = self._weights(merge_share_classes, securities_only=True)
         # The signed sum of the cash, derivative and stub lines (a short future's contra line

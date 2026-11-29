@@ -770,3 +770,48 @@ def test_a_failed_fmp_request_names_its_status_for_the_tickers(caplog):
 
     assert "failed (HTTP 500) for the following tickers: QQQ" in caplog.text
     assert "unrecognised" not in caplog.text
+
+
+def test_holdings_without_a_symbol_keep_their_isin_or_name_under_a_limit():
+    # A bond fund's holdings all lack a symbol; with a limit they must still answer, named
+    # by their ISIN (or name), and keep the order of the funds.
+    holdings = pd.DataFrame(
+        {
+            "Name": ["Bond A", "Bond B", "Cash", "Stock X", "Cash"],
+            "ISIN": ["US1", "US2", "", "", ""],
+            "Weight": [0.4, 0.5, 0.1, 0.9, 0.1],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("TLT", ""), ("TLT", ""), ("TLT", ""), ("QQQ", "X"), ("QQQ", "")],
+            names=[None, "Asset"],
+        ),
+    )
+    etf = ETF(
+        tickers=["TLT", "QQQ"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: holdings,
+        ratios_function=lambda tickers: pd.DataFrame(),
+    )
+
+    largest = etf.get_holdings(limit=2)
+    smallest = etf.get_holdings(limit=-2)
+
+    assert list(largest.index) == [
+        ("TLT", "US2"),
+        ("TLT", "US1"),
+        ("QQQ", "X"),
+        ("QQQ", "Cash"),
+    ]
+    assert list(smallest.index) == [
+        ("TLT", "Cash"),
+        ("TLT", "US1"),
+        ("QQQ", "Cash"),
+        ("QQQ", "X"),
+    ]
+    assert list(etf.get_holdings().index.get_level_values(1)) == [
+        "US1",
+        "US2",
+        "Cash",
+        "X",
+        "Cash",
+    ]

@@ -108,6 +108,55 @@ def _implied_move_noting_quotes(
     return move
 
 
+def _with_solved_volatility(
+    calls: pd.DataFrame,
+    puts: pd.DataFrame,
+    stock_price: float,
+    time_to_expiration: float,
+    risk_free_rate: float,
+    dividend_yield: float,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    The calls and puts of one expiry with the implied volatility solved from their mid
+    prices (see market_metrics_model.get_chain_implied_volatility) in place of the one
+    the source quotes, so the skew and the gamma exposure agree with get_implied_volatility
+    of the same chain. Each chain is solved once and then used for every delta and price.
+    """
+    inputs = (stock_price, time_to_expiration, risk_free_rate, dividend_yield)
+    return (
+        calls.assign(
+            **{
+                "Implied Volatility": market_metrics_model.get_chain_implied_volatility(
+                    calls, *inputs, put_option=False
+                )
+            }
+        ),
+        puts.assign(
+            **{
+                "Implied Volatility": market_metrics_model.get_chain_implied_volatility(
+                    puts, *inputs, put_option=True
+                )
+            }
+        ),
+    )
+
+
+def _volatility_skew_from_solved_volatility(
+    calls: pd.DataFrame,
+    puts: pd.DataFrame,
+    stock_price: float,
+    time_to_expiration: float,
+    risk_free_rate: float,
+    dividend_yield: float,
+    deltas: list[float] | None = None,
+) -> pd.Series:
+    """The volatility skew of one expiry on the implied volatilities solved from the mid prices."""
+    inputs = (stock_price, time_to_expiration, risk_free_rate, dividend_yield)
+    return market_metrics_model.get_volatility_skew(
+        *_with_solved_volatility(calls, puts, *inputs), *inputs, deltas=deltas
+    )
+
+
 @filter_shown_columns
 @track_sources
 class MarketOptions:
@@ -463,13 +512,17 @@ class MarketOptions:
         Notes:
         - The assumption about who holds which side is the main uncertainty: when
           investors sell calls (covered calls) the sign of that part flips.
-        - Gamma uses each option's own implied volatility (Black-Scholes).
+        - Gamma uses each option's own implied volatility, solved from its mid price with the
+          Black-Scholes formula as get_implied_volatility does, so the exposure agrees with
+          get_implied_volatility of the same chain. Where the price admits no solution (no
+          quote, or a price outside the no-arbitrage bounds) the implied volatility Yahoo
+          Finance quotes is used.
         - The stock price is the price of the underlying quoted with the live option chain
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
-          risk free rate and dividend yield come from the historical data as well, so
-          leave end_date at today: a warning is logged when the history ends more than 5
-          days before today.
+          implied volatilities and the gamma use the risk free rate and the dividend yield of
+          the last historical date (both continuously compounded), so leave end_date at
+          today: a warning is logged when the history ends more than 5 days before today.
 
         As an example:
 
@@ -485,8 +538,8 @@ class MarketOptions:
 
         |      |   Stock Price |   Call Gamma Exposure |   Put Gamma Exposure |   Net Gamma Exposure |   Gamma Flip Point |
         |:-----|--------------:|----------------------:|---------------------:|---------------------:|-------------------:|
-        | QQQ  |        661.75 |           1.57107e+09 |         -4.27908e+09 |         -2.708e+09   |            689.003 |
-        | AAPL |        352.78 |           1.02921e+09 |         -6.02256e+08 |          4.26958e+08 |            346.506 |
+        | QQQ  |        650.99 |           2.14996e+09 |         -2.08893e+09 |          6.10351e+07 |            650.208 |
+        | AAPL |        358.54 |           3.62448e+08 |         -1.84064e+08 |          1.78383e+08 |            352.148 |
         """
         self._warn_if_history_is_stale(_CHAIN_INPUTS_FROM_HISTORY)
         summary, strikes = {}, {}
@@ -507,6 +560,14 @@ class MarketOptions:
                 ) = self._expiry_inputs(ticker, expiration_date)
                 if calls.empty or puts.empty:
                     continue
+                calls, puts = _with_solved_volatility(
+                    calls,
+                    puts,
+                    stock_price,
+                    time_to_expiration,
+                    risk_free_rate,
+                    dividend_yield,
+                )
                 expiries.append((calls, puts, time_to_expiration))
                 per_strike.append(
                     market_metrics_model.get_gamma_exposure(
@@ -650,12 +711,16 @@ class MarketOptions:
         reversal and butterfly show the price of crash and tail protection that the
         25-delta options only partly reflect.
 
-        The delta of each option is its Black-Scholes spot delta, e^(-qT) N(d1) for a call
-        and -e^(-qT) N(-d1) for a put, from the option's own implied volatility with the
-        continuously compounded risk free rate and dividend yield, and the volatility at
-        exactly the delta is interpolated linearly in delta between the quoted strikes
-        around it (not from a fitted smile). The at-the-money volatility is that of calls
-        and puts interpolated at the stock price and averaged.
+        The implied volatility of each option is solved from its mid price with the
+        Black-Scholes formula, the continuously compounded risk free rate and dividend yield,
+        as get_implied_volatility does, so the skew agrees with get_implied_volatility of the
+        same chain. Where the price admits no solution (no quote, or a price outside the
+        no-arbitrage bounds) the implied volatility Yahoo Finance quotes is used. The delta of
+        each option is its Black-Scholes spot delta, e^(-qT) N(d1) for a call and -e^(-qT)
+        N(-d1) for a put, from that implied volatility, and the volatility at exactly the
+        delta is interpolated linearly in delta between the quoted strikes around it (not
+        from a fitted smile). The at-the-money volatility is that of calls and puts
+        interpolated at the stock price and averaged.
 
         For more information, see the following books:
 
@@ -689,9 +754,9 @@ class MarketOptions:
         - The stock price is the price of the underlying quoted with the live option chain
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
-          risk free rate and dividend yield come from the historical data as well, so
-          leave end_date at today: a warning is logged when the history ends more than 5
-          days before today.
+          implied volatilities and the deltas use the risk free rate and the dividend yield
+          of the last historical date (both continuously compounded), so leave end_date at
+          today: a warning is logged when the history ends more than 5 days before today.
         - A delta that the quoted strikes of an expiry do not reach (often 10 delta on the
           nearest expiries, which list few far out-of-the-money strikes) is NaN.
 
@@ -712,15 +777,15 @@ class MarketOptions:
 
         |                        |   At-the-Money Volatility |   25-Delta Risk Reversal |   10-Delta Risk Reversal |
         |:-----------------------|--------------------------:|-------------------------:|-------------------------:|
-        | ('QQQ', '2026-11-30')  |                    0.2527 |                  -0.0857 |                  -0.1086 |
-        | ('QQQ', '2026-12-01')  |                    0.2909 |                  -0.0836 |                  -0.1236 |
-        | ('QQQ', '2026-12-02')  |                    0.306  |                  -0.0859 |                  -0.1427 |
-        | ('AAPL', '2026-11-30') |                    0.1754 |                  -0.025  |                  -0.051  |
-        | ('AAPL', '2026-12-02') |                    0.2144 |                  -0.0378 |                  -0.0858 |
-        | ('AAPL', '2026-12-04') |                    0.2292 |                  -0.0373 |                  -0.0947 |
+        | ('QQQ', '2026-11-30')  |                    0.2501 |                  -0.0919 |                  -0.1139 |
+        | ('QQQ', '2026-12-01')  |                    0.2889 |                  -0.0956 |                  -0.1337 |
+        | ('QQQ', '2026-12-02')  |                    0.3073 |                  -0.1022 |                  -0.1542 |
+        | ('AAPL', '2026-11-30') |                    0.1668 |                  -0.0298 |                  -0.0572 |
+        | ('AAPL', '2026-12-02') |                    0.2059 |                  -0.0417 |                  -0.0913 |
+        | ('AAPL', '2026-12-04') |                    0.2215 |                  -0.0472 |                  -0.101  |
         """
         return self._per_expiry(
-            partial(market_metrics_model.get_volatility_skew, deltas=deltas),
+            partial(_volatility_skew_from_solved_volatility, deltas=deltas),
             expiration_dates,
             number_of_expirations,
             rounding,

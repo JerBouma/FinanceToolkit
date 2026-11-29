@@ -57,6 +57,23 @@ def test_statistics_dates_are_the_exchange_dates_on_any_machine(monkeypatch, tim
     assert statistics["Regular Market Time"] == "2023-11-14"
 
 
+def test_statistics_dates_given_as_exchange_timestamps(monkeypatch):
+    # yfinance 1.6 and newer give the dates as timestamps in the exchange's time zone.
+    meta = {
+        "currency": "USD",
+        "firstTradeDate": pd.Timestamp("1980-12-12 09:30", tz="America/New_York"),
+        "regularMarketTime": pd.Timestamp("2023-11-14 21:00", tz="America/New_York"),
+        "gmtoffset": -18000,
+    }
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", metadata_ticker(meta))
+
+    statistics = yfinance_model.get_historical_statistics("AAPL")
+
+    assert statistics["First Trade Date"] == "1980-12-12"
+    assert statistics["Regular Market Time"] == "2023-11-14"
+    assert statistics["Currency"] == "USD"
+
+
 class WindowsDatetime(yfinance_model.datetime):
     """A datetime that, as on Windows, cannot convert a timestamp before 1970."""
 

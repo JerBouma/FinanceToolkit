@@ -633,6 +633,7 @@ class _EmptyToolkit:
 
     def __init__(self, tickers, **kwargs):  # noqa: ARG002
         _EmptyToolkit.tickers = list(tickers)
+        self._tickers = list(tickers)
 
     def get_historical_data(self, period="daily"):  # noqa: ARG002
         return pd.DataFrame()
@@ -1453,3 +1454,200 @@ def test_a_fully_sold_portfolio_says_why_its_overview_is_empty(monkeypatch, capl
 def test_an_unknown_portfolio_period_raises(method):
     with pytest.raises(InvalidArgumentError, match="period must be one of"):
         getattr(portfolio, method)(period="hourly")
+
+
+def _in_euros(monkeypatch, portfolio):
+    """
+    Values a portfolio of dollar listings in euros, at a rate that moves every calendar day,
+    so a weekend of a stock converted to euros has a return.
+    """
+    days = pd.period_range("2019-12-01", "2023-01-31", freq="D")
+    rates = pd.DataFrame(
+        {"EURUSD=X": 1.2 + 0.01 * np.sin(np.arange(len(days)))}, index=days
+    )
+    monkeypatch.setattr(
+        Toolkit,
+        "get_historical_statistics",
+        lambda self, *args, **kwargs: pd.DataFrame(
+            {ticker: {"Currency": "USD"} for ticker in self._tickers}
+        ),
+    )
+    monkeypatch.setattr(
+        Portfolio,
+        "_get_exchange_rates",
+        lambda self, rate_tickers, start_date: rates.reindex(
+            columns=sorted(set(filter(None, rate_tickers)))
+        ),
+    )
+    portfolio._currency = "EUR"
+    return portfolio
+
+
+@pytest.mark.parametrize("currency", [None, "EUR"])
+def test_a_cryptocurrency_leaves_the_risk_window_of_the_stocks_alone(
+    monkeypatch, currency
+):
+    trades = pd.DataFrame(
+        {
+            "Date": ["2021-01-04", "2021-01-04", "2021-01-04"],
+            "Ticker": ["AAPL", "MSFT", "BTC"],
+            "Volume": [10, 5, 1],
+            "Costs": [0.0, 0.0, 0.0],
+        }
+    )
+    stocks, _ = _self_benchmarked_portfolio(monkeypatch, trades.iloc[:2])
+    with_coin, _ = _self_benchmarked_portfolio(monkeypatch, trades, cryptocurrency=True)
+    if currency:
+        stocks = _in_euros(monkeypatch, stocks)
+        with_coin = _in_euros(monkeypatch, with_coin)
+
+    alone = stocks.get_portfolio_overview(rounding=12)
+    beside = with_coin.get_portfolio_overview(rounding=12)
+
+    # The stock keeps its own 252 returns, on its own trading days, beside the coin.
+    prices = stocks._daily_historical_data[("Adj Close", "MSFT")]
+    returns = prices.pct_change().dropna().iloc[-252:]
+    assert returns.index.dayofweek.max() < 5  # noqa: PLR2004
+    assert alone.loc["MSFT", "Volatility"] == pytest.approx(
+        returns.std() * np.sqrt(252)
+    )
+    for column in ["Volatility", "Beta", "Benchmark Volatility"]:
+        assert beside.loc["MSFT", column] == pytest.approx(alone.loc["MSFT", column])
+
+
+def test_a_holding_without_a_price_leaves_the_money_weighted_return_unknown(
+    monkeypatch, caplog
+):
+    # NOPRICE has no historical data, so the value still held, as in the overview, is unknown.
+    trades = pd.DataFrame(
+        {
+            "Date": ["2021-01-11", "2021-01-11", "2021-02-01", "2021-06-01"],
+            "Ticker": ["AAPL", "NOPRICE", "MSFT", "MSFT"],
+            "Volume": [10, 5, 5, -5],
+            "Price": [128.0, 300.0, 240.0, 245.0],
+            "Costs": [0.0, 0.0, 0.0, 0.0],
+        }
+    )
+    traded, prices = _self_benchmarked_portfolio(monkeypatch, trades)
+    holdings = prices.drop(columns="Benchmark", level=1)
+    # The data source returns the ticker without a single price.
+    unpriced = holdings.xs("AAPL", level=1, axis=1, drop_level=False) * np.nan
+    holdings = pd.concat(
+        [holdings, unpriced.rename(columns={"AAPL": "NOPRICE"}, level=1)], axis=1
+    )
+    traded._toolkit = Toolkit(
+        tickers=traded._tickers,
+        historical=holdings,
+        benchmark_ticker=None,
+        start_date="2019-12-31",
+        sleep_timer=False,
+    )
+
+    with caplog.at_level("WARNING"):
+        result = traded.get_money_weighted_return(rounding=12)
+    contributions = traded.get_return_contributions(period="monthly", rounding=12)
+    daily = traded.get_return_contributions(period="daily", rounding=12)
+
+    assert np.isnan(traded.get_portfolio_overview().loc["Portfolio", "Latest Value"])
+    assert np.isnan(result.loc["NOPRICE", "Money-Weighted Return"])
+    assert np.isnan(result.loc["Portfolio", "Money-Weighted Return"])
+    assert np.isnan(result.loc["Portfolio", "Latest Value"])
+    # MSFT, sold in full, is worth nothing rather than unknown, and keeps its rate.
+    assert result.loc["MSFT", "Latest Value"] == 0
+    assert np.isfinite(result.loc["MSFT", "Money-Weighted Return"])
+    assert np.isfinite(result.loc["AAPL", "Money-Weighted Return"])
+    assert "No price data found for NOPRICE" in caplog.text
+    # From the first purchase the weights are unknown, so the contributions are too, rather than 0.
+    held = contributions.loc["2021-01":]
+    assert held.isna().all().all()
+    assert (contributions.loc[:"2020-12"] == 0).all().all()
+    assert daily.loc["2021-01-12":, "Portfolio"].isna().all()
+
+
+def test_a_cryptocurrency_is_converted_with_the_currency_of_its_symbol(
+    monkeypatch, caplog
+):
+    trades = pd.DataFrame(
+        {
+            "Date": ["2021-01-04", "2021-01-04"],
+            "Ticker": ["AAPL", "BTCUSD"],
+            "Volume": [10, 1],
+            "Price": [130.0, 130.0],
+            "Costs": [0.0, 0.0],
+            "Currency": ["USD", "USD"],
+        }
+    )
+    prices = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    holdings = _with_a_cryptocurrency(prices.drop(columns="Benchmark", level=1))
+    holdings = holdings.rename(columns={"BTC": "BTCUSD"}, level=1)
+    days = holdings.index
+    rates = pd.DataFrame({"EURUSD=X": 1.25}, index=days)
+
+    def price_toolkit(self, tickers, start_date):  # noqa: ARG001
+        self._toolkit = Toolkit(
+            tickers=tickers,
+            historical=holdings,
+            benchmark_ticker=None,
+            start_date="2019-12-31",
+            sleep_timer=False,
+        )
+        return self._toolkit
+
+    monkeypatch.setattr(Portfolio, "_price_toolkit", price_toolkit)
+    # FinancialModelingPrep has a profile for AAPL but none for BTCUSD.
+    monkeypatch.setattr(
+        Toolkit,
+        "get_historical_statistics",
+        lambda self, *args, **kwargs: pd.DataFrame({"AAPL": {"Currency": "USD"}}),
+    )
+    monkeypatch.setattr(
+        Portfolio,
+        "_get_exchange_rates",
+        lambda self, rate_tickers, start_date: rates.reindex(
+            columns=sorted(set(filter(None, rate_tickers)))
+        ),
+    )
+    in_euros = Portfolio(transactions=trades, currency="EUR")
+    in_euros._toolkit = price_toolkit(in_euros, in_euros._tickers, "2019-12-31")
+
+    with caplog.at_level("WARNING"):
+        historical = in_euros.collect_historical_data(rounding=None)
+
+    for ticker in ["AAPL", "BTCUSD"]:
+        assert float(historical[("Close", ticker)].iloc[-1]) == pytest.approx(
+            float(holdings[("Close", ticker)].iloc[-1]) / 1.25
+        )
+    assert "No currency data found" not in caplog.text
+
+    # A ticker whose currency is found nowhere is named, so a client sees it is unconverted.
+    monkeypatch.setattr(
+        Toolkit,
+        "get_historical_statistics",
+        lambda self, *args, **kwargs: pd.DataFrame(),
+    )
+    unknown = Portfolio(transactions=trades, currency="EUR")
+    unknown._toolkit = price_toolkit(unknown, unknown._tickers, "2019-12-31")
+    with caplog.at_level("WARNING"):
+        unknown.collect_historical_data(rounding=None)
+    assert "No currency data found for AAPL, so" in caplog.text
+
+
+def test_pence_alone_are_expressed_in_pounds(monkeypatch):
+    trades = pd.DataFrame(
+        {
+            "Date": ["2025-04-07", "2025-04-08"],
+            "Ticker": ["SHEL.L", "VOD.L"],
+            "Price": [2370.5, 70.0],
+            "Volume": [100, 1000],
+            "Costs": [-500.0, 0.0],
+            "Currency": ["GBp", "GBp"],
+        }
+    )
+
+    dataset = _converted_portfolio(monkeypatch, trades, pd.DataFrame())
+
+    # Reported in pounds, as an account of pence and pounds is.
+    assert set(dataset["Currency"]) == {"GBP"}
+    assert dataset.loc["SHEL.L", "Price"] == pytest.approx(23.705)
+    assert dataset.loc["SHEL.L", "Costs"] == pytest.approx(-5.0)
+    assert dataset.loc["VOD.L", "Price"] == pytest.approx(0.7)

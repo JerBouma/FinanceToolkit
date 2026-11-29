@@ -164,6 +164,9 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
 
 BENCHMARK_TICKER = "Benchmark"
 
+# How far weights may sum from one before the rest is held as cash (or the weights are scaled).
+WEIGHT_SUM_TOLERANCE = 1e-6
+
 
 PORTFOLIO_TICKER = "Portfolio"
 
@@ -243,6 +246,42 @@ def get_trading_day_locations(
     locations[locations == -1] = len(all_dates) - 1
 
     return locations
+
+
+def get_trading_day_returns(
+    prices: pd.DataFrame, non_trading_days: pd.DataFrame
+) -> pd.DataFrame:
+    """
+    The return of every ticker from one of its own trading days to the next, NaN on the dates
+    it did not trade while another ticker did (see `get_non_trading_days`).
+
+    Next to a cryptocurrency the historical data holds every calendar day, and once converted
+    to another currency a stock's price carried over a weekend moves with the exchange rate.
+    Its Monday return then spans only Sunday to Monday, and the weekend's move of the rate is
+    in the returns of the days it did not trade. Taken over its own trading days, the Monday
+    return spans Friday to Monday, rate included, so a window of a stock's returns holds the
+    same days with or without a cryptocurrency next to it.
+
+    Args:
+        prices (pd.DataFrame): The adjusted closing prices, one column per ticker.
+        non_trading_days (pd.DataFrame): True on the dates a ticker did not trade, a column
+            per ticker; a date or ticker it does not hold counts as a trading day.
+
+    Returns:
+        pd.DataFrame: The returns, NaN on the dates a ticker did not trade.
+    """
+    traded = prices.mask(
+        non_trading_days.reindex(index=prices.index, columns=prices.columns)
+        .fillna(False)
+        .astype(bool)
+    )
+    return drop_non_finite(
+        pd.DataFrame(
+            {column: traded[column].dropna().pct_change() for column in traded.columns},
+            index=prices.index,
+            columns=prices.columns,
+        )
+    )
 
 
 def get_view_vector(view: str, names: pd.Index) -> np.ndarray:

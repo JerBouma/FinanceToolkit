@@ -251,6 +251,36 @@ def to_financial_modeling_prep_symbol(symbol: str) -> str:
     return symbol
 
 
+def get_quote_currency(symbol: str) -> str | None:
+    """
+    Returns the currency the prices of a currency pair or crypto pair are quoted in, read from
+    the symbol itself: EURUSD and EURUSD=X are quoted in USD, BTCUSD and BTC-USD in USD and
+    ETHEUR in EUR. This serves tickers a data provider has no profile for, such as most crypto
+    pairs on FinancialModelingPrep. A crypto pair is recognised by a base of at least three
+    letters followed by a currency code, so a share ticker of up to five letters (ADAEUR is a
+    pair, SMALL is not) and any ticker with an exchange suffix (ABC.L) has no quote currency.
+    A pair quoted in another cryptocurrency or a stablecoin (ETHBTC, BTCUSDT) has none either,
+    as no exchange rate is published for it.
+
+    Args:
+        symbol (str): The symbol, e.g. "BTCUSD", "BTC-USD" or "EURUSD=X".
+
+    Returns:
+        str | None: The currency code the prices are quoted in, or None when the symbol is
+        not a currency or crypto pair quoted in a currency.
+    """
+    pair = to_financial_modeling_prep_symbol(symbol).strip().upper().removesuffix("=X")
+
+    if (
+        pair.isalnum()
+        and len(pair) >= 2 * CURRENCY_CODE_LENGTH
+        and pair[-CURRENCY_CODE_LENGTH:] in CURRENCY_CODES
+    ):
+        return pair[-CURRENCY_CODE_LENGTH:]
+
+    return None
+
+
 def to_yahoo_finance_symbol(symbol: str) -> str:
     """
     Writes a FinancialModelingPrep currency pair as Yahoo Finance writes it: EURUSD

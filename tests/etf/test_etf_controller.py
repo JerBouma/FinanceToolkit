@@ -808,9 +808,10 @@ def test_holdings_without_a_symbol_keep_their_isin_or_name_under_a_limit():
         ("QQQ", "Cash"),
         ("QQQ", "X"),
     ]
+    # Without a limit every fund lists its holdings largest first.
     assert list(etf.get_holdings().index.get_level_values(1)) == [
-        "US1",
         "US2",
+        "US1",
         "Cash",
         "X",
         "Cash",
@@ -929,7 +930,7 @@ def test_share_classes_merge_in_the_holdings_and_the_concentration(caplog):
     assert merged.loc[("SPY", "GOOGL"), "Shares"] == pytest.approx(18)
     assert merged.loc[("SPY", "GOOGL"), "Name"] == "Alphabet Inc Class A"
     # A fund without CUSIPs keeps its share classes apart, with a warning.
-    assert list(merged.loc["QQQ"].index) == ["GOOGL", "AAPL", "GOOG"]
+    assert list(merged.loc["QQQ"].index) == ["AAPL", "GOOGL", "GOOG"]
     assert "No CUSIP data is available for the holdings of QQQ" in caplog.text
     assert concentration.loc["Largest Holding", "SPY"] == "GOOGL"
     assert concentration.loc["Number of Holdings", "SPY"] == 2  # noqa: PLR2004
@@ -987,7 +988,7 @@ def test_cash_and_derivatives_are_kept_in_the_holdings_but_not_measured():
 
     # Every line stays in the holdings, marked.
     assert list(full.loc["SPY", "Security"]) == [True, True, True, False, False]
-    assert list(full.loc["QQQ", "Security"]) == [True, False, True, False]
+    assert list(full.loc["QQQ", "Security"]) == [True, True, False, False]
     assert concentration.loc["Number of Holdings", "SPY"] == 3  # noqa: PLR2004
     assert merged.loc["Number of Holdings", "SPY"] == 2  # noqa: PLR2004
     assert concentration.loc["Cash and Derivatives Weight", "SPY"] == pytest.approx(
@@ -1023,9 +1024,10 @@ def test_the_cumulative_weight_runs_from_the_largest_holding_down():
     full = etf.get_holdings(rounding=8)
     smallest = etf.get_holdings(limit=-2, rounding=8)
 
-    # The table keeps the fund's order; the running sum follows the weights.
+    # Every fund is listed largest first, so the running sum climbs down the table.
+    assert list(full.loc["AAA"].index) == ["A", "C", "D", "B"]
     assert list(full.loc["AAA", "Cumulative Weight"]) == pytest.approx(
-        [0.4, 1.0, 0.7, 0.9]
+        [0.4, 0.7, 0.9, 1.0]
     )
     assert list(full.loc["BBB", "Cumulative Weight"]) == pytest.approx([0.7, 1.0])
     assert list(full.columns) == ["Weight", "Cumulative Weight", "Security"]

@@ -5,6 +5,7 @@ __docformat__ = "google"
 import numbers
 from collections.abc import Callable
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit import currencies_model
@@ -476,9 +477,11 @@ class ETF:
         narrow rules, so "Dollar General Corp", "Future plc" and "Cash America International"
         stay securities; get_concentration measures the securities only.
 
-        Cumulative Weight is the running sum of the weights from the fund's largest holding down
-        to this one, over all of the fund's lines and before the limit, so it stays the same
-        for a negative limit (the smallest holdings). The weight of the smallest holdings
+        Every fund lists its holdings largest first (with merge_share_classes, a merged issuer
+        moves to the place of its combined weight). Cumulative Weight is the running sum of the
+        weights from the fund's largest holding down to this one, over all of the fund's lines
+        and before the limit, so it stays the same for a negative limit (the smallest
+        holdings). The weight of the smallest holdings
         follows from it: the n smallest weigh the fund's total weight (the Cumulative Weight of
         its smallest holding, about 1) minus the Cumulative Weight of the holding just above
         them. That says, for example, how many of the smallest holdings weigh as much as the
@@ -561,22 +564,30 @@ class ETF:
         holdings = self._labelled_holdings(holdings, merge_share_classes)
 
         if not holdings.empty and "Weight" in holdings:
-            # The running sum from the largest holding down, before the limit, so the smallest
-            # holdings show how much of the fund lies above them.
+            # Every fund's holdings largest first (merged share classes move up), then the
+            # running sum from the largest down, before the limit, so the smallest holdings
+            # show how much of the fund lies above them.
             weight = pd.to_numeric(holdings["Weight"], errors="coerce")
-            descending = weight.reset_index(drop=True).sort_values(
-                ascending=False, kind="stable"
-            )
             funds = (
-                pd.Series(holdings.index.get_level_values(0))
+                holdings.index.get_level_values(0)
                 if isinstance(holdings.index, pd.MultiIndex)
-                else pd.Series(0, index=range(len(holdings)))
+                else pd.Index(np.zeros(len(holdings)))
             )
-            cumulative = descending.groupby(funds[descending.index]).cumsum()
+            fund_order = pd.Series(funds).map(
+                {fund: position for position, fund in enumerate(funds.unique())}
+            )
+            order = np.lexsort(
+                (-weight.fillna(-np.inf).to_numpy(), fund_order.to_numpy())
+            )
+            holdings = holdings.iloc[order]
             holdings.insert(
                 holdings.columns.get_loc("Weight") + 1,
                 "Cumulative Weight",
-                cumulative.sort_index().to_numpy(),
+                pd.to_numeric(holdings["Weight"], errors="coerce")
+                .fillna(0)
+                .groupby(fund_order.to_numpy()[order])
+                .cumsum()
+                .to_numpy(),
             )
 
         if limit is not None and not holdings.empty and "Weight" in holdings:

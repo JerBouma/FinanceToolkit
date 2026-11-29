@@ -470,7 +470,12 @@ instructions: >-
   answer: they say what was left out, ignored or converted. The _sources of an answer name the publishers its data
   comes from (such as FinancialModelingPrep or the Bank for International Settlements);
   mention them when citing the figures. To find which tickers exist (by sector, country
-  or exchange), use the Finance Database server.
+  or exchange), use the Finance Database server. The server's prompts (company_analysis,
+  financial_strength, portfolio_check, economy_check, week_ahead) list the calls of a full
+  analysis in order. In any analysis: quarterly ratios take trailing=4 for a trailing
+  year, growth on quarterly data takes lag=4 for the change on a year earlier, a company
+  outside the US is compared with its own index through benchmark_ticker, and banks and
+  insurers are not judged on interest coverage, EBITDA ratios or the Altman Z-score.
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Module → Python class mapping
@@ -1717,3 +1722,185 @@ countries_optional:
   - "get_stress_test_scenario"
   - "get_climate_scenario"
   - "get_long_run_asset_returns"
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Prompts: analyses a client offers as ready-made starts. Each text lists the calls
+# in order with the arguments that give correct answers, and the readings that go
+# wrong without them. {name} is replaced by the argument; an optional argument left
+# out is replaced by its default. prompt_rules is added to the end of every prompt.
+# ──────────────────────────────────────────────────────────────────────────────
+prompt_rules: >-
+  Rules for the answer: read the _notes of every answer before using it (they say what
+  was cut, ignored, converted or missing) and act on them. Rates, ratios and returns are
+  decimals (0.041 is 4.1%). Say the period each figure covers (the fiscal quarter or year,
+  the date range) and its currency; London prices are in pence (GBp). Use only figures
+  the tools returned: when one is missing, say so rather than estimating it. Name the
+  publishers in _sources. Describe what the figures show and how they compare; do not
+  recommend buying or selling.
+
+prompts:
+  - name: company_analysis
+    title: Company analysis
+    description: >-
+      Earnings, margins, returns on capital, balance sheet, valuation and share
+      performance of one company against its peers and its home index.
+    arguments:
+      - name: ticker
+        description: The company, e.g. ASML.AS or AAPL.
+        required: true
+      - name: peers
+        description: Up to four peers, e.g. AMAT,LRCX,KLAC. Left out, pick two to four from the profile's industry.
+        default: two to four peers you pick from the same industry
+    text: >-
+      Analyse {ticker} against {peers} with the Finance Toolkit.
+      1. market_data get_profile for all of them: names, industry, country and currency.
+      Pick the benchmark from the company's home market (^GSPC for the US, ^STOXX50E for the
+      euro area, ^FTSE for the UK, ^N225 for Japan) and pass it as benchmark_ticker in
+      steps 6 and 7; the default SPY only fits US companies.
+      2. market_data get_income_statement with quarterly=true, trailing=4 (the trailing
+      twelve months), show_columns='Revenue,Gross Profit,Operating Income,Net Income' and
+      limit=-5; then the same with growth=true and lag=4 for the change on a year earlier
+      (lag=1 would be quarter on quarter).
+      3. profitability with indicator=['get_gross_margin', 'get_operating_margin',
+      'get_return_on_invested_capital', 'get_interest_coverage_ratio'], quarterly=true,
+      trailing=4, limit=-5. Without trailing=4 a quarterly ratio covers one quarter only.
+      4. solvency get_net_debt_to_ebitda_ratio with quarterly=true, trailing=4, limit=-1.
+      For a bank or insurer leave out the interest coverage and the debt ratios and say why:
+      borrowing is its business.
+      5. valuation with indicator=['get_price_to_earnings_ratio', 'get_ev_to_ebitda_ratio',
+      'get_price_to_book_ratio'], quarterly=true, trailing=4, limit=-1.
+      6. performance get_returns with start_date on 1 January five years back, so every
+      year is a full one (the current year is the return so far).
+      7. risk get_maximum_drawdown with period='daily' and the same start_date: the worst
+      fall from a high over those years.
+      Then write what the business earns and how that changed, how its margins, returns on
+      capital and balance sheet compare to the peers, what the market pays for it, and how
+      the share did against the benchmark, including its worst fall. End with the two or
+      three figures that matter most and what they do not tell (one-off items, fiscal years
+      that end in different months, which the notes name).
+
+  - name: financial_strength
+    title: Financial strength
+    description: >-
+      How solid a set of companies is, with credit models for companies and capital and
+      returns for banks and insurers, and whether the market pays for it.
+    arguments:
+      - name: tickers
+        description: The companies, e.g. INGA.AS,BNP.PA,HSBA.L or KO,PEP,MDLZ.
+        required: true
+    text: >-
+      Assess the financial strength of {tickers} with the Finance Toolkit.
+      1. market_data get_profile: the industry and currency of each. Banks, insurers and
+      other financial companies are assessed apart from the rest.
+      2. For companies that are not financial: models get_altman_z_score and
+      get_piotroski_score (limit=-2), models get_synthetic_credit_rating (limit=-1), solvency
+      with indicator=['get_net_debt_to_ebitda_ratio', 'get_debt_to_equity_ratio'] and
+      profitability get_interest_coverage_ratio, both with quarterly=true, trailing=4,
+      limit=-1.
+      3. For banks and insurers: leave out the Altman Z-score, the Piotroski score, the
+      synthetic credit rating, the interest coverage and the EBITDA ratios, which assume a
+      company whose interest is a cost (for a bank it is its revenue), and say so. Use
+      solvency get_equity_multiplier (assets per unit of equity: higher is more leverage)
+      and profitability with indicator=['get_return_on_equity', 'get_return_on_assets'],
+      yearly, limit=-5, to see the level and its direction.
+      4. valuation get_price_to_book_ratio with limit=-1 for all of them.
+      Then rank them from strongest to weakest within each group, with the figures behind
+      each place, say where the measures disagree, and whether the price to book follows
+      the strength.
+
+  - name: portfolio_check
+    title: Portfolio check
+    description: >-
+      Where a portfolio's risk sits, how diversified it is, how it held up in past
+      crises and, optionally, which candidate would diversify it.
+    arguments:
+      - name: tickers
+        description: The holdings, e.g. NVDA,MSFT,VWCE.DE.
+        required: true
+      - name: weights
+        description: The weight of each holding, e.g. NVDA=0.4,MSFT=0.4,VWCE.DE=0.2. Left out, equal weights.
+        default: equal weights
+      - name: candidates
+        description: Tickers that could be added, e.g. JPM,XOM,JNJ.
+        default: none
+    text: >-
+      Check the portfolio {tickers} with {weights} using the Finance Toolkit. In every
+      portfolio call pass tickers='{tickers}', the weights as a mapping (weights that sum
+      to less than one leave the rest in cash at the risk free rate, which the notes
+      confirm), benchmark_ticker set to the index the portfolio is measured against, and
+      start_date three years back unless dates were given. Holdings in different
+      currencies are not converted: each return is in its own currency, which the notes
+      say.
+      1. portfolio get_risk_contributions with risk_measure='volatility': each holding's
+      weight, volatility, correlation with the portfolio and share of the risk. A share
+      above 100% or below 0 is real (a holding that offsets the others) and needs a sentence.
+      2. portfolio get_portfolio_risk_metrics and get_diversification_metrics.
+      3. portfolio get_stress_test: the historical scenarios. Coverage is the share of the
+      weights that had prices in a scenario, so one with low coverage says little.
+      4. performance get_correlation_matrix (monthly returns) for the holdings.
+      5. If a holding is a fund, portfolio get_look_through_exposure with by='sector' and
+      with by='country', and benchmark_ticker set to a fund such as SPY or VWCE.DE to
+      compare with (an index has no weightings).
+      6. Candidates: {candidates}. For each one, repeat steps 1 and 2 with the candidate
+      added at 10% and the other weights scaled to 90%, and compare the volatility and the
+      diversification ratio with the portfolio as it is. Skip this step when there are none.
+      Then say where the risk sits, how diversified the portfolio is (correlations tend to
+      rise in a sell-off), how it held up in the scenarios, and what the figures cannot show.
+
+  - name: economy_check
+    title: Economy check
+    description: >-
+      Where one or more economies stand in the cycle: growth, inflation, jobs, policy
+      rates and the yield curve, and what is due next.
+    arguments:
+      - name: countries
+        description: One or more countries, e.g. United States or Germany,France,Italy.
+        default: United States
+    text: >-
+      Where in the cycle is the economy of each of these: {countries}? Use the Finance
+      Toolkit, with start_date two years back and limit=-13 in every call (limit=-10 for
+      the daily policy rate), and use each country's last value that is not empty, with
+      its date: countries publish on different days, so the latest row can be empty for
+      one of them.
+      1. macroeconomics get_gross_domestic_product_growth with year_over_year=true (the
+      change on a year earlier; a quarter-on-quarter figure is not the annualized one the
+      US reports), and macroeconomics get_inflation_rate, also with measure='core'.
+      2. jobs get_unemployment_rate: its level and its direction over the last year.
+      3. rates get_central_bank_policy_rate and macroeconomics get_real_interest_rate
+      with rate_type='policy' (for a euro-area country pass 'Euro Area', whose rate it
+      has), and rates get_yield_curve_slope.
+      4. macroeconomics get_economic_calendar from today for 14 days with impact='High'
+      and the same countries: what is due.
+      Then place each country in the cycle (expansion, slowdown, contraction or recovery)
+      from growth, inflation against its central bank's target, the direction of
+      unemployment and the slope of the curve, and name the figure that argues against
+      that reading.
+
+  - name: week_ahead
+    title: Week ahead
+    description: >-
+      The economic releases and the earnings of the largest companies due in a week,
+      in order of the day.
+    arguments:
+      - name: start_date
+        description: The first day, e.g. 2026-11-30.
+        required: true
+      - name: end_date
+        description: The last day, e.g. 2026-12-04.
+        required: true
+      - name: countries
+        description: The countries whose releases to show.
+        default: United States,Euro Area,Germany,United Kingdom,Japan,China
+    text: >-
+      Prepare the week from {start_date} to {end_date} with the Finance Toolkit.
+      1. macroeconomics get_economic_calendar with start_date='{start_date}',
+      end_date='{end_date}', countries='{countries}' and impact='High'. Keep the national
+      headline releases and leave out regional ones (such as the German states' inflation
+      on the day of the national figure). The calendar has no release times: never add
+      times.
+      2. discovery get_earnings_calendar with the same dates, primary_only=true,
+      sort_by='market_cap', min_market_cap=50000000000 (USD) and limit=25. Show a mix of
+      regions rather than only the largest.
+      Use only the releases and companies the tools returned. Order them by day, give the
+      previous value and the consensus where the calendar has them, say in a sentence what
+      each of the main releases could change, and keep it to one screen.

@@ -89,6 +89,9 @@ def test_build_mcp_app_uses_global_cache_path(monkeypatch, tmp_path):
         def __init__(self, *args, **kwargs):
             pass
 
+        def add_prompt(self, prompt):
+            pass
+
     monkeypatch.delenv("FINANCE_TOOLKIT_CACHE_DB", raising=False)
     monkeypatch.delenv("FINANCE_TOOLKIT_CACHE_ENABLED", raising=False)
     monkeypatch.delenv("MCP_TRANSPORT", raising=False)

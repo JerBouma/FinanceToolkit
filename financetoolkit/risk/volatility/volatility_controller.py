@@ -1384,8 +1384,9 @@ class VolatilityRisk:
                 "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Volatility is calculated over a rolling window of this many periods (e.g. period='monthly'
-            and rolling=6 gives the rolling 6-month Volatility) instead of one value per `period`.
-            Only available for method="close_to_close". At least 2. Defaults to None.
+            and rolling=6 gives the rolling 6-month Volatility) instead of one value per `period`: the
+            standard deviation of the period's returns, not annualized (multiply by √12 for monthly
+            returns). Only available for method="close_to_close". At least 2. Defaults to None.
             method (str, optional): The Volatility estimator, as described above. Options are: "close_to_close"
                 (close-to-close), "parkinson" (Parkinson), "garman_klass" (Garman-Klass), "rogers_satchell"
                 (Rogers-Satchell), "yang_zhang" (Yang-Zhang), "garman_klass_yang_zhang" (Garman-Klass Yang-Zhang),
@@ -1997,7 +1998,8 @@ class VolatilityRisk:
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Excess Volatility is calculated over a rolling window of this many periods (e.g.
             period='monthly' and rolling=6 gives the rolling 6-month Excess Volatility) instead of
-            one value per `period`. At least 2. Defaults to None.
+            one value per `period`: the standard deviation of the period's excess returns, not
+            annualized (multiply by √12 for monthly returns). At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Excess Volatility values

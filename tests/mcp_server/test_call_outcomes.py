@@ -8,6 +8,7 @@ import threading
 import pandas as pd
 import pytest
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from starlette.testclient import TestClient
 
 from financetoolkit.mcp_server import mcp_controller
@@ -57,7 +58,11 @@ def counted_tool(analytics, tool_name):
     tool = analytics.counted(tool_name, function, _indicator_count)
 
     def call(**arguments):
-        return asyncio.run(tool(**arguments))
+        # A refused call raises a ToolError, which the client receives flagged as an error.
+        try:
+            return asyncio.run(tool(**arguments))
+        except ToolError as refusal:
+            return str(refusal)
 
     return call
 
@@ -119,7 +124,7 @@ def test_a_refused_call_is_counted_as_invalid(tmp_path, answers):
         "valuation:get_price_to_earnings_ratio": {"invalid": 3},
         "valuation:get_price_to_book_ratio": {"invalid": 1},
     }
-    # A refused call still returned, so it is no failed call.
+    # A refused call is answered with why (flagged as an error), so it is no failed call.
     assert analytics.failed_calls == 0
 
 

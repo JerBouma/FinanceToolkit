@@ -2795,8 +2795,9 @@ class Toolkit:
                 (daily data), "weekly" (weekly data), "monthly" (monthly data), "quarterly" (quarterly data),
                 "yearly" (yearly data). Defaults to "daily".
             return_column (str): The column to use for the return calculation. Defaults to "Adj Close".
-            include_dividends (bool): Defines whether to include dividends in the return calculation.
-            Defaults to True.
+            include_dividends (bool): Defines whether to include dividends in the return calculation. Without
+                them the Return is the price return, calculated on the Close rather than on the
+                dividend-adjusted close of `return_column`. Defaults to True.
             fill_nan (bool): Defines whether to forward fill NaN values. This defaults
             to True to prevent holes in the dataset. This is especially relevant for
             technical indicators.
@@ -2869,6 +2870,10 @@ class Toolkit:
         # frame is rounded. Rounded returns would move results: a downside beta selects the
         # periods the benchmark fell, and a return rounded to 0 drops out of that selection.
         resolved_rounding = rounding if rounding is not None else self._rounding
+        # The adjusted close holds the dividends (FinancialModelingPrep's and Yahoo Finance's
+        # alike), so without them the Return is the price return on the Close.
+        if not include_dividends and return_column == "Adj Close":
+            return_column = "Close"
         daily_historical_params = (
             resolved_enforce_source,
             return_column,

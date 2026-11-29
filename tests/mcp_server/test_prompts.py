@@ -96,3 +96,12 @@ def test_every_prompt_ends_with_the_rules_for_the_answer():
     for text in texts.values():
         assert "read the _notes of every answer" in text
         assert text.endswith("do not recommend buying or selling.")
+
+
+def test_a_prompt_needs_at_most_its_subject_and_defaults_the_rest():
+    prompts, _, _ = asyncio.run(_prompts_and_tools())
+
+    for prompt in prompts:
+        required = [argument.name for argument in prompt.arguments if argument.required]
+        assert set(required) <= {"ticker", "tickers"}, prompt.name
+        assert len(required) <= 1, prompt.name

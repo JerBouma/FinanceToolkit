@@ -2225,6 +2225,7 @@ class ToolRegistry:
         full_text_methods: list[str] | None = None,
         tickers_optional: list[str] | None = None,
         parameter_limits: dict[str, Any] | None = None,
+        undated_methods: list[str] | None = None,
     ) -> None:
         """Initialise the registry with the FastMCP instance and shared subsystems.
 
@@ -2272,6 +2273,9 @@ class ToolRegistry:
                 ("products"), see coercion_model.size_limit_problem, and the values refused
                 per indicator ("refused_values"), see coercion_model.refused_value_problem.
                 Defaults to None (no limits).
+            undated_methods (list[str] | None): The "tool.method" indicators whose answer is
+                the latest published data whatever the date range, such as fund holdings; a
+                start_date or end_date given to them is named as ignored. Defaults to None.
         """
         self._mcp = mcp
         self._provider = provider
@@ -2302,6 +2306,7 @@ class ToolRegistry:
         self._full_text_methods: frozenset[str] = frozenset(full_text_methods or [])
         self._tickers_optional: frozenset[str] = frozenset(tickers_optional or [])
         self._parameter_limits: dict[str, Any] = parameter_limits or {}
+        self._undated_methods: frozenset[str] = frozenset(undated_methods or [])
 
     @staticmethod
     def _resolve_class_map(class_map: dict[str, str]) -> dict[str, type]:
@@ -3328,6 +3333,11 @@ class ToolRegistry:
             if portfolio_inputs is not None:
                 start_date = given_dates.get("start_date", "")
                 end_date = ""
+            # The fund holdings and weightings are the latest published, whatever the range
+            # (config.yaml undated_methods), so a range given to them is named as ignored
+            # rather than read as the date of the positions.
+            elif f"{tool_name}.{method_name}" in self._undated_methods:
+                ignored_params.extend(given_dates)
 
             # MCP-only defaults (config.yaml method_defaults) keep a broad request small: they
             # apply only to what the caller left unset, so an explicit value always wins. The

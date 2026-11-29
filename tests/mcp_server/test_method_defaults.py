@@ -1086,3 +1086,21 @@ def test_a_conditional_server_default_leaves_the_other_case_alone(captured):
     assert "this server's default" in fixed
     assert captured[1].get("threshold") is None
     assert "this server's default" not in expanding
+
+
+def test_a_range_given_to_fund_holdings_is_named_as_ignored(captured):
+    # The holdings are the latest published whatever the range (config.yaml undated_methods).
+    def holdings(**arguments):
+        return asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "etf", {"indicator": "get_holdings", "tickers": "SPY", **arguments}
+            )
+        )[0].text
+
+    assert "`start_date` is not used by `get_holdings`" in holdings(
+        start_date="2026-01-01"
+    )
+    assert "`start_date`, `end_date` are not used by `get_holdings`" in holdings(
+        start_date="2026-01-01", end_date="2026-06-30"
+    )
+    assert "not used by" not in holdings()

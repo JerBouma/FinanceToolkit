@@ -9,6 +9,7 @@ import pandas as pd
 
 from financetoolkit import currencies_model
 from financetoolkit.etf import etf_model
+from financetoolkit.helpers import label_holdings
 from financetoolkit.portfolio import portfolio_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -341,14 +342,9 @@ class ETF:
             if fund not in self._funds():
                 continue
             fund_holdings = holdings.loc[fund]
-            # A holding without a symbol (a bond, cash) is identified by its ISIN or name.
-            keys = pd.Series(fund_holdings.index.astype(str), index=fund_holdings.index)
-            for fallback in ("ISIN", "Name"):
-                if fallback in fund_holdings:
-                    missing = keys.str.strip().isin(["", "nan", "None"])
-                    keys = keys.where(~missing, fund_holdings[fallback].astype(str))
             fund_weights = pd.to_numeric(fund_holdings["Weight"], errors="coerce")
-            fund_weights.index = keys.to_numpy()
+            # A holding without a symbol (a bond, cash) is identified by its ISIN or name.
+            fund_weights.index = label_holdings(fund_holdings).to_numpy()
             fund_weights = fund_weights.groupby(level=0).sum().dropna()
             # Short positions and derivatives with a negative weight do not add to exposure.
             fund_weights = fund_weights[fund_weights > 0]
@@ -413,6 +409,12 @@ class ETF:
         Tickers that are not an ETF or fund have no holdings and return no data. They are not
         removed from the Toolkit instance.
 
+        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's
+        dates. "Updated At" is the date Financial Modeling Prep updated them, not the date of
+        the positions: those can be weeks older, and differ between funds updated on the same
+        day. A holding without a symbol (a bond, cash, a future) is labelled by its ISIN or,
+        without one, its name.
+
         Also known as: fund holdings, ETF constituents, fund portfolio.
 
         Args:
@@ -474,18 +476,41 @@ class ETF:
         if holdings is None:
             return None
 
+        if not holdings.empty:
+            # A holding without a symbol (a bond, cash, a future) is named by its ISIN or
+            # name, so a bond fund's holdings do not all share an empty label.
+            holdings = holdings.set_axis(
+                pd.MultiIndex.from_arrays(
+                    [
+                        holdings.index.get_level_values(0),
+                        label_holdings(holdings.droplevel(0)),
+                    ],
+                    names=holdings.index.names,
+                )
+                if isinstance(holdings.index, pd.MultiIndex)
+                else label_holdings(holdings)
+            )
+
         if limit is not None and not holdings.empty and "Weight" in holdings:
             # The largest holdings of each fund (or, for a negative limit, the smallest), as
-            # a full fund can hold thousands.
+            # a full fund can hold thousands. The funds are put back in their own order with
+            # a stable sort, as labels can repeat within a fund (two cash lines).
+            fund_order = {
+                fund: position
+                for position, fund in enumerate(
+                    holdings.index.get_level_values(0).unique()
+                )
+            }
             holdings = (
                 holdings.assign(
-                    _weight=pd.to_numeric(holdings["Weight"], errors="coerce")
+                    _weight=pd.to_numeric(holdings["Weight"], errors="coerce"),
+                    _fund=holdings.index.get_level_values(0).map(fund_order).to_numpy(),
                 )
                 .sort_values("_weight", ascending=limit < 0, kind="stable")
                 .groupby(level=0, sort=False)
                 .head(abs(limit))
-                .drop(columns="_weight")
-                .reindex(holdings.index.get_level_values(0).unique(), level=0)
+                .sort_values("_fund", kind="stable")
+                .drop(columns=["_weight", "_fund"])
             )
 
         holdings = apply_rounding(
@@ -1059,6 +1084,10 @@ class ETF:
         whose ten largest make up a third of it behaves like a fund of far fewer stocks; the effective number says how
         many equally weighted holdings would give the same concentration.
 
+        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's
+        dates; their "Updated At" (see get_holdings) is the date Financial Modeling Prep updated
+        them, and the positions can be weeks older.
+
         Also known as: fund concentration, top 10 weight, Herfindahl index, effective number of
         holdings.
 
@@ -1125,6 +1154,11 @@ class ETF:
         itself on the diagonal (1 for a complete list).
         One minus the overlap equals the active share (see get_active_share, which scales the
         weights) only for funds whose listed weights each add up to one.
+
+        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's
+        dates; their "Updated At" (see get_holdings) is the date Financial Modeling Prep updated
+        them, and the positions can be weeks older and of different dates per fund, so two funds
+        can be compared on positions some weeks apart.
 
         Also known as: ETF overlap, portfolio overlap, holdings overlap.
 
@@ -1622,6 +1656,9 @@ class ETF:
         back) the period, the less precise the split. The Remainder row holds what the priced
         holdings do not explain: cash, holdings without a symbol or price (bonds, futures) and
         that drift. The Total row is the fund's own price return, so the rows add up to it.
+        The "Updated At" of the holdings (see get_holdings) is the date Financial Modeling Prep
+        updated them, and the positions it publishes can be weeks older than that update, so
+        the weights can be of an earlier close than the one taken here.
         The prices of holdings listed in another currency than the fund are converted into
         the fund's currency at the exchange rate of every date, so their returns include the
         currency's move, as the fund earns them.

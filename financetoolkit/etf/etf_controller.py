@@ -337,17 +337,16 @@ class ETF:
         """
         The holdings of every fund indexed by fund and label, a holding without a symbol (a
         bond, cash, a future) named by its ISIN or name, so a bond fund's holdings do not all
-        share an empty label; with merge_share_classes, one row per issuer.
+        share an empty label; with merge_share_classes, one row per issuer. The Security
+        column is False for the cash, derivative and stub lines (see etf_model.is_security).
         """
         if holdings.empty:
             return holdings
         if not isinstance(holdings.index, pd.MultiIndex):
             holdings = holdings.set_axis(label_holdings(holdings))
-            return (
-                etf_model.merge_share_classes(holdings)
-                if merge_share_classes
-                else holdings
-            )
+            if merge_share_classes:
+                holdings = etf_model.merge_share_classes(holdings)
+            return holdings.assign(Security=etf_model.is_security(holdings))
 
         funds = {}
         without_cusip = []
@@ -375,16 +374,24 @@ class ETF:
                 "are not merged.",
                 ", ".join(without_cusip),
             )
-        return pd.concat(funds, names=holdings.index.names)
+        holdings = pd.concat(funds, names=holdings.index.names)
+        return holdings.assign(Security=etf_model.is_security(holdings))
 
-    def _weights(self, merge_share_classes: bool = False) -> dict[str, pd.Series]:
-        """The weight of every holding per fund, from the holdings."""
+    def _weights(
+        self, merge_share_classes: bool = False, securities_only: bool = False
+    ) -> dict[str, pd.Series]:
+        """
+        The weight of every holding per fund, from the holdings; with securities_only, without
+        the cash, derivative and stub lines.
+        """
         holdings = self._fund_data_function("holdings")
         if holdings is None or holdings.empty:
             raise ValueError(
                 "No holdings are available for these tickers; only ETFs and funds have them."
             )
         holdings = self._labelled_holdings(holdings, merge_share_classes)
+        if securities_only:
+            holdings = holdings[holdings["Security"]]
         weights = {}
         for fund in holdings.index.get_level_values(0).unique():
             if fund not in self._funds():
@@ -461,6 +468,27 @@ class ETF:
         day. A holding without a symbol (a bond, cash, a future) is labelled by its ISIN or,
         without one, its name.
 
+        Every line of the fund is kept, also those that are not a security: Security is False
+        for cash, collateral, pending dividends, margin, futures with an expiry, the contra
+        lines that offset a future or stand in for a contingent value right, and cash sweep
+        funds (such as "US DOLLAR", "CASH & EQUIVALENTS", "CME E-Mini NASDAQ 100 Index Future
+        12/18/2026" or "MKTLIQ 12/31/2049"). They are recognized by their name and CUSIP with
+        narrow rules, so "Dollar General Corp", "Future plc" and "Cash America International"
+        stay securities; get_concentration measures the securities only.
+
+        Cumulative Weight is the running sum of the weights from the fund's largest holding down
+        to this one, over all of the fund's lines and before the limit, so it stays the same
+        for a negative limit (the smallest holdings). The weight of the smallest holdings
+        follows from it: the n smallest weigh the fund's total weight (the Cumulative Weight of
+        its smallest holding, about 1) minus the Cumulative Weight of the holding just above
+        them. That says, for example, how many of the smallest holdings weigh as much as the
+        largest one.
+
+        The formula is as follows:
+
+        - Cumulative Weight i = Σ Weight j over the holdings j at least as large as holding i
+        - Weight of the n smallest = Total Weight - Cumulative Weight of the (n + 1)th smallest
+
         Also known as: fund holdings, ETF constituents, fund portfolio.
 
         Args:
@@ -487,7 +515,9 @@ class ETF:
 
         Returns:
             pd.DataFrame | None: The holdings per fund, indexed by asset (only by asset for a
-            single fund). None without an API key.
+            single fund), with the Name, ISIN, CUSIP, Shares, Weight, Cumulative Weight, Market
+            Value and Updated At where the source has them, and Security. None without an API
+            key.
 
         As an example:
 
@@ -529,6 +559,25 @@ class ETF:
             return None
 
         holdings = self._labelled_holdings(holdings, merge_share_classes)
+
+        if not holdings.empty and "Weight" in holdings:
+            # The running sum from the largest holding down, before the limit, so the smallest
+            # holdings show how much of the fund lies above them.
+            weight = pd.to_numeric(holdings["Weight"], errors="coerce")
+            descending = weight.reset_index(drop=True).sort_values(
+                ascending=False, kind="stable"
+            )
+            funds = (
+                pd.Series(holdings.index.get_level_values(0))
+                if isinstance(holdings.index, pd.MultiIndex)
+                else pd.Series(0, index=range(len(holdings)))
+            )
+            cumulative = descending.groupby(funds[descending.index]).cumsum()
+            holdings.insert(
+                holdings.columns.get_loc("Weight") + 1,
+                "Cumulative Weight",
+                cumulative.sort_index().to_numpy(),
+            )
 
         if limit is not None and not holdings.empty and "Weight" in holdings:
             # The largest holdings of each fund (or, for a negative limit, the smallest), as
@@ -1126,6 +1175,12 @@ class ETF:
         whose ten largest make up a third of it behaves like a fund of far fewer stocks; the effective number says how
         many equally weighted holdings would give the same concentration.
 
+        The measures cover the fund's securities only: cash, collateral, pending dividends,
+        margin, futures, contra lines and cash sweep funds (the lines get_holdings marks as not
+        a Security) are left out, so they neither count as holdings nor carry weight. Their
+        signed total is the Cash and Derivatives Weight, so nothing is hidden: a future and the
+        contra line that offsets it add up to about zero.
+
         The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's
         dates; their "Updated At" (see get_holdings) is the date Financial Modeling Prep updated
         them, and the positions can be weeks older.
@@ -1152,7 +1207,9 @@ class ETF:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The concentration measures (rows) per fund (columns).
+            pd.DataFrame: The Number of Holdings, Largest Holding, Largest Weight, Top 10 Weight,
+            Herfindahl-Hirschman Index, Effective Number of Holdings and Cash and Derivatives
+            Weight (rows) per fund (columns).
 
         As an example:
 
@@ -1175,10 +1232,22 @@ class ETF:
         | Herfindahl-Hirschman Index   | 0.023   | 0.0316  | 0.002    |
         | Effective Number of Holdings | 43.4661 | 31.6935 | 497.7398 |
         """
+        weights = self._weights(merge_share_classes, securities_only=True)
+        # The signed sum of the cash, derivative and stub lines (a short future's contra line
+        # counts negative), NaN for a fund without holdings.
+        holdings = self._labelled_holdings(
+            self._fund_data_function("holdings"), merge_share_classes
+        )
+        other_lines = pd.to_numeric(holdings["Weight"], errors="coerce").where(
+            ~holdings["Security"], 0
+        )
+        other_weights = other_lines.groupby(level=0).sum()
         concentration = pd.DataFrame(
             {
-                fund: etf_model.get_concentration(weights)
-                for fund, weights in self._weights(merge_share_classes).items()
+                fund: etf_model.get_concentration(
+                    fund_weights, float(other_weights.get(fund, float("nan")))
+                )
+                for fund, fund_weights in weights.items()
             }
         )
         numeric = concentration.drop(index="Largest Holding").apply(

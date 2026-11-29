@@ -2,6 +2,8 @@
 
 __docformat__ = "google"
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -31,8 +33,34 @@ TOP_HOLDINGS = 10
 # a rounding error rather than a valuation.
 CANCELLED_EARNINGS = 1e-9
 
+# The names of the lines of a fund's holdings that are not a security: cash, collateral,
+# pending dividends, margin, the contra lines that offset a future or stand in for a
+# contingent value right, futures with an expiry (so "Future plc" stays a stock) and cash
+# sweep funds (Vanguard's MKTLIQ).
+NOT_A_SECURITY = re.compile(
+    r"\b(?:COLLATERAL|PENDING|CONTRA|MARGIN|MKTLIQ)\b|\bLIQUIDITY\s+FUND\b"
+    r"|\bFUT(?:URES?)?\b\s+(?:\d|(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\b)",
+    re.IGNORECASE,
+)
+# A currency named in full ("US DOLLAR", "JAPANESE YEN", "POUND STERLING") or by its code.
+CURRENCY = (
+    r"(?:(?:[A-Z.]+\s+){0,2}(?:DOLLARS?|EUROS?|YEN|POUNDS?(?:\s+STERLING)?|STERLING|FRANCS?"
+    r"|KRON[AEOR]R?|YUAN|RENMINBI|WON|RUPEES?|PESOS?|REAL|RAND|SHEKELS?|ZLOTY|FORINT|RINGGIT"
+    r"|BAHT|LIRA|RUPIAH)|USD|EUR|JPY|GBP|CHF|CAD|AUD|HKD|SGD|NZD|SEK|NOK|DKK|CNY|CNH|KRW|INR|MXN"
+    r"|BRL|ZAR|TWD|ILS|PLN|HUF|MYR|THB|TRY|IDR)"
+)
+# A name that is only a currency, or cash with at most a currency and "& Equivalents", so a
+# company named after cash ("Cash America") stays a stock.
+CASH_OR_CURRENCY = re.compile(
+    rf"^\s*(?:{CURRENCY}|(?:{CURRENCY}\s+)?CASH(?:\s+{CURRENCY})?"
+    r"(?:\s*(?:&|AND)\s*(?:CASH\s+)?EQUIVALENTS?)?)\s*$",
+    re.IGNORECASE,
+)
 
-def get_concentration(weights: pd.Series) -> pd.Series:
+
+def get_concentration(
+    weights: pd.Series, cash_and_derivatives_weight: float = np.nan
+) -> pd.Series:
     """
     Calculate how concentrated a fund is in its largest holdings.
 
@@ -42,12 +70,19 @@ def get_concentration(weights: pd.Series) -> pd.Series:
     (one over that index). A fund of 500 holdings whose ten largest make up 40% of it behaves like a fund of far fewer
     stocks; the effective number says how many equally weighted holdings would give the same concentration.
 
+    The weights are those of the securities; the weight of the fund's cash, derivative and
+    stub lines (see is_security) is passed separately and reported as it is, so what the
+    measures leave out stays visible.
+
     Args:
         weights (pd.Series): The weight of every holding, as decimals.
+        cash_and_derivatives_weight (float, optional): The signed sum of the weights of the
+            fund's cash, derivative and stub lines, as a decimal. Defaults to NaN (unknown).
 
     Returns:
         pd.Series: The Number of Holdings, Largest Holding, Largest Weight, Top 10 Weight,
-        Herfindahl-Hirschman Index and Effective Number of Holdings.
+        Herfindahl-Hirschman Index, Effective Number of Holdings and Cash and Derivatives
+        Weight.
     """
     weights = weights.dropna()
     weights = weights[weights > 0].sort_values(ascending=False)
@@ -61,6 +96,7 @@ def get_concentration(weights: pd.Series) -> pd.Series:
                 "Top 10 Weight": np.nan,
                 "Herfindahl-Hirschman Index": np.nan,
                 "Effective Number of Holdings": np.nan,
+                "Cash and Derivatives Weight": cash_and_derivatives_weight,
             }
         )
 
@@ -76,8 +112,48 @@ def get_concentration(weights: pd.Series) -> pd.Series:
             "Top 10 Weight": float(weights.iloc[:TOP_HOLDINGS].sum()),
             "Herfindahl-Hirschman Index": herfindahl,
             "Effective Number of Holdings": 1 / herfindahl,
+            "Cash and Derivatives Weight": cash_and_derivatives_weight,
         }
     )
+
+
+def is_security(holdings: pd.DataFrame) -> pd.Series:
+    """
+    Flag which lines of a fund's holdings are securities rather than cash, derivatives or stubs.
+
+    Flag the lines of a fund's holdings that are securities (stocks, bonds, funds) and not cash, collateral, pending
+    dividends, margin, futures or the contra lines that offset a future or stand in for a contingent value right,
+    from their Name and CUSIP. The rules are deliberately narrow, so a company whose name contains such a word stays
+    a security:
+
+    - The words Collateral, Pending, Contra, Margin and MKTLIQ (Vanguard's cash sweep), or Liquidity Fund.
+    - Future, Futures or Fut followed by a number or a month (an expiry such as "12/18/2026" or "DEC 18 26"), so
+      "Future plc" is a stock.
+    - A name that is only a currency ("US DOLLAR", "EURO", "JAPANESE YEN", "POUND STERLING", "USD"), or only cash
+      with at most a currency and "& Equivalents" ("CASH", "USD CASH", "CASH & EQUIVALENTS"), so "Cash America
+      International" and "Dollar General Corp" are stocks.
+    - A CUSIP starting with 999 or CASH, which fund administrators use for cash lines.
+
+    A missing ISIN is not a sign of cash: Financial Modeling Prep lists Asian stocks and Treasuries without one.
+
+    Args:
+        holdings (pd.DataFrame): The holdings of one or more funds, with the Name and CUSIP
+            columns where the source has them.
+
+    Returns:
+        pd.Series: True for every security and False for the cash, derivative and stub lines,
+        with the index of the holdings.
+    """
+    flagged = pd.Series(False, index=holdings.index)
+    if "Name" in holdings:
+        names = holdings["Name"].fillna("").astype(str)
+        flagged |= names.str.contains(NOT_A_SECURITY) | names.str.fullmatch(
+            CASH_OR_CURRENCY
+        )
+    if "CUSIP" in holdings:
+        cusips = holdings["CUSIP"].fillna("").astype(str).str.strip().str.upper()
+        flagged |= cusips.str.startswith(("999", "CASH"))
+    return ~flagged
 
 
 def merge_share_classes(holdings: pd.DataFrame) -> pd.DataFrame:

@@ -939,3 +939,98 @@ def test_share_classes_merge_in_the_holdings_and_the_concentration(caplog):
         pytest.approx(0.0466),
         pytest.approx(0.03),
     ]
+
+
+def test_cash_and_derivatives_are_kept_in_the_holdings_but_not_measured():
+    holdings = pd.concat(
+        {
+            "SPY": pd.DataFrame(
+                {
+                    "Name": [
+                        "Alphabet Inc Class A",
+                        "Apple Inc",
+                        "Alphabet Inc Class C",
+                        "US DOLLAR",
+                        "CONTRA HOLOGIC INCORPO",
+                    ],
+                    "CUSIP": ["02079K305", "037833100", "02079K107", "999USDZ92", ""],
+                    "Weight": [0.4, 0.45, 0.14, 0.01, 0.0],
+                },
+                index=pd.Index(["GOOGL", "AAPL", "GOOG", "", "2602335D"], name="Asset"),
+            ),
+            "QQQ": pd.DataFrame(
+                {
+                    "Name": [
+                        "NVIDIA Corp",
+                        "CME E-Mini NASDAQ 100 Index Future 12/18/2026",
+                        "Future PLC",
+                        "CONTRA FUTURE FUTURE DEC 18 26 12/18/2026",
+                    ],
+                    "CUSIP": ["67066G104", "", "", ""],
+                    "Weight": [0.9, 0.05, 0.1, -0.05],
+                },
+                index=pd.Index(["NVDA", "", "FUTR.L", ""], name="Asset"),
+            ),
+        },
+        names=[None, "Asset"],
+    )
+    etf = ETF(
+        tickers=["SPY", "QQQ"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: holdings,
+        ratios_function=lambda tickers: pd.DataFrame(),
+    )
+
+    full = etf.get_holdings(rounding=8)
+    concentration = etf.get_concentration(rounding=8)
+    merged = etf.get_concentration(merge_share_classes=True, rounding=8)
+
+    # Every line stays in the holdings, marked.
+    assert list(full.loc["SPY", "Security"]) == [True, True, True, False, False]
+    assert list(full.loc["QQQ", "Security"]) == [True, False, True, False]
+    assert concentration.loc["Number of Holdings", "SPY"] == 3  # noqa: PLR2004
+    assert merged.loc["Number of Holdings", "SPY"] == 2  # noqa: PLR2004
+    assert concentration.loc["Cash and Derivatives Weight", "SPY"] == pytest.approx(
+        0.01
+    )
+    # The future and its contra line cancel out; "Future PLC" is a stock.
+    assert concentration.loc["Number of Holdings", "QQQ"] == 2  # noqa: PLR2004
+    assert concentration.loc["Cash and Derivatives Weight", "QQQ"] == pytest.approx(0)
+    assert concentration.loc["Top 10 Weight", "QQQ"] == pytest.approx(1.0)
+
+
+def test_the_cumulative_weight_runs_from_the_largest_holding_down():
+    holdings = pd.concat(
+        {
+            fund: pd.DataFrame(
+                {"Weight": weights},
+                index=pd.Index(list("ABCD")[: len(weights)], name="Asset"),
+            )
+            for fund, weights in {
+                "AAA": [0.4, 0.1, 0.3, 0.2],
+                "BBB": [0.7, 0.3],
+            }.items()
+        },
+        names=[None, "Asset"],
+    )
+    etf = ETF(
+        tickers=["AAA", "BBB"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: holdings,
+        ratios_function=lambda tickers: pd.DataFrame(),
+    )
+
+    full = etf.get_holdings(rounding=8)
+    smallest = etf.get_holdings(limit=-2, rounding=8)
+
+    # The table keeps the fund's order; the running sum follows the weights.
+    assert list(full.loc["AAA", "Cumulative Weight"]) == pytest.approx(
+        [0.4, 1.0, 0.7, 0.9]
+    )
+    assert list(full.loc["BBB", "Cumulative Weight"]) == pytest.approx([0.7, 1.0])
+    assert list(full.columns) == ["Weight", "Cumulative Weight", "Security"]
+    # The two smallest of AAA weigh 1 minus the Cumulative Weight of the holding above them.
+    assert list(smallest.loc["AAA", "Cumulative Weight"]) == pytest.approx([1.0, 0.9])
+    assert 1 - full.loc[("AAA", "C"), "Cumulative Weight"] == pytest.approx(
+        smallest.loc["AAA", "Weight"].sum()
+    )

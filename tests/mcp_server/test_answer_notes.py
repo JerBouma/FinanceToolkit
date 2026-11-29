@@ -322,3 +322,142 @@ def test_year_over_year_growth_is_read_once_a_year(answer):
     )
 
     assert [row["date"] for row in result["data"]] == ["2024Q4", "2025Q4"]
+
+
+def test_a_look_through_exposure_names_no_fund_as_missing(answer):
+    answer["result"] = pd.DataFrame(
+        {"Exposure": [0.2555, 0.1012]},
+        index=pd.Index(["AAPL", "ASML.AS"], name="Asset"),
+    )
+
+    result = call(
+        "portfolio",
+        {
+            "indicator": "get_look_through_exposure",
+            "tickers": "QQQ,VWCE.DE,AAPL,ASML.AS",
+            "weights": {"QQQ": 0.5, "VWCE.DE": 0.2, "AAPL": 0.2, "ASML.AS": 0.1},
+        },
+    )
+
+    # A table alone is an answer without notes.
+    assert isinstance(result, list)
+
+
+def test_a_listed_ticker_without_statements_is_named_as_such(answer, monkeypatch):
+    answer["result"] = pd.DataFrame(
+        {"KO": [0.0216]}, index=pd.period_range("2026-11-27", periods=1, freq="D")
+    )
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_listings",
+        lambda self, **kwargs: {
+            "KO": {"Instrument Type": "EQUITY"},
+            "BND": {"Instrument Type": "ETF"},
+        },
+    )
+
+    result = call(
+        "valuation",
+        {
+            "indicator": "get_dividend_yield",
+            "tickers": "KO,BND,NOPE",
+            "show_daily": True,
+        },
+    )
+
+    assert (
+        "BND (ETF) is left out: listed, but without financial statements (as funds are), "
+        "which `get_dividend_yield` is calculated from." in result["_notes"]
+    )
+    assert any(
+        note.startswith("No data is available for NOPE,") for note in result["_notes"]
+    )
+
+
+def test_an_isin_is_read_as_a_ticker_and_named(answer, monkeypatch):
+    from financetoolkit import yfinance_model
+    from financetoolkit.mcp_server.registry import registry_controller
+
+    asked = []
+
+    def call_method(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        asked.append(kwargs["tickers"])
+        return answer["result"]
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", call_method)
+    monkeypatch.setattr(registry_controller, "_ISIN_TICKERS", {})
+    monkeypatch.setattr(
+        yfinance_model,
+        "convert_isin_to_ticker",
+        lambda isin: "VWRA.L" if isin == "IE00BK5BQT80" else isin,
+    )
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_listings",
+        lambda self, **kwargs: {
+            "VWRA.L": {"Exchange Name": "LSE", "Currency": "USD"},
+            "VWCE.DE": {"Exchange Name": "GER", "Currency": "EUR"},
+        },
+    )
+    answer["result"] = pd.DataFrame(
+        {"VWRA.L": [180.98], "VWCE.DE": [165.46]},
+        index=pd.period_range("2026-11-27", periods=1, freq="D"),
+    )
+
+    result = call(
+        "market_data",
+        {"indicator": "get_historical_data", "tickers": "IE00BK5BQT80,VWCE.DE"},
+    )
+
+    assert asked == [["VWRA.L", "VWCE.DE"]]
+    assert (
+        "IE00BK5BQT80 is read as VWRA.L (exchange LSE, prices in USD), the listing Yahoo "
+        "Finance's search finds first; an ISIN can have several listings, so pass the "
+        "ticker of another to use it." in result["_notes"]
+    )
+    assert (
+        "The prices are in each ticker's listing currency (VWRA.L: USD, VWCE.DE: EUR)."
+        in (result["_notes"])
+    )
+    assert not any("left out" in note for note in result["_notes"])
+
+
+def test_prices_all_in_us_dollars_name_no_currency(answer, monkeypatch):
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_listings",
+        lambda self, **kwargs: {
+            "AAPL": {"Currency": "USD"},
+            "MSFT": {"Currency": "USD"},
+        },
+    )
+    answer["result"] = pd.DataFrame(
+        {"Price": [230.0, 480.0]}, index=pd.Index(["AAPL", "MSFT"])
+    )
+
+    result = call("market_data", {"indicator": "get_quote", "tickers": "AAPL,MSFT"})
+
+    # A table alone is an answer without notes.
+    assert isinstance(result, list)
+
+
+def test_a_rolling_volatility_says_it_is_not_annualized(answer):
+    answer["result"] = pd.DataFrame(
+        {"AAPL": [0.0615]}, index=pd.period_range("2026-10", periods=1, freq="M")
+    )
+
+    result = call(
+        "risk",
+        {
+            "indicator": "get_volatility",
+            "tickers": "AAPL",
+            "period": "monthly",
+            "rolling": 12,
+        },
+    )
+
+    assert (
+        "A rolling volatility is the standard deviation of the monthly returns over 12 "
+        "months, not annualized: multiply it by the square root of 12 for an annualized "
+        "one." in result["_notes"]
+    )

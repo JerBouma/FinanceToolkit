@@ -8,7 +8,7 @@ import pytest
 
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
-from tests.mcp_server.answers import read_answer
+from tests.mcp_server.answers import answer_text, read_answer
 
 
 @pytest.fixture
@@ -56,14 +56,10 @@ def test_economic_calendar_explicit_values_win(captured):
 
 
 def call_performance(**arguments):
-    result = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "performance",
-            {"indicator": "get_sharpe_ratio", "tickers": "AAPL", **arguments},
-        )
+    return answer_text(
+        "performance",
+        {"indicator": "get_sharpe_ratio", "tickers": "AAPL", **arguments},
     )
-
-    return str(result)
 
 
 def test_daily_performance_needs_a_rolling_window(captured):
@@ -179,13 +175,9 @@ def test_a_transcript_is_one_full_call_of_one_ticker(monkeypatch):
     monkeypatch.setattr(ToolkitProvider, "call_method", transcript)
 
     def call(**arguments):
-        result = asyncio.run(
-            mcp_controller.mcp.call_tool(
-                "market_data",
-                {"indicator": "get_earnings_call_transcripts", **arguments},
-            )
+        return answer_text(
+            "market_data", {"indicator": "get_earnings_call_transcripts", **arguments}
         )
-        return result[0].text
 
     # 150,000 characters, well over the response size, and still returned in full.
     text = call(tickers="AAPL", fiscal_period="2025Q4")
@@ -201,11 +193,9 @@ def test_a_transcript_is_one_full_call_of_one_ticker(monkeypatch):
 
 
 def test_missing_required_inputs_are_named(captured):
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "econometrics", {"indicator": "get_chow_test", "tickers": "MSFT"}
-        )
-    )[0].text
+    text = answer_text(
+        "econometrics", {"indicator": "get_chow_test", "tickers": "MSFT"}
+    )
 
     assert "requires `break_date`" in text
     assert captured == []
@@ -364,16 +354,14 @@ def test_a_tool_specific_default_applies_to_that_tool_only(captured):
 
 
 def test_an_unknown_period_is_named_with_the_known_ones(captured):
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "performance",
-            {
-                "indicator": "get_sharpe_ratio",
-                "tickers": "AAPL",
-                "period": "fortnightly",
-            },
-        )
-    )[0].text
+    text = answer_text(
+        "performance",
+        {
+            "indicator": "get_sharpe_ratio",
+            "tickers": "AAPL",
+            "period": "fortnightly",
+        },
+    )
 
     assert "Invalid `period`" in text and "monthly" in text
     assert captured == []
@@ -596,13 +584,8 @@ def test_limit_zero_returns_every_row(monkeypatch):
 
 def test_too_many_tickers_or_countries_are_refused(captured):
     tickers = ",".join(f"T{number}" for number in range(51))
-    answer = str(
-        asyncio.run(
-            mcp_controller.mcp.call_tool(
-                "valuation",
-                {"indicator": "get_price_to_earnings_ratio", "tickers": tickers},
-            )
-        )
+    answer = answer_text(
+        "valuation", {"indicator": "get_price_to_earnings_ratio", "tickers": tickers}
     )
     assert "received 51 tickers; at most 50" in answer
     assert not captured
@@ -920,9 +903,7 @@ def test_a_ranking_of_amounts_in_different_currencies_says_so(
 def test_a_ticker_passed_as_ticker_is_pointed_to_tickers(
     captured, tool, indicator, name
 ):
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(tool, {"indicator": indicator, name: "AAPL"})
-    )[0].text
+    text = answer_text(tool, {"indicator": indicator, name: "AAPL"})
 
     assert (
         f"`{name}` is not a parameter of `{indicator}`; pass the ticker symbols as `tickers`"
@@ -951,11 +932,7 @@ def test_missing_data_is_not_called_invalid_input(monkeypatch, error, expected):
 
     monkeypatch.setattr(ToolkitProvider, "call_method", failing)
 
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "risk", {"indicator": "get_value_at_risk", "tickers": "AAPL"}
-        )
-    )[0].text
+    text = answer_text("risk", {"indicator": "get_value_at_risk", "tickers": "AAPL"})
 
     assert expected in text
 
@@ -982,12 +959,10 @@ def test_an_indicator_of_another_tool_is_answered_by_that_tool(monkeypatch):
 
 
 def test_a_name_with_a_word_more_is_not_read_as_another_measure(captured):
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "macroeconomics",
-            {"indicator": "get_real_gross_domestic_product", "countries": "Japan"},
-        )
-    )[0].text
+    text = answer_text(
+        "macroeconomics",
+        {"indicator": "get_real_gross_domestic_product", "countries": "Japan"},
+    )
 
     assert not captured
     assert "Unknown indicator `get_real_gross_domestic_product`" in text
@@ -995,11 +970,194 @@ def test_a_name_with_a_word_more_is_not_read_as_another_measure(captured):
 
 
 def test_an_unknown_indicator_suggests_close_names_of_other_tools(captured):
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "solvency", {"indicator": "get_interest_coverage", "tickers": "TSLA"}
-        )
-    )[0].text
+    text = answer_text(
+        "solvency", {"indicator": "get_interest_coverage", "tickers": "TSLA"}
+    )
 
     assert not captured
     assert "get_interest_coverage_ratio (tool `profitability`)" in text
+
+
+@pytest.mark.parametrize(
+    ("tool", "indicator", "note"),
+    [
+        (
+            "econometrics",
+            "get_fractional_difference",
+            "threshold=0.0001 (with method='fixed_width') is this server's default (the "
+            "Python default is 1e-5 for "
+            "'fixed_width' and 0.01 for 'expanding'); pass threshold to change it.",
+        ),
+        (
+            "econometrics",
+            "get_bubble_test",
+            "period='weekly' is this server's default (the Python default is 'daily'); "
+            "pass period to change it.",
+        ),
+        (
+            "liquidity",
+            "get_amihud_illiquidity",
+            "scale=1000000000 is this server's default (the Python default is 1000000); "
+            "pass scale to change it.",
+        ),
+    ],
+)
+def test_a_server_default_of_a_calculation_is_named(captured, tool, indicator, note):
+    answer = read_answer(
+        asyncio.run(
+            mcp_controller.mcp.call_tool(
+                tool, {"indicator": indicator, "tickers": "AAPL"}
+            )
+        )[0].text
+    )
+
+    assert note in answer["_notes"]
+
+
+def test_a_given_value_or_a_size_default_is_not_named(captured):
+    given = asyncio.run(
+        mcp_controller.mcp.call_tool(
+            "econometrics",
+            {
+                "indicator": "get_fractional_difference",
+                "tickers": "AAPL",
+                "threshold": 0.001,
+            },
+        )
+    )[0].text
+    size = asyncio.run(
+        mcp_controller.mcp.call_tool(
+            "options", {"indicator": "get_binomial_model", "tickers": "AAPL"}
+        )
+    )[0].text
+
+    assert captured[0]["threshold"] == 0.001  # noqa: PLR2004
+    assert "this server's default" not in given
+    assert captured[1]["strike_price_range"] == 0.05  # noqa: PLR2004
+    assert "this server's default" not in size
+
+
+def test_a_conditional_server_default_leaves_the_other_case_alone(captured):
+    fixed = asyncio.run(
+        mcp_controller.mcp.call_tool(
+            "econometrics",
+            {"indicator": "get_fractional_difference", "tickers": "AAPL"},
+        )
+    )[0].text
+    expanding = asyncio.run(
+        mcp_controller.mcp.call_tool(
+            "econometrics",
+            {
+                "indicator": "get_fractional_difference",
+                "tickers": "AAPL",
+                "method": "expanding",
+            },
+        )
+    )[0].text
+
+    assert captured[0]["threshold"] == 0.0001  # noqa: PLR2004
+    assert "this server's default" in fixed
+    assert captured[1].get("threshold") is None
+    assert "this server's default" not in expanding
+
+
+async def _ask(*calls):
+    """Whether each call is flagged as an error, and its text, as a client receives them."""
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    answers = []
+    async with create_connected_server_and_client_session(
+        mcp_controller.mcp._mcp_server
+    ) as client:
+        for tool, arguments in calls:
+            result = await client.call_tool(tool, arguments)
+            answers.append((result.isError, result.content[0].text))
+    return answers
+
+
+def test_a_refusal_is_flagged_as_an_error_and_an_answer_is_not(captured):
+    risk = {"indicator": "get_value_at_risk", "tickers": "AAPL"}
+    answers = asyncio.run(
+        _ask(
+            ("market_data", {"indicator": "get_price_history_foo", "tickers": "AAPL"}),
+            ("risk", {**risk, "start_date": "2026-02-30"}),
+            ("risk", {**risk, "alpha": "high"}),
+            ("risk", {"indicator": "get_value_at_risk,get_foo", "tickers": "AAPL"}),
+            ("risk", {"indicator": "get_foo,get_bar", "tickers": "AAPL"}),
+            ("risk", risk),
+        )
+    )
+
+    assert [is_error for is_error, _ in answers] == [
+        True,
+        True,
+        True,
+        False,
+        True,
+        False,
+    ]
+    assert "Unknown indicator `get_price_history_foo`" in answers[0][1]
+    assert (
+        "Invalid input for `risk` (`get_value_at_risk`): alpha must be a number, not 'high'."
+        in answers[2][1]
+    )
+    # The refused indicator of a call that answers another is named under its name.
+    assert "Unknown indicator `get_foo`" in answers[3][1]
+    assert len(captured) == 2  # noqa: PLR2004
+
+
+def test_a_risk_measure_per_period_is_taken_within_each_period(captured):
+    def drawdown(**arguments):
+        text = answer_text(
+            "risk",
+            {"indicator": "get_maximum_drawdown", "tickers": "AAPL", **arguments},
+        )
+        return captured[-1].get("within_period"), text
+
+    within, text = drawdown(period="yearly")
+    assert within is True
+    assert (
+        "within_period=true (with period='weekly', 'monthly', 'quarterly' or 'yearly' "
+        "and no rolling) is this server's default (the Python default is false); pass "
+        "within_period to change it." in text
+    )
+    assert drawdown(period="Annual")[0] is True
+    assert drawdown(period="yearly", within_period=False)[0] is False
+    assert drawdown(period="monthly", rolling=12)[0] is None
+    assert drawdown(period="daily")[0] is None
+    assert drawdown()[0] is None
+
+
+@pytest.mark.parametrize(
+    "indicator", ["get_correlation_matrix", "get_covariance_matrix"]
+)
+def test_a_matrix_is_taken_from_monthly_returns(captured, indicator):
+    text = answer_text("performance", {"indicator": indicator, "tickers": "AAPL,MSFT"})
+
+    assert captured[-1]["period"] == "monthly"
+    assert "period='monthly' is this server's default" in text
+
+    answer_text(
+        "performance",
+        {"indicator": indicator, "tickers": "AAPL,MSFT", "period": "yearly"},
+    )
+
+    assert captured[-1]["period"] == "yearly"
+
+
+def test_a_range_given_to_fund_holdings_is_named_as_ignored(captured):
+    # The holdings are the latest published whatever the range (config.yaml undated_methods).
+    def holdings(**arguments):
+        return asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "etf", {"indicator": "get_holdings", "tickers": "SPY", **arguments}
+            )
+        )[0].text
+
+    assert "`start_date` is not used by `get_holdings`" in holdings(
+        start_date="2026-01-01"
+    )
+    assert "`start_date`, `end_date` are not used by `get_holdings`" in holdings(
+        start_date="2026-01-01", end_date="2026-06-30"
+    )
+    assert "not used by" not in holdings()

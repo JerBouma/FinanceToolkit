@@ -673,12 +673,15 @@ def get_historical_statistics(ticker: str) -> pd.Series:
         # (such as KO, IBM and XOM).
         epoch = datetime(1970, 1, 1, tzinfo=UTC)
 
+        # yfinance before 1.6 gives whole seconds since the epoch; from 1.6 it gives a datetime that
+        # is already in the exchange's time zone.
         for timestamp_data in ["firstTradeDate", "regularMarketTime"]:
-            if statistics.get(timestamp_data):
+            value = statistics.get(timestamp_data)
+            if isinstance(value, datetime):
+                statistics[timestamp_data] = value.strftime("%Y-%m-%d")
+            elif value:
                 statistics[timestamp_data] = (
-                    epoch
-                    + timedelta(seconds=statistics[timestamp_data])
-                    + exchange_offset
+                    epoch + timedelta(seconds=value) + exchange_offset
                 ).strftime("%Y-%m-%d")
     except (
         OSError,

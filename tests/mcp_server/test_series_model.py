@@ -1,14 +1,12 @@
 """Tests of the indicator references an econometrics call can analyze (the series parameter)."""
 
-import asyncio
-
 import numpy as np
 import pandas as pd
 import pytest
 
-from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry import series_model
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
+from tests.mcp_server.answers import answer_text
 
 
 def test_references_are_parsed():
@@ -75,6 +73,25 @@ def test_shared_names_get_the_indicator_added():
     ]
 
 
+def test_one_indicator_with_other_arguments_is_named_by_them():
+    days = pd.period_range("2026-01-01", periods=2, freq="D")
+    first, second = series_model.parse_series_references(
+        "momentum:get_relative_strength_index:AAPL:window=14;"
+        "momentum:get_relative_strength_index:AAPL:window=50"
+    )
+    combined = series_model.combine_series(
+        [
+            (first, pd.DataFrame({"AAPL": [55.0, 56.0]}, index=days)),
+            (second, pd.DataFrame({"AAPL": [50.0, 51.0]}, index=days)),
+        ]
+    )
+
+    assert list(combined.columns) == [
+        "AAPL Relative Strength Index (window=14)",
+        "AAPL Relative Strength Index (window=50)",
+    ]
+
+
 @pytest.fixture
 def indicator_answers(monkeypatch):
     """Answer every indicator with a monthly series per requested country."""
@@ -100,8 +117,7 @@ def indicator_answers(monkeypatch):
 
 
 def call_econometrics(**arguments):
-    result = asyncio.run(mcp_controller.mcp.call_tool("econometrics", arguments))
-    return str(result)
+    return answer_text("econometrics", arguments)
 
 
 def test_an_econometrics_call_analyzes_other_indicators(indicator_answers):

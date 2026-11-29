@@ -157,3 +157,96 @@ def test_the_overlap_takes_the_weights_as_listed():
     assert overlap.loc["a", "a"] == pytest.approx(0.6)
     assert overlap.loc["a", "c"] == pytest.approx(0.6)
     assert active_share.loc["a", "c"] == pytest.approx(0)
+
+
+def test_share_classes_merge_on_the_issuer_code_of_the_cusip():
+    holdings = pd.DataFrame(
+        {
+            "Name": [
+                "Alphabet Inc Class A",
+                "Apple Inc",
+                "Alphabet Inc Class C",
+                "Cash",
+            ],
+            "CUSIP": ["02079K305", "037833100", "02079K107", None],
+            "Shares": [10.0, 5.0, 8.0, np.nan],
+            "Weight": [0.02586, 0.06, 0.02078, 0.001],
+            "Market Value": [100.0, 300.0, 80.0, 5.0],
+        },
+        index=pd.Index(["GOOGL", "AAPL", "GOOG", "Cash"], name="Asset"),
+    )
+
+    merged = etf_model.merge_share_classes(holdings)
+
+    assert list(merged.index) == ["GOOGL", "AAPL", "Cash"]
+    assert merged.index.name == "Asset"
+    assert merged.loc["GOOGL", "Weight"] == pytest.approx(0.04664)
+    assert merged.loc["GOOGL", "Shares"] == pytest.approx(18)
+    assert merged.loc["GOOGL", "Market Value"] == pytest.approx(180)
+    assert merged.loc["GOOGL", "Name"] == "Alphabet Inc Class A"
+    # A holding without a CUSIP stays as it is, without shares rather than zero.
+    assert merged.loc["Cash", "Weight"] == pytest.approx(0.001)
+    assert np.isnan(merged.loc["Cash", "Shares"])
+    pd.testing.assert_frame_equal(
+        etf_model.merge_share_classes(holdings.drop(columns="CUSIP")),
+        holdings.drop(columns="CUSIP"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "cusip"),
+    [
+        ("US DOLLAR", "999USDZ92"),
+        ("CONTRA HOLOGIC INCORPO", None),
+        ("CME E-Mini NASDAQ 100 Index Future 12/18/2026", None),
+        ("CONTRA FUTURE FUTURE DEC 18 26 12/18/2026", None),
+        ("USD Pending Dividends", None),
+        ("CASH & EQUIVALENTS", "CASHUSD00"),
+        ("CASH COLLATERAL", None),
+        ("MKTLIQ 12/31/2049", None),
+        ("Vanguard Market Liquidity Fund", None),
+        ("EURO", None),
+        ("JAPANESE YEN", None),
+        ("POUND STERLING", None),
+        ("USD CASH", None),
+        ("Cash", None),
+        ("Some line", "999999999"),
+    ],
+)
+def test_cash_derivative_and_stub_lines_are_not_securities(name, cusip):
+    holdings = pd.DataFrame({"Name": [name], "CUSIP": [cusip]})
+
+    assert not etf_model.is_security(holdings).iloc[0]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Dollar General Corp",
+        "Dollar Tree Inc",
+        "Future PLC",
+        "Futures First Inc",
+        "CASH AMERICA INTL",
+        "Euronet Worldwide Inc",
+        "Contrafect Corp",
+        "Apple Inc",
+        "United States Treasury Note 4.25% 2030",
+    ],
+)
+def test_companies_named_after_cash_or_currencies_are_securities(name):
+    # A missing ISIN or CUSIP (Asian stocks, Treasuries) does not make a line cash.
+    holdings = pd.DataFrame({"Name": [name], "ISIN": [None], "CUSIP": ["037833100"]})
+
+    assert etf_model.is_security(holdings).iloc[0]
+
+
+def test_the_concentration_reports_the_weight_it_leaves_out():
+    result = etf_model.get_concentration(pd.Series({"A": 0.6, "B": 0.39}), 0.01)
+
+    assert result["Number of Holdings"] == 2  # noqa: PLR2004
+    assert result["Cash and Derivatives Weight"] == pytest.approx(0.01)
+    assert np.isnan(
+        etf_model.get_concentration(pd.Series({"A": 1.0}))[
+            "Cash and Derivatives Weight"
+        ]
+    )

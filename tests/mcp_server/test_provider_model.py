@@ -56,8 +56,9 @@ def provider(monkeypatch, tmp_path):
         (["AAPL"], "SPY", "SPY"),
         (["AAPL", "SPY"], "SPY", "SPY"),
         (["aapl", "spy"], "SPY", "SPY"),
-        (["SPY"], "SPY", "QQQ"),
-        (["QQQ"], "QQQ", "SPY"),
+        (["SPY"], "SPY", "^GSPC"),
+        (["QQQ"], "QQQ", "^GSPC"),
+        (["^GSPC"], "^GSPC", "SPY"),
         (["AAPL"], None, None),
     ],
 )
@@ -422,3 +423,68 @@ def test_the_econometrics_tool_answers_each_order_of_the_tickers(monkeypatch, tm
     assert "MSFT" in {row["metric"] for row in first}
     assert {row["Dependent"] for row in second} == {"MSFT"}
     assert "AAPL" in {row["metric"] for row in second}
+
+
+def test_a_ticker_without_prices_is_named_in_every_answer_of_its_toolkit(provider):
+    arguments = {
+        "tickers": ["AAPL", "VWCE.DEX"],
+        "start_date": "2026-09-01",
+        "end_date": "2026-11-27",
+        "quarterly": False,
+        "benchmark_ticker": "SPY",
+        "api_key": "test-key",
+    }
+    toolkit = provider.get_toolkit_instance(**arguments)
+    # The prices the first call downloaded: an empty column for the unknown symbol.
+    toolkit._daily_historical_data = pd.DataFrame(
+        {("Close", "AAPL"): [230.0, 231.0], ("Close", "VWCE.DEX"): [None, None]},
+        index=pd.period_range("2026-11-26", periods=2, freq="D"),
+    )
+
+    notes = provider.get_transformation_notes(**arguments)
+
+    assert "No data found for the following tickers: VWCE.DEX" in notes
+
+
+def test_the_listing_of_each_ticker_is_read_from_its_statistics(provider):
+    toolkit = provider.get_toolkit_instance(
+        tickers=["SHEL.L", "BND"],
+        start_date="2026-09-01",
+        end_date="2026-11-27",
+        quarterly=False,
+        benchmark_ticker="SPY",
+        api_key="test-key",
+    )
+    toolkit.get_historical_statistics = lambda: pd.DataFrame(
+        {"SHEL.L": ["GBp", "LSE", "EQUITY"], "BND": ["USD", "NGM", "ETF"]},
+        index=["Currency", "Exchange Name", "Instrument Type"],
+    )
+
+    listings = provider.get_listings(
+        tickers=["SHEL.L", "BND"],
+        start_date="2026-09-01",
+        end_date="2026-11-27",
+        quarterly=False,
+        benchmark_ticker="SPY",
+        api_key="test-key",
+    )
+
+    assert listings == {
+        "SHEL.L": {
+            "Currency": "GBp",
+            "Exchange Name": "LSE",
+            "Instrument Type": "EQUITY",
+        },
+        "BND": {"Currency": "USD", "Exchange Name": "NGM", "Instrument Type": "ETF"},
+    }
+
+
+def test_a_correlation_of_series_is_named_as_for_tickers():
+    data = pd.DataFrame(
+        {"A": [1.0, 2.0, 3.0, 2.5, 4.0], "B": [2.0, 2.5, 3.5, 3.0, 5.0]},
+        index=pd.period_range("2026-01", periods=5, freq="M"),
+    )
+
+    result = ToolkitProvider.call_econometrics_with_data("get_correlation", data)
+
+    assert list(result.columns) == ["Correlation"]

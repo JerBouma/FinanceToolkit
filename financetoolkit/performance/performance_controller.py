@@ -52,6 +52,7 @@ from financetoolkit.utilities.statistics_model import (
     to_period_index,
     validate_period,
 )
+from financetoolkit.utilities.transform_model import transform_result
 
 # The examples' output tables are wider than the line length.
 # ruff: noqa: E501
@@ -585,7 +586,18 @@ class Performance:
                 if within_period
                 else self._historical_data[period]
             )
-            self._data_cache[key] = frame.loc[:, column][
+            columns = frame.loc[:, column]
+            # The Return of a period compounds the daily returns within it, as get_returns
+            # does, so the first period of the range has one too: the close-to-close Return
+            # of the period data has no close before the first period to start from.
+            if column == "Return" and not within_period and period != "daily":
+                columns = performance_model.get_returns(
+                    self._historical_data["daily"]["Return"].loc[
+                        self._start_date : self._end_date
+                    ],
+                    period,
+                )[columns.columns]
+            self._data_cache[key] = columns[
                 self._benchmark_name if benchmark else self._tickers_with_returns
             ]
 
@@ -650,13 +662,13 @@ class Performance:
 
         Which returns:
 
-        |      |    Alpha |   Beta |     CAPM |   Jensen's Alpha |   Treynor Ratio |   Sharpe Ratio |   Safety-First Ratio |   Sortino Ratio |   Upside Potential Ratio |   Ulcer Performance Index |   Calmar Ratio |   Sterling Ratio |   Burke Ratio |   Pain Ratio |   Omega Ratio |   Kappa Ratio |   Gain to Pain Ratio |   d Ratio |   Prospect Ratio |   Win Rate |   Upside Capture Ratio |   Downside Capture Ratio |   M2 Ratio |   Omega Excess Return |   Tracking Error |   Information Ratio |   Appraisal Ratio |   STARR Ratio |   Rachev Ratio |   Returns |   Excess Return |
-        |:-----|---------:|-------:|---------:|-----------------:|----------------:|---------------:|---------------------:|----------------:|-------------------------:|--------------------------:|---------------:|-----------------:|--------------:|-------------:|--------------:|--------------:|---------------------:|----------:|-----------------:|-----------:|-----------------------:|-------------------------:|-----------:|----------------------:|-----------------:|--------------------:|------------------:|--------------:|---------------:|----------:|----------------:|
-        | 2022 |  -0.0823 | 1.3027 |  -0.2457 |          -0.0184 |         -0.2253 |        -0.0483 |              -0.0431 |         -0.0676 |                   0.5071 |                   -1.7999 |        -0.87   |          -1.067  |       -0.1136 |      -1.9984 |        0.8941 |       -0.0521 |              -0.1059 |    1.2511 |          -0.7774 |     0.4781 |                 1.3037 |                   1.3243 |    -0.1699 |               -0.3974 |           0.0115 |             -0.025  |           -0.1106 |       -0.4074 |         1.0649 |   -0.264  |         -0.2935 |
-        | 2023 |   0.2283 | 1.1139 |   0.2871 |           0.203  |          0.4045 |         0.1191 |               0.1312 |          0.1843 |                   0.6867 |                    8.175  |         3.282  |           3.3708 |        0.517  |      12.346  |        1.4108 |        0.1286 |               0.4108 |    0.5519 |          -0.4187 |     0.588  |                 1.1755 |                   0.9847 |     0.3297 |                0.4572 |           0.009  |              0.0797 |            1.4414 |        1.0738 |         1.0942 |    0.4901 |          0.4505 |
-        | 2024 |   0.0582 | 0.9687 |   0.2424 |           0.0647 |          0.2732 |         0.0701 |               0.0815 |          0.1072 |                   0.6117 |                    4.1633 |         1.9997 |           1.971  |        0.2623 |       5.4831 |        1.251  |        0.0767 |               0.251  |    0.6136 |          -0.5007 |     0.504  |                 1.1048 |                   1.0687 |     0.1891 |                0.2688 |           0.0121 |              0.0208 |            0.3379 |        0.5637 |         1.1444 |    0.3071 |          0.2646 |
-        | 2025 |  -0.0867 | 1.2551 |   0.2114 |          -0.1209 |          0.0379 |         0.0189 |               0.027  |          0.0283 |                   0.4827 |                    0.3943 |         0.2913 |           0.4451 |        0.0249 |       0.4983 |        1.0903 |        0.0187 |               0.0903 |    0.8331 |          -0.5231 |     0.472  |                 1.015  |                   1.1072 |     0.0715 |                0.0073 |           0.0139 |             -0.0126 |           -0.5667 |        0.0659 |         1.0731 |    0.0905 |          0.0476 |
-        | 2021 | nan      | 1.3195 | nan      |         nan      |        nan      |         0.0858 |               0.0894 |          0.1289 |                   0.642  |                  nan      |       nan      |         nan      |      nan      |     nan      |        1.2629 |        0.0942 |               0.2629 |    0.6913 |          -0.5054 |     0.494  |                 1.3706 |                   1.4316 |   nan      |              nan      |           0.0118 |              0.0267 |          nan      |      nan      |         0.9961 |    0.3806 |          0.3663 |
+        |      |   Alpha |   Beta |    CAPM |   Jensen's Alpha |   Treynor Ratio |   Sharpe Ratio |   Safety-First Ratio |   Sortino Ratio |   Upside Potential Ratio |   Ulcer Performance Index |   Calmar Ratio |   Sterling Ratio |   Burke Ratio |   Pain Ratio |   Omega Ratio |   Kappa Ratio |   Gain to Pain Ratio |   d Ratio |   Prospect Ratio |   Win Rate |   Upside Capture Ratio |   Downside Capture Ratio |   M2 Ratio |   Omega Excess Return |   Tracking Error |   Information Ratio |   Appraisal Ratio |   STARR Ratio |   Rachev Ratio |   Returns |   Excess Return |
+        |:-----|--------:|-------:|--------:|-----------------:|----------------:|---------------:|---------------------:|----------------:|-------------------------:|--------------------------:|---------------:|-----------------:|--------------:|-------------:|--------------:|--------------:|---------------------:|----------:|-----------------:|-----------:|-----------------------:|-------------------------:|-----------:|----------------------:|-----------------:|--------------------:|------------------:|--------------:|---------------:|----------:|----------------:|
+        | 2021 |  0.0756 | 1.3195 |  0.398  |          -0.0173 |          0.2776 |         0.0858 |               0.0894 |          0.1289 |                   0.642  |                    4.7492 |         2.0464 |           1.7511 |        0.2998 |       6.0746 |        1.2629 |        0.0942 |               0.2629 |    0.6913 |          -0.5054 |     0.494  |                 1.3706 |                   1.4316 |     0.2036 |                0.3377 |           0.0118 |              0.0267 |           -0.095  |        0.6857 |         0.9961 |    0.3806 |          0.3663 |
+        | 2022 | -0.0823 | 1.3027 | -0.2457 |          -0.0184 |         -0.2253 |        -0.0483 |              -0.0431 |         -0.0676 |                   0.5071 |                   -1.7999 |        -0.87   |          -0.6544 |       -0.1136 |      -1.9984 |        0.8941 |       -0.0521 |              -0.1059 |    1.2511 |          -0.7774 |     0.4781 |                 1.3037 |                   1.3243 |    -0.1699 |               -0.3974 |           0.0115 |             -0.025  |           -0.1105 |       -0.4074 |         1.0649 |   -0.264  |         -0.2935 |
+        | 2023 |  0.2283 | 1.1139 |  0.2871 |           0.203  |          0.4045 |         0.1191 |               0.1312 |          0.1843 |                   0.6867 |                    8.175  |         3.282  |           2.6653 |        0.517  |      12.346  |        1.4108 |        0.1286 |               0.4108 |    0.5519 |          -0.4187 |     0.588  |                 1.1755 |                   0.9847 |     0.3297 |                0.4572 |           0.009  |              0.0797 |            1.4414 |        1.0738 |         1.0942 |    0.4901 |          0.4505 |
+        | 2024 |  0.0582 | 0.9687 |  0.2424 |           0.0646 |          0.2732 |         0.0701 |               0.0815 |          0.1072 |                   0.6117 |                    4.1633 |         1.9997 |           1.457  |        0.2623 |       5.4831 |        1.251  |        0.0767 |               0.251  |    0.6136 |          -0.5007 |     0.504  |                 1.1048 |                   1.0687 |     0.1891 |                0.2688 |           0.0121 |              0.0208 |            0.3379 |        0.5637 |         1.1444 |    0.3071 |          0.2646 |
+        | 2025 | -0.0867 | 1.2551 |  0.2114 |          -0.1209 |          0.0379 |         0.0189 |               0.027  |          0.0283 |                   0.4827 |                    0.3943 |         0.2913 |           0.3806 |        0.0249 |       0.4983 |        1.0903 |        0.0187 |               0.0903 |    0.8331 |          -0.5231 |     0.472  |                 1.015  |                   1.1072 |     0.0715 |                0.0073 |           0.0139 |             -0.0126 |           -0.5667 |        0.0659 |         1.0731 |    0.0905 |          0.0476 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         rounding = rounding if rounding is not None else self._rounding
@@ -913,6 +925,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -975,6 +988,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -1021,27 +1039,11 @@ class Performance:
 
         | Date   |   NVDA |   TSLA |    JPM |
         |:-------|-------:|-------:|-------:|
-        | 2021   | 2.0431 | 1.9542 | 0.8376 |
-        | 2022   | 2.2001 | 1.7404 | 0.8815 |
-        | 2023   | 2.0217 | 2.247  | 0.8723 |
-        | 2024   | 2.6583 | 2.38   | 0.8006 |
-        | 2025   | 1.8727 | 2.2342 | 0.9481 |
-
-        The downside Beta shows how the same stocks moved on the days the S&P 500 fell:
-
-        ```python
-        toolkit.performance.get_beta(method="downside")
-        ```
-
-        Which returns:
-
-        | Date   |   NVDA |   TSLA |    JPM |
-        |:-------|-------:|-------:|-------:|
-        | 2021   | 2.0938 | 1.6149 | 0.7877 |
-        | 2022   | 1.9875 | 1.5848 | 0.7921 |
-        | 2023   | 2.1135 | 2.5952 | 1.048  |
-        | 2024   | 2.0508 | 2.6545 | 0.9306 |
-        | 2025   | 1.8311 | 1.9833 | 0.9638 |
+        | 2021   | 2.0431 | 1.9545 | 0.8376 |
+        | 2022   | 2.2013 | 1.7403 | 0.8815 |
+        | 2023   | 2.0205 | 2.2476 | 0.8718 |
+        | 2024   | 2.6586 | 2.3795 | 0.8006 |
+        | 2025   | 1.873  | 2.2344 | 0.9481 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
@@ -1078,6 +1080,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -1183,16 +1186,16 @@ class Performance:
 
         Which returns:
 
-        |                        | NVDA              | KO              | AMD              | TSLA              |
-        |:-----------------------|:------------------|:----------------|:-----------------|:------------------|
-        | Beta                   | 1.8764            | -0.2779         | 3.2862           | 2.1033            |
-        | Benchmark Return       | -0.0441           | -0.0441         | -0.0441          | -0.0441           |
-        | Implied Return         | -0.0827           | 0.0123          | -0.1449          | -0.0927           |
-        | Actual Return          | -0.0926           | -0.0007         | -0.1726          | -0.1077           |
-        | Residual               | -0.0099           | -0.013          | -0.0277          | -0.015            |
-        | Residual Value         | -48347086729.0694 | -5363943888.836 | -22181169537.895 | -20387104458.3291 |
-        | Residual Percentile    | 0.4231            | 0.8482          | 0.7588           | 0.4896            |
-        | Residual Largest Since | 2026-11-04        | 2026-10-27      | 2026-11-04       | 2026-11-04        |
+        |                        | NVDA              | KO               | AMD               | TSLA              |
+        |:-----------------------|:------------------|:-----------------|:------------------|:------------------|
+        | Beta                   | 1.8764            | -0.2779          | 3.2862            | 2.1033            |
+        | Benchmark Return       | -0.0441           | -0.0441          | -0.0441           | -0.0441           |
+        | Implied Return         | -0.0827           | 0.0123           | -0.1449           | -0.0927           |
+        | Actual Return          | -0.0926           | -0.0007          | -0.1726           | -0.1077           |
+        | Residual               | -0.0099           | -0.013           | -0.0277           | -0.015            |
+        | Residual Value         | -48347351494.8513 | -5363936335.6989 | -22181285336.4301 | -20387198986.0407 |
+        | Residual Percentile    | 0.4231            | 0.8482           | 0.7588            | 0.4896            |
+        | Residual Largest Since | 2026-11-04        | 2026-10-27       | 2026-11-04        | 2026-11-04        |
         """
         returns = self._get_column("daily", "Return", within_period=False)
 
@@ -1240,6 +1243,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -1269,6 +1273,9 @@ class Performance:
         The formula is as follows:
 
         - Capital Asset Pricing Model = Risk Free Rate + Beta * (Benchmark Returns — Risk Free Rate)
+
+        Where the Benchmark Returns are the daily returns within each period compounded, as `get_returns` gives
+        them, so the first period of the date range has a value as well.
 
         The CAPM here uses the benchmark's realised return of each period, so the result is the return the asset
         should have earned given what the market actually did. That makes it a yardstick for Jensen's Alpha rather
@@ -1300,6 +1307,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -1336,7 +1348,7 @@ class Performance:
 
         | Date   |     JPM |      GS |      MS |
         |:-------|--------:|--------:|--------:|
-        | 2021   |  0.2425 |  0.2807 |  0.3175 |
+        | 2021   |  0.2425 |  0.2807 |  0.3174 |
         | 2022   | -0.1567 | -0.173  | -0.1912 |
         | 2023   |  0.2333 |  0.2759 |  0.3056 |
         | 2024   |  0.2077 |  0.28   |  0.2632 |
@@ -1383,6 +1395,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     def _get_fama_and_french_dataset(self, region: str) -> pd.DataFrame:
@@ -1457,12 +1470,14 @@ class Performance:
         )
 
     @handle_errors
+    @transform_result
     def get_factor_asset_correlations(
         self,
         period: str | None = None,
         factors_to_calculate: list[str] | None = None,
         region: str = "United States",
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -1504,6 +1519,11 @@ class Performance:
                 beta. Defaults to "United States".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -1530,9 +1550,9 @@ class Performance:
 
         Which returns:
 
-        |      |   Mkt-RF |    SMB |     HML |     RMW |     CMA |
-        |:-----|---------:|-------:|--------:|--------:|--------:|
-        | 2025 |    0.698 | 0.2883 | -0.2279 | -0.2868 | -0.0246 |
+        |      |   Mkt-RF |    SMB |    HML |     RMW |     CMA |
+        |:-----|---------:|-------:|-------:|--------:|--------:|
+        | 2025 |   0.6981 | 0.2883 | -0.228 | -0.2868 | -0.0244 |
         """
 
         factors_to_calculate = (
@@ -1681,13 +1701,13 @@ class Performance:
 
         Which returns:
 
-        |                    |   Mkt-RF |     SMB |     HML |     RMW |    CMA |
-        |:-------------------|---------:|--------:|--------:|--------:|-------:|
-        | ('2025', 'Mkt-RF') |   1      |  0.1744 | -0.3814 | -0.4273 | 0.0586 |
-        | ('2025', 'SMB')    |   0.1744 |  1      |  0.2143 | -0.2924 | 0.2143 |
-        | ('2025', 'HML')    |  -0.3814 |  0.2143 |  1      |  0.3573 | 0.2218 |
-        | ('2025', 'RMW')    |  -0.4273 | -0.2924 |  0.3573 |  1      | 0.0657 |
-        | ('2025', 'CMA')    |   0.0586 |  0.2143 |  0.2218 |  0.0657 | 1      |
+        |                                     |   Mkt-RF |     SMB |     HML |     RMW |    CMA |
+        |:------------------------------------|---------:|--------:|--------:|--------:|-------:|
+        | (Period('2025', 'Y-DEC'), 'Mkt-RF') |   1      |  0.1744 | -0.3814 | -0.4273 | 0.0586 |
+        | (Period('2025', 'Y-DEC'), 'SMB')    |   0.1744 |  1      |  0.2143 | -0.2924 | 0.2143 |
+        | (Period('2025', 'Y-DEC'), 'HML')    |  -0.3814 |  0.2143 |  1      |  0.3573 | 0.2218 |
+        | (Period('2025', 'Y-DEC'), 'RMW')    |  -0.4273 | -0.2924 |  0.3573 |  1      | 0.0657 |
+        | (Period('2025', 'Y-DEC'), 'CMA')    |   0.0586 |  0.2143 |  0.2218 |  0.0657 | 1      |
         """
         factors_to_calculate = (
             factors_to_calculate
@@ -1759,6 +1779,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -1853,6 +1874,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -1895,11 +1921,11 @@ class Performance:
 
         |      |   Intercept |   Mkt-RF Slope |   SMB Slope |   HML Slope |   RMW Slope |   CMA Slope |   R Squared |
         |:-----|------------:|---------------:|------------:|------------:|------------:|------------:|------------:|
-        | 2021 |     -0.0003 |         1.0529 |      0.8267 |      0.0728 |     -0.1204 |     -0.0334 |      0.9868 |
-        | 2022 |     -0.0001 |         1.0343 |      0.893  |      0.0645 |     -0.0553 |      0.0654 |      0.9917 |
-        | 2023 |     -0.0001 |         1.0292 |      0.8647 |      0.141  |     -0.0731 |      0.0794 |      0.9871 |
-        | 2024 |      0      |         1.0396 |      0.8723 |      0.1568 |     -0.0685 |      0.0143 |      0.9838 |
-        | 2025 |      0      |         0.9702 |      0.8649 |      0.1317 |     -0.1871 |     -0.0235 |      0.9826 |
+        | 2021 |     -0.0003 |         1.0531 |      0.827  |      0.0728 |     -0.1205 |     -0.0333 |      0.9868 |
+        | 2022 |     -0.0001 |         1.0346 |      0.8939 |      0.064  |     -0.0552 |      0.0663 |      0.9917 |
+        | 2023 |     -0.0001 |         1.0292 |      0.864  |      0.1416 |     -0.0731 |      0.0793 |      0.9871 |
+        | 2024 |      0      |         1.0402 |      0.8721 |      0.1572 |     -0.0685 |      0.014  |      0.9838 |
+        | 2025 |      0      |         0.9702 |      0.8647 |      0.1317 |     -0.1869 |     -0.0232 |      0.9826 |
         """
         check_rolling(rolling, self._historical_data, "daily")
         check_option("method", method, ["simple", "multi"])
@@ -2133,6 +2159,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -2146,6 +2173,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -2205,6 +2233,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -2250,10 +2283,10 @@ class Performance:
 
         |        |   Intercept |   Mkt-RF Slope |   SMB Slope |   HML Slope |   MOM Slope |   R Squared |
         |:-------|------------:|---------------:|------------:|------------:|------------:|------------:|
-        | 2025Q1 |      0.0021 |         0.7335 |      0.2739 |      0.4818 |     -0.7225 |      0.317  |
-        | 2025Q2 |     -0.0002 |         0.8881 |     -0.7307 |      1.6062 |     -0.7248 |      0.6805 |
-        | 2025Q3 |      0.0003 |         0.3232 |     -0.1805 |      0.6496 |     -0.2369 |      0.2179 |
-        | 2025Q4 |      0.0005 |         0.4852 |     -0.2193 |      0.6778 |     -0.0933 |      0.1938 |
+        | 2025Q1 |      0.0021 |         0.7348 |      0.2724 |      0.4821 |     -0.7229 |      0.3174 |
+        | 2025Q2 |     -0.0002 |         0.8878 |     -0.7307 |      1.6059 |     -0.7251 |      0.6806 |
+        | 2025Q3 |      0.0003 |         0.3253 |     -0.1809 |      0.6486 |     -0.2372 |      0.2176 |
+        | 2025Q4 |      0.0005 |         0.4864 |     -0.2203 |      0.6775 |     -0.0938 |      0.1938 |
         """
         # Carhart (1997) extends the *three* factor model. The three and five factor files share Mkt-RF, HML and RF but their SMB series differ, so the three factor file is the correct source here.  # noqa: E501
         check_rolling(rolling, self._historical_data, "daily")
@@ -2355,6 +2388,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -2444,8 +2478,8 @@ class Performance:
 
         |       |    IWD |    IWF |   IWN |    IWO |   AGG |    BIL |   R Squared |   Selection Return |   Tracking Error |
         |:------|-------:|-------:|------:|-------:|------:|-------:|------------:|-------------------:|-----------------:|
-        | ARKK  | 0      | 0.0091 |     0 | 0.9909 |     0 | 0      |      0.6123 |             0.0638 |           0.2632 |
-        | BRK-B | 0.8793 | 0      |     0 | 0      |     0 | 0.1207 |      0.5662 |             0.0425 |           0.1304 |
+        | ARKK  | 0      | 0.0089 |     0 | 0.9911 |     0 | 0      |      0.6125 |             0.0638 |           0.2631 |
+        | BRK-B | 0.8794 | 0      |     0 | 0      |     0 | 0.1206 |      0.5662 |             0.0423 |           0.1304 |
         """
         check_rolling(rolling, self._historical_data, period)
         check_period(period, PERIODS_PER_YEAR)
@@ -2536,6 +2570,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -2547,6 +2582,9 @@ class Performance:
         The formula is as follows:
 
             - Alpha = Asset's Actual Return — Benchmark's Actual Return
+
+        Where the actual returns are the daily returns within each period compounded, as `get_returns` gives
+        them, so the first period of the date range has a value as well.
 
         With the annualized method it is the Active Premium (or annualized active return) of Bacon
         (2008) instead, one value per ticker over the whole date range:
@@ -2615,6 +2653,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -2658,10 +2701,10 @@ class Performance:
         | Date   |    COST |     WMT |     TGT |
         |:-------|--------:|--------:|--------:|
         | 2021   |  0.2309 | -0.2676 |  0.0418 |
-        | 2022   | -0.0087 |  0.1772 | -0.1606 |
-        | 2023   |  0.2282 | -0.133  | -0.2753 |
-        | 2024   |  0.1474 |  0.4911 | -0.2715 |
-        | 2025   | -0.2311 |  0.0677 | -0.4221 |
+        | 2022   | -0.0087 |  0.177  | -0.1607 |
+        | 2023   |  0.2283 | -0.1329 | -0.2753 |
+        | 2024   |  0.1474 |  0.491  | -0.2715 |
+        | 2025   | -0.2311 |  0.0677 | -0.4222 |
         """
         check_rolling(
             rolling,
@@ -2705,6 +2748,7 @@ class Performance:
                 axis="rows",
                 row_slice=True,
                 dropna=True,
+                transform=transform,
             )
 
         if method == "annualized":
@@ -2748,6 +2792,7 @@ class Performance:
                 default_rounding=self._rounding,
                 rounding=rounding,
                 apply_slice=False,
+                transform=transform,
             )
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -2792,6 +2837,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -2805,6 +2851,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -2816,6 +2863,9 @@ class Performance:
         The formula is as follows:
 
         - Treynor Ratio = (Portfolio's Return — Risk-Free Rate) / Portfolio Beta
+
+        Where the Portfolio's Return is the daily returns within each period compounded, as `get_returns` gives
+        them, so the first period of the date range has a value as well.
 
         The modified Treynor ratio of Bacon (2008) divides by the systematic risk instead, Beta times
         the volatility of the benchmark, which expresses the excess return per unit of market-driven
@@ -2863,6 +2913,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -2950,6 +3005,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -2975,6 +3031,7 @@ class Performance:
         lag: int | list[int] = 1,
         standardize: bool = False,
         annualize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -3175,6 +3232,11 @@ class Performance:
                 observed and the benchmark Sharpe ratio share it (Bailey and López de Prado, 2012),
                 so annualize=True returns the same probability; for method="probabilistic" it reads
                 `benchmark_sharpe_ratio` as an annualized Sharpe ratio. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3224,7 +3286,7 @@ class Performance:
         | 2021   |  2.022  | -0.3656 | -0.5163 |   0.9441 |
         | 2022   | -0.8297 | -1.8879 | -0.1655 |  -1.3294 |
         | 2023   |  1.5607 |  0.03   |  0.6757 |   2.2623 |
-        | 2024   |  1.5037 | -0.811  |  1.3751 |   1.666  |
+        | 2024   |  1.5036 | -0.811  |  1.375  |   1.666  |
         | 2025   |  0.7247 |  0.0591 |  2.3919 |  -0.0457 |
         """
         check_option(
@@ -3399,6 +3461,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -3419,6 +3482,7 @@ class Performance:
         lag: int | list[int] = 1,
         standardize: bool = False,
         annualize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -3531,6 +3595,11 @@ class Performance:
                 does (252 for the daily returns within each period, 365 for a ticker that trades
                 on weekends, or the periods in a year for a rolling ratio). The probabilistic
                 methods return probabilities, which annualizing does not change. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3575,7 +3644,7 @@ class Performance:
         | 2021   |  0.0057 |  0.0164 |  0.1224 |
         | 2022   | -0.0051 | -0.0011 | -0.0138 |
         | 2023   |  0.1287 |  0.1004 |  0.0924 |
-        | 2024   |  0.0911 |  0.1066 |  0.1909 |
+        | 2024   |  0.0911 |  0.1066 |  0.1908 |
         | 2025   |  0.0374 |  0.0273 |  0.0726 |
         """
         check_option(
@@ -3656,6 +3725,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -3669,6 +3739,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -3724,6 +3795,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3810,6 +3886,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -3822,6 +3899,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -3879,6 +3957,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3954,6 +4037,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -3966,6 +4050,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4004,6 +4089,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4041,7 +4131,7 @@ class Performance:
         | 2021   | -1.3281 | -0.5668 | -1.2681 |
         | 2022   | -1.25   |  0.2849 |  3.6935 |
         | 2023   | -0.0995 | -0.3592 |  1.6567 |
-        | 2024   |  1.8693 | 11.6197 | 11.534  |
+        | 2024   |  1.8691 | 11.6194 | 11.5337 |
         | 2025   |  0.7602 |  1.2863 | -0.7896 |
         """
 
@@ -4077,6 +4167,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -4090,6 +4181,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4152,6 +4244,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4189,11 +4286,11 @@ class Performance:
 
         | Date   |     VTI |     VEA |     VWO |
         |:-------|--------:|--------:|--------:|
-        | 2021   |  4.9482 |  1.643  |  0.0948 |
-        | 2022   | -0.7709 | -0.5338 | -0.6106 |
-        | 2023   |  2.4416 |  1.483  |  0.7946 |
-        | 2024   |  2.7771 |  0.3321 |  1.1734 |
-        | 2025   |  0.8851 |  2.6195 |  1.7646 |
+        | 2021   |  4.9369 |  1.64   |  0.0956 |
+        | 2022   | -0.7698 | -0.5333 | -0.6115 |
+        | 2023   |  2.4291 |  1.4811 |  0.7935 |
+        | 2024   |  2.7782 |  0.3338 |  1.1753 |
+        | 2025   |  0.8858 |  2.6139 |  1.7639 |
         """
         check_option("method", method, ("standard", "annualized"))
 
@@ -4209,6 +4306,7 @@ class Performance:
                 default_rounding=self._rounding,
                 rounding=rounding,
                 apply_slice=False,
+                transform=transform,
             )
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -4235,6 +4333,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -4250,6 +4349,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4327,6 +4427,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4387,6 +4492,7 @@ class Performance:
                 default_rounding=self._rounding,
                 rounding=rounding,
                 apply_slice=False,
+                transform=transform,
             )
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -4415,6 +4521,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -4428,6 +4535,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4480,6 +4588,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4558,6 +4671,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -4570,6 +4684,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4624,6 +4739,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4691,6 +4811,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -4705,6 +4826,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4779,6 +4901,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4889,6 +5016,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -4901,6 +5029,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4938,6 +5067,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5011,6 +5145,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -5023,6 +5158,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5071,6 +5207,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5104,11 +5245,11 @@ class Performance:
 
         | Date   |     XLK |     XLE |     XLV |
         |:-------|--------:|--------:|--------:|
-        | 2021   |  0.0377 |  0.047  | -0.0204 |
-        | 2022   | -0.0557 |  0.1406 |  0.0776 |
-        | 2023   |  0.147  | -0.0655 | -0.1316 |
-        | 2024   | -0.0053 | -0.0549 | -0.1084 |
-        | 2025   |  0.042  | -0.0246 | -0.0114 |
+        | 2021   |  0.0378 |  0.0469 | -0.0201 |
+        | 2022   | -0.0539 |  0.1425 |  0.0776 |
+        | 2023   |  0.1476 | -0.0656 | -0.1316 |
+        | 2024   | -0.005  | -0.0549 | -0.1087 |
+        | 2025   |  0.0421 | -0.0246 | -0.0113 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
@@ -5143,6 +5284,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -5156,6 +5298,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5219,6 +5362,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5258,11 +5406,11 @@ class Performance:
 
         | Date   |    QQQ |   SCHD |   USMV |
         |:-------|-------:|-------:|-------:|
-        | 2021   | 1.1827 | 0.832  | 0.6961 |
-        | 2022   | 1.2845 | 0.7129 | 0.7051 |
-        | 2023   | 1.3244 | 0.765  | 0.6077 |
-        | 2024   | 1.3372 | 0.5237 | 0.5323 |
-        | 2025   | 1.2056 | 0.5019 | 0.4674 |
+        | 2021   | 1.1826 | 0.8329 | 0.6966 |
+        | 2022   | 1.2844 | 0.7131 | 0.7055 |
+        | 2023   | 1.3236 | 0.7637 | 0.6068 |
+        | 2024   | 1.337  | 0.5255 | 0.5319 |
+        | 2025   | 1.2055 | 0.5024 | 0.4679 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
@@ -5303,6 +5451,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=bool(rolling),
+            transform=transform,
         )
 
     @handle_portfolio
@@ -5316,6 +5465,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5373,6 +5523,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5413,11 +5568,11 @@ class Performance:
 
         | Date   |    XLU |   SPLV |   ARKK |
         |:-------|-------:|-------:|-------:|
-        | 2021   | 0.3911 | 0.5358 | 2.0537 |
-        | 2022   | 0.4698 | 0.4991 | 2.5005 |
-        | 2023   | 0.7024 | 0.6177 | 2.3265 |
-        | 2024   | 0.2051 | 0.3127 | 2.5483 |
-        | 2025   | 0.3459 | 0.3223 | 2.0919 |
+        | 2021   | 0.3643 | 0.5362 | 2.0526 |
+        | 2022   | 0.4617 | 0.499  | 2.5003 |
+        | 2023   | 0.6907 | 0.6151 | 2.3013 |
+        | 2024   | 0.2091 | 0.3145 | 2.5258 |
+        | 2025   | 0.3451 | 0.3182 | 2.1212 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
@@ -5458,6 +5613,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=bool(rolling),
+            transform=transform,
         )
 
     @handle_errors
@@ -5469,6 +5625,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5534,6 +5691,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5637,6 +5799,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -5649,6 +5812,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5699,6 +5863,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5735,10 +5904,10 @@ class Performance:
 
         | Date   |   AAPL |   MSFT |   GOOGL |
         |:-------|-------:|-------:|--------:|
-        | 2021   | 0.494  | 0.5139 |  0.5299 |
-        | 2022   | 0.4781 | 0.4582 |  0.4502 |
-        | 2023   | 0.576  | 0.512  |  0.524  |
-        | 2024   | 0.5    | 0.4881 |  0.5317 |
+        | 2021   | 0.494  | 0.5219 |  0.5299 |
+        | 2022   | 0.4781 | 0.4622 |  0.4502 |
+        | 2023   | 0.588  | 0.512  |  0.524  |
+        | 2024   | 0.504  | 0.4921 |  0.5357 |
         | 2025   | 0.472  | 0.484  |  0.564  |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -5762,6 +5931,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -5847,13 +6017,13 @@ class Performance:
 
         |   Window |   AAPL |   MSFT |     KO |
         |---------:|-------:|-------:|-------:|
-        |        1 | 0.5714 | 0.5882 | 0.4118 |
-        |        3 | 0.6496 | 0.641  | 0.3932 |
-        |        6 | 0.614  | 0.7105 | 0.3158 |
-        |        9 | 0.6667 | 0.7838 | 0.3153 |
-        |       12 | 0.7222 | 0.7963 | 0.3333 |
-        |       18 | 0.8137 | 0.8333 | 0.3039 |
-        |       36 | 0.8929 | 0.9286 | 0.0833 |
+        |        1 | 0.5667 | 0.5917 | 0.4167 |
+        |        3 | 0.6525 | 0.6356 | 0.3983 |
+        |        6 | 0.6087 | 0.7043 | 0.3217 |
+        |        9 | 0.6607 | 0.7768 | 0.3125 |
+        |       12 | 0.7156 | 0.7982 | 0.3303 |
+        |       18 | 0.8155 | 0.835  | 0.301  |
+        |       36 | 0.8941 | 0.9294 | 0.0824 |
         """
         returns = self._get_column(period, "Return", within_period=False)
         benchmark_returns = (
@@ -5886,6 +6056,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5936,6 +6107,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5981,7 +6157,7 @@ class Performance:
 
         |      |   Bull Alpha |   Bull Beta |   Bear Alpha |   Bear Beta |   Timing Ratio |
         |:-----|-------------:|------------:|-------------:|------------:|---------------:|
-        | 2021 |      -0.1212 |      1.4017 |      -0.2456 |      1.1776 |         1.1903 |
+        | 2021 |      -0.1213 |      1.4017 |      -0.2457 |      1.1776 |         1.1903 |
         | 2022 |       0.0242 |      1.3213 |      -0.3301 |      1.2077 |         1.0941 |
         | 2023 |       0.0721 |      1.3097 |      -0.0304 |      1.1213 |         1.168  |
         | 2024 |      -0.0049 |      1.5541 |      -0.2769 |      1.5097 |         1.0294 |
@@ -6051,6 +6227,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -6062,6 +6239,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6102,6 +6280,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6165,6 +6348,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -6177,6 +6361,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6218,6 +6403,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6275,6 +6465,7 @@ class Performance:
             row_slice=True,
             apply_slice=within_period,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -6287,6 +6478,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6326,6 +6518,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6392,6 +6589,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -6405,6 +6603,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6453,6 +6652,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6522,6 +6726,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -6532,6 +6737,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6578,6 +6784,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6666,6 +6877,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -6676,6 +6888,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6722,6 +6935,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6765,7 +6983,7 @@ class Performance:
         |:---------------------------|--------:|--------:|--------:|-------:|-------:|
         | Capital Market Line Slope  |  0.1274 | -0.0523 |  0.0983 | 0.0947 | 0.0457 |
         | Capital Market Line Return |  0.0012 | -0.0005 |  0.001  | 0.0009 | 0.0007 |
-        | Security Market Line Slope |  0.001  | -0.0008 |  0.0008 | 0.0007 | 0.0006 |
+        | Security Market Line Slope |  0.001  | -0.0008 |  0.0008 | 0.0008 | 0.0006 |
         | Regression Epsilon         | -0.0104 |  0.179  | -0.1686 | 0.0357 | 0.1063 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -6825,6 +7043,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -6837,6 +7056,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6876,6 +7096,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6914,11 +7139,11 @@ class Performance:
 
         | Date   |    LLY |     MRK |    ABBV |
         |:-------|-------:|--------:|--------:|
-        | 2021   | 0.1248 |  0.0091 |  0.0811 |
-        | 2022   | 0.0844 |  0.1426 |  0.0552 |
-        | 2023   | 0.1351 | -0.004  | -0.0059 |
-        | 2024   | 0.0652 | -0.0191 |  0.0298 |
-        | 2025   | 0.0513 |  0.0193 |  0.064  |
+        | 2021   | 0.1248 |  0.0092 |  0.0812 |
+        | 2022   | 0.0846 |  0.1426 |  0.0552 |
+        | 2023   | 0.135  | -0.0038 | -0.0058 |
+        | 2024   | 0.0652 | -0.0192 |  0.0298 |
+        | 2025   | 0.0513 |  0.0194 |  0.0639 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         excess_return = self._get_column(period, "Excess Return", within_period=True)
@@ -6937,6 +7162,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -6951,6 +7177,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6992,6 +7219,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7023,13 +7255,13 @@ class Performance:
 
         Which returns:
 
-        |      |    BLK |   SCHW |     BX |
-        |:-----|-------:|-------:|-------:|
-        | 2021 | 1.2446 | 1.3257 | 1.5958 |
-        | 2022 | 0.9272 | 1.0318 | 0.8945 |
-        | 2023 | 1.1525 | 0.9625 | 1.3792 |
-        | 2024 | 1.2732 | 1.094  | 1.2109 |
-        | 2025 | 1.0728 | 1.2867 | 0.9944 |
+        | Date   |    BLK |   SCHW |     BX |
+        |:-------|-------:|-------:|-------:|
+        | 2021   | 1.2445 | 1.3249 | 1.5958 |
+        | 2022   | 0.9275 | 1.0319 | 0.8946 |
+        | 2023   | 1.1527 | 0.9621 | 1.379  |
+        | 2024   | 1.2728 | 1.094  | 1.211  |
+        | 2025   | 1.0727 | 1.287  | 0.9946 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
@@ -7058,6 +7290,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             apply_slice=bool(rolling) or within_period,
+            transform=transform,
         )
 
     def _get_morningstar_risk_adjusted_return(
@@ -7110,6 +7343,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -7163,6 +7397,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7203,7 +7442,7 @@ class Performance:
 
         | Date   |     VOO |     QQQ |    SCHD |
         |:-------|--------:|--------:|--------:|
-        | 2021   |  0.3176 |  0.278  |  0.3209 |
+        | 2021   |  0.2915 |  0.2733 |  0.2969 |
         | 2022   | -0.235  | -0.3836 | -0.0848 |
         | 2023   |  0.1799 |  0.4301 | -0.0227 |
         | 2024   |  0.1789 |  0.1822 |  0.0479 |
@@ -7226,6 +7465,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             apply_slice=bool(rolling) or within_period,
+            transform=transform,
         )
 
     @handle_errors
@@ -7239,6 +7479,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -7281,6 +7522,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7314,7 +7560,7 @@ class Performance:
 
         | Date   |    VOO |    QQQ |   SCHD |
         |:-------|-------:|-------:|-------:|
-        | 2021   | 0.0148 | 0.0205 | 0.0215 |
+        | 2021   | 0.0137 | 0.0187 | 0.0198 |
         | 2022   | 0.0375 | 0.0449 | 0.0338 |
         | 2023   | 0.023  | 0.0444 | 0.0183 |
         | 2024   | 0.0122 | 0.0147 | 0.0162 |
@@ -7340,6 +7586,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             apply_slice=bool(rolling) or within_period,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -7353,6 +7600,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -7403,6 +7651,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7438,11 +7691,11 @@ class Performance:
 
         |      |   GCUSD |   SIUSD |   HGUSD |
         |:-----|--------:|--------:|--------:|
-        | 2021 | -0.0617 | -0.0653 |  0.1797 |
-        | 2022 |  0.0115 |  0.0413 | -0.0663 |
-        | 2023 |  0.1812 |  0.0233 |  0.0337 |
-        | 2024 |  0.3038 |  0.1403 |  0.0446 |
-        | 2025 |  0.5152 |  0.5701 |  0.2573 |
+        | 2021 | -0.0615 | -0.0657 |  0.1808 |
+        | 2022 |  0.0116 |  0.0414 | -0.0673 |
+        | 2023 |  0.1846 |  0.0235 |  0.0328 |
+        | 2024 |  0.3108 |  0.1404 |  0.0442 |
+        | 2025 |  0.5154 |  0.5698 |  0.2597 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
@@ -7464,6 +7717,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             apply_slice=within_period,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -7476,6 +7730,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -7513,6 +7768,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7571,6 +7831,7 @@ class Performance:
             row_slice=True,
             apply_slice=within_period,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -7585,6 +7846,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -7631,6 +7893,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7694,6 +7961,7 @@ class Performance:
             row_slice=True,
             apply_slice=within_period,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -7706,6 +7974,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -7744,6 +8013,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7778,9 +8052,9 @@ class Performance:
 
         | Date   |     XOM |     CVX |     COP |
         |:-------|--------:|--------:|--------:|
-        | 2022   |  0.7502 |  0.468  |  0.563  |
+        | 2022   |  0.7502 |  0.468  |  0.5681 |
         | 2023   | -0.1068 | -0.18   | -0.0297 |
-        | 2024   |  0.0781 | -0.024  | -0.1731 |
+        | 2024   |  0.0781 | -0.024  | -0.1638 |
         | 2025   |  0.0928 |  0.0292 | -0.1214 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -7805,6 +8079,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -7819,6 +8094,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -7879,6 +8155,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -7963,6 +8244,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             apply_slice=bool(rolling) or within_period,
+            transform=transform,
         )
 
     @handle_errors
@@ -8297,6 +8579,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -8377,6 +8660,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -8411,11 +8699,11 @@ class Performance:
 
         | Date   |   ASML.AS |   SAP.DE |   MC.PA |   Benchmark |
         |:-------|----------:|---------:|--------:|------------:|
-        | 2021   |    0.748  |   0.2018 |  0.4345 |      0.3058 |
-        | 2022   |   -0.2789 |  -0.2049 | -0.0478 |     -0.1818 |
-        | 2023   |    0.3664 |   0.4709 |  0.0958 |      0.2615 |
-        | 2024   |    0.0035 |   0.7229 | -0.1179 |      0.2493 |
-        | 2025   |    0.3709 |  -0.115  |  0.0393 |      0.1778 |
+        | 2021   |    0.7491 |   0.2057 |  0.435  |      0.3051 |
+        | 2022   |   -0.2783 |  -0.207  | -0.0476 |     -0.1818 |
+        | 2023   |    0.3666 |   0.4717 |  0.096  |      0.2618 |
+        | 2024   |    0.0036 |   0.7156 | -0.1173 |      0.2489 |
+        | 2025   |    0.3708 |  -0.1103 |  0.0393 |      0.1772 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
@@ -8456,6 +8744,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -8468,6 +8757,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -8517,6 +8807,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -8587,6 +8882,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -8651,11 +8947,11 @@ class Performance:
 
         |           |    TLT |    GLD |    EFA |    VNQ |   Benchmark |
         |:----------|-------:|-------:|-------:|-------:|------------:|
-        | TLT       | 1      | 0.3747 | 0.6185 | 0.6626 |      0.5646 |
-        | GLD       | 0.3747 | 1      | 0.3918 | 0.2266 |      0.1283 |
-        | EFA       | 0.6185 | 0.3918 | 1      | 0.781  |      0.7999 |
-        | VNQ       | 0.6626 | 0.2266 | 0.781  | 1      |      0.8282 |
-        | Benchmark | 0.5646 | 0.1283 | 0.7999 | 0.8282 |      1      |
+        | TLT       | 1      | 0.3748 | 0.6186 | 0.6627 |      0.5648 |
+        | GLD       | 0.3748 | 1      | 0.3918 | 0.2266 |      0.1281 |
+        | EFA       | 0.6186 | 0.3918 | 1      | 0.7811 |      0.7998 |
+        | VNQ       | 0.6627 | 0.2266 | 0.7811 | 1      |      0.8281 |
+        | Benchmark | 0.5648 | 0.1281 | 0.7998 | 0.8281 |      1      |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
@@ -8725,9 +9021,9 @@ class Performance:
         |           |   ^GSPC |   EURUSD |   GCUSD |   CLUSD |   Benchmark |
         |:----------|--------:|---------:|--------:|--------:|------------:|
         | ^GSPC     |  0.0019 |   0.0003 |  0.0003 |  0.0003 |      0.0019 |
-        | EURUSD    |  0.0003 |   0.0005 |  0.0005 | -0.0001 |      0.0003 |
+        | EURUSD    |  0.0003 |   0.0005 |  0.0005 | -0.0002 |      0.0003 |
         | GCUSD     |  0.0003 |   0.0005 |  0.0018 | -0.0007 |      0.0003 |
-        | CLUSD     |  0.0003 |  -0.0001 | -0.0007 |  0.0067 |      0.0003 |
+        | CLUSD     |  0.0003 |  -0.0002 | -0.0007 |  0.0067 |      0.0003 |
         | Benchmark |  0.0019 |   0.0003 |  0.0003 |  0.0003 |      0.0019 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -8751,6 +9047,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -8826,6 +9123,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -8864,8 +9166,8 @@ class Performance:
 
         | Date   |    ADBE |     CRM |    ORCL |
         |:-------|--------:|--------:|--------:|
-        | 2021   | -1.1713 | -0.8079 |  0.5274 |
-        | 2022   | -0.4645 | -0.6352 |  0.5195 |
+        | 2021   | -1.1713 | -0.8078 |  0.5274 |
+        | 2022   | -0.4645 | -0.6352 |  0.5196 |
         | 2023   |  1.576  |  2.7166 |  0.1372 |
         | 2024   | -1.6888 | -0.1942 |  0.9947 |
         | 2025   | -1.415  | -1.4877 | -0.1032 |
@@ -8943,6 +9245,7 @@ class Performance:
                 axis="rows",
                 row_slice=True,
                 dropna=True,
+                transform=transform,
             )
 
         # A rolling Alpha is divided by the residual standard deviation of the regression
@@ -8970,6 +9273,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -8982,6 +9286,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -9036,6 +9341,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -9155,6 +9465,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -9168,6 +9479,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -9208,6 +9520,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -9249,7 +9566,7 @@ class Performance:
         | 2021   | 0.287  |  0.4695 | -0.0375 |
         | 2022   | 0.2127 |  0.2898 |  0.0391 |
         | 2023   | 0.3702 | -0.1498 | -0.0629 |
-        | 2024   | 0.3589 |  0.0623 |  0.1468 |
+        | 2024   | 0.3589 |  0.0622 |  0.1468 |
         | 2025   | 0.8327 |  0.1244 | -0.1883 |
         """
         validate_alpha(alpha)
@@ -9277,6 +9594,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -9290,6 +9608,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -9330,6 +9649,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -9363,11 +9687,11 @@ class Performance:
 
         |      |   TSLA |    AMD |   PLTR |
         |:-----|-------:|-------:|-------:|
-        | 2021 | 1.2069 | 1.1556 | 1.2789 |
-        | 2022 | 0.9469 | 0.9396 | 0.9301 |
-        | 2023 | 1.1169 | 1.3483 | 1.6236 |
-        | 2024 | 1.3081 | 0.8908 | 2.0305 |
-        | 2025 | 1.0925 | 1.4024 | 1.0683 |
+        | 2021 | 1.207  | 1.156  | 1.2787 |
+        | 2022 | 0.9467 | 0.9398 | 0.9303 |
+        | 2023 | 1.1166 | 1.3484 | 1.6233 |
+        | 2024 | 1.308  | 0.8907 | 2.0306 |
+        | 2025 | 1.0925 | 1.4023 | 1.0685 |
         """
         validate_alpha(alpha)
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -9389,6 +9713,7 @@ class Performance:
             row_slice=True,
             apply_slice=within_period,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -9401,6 +9726,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -9464,6 +9790,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -9480,6 +9811,8 @@ class Performance:
         - The method retrieves historical data and performs the regression for each asset
         in the Toolkit instance, within each period.
         - With growth, the method calculates the growth of the ratio values using the specified `lag`.
+        - The example shows the Treynor-Mazuy model; the Henriksson-Merton model returns Up Market Beta in
+        place of Gamma.
 
         As an example:
 
@@ -9500,36 +9833,11 @@ class Performance:
 
         |      |   Alpha |   Beta |    Gamma |   R Squared |
         |:-----|--------:|-------:|---------:|------------:|
-        | 2021 | -0.0034 | 1.6646 |  12.4821 |      0.2937 |
-        | 2022 | -0.0035 | 2.1567 |   6.9512 |      0.5959 |
-        | 2023 |  0.0015 | 2.2614 | -14.8854 |      0.529  |
-        | 2024 | -0.001  | 2.1368 |  -3.1566 |      0.5658 |
-        | 2025 |  0.0006 | 1.8994 |  -1.3437 |      0.6767 |
-
-        With the Henriksson-Merton model:
-
-        ```python
-        from financetoolkit import Toolkit
-
-        toolkit = Toolkit(
-            ["BRK-B", "FBCG"],
-            api_key="FINANCIAL_MODELING_PREP_KEY",
-            start_date="2021-01-01",
-            end_date="2025-12-31",
-        )
-
-        toolkit.performance.get_market_timing_model(method="henriksson_merton").xs("FBCG", level=0, axis=1)
-        ```
-
-        Which returns:
-
-        |      |   Alpha |   Beta |   Up Market Beta |   R Squared |
-        |:-----|--------:|-------:|-----------------:|------------:|
-        | 2021 | -0.0004 | 1.4217 |          -0.064  |      0.7204 |
-        | 2022 | -0.0009 | 1.4208 |           0.0312 |      0.885  |
-        | 2023 |  0.0004 | 1.359  |           0.0602 |      0.8342 |
-        | 2024 |  0      | 1.4674 |           0.0496 |      0.8536 |
-        | 2025 |  0.0002 | 1.3907 |          -0.0759 |      0.8893 |
+        | 2021 | -0.0034 | 1.6646 |  12.345  |      0.2938 |
+        | 2022 | -0.0035 | 2.158  |   6.9762 |      0.5962 |
+        | 2023 |  0.0015 | 2.2593 | -15.02   |      0.5287 |
+        | 2024 | -0.001  | 2.1365 |  -3.1027 |      0.5657 |
+        | 2025 |  0.0006 | 1.8989 |  -1.3408 |      0.6766 |
         """
         check_option("method", method, ("treynor_mazuy", "henriksson_merton"))
 
@@ -9577,6 +9885,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -9762,8 +10071,8 @@ class Performance:
 
         |                                |   Mean IC |   IC Standard Deviation |   IC Information Ratio |   t-Statistic |   P-Value |   IC Skewness |   IC Kurtosis |   Positive Share |   Observations |   Top Minus Bottom |   Annualized Alpha |   Beta |   Quantile Turnover |   Rank Autocorrelation |
         |:-------------------------------|----------:|------------------------:|-----------------------:|--------------:|----------:|--------------:|--------------:|-----------------:|---------------:|-------------------:|-------------------:|-------:|--------------------:|-----------------------:|
-        | ('Custom Factor', '1 Month')   |    0.018  |                  0.374  |                 0.0481 |        0.4979 |    0.6196 |       -0.2886 |       -0.6254 |           0.4953 |            107 |             0.004  |             0.0648 | 0.0264 |              0.2391 |                 0.8821 |
-        | ('Custom Factor', '12 Months') |    0.1119 |                  0.4193 |                 0.2668 |        2.6144 |    0.0104 |       -0.4186 |       -0.2835 |           0.5729 |             96 |             0.0194 |             0.0152 | 0.1641 |              0.2391 |                 0.8821 |
+        | ('Custom Factor', '1 Month')   |     0.018 |                  0.374  |                 0.0481 |        0.4979 |    0.6196 |       -0.2886 |       -0.6254 |           0.4953 |            107 |             0.004  |             0.0648 | 0.0264 |              0.2391 |                 0.8821 |
+        | ('Custom Factor', '12 Months') |     0.112 |                  0.4193 |                 0.2672 |        2.6176 |    0.0103 |       -0.4194 |       -0.2815 |           0.5729 |             96 |             0.0194 |             0.0152 | 0.1641 |              0.2391 |                 0.8821 |
         """
         if isinstance(metrics, pd.DataFrame):
             factors = {
@@ -9811,6 +10120,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -9869,6 +10179,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -9932,6 +10247,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -10035,7 +10351,7 @@ class Performance:
 
         |      |   Sharpe Difference |   Standard Error |   Z-Statistic |   P-Value |
         |:-----|--------------------:|-----------------:|--------------:|----------:|
-        | 2021 |              0.0088 |           0.0509 |        0.1722 |    0.8633 |
+        | 2021 |              0.0088 |           0.0509 |        0.1723 |    0.8632 |
         | 2022 |             -0.0007 |           0.0326 |       -0.0218 |    0.9826 |
         | 2023 |              0.016  |           0.0556 |        0.2881 |    0.7733 |
         | 2024 |             -0.0632 |           0.046  |       -1.3738 |    0.1695 |
@@ -10070,6 +10386,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -10131,6 +10448,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -10166,10 +10488,10 @@ class Performance:
 
         | Date   |      SPY |    TLT |      GLD |   BTCUSD |
         |:-------|---------:|-------:|---------:|---------:|
-        | 2021   |  176.667 |    nan |  nan     | 1102.59  |
-        | 2023   |  282.689 | 755917 | 1474.87  |  178.459 |
-        | 2024   |  320.09  |    nan |  380.932 |  344.545 |
-        | 2025   | 1227.15  | 195160 |  134.903 |  nan     |
+        | 2021   |  176.677 |    nan |  nan     | 1102.59  |
+        | 2023   |  282.7   | 756450 | 1474.93  |  178.459 |
+        | 2024   |  320.115 |    nan |  380.965 |  344.55  |
+        | 2025   | 1227.17  | 195222 |  134.903 |  nan     |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
@@ -10224,6 +10546,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -10236,6 +10559,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -10288,6 +10612,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -10321,11 +10650,11 @@ class Performance:
 
         | Date   |    AAPL |    MSFT |     TLT |     GLD |
         |:-------|--------:|--------:|--------:|--------:|
-        | 2021   | -0.1202 | -0.1723 | -0.069  | -0.0972 |
-        | 2022   |  0.1063 |  0.09   |  0.1369 |  0.0849 |
-        | 2023   |  0.1241 |  0.085  |  0.0816 |  0.059  |
-        | 2024   | -0.423  | -0.6011 | -0.0005 | -0.418  |
-        | 2025   |  1.4001 |  1.4254 |  0.2683 |  0.6826 |
+        | 2021   | -0.1206 | -0.1721 | -0.0689 | -0.0976 |
+        | 2022   |  0.1055 |  0.0896 |  0.1361 |  0.0849 |
+        | 2023   |  0.1245 |  0.0858 |  0.0815 |  0.0598 |
+        | 2024   | -0.423  | -0.601  | -0.0008 | -0.4175 |
+        | 2025   |  1.401  |  1.4239 |  0.264  |  0.6821 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
@@ -10347,6 +10676,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -10359,6 +10689,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -10408,6 +10739,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -10441,11 +10777,11 @@ class Performance:
 
         | Date   |    AAPL |    MSFT |     TLT |    GLD |
         |:-------|--------:|--------:|--------:|-------:|
-        | 2021   |  2.3149 |  2.4305 | -0.3616 | 0.761  |
-        | 2022   |  3.0324 |  2.9407 |  0.6437 | 1.1731 |
-        | 2023   |  2.0735 |  1.5943 |  0.3763 | 0.0201 |
-        | 2024   |  2.5064 |  3.5367 | -0.2675 | 1.2651 |
-        | 2025   | 22.5236 | 18.9645 |  1.749  | 7.2913 |
+        | 2021   |  2.3168 |  2.43   | -0.3603 | 0.7633 |
+        | 2022   |  3.0308 |  2.939  |  0.643  | 1.1715 |
+        | 2023   |  2.0728 |  1.5921 |  0.3743 | 0.0192 |
+        | 2024   |  2.5057 |  3.5358 | -0.2681 | 1.2684 |
+        | 2025   | 22.5333 | 18.9582 |  1.7081 | 7.2891 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
@@ -10467,6 +10803,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -10479,6 +10816,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -10525,6 +10863,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -10563,7 +10906,7 @@ class Performance:
         | Date   |    AAPL |    MSFT |      KO |
         |:-------|--------:|--------:|--------:|
         | 2022   | -2.3292 | -1.5965 |  1.6427 |
-        | 2023   | 12.9384 | 21.254  | -1.0582 |
+        | 2023   | 12.9384 | 21.2541 | -1.0582 |
         | 2024   |  6.842  |  1.8838 |  0.7925 |
         | 2025   |  0.5514 |  2.0173 |  4.7907 |
         """
@@ -10597,6 +10940,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -10611,6 +10955,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -10680,6 +11025,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -10759,6 +11109,7 @@ class Performance:
             row_slice=True,
             apply_slice=within_period,
             dropna=True,
+            transform=transform,
         )
 
     @handle_portfolio
@@ -10771,6 +11122,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -10820,6 +11172,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -10896,6 +11253,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             dropna=True,
+            transform=transform,
         )
 
     @handle_errors
@@ -11174,7 +11532,7 @@ class Performance:
 
         |                       |    Mean |   Median |    Std |      5% |     25% |     75% |     95% |
         |:----------------------|--------:|---------:|-------:|--------:|--------:|--------:|--------:|
-        | Cumulative Return     |  1.5276 |   1.1649 | 1.5579 | -0.1818 |  0.4564 |  2.1464 |  4.4302 |
+        | Cumulative Return     |  1.5276 |   1.1649 | 1.5579 | -0.1819 |  0.4564 |  2.1464 |  4.4302 |
         | Annualized Return     |  0.1738 |   0.1679 | 0.135  | -0.0395 |  0.0785 |  0.259  |  0.405  |
         | Annualized Volatility |  0.278  |   0.2777 | 0.0113 |  0.2603 |  0.2703 |  0.2857 |  0.2961 |
         | Sharpe Ratio          |  0.571  |   0.5736 | 0.4096 | -0.1303 |  0.2915 |  0.8507 |  1.2197 |
@@ -11408,10 +11766,10 @@ class Performance:
 
         |                                     |      Value |
         |:------------------------------------|-----------:|
-        | Probability of Backtest Overfitting |     0.2035 |
+        | Probability of Backtest Overfitting |     0.2036 |
         | Average Out-of-Sample Rank          |     0.7193 |
         | Probability of Loss                 |     0.0037 |
-        | Performance Degradation             |    -0.5346 |
+        | Performance Degradation             |    -0.5347 |
         | Combinations                        | 12870      |
         """
         returns = self._get_column("daily", "Return", within_period=False).loc[
@@ -11514,12 +11872,12 @@ class Performance:
 
         Which returns:
 
-        |                 |   AAPL |   VNQ |    HYG |   PSP |
-        |:----------------|-------:|------:|-------:|------:|
-        | Theta 0         | 0.9646 |     1 | 0.9708 |     1 |
-        | Theta 1         | 0.0354 |     0 | 0      |     0 |
-        | Theta 2         | 0      |     0 | 0.0292 |     0 |
-        | Smoothing Index | 0.9318 |     1 | 0.9433 |     1 |
+        |                 |   AAPL |   VNQ |   HYG |   PSP |
+        |:----------------|-------:|------:|------:|------:|
+        | Theta 0         | 0.9572 |     1 | 0.977 |     1 |
+        | Theta 1         | 0.0428 |     0 | 0     |     0 |
+        | Theta 2         | 0      |     0 | 0.023 |     0 |
+        | Smoothing Index | 0.918  |     1 | 0.955 |     1 |
         """
         validate_period(period)
 
@@ -11553,6 +11911,7 @@ class Performance:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -11601,6 +11960,11 @@ class Performance:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -11675,6 +12039,7 @@ class Performance:
             axis="rows",
             row_slice=True,
             apply_slice=within_period,
+            transform=transform,
         )
 
     @handle_errors
@@ -11892,7 +12257,7 @@ class Performance:
         | Bets per Year          |  252      | 252      |  252      |
         | Binomial Sharpe Ratio  |    0.9746 |   1.0813 |    0.8521 |
         | Implied Precision      |    0.5622 |   0.5525 |    0.5636 |
-        | Implied Frequency      | 1061.26   | 862.048  | 1388.41   |
+        | Implied Frequency      | 1061.26   | 862.049  | 1388.41   |
         | Probability of Failure |    0.9881 |   0.9788 |    0.9943 |
         """
         if not period:

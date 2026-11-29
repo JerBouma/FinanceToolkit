@@ -12,7 +12,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     rebase_result,
 )
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
-from tests.mcp_server.answers import read_answer
+from tests.mcp_server.answers import answer_text, read_answer
 
 YEARLY = pd.DataFrame(
     {
@@ -36,12 +36,10 @@ def answer(monkeypatch):
 
 
 def call(**arguments):
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            "macroeconomics",
-            {"indicator": "get_millennium_of_macroeconomic_data", **arguments},
-        )
-    )[0].text
+    text = answer_text(
+        "macroeconomics",
+        {"indicator": "get_millennium_of_macroeconomic_data", **arguments},
+    )
     try:
         return read_answer(text)
     except json.JSONDecodeError:
@@ -72,7 +70,7 @@ def test_a_base_window_reads_a_year_range_apart_from_a_month(text, first, last):
 def test_an_unreadable_base_window_is_refused_before_fetching(answer, text):
     answer["result"] = None  # a fetch would fail on it
 
-    assert call(rebase_to=text).startswith("Invalid `rebase_to`")
+    assert "Invalid `rebase_to`" in call(rebase_to=text)
 
 
 def test_a_yearly_series_is_indexed_to_a_year_range(answer):

@@ -387,8 +387,13 @@ class OptimizationConstruction:
             volatility). Returns and volatilities are annualized.
 
         Notes:
-        - Only the periods in which every asset has a return are used, so an asset with a
-          short history shortens the sample of all assets.
+        - The returns are taken between the periods in which every asset has a return: a
+          period in which one market is closed is left out and the returns of the other
+          assets in it are carried, compounded, into the next period. An asset with a short
+          history shortens the sample of all assets, which a logged warning names with the
+          dates the sample covers.
+        - The returns are in each asset's own listing currency, not converted; a logged
+          warning names the currencies when they differ.
         - The expected returns are the historical average returns, annualized; the Sharpe
           ratios use the average risk free rate over the same periods.
         - Every optimizer with weight bounds takes the same constraints. Sector and
@@ -4097,7 +4102,9 @@ class OptimizationConstruction:
             the portfolio). Returns, volatilities and tracking errors are annualized.
 
         Notes:
-        - Only the periods in which every asset and the benchmark have a return are used.
+        - The returns are taken between the periods in which every asset and the benchmark
+          have a return, with the returns of a period in which one market is closed carried,
+          compounded, into the next.
         - With the sample covariance the tracking error equals the annualized standard
           deviation (ddof=1) of the historical active returns R w - r_b.
         - The information ratio needs an asset that expects more than the benchmark;

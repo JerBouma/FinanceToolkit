@@ -155,13 +155,31 @@ def call_input_info() -> list[str]:
 MISSING_DATA_PATTERN = re.compile(
     r"^No (?:\w+ )*data (?:is available|found) for\b|\bdoes not apply to\b"
     r"|^The following countries are not available for\b"
+    # A matrix of a handful of returns (1 and -1 for two), weights scaled to one and prices
+    # left in another currency: an answer with data that reads otherwise.
+    r"|\btoo few for a covariance or correlation\b|^The weights sum to\b"
+    r"|\bcurrenc(?:y|ies)\b[^.]*\b(?:left unconverted|not converted)\b"
     # A change that is empty because the period it compares with has no value.
     r"|^No change for .+ (?:has|have) no value\.$"
     # The years of a long-run price index its inflation rate does not describe as it reads.
     r"|^The Global Macro Database repeats\b|^Prices in .+ rose more than tenfold\b"
     # Option prices from a last trade or a wide quote rather than the live market.
     r"|\bmay not reflect the live market\b"
+    # A rolling transform step whose windows a skipped period empties.
+    r"|\bwindow of '\w+:\d+' that includes it is missing\.$"
+    # Option inputs taken from less than a year of prices before the pricing date.
+    r"|\bless than a year, so the volatility is taken over them\b"
+    # A ticker for which the test finds no bubble: an answer, not missing data.
+    r"|^No bubble episode is found for\b"
+    # Portfolio construction: weights held partly in cash (or borrowed) or scaled to one, returns in
+    # several currencies added up as listed, and a late listing that shortens the sample.
+    r"|^The weights sum to \d+\.\d+(?::| and are scaled)"
+    r"|^The assets' prices are in different currencies\b|^The sample starts on\b"
 )
+
+# The notes that make an empty table with its columns the answer itself (no bubble episode
+# in the range) rather than a call without data.
+EMPTY_ANSWER_PATTERN = re.compile(r"^No bubble episode is found for\b")
 
 
 def missing_data_notes(messages: list[str] | None) -> list[str]:

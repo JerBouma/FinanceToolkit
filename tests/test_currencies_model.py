@@ -699,3 +699,21 @@ def test_statements_are_translated_from_the_currency_of_each_period():
     pd.testing.assert_frame_equal(
         currencies_model.convert_currencies(statement, pairs, by_pair), translated
     )
+
+
+@pytest.mark.parametrize(
+    ("symbol", "currency"),
+    [
+        ("BTCUSD", "USD"),
+        ("BTC-USD", "USD"),
+        ("ETHEUR", "EUR"),
+        ("EURUSD=X", "USD"),
+        ("AAPL", None),
+        ("SMALL", None),
+        ("ASML.AS", None),
+        ("ETHBTC", None),
+        ("BTCUSDT", None),
+    ],
+)
+def test_the_quote_currency_of_a_pair_is_read_from_its_symbol(symbol, currency):
+    assert currencies_model.get_quote_currency(symbol) == currency

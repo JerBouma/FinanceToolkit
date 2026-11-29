@@ -15,23 +15,18 @@ from financetoolkit.options.multiasset.multiasset_controller import MultiAssetOp
 from financetoolkit.options.pricing.pricing_controller import PricingOptions
 from financetoolkit.options.volatility.volatility_controller import VolatilityOptions
 from financetoolkit.ratios import valuation_model
+from financetoolkit.risk.helpers import get_observations_per_year
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import handle_errors
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import (
-    apply_rounding,
-    by_own_trading_days,
-)
+from financetoolkit.utilities.statistics_model import apply_rounding
 
 logger = logger_model.get_logger()
 
 
-# The volatility is measured over the trading year before the pricing date, once at least a
+# The volatility is measured over the year of returns before the pricing date, once at least a
 # month of returns is available.
-TRAILING_DAYS = 252
-
-
 MINIMUM_VOLATILITY_DAYS = 21
 
 
@@ -166,20 +161,23 @@ class OptionsBase:
     @cached_property
     def _trailing_volatility(self) -> pd.DataFrame:
         """The annualized volatility of the year of daily returns up to each date."""
-
         # The volatility on a date is that of the year of daily returns up to it, so a past
         # pricing date uses only what was known on that date. The year is counted in each
-        # ticker's own trading days: next to a ticker that also trades on weekends, the shared
-        # dates hold rows without a Return for a stock, and 252 of those rows would be about 174
-        # of its sessions. A date a ticker did not trade on takes the volatility of its latest
-        # trading day.
-        @by_own_trading_days
-        def trailing_volatility(returns: pd.DataFrame) -> pd.DataFrame:
-            return returns.rolling(
-                TRAILING_DAYS, min_periods=MINIMUM_VOLATILITY_DAYS
-            ).std() * np.sqrt(TRAILING_DAYS)
+        # ticker's own returns, 252 for a stock and 365 for a ticker that trades every day, so
+        # that the window is a calendar year and the annualization matches the calendar days
+        # of the option's time. A date a ticker did not trade on takes the volatility of its
+        # latest trading day.
+        returns = self._daily_historical["Return"]
+        return options_model.get_trailing_volatility(
+            returns,
+            observations_per_year=self._observations_per_year,
+            minimum_periods=MINIMUM_VOLATILITY_DAYS,
+        ).ffill()
 
-        return trailing_volatility(self._daily_historical["Return"]).ffill()
+    @cached_property
+    def _observations_per_year(self) -> pd.Series:
+        """The daily returns in a year per ticker: 252, or 365 for one that trades every day."""
+        return get_observations_per_year(self._daily_historical["Return"])
 
     def _report_short_history(self) -> None:
         """
@@ -293,6 +291,7 @@ class OptionsBase:
         dates = self._prices.index
 
         if start_date is None:
+            self._report_short_year(dates[-1])
             return dates[-1]
 
         try:
@@ -317,7 +316,74 @@ class OptionsBase:
                 dates[position],
             )
 
+        self._report_short_year(dates[position])
         return dates[position]
+
+    def _report_short_year(self, date: pd.Period) -> None:
+        """
+        Names the tickers with less than a year of returns up to a pricing date, as their
+        option inputs then differ from the documented ones without anything in the result
+        saying so: the volatility is taken over the returns there are, and the dividend yield
+        is that of the first date with a year of prices or, when no date has one, that of the
+        latest calendar year in the annual data. A ticker with too few returns for any
+        volatility is named by _report_short_history instead.
+
+        Args:
+            date (pd.Period): The pricing date.
+        """
+        returns = self._daily_historical["Return"]
+        counts = returns.loc[:date].notna().sum()
+
+        for ticker in [ticker for ticker in self._tickers if ticker in returns]:
+            count = int(counts[ticker])
+            if (
+                count < MINIMUM_VOLATILITY_DAYS
+                or count >= self._observations_per_year[ticker]
+            ):
+                continue
+
+            first_date = self._prices[ticker].first_valid_index()
+            full_year = (
+                first_date.to_timestamp()
+                + pd.Timedelta(days=options_model.DIVIDEND_YIELD_DAYS)
+                if first_date is not None
+                else None
+            )
+            has_trailing_yield = (
+                not self._daily_dividend_yield.empty
+                and ticker in self._daily_dividend_yield
+                and date in self._daily_dividend_yield.index
+                and pd.notna(self._daily_dividend_yield.loc[date, ticker])
+            )
+            annual_yield = self._dividend_yield.get(ticker, pd.Series(dtype=float))
+
+            if has_trailing_yield and full_year is not None:
+                if date.to_timestamp() >= full_year:
+                    dividend_source = ""
+                else:
+                    dividend_source = (
+                        " and the dividend yield is that of the year up to "
+                        f"{full_year:%Y-%m-%d}, the first date with a year of prices"
+                    )
+            elif annual_yield.empty:
+                dividend_source = " and the dividend yield is 0"
+            else:
+                year = str(annual_yield.index[-1])
+                last_date = self._prices.index[-1]
+                # The year of the last price holds the dividends up to that date only.
+                dividend_source = f" and the dividend yield is that of {year}" + (
+                    f" up to {last_date}" if year == str(last_date.year) else ""
+                )
+
+            logger.warning(
+                "There are %d daily returns of %s up to %s, less than a year, so the "
+                "volatility is taken over them%s; set start_date a year or more before the "
+                "pricing date for the documented inputs.",
+                count,
+                ticker,
+                date,
+                dividend_source,
+            )
 
     def _dividend_yield_on(self, ticker: str, date) -> float:
         """
@@ -582,15 +648,18 @@ class OptionsBase:
 
     def _current_time(self) -> pd.Timestamp:
         """
-        The time the live option chains are valued at: the current time in New York, or
-        _valuation_time when it is set. The time to expiration runs from it to 16:00 New
-        York time on the expiration date.
+        The time the live option chains are valued at, or _valuation_time when it is set.
+        While the exchange is open that is the current time in New York; while it is closed,
+        the 16:00 close of the latest weekday in the historical data, as the quotes are
+        those of that session (see helpers.get_valuation_time). The time to expiration runs
+        from it to 16:00 New York time on the expiration date.
         """
-        return (
-            helpers.get_current_time()
-            if self._valuation_time is None
-            else pd.Timestamp(self._valuation_time)
-        )
+        if self._valuation_time is not None:
+            return pd.Timestamp(self._valuation_time)
+
+        dates = self._prices.dropna(how="all").index
+        weekdays = dates[dates.dayofweek < 5]  # noqa: PLR2004
+        return helpers.get_valuation_time(weekdays[-1] if len(weekdays) else None)
 
     def _spot_price(self, ticker: str, *chains: pd.DataFrame) -> float:
         """

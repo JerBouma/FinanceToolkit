@@ -85,10 +85,13 @@ class PricingOptions:
 
         By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
         date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date and the dividend yield the
-        dividends of the 365 days up to that date relative to its close, so an earlier start date only uses what was
-        known on that date. The exception is a date in the first year of the price history: without a full year
-        before it, it takes the dividend yield of the first date that has one.
+        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
+        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
+        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
+        first year of the price history: without a full year before it, the volatility is taken over the returns
+        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
+        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
+        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         The formulas are as follows:
 
@@ -372,10 +375,13 @@ class PricingOptions:
 
         By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
         date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date and the dividend yield the
-        dividends of the 365 days up to that date relative to its close, so an earlier start date only uses what was
-        known on that date. The exception is a date in the first year of the price history: without a full year
-        before it, it takes the dividend yield of the first date that has one.
+        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
+        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
+        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
+        first year of the price history: without a full year before it, the volatility is taken over the returns
+        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
+        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
+        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         The formulas are as follows:
 
@@ -669,8 +675,8 @@ class PricingOptions:
         d = 1 / u. The stock price is then simulated based on these up and down movements.
 
         By default the most recent stock price is used, you can alter this by changing the start date. The volatility
-        is the annualized standard deviation of the daily returns over the year before that date, so an earlier start
-        date only uses what was known on that date.
+        is the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+        for a ticker that trades every day), so an earlier start date only uses what was known on that date.
 
         The formulas are as follows:
 
@@ -3434,7 +3440,6 @@ class PricingOptions:
         |            200 |      11.6939 |      20.9915 |      28.6406 |
         |            205 |       8.9622 |      17.694  |      25.0864 |
         |            210 |       6.7797 |      14.8381 |      21.9116 |
-        TABLE_LOOKBACK
         """
         check_option("strike_type", strike_type, ("fixed", "floating"))
         if not 0 < lookback_period <= 1:
@@ -3691,7 +3696,6 @@ class PricingOptions:
         |:---------|-------------:|-------------:|-------------:|-------------:|
         | TSLA     |       0.4951 |       0.0223 |       0.0004 |       0      |
         | KO       |       0.9991 |       0.9028 |       0.6768 |       0.4958 |
-        TABLE_TOUCH
         """
         option_types = ("one-touch", "no-touch", "double-one-touch", "double-no-touch")
         check_option("option_type", option_type, option_types)

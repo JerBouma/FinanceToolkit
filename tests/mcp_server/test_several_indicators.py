@@ -14,7 +14,7 @@ from financetoolkit.mcp_server.registry.registry_controller import (
     MAX_INDICATORS,
     _indicator_count,
 )
-from tests.mcp_server.answers import read_answer
+from tests.mcp_server.answers import answer_text, read_answer
 
 VALUATION = [
     "get_price_to_earnings_ratio",
@@ -43,7 +43,7 @@ def calls(monkeypatch):
 
 
 def call_text(tool, arguments):
-    return asyncio.run(mcp_controller.mcp.call_tool(tool, arguments))[0].text
+    return answer_text(tool, arguments)
 
 
 def call(tool, arguments):
@@ -151,6 +151,7 @@ def test_more_indicators_than_the_maximum_are_refused(calls):
     )
     calls.clear()
     assert call_text("valuation", {"indicator": names, "tickers": "AMZN"}) == (
+        "Error executing tool valuation: "
         f"`valuation` received 6 indicators; at most {MAX_INDICATORS} can be calculated "
         "in one call. Split them over several calls."
     )

@@ -14,10 +14,15 @@ from financetoolkit.portfolio.construction.optimization import (
     estimation_model,
     optimization_model,
 )
-from financetoolkit.portfolio.helpers import BENCHMARK_TICKER, PORTFOLIO_TICKER
+from financetoolkit.portfolio.helpers import (
+    BENCHMARK_TICKER,
+    PORTFOLIO_TICKER,
+    WEIGHT_SUM_TOLERANCE,
+)
 from financetoolkit.risk.helpers import get_observations_per_year
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     check_period,
     handle_errors,
@@ -26,6 +31,7 @@ from financetoolkit.utilities.error_model import (
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import PERIODS_PER_YEAR
+from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
 
@@ -101,6 +107,7 @@ class AnalysisConstruction:
         covariance: str = "sample",
         covariance_span: int = 180,
         include_benchmark: bool = False,
+        rolling: int | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -116,7 +123,9 @@ class AnalysisConstruction:
         in a volatile asset.
 
         - The volatility: the marginal contribution is (Σw)_i / σ_p, with Σ
-          the annualized covariance matrix.
+          the annualized covariance matrix. It equals the asset's volatility times its
+          correlation with the portfolio, σ_i ρ_i,p, so the risk contribution is
+          w_i × σ_i × ρ_i,p (Menchero and Davis, 2011), and both terms are shown.
         - The expected shortfall is the average loss in the periods
           in which the portfolio's return is at or below its Value at Risk, and the
           marginal contribution of an asset is its average loss in those same periods,
@@ -162,6 +171,8 @@ class AnalysisConstruction:
           Science, 37(5), 519-531.
         - Goldberg, L. R. and Mahmoud, O. (2017). "Drawdown: From Practice to Theory and
           Back Again." Mathematics and Financial Economics, 11(3), 275-297.
+        - Menchero, J. and Davis, B. (2011). "Risk Contribution Is Exposure Times Volatility
+          Times Correlation." The Journal of Portfolio Management, 37(2), 97-106.
 
         Also known as: risk decomposition, marginal contribution to risk, risk budget,
         component expected shortfall, component CVaR, downside risk contribution,
@@ -175,9 +186,10 @@ class AnalysisConstruction:
         - Riskfolio-Lib, Risk_Contribution (volatility): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.Risk_Contribution
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the latest weights of the Portfolio the Toolkit came from,
-                or equal weights.
+            weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
+                free rate, and weights above one borrow the difference at it
+                (cash has no risk and contributes nothing). Defaults to None, which uses the
+                latest weights of the Portfolio the Toolkit came from, or equal weights.
             risk_measure (str, optional): The risk measure. Options are: "volatility" (of the covariance estimate),
                 "cvar" (the expected shortfall), "semideviation" (below a return of zero), "mad" (the mean absolute
                 deviation), "cdar" (the Conditional Drawdown at Risk), "var" (historical Value at Risk), "evar"
@@ -220,6 +232,11 @@ class AnalysisConstruction:
                 weight of a period halves after about span / 2.9 periods. Defaults to 180.
             include_benchmark (bool, optional): Whether to include the benchmark as an
                 asset. Defaults to False.
+            rolling (int | None, optional): The number of periods in a trailing window that moves
+                through time, e.g. 252 for a year of daily returns: the volatility contributions
+                on the sample covariance of each window, one row per period, with the weights held
+                fixed. Only for the volatility with the sample covariance. Defaults to None, which
+                uses every period at once.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the Toolkit's rounding.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -228,9 +245,14 @@ class AnalysisConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: Per asset and in total, the Weight, Marginal Contribution, Risk
+            pd.DataFrame: With rolling, per date the Volatility, Correlation with Portfolio,
+            Marginal Contribution, Risk Contribution and Percentage Contribution of each asset
+            and the Total, the fields as the first column level. Otherwise per asset and in
+            total, the Weight, Marginal Contribution, Risk
             Contribution and Percentage Contribution: annualized volatility terms, or per period
-            terms of the other measures, with losses and drawdowns positive. For the kurtosis
+            terms of the other measures, with losses and drawdowns positive. The volatility also
+            has the Volatility of each asset and its Correlation with Portfolio (the portfolio's
+            volatility and 1 in the total). For the kurtosis
             measure the marginal contribution is the derivative of the measure and the risk
             contribution half the weight times it. The assets held (a weight other than zero)
             are listed, over the periods in which each of them has a return; a loaded asset
@@ -278,9 +300,36 @@ class AnalysisConstruction:
             *optimization_model.FINITE_DIFFERENCE_RISK_MEASURES,
         )
         check_option("risk_measure", risk_measure, measures)
+        if rolling is not None and (risk_measure, covariance) != (
+            "volatility",
+            "sample",
+        ):
+            raise InvalidArgumentError(
+                "rolling is available for risk_measure='volatility' with covariance='sample', "
+                f"not risk_measure={risk_measure!r} with covariance={covariance!r}; leave rolling "
+                "out for the other measures and estimators."
+            )
         # Only the assets held decide the periods, so an asset left out of the weights with
         # a shorter history does not shorten the sample.
         resolved = self._get_held_weights(weights, period, include_benchmark)
+        if rolling is not None:
+            returns = self._get_returns(
+                period, include_benchmark, resolved.index.tolist()
+            )
+            if not optimization_model.MINIMUM_WINDOW <= rolling <= len(returns):
+                raise InvalidArgumentError(
+                    f"rolling must be between {optimization_model.MINIMUM_WINDOW} and the {len(returns)} {period} returns, not "
+                    f"{rolling}."
+                )
+            table = optimization_model.get_rolling_risk_contributions(
+                resolved,
+                returns,
+                rolling,
+                self._get_periods_per_year(period, returns.index),
+            )
+            table.index.name = "Date"
+            table.columns.names = [None, "Asset"]
+            return self._round(table, rounding)
         returns, _, covariance_matrix, _ = self._get_inputs(
             period,
             include_benchmark,
@@ -305,12 +354,14 @@ class AnalysisConstruction:
                 resolved, returns, risk_measure, alpha
             )
         table.index.name = "Asset"
-        table.loc["Total"] = [
-            table["Weight"].sum(),
-            np.nan,
-            table["Risk Contribution"].sum(),
-            table["Percentage Contribution"].sum(),
-        ]
+        total = pd.Series(np.nan, index=table.columns)
+        for column in ("Weight", "Risk Contribution", "Percentage Contribution"):
+            total[column] = table[column].sum()
+        if "Volatility" in table.columns:
+            # The portfolio's own volatility, which is perfectly correlated with itself.
+            total["Volatility"] = total["Risk Contribution"]
+            total["Correlation with Portfolio"] = 1.0
+        table.loc["Total"] = total
         return self._round(table, rounding)
 
     @handle_errors
@@ -354,9 +405,10 @@ class AnalysisConstruction:
         - skfolio, Portfolio (diversification and effective_number_assets): https://skfolio.org/generated/skfolio.portfolio.Portfolio.html
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the latest weights of the Portfolio the Toolkit came from,
-                or equal weights.
+            weights (dict[str, float] | None, optional): The weight per asset, scaled to sum
+                to one, as the concentration describes the invested part of the portfolio.
+                Defaults to None, which uses the latest weights of the Portfolio the Toolkit
+                came from, or equal weights.
             period (str, optional): The frequency of the returns. Options are: "daily" (daily returns), "weekly"
                 (weekly returns), "monthly" (monthly returns), "quarterly" (quarterly returns), "yearly" (yearly
                 returns). Defaults to "daily".
@@ -426,7 +478,9 @@ class AnalysisConstruction:
         | Diversification Ratio      |      1.343  |
         | Effective Number of Bets   |      1.1298 |
         """
-        resolved = self._get_held_weights(weights, period, include_benchmark)
+        resolved = self._get_held_weights(
+            weights, period, include_benchmark, cash=False
+        )
         _, _, covariance_matrix, _ = self._get_inputs(
             period,
             include_benchmark,
@@ -486,9 +540,10 @@ class AnalysisConstruction:
         a weighted portfolio.
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the latest weights of the Portfolio the Toolkit came from,
-                or equal weights.
+            weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
+                free rate, and weights above one borrow the difference at it.
+                Defaults to None, which uses the latest weights of the Portfolio the Toolkit
+                came from, or equal weights.
             alpha (float, optional): The tail probability of the Value at Risk and the
                 Conditional Value at Risk, e.g. 0.05 for the worst 5% of periods.
                 Defaults to 0.05.
@@ -545,15 +600,19 @@ class AnalysisConstruction:
         validate_alpha(alpha)
         resolved = self._get_held_weights(weights, period, include_benchmark)
         returns = self._get_returns(period, include_benchmark, resolved.index.tolist())
-        series = {PORTFOLIO_TICKER: returns @ resolved}
+        periods_per_year = self._get_periods_per_year(period, returns.index)
+        risk_free_rate = self._get_risk_free_rate(period, returns.index)
+        # The rest of the weights, 1 - Σw, earns the risk free rate spread evenly over the
+        # periods, as the Sharpe ratio counts it, or costs it when borrowed.
+        series = {
+            PORTFOLIO_TICKER: returns @ resolved
+            + (1 - resolved.sum()) * risk_free_rate / periods_per_year
+        }
         benchmark = self._get_benchmark_returns(period)
         if benchmark is not None:
             series[BENCHMARK_TICKER] = benchmark.reindex(returns.index)
         metrics = optimization_model.get_portfolio_risk_metrics(
-            pd.DataFrame(series),
-            self._get_periods_per_year(period, returns.index),
-            self._get_risk_free_rate(period, returns.index),
-            alpha,
+            pd.DataFrame(series), periods_per_year, risk_free_rate, alpha
         )
         return self._round(metrics, rounding)
 
@@ -608,10 +667,12 @@ class AnalysisConstruction:
 
         Args:
             weights (dict[str, float] | None, optional): The weight per asset, e.g. those
-                of one of the optimizers. Defaults to None, which uses the latest weights
+                of one of the optimizers; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
+                free rate, and weights above one borrow the difference at it
+                (a negative Leftover Cash). Defaults to None, which uses the latest weights
                 of the Portfolio the Toolkit came from, or equal weights.
             portfolio_value (float, optional): The amount to invest, in the currency of
-                the prices. Defaults to 10000.
+                the prices, which all assets must share. Defaults to 10000.
             method (str, optional): Options are: "integer" (the integer programme), "greedy" (the greedy
                 allocation). Defaults to "integer".
             include_benchmark (bool, optional): Whether to include the benchmark as an
@@ -626,7 +687,13 @@ class AnalysisConstruction:
         Returns:
             pd.DataFrame: Per asset the Price, Shares, Amount (shares times price),
             Target Weight and Weight held (the amount over the portfolio value), a
-            Leftover Cash row and a Total row that sums to the portfolio value.
+            Leftover Cash row (with the cash the weights leave, negative when they borrow)
+            and a Total row that sums to the portfolio value.
+
+        Raises:
+            InvalidArgumentError: When the assets are listed in different currencies
+                (pence and pounds count as different ones), as their amounts cannot be added
+                up to one portfolio value.
 
         As an example:
 
@@ -664,6 +731,17 @@ class AnalysisConstruction:
             for asset in self._get_assets(include_benchmark)
             if asset in closes.columns
         ]
+        currencies = self._get_currencies(assets)
+        if len(set(currencies)) > 1:
+            raise InvalidArgumentError(
+                "The prices are in different currencies ("
+                + ", ".join(
+                    f"{asset}: {currency}" for asset, currency in currencies.items()
+                )
+                + "; pence and pounds count as different currencies), so their amounts cannot "
+                "be added up to one portfolio value. Please allocate the assets of each currency "
+                "separately, with the weights and the portfolio value in that currency."
+            )
         resolved = self._resolve_weights(weights, assets)
         # The latest traded price of each asset, which can be of an earlier day for an
         # asset that did not trade on the last day.
@@ -823,7 +901,8 @@ class AnalysisConstruction:
 
         Notes:
         - The returns are daily total returns (from adjusted closing prices). The
-          estimates use the days on which every asset has a return; the portfolios earn
+          estimates use the returns between the days on which every asset has a return
+          (a closed market's day carried into the next); the portfolios earn
           the returns of every day, so a day on which one market is closed (its assets
           return 0%, the next day covers both) still counts for the others, up to the
           last day of the data. An asset whose returns end earlier (delisted or
@@ -2652,9 +2731,10 @@ class AnalysisConstruction:
         - Riskfolio-Lib, Factors_Risk_Contribution: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.Factors_Risk_Contribution
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the latest weights of the Portfolio the Toolkit came from,
-                or equal weights.
+            weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
+                free rate, and weights above one borrow the difference at it
+                (cash has no risk and contributes nothing). Defaults to None, which uses the
+                latest weights of the Portfolio the Toolkit came from, or equal weights.
             risk_measure (str, optional): A risk measure of get_risk_contributions. Options are: "volatility" (of
                 the covariance estimate), "cvar" (the expected shortfall), "semideviation" (below a return of zero),
                 "mad" (the mean absolute deviation), "cdar" (the Conditional Drawdown at Risk), "var" (historical
@@ -2762,9 +2842,9 @@ class AnalysisConstruction:
     @handle_errors
     def get_entropy_pooling(
         self,
-        views: dict | None = None,
-        volatility_views: dict | None = None,
-        correlation_views: dict | None = None,
+        views: dict[str, float | tuple[str, float]] | None = None,
+        volatility_views: dict[str, float | tuple[str, float]] | None = None,
+        correlation_views: dict[str, float | tuple[str, float]] | None = None,
         ranking: list[str] | None = None,
         opinions: list[dict] | None = None,
         opinion_weights: list[float] | None = None,
@@ -2829,12 +2909,13 @@ class AnalysisConstruction:
         - skfolio, OpinionPooling: https://skfolio.org/generated/skfolio.prior.OpinionPooling.html
 
         Args:
-            views (dict | None, optional): The annualized expected return views. Defaults
-                to None.
-            volatility_views (dict | None, optional): The annualized volatility views.
-                Defaults to None.
-            correlation_views (dict | None, optional): The correlation views. Defaults to
-                None.
+            views (dict[str, float | tuple[str, float]] | None, optional): The annualized expected return
+                views, per asset or pair of assets: a number, or a pair such as (">=", 0.10) for an
+                inequality. Defaults to None.
+            volatility_views (dict[str, float | tuple[str, float]] | None, optional): The annualized
+                volatility views, per asset: a number, or a pair such as ("<=", 0.25). Defaults to None.
+            correlation_views (dict[str, float | tuple[str, float]] | None, optional): The correlation
+                views, per pair of assets: a number, or a pair such as (">=", 0.5). Defaults to None.
             ranking (list[str] | None, optional): Assets from the highest expected return
                 to the lowest, at least two. Defaults to None.
             opinions (list[dict] | None, optional): The views of several experts to pool,
@@ -2998,12 +3079,14 @@ class AnalysisConstruction:
         return self._round(table, rounding)
 
     @handle_errors
+    @transform_result
     def get_return_contributions(
         self,
         weights: dict[str, float] | None = None,
         period: str = "monthly",
         include_benchmark: bool = False,
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
@@ -3034,9 +3117,10 @@ class AnalysisConstruction:
         - PerformanceAnalytics (R), to.period.contributions: https://github.com/cran/PerformanceAnalytics/blob/2.1.0/R/to.period.contributions.R#L45
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the weights of the Portfolio the Toolkit came from over
-                time, or equal weights.
+            weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
+                free rate, and weights above one borrow the difference at it
+                (a Cash column). Defaults to None, which uses the weights of the Portfolio the
+                Toolkit came from over time, or equal weights.
             period (str, optional): The period to add the contributions up over. Options are: "daily" (daily
                 returns), "weekly" (weekly returns), "monthly" (monthly returns), "quarterly" (quarterly returns),
                 "yearly" (yearly returns). Defaults to "monthly".
@@ -3044,6 +3128,11 @@ class AnalysisConstruction:
                 asset. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the Toolkit's rounding.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3112,6 +3201,14 @@ class AnalysisConstruction:
             returns = returns.loc[complete.idxmax() :]
         held = self._get_weights_over_time(weights, "daily", assets, returns.index)
         daily = (held * returns.fillna(0)).loc[:, (held != 0).any()]
+        cash = 1 - float(resolved.sum())
+        if fixed_weights and abs(cash) > WEIGHT_SUM_TOLERANCE:
+            # The rest of the weights earns the risk free rate, or costs it when borrowed.
+            daily["Cash"] = (
+                cash
+                * self._get_risk_free_rate("daily", returns.index)
+                / self._get_periods_per_year("daily", returns.index)
+            )
         table = attribution_model.get_period_contributions(
             daily, self._historical_data[period]["Return"].index.freq
         )

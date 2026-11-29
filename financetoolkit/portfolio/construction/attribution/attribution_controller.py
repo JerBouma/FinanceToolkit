@@ -7,6 +7,7 @@ import pandas as pd
 
 from financetoolkit.portfolio.construction.attribution import attribution_model
 from financetoolkit.portfolio.construction.optimization import estimation_model
+from financetoolkit.portfolio.helpers import WEIGHT_SUM_TOLERANCE
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -19,6 +20,9 @@ from financetoolkit.utilities.sources_model import track_sources
 # ruff: noqa: E501
 
 logger = get_logger()
+
+# The ticker of the 13-week Treasury bill yield, the rate cash earns in a stress scenario.
+CASH_YIELD_TICKER = "^IRX"
 
 # The trading days an asset's first price may come after the first day of an attribution.
 START_PRICE_TOLERANCE_DAYS = 5
@@ -74,9 +78,11 @@ class AttributionConstruction:
         Also known as: historical scenario analysis, crisis replay, what-if analysis.
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the latest weights of the Portfolio the Toolkit came from,
-                or equal weights.
+            weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
+                free rate, and weights above one borrow the difference at it
+                (the 13-week Treasury bill yield over the scenario, a Cash column).
+                Defaults to None, which uses the latest weights of the Portfolio the Toolkit
+                came from, or equal weights.
             scenarios (dict[str, tuple[str, str]] | None, optional): Custom scenarios as
                 {"name": ("start date", "end date")}. Defaults to None, the scenarios
                 above.
@@ -131,12 +137,18 @@ class AttributionConstruction:
         | 2022 Rate Shock         | 2022-01-03   | 2022-10-12 |             0.0017 |            -0.245  |          1 | -0.2368 | -0.3212 | -0.0329 |  0.5976 |
         """
         assets = self._get_assets()
+        self._check_currencies(assets)
         resolved = self._resolve_weights(weights, assets)
         scenarios = scenarios or attribution_model.HISTORICAL_SCENARIOS
+        cash = 1 - float(resolved.sum())
+        holds_cash = abs(cash) > WEIGHT_SUM_TOLERANCE
 
         tickers = list(assets)
         if self._benchmark_name and self._benchmark_name not in tickers:
             tickers.append(self._benchmark_name)
+        if holds_cash:
+            # The yield of the 13-week Treasury bill, in percent, as the rate cash earns.
+            tickers.append(CASH_YIELD_TICKER)
 
         rows = []
         for name, (start, end) in scenarios.items():
@@ -148,7 +160,25 @@ class AttributionConstruction:
             returns = attribution_model.get_scenario_returns(
                 prices.reindex(columns=tickers), {name: (start, end)}
             )
-            stress = attribution_model.get_stress_test(returns[assets], resolved)
+            cash_returns = None
+            if holds_cash:
+                cash_returns = attribution_model.get_scenario_cash_returns(
+                    prices.reindex(columns=tickers)[CASH_YIELD_TICKER].dropna() / 100,
+                    {name: (start, end)},
+                )
+                if cash_returns.isna().all():
+                    logger.warning(
+                        "No Treasury bill yield data is available for the %s (%s to %s), so "
+                        "the cash, %.4f of the portfolio, is taken to earn nothing.",
+                        name,
+                        start,
+                        end,
+                        cash,
+                    )
+                    cash_returns = cash_returns.fillna(0)
+            stress = attribution_model.get_stress_test(
+                returns[assets], resolved, cash_returns
+            )
             if stress.loc[name, "Coverage"] == 0:
                 logger.warning(
                     "No price data is available for the %s (%s to %s): none of the "
@@ -180,6 +210,8 @@ class AttributionConstruction:
                 },
                 name=name,
             )
+            if cash_returns is not None:
+                row["Cash"] = cash_returns[name]
             rows.append(pd.concat([row, returns.loc[name, assets]]))
 
         table = pd.DataFrame(rows)
@@ -213,6 +245,26 @@ class AttributionConstruction:
                     exposures[asset] = exposure
                     continue
             stocks.append(asset)
+
+        if stocks and by != "holdings":
+            # A fund without weightings of this kind (a gold fund has no countries) is not
+            # classified by its profile, which holds where the fund itself is registered or
+            # the sector of its manager, so it counts as "Unclassified". Only ETFs and funds
+            # have fund information.
+            information = self._fund_function("information", stocks)
+            funds_without = [
+                asset
+                for asset in stocks
+                if information is not None and asset in information.columns
+            ]
+            if funds_without:
+                logger.warning(
+                    "No %s weightings data is available for the funds %s, so their weight "
+                    "counts as Unclassified.",
+                    by,
+                    ", ".join(funds_without),
+                )
+            stocks = [asset for asset in stocks if asset not in funds_without]
 
         if stocks:
             if by == "holdings":
@@ -249,9 +301,10 @@ class AttributionConstruction:
         Also known as: look-through analysis, underlying exposure, X-ray.
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the latest weights of the Portfolio the Toolkit came from,
-                or equal weights.
+            weights (dict[str, float] | None, optional): The weight per asset; weights that
+                sum to less than one hold the rest, 1 - Σw, as a Cash row, negative when
+                above one (borrowed). Defaults to None, which uses the latest weights of the
+                Portfolio the Toolkit came from, or equal weights.
             by (str, optional): What to look through to. Options are: "sector" (the sectors), "country" (the
                 countries), "holdings" (the holdings). Defaults to "sector".
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -267,7 +320,13 @@ class AttributionConstruction:
 
         Notes:
         - Fund holdings lists often show only the largest positions; the rest is reported as
-          "Other". Assets without a known classification are "Unclassified".
+          "Other". Assets without a known classification are "Unclassified", and so is a fund
+          without sector or country weightings (such as a gold fund by country): its profile
+          holds where the fund is registered, not what it holds.
+        - The fund weightings and holdings are the latest Financial Modeling Prep publishes,
+          whatever the Toolkit's dates. Their "Updated At" (see toolkit.etf.get_holdings) is
+          the date Financial Modeling Prep updated them; the positions themselves can be
+          weeks older, and differ in date between funds.
 
         As an example:
 
@@ -311,6 +370,9 @@ class AttributionConstruction:
                 assets, by, 'look through to the holdings with by="holdings"'
             ),
         ).to_frame()
+        cash = 1 - float(resolved.sum())
+        if abs(cash) > WEIGHT_SUM_TOLERANCE:
+            exposure.loc["Cash"] = cash
 
         if self._benchmark_name and by != "holdings" and self._fund_function:
             benchmark = self._fund_function(by, [self._benchmark_name])
@@ -404,7 +466,8 @@ class AttributionConstruction:
 
         Args:
             weights (dict[str, float] | None, optional): The weight per asset at the start of
-                the date range. Defaults to None, which uses the latest weights of the
+                the date range, scaled to sum to one, as the attribution compares fully
+                invested portfolios. Defaults to None, which uses the latest weights of the
                 Portfolio the Toolkit came from, or equal weights.
             period (str | None, optional): The sub-periods whose attributions are linked, each ending on the last
                 trading day of the calendar period. Options are: "weekly", "monthly", "quarterly", "yearly". Defaults
@@ -489,11 +552,12 @@ class AttributionConstruction:
         if not self._benchmark_name or self._fund_function is None:
             raise ValueError("The attribution needs a benchmark fund, e.g. SPY.")
 
-        resolved = self._resolve_weights(weights, self._get_assets())
+        resolved = self._resolve_weights(weights, self._get_assets(), cash=False)
         # Only the assets held take part: one without weight adds no sector slice, and its
         # missing start price is no reason to leave out others.
         resolved = resolved[resolved != 0]
         assets = resolved.index.tolist()
+        self._check_currencies(assets)
 
         # Historical data supplied to the Toolkit can reach beyond its date range.
         prices = (
@@ -732,8 +796,10 @@ class AttributionConstruction:
         - pyfolio, perf_attrib: https://github.com/stefan-jansen/pyfolio-reloaded/blob/0.9.9/src/pyfolio/perf_attrib.py#L29
 
         Args:
-            weights (dict[str, float] | None, optional): The weight per asset. Defaults to
-                None, which uses the weights of the Portfolio the Toolkit came from over
+            weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
+                free rate, and weights above one borrow the difference at it
+                (no factor loading, so its return is part of the Specific Return). Defaults
+                to None, which uses the weights of the Portfolio the Toolkit came from over
                 time, or equal weights.
             selection (str, optional): How the loadings are estimated (see get_factor_loadings). Options are: "ols"
                 (every factor), "forward" (forward selection), "backward" (backward selection), "pcr" (principal
@@ -811,11 +877,18 @@ class AttributionConstruction:
         loadings = estimation_model.get_factor_loadings(
             returns, factor_returns, selection
         ).drop(columns="Intercept")
+        held = self._get_weights_over_time(weights, period, assets, returns.index)
+        cash = 1 - held.sum(axis=1)
+        if weights is not None and (cash.abs() > WEIGHT_SUM_TOLERANCE).any():
+            # Cash earns the risk free rate, which no factor loading explains, so it is part
+            # of the Specific Return (or, borrowed, costs it).
+            returns = returns.assign(
+                Cash=self._get_risk_free_rate(period, returns.index)
+                / self._get_periods_per_year(period, returns.index)
+            )
+            held = held.assign(Cash=cash)
         table = attribution_model.get_factor_attribution(
-            returns,
-            self._get_weights_over_time(weights, period, assets, returns.index),
-            loadings,
-            factor_returns,
+            returns, held, loadings, factor_returns
         )
         table.index.name = "Date"
         return self._round(table, rounding)

@@ -206,3 +206,38 @@ def test_an_implied_move_from_stale_quotes_is_a_note():
     )
 
     assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_a_rolling_transform_emptied_by_a_skipped_period_is_a_note():
+    message = (
+        "United States has no value for 2025-10, so every 12-period window of 'sma:12' that "
+        "includes it is missing."
+    )
+
+    assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_warnings_that_qualify_an_answer_with_data_become_notes():
+    messages = [
+        "There are 2 yearly returns between 2024-11-01 and 2026-10-30, too few for a "
+        "covariance or correlation. Use a higher frequency period, such as period='monthly'.",
+        "The weights sum to 0.8000 and are scaled to one.",
+        "The weights sum to 0.8000: the rest, 0.2000, is held as cash at the risk free rate.",
+        "Could not determine the currency of the benchmark ^GSPC, so its prices are left "
+        "unconverted and assumed to be in the currency of the transactions.",
+        "The assets' prices are in different currencies (EUR, USD) and are not converted: "
+        "each return is in its asset's own listing currency.",
+        "Obtaining historical data for 2 ticker(s)",
+    ]
+
+    assert diagnostics_model.missing_data_notes(messages) == messages[:-1]
+
+
+def test_option_inputs_from_less_than_a_year_of_prices_are_a_note():
+    message = (
+        "There are 120 daily returns of SPY up to 2026-11-27, less than a year, so the "
+        "volatility is taken over them and the dividend yield is that of 2026 up to 2026-11-27; set "
+        "start_date a year or more before the pricing date for the documented inputs."
+    )
+
+    assert diagnostics_model.missing_data_notes([message]) == [message]

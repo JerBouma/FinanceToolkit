@@ -81,6 +81,10 @@ from financetoolkit.utilities.statistics_model import (
     calculate_growth,
     shift_periods,
 )
+from financetoolkit.utilities.transform_model import (
+    transform_result,
+    transform_time_series,
+)
 
 if TYPE_CHECKING:
     # TYPE_CHECKING only: the module controllers are imported when first used, so that
@@ -1430,6 +1434,10 @@ class Toolkit:
                 end=self._end_date,
                 other_toolkit=self._other_toolkit,
             ),
+            # Prices passed to the Toolkit come without the currency they are listed in.
+            currency_function=(
+                self._get_listing_currencies if self._historical.empty else None
+            ),
             rounding=self._rounding,
             start_date=self._start_date,
             end_date=self._end_date,
@@ -1926,6 +1934,7 @@ class Toolkit:
         growth: bool = False,
         lag: int | list[int] = 1,
         compound: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -1954,6 +1963,11 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -2027,16 +2041,19 @@ class Toolkit:
                 if ticker not in self._invalid_tickers
             ]
 
+        # The steps run before the growth, as in every other method.
+        analyst_estimates = transform_time_series(self._analyst_estimates, transform)
+
         if growth:
             self._analyst_estimates_growth = calculate_growth(
-                self._analyst_estimates,
+                analyst_estimates,
                 lag=lag,
                 compound=compound,
                 rounding=rounding if rounding is not None else self._rounding,
             )
 
         analyst_estimates = apply_rounding(
-            self._analyst_estimates,
+            analyst_estimates,
             rounding if rounding is not None else self._rounding,
         )
 
@@ -2521,9 +2538,11 @@ class Toolkit:
 
         return press_releases
 
+    @transform_result
     def get_revenue_geographic_segmentation(
         self,
         overwrite: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -2535,6 +2554,11 @@ class Toolkit:
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -2616,9 +2640,11 @@ class Toolkit:
 
         return self._revenue_geographic_segmentation
 
+    @transform_result
     def get_revenue_product_segmentation(
         self,
         overwrite: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -2630,6 +2656,11 @@ class Toolkit:
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -2711,6 +2742,7 @@ class Toolkit:
 
         return self._revenue_product_segmentation
 
+    @transform_result
     def get_historical_data(
         self,
         enforce_source: str | None = None,
@@ -2721,6 +2753,7 @@ class Toolkit:
         overwrite: bool = False,
         rounding: int | None = None,
         show_ticker_separation: bool = True,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -2762,8 +2795,9 @@ class Toolkit:
                 (daily data), "weekly" (weekly data), "monthly" (monthly data), "quarterly" (quarterly data),
                 "yearly" (yearly data). Defaults to "daily".
             return_column (str): The column to use for the return calculation. Defaults to "Adj Close".
-            include_dividends (bool): Defines whether to include dividends in the return calculation.
-            Defaults to True.
+            include_dividends (bool): Defines whether to include dividends in the return calculation. Without
+                them the Return is the price return, calculated on the Close rather than on the
+                dividend-adjusted close of `return_column`. Defaults to True.
             fill_nan (bool): Defines whether to forward fill NaN values. This defaults
             to True to prevent holes in the dataset. This is especially relevant for
             technical indicators.
@@ -2773,6 +2807,11 @@ class Toolkit:
                 rounding of the Toolkit (4 unless set otherwise).
             show_ticker_separation (bool, optional): A boolean representing whether to show which tickers
             acquired data from FinancialModelingPrep and which tickers acquired data from YahooFinance. Defaults to True.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -2831,6 +2870,10 @@ class Toolkit:
         # frame is rounded. Rounded returns would move results: a downside beta selects the
         # periods the benchmark fell, and a return rounded to 0 drops out of that selection.
         resolved_rounding = rounding if rounding is not None else self._rounding
+        # The adjusted close holds the dividends (FinancialModelingPrep's and Yahoo Finance's
+        # alike), so without them the Return is the price return on the Close.
+        if not include_dividends and return_column == "Adj Close":
+            return_column = "Close"
         daily_historical_params = (
             resolved_enforce_source,
             return_column,
@@ -2953,12 +2996,14 @@ class Toolkit:
 
         return historical_data
 
+    @transform_result
     def get_intraday_data(
         self,
         period: str = "1hour",
         return_column: str = "Close",
         fill_nan: bool = True,
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -2999,6 +3044,11 @@ class Toolkit:
             fill_nan (bool, optional): Defines whether to forward fill NaN values. Defaults to True.
             rounding (int | None, optional): Defines the number of decimal places to round the data to. Defaults to
                 None, which uses the rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3252,10 +3302,12 @@ class Toolkit:
 
         return dividend_calendar
 
+    @transform_result
     def get_esg_scores(
         self,
         overwrite: bool = False,
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -3297,6 +3349,11 @@ class Toolkit:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
                 rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3564,8 +3621,12 @@ class Toolkit:
 
         return premiums
 
+    @transform_result
     def get_commitment_of_traders(
-        self, overwrite: bool = False, show_columns: str | list[str] | None = None
+        self,
+        overwrite: bool = False,
+        show_columns: str | list[str] | None = None,
+        transform: str | list[str] | None = None,
     ):
         """
         Obtains the CFTC Commitment of Traders (COT) report for the tickers the Toolkit was initialized with.
@@ -3588,6 +3649,11 @@ class Toolkit:
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -3912,8 +3978,12 @@ class Toolkit:
 
         return self._company_notes
 
+    @transform_result
     def get_employee_count(
-        self, overwrite: bool = False, show_columns: str | list[str] | None = None
+        self,
+        overwrite: bool = False,
+        show_columns: str | list[str] | None = None,
+        transform: str | list[str] | None = None,
     ):
         """
         Obtain the number of employees each company reported in its annual filings over time.
@@ -3927,6 +3997,11 @@ class Toolkit:
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4242,10 +4317,12 @@ class Toolkit:
 
         return self._stock_splits
 
+    @transform_result
     def get_insider_trade_statistics(
         self,
         overwrite: bool = False,
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4267,6 +4344,11 @@ class Toolkit:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
                 rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4339,10 +4421,12 @@ class Toolkit:
 
         return insider_trade_statistics
 
+    @transform_result
     def get_institutional_ownership(
         self,
         overwrite: bool = False,
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4370,6 +4454,11 @@ class Toolkit:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
                 rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4455,11 +4544,13 @@ class Toolkit:
 
         return institutional_ownership
 
+    @transform_result
     def get_short_volume(
         self,
         history_days: int | None = 92,
         window: int = 20,
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -4506,6 +4597,11 @@ class Toolkit:
             Defaults to 20, about a month.
             rounding (int | None): The number of decimals to round the results to. Defaults to
             None, which uses the rounding of the Toolkit.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -4600,6 +4696,175 @@ class Toolkit:
             short_volume = short_volume.droplevel(1, axis=1)
 
         return short_volume
+
+    @transform_result
+    def get_short_interest(
+        self,
+        rounding: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the short interest of each company: the shares sold short and not yet bought back,
+        twice a month, with the days to cover and the short interest as a share of the float.
+
+        Obtain the short interest FINRA collects from its member firms under Rule 4560, for the
+        settlement dates in the middle and at the end of each month: the Short Interest (the
+        open short positions in shares), the Average Daily Volume over the reporting cycle up
+        to the settlement date, the Days to Cover (how many days of that volume the short
+        positions amount to) and the Short Interest to Float (the part of the shares available
+        for public trading that is sold short, as a decimal). A high and rising short interest
+        shows that many investors bet on a fall; with many days to cover, buying back the
+        shares takes long and can drive the price up sharply (a short squeeze).
+
+        This is short INTEREST, the positions still open at the settlement date, not the
+        daily short sale volume of get_short_volume, most of which is closed again within
+        days. FINRA publishes each settlement date about a week and a half later, so the
+        last row lags today, and its history starts at the end of 2017. It covers securities
+        listed in the United States only: a ticker with an exchange suffix (such as ASML.AS)
+        has no data.
+
+        The formulas are as follows:
+
+        - Days to Cover = Short Interest / Average Daily Volume
+        - Short Interest to Float = Short Interest / Float Shares
+
+        For more information, see the following papers:
+
+        - Dechow, P. M., Hutton, A. P., Meulbroek, L., and Sloan, R. G. (2001). "Short-Sellers,
+          Fundamental Analysis, and Stock Returns." Journal of Financial Economics, 61(1), 77-106.
+        - Asquith, P., Pathak, P. A., and Ritter, J. R. (2005). "Short Interest, Institutional
+          Ownership, and Stock Returns." Journal of Financial Economics, 78(2), 243-276.
+        - Hong, H., Li, W., Ni, S. X., Scheinkman, J. A., and Yan, P. (2015). "Days to Cover
+          and Stock Returns." NBER Working Paper 21166.
+
+        Also known as: short interest, days to cover, short interest ratio, short float,
+        short interest as a percentage of float, Rule 4560.
+
+        Args:
+            rounding (int | None): The number of decimals to round the results to. Defaults to
+            None, which uses the rounding of the Toolkit.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Short Interest, Average Daily Volume, Days to Cover and Short
+            Interest to Float per ticker (columns) per settlement date (index), between the
+            Toolkit's start and end date.
+
+        Notes:
+        - The average daily volume is FINRA's: the consolidated volume of the business days
+          since the previous settlement date, without trades that are not reported to the
+          tape, so the days to cover match FINRA's own figure.
+        - The float is today's (get_shares_float holds no history), so on earlier settlement
+          dates the share of the float uses the current number of float shares, which differs
+          after share issues, buybacks and splits. Without an API key, or for a company the
+          float is unknown for, the Short Interest to Float is NaN.
+        - A ticker FINRA has no short interest for is left out with a warning.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["GME"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2026-08-01",
+            end_date="2026-11-27",
+        )
+
+        toolkit.get_short_interest()
+        ```
+
+        Which returns:
+
+        | Date       |   Short Interest |   Average Daily Volume |   Days to Cover |   Short Interest to Float |
+        |:-----------|-----------------:|-----------------------:|----------------:|--------------------------:|
+        | 2026-08-14 |      5.40366e+07 |            1.01713e+07 |          5.3126 |                    0.1282 |
+        | 2026-08-31 |      5.699e+07   |            5.86424e+06 |          9.7182 |                    0.1352 |
+        | 2026-09-15 |      3.90691e+07 |            9.10597e+06 |          4.2905 |                    0.0927 |
+        | 2026-09-30 |      4.26737e+07 |            1.07279e+07 |          3.9778 |                    0.1013 |
+        | 2026-10-15 |      4.80316e+07 |            1.20036e+07 |          4.0014 |                    0.114  |
+        | 2026-10-30 |      4.23938e+07 |            8.08133e+06 |          5.2459 |                    0.1006 |
+        | 2026-11-13 |      4.10544e+07 |            5.97783e+06 |          6.8678 |                    0.0974 |
+        """
+        symbols = {
+            ticker: finra_model.to_finra_symbol(ticker, separator="")
+            for ticker in self._tickers
+        }
+        uncovered = [ticker for ticker, symbol in symbols.items() if symbol is None]
+        symbols = {
+            ticker: symbol for ticker, symbol in symbols.items() if symbol is not None
+        }
+
+        positions = finra_model.collect_short_interest(
+            symbols=list(dict.fromkeys(symbols.values())),
+            start_date=self._start_date,
+            end_date=self._end_date,
+        )
+
+        float_shares = pd.Series(dtype=float)
+        if self._api_key:
+            shares_float = self.get_shares_float()
+            if isinstance(shares_float, pd.DataFrame) and (
+                "Float Shares" in shares_float.index
+            ):
+                float_shares = pd.to_numeric(
+                    shares_float.loc["Float Shares"], errors="coerce"
+                )
+
+        statistics = {}
+
+        for ticker, symbol in symbols.items():
+            if positions[symbol].empty:
+                uncovered.append(ticker)
+                continue
+
+            short_interest = positions[symbol]["Short Interest"]
+            statistics[ticker] = positions[symbol].assign(
+                **{
+                    "Days to Cover": finra_model.get_days_to_cover(
+                        short_interest, positions[symbol]["Average Daily Volume"]
+                    ),
+                    "Short Interest to Float": finra_model.get_short_interest_to_float(
+                        short_interest, float_shares.get(ticker, float("nan"))
+                    ),
+                }
+            )
+
+        if uncovered:
+            logger.warning(
+                "FINRA has no short interest for the following tickers, which it only "
+                "reports for securities listed in the United States: %s",
+                ", ".join(uncovered),
+            )
+
+        if not statistics:
+            return pd.DataFrame()
+
+        # Metrics on the outer level and tickers on the inner level, as in the historical data.
+        short_interest = pd.concat(statistics, axis=1).swaplevel(axis=1)
+        short_interest = short_interest[
+            pd.MultiIndex.from_product(
+                [statistics[next(iter(statistics))].columns, list(statistics)]
+            )
+        ]
+        short_interest = apply_rounding(
+            short_interest, rounding if rounding is not None else self._rounding
+        )
+
+        if len(statistics) == 1:
+            short_interest = short_interest.droplevel(1, axis=1)
+
+        return short_interest
 
     def get_stock_grades(
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
@@ -5273,6 +5538,7 @@ class Toolkit:
 
         return self._historical_statistics
 
+    @transform_result
     def get_treasury_data(
         self,
         enforce_source: str | None = None,
@@ -5282,6 +5548,7 @@ class Toolkit:
         divide_ohlc_by: int | float | None = 100,
         rounding: int | None = None,
         show_errors: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5318,6 +5585,11 @@ class Toolkit:
                 "YahooFinance" (Yahoo Finance). This takes precedence
                 over the source set on the Toolkit itself. Defaults to None, which falls back to
                 the Toolkit's own enforce_source.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5481,6 +5753,7 @@ class Toolkit:
             treasury_data, rounding if rounding is not None else self._rounding
         )
 
+    @transform_result
     def get_exchange_rates(
         self,
         period: str = "daily",
@@ -5489,6 +5762,7 @@ class Toolkit:
         overwrite: bool = False,
         rounding: int | None = None,
         show_ticker_separation: bool = True,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5527,6 +5801,11 @@ class Toolkit:
             translated with are never rounded.
             show_ticker_separation (bool, optional): A boolean representing whether to show which tickers
             acquired data from FinancialModelingPrep and which tickers acquired data from YahooFinance. Defaults to True.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5801,6 +6080,7 @@ class Toolkit:
         growth: bool = False,
         lag: int | list[int] = 1,
         compound: bool = False,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -5843,6 +6123,11 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -5973,6 +6258,12 @@ class Toolkit:
 
         balance_sheet_statement = self._balance_sheet_statement
 
+        # The steps run before the growth, as in every other method.
+        if transform:
+            balance_sheet_statement = transform_time_series(
+                balance_sheet_statement, transform
+            )
+
         if growth:
             self._balance_sheet_statement_growth = calculate_growth(
                 balance_sheet_statement,
@@ -6013,6 +6304,7 @@ class Toolkit:
         lag: int | list[int] = 1,
         compound: bool = False,
         trailing: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6050,6 +6342,11 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6206,6 +6503,10 @@ class Toolkit:
                 trailing, len(self._income_statement.columns), income_statement
             )
 
+        # The steps run before the growth, as in every other method.
+        if transform:
+            income_statement = transform_time_series(income_statement, transform)
+
         if growth:
             self._income_statement_growth = calculate_growth(
                 income_statement,
@@ -6241,6 +6542,7 @@ class Toolkit:
         lag: int | list[int] = 1,
         compound: bool = False,
         trailing: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6282,6 +6584,11 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -6445,6 +6752,10 @@ class Toolkit:
                 trailing, len(self._cash_flow_statement.columns), cash_flow_statement
             )
 
+        # The steps run before the growth, as in every other method.
+        if transform:
+            cash_flow_statement = transform_time_series(cash_flow_statement, transform)
+
         if growth:
             self._cash_flow_statement_growth = calculate_growth(
                 cash_flow_statement,
@@ -6473,11 +6784,13 @@ class Toolkit:
         result = self._cash_flow_statement_growth if growth else cash_flow_statement
         return result
 
+    @transform_result
     def get_statistics_statement(
         self,
         enforce_source: str | None = None,
         overwrite: bool = False,
         rounding: int | None = None,
+        transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -6503,6 +6816,11 @@ class Toolkit:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
                 rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none

@@ -770,3 +770,269 @@ def test_a_failed_fmp_request_names_its_status_for_the_tickers(caplog):
 
     assert "failed (HTTP 500) for the following tickers: QQQ" in caplog.text
     assert "unrecognised" not in caplog.text
+
+
+def test_holdings_without_a_symbol_keep_their_isin_or_name_under_a_limit():
+    # A bond fund's holdings all lack a symbol; with a limit they must still answer, named
+    # by their ISIN (or name), and keep the order of the funds.
+    holdings = pd.DataFrame(
+        {
+            "Name": ["Bond A", "Bond B", "Cash", "Stock X", "Cash"],
+            "ISIN": ["US1", "US2", "", "", ""],
+            "Weight": [0.4, 0.5, 0.1, 0.9, 0.1],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("TLT", ""), ("TLT", ""), ("TLT", ""), ("QQQ", "X"), ("QQQ", "")],
+            names=[None, "Asset"],
+        ),
+    )
+    etf = ETF(
+        tickers=["TLT", "QQQ"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: holdings,
+        ratios_function=lambda tickers: pd.DataFrame(),
+    )
+
+    largest = etf.get_holdings(limit=2)
+    smallest = etf.get_holdings(limit=-2)
+
+    assert list(largest.index) == [
+        ("TLT", "US2"),
+        ("TLT", "US1"),
+        ("QQQ", "X"),
+        ("QQQ", "Cash"),
+    ]
+    assert list(smallest.index) == [
+        ("TLT", "Cash"),
+        ("TLT", "US1"),
+        ("QQQ", "Cash"),
+        ("QQQ", "X"),
+    ]
+    # Without a limit every fund lists its holdings largest first.
+    assert list(etf.get_holdings().index.get_level_values(1)) == [
+        "US2",
+        "US1",
+        "Cash",
+        "X",
+        "Cash",
+    ]
+
+
+def test_contributions_have_their_share_of_the_fund_return(index_fund):
+    etf, _ = index_fund
+    contribution = etf.get_contribution(rounding=8)
+
+    # X added 0.05 and Y took off 0.08 of a fund return of -0.03.
+    assert contribution.loc["X", "Share of Total"] == pytest.approx(0.05 / -0.03)
+    assert contribution.loc["Y", "Share of Total"] == pytest.approx(-0.08 / -0.03)
+    assert contribution.loc["Total", "Share of Total"] == pytest.approx(1)
+    assert contribution["Share of Total"].drop("Total").sum() == pytest.approx(1)
+
+
+def test_a_limited_number_of_holdings_gets_a_subtotal_for_every_fund(index_fund):
+    etf, _ = index_fund
+    # A second fund with the same holdings and prices, to see the rows of several funds.
+    holdings = etf._fund_data_function("holdings")
+    both = pd.concat([holdings, holdings.rename(index={"FND": "FN2"}, level=0)])
+    two_funds = ETF(
+        tickers=["FND", "FN2"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: {"holdings": both}.get(
+            dataset
+        ),
+        ratios_function=lambda tickers: pd.DataFrame(),
+        start_date="2026-10-01",
+        end_date="2026-10-30",
+        prices_function=lambda tickers, start, end: etf._prices_function(
+            tickers, start, end
+        ).assign(FN2=lambda prices: prices["FND"]),
+    )
+
+    contribution = two_funds.get_contribution(holdings=1, rounding=8)
+
+    for fund in ("FND", "FN2"):
+        assert list(contribution.loc[fund].index) == [
+            "X",
+            "Top 1",
+            "Remainder",
+            "Total",
+        ]
+        assert contribution.loc[(fund, "Top 1"), "Start Weight"] == pytest.approx(0.5)
+        assert contribution.loc[(fund, "Top 1"), "Contribution"] == pytest.approx(0.05)
+        assert contribution.loc[(fund, "Top 1"), "Share of Total"] == pytest.approx(
+            0.05 / -0.03
+        )
+        assert contribution.loc[(fund, "Remainder"), "Contribution"] == pytest.approx(
+            -0.08
+        )
+    # A number that leaves no holding out has no subtotal.
+    assert list(two_funds.get_contribution(holdings=5).loc["FND"].index) == [
+        "X",
+        "Y",
+        "Remainder",
+        "Total",
+    ]
+
+
+def test_a_fund_without_a_return_has_no_share_of_it(index_fund):
+    etf, _ = index_fund
+    flat = ETF(
+        tickers=["FND"],
+        historical_function=pd.DataFrame,
+        fund_data_function=etf._fund_data_function,
+        ratios_function=lambda tickers: pd.DataFrame(),
+        start_date="2026-10-01",
+        end_date="2026-10-30",
+        prices_function=lambda tickers, start, end: etf._prices_function(
+            tickers, start, end
+        ).assign(FND=100.0),
+    )
+
+    contribution = flat.get_contribution(rounding=8)
+
+    assert contribution["Share of Total"].isna().all()
+    assert contribution.loc["Total", "Contribution"] == pytest.approx(0)
+
+
+def _share_class_holdings(cusips):
+    return pd.DataFrame(
+        {
+            "Name": ["Alphabet Inc Class A", "Apple Inc", "Alphabet Inc Class C"],
+            "CUSIP": cusips,
+            "Shares": [10.0, 5.0, 8.0],
+            "Weight": [0.02586, 0.03, 0.02078],
+            "Market Value": [100.0, 300.0, 80.0],
+        },
+        index=pd.Index(["GOOGL", "AAPL", "GOOG"], name="Asset"),
+    )
+
+
+def test_share_classes_merge_in_the_holdings_and_the_concentration(caplog):
+    holdings = pd.concat(
+        {
+            "SPY": _share_class_holdings(["02079K305", "037833100", "02079K107"]),
+            "QQQ": _share_class_holdings(["", None, ""]),
+        },
+        names=[None, "Asset"],
+    )
+    etf = ETF(
+        tickers=["SPY", "QQQ"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: holdings,
+        ratios_function=lambda tickers: pd.DataFrame(),
+    )
+
+    merged = etf.get_holdings(merge_share_classes=True, rounding=8)
+    concentration = etf.get_concentration(merge_share_classes=True, rounding=8)
+
+    assert list(merged.loc["SPY"].index) == ["GOOGL", "AAPL"]
+    assert merged.loc[("SPY", "GOOGL"), "Weight"] == pytest.approx(0.04664)
+    assert merged.loc[("SPY", "GOOGL"), "Shares"] == pytest.approx(18)
+    assert merged.loc[("SPY", "GOOGL"), "Name"] == "Alphabet Inc Class A"
+    # A fund without CUSIPs keeps its share classes apart, with a warning.
+    assert list(merged.loc["QQQ"].index) == ["AAPL", "GOOGL", "GOOG"]
+    assert "No CUSIP data is available for the holdings of QQQ" in caplog.text
+    assert concentration.loc["Largest Holding", "SPY"] == "GOOGL"
+    assert concentration.loc["Number of Holdings", "SPY"] == 2  # noqa: PLR2004
+    assert concentration.loc["Largest Weight", "SPY"] == pytest.approx(0.04664)
+    assert etf.get_concentration(rounding=8).loc["Largest Holding", "SPY"] == "AAPL"
+    assert list(etf.get_holdings(merge_share_classes=True, limit=1)["Weight"]) == [
+        pytest.approx(0.0466),
+        pytest.approx(0.03),
+    ]
+
+
+def test_cash_and_derivatives_are_kept_in_the_holdings_but_not_measured():
+    holdings = pd.concat(
+        {
+            "SPY": pd.DataFrame(
+                {
+                    "Name": [
+                        "Alphabet Inc Class A",
+                        "Apple Inc",
+                        "Alphabet Inc Class C",
+                        "US DOLLAR",
+                        "CONTRA HOLOGIC INCORPO",
+                    ],
+                    "CUSIP": ["02079K305", "037833100", "02079K107", "999USDZ92", ""],
+                    "Weight": [0.4, 0.45, 0.14, 0.01, 0.0],
+                },
+                index=pd.Index(["GOOGL", "AAPL", "GOOG", "", "2602335D"], name="Asset"),
+            ),
+            "QQQ": pd.DataFrame(
+                {
+                    "Name": [
+                        "NVIDIA Corp",
+                        "CME E-Mini NASDAQ 100 Index Future 12/18/2026",
+                        "Future PLC",
+                        "CONTRA FUTURE FUTURE DEC 18 26 12/18/2026",
+                    ],
+                    "CUSIP": ["67066G104", "", "", ""],
+                    "Weight": [0.9, 0.05, 0.1, -0.05],
+                },
+                index=pd.Index(["NVDA", "", "FUTR.L", ""], name="Asset"),
+            ),
+        },
+        names=[None, "Asset"],
+    )
+    etf = ETF(
+        tickers=["SPY", "QQQ"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: holdings,
+        ratios_function=lambda tickers: pd.DataFrame(),
+    )
+
+    full = etf.get_holdings(rounding=8)
+    concentration = etf.get_concentration(rounding=8)
+    merged = etf.get_concentration(merge_share_classes=True, rounding=8)
+
+    # Every line stays in the holdings, marked.
+    assert list(full.loc["SPY", "Security"]) == [True, True, True, False, False]
+    assert list(full.loc["QQQ", "Security"]) == [True, True, False, False]
+    assert concentration.loc["Number of Holdings", "SPY"] == 3  # noqa: PLR2004
+    assert merged.loc["Number of Holdings", "SPY"] == 2  # noqa: PLR2004
+    assert concentration.loc["Cash and Derivatives Weight", "SPY"] == pytest.approx(
+        0.01
+    )
+    # The future and its contra line cancel out; "Future PLC" is a stock.
+    assert concentration.loc["Number of Holdings", "QQQ"] == 2  # noqa: PLR2004
+    assert concentration.loc["Cash and Derivatives Weight", "QQQ"] == pytest.approx(0)
+    assert concentration.loc["Top 10 Weight", "QQQ"] == pytest.approx(1.0)
+
+
+def test_the_cumulative_weight_runs_from_the_largest_holding_down():
+    holdings = pd.concat(
+        {
+            fund: pd.DataFrame(
+                {"Weight": weights},
+                index=pd.Index(list("ABCD")[: len(weights)], name="Asset"),
+            )
+            for fund, weights in {
+                "AAA": [0.4, 0.1, 0.3, 0.2],
+                "BBB": [0.7, 0.3],
+            }.items()
+        },
+        names=[None, "Asset"],
+    )
+    etf = ETF(
+        tickers=["AAA", "BBB"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: holdings,
+        ratios_function=lambda tickers: pd.DataFrame(),
+    )
+
+    full = etf.get_holdings(rounding=8)
+    smallest = etf.get_holdings(limit=-2, rounding=8)
+
+    # Every fund is listed largest first, so the running sum climbs down the table.
+    assert list(full.loc["AAA"].index) == ["A", "C", "D", "B"]
+    assert list(full.loc["AAA", "Cumulative Weight"]) == pytest.approx(
+        [0.4, 0.7, 0.9, 1.0]
+    )
+    assert list(full.loc["BBB", "Cumulative Weight"]) == pytest.approx([0.7, 1.0])
+    assert list(full.columns) == ["Weight", "Cumulative Weight", "Security"]
+    # The two smallest of AAA weigh 1 minus the Cumulative Weight of the holding above them.
+    assert list(smallest.loc["AAA", "Cumulative Weight"]) == pytest.approx([1.0, 0.9])
+    assert 1 - full.loc[("AAA", "C"), "Cumulative Weight"] == pytest.approx(
+        smallest.loc["AAA", "Weight"].sum()
+    )

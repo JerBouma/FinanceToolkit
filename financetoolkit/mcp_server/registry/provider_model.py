@@ -155,8 +155,37 @@ try:
 except metadata.PackageNotFoundError:  # pragma: no cover - running from a checkout
     TOOLKIT_VERSION = "unknown"
 
-# Tried in order when the benchmark is the only requested ticker, so there is still something to analyse.
-FALLBACK_BENCHMARKS = ["SPY", "QQQ", "^GSPC", "IWM", "DIA", "VTI"]
+# The benchmark that takes the place of one that is also a ticker: the first of these that is not
+# one of the tickers. The S&P 500 index comes first, so the default SPY is replaced by the index it
+# tracks (without its dividends) whatever the other tickers are.
+FALLBACK_BENCHMARKS = ["^GSPC", "SPY", "QQQ", "IWM", "DIA", "VTI"]
+
+
+def substitute_benchmark(tickers: list[str]) -> tuple[str | None, str]:
+    """
+    The benchmark that takes the place of one that is also a ticker, and the rule it follows.
+
+    Args:
+        tickers (list[str]): The requested ticker symbols.
+
+    Returns:
+        tuple[str | None, str]: The first of FALLBACK_BENCHMARKS that is not one of the
+            tickers (None when all are), and the rule as a sentence for a note.
+    """
+    upper_tickers = {ticker.upper() for ticker in tickers}
+    substitute = next(
+        (
+            candidate
+            for candidate in FALLBACK_BENCHMARKS
+            if candidate.upper() not in upper_tickers
+        ),
+        None,
+    )
+
+    return substitute, (
+        "A benchmark that is one of the tickers is replaced by the first of "
+        f"{', '.join(FALLBACK_BENCHMARKS)} that is not."
+    )
 
 
 def resolve_benchmark_ticker(
@@ -191,16 +220,16 @@ def resolve_benchmark_ticker(
             f"'Benchmark' rather than as a separate {benchmark_ticker} column."
         )
 
-    for candidate in FALLBACK_BENCHMARKS:
-        if candidate.upper() not in upper_tickers:
-            return candidate, (
-                f"{benchmark_ticker} was requested as both the ticker and the benchmark, "
-                f"so {candidate} is used as the benchmark: 'Benchmark' refers to {candidate}."
-            )
+    substitute, rule = substitute_benchmark(tickers)
+    if substitute is None:
+        return None, (
+            f"{benchmark_ticker} was requested as both the ticker and the benchmark, so the "
+            "results are calculated without a benchmark."
+        )
 
-    return None, (
-        f"{benchmark_ticker} was requested as both the ticker and the benchmark, so the "
-        "results are calculated without a benchmark."
+    return substitute, (
+        f"{benchmark_ticker} was requested as both the ticker and the benchmark, so "
+        f"{substitute} is the benchmark: 'Benchmark' refers to {substitute}. {rule}"
     )
 
 
@@ -663,6 +692,55 @@ class ToolkitProvider:
             if isinstance(currency, str) and currency
         }
 
+    def get_listings(self, **toolkit_arguments: Any) -> dict[str, dict[str, str]]:
+        """
+        Return how each ticker is listed, as Yahoo Finance describes it: its exchange, the
+        currency its prices are quoted in (GBp for a London listing) and its instrument
+        type (EQUITY, ETF, MUTUALFUND, ...).
+
+        Used to name the currency of prices, the listing an ISIN was read as, and a ticker
+        that exists but has no financial statements (a fund).
+
+        Args:
+            **toolkit_arguments (Any): The arguments of get_toolkit_instance (tickers,
+                start_date, end_date, quarterly, benchmark_ticker, ...).
+
+        Returns:
+            dict[str, dict[str, str]]: Per ticker, its "Exchange Name", "Currency" and
+                "Instrument Type" where known; empty when they cannot be told.
+        """
+        # The keys of the request, as for the call itself (see get_transformation_notes).
+        toolkit_arguments["api_key"] = (
+            resolve_api_key() or toolkit_arguments.get("api_key") or self._api_key
+        )
+        toolkit_arguments["fred_api_key"] = (
+            resolve_fred_api_key()
+            or toolkit_arguments.get("fred_api_key")
+            or self._fred_api_key
+        )
+        try:
+            toolkit = self.get_toolkit_instance(**toolkit_arguments)
+            with hold_lock(self.instance_lock(toolkit)):
+                statistics = toolkit.get_historical_statistics()
+        except Exception:  # noqa: BLE001
+            return {}
+
+        if isinstance(statistics, pd.Series):
+            statistics = statistics.to_frame(toolkit._tickers[0])
+        if not isinstance(statistics, pd.DataFrame):
+            return {}
+
+        return {
+            str(ticker): {
+                field: value
+                for field, value in statistics[ticker].items()
+                if field in ("Exchange Name", "Currency", "Instrument Type")
+                and isinstance(value, str)
+                and value
+            }
+            for ticker in statistics.columns
+        }
+
     def get_transformation_notes(
         self,
         tickers: list[str],
@@ -727,6 +805,28 @@ class ToolkitProvider:
 
         with hold_lock(self.instance_lock(toolkit)):
             fy_adj: dict = dict(getattr(toolkit, "_fiscal_year_adjustments", {}))
+            prices = getattr(toolkit, "_daily_historical_data", pd.DataFrame())
+
+        # A ticker without prices keeps an empty column in the Toolkit; its absence is only
+        # logged by the call that downloads the prices, so every later answer of the kept
+        # Toolkit (a Value at Risk with an empty row) says it in the same words.
+        if (
+            isinstance(prices, pd.DataFrame)
+            and isinstance(prices.columns, pd.MultiIndex)
+            and "Close" in prices.columns.get_level_values(0)
+        ):
+            closes = prices["Close"]
+            without_prices = [
+                ticker
+                for ticker in dict.fromkeys(ticker.upper() for ticker in tickers)
+                if ticker in closes.columns and closes[ticker].isna().all()
+            ]
+            if without_prices:
+                notes.append(
+                    "No data found for the following tickers: "
+                    + ", ".join(without_prices)
+                )
+
         fy_tickers = []
 
         for ticker, adjustments in fy_adj.items():
@@ -1147,9 +1247,15 @@ class ToolkitProvider:
             Econometrics,
         )
 
-        return getattr(Econometrics(data=data, changes=changes), method_name)(
+        result = getattr(Econometrics(data=data, changes=changes), method_name)(
             **method_kwargs
         )
+
+        # Named after its method as for tickers (call_method), not a column called 0.
+        if isinstance(result, pd.Series) and result.name is None:
+            result = result.to_frame(name=readable_name(method_name))
+
+        return result
 
     def call_standalone_module_functionality(
         self,

@@ -15,6 +15,7 @@ import importlib
 import inspect
 import json
 import math
+import operator
 import os
 import re
 import time
@@ -27,6 +28,7 @@ from typing import Annotated, Any, NamedTuple
 
 import pandas as pd
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import (
     BeforeValidator,
@@ -34,7 +36,7 @@ from pydantic import (
     Field as PydanticField,
 )
 
-from financetoolkit import currencies_model
+from financetoolkit import currencies_model, yfinance_model
 from financetoolkit.cache import policy_model
 from financetoolkit.fmp_model import log_server_errors_once, parse_fiscal_period
 from financetoolkit.helpers import rank_across_tickers
@@ -58,6 +60,7 @@ from financetoolkit.mcp_server.registry.coercion_model import (
     validate_date,
 )
 from financetoolkit.mcp_server.registry.diagnostics_model import (
+    EMPTY_ANSWER_PATTERN,
     FMP_KEY_HINT,
     FRED_KEY_HINT,
     call_input_info,
@@ -85,9 +88,9 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     skipped_periods_note,
 )
 from financetoolkit.mcp_server.registry.provider_model import (
-    FALLBACK_BENCHMARKS,
     ToolkitProvider,
     resolve_benchmark_ticker,
+    substitute_benchmark,
 )
 from financetoolkit.utilities import validation_model
 from financetoolkit.utilities.dataframe_model import filter_columns as _filter_columns
@@ -138,7 +141,7 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "to five of them, each answered in its own table. Required — search_metrics finds "
         "the indicator (and its tool) for a metric by name."
     ),
-    "tickers": "Comma-separated ticker symbols, e.g. 'AAPL,MSFT,GOOGL'.",
+    "tickers": "Comma-separated ticker symbols or ISINs, e.g. 'AAPL,MSFT,GOOGL'.",
     "countries": (
         "Country names, comma-separated or as a list, e.g. 'United States,Germany,Japan'."
     ),
@@ -152,7 +155,7 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
     "quarterly": "Return quarterly data instead of annual when True.",
     "benchmark_ticker": (
         "Ticker used as the market benchmark, e.g. 'SPY' or '^GSPC'; 'None' for no benchmark. "
-        "Left empty, SPY, or QQQ when SPY is one of the tickers."
+        "Left empty, SPY, or ^GSPC when SPY is one of the tickers."
     ),
     "risk_free_rate": (
         "The US Treasury yield used as the risk-free rate: '13w' (the 13-week bill), '5y', '10y' (default) or '30y'."
@@ -400,7 +403,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "indicator": (
         "The indicator, or a list of up to five; search_metrics with its name gives its parameters."
     ),
-    "tickers": "Comma-separated tickers, e.g. 'AAPL,MSFT'.",
+    "tickers": "Tickers or ISINs, e.g. 'AAPL,MSFT'.",
     "start_date": "YYYY-MM-DD; empty for the default range (often five years).",
     "end_date": "YYYY-MM-DD; empty for today.",
     "quarterly": "true for quarterly instead of annual data.",
@@ -452,6 +455,8 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "portfolio.weights": "Weight per ticker, e.g. {'AAPL': 0.6, 'MSFT': 0.4}; empty for equal weights.",
     "current_weights": "The weights held now, per ticker, that turnover is measured from.",
     "show_daily": "true gives a value per trading day (limit=-1 for the latest).",
+    "within_period": "true: a value per period from its daily returns.",
+    "risk.within_period": "true (default, weekly to yearly): per period from its daily returns.",
     "diluted": "true uses the diluted share count.",
     "valuation.include_dividends": "true deducts preferred dividends from net income.",
     "options.volatility": "The annual volatility to use; empty for that of the past year.",
@@ -466,6 +471,9 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "portfolio.region": "The region of the Fama-French factors, e.g. 'Developed'.",
     "performance.region": "The region of the Fama-French factors, e.g. 'Developed'.",
     "rates.maturity": "true per maturity, false per rating.",
+    "views": "Per ticker or pair ('XOM-JNJ'): a number, or [\">=\", 0.02] for an inequality (entropy pooling).",
+    "volatility_views": 'Volatility per ticker: a number, or ["<=", 0.25] for an inequality.',
+    "correlation_views": "Correlation per pair ('XOM-JNJ'): a number, or [\">=\", 0.5].",
     "rank": "true ranks the tickers or countries per period.",
     "rebase_to": "Index to 100 at a base period, e.g. '2020' or '2019-2021'.",
     "show_columns": "Comma-separated fields to keep, e.g. 'Close,Volume'.",
@@ -519,7 +527,7 @@ _PORTFOLIO_PARAM_DESCRIPTIONS: dict[str, str] = {
     "currency": (
         "The currency the portfolio is valued in, e.g. 'USD' or 'EUR'; prices in other "
         "currencies are converted at each day's rate. Defaults to the currency most of the "
-        "portfolio trades in."
+        "portfolio trades in, in its major unit (GBP for London listings quoted in pence)."
     ),
 }
 
@@ -725,6 +733,10 @@ REBALANCING_FREQUENCIES = ("none", "monthly", "quarterly", "yearly")
 # before it becomes part of a web address.
 TICKER_PATTERN = re.compile(r"^\^?[A-Z0-9][A-Z0-9.\-=^]{0,19}$")
 CURRENCY_PATTERN = re.compile(r"^[A-Za-z]{3}$")
+# An ISIN (IE00BK5BQT80), which is read as the ticker Yahoo Finance's search finds for it.
+ISIN_PATTERN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
+# The ticker each ISIN was read as, for as long as the server runs: the search is a request.
+_ISIN_TICKERS: dict[str, str] = {}
 
 
 # The most rows a note names one by one; more are counted instead.
@@ -1573,6 +1585,29 @@ def _schema_parameter_description(
     return description.strip()
 
 
+def _number_kind(annotation: Any) -> str | None:
+    """What a parameter typed as a number only takes, as a refusal names it.
+
+    Args:
+        annotation (Any): The annotation of a parameter, e.g. float or int | None.
+
+    Returns:
+        str | None: "a whole number" (int), "a number" (float, or int | float), or None for
+            an annotation that takes anything else as well (text, a list, a boolean).
+    """
+    members = (
+        typing.get_args(annotation)
+        if typing.get_origin(annotation) is typing.Union
+        or isinstance(annotation, types.UnionType)
+        else (annotation,)
+    )
+    members = tuple(member for member in members if member is not type(None))
+    if not members or any(member not in (int, float) for member in members):
+        return None
+
+    return "a whole number" if members == (int,) else "a number"
+
+
 def _literal_values(annotation: Any) -> list[Any]:
     """The values of the Literal types in an annotation (Literal["a", "b"] | None).
 
@@ -1628,6 +1663,52 @@ def _readable_value(value: Any) -> str:
         return json.dumps(value)
     except (TypeError, ValueError):
         return str(value)
+
+
+def _server_default_text(value: Any) -> str:
+    """A server default as named in the schema and notes, with the condition it applies under."""
+    if isinstance(value, dict) and "only_with" in value:
+        conditions = []
+        for other, wanted in value["only_with"].items():
+            if wanted is None:
+                conditions.append(f"no {other}")
+                continue
+            values = (
+                [_readable_value(item) for item in wanted]
+                if isinstance(wanted, list)
+                else [_readable_value(wanted)]
+            )
+            conditions.append(
+                f"{other}="
+                + (f"{', '.join(values[:-1])} or " if len(values) > 1 else "")
+                + values[-1]
+            )
+        return f"{_readable_value(value['value'])} (with {' and '.join(conditions)})"
+    return _readable_value(value)
+
+
+def _python_default(method: Any, name: str) -> str:
+    """
+    The default of a parameter as the package applies it: the signature's default, or for a
+    default of None the value the docstring says it stands for ("Defaults to None, which is
+    1e-5 ..." gives "1e-5 ...").
+
+    Args:
+        method (Any): The controller method.
+        name (str): The parameter.
+
+    Returns:
+        str: The default as a caller reads it.
+    """
+    default = inspect.signature(method).parameters[name].default
+    if default is not None:
+        return _readable_value(default)
+    documented = _docstring_arguments(
+        inspect.getdoc(method) or "", maximum_characters=None, keep_defaults=True
+    ).get(name, "")
+    match = re.search(r"Defaults to (?:None, which (?:is|uses) )?(.*?)\.?$", documented)
+
+    return match.group(1).replace('"', "'") if match else "None"
 
 
 def _formula_variants(method: Any) -> tuple[Any, ...]:
@@ -1789,16 +1870,18 @@ def _simplify_annotation(ann: Any) -> Any:
             labels = list[str] | dict[str, float]
             return labels | None if has_none else labels
         # A mapping without a single-value form (portfolio weights per ticker) stays one,
-        # so a caller can pass {"AAPL": 0.6, "MSFT": 0.4}.
-        mapping = next(
-            (
-                (a if typing.get_args(a) else dict[str, float])
-                for a in args
-                if typing.get_origin(a) is dict or a is dict
-            ),
-            None,
-        )
-        if mapping is not None:
+        # so a caller can pass {"AAPL": 0.6, "MSFT": 0.4}. The values take every form an
+        # indicator of the tool takes: a number for the Black-Litterman views, also a pair
+        # [">=", 0.02] for those of entropy pooling.
+        values = [
+            typing.get_args(a)[1] if typing.get_args(a) else float
+            for a in args
+            if typing.get_origin(a) is dict or a is dict
+        ]
+        if values:
+            mapping = types.GenericAlias(
+                dict, (str, functools.reduce(operator.or_, values))
+            )
             return mapping | None if has_none else mapping
         return str | None if has_none else str
 
@@ -1915,6 +1998,30 @@ def _finite_number(value: object, name: str) -> float:
     if not math.isfinite(number):
         raise ValueError(f"{name} must be a number, not {value!r}.")
     return number
+
+
+def _read_isins(symbols: list[str]) -> dict[str, str]:
+    """
+    The ticker each ISIN among the symbols is read as: the first match of Yahoo Finance's
+    search (convert_isin_to_ticker), which for a fund listed on several exchanges is one of
+    its listings.
+
+    Args:
+        symbols (list[str]): The tickers as the caller wrote them, in upper case.
+
+    Returns:
+        dict[str, str]: The ticker per ISIN; an ISIN without a match is left out and stays
+            as it is.
+    """
+    for symbol in symbols:
+        if ISIN_PATTERN.match(symbol) and symbol not in _ISIN_TICKERS:
+            ticker = yfinance_model.convert_isin_to_ticker(symbol).upper()
+            if ticker != symbol:
+                _ISIN_TICKERS[symbol] = ticker
+
+    return {
+        symbol: _ISIN_TICKERS[symbol] for symbol in symbols if symbol in _ISIN_TICKERS
+    }
 
 
 def _ticker(value: object, name: str) -> str:
@@ -2176,12 +2283,14 @@ class ToolRegistry:
         tool_groups: list[dict[str, Any]],
         blocked_periods: dict[str, list[str]] | None = None,
         method_defaults: dict[str, dict[str, Any]] | None = None,
+        noted_defaults: list[str] | None = None,
         countries_optional: list[str] | None = None,
         analytics: UsageAnalytics | None = None,
         max_response_characters: int | None = None,
         full_text_methods: list[str] | None = None,
         tickers_optional: list[str] | None = None,
         parameter_limits: dict[str, Any] | None = None,
+        undated_methods: list[str] | None = None,
     ) -> None:
         """Initialise the registry with the FastMCP instance and shared subsystems.
 
@@ -2209,6 +2318,9 @@ class ToolRegistry:
             method_defaults (dict[str, dict[str, Any]] | None): Per method, MCP-only defaults applied
                 when the caller leaves a parameter unset, plus an optional lookback_days and
                 lookahead_days window used when the caller leaves the dates at the tool default.
+            noted_defaults (list[str] | None): The parameters of method_defaults whose server
+                default changes the calculation itself; an answer that used one names it with
+                the Python default. Defaults to None.
             countries_optional (list[str] | None): Methods that accept countries but may be
                 called without them; every other method that accepts countries requires them.
             analytics (UsageAnalytics | None): Counts the calls of every tool when the
@@ -2226,6 +2338,9 @@ class ToolRegistry:
                 ("products"), see coercion_model.size_limit_problem, and the values refused
                 per indicator ("refused_values"), see coercion_model.refused_value_problem.
                 Defaults to None (no limits).
+            undated_methods (list[str] | None): The "tool.method" indicators whose answer is
+                the latest published data whatever the date range, such as fund holdings; a
+                start_date or end_date given to them is named as ignored. Defaults to None.
         """
         self._mcp = mcp
         self._provider = provider
@@ -2249,12 +2364,14 @@ class ToolRegistry:
             for tool, periods in (blocked_periods or {}).items()
         }
         self._method_defaults: dict[str, dict[str, Any]] = method_defaults or {}
+        self._noted_defaults: frozenset[str] = frozenset(noted_defaults or [])
         self._countries_optional: frozenset[str] = frozenset(countries_optional or [])
         self._analytics = analytics
         self._max_response_characters = max_response_characters
         self._full_text_methods: frozenset[str] = frozenset(full_text_methods or [])
         self._tickers_optional: frozenset[str] = frozenset(tickers_optional or [])
         self._parameter_limits: dict[str, Any] = parameter_limits or {}
+        self._undated_methods: frozenset[str] = frozenset(undated_methods or [])
 
     @staticmethod
     def _resolve_class_map(class_map: dict[str, str]) -> dict[str, type]:
@@ -2379,7 +2496,7 @@ class ToolRegistry:
                 )
             if name in server_defaults:
                 parts.append(
-                    f"Default on this server: {_readable_value(server_defaults[name])}."
+                    f"Default on this server: {_server_default_text(server_defaults[name])}."
                 )
             elif parameter.default is inspect.Parameter.empty:
                 parts.append("Required.")
@@ -2738,6 +2855,17 @@ class ToolRegistry:
             m: list(inspect.signature(getattr(owning_class(m), m)).parameters)
             for m in group_methods
         }
+        # The parameters each indicator takes as a number only, by the kind of number.
+        number_kinds = {
+            m: {
+                p.name: kind
+                for p in inspect.signature(
+                    getattr(owning_class(m), m)
+                ).parameters.values()
+                if (kind := _number_kind(p.annotation))
+            }
+            for m in group_methods
+        }
         # Indicators that take **kwargs (get_factor_analysis) pass the parameters of the other
         # indicators of the tool on to the metrics they analyse.
         keyword_methods = {
@@ -2764,11 +2892,28 @@ class ToolRegistry:
                 f"{tool_name}.{method_name}", self._method_defaults.get(method_name, {})
             ).items():
                 if method_name in parameter_defaults.get(pname, {}):
-                    parameter_defaults[pname][method_name] = value
+                    # A conditional default leaves the indicator's own one in place for the
+                    # other cases, which the call resolves.
+                    if not (isinstance(value, dict) and "only_with" in value):
+                        parameter_defaults[pname][method_name] = value
                     mcp_default_params.add(pname)
         disputed_params = (
             inspector.find_disputed_parameters(parameter_defaults) | mcp_default_params
         )
+        # A server default that changes the calculation itself (config.yaml noted_defaults) is named in the answer with the Python default, so a figure that differs from the package's is explained.  # noqa: E501
+        default_notes = {
+            (method_name, pname): (
+                f"{pname}={_server_default_text(value)} is this server's default (the Python "
+                f"default is {_python_default(getattr(owning_class(method_name), method_name), pname)}); "
+                f"pass {pname} to change it."
+            )
+            for method_name in group_methods
+            for pname, value in self._method_defaults.get(
+                f"{tool_name}.{method_name}", self._method_defaults.get(method_name, {})
+            ).items()
+            if pname in self._noted_defaults
+            and pname in method_param_names[method_name]
+        }
 
         def wrapper(**kwargs):
             """
@@ -2776,7 +2921,10 @@ class ToolRegistry:
 
             Resolves the indicator name, coerces all typed parameters, validates
             required inputs (tickers, period), routes the call through the provider,
-            and returns a formatted Markdown string suitable for LLM consumption.
+            and returns a formatted Markdown string suitable for LLM consumption. A call
+            that is refused (an unknown indicator, an invalid value, a parameter error) or
+            fails raises a ToolError with the reason, so the client sees it flagged as an
+            error; an answer without data is an answer.
             """
             # Arguments that are no parameter of the tool (a misspelt one, or one of another
             # tool, such as benchmark_ticker on a country tool) are taken off before any is
@@ -2799,15 +2947,19 @@ class ToolRegistry:
             )
             if len(indicators) > MAX_INDICATORS:
                 record_outcome("invalid", tool_name)
-                return (
+                raise ToolError(
                     f"`{tool_name}` received {len(indicators)} indicators; at most "
                     f"{MAX_INDICATORS} can be calculated in one call. Split them over "
                     "several calls."
                 )
             if len(indicators) > 1:
-                return _combine_answers(
-                    {
-                        name: wrapper(
+                # A refused indicator is answered with why, next to the others; the call is
+                # an error only when every one of them is refused.
+                answers: dict[str, str] = {}
+                refused = 0
+                for name in indicators:
+                    try:
+                        answers[name] = wrapper(
                             **{
                                 **kwargs,
                                 "indicator": name,
@@ -2818,9 +2970,13 @@ class ToolRegistry:
                                 ),
                             }
                         )
-                        for name in indicators
-                    }
-                )
+                    except ToolError as refusal:
+                        answers[name] = str(refusal)
+                        refused += 1
+                combined = _combine_answers(answers)
+                if refused == len(indicators):
+                    raise ToolError(combined)
+                return combined
             if indicators:
                 kwargs["indicator"] = indicators[0]
             tool_parameters = list(wrapper.__signature__.parameters)
@@ -2841,7 +2997,7 @@ class ToolRegistry:
             raw_indicator = kwargs.pop("indicator", None)
             if not raw_indicator:
                 record_outcome("invalid", tool_name)
-                return (
+                raise ToolError(
                     f"Please specify an `indicator`. Available for `{tool_name}`: "
                     + ", ".join(f"`{m}`" for m in all_indicators)
                 )
@@ -2891,7 +3047,7 @@ class ToolRegistry:
             if candidate not in method_param_names:
                 if elsewhere:
                     record_outcome("invalid", tool_name, UNKNOWN_INDICATOR)
-                    return (
+                    raise ToolError(
                         f"`{candidate}` is not part of `{tool_name}`; it is an indicator of "
                         + " and ".join(f"`{tool}`" for tool in elsewhere)
                         + f". Please call that tool with `indicator='{candidate}'`."
@@ -2917,7 +3073,7 @@ class ToolRegistry:
                     (" Did you mean: " + ", ".join(close) + "?") if close else ""
                 )
                 record_outcome("invalid", tool_name, UNKNOWN_INDICATOR)
-                return (
+                raise ToolError(
                     f"Unknown indicator `{raw_indicator}` for `{tool_name}`."
                     f"{suggestion}\n"
                     "Available: "
@@ -2947,7 +3103,7 @@ class ToolRegistry:
             for name, entities in (("tickers", tickers), ("countries", countries)):
                 if entities and len(entities) > MAX_ENTITIES:
                     record_outcome("invalid", tool_name, method_name)
-                    return (
+                    raise ToolError(
                         f"`{tool_name}` received {len(entities)} {name}; at most "
                         f"{MAX_ENTITIES} can be analyzed in one call. Split them over "
                         "several calls."
@@ -2956,10 +3112,19 @@ class ToolRegistry:
                 ticker for ticker in tickers or [] if not TICKER_PATTERN.match(ticker)
             ]:
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"`{tool_name}` received an invalid ticker: {invalid[0][:40]!r}. A ticker "
                     "has at most 20 letters, digits and the characters . - = ^, e.g. 'AAPL', "
                     "'ASML.AS', 'BTC-USD' or '^GSPC'."
+                )
+            # An ISIN is read as a ticker before the Toolkit is built, so the answer shows it
+            # under that ticker and a note says which listing it is.
+            isin_tickers = _read_isins(tickers or [])
+            if tickers and isin_tickers:
+                tickers = list(
+                    dict.fromkeys(
+                        isin_tickers.get(ticker, ticker) for ticker in tickers
+                    )
                 )
 
             # A market-wide snapshot (config.yaml tickers_optional) does not depend on the
@@ -3006,7 +3171,7 @@ class ToolRegistry:
                     and pname not in method_param_names[method_name]
                 ]
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     (
                         f"`{misnamed[0]}` is not a parameter of `{method_name}`; pass the ticker symbols as `tickers`. "
                         if misnamed
@@ -3026,11 +3191,23 @@ class ToolRegistry:
                 except ValueError as exc:
                     if method_name != "get_presets":
                         record_outcome("invalid", tool_name, method_name)
-                        return (
+                        raise ToolError(
                             f"Invalid input for `{tool_name}` (`{method_name}`): {exc}"
                         )
                 if method_name == "get_presets":
                     portfolio_inputs = {}
+                # A holding given by ISIN is read as a ticker as well (and named in a note).
+                for kind in ("holdings", "weights"):
+                    if amounts := (portfolio_inputs or {}).get(kind):
+                        isin_tickers.update(_read_isins(list(amounts)))
+                        converted: dict[str, float] = {}
+                        for ticker, amount in amounts.items():
+                            symbol = isin_tickers.get(ticker, ticker)
+                            converted[symbol] = converted.get(symbol, 0.0) + amount
+                        portfolio_inputs[kind] = converted
+                for trade in (portfolio_inputs or {}).get("transactions", []):
+                    isin_tickers.update(_read_isins([trade["Ticker"]]))
+                    trade["Ticker"] = isin_tickers.get(trade["Ticker"], trade["Ticker"])
 
             # Tickers on a tool that works with countries would otherwise be dropped as an
             # unknown parameter and every country returned.
@@ -3041,7 +3218,7 @@ class ToolRegistry:
                 == inspector.categories.get("standalone", "standalone")
             ):
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"`{tool_name}` (`{method_name}`) works with countries, not tickers. "
                     "Please provide `countries`, e.g. `countries='United States'` or "
                     "`countries='Germany,Japan'`."
@@ -3055,7 +3232,7 @@ class ToolRegistry:
                     str(given).replace("/", "-")
                 ):
                     record_outcome("invalid", tool_name, method_name)
-                    return (
+                    raise ToolError(
                         f"Invalid `{date_parameter}` for `{tool_name}` (`{method_name}`): "
                         f"'{given}'. Please use a date written as YYYY-MM-DD, e.g. '2026-01-31'."
                     )
@@ -3095,7 +3272,7 @@ class ToolRegistry:
                 str(benchmark_ticker).strip().upper()
             ):
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"Invalid `benchmark_ticker` for `{tool_name}` (`{method_name}`): "
                     f"{str(benchmark_ticker)[:40]!r}. Please use a ticker such as 'SPY' or "
                     "'^GSPC', or 'None' for no benchmark."
@@ -3112,18 +3289,11 @@ class ToolRegistry:
                 and tickers
                 and benchmark_ticker.upper() in tickers
             ):
-                fallback = next(
-                    (
-                        candidate
-                        for candidate in FALLBACK_BENCHMARKS
-                        if candidate.upper() not in tickers
-                    ),
-                    None,
-                )
+                fallback, rule = substitute_benchmark(tickers)
                 benchmark_swap_note = (
                     f"{benchmark_ticker} is one of the tickers, so "
                     + (
-                        f"{fallback} is the benchmark: 'Benchmark' refers to {fallback}."
+                        f"{fallback} is the benchmark: 'Benchmark' refers to {fallback}. {rule}"
                         if fallback
                         else "the results are calculated without a benchmark."
                     )
@@ -3144,7 +3314,7 @@ class ToolRegistry:
                     not in validation_model.RISK_FREE_RATE_OPTIONS
                 ):
                     record_outcome("invalid", tool_name, method_name)
-                    return (
+                    raise ToolError(
                         f"Invalid `risk_free_rate` for `{tool_name}` (`{method_name}`): "
                         f"'{toolkit_risk_free_rate}'. Please use one of "
                         f"{', '.join(validation_model.RISK_FREE_RATE_OPTIONS)}."
@@ -3168,7 +3338,9 @@ class ToolRegistry:
                 )
             except ValueError as exc:
                 record_outcome("invalid", tool_name, method_name)
-                return f"Invalid `rebase_to` for `{tool_name}` (`{method_name}`): {exc}"
+                raise ToolError(
+                    f"Invalid `rebase_to` for `{tool_name}` (`{method_name}`): {exc}"
+                )
 
             # show_columns is handled entirely here — never forwarded to methods
             raw_show_columns = kwargs.pop("show_columns", None)
@@ -3188,7 +3360,7 @@ class ToolRegistry:
                 and method_name not in self._countries_optional
             ):
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"`{tool_name}` (`{method_name}`) requires a `countries` parameter. "
                     "Please provide one or more countries, e.g. `countries='United States'` "
                     "or `countries='Germany,Japan'`."
@@ -3202,7 +3374,7 @@ class ToolRegistry:
                 rows_limit = int(raw_limit) if raw_limit not in (None, "") else None
             except (TypeError, ValueError):
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"Invalid input for `{tool_name}` (`{method_name}`): limit must be a "
                     f"whole number, e.g. 5 for the first five rows or -5 for the last "
                     f"five, not {raw_limit!r}."
@@ -3212,7 +3384,7 @@ class ToolRegistry:
             sample = str(kwargs.pop("sample", None) or "").strip().lower() or None
             if sample is not None and sample not in SAMPLE_PERIODS:
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"Invalid input for `{tool_name}` (`{method_name}`): sample must be one "
                     f"of {', '.join(SAMPLE_PERIODS)}, not {sample!r}."
                 )
@@ -3261,6 +3433,16 @@ class ToolRegistry:
                     if pname in disputed_params and val in (None, ""):
                         continue
                     method_kwargs[pname] = coerce_value(val, pann)
+                    # The tool takes text where another indicator does (alpha), so text that
+                    # is no number would only fail inside the calculation.
+                    if isinstance(method_kwargs[pname], str) and (
+                        kind := number_kinds[method_name].get(pname)
+                    ):
+                        record_outcome("invalid", tool_name, method_name)
+                        raise ToolError(
+                            f"Invalid input for `{tool_name}` (`{method_name}`): {pname} must be "
+                            f"{kind}, not {val!r}."
+                        )
 
             # Discovery takes a range only when one is given (see provider_model).
             if effective_category == inspector.categories.get("discovery", "discovery"):
@@ -3271,6 +3453,11 @@ class ToolRegistry:
             if portfolio_inputs is not None:
                 start_date = given_dates.get("start_date", "")
                 end_date = ""
+            # The fund holdings and weightings are the latest published, whatever the range
+            # (config.yaml undated_methods), so a range given to them is named as ignored
+            # rather than read as the date of the positions.
+            elif f"{tool_name}.{method_name}" in self._undated_methods:
+                ignored_params.extend(given_dates)
 
             # MCP-only defaults (config.yaml method_defaults) keep a broad request small: they
             # apply only to what the caller left unset, so an explicit value always wins. The
@@ -3313,7 +3500,30 @@ class ToolRegistry:
                     f"{abs(row_selection)} {'row' if abs(row_selection) == 1 else 'rows'}); "
                     "limit=0 gives every row, start_date/end_date another range."
                 )
-            for pname, value in method_defaults.items():
+            server_default_notes: list[str] = []
+            for pname, configured in method_defaults.items():
+                value = configured
+                # A default written as {"value": ..., "only_with": {parameter: value}} applies
+                # only while those parameters (given or by their own default) have those values
+                # (or one of a list of them): the fixed-width threshold of the fractional
+                # difference means something else for the expanding window. A period is
+                # compared as it is passed on (in lower case, "annual" as "yearly").
+                if isinstance(configured, dict) and "only_with" in configured:
+                    if any(
+                        (
+                            (
+                                _normalise_period(method_kwargs[other])
+                                if other == "period"
+                                else method_kwargs[other]
+                            )
+                            if method_kwargs.get(other) not in (None, "")
+                            else parameter_defaults.get(other, {}).get(method_name)
+                        )
+                        not in (wanted if isinstance(wanted, list) else [wanted])
+                        for other, wanted in configured["only_with"].items()
+                    ):
+                        continue
+                    value = configured["value"]
                 if (
                     pname not in ("lookback_days", "lookahead_days")
                     and not (pname == "limit" and every_row)
@@ -3321,6 +3531,8 @@ class ToolRegistry:
                     and method_kwargs.get(pname) in (None, "")
                 ):
                     method_kwargs[pname] = value
+                    if (method_name, pname) in default_notes:
+                        server_default_notes.append(default_notes[method_name, pname])
 
             # A call that would simulate or download more than the server can hold is
             # refused before anything is collected. The number of tickers and the years of
@@ -3337,14 +3549,14 @@ class ToolRegistry:
                 method_name,
             ):
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"Invalid input for `{tool_name}` (`{method_name}`): {size_problem}"
                 )
             if refused := refused_value_problem(
                 method_name, method_kwargs, self._parameter_limits
             ):
                 record_outcome("invalid", tool_name, method_name)
-                return f"`{tool_name}` (`{method_name}`): {refused}"
+                raise ToolError(f"`{tool_name}` (`{method_name}`): {refused}")
 
             # An indicator that needs inputs the caller left out is answered with which ones,
             # rather than with the TypeError calling it would raise.
@@ -3365,7 +3577,7 @@ class ToolRegistry:
             if missing_inputs:
                 listed = ", ".join(f"`{pname}`" for pname in missing_inputs)
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"`{tool_name}` (`{method_name}`) requires {listed}. Please provide "
                     f"{'it' if len(missing_inputs) == 1 else 'them'}; search_metrics with "
                     f"'{method_name}' explains each one."
@@ -3377,13 +3589,13 @@ class ToolRegistry:
             if full_text:
                 if tickers and len(tickers) > 1:
                     record_outcome("invalid", tool_name, method_name)
-                    return (
+                    raise ToolError(
                         f"`{tool_name}` (`{method_name}`) returns the full text for one ticker "
                         f"at a time. Please call it once per ticker, e.g. `tickers='{tickers[0]}'`."
                     )
                 if method_kwargs.get("latest") is False:
                     record_outcome("invalid", tool_name, method_name)
-                    return (
+                    raise ToolError(
                         f"`{tool_name}` (`{method_name}`) returns one full text at a time. "
                         "Please pick one with `fiscal_period`, e.g. `fiscal_period='2025Q4'`; "
                         "without it, the most recent one is returned."
@@ -3393,7 +3605,7 @@ class ToolRegistry:
                         parse_fiscal_period(method_kwargs["fiscal_period"])
                     except ValueError as exc:
                         record_outcome("invalid", tool_name, method_name)
-                        return (
+                        raise ToolError(
                             f"Invalid input for `{tool_name}` (`{method_name}`): {exc}"
                         )
 
@@ -3409,7 +3621,7 @@ class ToolRegistry:
                 )
                 if str(method_kwargs["period"]).lower() not in known_periods:
                     record_outcome("invalid", tool_name, method_name)
-                    return (
+                    raise ToolError(
                         f"Invalid `period` for `{tool_name}` (`{method_name}`): "
                         f"'{method_kwargs['period']}'. Please use one of: "
                         f"{', '.join(known_periods)}."
@@ -3442,7 +3654,7 @@ class ToolRegistry:
                         if period not in blocked_periods_for_tool
                     ]
                     record_outcome("invalid", tool_name, method_name)
-                    return (
+                    raise ToolError(
                         f"`{tool_name}` (`{method_name}`) does not support "
                         f"`period='{requested_period}'` without a `rolling` window. "
                         f"Please use one of: {', '.join(allowed)}, or set `rolling`."
@@ -3584,6 +3796,18 @@ class ToolRegistry:
                 unmatched_columns: list[str] = []
                 # Read before show_columns can leave out the Volume and Return they need.
                 filled_days = filled_day_notes(result)
+                # The Toolkit of the call, for what the notes look up about its tickers.
+                toolkit_arguments = {
+                    "tickers": tickers,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "quarterly": quarterly,
+                    "benchmark_ticker": benchmark_ticker,
+                    "api_key": provider._api_key,
+                    "fred_api_key": provider._fred_api_key,
+                    "toolkit_risk_free_rate": toolkit_risk_free_rate,
+                    "toolkit_basket": toolkit_basket,
+                }
                 notes: list[str] = []
                 if dispatch_category in ("ticker", "toolkit") and tickers:
                     notes = provider.get_transformation_notes(
@@ -3615,21 +3839,26 @@ class ToolRegistry:
                     if isinstance(result, pd.DataFrame | pd.Series)
                     else None
                 )
-                notes = (
-                    list(notes)
-                    + filled_days
-                    + [
-                        note
-                        for note in missing_data_notes(call_messages)
-                        if shown_labels is None
-                        or not (unchanged := NO_CHANGE_PATTERN.match(note))
-                        or unchanged.group(1) in shown_labels
-                    ]
+                # Once each: the Toolkit names a ticker without prices in every answer, the
+                # call that downloads them logs it as well.
+                notes = list(
+                    dict.fromkeys(
+                        list(notes)
+                        + filled_days
+                        + [
+                            note
+                            for note in missing_data_notes(call_messages)
+                            if shown_labels is None
+                            or not (unchanged := NO_CHANGE_PATTERN.match(note))
+                            or unchanged.group(1) in shown_labels
+                        ]
+                    )
                 )
                 if benchmark_swap_note:
                     notes.append(benchmark_swap_note)
                 if default_limit_note:
                     notes.append(default_limit_note)
+                notes.extend(server_default_notes)
                 # A ticker the sources do not know is dropped from the answer; when the
                 # others are there, say which one is missing rather than leave it out quietly.
                 if (
@@ -3642,9 +3871,14 @@ class ToolRegistry:
                         for pname in method_kwargs
                     )
                     # A factor analysis and the market cap to GDP of a basket answer for the
-                    # tickers together, not per ticker.
+                    # tickers together, not per ticker, and a look-through exposure by the
+                    # holdings of the funds among them.
                     and method_name
-                    not in ("get_factor_analysis", "get_market_cap_to_gdp")
+                    not in (
+                        "get_factor_analysis",
+                        "get_market_cap_to_gdp",
+                        "get_look_through_exposure",
+                    )
                 ):
                     # An empty column of its own counts as missing too.
                     if isinstance(result, pd.DataFrame) and result.columns.nlevels == 1:
@@ -3682,11 +3916,77 @@ class ToolRegistry:
                             "out: currencies and cryptocurrencies have no financial "
                             f"statements, which `{method_name}` is calculated from."
                         )
+                    # A symbol that is listed (a fund) has prices but no financial statements
+                    # either, which is no reason to check the symbol.
+                    listed = (
+                        provider.get_listings(**toolkit_arguments)
+                        if others and spec.basket and len(absent) < len(tickers)
+                        else {}
+                    )
+                    funds = [
+                        f"{ticker} ({listed[ticker]['Instrument Type']})"
+                        for ticker in others
+                        if listed.get(ticker, {}).get("Instrument Type")
+                    ]
+                    if funds:
+                        notes.append(
+                            f"{', '.join(funds)} {'is' if len(funds) == 1 else 'are'} left "
+                            "out: listed, but without financial statements (as funds are), "
+                            f"which `{method_name}` is calculated from."
+                        )
+                        others = [
+                            ticker
+                            for ticker in others
+                            if not listed.get(ticker, {}).get("Instrument Type")
+                        ]
                     if others and len(absent) < len(tickers):
                         notes.append(
                             f"No data is available for {', '.join(others)}, so "
                             f"{'it is' if len(others) == 1 else 'they are'} left out. "
                             "Please check the symbol (e.g. ASML.AS for Amsterdam)."
+                        )
+                # The listing an ISIN was read as, and the currency of prices that are not
+                # all in US dollars (a London price of 3643 is in pence).
+                listings = (
+                    provider.get_listings(**toolkit_arguments)
+                    if dispatch_category in ("ticker", "toolkit")
+                    and tickers
+                    and (
+                        isin_tickers
+                        or method_name in ("get_quote", "get_historical_data")
+                    )
+                    else {}
+                )
+                for isin, ticker in isin_tickers.items():
+                    listing = listings.get(ticker, {})
+                    details = [
+                        f"{label} {listing[field]}"
+                        for label, field in (
+                            ("exchange", "Exchange Name"),
+                            ("prices in", "Currency"),
+                        )
+                        if listing.get(field)
+                    ]
+                    notes.append(
+                        f"{isin} is read as {ticker}"
+                        + (f" ({', '.join(details)})" if details else "")
+                        + ", the listing Yahoo Finance's search finds first; an ISIN can "
+                        "have several listings, so pass the ticker of another to use it."
+                    )
+                if method_name in ("get_quote", "get_historical_data"):
+                    currencies = {
+                        ticker: listings[ticker]["Currency"]
+                        for ticker in tickers or []
+                        if listings.get(ticker, {}).get("Currency")
+                    }
+                    if set(currencies.values()) - {"USD"}:
+                        notes.append(
+                            "The prices are in each ticker's listing currency ("
+                            + ", ".join(
+                                f"{ticker}: {currency}"
+                                for ticker, currency in currencies.items()
+                            )
+                            + ")."
                         )
                 # After the check for missing tickers (a column the base window leaves
                 # empty is not a ticker without data) and before show_columns, limit and
@@ -4089,6 +4389,17 @@ class ToolRegistry:
                             f"{unit_period} figure: multiply it by the square root of "
                             f"{PERIODS_PER_YEAR[unit_period]} for an annualized one."
                         )
+                    elif (
+                        method_name in ("get_volatility", "get_excess_volatility")
+                        and rolling
+                        and unit_period in PERIODS_PER_YEAR
+                    ):
+                        notes.append(
+                            f"A rolling volatility is the standard deviation of the {unit_period} "
+                            f"returns over {rolling} {_period_name(unit_period)}s, not annualized: "
+                            f"multiply it by the square root of {PERIODS_PER_YEAR[unit_period]} for "
+                            "an annualized one."
+                        )
                     elif method_name == "get_garch_forecast":
                         garch_period = method_kwargs.get("period") or "daily"
                         notes.append(
@@ -4139,6 +4450,9 @@ class ToolRegistry:
                     or _short_window_reason(dispatch_category, start_date, end_date),
                     max_characters=None if full_text else answer_size,
                     outcome=answer_outcome,
+                    empty_is_answer=any(
+                        EMPTY_ANSWER_PATTERN.search(note) for note in notes
+                    ),
                 )
                 # An answer without data for want of an API key is a call that could not
                 # be made, not a request without data.
@@ -4162,16 +4476,18 @@ class ToolRegistry:
                 # An InvalidArgumentError, a refused value or a missing API key: a mistake in
                 # the call (data errors are an empty answer through handle_errors).
                 record_outcome("invalid", tool_name, method_name)
-                return (
+                raise ToolError(
                     f"Invalid input for `{tool_name}` (`{method_name}`): {redact(exc)}"
                 )
             except TypeError as exc:
                 # The inputs an indicator requires are checked above, so this is unexpected.
                 record_outcome("error", tool_name, method_name)
-                return f"Parameter error for `{tool_name}` (`{method_name}`): {redact(exc)}"
+                raise ToolError(
+                    f"Parameter error for `{tool_name}` (`{method_name}`): {redact(exc)}"
+                )
             except ConnectionError as exc:
                 record_outcome("error", tool_name, method_name)
-                return f"API connection failed: {redact(exc)}"
+                raise ToolError(f"API connection failed: {redact(exc)}")
             except Exception as exc:
                 record_outcome("error", tool_name, method_name)
                 # The traceback repeats the exception text, which can hold a request URL
@@ -4183,7 +4499,9 @@ class ToolRegistry:
                     redact(exc),
                     redact(traceback.format_exc()),
                 )
-                return f"`{tool_name}` (`{method_name}`) failed with error: {type(exc).__name__}: {redact(exc)}"
+                raise ToolError(
+                    f"`{tool_name}` (`{method_name}`) failed with error: {type(exc).__name__}: {redact(exc)}"
+                )
 
         P = inspect.Parameter
         POS = P.POSITIONAL_OR_KEYWORD
@@ -4432,6 +4750,22 @@ class ToolRegistry:
         if not group_methods:
             logger.warning(f"No methods found for group '{spec.tool_name}' — skipping")
             return False
+
+        # A default for every indicator of the tool that takes the parameter ("risk.*"),
+        # unless the indicator has a default of its own for it.
+        for pname, value in self._method_defaults.get(
+            f"{spec.tool_name}.*", {}
+        ).items():
+            for method_name in group_methods:
+                owner = (method_to_cls or {}).get(method_name) or cls
+                if pname in self._inspector.get_method_param_names(owner, method_name):
+                    key = f"{spec.tool_name}.{method_name}"
+                    self._method_defaults[key] = {
+                        pname: value,
+                        **self._method_defaults.get(
+                            key, self._method_defaults.get(method_name, {})
+                        ),
+                    }
 
         self._routes[spec.tool_name] = {
             method_name: (method_dispatch or {}).get(

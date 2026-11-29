@@ -816,6 +816,8 @@ def test_get_volatility_skew(recorder, option_market):
     recorder.capture(stable(skew, labels))
     # Puts carry the higher volatility in the simulated skew.
     assert (skew["25-Delta Risk Reversal"] < 0).all()
+    assert (skew["10-Delta Risk Reversal"] < skew["25-Delta Risk Reversal"]).all()
+    recorder.capture(stable(module.get_volatility_skew(deltas=[0.25]), labels))
 
 
 def test_get_implied_move(recorder, option_market):
@@ -2064,7 +2066,7 @@ def test_get_delta_hedging_backtest(recorder, options_module):
     recorder.capture(
         options_module.get_delta_hedging_backtest(
             days=21,
-            start_date="2022-06-01",
+            sale_date="2022-06-01",
             moneyness=0.95,
             volatility=0.3,
             put_option=True,
@@ -2571,3 +2573,103 @@ def test_the_delta_hedging_backtest_leaves_out_a_ticker_without_a_volatility(
     assert list(result.index) == ["AAPL"]
     assert caplog.text.count("No delta hedging backtest for MSFT") == 1
     assert "too few for a volatility" not in caplog.text
+
+
+def test_the_volatility_year_is_365_returns_for_a_ticker_that_trades_every_day():
+    from financetoolkit.options import options_model
+    from financetoolkit.risk.helpers import get_observations_per_year
+
+    calendar = pd.period_range("2022-01-01", "2023-12-31", freq="D")
+    rng = np.random.default_rng(1)
+    returns = pd.DataFrame(
+        {"CRYPTO": rng.normal(0, 0.03, len(calendar))}, index=calendar
+    )
+    # A stock trades on weekdays only, so its weekend rows hold no return.
+    returns["STOCK"] = pd.Series(
+        rng.normal(0, 0.01, len(calendar)), index=calendar
+    ).where(calendar.dayofweek < 5)
+
+    per_year = get_observations_per_year(returns)
+    volatility = options_model.get_trailing_volatility(returns, per_year)
+
+    assert per_year.to_dict() == {"CRYPTO": 365.0, "STOCK": 252.0}
+    last = calendar[-1]
+    assert volatility.loc[last, "CRYPTO"] == pytest.approx(
+        returns["CRYPTO"].iloc[-365:].std() * np.sqrt(365)
+    )
+    stock = returns["STOCK"].dropna()
+    assert volatility.loc["2023-12-29", "STOCK"] == pytest.approx(
+        stock.iloc[-252:].std() * np.sqrt(252)
+    )
+
+
+def test_less_than_a_year_of_prices_before_the_pricing_date_is_reported(
+    test_toolkit, caplog
+):
+    module = test_toolkit.options
+    historical = module._daily_historical.astype(float)
+    # 120 prices with their returns up to the last date, too few for a year.
+    historical.loc[historical.index[:-120], :] = np.nan
+    module.__dict__["_daily_historical"] = historical
+    last = historical.index[-1]
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        table = module.get_black_scholes_model()
+
+    assert not table.empty
+    for ticker in ("AAPL", "MSFT"):
+        assert (
+            f"There are 120 daily returns of {ticker} up to {last}, less than a year, so "
+            "the volatility is taken over them and the dividend yield is that of"
+        ) in caplog.text
+    assert "set start_date a year or more before the pricing date" in caplog.text
+    # Without a year of prices no date has a trailing dividend yield, so the annual one is used.
+    assert f"the dividend yield is that of 2022 up to {last};" in caplog.text
+    assert "Benchmark" not in caplog.text
+
+
+def test_a_full_year_of_prices_is_not_reported(options_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        options_module.get_black_scholes_model()
+
+    assert "less than a year" not in caplog.text
+
+
+def test_the_skew_and_gamma_exposure_solve_the_implied_volatility_from_the_prices(
+    monkeypatch, option_market
+):
+    from financetoolkit.options import options_model
+
+    module, _ = option_market
+    skew = module.get_volatility_skew(number_of_expirations=1, rounding=None)
+    exposure_by_strike = module.get_gamma_exposure(
+        number_of_expirations=1, by_strike=True, rounding=None
+    )
+
+    # The source quotes volatilities that the prices do not hold.
+    chains = options_model.get_option_chains
+
+    def misquoted(tickers, expiration_date, put_option=False):
+        chain = chains(tickers, expiration_date, put_option)
+        return chain.assign(**{"Implied Volatility": chain["Implied Volatility"] * 2})
+
+    monkeypatch.setattr(options_model, "get_option_chains", misquoted)
+
+    pd.testing.assert_frame_equal(
+        module.get_volatility_skew(number_of_expirations=1, rounding=None), skew
+    )
+    # Near the money every price has a solution, so the misquoted volatilities are not used;
+    # far from it a price below its no-arbitrage bound keeps the quoted one.
+    misquoted_exposure = module.get_gamma_exposure(
+        number_of_expirations=1, by_strike=True, rounding=None
+    )
+    for ticker in ("AAPL", "MSFT"):
+        price = float(module._prices[ticker].dropna().iloc[-1])
+        strikes = exposure_by_strike.loc[ticker].index
+        near = strikes[(strikes > 0.9 * price) & (strikes < 1.1 * price)]
+        pd.testing.assert_frame_equal(
+            misquoted_exposure.loc[ticker].loc[near],
+            exposure_by_strike.loc[ticker].loc[near],
+        )
+    # The at-the-money volatility is that of the prices (0.25 at the money), not the quotes.
+    assert skew["At-the-Money Volatility"].to_numpy() == pytest.approx(0.25, abs=0.01)

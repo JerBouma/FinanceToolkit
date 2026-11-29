@@ -9,7 +9,7 @@ import pytest
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry.formatting_model import sample_rows
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
-from tests.mcp_server.answers import read_answer
+from tests.mcp_server.answers import answer_text, read_answer
 
 # Trading days from Monday 1 January to Wednesday 13 March 2024: ten whole weeks and a
 # partial one, two whole months and a partial one.
@@ -37,11 +37,9 @@ def answer(monkeypatch):
 
 
 def call(tool="overlap", indicator="get_moving_average", **arguments):
-    text = asyncio.run(
-        mcp_controller.mcp.call_tool(
-            tool, {"indicator": indicator, "tickers": "AAPL,MSFT", **arguments}
-        )
-    )[0].text
+    text = answer_text(
+        tool, {"indicator": indicator, "tickers": "AAPL,MSFT", **arguments}
+    )
     try:
         return read_answer(text)
     except json.JSONDecodeError:
@@ -215,7 +213,7 @@ def test_an_invalid_sample_names_the_valid_values(answer, value):
 
     text = call(sample=value)
 
-    assert text.startswith("Invalid input for `overlap` (`get_moving_average`)")
+    assert "Invalid input for `overlap` (`get_moving_average`)" in text
     assert "weekly, monthly, quarterly, yearly" in text
 
 

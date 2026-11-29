@@ -39,6 +39,7 @@ from financetoolkit.mcp_server.auth.auth_model import (
 from financetoolkit.mcp_server.inspection.inspection_controller import (
     ControllerInspector,
 )
+from financetoolkit.mcp_server.registry import prompts_model
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from financetoolkit.mcp_server.registry.registry_controller import ToolRegistry
 from financetoolkit.mcp_server.registry.tools_model import UtilityToolRegistry
@@ -366,6 +367,7 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
         tool_groups=configuration["tool_groups"],
         blocked_periods=configuration.get("blocked_periods", {}),
         method_defaults=configuration.get("method_defaults", {}),
+        noted_defaults=configuration.get("noted_defaults", []),
         countries_optional=configuration.get("countries_optional", []),
         analytics=analytics,
         max_response_characters=_resolve_max_response_characters(
@@ -374,6 +376,7 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
         full_text_methods=configuration.get("full_text_methods", []),
         tickers_optional=configuration.get("tickers_optional", []),
         parameter_limits=configuration.get("parameter_limits", {}),
+        undated_methods=configuration.get("undated_methods", []),
     )
 
     utility_registry = UtilityToolRegistry(
@@ -389,6 +392,10 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
 
     toolkit_count = toolkit_registry.register_all_tools()
     utility_count = utility_registry.register_all_tools()
+    for prompt in prompts_model.build_prompts(
+        configuration.get("prompts", []), configuration.get("prompt_rules", "")
+    ):
+        mcp.add_prompt(prompt)
 
     # Diagnostic tool for hosted platforms; never exposes the full key.
     if os.environ.get("FT_MCP_DIAG"):
@@ -431,7 +438,8 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
         logger.info("Diagnostic tool registered (FT_MCP_DIAG set).")
 
     logger.info(
-        f"Finance Toolkit MCP Server ready. Registered {toolkit_count} router tools and {utility_count} utility tools."
+        f"Finance Toolkit MCP Server ready. Registered {toolkit_count} router tools, "
+        f"{utility_count} utility tools and {len(configuration.get('prompts', []))} prompts."
     )
 
     return mcp

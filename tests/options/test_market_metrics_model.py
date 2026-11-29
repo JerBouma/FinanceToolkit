@@ -638,3 +638,61 @@ def test_the_implied_correlation_matches_the_pairwise_sum_per_date():
         )
     # A member without a volatility leaves the date without a correlation.
     assert np.isnan(result[dates[2]])
+
+
+def test_the_chain_implied_volatility_is_solved_from_the_mid_prices():
+    calls = chain(put_option=False, volatility=0.3)
+    puts = chain(put_option=True, volatility=0.3)
+    # The source quotes other volatilities than the prices hold.
+    calls["Implied Volatility"] = 0.9
+    puts["Implied Volatility"] = 0.9
+    # A strike without a quote or activity keeps the quoted volatility.
+    calls.loc[100.0, ["Bid", "Ask", "Volume", "Open Interest"]] = 0.0
+
+    solved_calls = market_metrics_model.get_chain_implied_volatility(
+        calls, STOCK_PRICE, TIME, RATE
+    )
+    solved_puts = market_metrics_model.get_chain_implied_volatility(
+        puts, STOCK_PRICE, TIME, RATE, put_option=True
+    )
+
+    for strike in (90.0, 110.0):
+        assert solved_calls[strike] == pytest.approx(0.3, abs=1e-3)
+        assert solved_puts[strike] == pytest.approx(0.3, abs=1e-3)
+    assert solved_calls[100.0] == 0.9
+    # The mid price of each strike equals the solved price of get_implied_volatility.
+    mid = market_metrics_model.get_mid_prices(puts)[95.0]
+    assert solved_puts[95.0] == pytest.approx(
+        black_scholes_model.get_implied_volatility(
+            float(mid), STOCK_PRICE, 95.0, RATE, TIME, put_option=True
+        )
+    )
+
+
+def test_the_valuation_time_is_the_last_close_while_the_market_is_closed():
+    from financetoolkit.options import helpers
+
+    friday = pd.Period("2026-11-27", "D")
+    friday_close = pd.Timestamp("2026-11-27 16:00", tz="America/New_York")
+
+    # Over the weekend and on Monday before the open, the quotes are Friday's.
+    for now in ("2026-11-28 12:00", "2026-11-29 20:00", "2026-11-30 08:00"):
+        assert helpers.get_valuation_time(friday, pd.Timestamp(now)) == friday_close
+    # After the close the same day.
+    assert (
+        helpers.get_valuation_time(friday, pd.Timestamp("2026-11-27 18:30"))
+        == friday_close
+    )
+    # While the market is open the clock is used.
+    open_time = pd.Timestamp("2026-11-30 11:00")
+    assert helpers.get_valuation_time(friday, open_time) == open_time.tz_localize(
+        "America/New_York"
+    )
+    # History that ends weeks earlier is not a closed market.
+    late = pd.Timestamp("2026-12-19 12:00")
+    assert helpers.get_valuation_time(friday, late) == late.tz_localize(
+        "America/New_York"
+    )
+    assert helpers.get_valuation_time(None, late) == late.tz_localize(
+        "America/New_York"
+    )

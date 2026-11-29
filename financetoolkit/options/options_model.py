@@ -18,6 +18,7 @@ from financetoolkit.options.helpers import (
 )
 from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.statistics_model import by_own_trading_days
 
 logger = get_logger()
 
@@ -309,6 +310,57 @@ def get_trailing_dividend_yield(
     )
 
     return dividend_yield.where(full_year).clip(lower=0).bfill().where(close.notna())
+
+
+@by_own_trading_days
+def get_trailing_volatility(
+    returns: pd.DataFrame,
+    observations_per_year: pd.Series,
+    minimum_periods: int = 21,
+) -> pd.DataFrame:
+    """
+    Calculate the trailing volatility on every date: the annualized standard deviation of
+    the year of daily returns up to and including that date.
+
+    This is the volatility σ of the Black-Scholes model on a pricing date, built only from
+    what was known on that date. A year is the number of daily returns a ticker has in a
+    year: 252 for one that trades on weekdays and 365 for one that also trades on weekends,
+    such as a cryptocurrency, so the window covers a calendar year either way and the
+    annualization matches the calendar days the time of an option is counted in.
+
+    The formula is as follows:
+
+    - Volatility_t = STDEV(Return over the N returns up to t) x sqrt(N)
+
+    Where N is the number of returns in a year of the ticker. A date with fewer than N
+    returns before it takes the standard deviation of the returns there are, from
+    minimum_periods returns on, and NaN before that.
+
+    Each ticker is calculated on its own trading days, so next to a ticker that trades on
+    weekends the dates a stock did not trade on are not counted in its window.
+
+    Args:
+        returns (pd.DataFrame): The daily returns per ticker, NaN on the dates a ticker has
+            no return.
+        observations_per_year (pd.Series): The number of daily returns in a year per ticker,
+            see risk.helpers.get_observations_per_year.
+        minimum_periods (int, optional): The fewest returns that give a volatility.
+            Defaults to 21.
+
+    Returns:
+        pd.DataFrame: The annualized volatility as a decimal, shaped like `returns`.
+    """
+    return pd.DataFrame(
+        {
+            ticker: returns[ticker]
+            .rolling(int(observations_per_year[ticker]), min_periods=minimum_periods)
+            .std()
+            * np.sqrt(observations_per_year[ticker])
+            for ticker in returns.columns
+        },
+        index=returns.index,
+        columns=returns.columns,
+    )
 
 
 # The most random numbers a Monte Carlo price draws (simulations times time steps), which bounds

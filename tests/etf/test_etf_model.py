@@ -157,3 +157,37 @@ def test_the_overlap_takes_the_weights_as_listed():
     assert overlap.loc["a", "a"] == pytest.approx(0.6)
     assert overlap.loc["a", "c"] == pytest.approx(0.6)
     assert active_share.loc["a", "c"] == pytest.approx(0)
+
+
+def test_share_classes_merge_on_the_issuer_code_of_the_cusip():
+    holdings = pd.DataFrame(
+        {
+            "Name": [
+                "Alphabet Inc Class A",
+                "Apple Inc",
+                "Alphabet Inc Class C",
+                "Cash",
+            ],
+            "CUSIP": ["02079K305", "037833100", "02079K107", None],
+            "Shares": [10.0, 5.0, 8.0, np.nan],
+            "Weight": [0.02586, 0.06, 0.02078, 0.001],
+            "Market Value": [100.0, 300.0, 80.0, 5.0],
+        },
+        index=pd.Index(["GOOGL", "AAPL", "GOOG", "Cash"], name="Asset"),
+    )
+
+    merged = etf_model.merge_share_classes(holdings)
+
+    assert list(merged.index) == ["GOOGL", "AAPL", "Cash"]
+    assert merged.index.name == "Asset"
+    assert merged.loc["GOOGL", "Weight"] == pytest.approx(0.04664)
+    assert merged.loc["GOOGL", "Shares"] == pytest.approx(18)
+    assert merged.loc["GOOGL", "Market Value"] == pytest.approx(180)
+    assert merged.loc["GOOGL", "Name"] == "Alphabet Inc Class A"
+    # A holding without a CUSIP stays as it is, without shares rather than zero.
+    assert merged.loc["Cash", "Weight"] == pytest.approx(0.001)
+    assert np.isnan(merged.loc["Cash", "Shares"])
+    pd.testing.assert_frame_equal(
+        etf_model.merge_share_classes(holdings.drop(columns="CUSIP")),
+        holdings.drop(columns="CUSIP"),
+    )

@@ -80,6 +80,61 @@ def get_concentration(weights: pd.Series) -> pd.Series:
     )
 
 
+def merge_share_classes(holdings: pd.DataFrame) -> pd.DataFrame:
+    """
+    Merge the share classes of one issuer in a fund's holdings into a single holding.
+
+    Merge the holdings of one issuer (e.g. Alphabet's GOOGL and GOOG) into a single holding: the first six
+    characters of a CUSIP are the issuer code (CUSIP Global Services), so holdings that share them are securities
+    of one issuer. Their Weight, Shares and Market Value are summed and the merged holding keeps the label, Name,
+    ISIN and CUSIP of the first of them in the fund's order. Holdings without a CUSIP stay as they are.
+
+    The formula is as follows:
+
+    - Issuer Code = the first six characters of the CUSIP
+    - Merged Weight = Σ Weight of the holdings with the same Issuer Code
+
+    Args:
+        holdings (pd.DataFrame): The holdings of one fund, indexed by their label, with a CUSIP
+            column and the Weight, Shares and Market Value columns where the source has them.
+
+    Returns:
+        pd.DataFrame: The holdings with one row per issuer, in the order of each issuer's first
+        holding. Without a CUSIP column the holdings are returned as they are.
+
+    Notes:
+    - The issuer code covers every security of the issuer, so in a fund that holds a company's
+      shares and its bonds those are merged as well.
+    """
+    if "CUSIP" not in holdings:
+        return holdings
+
+    cusips = holdings["CUSIP"].fillna("").astype(str).str.strip()
+    has_issuer = cusips.str.len() >= 6  # noqa: PLR2004
+    # A holding without a CUSIP is a group of its own, keyed on its position.
+    keys = np.where(
+        has_issuer,
+        "issuer " + cusips.str[:6],
+        "row " + pd.Series(range(len(holdings)), index=holdings.index).astype(str),
+    )
+
+    label = holdings.index.name or "Asset"
+    rows = holdings.reset_index(names=label)
+    grouped = rows.groupby(keys, sort=False)
+    merged = grouped.first(skipna=False)
+    for column in ("Weight", "Shares", "Market Value"):
+        if column in rows:
+            merged[column] = (
+                rows[column]
+                .pipe(pd.to_numeric, errors="coerce")
+                .groupby(keys, sort=False)
+                .sum(min_count=1)
+            )
+    merged = merged.set_index(label)
+    merged.index.name = holdings.index.name
+    return merged
+
+
 def get_overlap(weights: dict[str, pd.Series]) -> pd.DataFrame:
     """
     Calculate the overlap between every pair of funds: the sum, over the holdings they share, of the smaller of the

@@ -330,21 +330,66 @@ class ETF:
             self._daily_historical = self._historical_function()
         return self._daily_historical
 
-    def _weights(self) -> dict[str, pd.Series]:
+    @staticmethod
+    def _labelled_holdings(
+        holdings: pd.DataFrame, merge_share_classes: bool = False
+    ) -> pd.DataFrame:
+        """
+        The holdings of every fund indexed by fund and label, a holding without a symbol (a
+        bond, cash, a future) named by its ISIN or name, so a bond fund's holdings do not all
+        share an empty label; with merge_share_classes, one row per issuer.
+        """
+        if holdings.empty:
+            return holdings
+        if not isinstance(holdings.index, pd.MultiIndex):
+            holdings = holdings.set_axis(label_holdings(holdings))
+            return (
+                etf_model.merge_share_classes(holdings)
+                if merge_share_classes
+                else holdings
+            )
+
+        funds = {}
+        without_cusip = []
+        for fund in holdings.index.get_level_values(0).unique():
+            fund_holdings = holdings.loc[fund]
+            fund_holdings = fund_holdings.set_axis(label_holdings(fund_holdings))
+            if merge_share_classes:
+                # Without any CUSIP the issuers are unknown, so nothing is merged.
+                if (
+                    "CUSIP" not in fund_holdings
+                    or fund_holdings["CUSIP"]
+                    .fillna("")
+                    .astype(str)
+                    .str.strip()
+                    .eq("")
+                    .all()
+                ):
+                    without_cusip.append(str(fund))
+                else:
+                    fund_holdings = etf_model.merge_share_classes(fund_holdings)
+            funds[fund] = fund_holdings
+        if without_cusip:
+            logger.warning(
+                "No CUSIP data is available for the holdings of %s, so their share classes "
+                "are not merged.",
+                ", ".join(without_cusip),
+            )
+        return pd.concat(funds, names=holdings.index.names)
+
+    def _weights(self, merge_share_classes: bool = False) -> dict[str, pd.Series]:
         """The weight of every holding per fund, from the holdings."""
         holdings = self._fund_data_function("holdings")
         if holdings is None or holdings.empty:
             raise ValueError(
                 "No holdings are available for these tickers; only ETFs and funds have them."
             )
+        holdings = self._labelled_holdings(holdings, merge_share_classes)
         weights = {}
         for fund in holdings.index.get_level_values(0).unique():
             if fund not in self._funds():
                 continue
-            fund_holdings = holdings.loc[fund]
-            fund_weights = pd.to_numeric(fund_holdings["Weight"], errors="coerce")
-            # A holding without a symbol (a bond, cash) is identified by its ISIN or name.
-            fund_weights.index = label_holdings(fund_holdings).to_numpy()
+            fund_weights = pd.to_numeric(holdings.loc[fund, "Weight"], errors="coerce")
             fund_weights = fund_weights.groupby(level=0).sum().dropna()
             # Short positions and derivatives with a negative weight do not add to exposure.
             fund_weights = fund_weights[fund_weights > 0]
@@ -397,6 +442,7 @@ class ETF:
         overwrite: bool = False,
         show_columns: str | list[str] | None = None,
         limit: int | None = None,
+        merge_share_classes: bool = False,
         rounding: int | None = None,
     ) -> pd.DataFrame | None:
         """
@@ -428,6 +474,12 @@ class ETF:
                 -10. Defaults to None, which keeps every holding. The holdings carry no sector or
                 country; get_sector_weightings and get_country_weightings break the fund down by
                 those.
+            merge_share_classes (bool, optional): Whether to merge the share classes of one issuer
+                (e.g. GOOGL and GOOG) into one holding, by the issuer code of their CUSIP (its first
+                six characters): the Weight, Shares and Market Value are summed under the label,
+                Name, ISIN and CUSIP of the issuer's first holding in the fund. Holdings without a
+                CUSIP stay as they are, and a fund without any CUSIP is not merged (with a logged
+                warning). The limit then applies to the merged holdings. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the shares, weights
                 and market values to. Defaults to None, which uses the rounding of the Toolkit.
                 The smallest holdings of a broad fund weigh less than 0.0001, so they need a
@@ -476,20 +528,7 @@ class ETF:
         if holdings is None:
             return None
 
-        if not holdings.empty:
-            # A holding without a symbol (a bond, cash, a future) is named by its ISIN or
-            # name, so a bond fund's holdings do not all share an empty label.
-            holdings = holdings.set_axis(
-                pd.MultiIndex.from_arrays(
-                    [
-                        holdings.index.get_level_values(0),
-                        label_holdings(holdings.droplevel(0)),
-                    ],
-                    names=holdings.index.names,
-                )
-                if isinstance(holdings.index, pd.MultiIndex)
-                else label_holdings(holdings)
-            )
+        holdings = self._labelled_holdings(holdings, merge_share_classes)
 
         if limit is not None and not holdings.empty and "Weight" in holdings:
             # The largest holdings of each fund (or, for a negative limit, the smallest), as
@@ -1072,7 +1111,10 @@ class ETF:
 
     @handle_errors
     def get_concentration(
-        self, rounding: int | None = None, show_columns: str | list[str] | None = None
+        self,
+        merge_share_classes: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
         Measure how concentrated every fund is in its largest holdings.
@@ -1091,7 +1133,17 @@ class ETF:
         Also known as: fund concentration, top 10 weight, Herfindahl index, effective number of
         holdings.
 
+        The formula for the Herfindahl-Hirschman index is as follows:
+
+        - Herfindahl-Hirschman Index = Σ (w / Σ w)², with w the weight of every holding
+        - Effective Number of Holdings = 1 / Herfindahl-Hirschman Index
+
         Args:
+            merge_share_classes (bool, optional): Whether to merge the share classes of one issuer
+                (e.g. GOOGL and GOOG) into one holding before measuring, by the issuer code of their
+                CUSIP (its first six characters), so the measures describe the fund's issuers rather
+                than its securities. Holdings without a CUSIP stay as they are, and a fund without
+                any CUSIP is not merged (with a logged warning). Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Toolkit.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1126,7 +1178,7 @@ class ETF:
         concentration = pd.DataFrame(
             {
                 fund: etf_model.get_concentration(weights)
-                for fund, weights in self._weights().items()
+                for fund, weights in self._weights(merge_share_classes).items()
             }
         )
         numeric = concentration.drop(index="Largest Holding").apply(
@@ -1603,24 +1655,46 @@ class ETF:
 
     @staticmethod
     def _contribution_table(
-        table: pd.DataFrame, fund_return: float, level: float
+        table: pd.DataFrame, fund_return: float, level: float, holdings: int | None
     ) -> pd.DataFrame:
-        """The contributions largest first, then the remainder and the fund's total."""
+        """
+        The contributions largest first, then (for a limited number of holdings) their
+        subtotal, the remainder and the fund's total, each with its share of the fund's return.
+        """
         table = table.sort_values("Contribution", ascending=False)
+        start_weight = table["Start Weight"].sum()
+        contribution = table["Contribution"].sum()
+        # The subtotal of the largest holdings priced, so their part of the fund's return
+        # reads without adding up the rows; it is part of the Total, not added to it.
+        subtotal = (
+            pd.DataFrame(
+                {
+                    "Start Weight": [start_weight],
+                    "Return": [
+                        contribution / start_weight if start_weight else float("nan")
+                    ],
+                    "Contribution": [contribution],
+                },
+                index=[f"Top {holdings}"],
+            )
+            if holdings is not None
+            else None
+        )
         # Cash, holdings without a price and the drift of the rolled back weights.
         rows = pd.DataFrame(
             {
-                "Start Weight": [1 - table["Start Weight"].sum(), 1.0],
+                "Start Weight": [1 - start_weight, 1.0],
                 "Return": [float("nan"), fund_return],
-                "Contribution": [
-                    fund_return - table["Contribution"].sum(),
-                    fund_return,
-                ],
+                "Contribution": [fund_return - contribution, fund_return],
             },
             index=["Remainder", "Total"],
         )
-        table = pd.concat([table, rows])
+        table = pd.concat([table, subtotal, rows])
         table["Points"] = table["Contribution"] * level
+        # A fund that ends where it started has no return to take a share of.
+        table["Share of Total"] = (
+            table["Contribution"] / fund_return if fund_return else float("nan")
+        )
         return table
 
     @handle_errors
@@ -1656,6 +1730,12 @@ class ETF:
         back) the period, the less precise the split. The Remainder row holds what the priced
         holdings do not explain: cash, holdings without a symbol or price (bonds, futures) and
         that drift. The Total row is the fund's own price return, so the rows add up to it.
+        The Share of Total is every row's contribution over that return, e.g. 0.18 for a
+        holding that delivered 18% of the fund's move (NaN when the fund's return is zero; a
+        share above one or below zero is a holding that moved against the rest). With a number
+        of holdings, a "Top N" row before the Remainder sums the weights, contributions and
+        shares of the priced holdings shown (with their weighted return) when that number
+        leaves holdings of a fund out; it is part of the Total rather than added to it.
         The "Updated At" of the holdings (see get_holdings) is the date Financial Modeling Prep
         updated them, and the positions it publishes can be weeks older than that update, so
         the weights can be of an earlier close than the one taken here.
@@ -1683,9 +1763,10 @@ class ETF:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The Start Weight, Return, Contribution and Points of every holding
-            or sector, largest contribution first, followed by the Remainder and the Total;
-            indexed by fund and holding (only by holding for a single fund).
+            pd.DataFrame: The Start Weight, Return, Contribution, Points and Share of Total of
+            every holding or sector, largest contribution first, followed by the Top N subtotal
+            (with a number of holdings), the Remainder and the Total; indexed by fund and
+            holding (only by holding for a single fund).
 
         Notes:
         - The sectors are those of the companies' profiles, which can differ a little from the
@@ -1735,10 +1816,17 @@ class ETF:
                 "Toolkit (toolkit.etf), or pass sector_function when creating the ETF class."
             )
 
+        contributions = self._contributions(holdings, index)
+        # The subtotal of the largest holdings only when the number leaves holdings out, and
+        # then for every fund, so the funds' tables have the same rows.
+        subtotal = (
+            holdings
+            if holdings is not None
+            and any(len(weights) > holdings for weights in self._weights().values())
+            else None
+        )
         tables = {}
-        for fund, (table, fund_return, level) in self._contributions(
-            holdings, index
-        ).items():
+        for fund, (table, fund_return, level) in contributions.items():
             if group_by == "sector" and self._sector_function is not None:
                 sectors = self._sector_function(list(table.index)).reindex(table.index)
                 grouped = (
@@ -1750,9 +1838,13 @@ class ETF:
                 grouped.insert(
                     1, "Return", grouped["Contribution"] / grouped["Start Weight"]
                 )
-                tables[fund] = self._contribution_table(grouped, fund_return, level)
+                tables[fund] = self._contribution_table(
+                    grouped, fund_return, level, subtotal
+                )
             else:
-                tables[fund] = self._contribution_table(table, fund_return, level)
+                tables[fund] = self._contribution_table(
+                    table, fund_return, level, subtotal
+                )
 
         result = apply_rounding(
             pd.concat(tables), rounding if rounding is not None else self._rounding

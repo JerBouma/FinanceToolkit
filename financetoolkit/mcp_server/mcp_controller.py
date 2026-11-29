@@ -39,6 +39,7 @@ from financetoolkit.mcp_server.auth.auth_model import (
 from financetoolkit.mcp_server.inspection.inspection_controller import (
     ControllerInspector,
 )
+from financetoolkit.mcp_server.registry import prompts_model
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from financetoolkit.mcp_server.registry.registry_controller import ToolRegistry
 from financetoolkit.mcp_server.registry.tools_model import UtilityToolRegistry
@@ -391,6 +392,10 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
 
     toolkit_count = toolkit_registry.register_all_tools()
     utility_count = utility_registry.register_all_tools()
+    for prompt in prompts_model.build_prompts(
+        configuration.get("prompts", []), configuration.get("prompt_rules", "")
+    ):
+        mcp.add_prompt(prompt)
 
     # Diagnostic tool for hosted platforms; never exposes the full key.
     if os.environ.get("FT_MCP_DIAG"):
@@ -433,7 +438,8 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
         logger.info("Diagnostic tool registered (FT_MCP_DIAG set).")
 
     logger.info(
-        f"Finance Toolkit MCP Server ready. Registered {toolkit_count} router tools and {utility_count} utility tools."
+        f"Finance Toolkit MCP Server ready. Registered {toolkit_count} router tools, "
+        f"{utility_count} utility tools and {len(configuration.get('prompts', []))} prompts."
     )
 
     return mcp

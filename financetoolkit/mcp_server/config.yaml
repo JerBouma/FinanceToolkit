@@ -1746,8 +1746,8 @@ prompts:
       history and its peers, and share performance against its home index.
     arguments:
       - name: ticker
-        description: The company, e.g. ASML.AS or AAPL.
-        required: true
+        description: The company, e.g. ASML.AS or AAPL. Left out, ASML.AS as an example.
+        default: ASML.AS
       - name: peers
         description: Up to four peers, e.g. AMAT,LRCX,KLAC. Left out, two to four from the same industry.
         default: two to four peers you pick from the same industry
@@ -1794,8 +1794,8 @@ prompts:
       capital and returns for banks and insurers.
     arguments:
       - name: tickers
-        description: The companies, e.g. KO,PEP,MDLZ or INGA.AS,BNP.PA,HSBA.L.
-        required: true
+        description: The companies, e.g. KO,PEP,MDLZ or INGA.AS,BNP.PA,HSBA.L. Left out, KO,PEP,INGA.AS,BNP.PA as an example.
+        default: KO,PEP,INGA.AS,BNP.PA
     text: >-
       Assess the financial strength of {tickers} with the Finance Toolkit.
       1. market_data get_profile: the sector, industry and currency of each. Banks,
@@ -1842,8 +1842,8 @@ prompts:
       crises and, optionally, which candidate would diversify it.
     arguments:
       - name: tickers
-        description: The holdings, e.g. NVDA,MSFT,VWCE.DE.
-        required: true
+        description: The holdings, e.g. NVDA,MSFT,VWCE.DE. Left out, NVDA,MSFT,VWCE.DE as an example.
+        default: NVDA,MSFT,VWCE.DE
       - name: weights
         description: The weight of each holding, e.g. NVDA=0.4,MSFT=0.4,VWCE.DE=0.2. Left out, equal weights.
         default: equal weights

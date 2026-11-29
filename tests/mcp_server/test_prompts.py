@@ -17,10 +17,7 @@ async def _prompts_and_tools():
         prompts = (await client.list_prompts()).prompts
         texts = {}
         for prompt in prompts:
-            arguments = {
-                argument.name: "X" for argument in prompt.arguments if argument.required
-            }
-            rendered = await client.get_prompt(prompt.name, arguments)
+            rendered = await client.get_prompt(prompt.name, {})
             texts[prompt.name] = rendered.messages[0].content.text
         tools = (await client.list_tools()).tools
     return prompts, texts, tools
@@ -98,10 +95,8 @@ def test_every_prompt_ends_with_the_rules_for_the_answer():
         assert text.endswith("do not recommend buying or selling.")
 
 
-def test_a_prompt_needs_at_most_its_subject_and_defaults_the_rest():
+def test_every_prompt_runs_without_arguments():
     prompts, _, _ = asyncio.run(_prompts_and_tools())
 
     for prompt in prompts:
-        required = [argument.name for argument in prompt.arguments if argument.required]
-        assert set(required) <= {"ticker", "tickers"}, prompt.name
-        assert len(required) <= 1, prompt.name
+        assert not [argument.name for argument in prompt.arguments if argument.required]

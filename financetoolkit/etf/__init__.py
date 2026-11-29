@@ -21,6 +21,8 @@ _MODULES = {
         "get_overlap",
         "get_price_impact",
         "get_tracking",
+        "is_security",
+        "merge_share_classes",
     ],
 }
 
@@ -33,6 +35,8 @@ __all__ = [
     "get_overlap",
     "get_price_impact",
     "get_tracking",
+    "is_security",
+    "merge_share_classes",
 ]
 
 if TYPE_CHECKING:
@@ -45,6 +49,8 @@ if TYPE_CHECKING:
         get_overlap,
         get_price_impact,
         get_tracking,
+        is_security,
+        merge_share_classes,
     )
 
 __getattr__, __dir__ = import_functions_when_used(__name__, _MODULES)

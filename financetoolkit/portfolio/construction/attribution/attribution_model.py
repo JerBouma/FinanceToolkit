@@ -365,14 +365,21 @@ def get_money_weighted_return(cash_flows: pd.Series) -> float:
             money invested is negative, money received (sales, dividends and the value
             still held at the end) positive.
 
+    A cash flow that is unknown (NaN), such as the value still held of a position without a
+    price, makes the return unknown: NaN rather than a rate that leaves the flow out.
+
     Returns:
-        float: The annualized money-weighted return.
+        float: The annualized money-weighted return, or NaN when a cash flow is unknown.
 
     Raises:
         ValueError: When the cash flows lack an investment or a receipt, when no rate
             between -99.99% and 1e30 a year makes them add up to zero, or when more than one
             rate does.
     """
+    # Summed per date, an unknown flow would count as zero and be dropped with the zeros.
+    if cash_flows.isna().any():
+        return float("nan")
+
     flows = cash_flows.groupby(level=0).sum()
     flows = flows[flows != 0]
 
@@ -598,16 +605,23 @@ def get_period_contributions(
             a PeriodIndex.
         frequency (str): The frequency of the longer periods, e.g. "M" or "Q-DEC".
 
+    A contribution that is unknown (NaN), such as one of a position whose weight is unknown
+    because another holding has no price, makes the portfolio's return of its period unknown,
+    and with it every contribution of the longer period: they are NaN rather than a sum that
+    leaves it out.
+
     Returns:
         pd.DataFrame: The contribution per asset and the Portfolio return per longer period.
     """
-    portfolio = contributions.sum(axis=1)
+    portfolio = contributions.sum(axis=1, skipna=False)
     periods = contributions.index.asfreq(frequency)
     # The portfolio's growth from the start of its longer period up to each day before.
     growth = (1 + portfolio).groupby(periods).cumprod()
     carried = growth.groupby(periods).shift(1).fillna(1)
     table = contributions.mul(carried, axis=0).groupby(periods).sum()
-    table["Portfolio"] = table.sum(axis=1)
+    unknown = portfolio.isna().groupby(periods).any()
+    table = table.mask(unknown, axis=0)
+    table["Portfolio"] = table.sum(axis=1, skipna=False)
     return table
 
 

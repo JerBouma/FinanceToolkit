@@ -142,16 +142,26 @@ def calculate_trailing_volatility(
     the square root of 252 trading days. A trailing window always holds a full year of returns,
     whereas the current calendar year holds only a handful of returns early in January.
 
+    The window is taken per asset over the dates it has a return, so a date without one (a day
+    the asset did not trade while another did, such as a weekend next to a cryptocurrency) does
+    not shorten it: each asset keeps its own `window` most recent returns.
+
     Args:
-        returns (pd.Series | pd.DataFrame): Daily returns, one column per asset.
+        returns (pd.Series | pd.DataFrame): Daily returns, one column per asset, NaN on the dates
+            an asset did not trade.
         window (int, optional): The number of most recent trading days to use. Defaults to 252.
 
     Returns:
         float | pd.Series: The annualized volatility, per column for a DataFrame.
     """
-    recent_returns = returns.iloc[-window:]
+    if isinstance(returns, pd.Series):
+        return returns.dropna().iloc[-window:].std() * np.sqrt(TRADING_DAYS_PER_YEAR)
 
-    return recent_returns.std() * np.sqrt(TRADING_DAYS_PER_YEAR)
+    return pd.Series(
+        [returns[column].dropna().iloc[-window:].std() for column in returns.columns],
+        index=returns.columns,
+        dtype=float,
+    ) * np.sqrt(TRADING_DAYS_PER_YEAR)
 
 
 def calculate_trailing_beta(
@@ -163,28 +173,34 @@ def calculate_trailing_beta(
     Calculate the beta of every asset against the benchmark over the most recent trading days,
     i.e. Cov(R_i, R_m) / Var(R_m) over the last `window` daily returns.
 
-    The covariance and the variance are taken over the same non-missing sample per asset, since
-    an asset with a shorter history would otherwise be divided by a variance measured over a
-    longer window than its own covariance. The window equals the one of
-    `calculate_trailing_volatility`, so the Volatility and Beta columns describe the same year.
+    The covariance and the variance are taken over the same sample per asset: the last `window`
+    dates on which both the asset and the benchmark have a return. An asset with a shorter
+    history would otherwise be divided by a variance measured over a longer window than its own
+    covariance, and a date only another asset traded on (a weekend next to a cryptocurrency)
+    would shorten the window. The window equals the one of `calculate_trailing_volatility`, so
+    the Volatility and Beta columns describe the same year.
 
     Args:
-        asset_returns (pd.DataFrame): Daily returns, one column per asset.
-        benchmark_returns (pd.Series): Daily returns of the benchmark.
+        asset_returns (pd.DataFrame): Daily returns, one column per asset, NaN on the dates an
+            asset did not trade.
+        benchmark_returns (pd.Series): Daily returns of the benchmark, NaN on the dates it did
+            not trade.
         window (int, optional): The number of most recent trading days to use. Defaults to 252.
 
     Returns:
         pd.Series: The beta of every asset, NaN when the asset and the benchmark share no returns.
     """
     common_dates = asset_returns.index.intersection(benchmark_returns.index)
-    recent_assets = asset_returns.loc[common_dates].iloc[-window:]
-    recent_benchmark = benchmark_returns.loc[common_dates].iloc[-window:]
+    recent_assets = asset_returns.loc[common_dates]
+    recent_benchmark = benchmark_returns.loc[common_dates]
 
     betas = {}
     for ticker in recent_assets.columns:
-        paired_returns = pd.concat(
-            [recent_assets[ticker], recent_benchmark], axis=1
-        ).dropna()
+        paired_returns = (
+            pd.concat([recent_assets[ticker], recent_benchmark], axis=1)
+            .dropna()
+            .iloc[-window:]
+        )
 
         if len(paired_returns) < 2:  # noqa: PLR2004
             betas[ticker] = float("nan")
@@ -220,9 +236,10 @@ def _calculate_portfolio_volatility(
         fallback_volatilities (pd.Series): Individual annualized asset volatilities, indexed by
             ticker. Used only when `asset_returns` is not available, as a documented approximation.
         asset_returns (pd.DataFrame | None): Daily returns for each asset, indexed by date/period,
-            with one column per ticker. When available, the most recent 252 trading days of returns
-            are used to build the covariance matrix, the same window as the individual asset
-            volatilities (see `calculate_trailing_volatility`). The covariance matrix is estimated
+            with one column per ticker, NaN on the dates an asset did not trade. When available, the
+            most recent 252 dates on which a held asset has a return, the trading days of the portfolio,
+            are used to build the covariance matrix, as the individual asset volatilities each use
+            their own 252 (see `calculate_trailing_volatility`). The covariance matrix is estimated
             on the dates of that window on which every held asset has a price: from the date the
             last of them has its first return, with a return of 0 on a date an asset did not trade
             while another did (its price is carried forward, as in the value of the portfolio).
@@ -241,8 +258,11 @@ def _calculate_portfolio_volatility(
         held = weights.index[weights.notna() & (weights != 0)]
         returns_for_covariance = asset_returns.reindex(columns=held)
 
-        # The most recent 252 trading days, matching the individual Volatility column.
-        recent_returns = returns_for_covariance.iloc[-TRADING_DAYS_PER_YEAR:]
+        # The most recent 252 trading days of the portfolio, the dates on which a held asset traded, as each asset's
+        # Volatility uses its own 252 trading days.
+        recent_returns = returns_for_covariance.dropna(how="all").iloc[
+            -TRADING_DAYS_PER_YEAR:
+        ]
 
         # Columns that are entirely missing would propagate NaNs across the matrix.
         recent_returns = recent_returns.dropna(axis=1, how="all")

@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.mcp_server.registry import diagnostics_model
 from financetoolkit.portfolio.construction.construction_controller import (
     PortfolioConstruction,
 )
@@ -379,6 +380,8 @@ def _offline_construction(test_toolkit) -> PortfolioConstruction:
         index=days,
         columns=["AAPL", "MSFT", "SPY", "XLK", "XLV"],
     )
+    # The 13-week Treasury bill yield, in percent, that cash earns in a stress test.
+    prices["^IRX"] = 1.5
     # The sector funds of the attribution cover the date range of the assets.
     fund_days = pd.bdate_range("2019-12-31", "2022-12-30").to_period("D")
     sector_funds = pd.DataFrame(
@@ -1500,6 +1503,24 @@ def test_get_covariance_estimate_robust(recorder, portfolio_module):
     assert weights["Weight"].drop("Portfolio").sum() == pytest.approx(1, abs=1e-6)
 
 
+def test_get_risk_contributions_rolling(recorder, portfolio_module):
+    table = portfolio_module.get_risk_contributions(
+        weights={"AAPL": 0.7, "MSFT": 0.3}, rolling=60, rounding=8
+    )
+    recorder.capture(table["Percentage Contribution"])
+    static = portfolio_module.get_risk_contributions(
+        weights={"AAPL": 0.7, "MSFT": 0.3}, rounding=8
+    )
+    assert list(table["Percentage Contribution"].columns) == ["AAPL", "MSFT", "Total"]
+    assert table["Percentage Contribution"]["Total"].eq(1).all()
+    assert static.shape == (3, 6)
+
+    with pytest.raises(InvalidArgumentError, match="rolling is available"):
+        portfolio_module.get_risk_contributions(risk_measure="cvar", rolling=60)
+    with pytest.raises(InvalidArgumentError, match="rolling must be between"):
+        portfolio_module.get_risk_contributions(rolling=1)
+
+
 def test_get_risk_contributions_finite_differences(recorder, portfolio_module):
     for measure in ("maximum_drawdown", "kurtosis", "evar"):
         table = portfolio_module.get_risk_contributions(
@@ -2097,7 +2118,7 @@ def test_equal_weights_are_not_reported_as_rescaled(portfolio_module, caplog):
     with caplog.at_level("INFO"):
         portfolio_module.get_risk_contributions()
 
-    assert "are scaled to one" not in caplog.text
+    assert "The weights sum to" not in caplog.text
 
 
 def test_a_missing_api_key_is_reported_once(portfolio_module, caplog):
@@ -2161,3 +2182,214 @@ def test_fund_holdings_without_a_symbol_stay_apart():
     )
 
     assert weights["BND"].to_dict() == {"AAPL": 0.1, "Gold": 0.3, "US912": 0.6}
+
+
+def _closing_construction(
+    returns: pd.DataFrame, currencies: dict[str, str] | None = None
+) -> PortfolioConstruction:
+    """A Portfolio Construction module on given daily returns, with closes and currencies."""
+    closes = (1 + returns.fillna(0)).cumprod() * 100
+    return PortfolioConstruction(
+        tickers=returns.columns.tolist(),
+        historical_data={
+            "daily": pd.concat({"Return": returns, "Close": closes}, axis=1)
+        },
+        risk_free_rate_data={"daily": pd.Series(0.03, index=returns.index)},
+        currency_function=(lambda: pd.Series(currencies)) if currencies else None,
+        rounding=None,
+    )
+
+
+def test_returns_of_a_closed_market_day_are_carried_into_the_next_day():
+    index = pd.period_range("2024-01-01", periods=8, freq="D")
+    returns = pd.DataFrame(
+        {
+            "A": [0.01, 0.02, -0.01, 0.03, 0.01, -0.02, 0.01, 0.02],
+            "B": [0.02, -0.01, np.nan, 0.01, 0.02, 0.01, -0.01, 0.01],
+        },
+        index=index,
+    )
+    sample = _closing_construction(returns)._get_returns("daily", False)
+
+    # The day B's market was closed is left out, and A's return on it compounds into the next day.
+    assert index[2] not in sample.index
+    assert sample.loc[index[3], "A"] == pytest.approx(0.99 * 1.03 - 1)
+    assert sample.loc[index[3], "B"] == pytest.approx(0.01)
+    assert sample.loc[index[0], "A"] == 0.01
+    assert ((1 + sample["A"]).prod()) == pytest.approx((1 + returns["A"]).prod())
+
+
+def test_a_late_listing_names_the_dates_of_the_sample(caplog):
+    index = pd.period_range("2024-01-01", periods=30, freq="D")
+    rng = np.random.default_rng(3)
+    returns = pd.DataFrame(
+        rng.normal(0, 0.01, (30, 2)), index=index, columns=["A", "B"]
+    )
+    returns.iloc[:10, 1] = np.nan
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        sample = _closing_construction(returns)._get_returns("daily", False)
+
+    assert len(sample) == 20
+    message = caplog.records[-1].getMessage()
+    assert message.startswith("The sample starts on 2024-01-11")
+    assert "B had no return before it" in message
+    assert diagnostics_model.MISSING_DATA_PATTERN.search(message)
+
+
+def test_weights_below_one_hold_the_rest_as_cash_at_the_risk_free_rate(caplog):
+    construction, returns = _synthetic_construction(
+        pd.period_range("2024-01-01", periods=300, freq="B")
+    )
+    full = {"A": 0.5, "B": 0.3, "C": 0.2}
+    partial = {asset: 0.8 * weight for asset, weight in full.items()}
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        invested = construction.get_portfolio_risk_metrics(weights=full)["Portfolio"]
+        held = construction.get_portfolio_risk_metrics(weights=partial)["Portfolio"]
+        levered = construction.get_portfolio_risk_metrics(
+            weights={asset: 1.25 * weight for asset, weight in full.items()}
+        )["Portfolio"]
+
+    expected = returns @ pd.Series(partial) + 0.2 * 0.03 / 252
+    assert held["Annualized Return"] == pytest.approx(
+        (1 + expected).prod() ** (252 / len(expected)) - 1
+    )
+    assert held["Annualized Volatility"] == pytest.approx(
+        0.8 * invested["Annualized Volatility"]
+    )
+    assert levered["Annualized Volatility"] == pytest.approx(
+        1.25 * invested["Annualized Volatility"]
+    )
+    # The excess return and its volatility scale together.
+    assert held["Sharpe Ratio"] == pytest.approx(invested["Sharpe Ratio"])
+    assert "The weights sum to 0.8000: the rest, 0.2000, is held as cash" in caplog.text
+    assert "The weights sum to 1.2500: the rest, 0.2500, is borrowed" in caplog.text
+    assert all(
+        diagnostics_model.MISSING_DATA_PATTERN.search(record.getMessage())
+        for record in caplog.records
+        if record.getMessage().startswith("The weights sum to")
+    )
+
+
+def test_diversification_metrics_scale_the_weights_to_one(caplog):
+    construction, _ = _synthetic_construction(
+        pd.period_range("2024-01-01", periods=300, freq="B")
+    )
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        partial = construction.get_diversification_metrics(weights={"A": 0.4, "B": 0.4})
+    full = construction.get_diversification_metrics(weights={"A": 0.5, "B": 0.5})
+
+    pd.testing.assert_series_equal(partial, full)
+    assert "The weights sum to 0.8000 and are scaled to one" in caplog.text
+
+
+def test_return_contributions_add_a_cash_column():
+    construction, _ = _synthetic_construction(
+        pd.period_range("2024-01-01", periods=300, freq="D")
+    )
+    table = construction.get_return_contributions(
+        weights={"A": 0.5, "B": 0.25}, period="daily"
+    )
+
+    # A quarter in cash earns the 3% risk free rate over the 365 days of a calendar year.
+    assert table["Cash"].to_numpy() == pytest.approx(0.25 * 0.03 / 365)
+    pd.testing.assert_series_equal(
+        table.drop(columns="Portfolio").sum(axis=1),
+        table["Portfolio"],
+        check_names=False,
+    )
+
+
+def test_discrete_allocation_keeps_the_cash_the_weights_leave():
+    index = pd.period_range("2024-01-01", periods=10, freq="B")
+    returns = pd.DataFrame(0.0, index=index, columns=["A", "B"])
+    construction = _closing_construction(returns)
+
+    held = construction.get_discrete_allocation(
+        weights={"A": 0.4, "B": 0.4}, portfolio_value=10000
+    )
+    borrowed = construction.get_discrete_allocation(
+        weights={"A": 0.75, "B": 0.5}, portfolio_value=10000
+    )
+
+    assert held.loc[["A", "B"], "Shares"].tolist() == [40, 40]
+    assert held.loc[
+        "Leftover Cash", ["Amount", "Target Weight"]
+    ].tolist() == pytest.approx([2000, 0.2])
+    assert borrowed.loc[
+        "Leftover Cash", ["Amount", "Target Weight"]
+    ].tolist() == pytest.approx([-2500, -0.25])
+    assert borrowed.loc["Total", "Amount"] == pytest.approx(10000)
+
+
+def test_assets_in_different_currencies_are_noted(caplog):
+    index = pd.period_range("2024-01-01", periods=10, freq="B")
+    rng = np.random.default_rng(4)
+    returns = pd.DataFrame(
+        rng.normal(0, 0.01, (10, 2)), index=index, columns=["SPY", "ULVR.L"]
+    )
+    construction = _closing_construction(returns, {"SPY": "USD", "ULVR.L": "GBp"})
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        construction.get_portfolio_risk_metrics()
+
+    message = next(
+        record.getMessage()
+        for record in caplog.records
+        if "currencies" in record.getMessage()
+    )
+    assert "(SPY: USD, ULVR.L: GBp)" in message
+    assert diagnostics_model.MISSING_DATA_PATTERN.search(message)
+
+
+def test_a_discrete_allocation_across_currencies_is_refused():
+    index = pd.period_range("2024-01-01", periods=10, freq="B")
+    returns = pd.DataFrame(0.0, index=index, columns=["VOD.L", "BARC.L"])
+    construction = _closing_construction(returns, {"VOD.L": "GBp", "BARC.L": "GBP"})
+
+    with pytest.raises(InvalidArgumentError, match="VOD.L: GBp, BARC.L: GBP"):
+        construction.get_discrete_allocation()
+
+
+def test_assets_in_one_currency_are_allocated_without_a_note(caplog):
+    index = pd.period_range("2024-01-01", periods=10, freq="B")
+    returns = pd.DataFrame(0.0, index=index, columns=["A", "B"])
+    construction = _closing_construction(returns, {"A": "EUR", "B": "EUR"})
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        construction.get_discrete_allocation()
+
+    assert "currencies" not in caplog.text
+
+
+def test_get_stress_test_holds_cash_at_the_treasury_bill_yield(test_toolkit):
+    construction = _offline_construction(test_toolkit)
+    weights = {"AAPL": 0.6, "MSFT": 0.4}
+    scenarios = {"Crash": ("2020-02-19", "2020-03-23")}
+    invested = construction.get_stress_test(
+        weights=weights, scenarios=scenarios, rounding=12
+    )
+    held = construction.get_stress_test(
+        weights={asset: 0.5 * weight for asset, weight in weights.items()},
+        scenarios=scenarios,
+        rounding=12,
+    )
+
+    assert "Cash" not in invested.columns
+    assert held.loc["Crash", "Cash"] == pytest.approx(1.015 ** (33 / 365) - 1)
+    assert held.loc["Crash", "Portfolio Return"] == pytest.approx(
+        0.5 * invested.loc["Crash", "Portfolio Return"]
+        + 0.5 * held.loc["Crash", "Cash"],
+        abs=1e-4,
+    )
+
+
+def test_look_through_exposure_adds_a_cash_row(test_toolkit):
+    construction = _offline_construction(test_toolkit)
+    exposure = construction.get_look_through_exposure(
+        weights={"AAPL": 0.5, "MSFT": 0.3}
+    )
+
+    assert exposure.loc["Cash", "Exposure"] == pytest.approx(0.2)
+    assert exposure["Exposure"].sum() == pytest.approx(1)

@@ -215,3 +215,13 @@ def test_a_rolling_transform_emptied_by_a_skipped_period_is_a_note():
     )
 
     assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_option_inputs_from_less_than_a_year_of_prices_are_a_note():
+    message = (
+        "There are 120 daily returns of SPY up to 2026-11-27, less than a year, so the "
+        "volatility is taken over them and the dividend yield is that of 2026 up to 2026-11-27; set "
+        "start_date a year or more before the pricing date for the documented inputs."
+    )
+
+    assert diagnostics_model.missing_data_notes([message]) == [message]

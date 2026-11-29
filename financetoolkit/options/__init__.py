@@ -41,6 +41,7 @@ _MODULES = {
     "financetoolkit.options.market.market_metrics_model": [
         "get_at_the_money_volatility",
         "get_cboe_skewness",
+        "get_chain_implied_volatility",
         "get_chain_risk_neutral_moments",
         "get_constant_maturity_volatility",
         "get_delta_volatility",
@@ -95,6 +96,7 @@ _MODULES = {
         "get_option_expiry_dates",
         "get_projected_dividends",
         "get_trailing_dividend_yield",
+        "get_trailing_volatility",
     ],
     "financetoolkit.options.pricing.american_model": [
         "get_american_implied_volatility",
@@ -231,6 +233,7 @@ __all__ = [
     "get_call_option_payoffs",
     "get_cboe_skewness",
     "get_cev",
+    "get_chain_implied_volatility",
     "get_chain_risk_neutral_moments",
     "get_charm",
     "get_chooser_option",
@@ -333,6 +336,7 @@ __all__ = [
     "get_theta",
     "get_touch_option",
     "get_trailing_dividend_yield",
+    "get_trailing_volatility",
     "get_turnbull_wakeman",
     "get_two_asset_correlation_option",
     "get_ultima",
@@ -383,6 +387,7 @@ if TYPE_CHECKING:
     from financetoolkit.options.market.market_metrics_model import (
         get_at_the_money_volatility,
         get_cboe_skewness,
+        get_chain_implied_volatility,
         get_chain_risk_neutral_moments,
         get_constant_maturity_volatility,
         get_delta_volatility,
@@ -437,6 +442,7 @@ if TYPE_CHECKING:
         get_option_expiry_dates,
         get_projected_dividends,
         get_trailing_dividend_yield,
+        get_trailing_volatility,
     )
     from financetoolkit.options.pricing.american_model import (
         get_american_implied_volatility,

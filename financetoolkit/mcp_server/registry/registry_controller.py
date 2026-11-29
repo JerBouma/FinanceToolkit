@@ -524,7 +524,7 @@ _PORTFOLIO_PARAM_DESCRIPTIONS: dict[str, str] = {
     "currency": (
         "The currency the portfolio is valued in, e.g. 'USD' or 'EUR'; prices in other "
         "currencies are converted at each day's rate. Defaults to the currency most of the "
-        "portfolio trades in."
+        "portfolio trades in, in its major unit (GBP for London listings quoted in pence)."
     ),
 }
 

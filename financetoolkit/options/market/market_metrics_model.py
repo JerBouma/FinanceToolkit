@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.options.greeks import greeks_model
+from financetoolkit.options.pricing import black_scholes_model
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -55,6 +56,59 @@ def get_mid_prices(chain: pd.DataFrame) -> pd.Series:
         last = last.where(np.logical_or.reduce(activity))
 
     return ((bid + ask) / 2).where(quoted, last)
+
+
+def get_chain_implied_volatility(
+    chain: pd.DataFrame,
+    stock_price: float,
+    time_to_expiration: float,
+    risk_free_rate: float,
+    dividend_yield: float = 0.0,
+    put_option: bool = False,
+) -> pd.Series:
+    """
+    Calculate the implied volatility of every option of one expiry: the volatility at which
+    the Black-Scholes price equals the option's mid price (see get_mid_prices), with the
+    continuously compounded risk free rate and dividend yield, as get_implied_volatility of
+    the Options module solves it. Where the price admits no solution (no quote, or a price
+    outside the no-arbitrage bounds), the implied volatility the source quotes is kept.
+
+    Args:
+        chain (pd.DataFrame): The options of one expiry, indexed by strike, with the Bid,
+            Ask, Last Price and Implied Volatility columns.
+        stock_price (float): The price of the underlying.
+        time_to_expiration (float): The time to expiration in years.
+        risk_free_rate (float): The continuously compounded risk free rate.
+        dividend_yield (float, optional): The continuously compounded dividend yield.
+            Defaults to 0.
+        put_option (bool, optional): Whether the chain holds puts. Defaults to False.
+
+    Returns:
+        pd.Series: The implied volatility per option, on the index of the chain.
+    """
+    solved = pd.Series(
+        [
+            (
+                black_scholes_model.get_implied_volatility(
+                    market_price=float(price),
+                    stock_price=float(stock_price),
+                    strike_price=float(strike),
+                    risk_free_rate=float(risk_free_rate),
+                    time_to_expiration=float(time_to_expiration),
+                    dividend_yield=float(dividend_yield),
+                    put_option=put_option,
+                )
+                if pd.notna(price)
+                else np.nan
+            )
+            for strike, price in get_mid_prices(chain).items()
+        ],
+        index=chain.index,
+        dtype=float,
+    )
+    if "Implied Volatility" not in chain:
+        return solved
+    return solved.fillna(pd.to_numeric(chain["Implied Volatility"], errors="coerce"))
 
 
 def _two_sided_quotes(chain: pd.DataFrame) -> tuple[pd.Series, pd.Series, pd.Series]:

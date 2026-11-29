@@ -926,6 +926,12 @@ def validate_positive_inputs(allow_zero: bool = False, **kwargs) -> None:
 EXPIRATION_TIMEZONE = "America/New_York"
 EXPIRATION_HOUR = 16
 MINUTES_PER_YEAR = 525_600
+# The regular session of the US exchanges opens at 9:30 New York time and closes at 16:00.
+MARKET_OPEN = pd.Timedelta(hours=9, minutes=30)
+# The longest a close can lie back while the market is closed: a weekend with a holiday on the
+# Friday or the Monday. A last trading day further back is history ending earlier (an end_date
+# in the past) rather than a closed market, so the clock is used.
+MAXIMUM_CLOSED_DAYS = 4
 
 
 def get_current_time() -> pd.Timestamp:
@@ -936,6 +942,50 @@ def get_current_time() -> pd.Timestamp:
         pd.Timestamp: The current time, aware of the New York time zone.
     """
     return pd.Timestamp.now(tz=EXPIRATION_TIMEZONE)
+
+
+def get_valuation_time(
+    last_trading_day: pd.Timestamp | pd.Period | None,
+    current_time: pd.Timestamp | None = None,
+) -> pd.Timestamp:
+    """
+    The time the quotes of the live option chains belong to, which the time to expiration
+    counts from. While the exchange is open (9:30 to 16:00 New York time on a weekday) that
+    is the current time. While it is closed (overnight, over a weekend or a holiday) the
+    quotes are those of the last session, so the time counts from 16:00 on the latest
+    trading day in the data: otherwise a weekend would shorten the time of Friday's quotes
+    by two days and raise the implied volatility of the nearest expiry solved from them.
+    A latest trading day more than four days before the current time is history that
+    ends earlier rather than a closed market, and the current time is used.
+
+    Args:
+        last_trading_day (pd.Timestamp | pd.Period | None): The latest trading day in the
+            historical data, None when there is none.
+        current_time (pd.Timestamp | None, optional): The time to count from, New York
+            time when it has no time zone. Defaults to None, which uses the current time.
+
+    Returns:
+        pd.Timestamp: The valuation time, aware of the New York time zone.
+    """
+    now = _in_new_york(current_time)
+    time_of_day = now - now.normalize()
+    weekday = now.dayofweek < 5  # noqa: PLR2004
+    market_open = weekday and (
+        MARKET_OPEN <= time_of_day < pd.Timedelta(hours=EXPIRATION_HOUR)
+    )
+    if market_open or last_trading_day is None:
+        return now
+
+    if isinstance(last_trading_day, pd.Period):
+        last_trading_day = last_trading_day.to_timestamp()
+    last_close = (
+        pd.Timestamp(last_trading_day).normalize() + pd.Timedelta(hours=EXPIRATION_HOUR)
+    ).tz_localize(EXPIRATION_TIMEZONE)
+
+    if not last_close <= now <= last_close + pd.Timedelta(days=MAXIMUM_CLOSED_DAYS):
+        return now
+
+    return last_close
 
 
 def _in_new_york(current_time: pd.Timestamp | None) -> pd.Timestamp:

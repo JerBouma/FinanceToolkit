@@ -3645,7 +3645,23 @@ class Toolkit:
         their physical business, so a large commercial net short in a commodity is normal rather
         than a bearish view. The report shows the positions of Tuesday and is published on Friday.
 
-        Also known as: COT report, CFTC positioning data, speculator/hedger positioning.
+        Next to the long and short positions of every group, the report gives each group's net
+        position and the net of the non-commercial and commercial traders as a share of open
+        interest. The shares of open interest are decimals (0.559 is 55.9%). The spread positions
+        of the non-commercial traders (long and short in the same market) cancel out, so they are
+        not part of the net, and the three net positions add up to zero, as every long contract
+        has a short side.
+
+        The formula is as follows:
+
+        - Non-Commercial Net = Non-Commercial Long - Non-Commercial Short
+        - Commercial Net = Commercial Long - Commercial Short
+        - Non-Reportable Net = Non-Reportable Long - Non-Reportable Short
+        - % OI Non-Commercial Net = Non-Commercial Net / Open Interest
+        - % OI Commercial Net = Commercial Net / Open Interest
+
+        Also known as: COT report, CFTC positioning data, speculator/hedger positioning, net
+        speculative position, managed money positioning.
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -3674,18 +3690,20 @@ class Toolkit:
             end_date="2025-12-31",
         )
 
-        toolkit.get_commitment_of_traders()[["Non-Commercial Long", "Non-Commercial Short"]].tail()
+        toolkit.get_commitment_of_traders(
+            show_columns=["Non-Commercial Long", "Non-Commercial Short", "Non-Commercial Net", "% OI Non-Commercial Net"]
+        ).tail()
         ```
 
         Which returns:
 
-        | date                |   Non-Commercial Long |   Non-Commercial Short |
-        |:--------------------|----------------------:|-----------------------:|
-        | 2025-12-02 00:00:00 |                261331 |                  43771 |
-        | 2025-12-09 00:00:00 |                268485 |                  44599 |
-        | 2025-12-16 00:00:00 |                280920 |                  46942 |
-        | 2025-12-23 00:00:00 |                290161 |                  49461 |
-        | 2025-12-30 00:00:00 |                275592 |                  44419 |
+        | date                |   Non-Commercial Long |   Non-Commercial Short |   Non-Commercial Net |   % OI Non-Commercial Net |
+        |:--------------------|----------------------:|-----------------------:|---------------------:|--------------------------:|
+        | 2025-12-02 00:00:00 |                261331 |                  43771 |               217560 |                  0.519869 |
+        | 2025-12-09 00:00:00 |                268485 |                  44599 |               223886 |                  0.517573 |
+        | 2025-12-16 00:00:00 |                280920 |                  46942 |               233978 |                  0.496671 |
+        | 2025-12-23 00:00:00 |                290161 |                  49461 |               240700 |                  0.489125 |
+        | 2025-12-30 00:00:00 |                275592 |                  44419 |               231173 |                  0.479745 |
         """
         if not self._api_key:
             logger.error(

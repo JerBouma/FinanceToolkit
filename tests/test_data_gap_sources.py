@@ -1145,3 +1145,44 @@ def test_shiller_pe_is_price_over_trailing_earnings_also_from_the_cache(monkeypa
     assert data["P/E"].iloc[0] == pytest.approx(20.0)
     # Negative or missing earnings give no P/E.
     assert data["P/E"].iloc[1:].isna().all()
+
+
+def test_a_gap_in_us_inflation_is_not_named_for_other_countries(monkeypatch, caplog):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import bls_model
+
+    # The BIS returns the United States with every other country; the BLS did not publish
+    # October 2025, which empties October 2026.
+    months = pd.period_range("2025-08", "2026-10", freq="M")
+    bls_months = months.delete(2)
+    bls_level = pd.Series(range(len(bls_months)), index=bls_months) + 320.0
+    monkeypatch.setattr(
+        Economics,
+        "_combine_sources_for",
+        lambda self, sources, countries: pd.DataFrame(
+            {"Euro Area": 0.02, "United States": 0.03}, index=months
+        ),
+    )
+    requests = []
+    monkeypatch.setattr(
+        bls_model,
+        "get_consumer_price_index",
+        lambda: requests.append("BLS") or pd.DataFrame({"all": bls_level}),
+    )
+
+    economics = Economics(start_date="2026-01-01", end_date="2026-10-31")
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        inflation = economics.get_inflation_rate(countries="Euro Area")
+        real_rate_inflation = economics._get_monthly_price_data(
+            "inflation_rate", "Euro Area"
+        )
+
+    assert list(inflation.columns) == ["Euro Area"]
+    assert "Euro Area" in real_rate_inflation.columns
+    assert "United States" not in caplog.text
+    assert not requests
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        economics.get_inflation_rate(countries="United States")
+
+    assert "No change for United States in 2026-10" in caplog.text

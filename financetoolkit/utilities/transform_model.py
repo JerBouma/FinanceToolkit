@@ -306,6 +306,122 @@ def log_interior_gaps(
             )
 
 
+FREQUENCY_NAMES = {
+    "Y": "yearly",
+    "A": "yearly",
+    "Q": "quarterly",
+    "M": "monthly",
+    "W": "weekly",
+    "D": "daily",
+    "B": "daily",
+}
+
+
+def periods_needed(dataset: pd.DataFrame, steps: list[tuple[str, float | None]]) -> int:
+    """
+    The number of consecutive periods a series needs for the steps to give their first value:
+    a rolling step of n periods needs n - 1 before the current one, a change over n periods n
+    and the yoy a year, each step on top of the ones before it.
+
+    Args:
+        dataset (pd.DataFrame): The values, dates as the index.
+        steps (list[tuple[str, float | None]]): The steps, see parse_transform.
+
+    Returns:
+        int: The periods needed, 1 when no step looks back.
+    """
+    needed = 1
+
+    for name, window in steps:
+        if name in ROLLING_STEPS or name == "ema":
+            needed += int(window or 1) - 1
+        elif name in ("diff", "pct_change", "log_diff"):
+            needed += int(window or 1)
+        elif name == "yoy":
+            needed += periods_in_a_year(dataset, name)
+
+    return needed
+
+
+def log_short_history(
+    dataset: pd.DataFrame,
+    transformed: pd.DataFrame,
+    transform: str | list[str],
+    start_date: str | None,
+    end_date: str | None,
+    reported: list | None = None,
+) -> list:
+    """
+    Say which series have values in the date range that the transform empties entirely
+    because its windows are longer than the history the series has up to the end of the range:
+    an empty answer otherwise reads as if the source has no data.
+
+    Args:
+        dataset (pd.DataFrame): The values before the transform, dates as the index.
+        transformed (pd.DataFrame): The values after it, on the same dates and columns.
+        transform (str | list[str]): The steps, as given.
+        start_date (str | None): The start of the date range.
+        end_date (str | None): The end of the date range.
+        reported (list | None, optional): The columns to name; None names every column.
+
+    Returns:
+        list: The columns named.
+    """
+    if isinstance(dataset.columns, pd.MultiIndex) or not isinstance(
+        dataset.index, pd.PeriodIndex | pd.DatetimeIndex
+    ):
+        return []
+
+    needed = periods_needed(dataset, parse_transform(transform))
+    steps = transform if isinstance(transform, str) else ",".join(map(str, transform))
+    frequency = str(getattr(dataset.index, "freqstr", "") or "")[:1].upper()
+    unit = (
+        f"{FREQUENCY_NAMES[frequency]} periods"
+        if frequency in FREQUENCY_NAMES
+        else "periods"
+    )
+    named = []
+
+    for column in dataset.columns:
+        if reported is not None and column not in reported:
+            continue
+
+        shown = dataset[column].loc[start_date:end_date].dropna()
+        history = dataset[column].loc[: shown.index[-1]] if len(shown) else shown
+        first = history.first_valid_index()
+
+        if (
+            shown.empty
+            or transformed[column].loc[start_date:end_date].notna().any()
+            or len(history.loc[first:]) >= needed
+        ):
+            continue
+
+        last = shown.index[-1]
+        earliest = (
+            f"Set start_date to {last - (needed - 1)} or earlier"
+            if isinstance(last, pd.Period)
+            else "Set an earlier start_date"
+        )
+        logger.warning(
+            "transform='%s' needs %s %s of %s, and the data from %s to %s has %s, so every "
+            "value between %s and %s is empty. %s, or use a shorter window.",
+            steps,
+            needed,
+            unit,
+            column,
+            first,
+            last,
+            len(history.loc[first:]),
+            start_date,
+            end_date,
+            earliest,
+        )
+        named.append(column)
+
+    return named
+
+
 def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.DataFrame:
     """
     Apply one transform step to every column of a dataset indexed by date.

@@ -448,8 +448,8 @@ def finalize_dataset(
         indicator_name (str, optional): The human-readable name of the indicator, used in
             the missing-country warning message. Defaults to "".
         transform (str | list[str] | None, optional): Time series steps applied in order after
-            the rolling and trailing windows and before growth, on the full history so the
-            first periods shown have complete windows, such as "sma:12" or ["log", "diff"]
+            the rolling and trailing windows and before growth, on the history fetched before the start date
+            (economics.helpers.START_BUFFER_DAYS), such as "sma:12" or ["log", "diff"]
             (see transform_model.apply_transform). Defaults to None.
 
     Returns:

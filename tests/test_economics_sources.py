@@ -401,7 +401,7 @@ def test_treasury_requests_only_the_years_in_the_range(monkeypatch):
     years = []
 
     def fake(url, timeout):
-        year = url.split("daily-treasury-rates.csv/")[1][:4]
+        year = url.split("par-yield-curve-rates-")[1][:4]
         years.append(year)
         return FakeResponse(text=f'Date,"10 Yr"\n01/02/{year},4.00\n')
 
@@ -411,6 +411,37 @@ def test_treasury_requests_only_the_years_in_the_range(monkeypatch):
 
     assert sorted(years) == ["2024", "2025"]
     assert yields["United States"].tolist() == [0.04, 0.04]
+
+
+def test_treasury_archives_are_read_once_and_cut_to_the_years_asked(monkeypatch):
+    urls = []
+
+    def fake(url, timeout):
+        urls.append(url.rsplit("/", 1)[1])
+        if "2010-2019" in url:
+            # The 2010s archive writes two-digit years and leaves out the 2-month bill.
+            return FakeResponse(
+                text="Date,1 Mo,3 Mo,10 Yr,30 Yr\n1/4/10,0.05,0.08,3.85,4.65\n"
+                "12/31/14,0.03,0.04,2.17,2.75\n12/31/19,1.48,1.55,1.92,2.39\n"
+            )
+        # The 2020-2023 archive writes its headers in lower case and four-digit years.
+        return FakeResponse(
+            text="date,1 mo,2 mo,4 mo,10 yr,30 yr\n01/02/2020,1.53,1.55,,1.88,2.33\n"
+            "12/29/2023,5.6,5.59,5.41,3.88,4.03\n"
+        )
+
+    monkeypatch.setattr(treasury_model, "get_request", fake)
+
+    curve = treasury_model.get_yield_curve("nominal", "2019-01-01", "2020-12-31")
+
+    assert sorted(urls) == [
+        "par-yield-curve-rates-2010-2019.csv",
+        "par-yield-curve-rates-2020-2023.csv",
+    ]
+    assert curve.index.astype(str).tolist() == ["2019-12-31", "2020-01-02"]
+    # The 4-month bill has no yield in 2019 or 2020, so it is left out as before.
+    assert curve.columns.tolist() == ["1 Mo", "2 Mo", "3 Mo", "10 Yr", "30 Yr"]
+    assert curve["10 Yr"].tolist() == pytest.approx([0.0192, 0.0188])
 
 
 def test_a_faster_publisher_extends_matching_history():
@@ -606,7 +637,7 @@ def test_recession_indicator_follows_freds_usrec_rules(monkeypatch):
 
 def test_breakeven_inflation_and_the_five_year_forward(monkeypatch):
     def fake(url, timeout):
-        if "real_yield_curve" in url:
+        if "par-real-yield-curve-rates" in url:
             return FakeResponse(
                 text='Date,"5 YR","7 YR","10 YR","20 YR","30 YR"\n10/02/2026,2.69,2.80,2.92,3.19,3.34\n'
             )

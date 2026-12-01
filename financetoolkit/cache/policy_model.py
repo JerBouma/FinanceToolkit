@@ -261,7 +261,8 @@ POLICIES: dict[str, CachePolicy] = {
     # The consumer prices are one request for every measure, kept for six hours so the
     # month a release publishes appears the same day.
     f"{BUREAU_OF_LABOR_STATISTICS}.consumer_prices": CachePolicy(ttl_seconds=DAY // 4),
-    # A past year of the Treasury yield curve is final; only the current year changes.
+    # A past year or archived period of the Treasury yield curve is final; only the current
+    # year changes.
     f"{US_TREASURY}.par_yield_curve": CachePolicy(ttl_seconds=DAY),
     f"{US_TREASURY}.par_yield_curve_year": CachePolicy(ttl_seconds=30 * DAY),
     f"{US_TREASURY}.par_yield_curve_real": CachePolicy(ttl_seconds=DAY),

@@ -99,6 +99,8 @@ HOST_SOURCES = {
     "eiopa.europa.eu": policy_model.EIOPA,
     "imf.org": policy_model.INTERNATIONAL_MONETARY_FUND,
     "shillerdata.com": policy_model.SHILLER,
+    # Shiller's site links its data file on the image host of its website builder.
+    "img1.wsimg.com": policy_model.SHILLER,
     "worldbank.org": policy_model.WORLD_BANK,
     # IMF PortWatch publishes its data through ArcGIS Online.
     "services9.arcgis.com": policy_model.IMF_PORTWATCH,

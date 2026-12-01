@@ -2,9 +2,12 @@
 
 __docformat__ = "google"
 
+import pandas as pd
+
 from financetoolkit import helpers
+from financetoolkit.economics.government import debt_dynamics_model
 from financetoolkit.economics.helpers import validate_period
-from financetoolkit.economics.sources import imf_model, oecd_model
+from financetoolkit.economics.sources import gmdb_model, imf_model, oecd_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -21,7 +24,7 @@ from financetoolkit.utilities.statistics_model import finalize_dataset
 @track_sources
 class GovernmentEconomics:
     """
-    Government finances: debt, revenue, tax revenue, expenditure (also by function), the deficit, interest expenditure and trust in government.
+    Government finances: debt, revenue, tax revenue, expenditure (also by function), the deficit, interest expenditure, debt dynamics (r - g and the debt-stabilizing primary balance) and trust in government.
     """
 
     @staticmethod
@@ -1834,6 +1837,173 @@ class GovernmentEconomics:
             lag=lag,
             rounding=rounding,
             standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_government_debt_dynamics(
+        self,
+        countries: list[str] | str | None = None,
+        level: str = "general",
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the government debt dynamics of a variety of countries: the interest-growth differential (r - g) and the
+        primary balance that keeps the debt-to-GDP ratio stable, next to the primary balance the government ran.
+
+        The debt-to-GDP ratio d follows d(t) = d(t - 1) x (1 + r) / (1 + g) - pb(t), with r the effective interest
+        rate on the debt, g the growth of nominal GDP and pb the primary balance (the budget balance before
+        interest). When r is below g, as Blanchard (2019) documents for most of US history, debt shrinks relative to
+        GDP without a primary surplus and a primary deficit can still keep the ratio stable; when r exceeds g, a
+        primary surplus is needed. The Primary Balance Gap is the primary balance minus the one that stabilizes the
+        debt: negative when the debt-to-GDP ratio rises.
+
+        - Blanchard, O. (2019). "Public Debt and Low Interest Rates." American Economic Review, 109(4), 1197-1229.
+        - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
+          Market-Access Countries." IMF Policy Paper, 9 May 2013.
+
+        The formula is as follows:
+
+        - Effective Interest Rate (t) = Interest to GDP (t) x (1 + Nominal GDP Growth (t)) / Debt to GDP (t - 1),
+          the interest of the year over the debt at the end of the year before
+        - Interest-Growth Differential (t) = Effective Interest Rate (t) - Nominal GDP Growth (t)
+        - Primary Balance (t) = Budget Balance to GDP (t) + Interest to GDP (t)
+        - Debt-Stabilizing Primary Balance (t) = Interest-Growth Differential (t) / (1 + Nominal GDP Growth (t))
+          x Debt to GDP (t - 1)
+        - Primary Balance Gap (t) = Primary Balance (t) - Debt-Stabilizing Primary Balance (t)
+
+        The interest is the general government's interest expenditure of the IMF's government finance statistics,
+        as a share of GDP (around 40 economies, see `get_government_interest_expenditure_to_gdp_ratio`); the debt
+        and budget balance to GDP and the nominal GDP come from the Global Macro Database. The interest is gross
+        (before interest received), so the effective interest rate is that of the gross debt. Every value is a
+        decimal (0.03 for 3%, or 3% of GDP), yearly, with a positive primary balance a surplus.
+
+        Also known as: r - g, r minus g, interest-growth differential, snowball effect, debt-stabilising primary
+        balance, fiscal sustainability gap.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
+                which includes every country with interest expenditure and debt.
+            level (str, optional): The government the debt and budget balance cover. Options are: "consolidated" (the
+                Global Macro Database's combination of general and central government figures, with the longest
+                history), "general" (general government: central, state and local government and social security,
+                as the interest expenditure covers), "central" (central government only). Defaults to "general".
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Effective Interest Rate, Nominal GDP Growth, Interest-Growth Differential, Debt to GDP
+            Ratio, Primary Balance, Debt-Stabilizing Primary Balance and Primary Balance Gap per country and year.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2019-01-01', end_date='2024-12-31')
+
+        economics.get_government_debt_dynamics(countries=['United States', 'Italy'])['Italy'].T
+        ```
+
+        Which returns:
+
+        |                                  |   2019 |    2020 |    2021 |    2022 |    2023 |   2024 |
+        |:---------------------------------|-------:|--------:|--------:|--------:|--------:|-------:|
+        | Effective Interest Rate          | 0.0252 |  0.0236 |  0.0244 |  0.0304 |  0.0283 | 0.0299 |
+        | Nominal GDP Growth               | 0.0148 | -0.0743 |  0.1033 |  0.0844 |  0.0724 | 0.0277 |
+        | Interest-Growth Differential     | 0.0104 |  0.098  | -0.0789 | -0.0541 | -0.0441 | 0.0023 |
+        | Debt to GDP Ratio                | 1.339  |  1.5438 |  1.4582 |  1.3836 |  1.3394 | 1.3474 |
+        | Primary Balance                  | 0.0184 | -0.0598 | -0.0548 | -0.0402 | -0.0345 | 0.005  |
+        | Debt-Stabilizing Primary Balance | 0.0138 |  0.1417 | -0.1103 | -0.0727 | -0.0569 | 0.0029 |
+        | Primary Balance Gap              | 0.0046 | -0.2015 |  0.0555 |  0.0325 |  0.0224 | 0.0021 |
+        """
+        debt_to_gdp = self._get_gmdb_series(
+            self._government_variable("govdebt_GDP", level), in_percent=True
+        )
+        balance_to_gdp = self._get_gmdb_series(
+            self._government_variable("govdef_GDP", level), in_percent=True
+        )
+        nominal_gdp = gmdb_model.get_nominal_gross_domestic_product(
+            gmd_dataset=self._get_gmdb_dataset()
+        )
+        # The year before the start, for the debt the first year's interest is paid on.
+        interest_to_gdp = imf_model.get_government_interest(
+            "yearly",
+            f"{int(self._start_date[:4]) - 1}-01-01",
+            self._end_date,
+            denominator="gdp",
+        )
+
+        if interest_to_gdp.empty or debt_to_gdp.empty:
+            raise ValueError(
+                "The government interest expenditure or debt could not be retrieved, so there "
+                "are no debt dynamics."
+            )
+
+        # Every year in between, so the previous year is the year before.
+        years = pd.period_range(
+            min(debt_to_gdp.index.min(), interest_to_gdp.index.min()),
+            max(debt_to_gdp.index.max(), interest_to_gdp.index.max()),
+            freq="Y",
+        )
+        debt_to_gdp = debt_to_gdp.reindex(years)
+        balance_to_gdp = balance_to_gdp.reindex(years)
+        interest_to_gdp = interest_to_gdp.reindex(years)
+        nominal_gdp_growth = nominal_gdp.reindex(years).pct_change(fill_method=None)
+
+        dynamics = {}
+        for country in interest_to_gdp.columns.intersection(debt_to_gdp.columns):
+            previous_debt_to_gdp = debt_to_gdp[country].shift(1)
+            growth = nominal_gdp_growth.get(country)
+
+            if growth is None:
+                continue
+
+            effective_interest_rate = debt_dynamics_model.get_effective_interest_rate(
+                interest_to_gdp[country], previous_debt_to_gdp, growth
+            )
+            primary_balance = balance_to_gdp.get(country) + interest_to_gdp[country]
+            stabilizing_primary_balance = (
+                debt_dynamics_model.get_debt_stabilizing_primary_balance(
+                    effective_interest_rate, growth, previous_debt_to_gdp
+                )
+            )
+            dynamics[country] = pd.DataFrame(
+                {
+                    "Effective Interest Rate": effective_interest_rate,
+                    "Nominal GDP Growth": growth,
+                    "Interest-Growth Differential": effective_interest_rate - growth,
+                    "Debt to GDP Ratio": debt_to_gdp[country],
+                    "Primary Balance": primary_balance,
+                    "Debt-Stabilizing Primary Balance": stabilizing_primary_balance,
+                    "Primary Balance Gap": primary_balance
+                    - stabilizing_primary_balance,
+                }
+            )
+
+        if not dynamics:
+            raise ValueError(
+                "No country has both interest expenditure and debt, so there are no debt dynamics."
+            )
+
+        debt_dynamics = pd.concat(dynamics, axis=1)
+        debt_dynamics.columns.names = ["Country", None]
+
+        return finalize_dataset(
+            dataset=debt_dynamics,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Government Debt Dynamics",
+            countries=countries,
+            rounding=rounding,
             axis="rows",
             row_slice=True,
             dropna=True,

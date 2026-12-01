@@ -4,6 +4,7 @@ __docformat__ = "google"
 
 import functools
 import itertools
+from typing import Literal
 
 import pandas as pd
 import requests
@@ -20,6 +21,7 @@ from financetoolkit.economics.helpers import (
     stop_at_unreachable_sources,
     validate_period,
 )
+from financetoolkit.economics.rates import monetary_policy_model
 from financetoolkit.economics.sources import (
     bis_model,
     boe_model,
@@ -32,6 +34,7 @@ from financetoolkit.economics.sources import (
     oecd_model,
     treasury_model,
 )
+from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.sources import (
     bundesbank_model,
     ecb_model as ecb_rates_model,
@@ -57,12 +60,45 @@ from financetoolkit.utilities.statistics_model import (
 
 logger = get_logger()
 
+# The New York Fed converts the 3-month bill rate to a bond-equivalent yield over 91 days.
+NEW_YORK_FED_BILL_DAYS = 91
+
+# The year each member of the euro area adopted the euro, from which the ECB sets its policy
+# rate; the BIS publishes that rate for the euro area only.
+EURO_ADOPTION_YEARS = {
+    **dict.fromkeys(
+        [
+            "Austria",
+            "Belgium",
+            "Finland",
+            "France",
+            "Germany",
+            "Ireland",
+            "Italy",
+            "Luxembourg",
+            "Netherlands",
+            "Portugal",
+            "Spain",
+        ],
+        1999,
+    ),
+    "Greece": 2001,
+    "Slovenia": 2007,
+    "Cyprus": 2008,
+    "Malta": 2008,
+    "Slovakia": 2009,
+    "Estonia": 2011,
+    "Latvia": 2014,
+    "Lithuania": 2015,
+    "Croatia": 2023,
+}
+
 
 @filter_shown_columns
 @track_sources
 class RatesEconomics:
     """
-    Interest rates and money: policy, overnight, short and long-term and real interest rates, the yield curve slope, the 30-year mortgage rate, the rates of outstanding US mortgages, real yields, breakeven and expected inflation, the yield decomposition, the money supply and exchange rates.
+    Interest rates and money: policy, overnight, short and long-term and real interest rates, the yield curve slope and the recession probability it implies, the Taylor rule, the 30-year mortgage rate, the rates of outstanding US mortgages, real yields, breakeven and expected inflation, the yield decomposition, the money supply and exchange rates.
     """
 
     def _get_daily_central_bank_policy_rate(
@@ -1624,6 +1660,346 @@ class RatesEconomics:
             standardize=standardize,
             axis="rows",
             row_slice=True,
+        )
+
+    @handle_errors
+    def get_taylor_rule(
+        self,
+        countries: list[str] | str | None = None,
+        method: Literal["original", "balanced", "inertial"] = "original",
+        neutral_rate: float = 0.02,
+        inflation_target: float = 0.02,
+        smoothing: float = 0.85,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the Taylor rule rate of a variety of countries: the policy rate that inflation and the output gap call
+        for, next to the policy rate the central bank set.
+
+        Taylor (1993) described US monetary policy from 1987 to 1992 with a rule that sets the nominal policy rate at
+        the neutral real rate plus inflation, raised by half of the gap of inflation to its target and by half of the
+        output gap. The balanced-approach rule (Yellen, 2012) weighs the output gap fully, and the inertial rule, as
+        the Federal Reserve Board shows it, moves the policy rate only part of the way from where it was to the
+        balanced-approach rate, as central banks adjust gradually.
+
+        - Taylor, J. B. (1993). "Discretion versus Policy Rules in Practice." Carnegie-Rochester Conference Series
+          on Public Policy, 39, 195-214.
+        - Yellen, J. L. (2012). "Perspectives on Monetary Policy." Speech at the Boston Economic Club, 6 June 2012.
+        - Board of Governors of the Federal Reserve System. "Policy Rules and How Policymakers Use Them."
+          https://www.federalreserve.gov/monetarypolicy/policy-rules-and-how-policymakers-use-them.htm
+
+        The formula for the original Taylor rule is as follows:
+
+        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 x (Inflation Rate - Inflation Target)
+          + 0.5 x Output Gap
+
+        The formula for the balanced-approach rule is as follows:
+
+        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 x (Inflation Rate - Inflation Target)
+          + 1.0 x Output Gap
+
+        The formula for the inertial rule is as follows:
+
+        - Taylor Rule Rate (t) = Smoothing ^ 4 x Policy Rate (t - 1) + (1 - Smoothing ^ 4) x Balanced-Approach
+          Rate (t)
+
+        The inputs are yearly, as the output gap is: the inflation rate is the annual CPI inflation of the Global
+        Macro Database, the output gap the OECD Economic Outlook's estimate (as a fraction of potential GDP, with
+        the OECD's projection for the current year) and the policy rate the average over the year of the daily
+        central bank policy rates of the Bank for International Settlements (the year to date for the current
+        year), with the ECB's rate for the members of the euro area from the year they adopted the euro. The
+        smoothing is a weight per quarter, so a year of four quarterly adjustments puts Smoothing ^ 4 on
+        the previous year's policy rate (0.52 at 0.85). The Policy Rate Gap is the policy rate minus the Taylor rule
+        rate: negative when policy is looser than the rule. Every value is a decimal (0.05 for 5%).
+
+        Taylor's inputs were the GDP deflator over the previous four quarters and a 2% neutral real rate and
+        inflation target; the Federal Reserve Board uses core PCE inflation and estimates of the neutral rate below
+        2%. The rule has no lower bound, so it can call for a negative policy rate.
+
+        Also known as: Taylor rule, monetary policy rule, rule-implied policy rate, balanced-approach rule.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
+                which includes every country with an inflation rate and an output gap.
+            method (str, optional): The rule. Options are: "original" (Taylor's 1993 rule), "balanced" (the
+                balanced-approach rule), "inertial" (the inertial rule). Defaults to "original".
+            neutral_rate (float, optional): The neutral real policy rate, as a decimal. Defaults to 0.02.
+            inflation_target (float, optional): The inflation target, as a decimal. Defaults to 0.02.
+            smoothing (float, optional): The weight of the previous quarter's policy rate in the inertial rule,
+                between 0 and 1. Only applies to the inertial rule. Defaults to 0.85.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Inflation Rate, Output Gap, Policy Rate, Taylor Rule Rate and Policy Rate Gap per
+            country and year.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2018-01-01', end_date='2025-12-31')
+
+        economics.get_taylor_rule(countries=['United States', 'Germany'])['United States']
+        ```
+
+        Which returns:
+
+        |      |   Inflation Rate |   Output Gap |   Policy Rate |   Taylor Rule Rate |   Policy Rate Gap |
+        |:-----|-----------------:|-------------:|--------------:|-------------------:|------------------:|
+        | 2018 |           0.0244 |       0.0002 |        0.0178 |             0.0467 |           -0.0289 |
+        | 2019 |           0.0181 |       0.0015 |        0.0216 |             0.038  |           -0.0164 |
+        | 2020 |           0.0125 |      -0.0422 |        0.0041 |             0.0077 |           -0.0035 |
+        | 2021 |           0.0468 |      -0.0073 |        0.0012 |             0.0766 |           -0.0753 |
+        | 2022 |           0.0799 |      -0.0066 |        0.0174 |             0.1266 |           -0.1092 |
+        | 2023 |           0.0413 |      -0.002  |        0.0507 |             0.0709 |           -0.0202 |
+        | 2024 |           0.0295 |       0.0014 |        0.0519 |             0.055  |           -0.0031 |
+        | 2025 |           0.0271 |      -0.0006 |        0.0425 |             0.0503 |           -0.0078 |
+        """
+        check_option("method", method, ("original", "balanced", "inertial"))
+
+        if not 0 <= smoothing <= 1:
+            raise InvalidArgumentError(
+                f"smoothing is a weight between 0 and 1, not {smoothing}: pass 0.85 for the "
+                "weight the Federal Reserve Board uses."
+            )
+
+        inflation_rate = gmdb_model.get_inflation_rate(
+            gmd_dataset=self._get_gmdb_dataset()
+        )
+        output_gap = oecd_model.get_output_gap(
+            start_date=self._start_date, end_date=self._end_date
+        )
+        # A year before the start, for the previous policy rate of the inertial rule.
+        daily_policy_rate = self._get_daily_central_bank_policy_rate(
+            f"{int(self._start_date[:4]) - 1}-01-01", countries
+        )
+
+        if inflation_rate.empty or output_gap.empty:
+            raise ValueError(
+                "The inflation rate or the output gap could not be retrieved, so there is no "
+                "Taylor rule rate."
+            )
+
+        years = pd.period_range(
+            min(inflation_rate.index.min(), output_gap.index.min()),
+            max(inflation_rate.index.max(), output_gap.index.max()),
+            freq="Y",
+        )
+        policy_rate = (
+            daily_policy_rate.groupby(daily_policy_rate.index.asfreq("Y")).mean()
+            if not daily_policy_rate.empty
+            else pd.DataFrame(index=years)
+        ).reindex(years)
+
+        if "Euro Area" in policy_rate:
+            for country, year in EURO_ADOPTION_YEARS.items():
+                in_euro_area = policy_rate.index.year >= year
+                own_rate = (
+                    policy_rate[country]
+                    if country in policy_rate
+                    else pd.Series(float("nan"), index=policy_rate.index)
+                )
+                policy_rate[country] = own_rate.where(
+                    ~in_euro_area, policy_rate["Euro Area"]
+                )
+
+        output_gap_weight = 0.5 if method == "original" else 1.0
+        rules = {}
+        for country in inflation_rate.columns.intersection(output_gap.columns):
+            inputs = pd.DataFrame(
+                {
+                    "Inflation Rate": inflation_rate[country],
+                    "Output Gap": output_gap[country],
+                    "Policy Rate": (
+                        policy_rate[country] if country in policy_rate else float("nan")
+                    ),
+                },
+                index=years,
+            )
+            taylor_rule_rate = monetary_policy_model.get_taylor_rule(
+                inputs["Inflation Rate"],
+                inputs["Output Gap"],
+                neutral_rate=neutral_rate,
+                inflation_target=inflation_target,
+                output_gap_weight=output_gap_weight,
+            )
+
+            if method == "inertial":
+                # Four quarterly adjustments in a year.
+                taylor_rule_rate = monetary_policy_model.get_inertial_taylor_rule(
+                    taylor_rule_rate,
+                    inputs["Policy Rate"].shift(1),
+                    smoothing=smoothing**4,
+                )
+
+            inputs["Taylor Rule Rate"] = taylor_rule_rate
+            inputs["Policy Rate Gap"] = inputs["Policy Rate"] - taylor_rule_rate
+            rules[country] = inputs
+
+        if not rules:
+            raise ValueError(
+                "No country has both an inflation rate and an output gap, so there is no "
+                "Taylor rule rate."
+            )
+
+        taylor_rule = pd.concat(rules, axis=1)
+        taylor_rule.columns.names = ["Country", None]
+
+        return finalize_dataset(
+            dataset=taylor_rule,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Taylor Rule",
+            countries=countries,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_yield_curve_recession_probability(
+        self,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the yield curve recession probability: the chance of a US recession twelve months ahead that the spread
+        of the 10-year Treasury yield over the 3-month Treasury bill implies, as the New York Fed calculates it.
+
+        Estrella and Mishkin (1996, 1998) showed that the term spread predicts US recessions two to six quarters
+        ahead better than other financial and macroeconomic indicators. The Federal Reserve Bank of New York
+        publishes the probability each month from a probit fitted on the monthly average spread (Estrella and
+        Trubin, 2006), with an intercept of -0.5333 and a slope of -0.6330 on the spread in percentage points, the
+        coefficients that reproduce every probability of its published file.
+
+        - Estrella, A. and Mishkin, F. S. (1996). "The Yield Curve as a Predictor of U.S. Recessions." Current
+          Issues in Economics and Finance, 2(7), Federal Reserve Bank of New York.
+        - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
+          Indicators." Review of Economics and Statistics, 80(1), 45-61.
+        - Estrella, A. and Trubin, M. R. (2006). "The Yield Curve as a Leading Indicator: Some Practical Issues."
+          Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York.
+        - Federal Reserve Bank of New York. "The Yield Curve as a Leading Indicator."
+          https://www.newyorkfed.org/research/capital_markets/ycfaq
+
+        The formula is as follows:
+
+        - 3-Month Yield = 365 x 3-Month Discount Rate / (360 - 91 x 3-Month Discount Rate), the bond-equivalent
+          yield of the 3-month bill
+        - Term Spread (t) = 10-Year Yield (t) - 3-Month Yield (t), monthly averages
+        - Recession Probability (t + 12) = N(-0.5333 - 0.6330 x Term Spread (t)), with N the standard normal
+          cumulative distribution function and the Term Spread in percentage points
+
+        Each row holds the probability of a recession twelve months after that month (the New York Fed dates it in
+        the month it forecasts). With a FRED API key the rates are the New York Fed's own: the monthly average
+        10-year constant maturity yield (GS10) and the 3-month bill secondary market rate (TB3MS), converted from
+        its discount basis, from 1934. Without one they are the monthly averages of the U.S. Department of the
+        Treasury's daily par yield curve from 1990, whose 3-month yield is already bond-equivalent and runs up to
+        about 0.07 percentage points above the converted secondary market rate, about 0.01 of probability. The
+        current month is the average of its days so far. Yields and the spread are decimals (0.01 for 1%) and the
+        probability is between 0 and 1.
+
+        Also known as: recession probability, yield curve model, term spread probit, New York Fed recession
+        probability.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The 10-Year Yield, 3-Month Yield, Term Spread and Recession Probability per month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-01-01',
+            end_date='2026-10-31',
+            fred_api_key='FRED_API_KEY',
+        )
+
+        economics.get_yield_curve_recession_probability()
+        ```
+
+        Which returns:
+
+        |         |   10-Year Yield |   3-Month Yield |   Term Spread |   Recession Probability |
+        |:--------|----------------:|----------------:|--------------:|------------------------:|
+        | 2026-01 |          0.0421 |          0.0365 |        0.0056 |                  0.1878 |
+        | 2026-02 |          0.0413 |          0.0368 |        0.0045 |                  0.2073 |
+        | 2026-03 |          0.0425 |          0.0369 |        0.0056 |                  0.188  |
+        | 2026-04 |          0.0432 |          0.0369 |        0.0063 |                  0.1763 |
+        | 2026-05 |          0.0448 |          0.0368 |        0.008  |                  0.1498 |
+        | 2026-06 |          0.0447 |          0.0375 |        0.0072 |                  0.1606 |
+        | 2026-07 |          0.046  |          0.0382 |        0.0078 |                  0.1519 |
+        | 2026-08 |          0.0468 |          0.0381 |        0.0087 |                  0.1388 |
+        | 2026-09 |          0.0499 |          0.0403 |        0.0096 |                  0.1276 |
+        | 2026-10 |          0.0513 |          0.0415 |        0.0098 |                  0.1242 |
+        """
+        if self._fred_api_key:
+            rates = fred_model.get_term_spread_yields(
+                self._start_date, self._end_date, self._fred_api_key
+            )
+
+            if rates.empty:
+                raise ValueError(
+                    "The 10-year Treasury yield and 3-month Treasury bill rate could not be "
+                    "retrieved from FRED."
+                )
+
+            rates["3-Month Yield"] = rates.pop("3-Month Discount Rate").map(
+                lambda discount_rate: bond_model.get_bond_equivalent_yield(
+                    discount_rate, NEW_YORK_FED_BILL_DAYS
+                )
+            )
+        else:
+            yield_curve = treasury_model.get_yield_curve(
+                "nominal", self._start_date, self._end_date
+            )
+
+            if yield_curve.empty:
+                raise ValueError(
+                    "The Treasury par yield curve could not be retrieved, so there is no term spread."
+                )
+
+            rates = (
+                yield_curve[["10 Yr", "3 Mo"]]
+                .rename(columns={"10 Yr": "10-Year Yield", "3 Mo": "3-Month Yield"})
+                .groupby(yield_curve.index.asfreq("M"))
+                .mean()
+            )
+
+        rates["Term Spread"] = rates["10-Year Yield"] - rates["3-Month Yield"]
+        rates["Recession Probability"] = (
+            monetary_policy_model.get_yield_curve_recession_probability(
+                rates["Term Spread"]
+            )
+        )
+        rates.index.name = None
+
+        return finalize_dataset(
+            dataset=rates,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )
 
     @handle_errors

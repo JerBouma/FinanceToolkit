@@ -13,6 +13,7 @@ from financetoolkit.economics.helpers import (
     normalize_requested_countries,
     validate_period,
 )
+from financetoolkit.economics.jobs import labour_market_model
 from financetoolkit.economics.sources import (
     bls_model,
     dol_model,
@@ -63,6 +64,39 @@ class JobsEconomics:
             recent = bls_model.get_unemployment_rate()
 
         return extend_with_recent(history, recent, "United States", recent_sources)
+
+    def _get_monthly_unemployment_rate(
+        self, countries: list[str] | str | None
+    ) -> pd.DataFrame:
+        """
+        The monthly unemployment rates of every source, the most current one per country,
+        with at least two years of history before the start date (for moving windows).
+
+        Args:
+            countries (list[str] | str | None): The requested countries, so the sources of
+                one country are only asked when that country is requested.
+
+        Returns:
+            pd.DataFrame: One column per country, indexed by month.
+        """
+        # Eurostat and the ONS publish weeks before the OECD republishes their figures.
+        return self._combine_sources_for(
+            [
+                (
+                    lambda: eurostat_model.get_unemployment_rate(
+                        buffered_start_date(self._start_date, "monthly"),
+                        self._end_date,
+                    ),
+                    None,
+                ),
+                (ons_model.get_unemployment_rate, "United Kingdom"),
+                (ibge_model.get_unemployment_rate, "Brazil"),
+                # The OECD republishes the BLS figure a month later, so the US is
+                # extended with the months the BLS already has.
+                (self._get_oecd_unemployment_rate_with_bls, None),
+            ],
+            countries,
+        )
 
     @handle_errors
     def get_household_savings_rate(
@@ -436,24 +470,7 @@ class JobsEconomics:
         )
 
         if monthly:
-            # Eurostat and the ONS publish weeks before the OECD republishes their figures.
-            unemployment_rate = self._combine_sources_for(
-                [
-                    (
-                        lambda: eurostat_model.get_unemployment_rate(
-                            buffered_start_date(self._start_date, "monthly"),
-                            self._end_date,
-                        ),
-                        None,
-                    ),
-                    (ons_model.get_unemployment_rate, "United Kingdom"),
-                    (ibge_model.get_unemployment_rate, "Brazil"),
-                    # The OECD republishes the BLS figure a month later, so the US is
-                    # extended with the months the BLS already has.
-                    (self._get_oecd_unemployment_rate_with_bls, None),
-                ],
-                countries,
-            )
+            unemployment_rate = self._get_monthly_unemployment_rate(countries)
             self._log_quarterly_unemployment_rates(unemployment_rate, countries)
         elif gmdb_source:
 
@@ -482,6 +499,127 @@ class JobsEconomics:
             axis="rows",
             row_slice=True,
             dropna=monthly,
+        )
+
+    @handle_errors
+    def get_sahm_rule(
+        self,
+        countries: list[str] | str | None = None,
+        threshold: float = 0.005,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the Sahm rule recession indicator of a variety of countries: how far the three-month average unemployment
+        rate has risen above its low of the previous twelve months, a recession signal at 0.5 percentage points.
+
+        Sahm (2019) found that every US recession since 1970 began within a few months of the three-month average
+        unemployment rate rising 0.5 percentage points above its low of the previous year, with no false signal
+        outside recessions over that period. The rule was calibrated on the United States; for other countries it is
+        a gauge of how fast unemployment rises, and a threshold that fits their labour markets may differ.
+
+        - Sahm, C. (2019). "Direct Stimulus Payments to Individuals." In Recession Ready: Fiscal Policies to
+          Stabilize the American Economy, The Hamilton Project and the Washington Center for Equitable Growth.
+
+        The formula is as follows:
+
+        - Three-Month Average (t) = (Unemployment Rate (t) + Unemployment Rate (t - 1) + Unemployment Rate (t - 2)) / 3
+        - Prior Twelve-Month Low (t) = the lowest Three-Month Average of the months t - 12 to t - 1
+        - Sahm Rule (t) = Three-Month Average (t) - Prior Twelve-Month Low (t)
+        - Recession Signal (t) = 1 when Sahm Rule (t) >= threshold, else 0
+
+        The unemployment rate is the monthly one of `get_unemployment_rate` (the OECD, Eurostat, the ONS, the IBGE
+        and the Bureau of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points. Countries
+        that publish their unemployment rate quarterly only, such as New Zealand, are not included. The low leaves
+        the current month out, so the indicator turns negative when the average falls to a new low. A month without
+        a figure (the US October 2025, not published during the government shutdown) is left out of the three-month
+        average, which then covers the other two months.
+
+        The figures use the unemployment rates as currently published, so they equal the Federal Reserve Bank of St.
+        Louis' SAHMCURRENT for the United States. Its real-time version (SAHMREALTIME) uses the rates as first
+        published each month, which differ from the revised ones by up to a few hundredths of a percentage point.
+
+        Also known as: Sahm recession indicator, real-time recession signal, unemployment trigger.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
+                which includes every country with a monthly unemployment rate.
+            threshold (float, optional): The rise of the three-month average above its low that signals a
+                recession, as a decimal. Defaults to 0.005 (0.5 percentage points, Sahm's threshold).
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Three-Month Average, Prior Twelve-Month Low, Sahm Rule and Recession Signal per country
+            and month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2024-01-01', end_date='2024-12-31')
+
+        economics.get_sahm_rule(countries=['United States', 'Germany'])['United States']
+        ```
+
+        Which returns:
+
+        |         |   Three-Month Average |   Prior Twelve-Month Low |   Sahm Rule |   Recession Signal |
+        |:--------|----------------------:|-------------------------:|------------:|-------------------:|
+        | 2024-01 |                0.0373 |                   0.035  |      0.0023 |                  0 |
+        | 2024-02 |                0.038  |                   0.035  |      0.003  |                  0 |
+        | 2024-03 |                0.0383 |                   0.035  |      0.0033 |                  0 |
+        | 2024-04 |                0.039  |                   0.035  |      0.004  |                  0 |
+        | 2024-05 |                0.039  |                   0.035  |      0.004  |                  0 |
+        | 2024-06 |                0.0397 |                   0.0353 |      0.0043 |                  0 |
+        | 2024-07 |                0.0407 |                   0.0357 |      0.005  |                  1 |
+        | 2024-08 |                0.0417 |                   0.036  |      0.0057 |                  1 |
+        | 2024-09 |                0.0417 |                   0.0363 |      0.0053 |                  1 |
+        | 2024-10 |                0.0413 |                   0.0373 |      0.004  |                  0 |
+        | 2024-11 |                0.0413 |                   0.0373 |      0.004  |                  0 |
+        | 2024-12 |                0.0413 |                   0.0373 |      0.004  |                  0 |
+        """
+        unemployment_rate = self._get_monthly_unemployment_rate(countries)
+
+        if unemployment_rate.empty:
+            raise ValueError(
+                "There is no monthly unemployment rate to apply the Sahm rule to."
+            )
+
+        # Every month in between, so the moving windows count months rather than rows.
+        unemployment_rate = unemployment_rate.reindex(
+            pd.period_range(
+                unemployment_rate.index.min(), unemployment_rate.index.max(), freq="M"
+            )
+        )
+
+        sahm_rule = pd.concat(
+            {
+                country: labour_market_model.get_sahm_rule(
+                    unemployment_rate[country], threshold=threshold
+                )
+                for country in unemployment_rate.columns
+            },
+            axis=1,
+        )
+        sahm_rule.columns.names = ["Country", None]
+
+        return finalize_dataset(
+            dataset=sahm_rule,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Sahm Rule",
+            countries=countries,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )
 
     def _log_quarterly_unemployment_rates(

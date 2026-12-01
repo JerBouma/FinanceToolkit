@@ -276,9 +276,10 @@ def test_warnings_that_qualify_an_answer_with_data_become_notes():
         "The intraday data is in the currency each ticker is listed in, not converted to EUR.",
         "No exchange rate to EUR is available up to 2003-11-28 for SPY, so their prices up to "
         "that date are left out and their returns start after it.",
+        "No exchange rate to EUR is available for SPY (USD), so they have no prices in EUR.",
         "No exchange rate to EUR is available between 2000-03-14 and 2002-10-09 for SPY "
-        "(EURUSD=X), so there are no prices in EUR to calculate on. The prices between "
-        "2000-03-14 and 2002-10-09 are left out.",
+        "(EURUSD=X), so there are no prices in EUR. The prices between 2000-03-14 and "
+        "2002-10-09 are left out.",
         "Obtaining historical data for 2 ticker(s)",
     ]
 

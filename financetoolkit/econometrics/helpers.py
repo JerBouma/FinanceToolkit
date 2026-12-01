@@ -18,6 +18,35 @@ BENCHMARK_TICKER = "Benchmark"
 SPACING_OBSERVATIONS_PER_YEAR = ((4, 252), (10, 52), (45, 12), (120, 4))
 
 
+# The relative distance up to which a value counts as equal to a level: 3.7 / 100 is
+# 0.037000000000000005, which is the level 0.037 and not above it.
+LEVEL_TOLERANCE = 1e-9
+
+
+def compare_with_level(values: np.ndarray | float, level: float) -> np.ndarray:
+    """
+    The side of a level every value is on, with values within a rounding error of the level
+    counted as equal to it, so a rate that reaches the model as 3.7 / 100 is at 3.7% and not
+    above it.
+
+    The formula is as follows:
+
+    - Side = 0 when |x - level| <= 1e-9 * max(1, |level|), else the sign of x - level
+
+    Args:
+        values (np.ndarray | float): The values to compare.
+        level (float): The level to compare them with.
+
+    Returns:
+        np.ndarray: 1 for a value above the level, -1 for one below it and 0 for one at it
+        (NaN stays NaN).
+    """
+    differences = np.asarray(values, dtype=float) - level
+    tolerance = LEVEL_TOLERANCE * max(1.0, abs(level))
+
+    return np.where(np.abs(differences) <= tolerance, 0.0, np.sign(differences))
+
+
 def get_observations_per_year(index: pd.Index) -> int:
     """
     The number of observations per year of a series, from the median spacing of its dates,

@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import optimize, stats
 
+from financetoolkit.econometrics.helpers import compare_with_level
 from financetoolkit.econometrics.least_squares_model import (
     fit_least_squares,
     get_autocorrelations,
@@ -1555,6 +1556,10 @@ def get_level_significance(
     Observations Above Level and Observations At Or Below Level count the observations on
     either side, the latest included, so they add up to the Observations.
 
+    A value within 1e-9 times max(1, |y|) of a value y it is compared with (the level, the
+    latest value or the peak to recover) counts as equal to it, so a rate that reaches the model
+    as 3.7 / 100 = 0.037000000000000005 is at the level 0.037 and not above it.
+
     Args:
         levels (pd.Series): The values of a single series by date; missing values are left out.
         level (float | None, optional): A level to compare the series with. Defaults to None,
@@ -1587,8 +1592,10 @@ def get_level_significance(
     lowest = float(values.min())
     latest = float(observed.iloc[-1])
 
-    as_high = np.flatnonzero(earlier >= latest)
-    as_low = np.flatnonzero(earlier <= latest)
+    # The side of the latest value every earlier one is on, ties within a rounding error.
+    against_latest = compare_with_level(earlier, latest)
+    as_high = np.flatnonzero(against_latest >= 0)
+    as_low = np.flatnonzero(against_latest <= 0)
 
     # Years between the first and the latest observation, for the annualised change.
     try:
@@ -1622,7 +1629,9 @@ def get_level_significance(
     largest_fall = float(falls[trough]) if np.isfinite(falls[trough]) else np.nan
     # The decline starts from the last visit to the peak before the trough.
     peak = int(np.flatnonzero(values[: trough + 1] == running_peak[trough])[-1])
-    regained = np.flatnonzero(values[trough + 1 :] >= running_peak[trough])
+    regained = np.flatnonzero(
+        compare_with_level(values[trough + 1 :], running_peak[trough]) >= 0
+    )
     drawdown = {
         "Largest Drawdown": largest_fall,
         "Drawdown Peak Date": labels[peak] if largest_fall < 0 else np.nan,
@@ -1636,17 +1645,17 @@ def get_level_significance(
 
     above_level = {}
     if level is not None:
-        above = np.flatnonzero(values > level)
-        below = np.flatnonzero(values <= level)
-        earlier_above = np.flatnonzero(earlier > level)
-        earlier_below = np.flatnonzero(earlier <= level)
+        # A value within a rounding error of the level is at it, not above it.
+        sides = compare_with_level(values, level)
+        above = np.flatnonzero(sides > 0)
+        below = np.flatnonzero(sides <= 0)
+        earlier_above = above[above < len(earlier)]
+        earlier_below = below[below < len(earlier)]
         above_level = {
             "Level": level,
             "First Above Level": labels[above[0]] if above.size else np.nan,
             "Above Level Since": (
-                labels[below[-1] + 1 if below.size else 0]
-                if values[-1] > level
-                else np.nan
+                labels[below[-1] + 1 if below.size else 0] if sides[-1] > 0 else np.nan
             ),
             # The earlier observations only, so it is the last time before the latest one.
             "Last Above Level": (
@@ -1676,13 +1685,13 @@ def get_level_significance(
             "Multiple Since Start": multiple,
             "Annualised Change": annualised,
             "Percentile": (
-                (np.sum(earlier < latest) + 0.5 * np.sum(earlier == latest))
+                (np.sum(against_latest < 0) + 0.5 * np.sum(against_latest == 0))
                 / len(earlier)
                 if len(earlier)
                 else np.nan
             ),
             # 1 for the highest of the history; equal earlier values share the rank.
-            "Rank": int(np.sum(earlier > latest)) + 1,
+            "Rank": int(np.sum(against_latest > 0)) + 1,
             "Highest Since": labels[as_high[-1]] if as_high.size else np.nan,
             "Lowest Since": labels[as_low[-1]] if as_low.size else np.nan,
             "Highest": highest,
@@ -1717,7 +1726,8 @@ def get_window_change_by_year(
     year it ends; the same month for both is the change over twelve months. A year without
     the value of either month has no change, so the current year is empty until its last
     month is published. Largest Since is <NA> when no earlier year had a change as large,
-    which makes the change the largest of the history up to that year.
+    which makes the change the largest of the history up to that year; a change within 1e-9
+    times max(1, |change|) of it counts as as large.
 
     Args:
         levels (pd.Series): The monthly values of a single series, indexed by a monthly
@@ -1762,7 +1772,7 @@ def get_window_change_by_year(
                 (
                     years[earlier]
                     for earlier in range(position - 1, -1, -1)
-                    if changes[earlier] >= change
+                    if compare_with_level(changes[earlier], change) >= 0
                 ),
                 np.nan,
             )
@@ -1781,6 +1791,83 @@ def get_window_change_by_year(
     return window
 
 
+# The names of the signs of a run, against zero and against a level.
+RUN_SIGNS = {1.0: "Positive", -1.0: "Negative", 0.0: "Zero"}
+LEVEL_RUN_SIGNS = {1.0: "Above Level", -1.0: "Below Level", 0.0: "At Level"}
+
+
+def get_runs(levels: pd.Series, level: float | None = None) -> pd.DataFrame:
+    """
+    Calculate every run of a series: each stretch of consecutive observations on one side of
+    zero, or of a level ("above 3.7% from October 2021 to September 2023"), with its start, end,
+    length and the furthest value it reached.
+
+    A run is a stretch of consecutive observations with the same sign (positive, negative or
+    zero, or above, below or at the level). A value within 1e-9 times max(1, |level|) of the
+    level is at it, so a rate that reaches the model as 3.7 / 100 = 0.037000000000000005 is at
+    the level 0.037 and not above it.
+
+    The formula is as follows:
+
+    - Sign(t) = +1 if x(t) - level > tolerance, -1 if x(t) - level < -tolerance, else 0,
+      with tolerance = 1e-9 * max(1, |level|) and level = 0 without one
+    - A run = a maximal stretch of consecutive t with the same Sign(t)
+    - Length = End - Start + 1, in observations
+    - Peak = max(x(t)) over the run for a positive or above-level run, min(x(t)) for a
+      negative or below-level run, and the level (0 without one) for a run at it
+    - Peak Date = the first date of the run the Peak was reached
+
+    Args:
+        levels (pd.Series): The values of a single series by date; missing values are left out.
+        level (float | None, optional): The level the runs are measured against. Defaults to
+            None, which is zero: the sign of the values.
+
+    Returns:
+        pd.DataFrame: Per run, numbered from 1 for the earliest (the index "Run"), the Sign
+        (Positive, Negative or Zero, or Above Level, Below Level or At Level with a level), the
+        Start and End dates, the Length in observations, the Peak and the Peak Date, the dates
+        as text and the most recent run last.
+    """
+    observed = levels.dropna()
+
+    if observed.empty:
+        raise ValueError("The series has no observations.")
+
+    labels = observed.index.astype(str)
+    values = observed.to_numpy(dtype=float)
+    reference = 0.0 if level is None else float(level)
+    signs = compare_with_level(values, reference)
+    names = RUN_SIGNS if level is None else LEVEL_RUN_SIGNS
+
+    starts = np.flatnonzero(np.r_[True, signs[1:] != signs[:-1]])
+    ends = np.r_[starts[1:] - 1, len(signs) - 1]
+
+    rows = []
+    for start, end in zip(starts, ends, strict=True):
+        run = values[start : end + 1]
+        sign = signs[start]
+        # The furthest value from the level in the direction of the run; a run at the level
+        # is the level itself, reached on its first date.
+        if sign > 0:
+            furthest = int(np.argmax(run))
+        elif sign < 0:
+            furthest = int(np.argmin(run))
+        else:
+            furthest = 0
+        rows.append(
+            {
+                "Sign": names[sign],
+                "Start": labels[start],
+                "End": labels[end],
+                "Length": int(end - start + 1),
+                "Peak": float(run[furthest]) if sign else reference,
+                "Peak Date": labels[start + furthest],
+            }
+        )
+
+    return pd.DataFrame(rows, index=pd.RangeIndex(1, len(rows) + 1, name="Run"))
+
+
 def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
     """
     Calculate the streak a series is on: the sign of its latest value, since when the series
@@ -1788,9 +1875,19 @@ def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
     a level the runs are above, below or at that level instead ("27 years below 2%").
 
     A run is a stretch of consecutive observations with the same sign (positive, negative or
-    zero). The current run is the one the latest observation belongs to, the previous run the
-    one before it, and the longest earlier run the longest run of the current sign before the
-    current one (the most recent of them when several are as long).
+    zero), as `get_runs` lists them. The current run is the one the latest observation belongs
+    to, the previous run the one before it, and the longest earlier run the longest run of the
+    current sign before the current one (the most recent of them when several are as long). A
+    value within 1e-9 times max(1, |level|) of the level is at it, so a rate that reaches the
+    model as 3.7 / 100 = 0.037000000000000005 is "At Level" for the level 0.037.
+
+    The formula is as follows:
+
+    - Sign(t) = +1 if x(t) - level > tolerance, -1 if x(t) - level < -tolerance, else 0,
+      with tolerance = 1e-9 * max(1, |level|) and level = 0 without one
+    - Run Length = the number of consecutive observations up to T with Sign(t) = Sign(T)
+    - Longest Earlier Run = the longest run with Sign = Sign(T) that ended before the current
+      one started
 
     Args:
         levels (pd.Series): The values of a single series by date; missing values are left out.
@@ -1805,58 +1902,42 @@ def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
         as text and the lengths in observations. A run that does not exist is NaN.
     """
     observed = levels.dropna()
+    runs = get_runs(observed, level=level)
 
-    if observed.empty:
-        raise ValueError("The series has no observations.")
-
-    labels = observed.index.astype(str)
-    signs = np.sign(observed.to_numpy(dtype=float) - (level or 0.0))
-    names = (
-        {1.0: "Positive", -1.0: "Negative", 0.0: "Zero"}
-        if level is None
-        else {1.0: "Above Level", -1.0: "Below Level", 0.0: "At Level"}
-    )
-
-    starts = np.flatnonzero(np.r_[True, signs[1:] != signs[:-1]])
-    ends = np.r_[starts[1:] - 1, len(signs) - 1]
-    lengths = ends - starts + 1
-
-    same_sign = np.flatnonzero(signs[starts[:-1]] == signs[-1])
+    current = runs.iloc[-1]
+    earlier = runs.iloc[:-1]
+    previous = earlier.iloc[-1] if len(earlier) else None
+    same_sign = earlier[earlier["Sign"] == current["Sign"]]
     # The most recent of the longest runs, as "the longest since" reads from today.
     longest = (
-        same_sign[::-1][np.argmax(lengths[same_sign][::-1])] if same_sign.size else None
+        same_sign.loc[same_sign["Length"][::-1].idxmax()] if len(same_sign) else None
     )
-    previous = len(starts) - 2 if len(starts) > 1 else None
 
     return pd.Series(
         {
-            "Start Date": labels[0],
+            "Start Date": runs["Start"].iloc[0],
             "Observations": len(observed),
-            "Latest Date": labels[-1],
+            "Latest Date": current["End"],
             "Latest Value": float(observed.iloc[-1]),
-            "Sign": names[signs[-1]],
-            "Run Start": labels[starts[-1]],
-            "Run Length": int(lengths[-1]),
-            "Previous Sign": (
-                names[signs[starts[previous]]] if previous is not None else np.nan
-            ),
+            "Sign": current["Sign"],
+            "Run Start": current["Start"],
+            "Run Length": int(current["Length"]),
+            "Previous Sign": previous["Sign"] if previous is not None else np.nan,
             "Previous Run Start": (
-                labels[starts[previous]] if previous is not None else np.nan
+                previous["Start"] if previous is not None else np.nan
             ),
-            "Previous Run End": (
-                labels[ends[previous]] if previous is not None else np.nan
-            ),
+            "Previous Run End": previous["End"] if previous is not None else np.nan,
             "Previous Run Length": (
-                int(lengths[previous]) if previous is not None else np.nan
+                int(previous["Length"]) if previous is not None else np.nan
             ),
             "Longest Earlier Run Start": (
-                labels[starts[longest]] if longest is not None else np.nan
+                longest["Start"] if longest is not None else np.nan
             ),
             "Longest Earlier Run End": (
-                labels[ends[longest]] if longest is not None else np.nan
+                longest["End"] if longest is not None else np.nan
             ),
             "Longest Earlier Run Length": (
-                int(lengths[longest]) if longest is not None else np.nan
+                int(longest["Length"]) if longest is not None else np.nan
             ),
         },
         dtype=object,

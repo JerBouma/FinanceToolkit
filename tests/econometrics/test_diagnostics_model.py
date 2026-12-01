@@ -1025,3 +1025,71 @@ def test_ljung_box_test_is_nan_without_variation():
     for weighted in (False, True):
         result = diagnostics_model.get_ljung_box_test(constant, 10, weighted=weighted)
         assert result.isna().all()
+
+
+def test_a_value_at_the_level_after_a_division_is_not_above_it():
+    # 3.7 / 100 is 0.037000000000000005: euro area inflation at 3.7% is at the level 0.037.
+    months = pd.period_range("2008-04", periods=7, freq="M")
+    inflation = pd.Series([3.6, 3.7, 4.0, 4.1, 3.8, 3.7, 3.7], index=months) / 100
+    assert inflation.iloc[1] > 0.037  # noqa: PLR2004
+
+    significance = diagnostics_model.get_level_significance(inflation, level=0.037)
+
+    assert significance["Observations Above Level"] == 3  # noqa: PLR2004
+    assert significance["Observations At Or Below Level"] == 4  # noqa: PLR2004
+    assert np.isnan(significance["Above Level Since"])
+    assert significance["Last Above Level"] == "2008-08"
+    assert significance["Last At Or Below Level"] == "2008-09"
+    assert significance["First Above Level"] == "2008-06"
+    # The ties with the latest 3.7% count as half and share its rank.
+    assert significance["Rank"] == 4  # noqa: PLR2004
+    assert significance["Percentile"] == pytest.approx((1 + 0.5 * 2) / 6)
+    assert significance["Highest Since"] == "2008-09"
+
+    streaks = diagnostics_model.get_streaks(inflation, level=0.037)
+
+    assert streaks["Sign"] == "At Level"
+    assert streaks["Run Start"] == "2008-09"
+    assert streaks["Run Length"] == 2  # noqa: PLR2004
+    assert streaks["Previous Sign"] == "Above Level"
+    assert streaks["Longest Earlier Run Length"] == 1
+
+
+def test_get_runs_lists_every_run_with_its_peak():
+    months = pd.period_range("2008-04", periods=9, freq="M")
+    inflation = (
+        pd.Series([3.6, 3.7, 4.0, 4.1, 3.8, 3.7, 3.5, 3.2, 3.4], index=months) / 100
+    )
+
+    runs = diagnostics_model.get_runs(inflation, level=0.037)
+
+    assert list(runs.columns) == ["Sign", "Start", "End", "Length", "Peak", "Peak Date"]
+    assert runs.index.name == "Run"
+    assert list(runs.index) == [1, 2, 3, 4, 5]
+    assert list(runs["Sign"]) == [
+        "Below Level",
+        "At Level",
+        "Above Level",
+        "At Level",
+        "Below Level",
+    ]
+    assert list(runs["Length"]) == [1, 1, 3, 1, 3]
+    above = runs.loc[3]
+    assert (above["Start"], above["End"]) == ("2008-06", "2008-08")
+    assert above["Peak"] == pytest.approx(0.041)
+    assert above["Peak Date"] == "2008-07"
+    # A run below the level peaks at its lowest value, a run at the level at the level.
+    assert runs.loc[5, "Peak"] == pytest.approx(0.032)
+    assert runs.loc[5, "Peak Date"] == "2008-11"
+    assert runs.loc[2, "Peak"] == 0.037  # noqa: PLR2004
+    assert runs.loc[2, "Peak Date"] == "2008-05"
+
+    # Without a level the runs are the signs of the values.
+    signs = diagnostics_model.get_runs(
+        pd.Series([0.01, 0.0, -0.02, -0.01, 0.03], index=months[:5])
+    )
+    assert list(signs["Sign"]) == ["Positive", "Zero", "Negative", "Positive"]
+    assert list(signs["Peak"]) == [0.01, 0.0, -0.02, 0.03]
+
+    with pytest.raises(ValueError, match="no observations"):
+        diagnostics_model.get_runs(pd.Series([np.nan], index=months[:1]))

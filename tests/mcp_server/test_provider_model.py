@@ -248,6 +248,36 @@ def test_the_risk_free_rate_is_part_of_the_toolkit(provider):
     assert bill is not default
 
 
+def test_the_currency_is_part_of_the_toolkit(provider):
+    arguments = {
+        "tickers": ["VOO"],
+        "start_date": "2021-01-01",
+        "end_date": "2025-12-31",
+        "quarterly": False,
+        "benchmark_ticker": "SPY",
+        "api_key": "test-key",
+    }
+    default = provider.get_toolkit_instance(**arguments)
+    euros = provider.get_toolkit_instance(**arguments, toolkit_currency="EUR")
+
+    assert default.kwargs["currency"] is None
+    assert euros.kwargs["currency"] == "EUR"
+    # A Toolkit kept for one currency is never handed out for another.
+    assert euros is not default
+
+    # An answer in the currency of an investor says so, one in the listing currencies does not.
+    in_euros = "Prices and returns are converted to EUR"
+    assert not any(
+        in_euros in note for note in provider.get_transformation_notes(**arguments)
+    )
+    assert any(
+        in_euros in note
+        for note in provider.get_transformation_notes(
+            **arguments, toolkit_currency="EUR"
+        )
+    )
+
+
 def test_the_basket_is_part_of_the_toolkit(provider):
     arguments = {
         "tickers": ["MSFT", "AMZN"],

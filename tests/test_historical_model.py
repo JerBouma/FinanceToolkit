@@ -432,3 +432,137 @@ def test_the_portfolio_column_is_not_requested_for_statistics(monkeypatch):
 
     assert requested == [("yahoo", "AAPL")]
     assert statistics.loc["Currency", "AAPL"] == "USD"
+
+
+def _listed_historical_data():
+    """Three tickers listed in dollars, euros and pence; the dollar one skips 3 January."""
+    index = pd.period_range("2024-01-01", periods=4, freq="D")
+    closes = {
+        "USD": [100.0, 110.0, 110.0, 121.0],
+        "EUR": [50.0, 51.0, 52.0, 53.0],
+        "GBp": [1000.0, 1010.0, 1020.0, 1030.0],
+    }
+    frames = {}
+    for ticker, close in closes.items():
+        frame = pd.DataFrame(
+            {column: close for column in ("Open", "High", "Low", "Close", "Adj Close")}
+            | {"Volume": 10.0, "Dividends": [0.0, 1.0, 0.0, 0.0]},
+            index=index,
+        )
+        frame["Return"] = frame["Adj Close"].pct_change()
+        frame["Cumulative Return"] = frame["Adj Close"] / frame["Adj Close"].iloc[0]
+        frames[ticker] = frame
+
+    historical_data = pd.concat(frames).unstack(level=0)
+    # The flat bar of a date the ticker did not trade has no Return (fill_non_trading_days),
+    # and the return of its next trading day is the move since the one before.
+    historical_data.loc[index[2], ("Return", "USD")] = float("nan")
+    historical_data.loc[index[3], ("Return", "USD")] = 0.1
+
+    return historical_data, index
+
+
+def test_historical_data_is_converted_to_the_currency_of_an_investor():
+    """Each day's price at that day's rate, pence as pounds, returns between trading days."""
+    historical_data, index = _listed_historical_data()
+    rates = pd.DataFrame(
+        {"EURUSD=X": [1.0, 1.1, 1.25, 1.1], "EURGBP=X": [0.8, 0.8, 0.8, 0.8]},
+        index=index,
+    )
+
+    converted = historical_model.convert_historical_data_currency(
+        historical_data, {"USD": "USD", "EUR": "EUR", "GBp": "GBp"}, "EUR", rates
+    )
+
+    for column in ("Open", "High", "Low", "Close", "Adj Close"):
+        # The flat bar of 3 January stays at the last traded price, whatever the rate did.
+        assert converted[(column, "USD")].tolist() == pytest.approx(
+            [100.0, 100.0, 100.0, 110.0]
+        )
+        # Pence are divided by 100 before the pounds are converted.
+        assert converted[(column, "GBp")].tolist() == pytest.approx(
+            [12.5, 12.625, 12.75, 12.875]
+        )
+    assert converted[("Dividends", "USD")].tolist() == pytest.approx(
+        [0.0, 1 / 1.1, 0.0, 0.0]
+    )
+    # The date the ticker did not trade keeps no Return, and the next trading day holds the
+    # move of price and rate since the one before it.
+    assert converted[("Return", "USD")].iloc[1:].tolist() == pytest.approx(
+        [0.0, float("nan"), 0.1], nan_ok=True
+    )
+    assert converted[("Cumulative Return", "USD")].tolist() == pytest.approx(
+        [1.0, 1.0, 1.0, 1.1]
+    )
+    # A ticker listed in the currency and the number of shares traded are left as they are.
+    for column in ("Close", "Dividends", "Return", "Cumulative Return"):
+        pd.testing.assert_series_equal(
+            converted[(column, "EUR")], historical_data[(column, "EUR")]
+        )
+    pd.testing.assert_frame_equal(converted["Volume"], historical_data["Volume"])
+
+
+def test_a_ticker_without_its_exchange_rate_has_no_prices_in_the_currency():
+    historical_data, index = _listed_historical_data()
+    rates = pd.DataFrame({"EURUSD=X": [1.0, 1.1, 1.25, 1.1]}, index=index)
+
+    converted = historical_model.convert_historical_data_currency(
+        historical_data, {"USD": "USD", "EUR": "EUR", "GBp": "GBp"}, "EUR", rates
+    )
+
+    # There is no rate from pounds, so that ticker is left out while the others keep theirs.
+    for column in ("Close", "Return", "Cumulative Return"):
+        assert converted[(column, "GBp")].isna().all()
+    assert converted[("Close", "USD")].tolist() == pytest.approx(
+        [100.0, 100.0, 100.0, 110.0]
+    )
+    pd.testing.assert_series_equal(
+        converted[("Close", "EUR")], historical_data[("Close", "EUR")]
+    )
+
+
+def test_a_period_ends_at_the_last_traded_price_in_the_currency():
+    index = pd.PeriodIndex(
+        [
+            "2024-01-02",
+            "2024-01-03",
+            "2024-01-04",
+            "2024-01-05",
+            "2024-01-08",
+            "2024-01-09",
+        ],
+        freq="D",
+    )
+    frames = {}
+    for ticker in ("USD", "EUR"):
+        frame = pd.DataFrame(
+            {column: 100.0 for column in ("Open", "High", "Low", "Close", "Adj Close")}
+            | {"Volume": 10.0, "Dividends": 0.0},
+            index=index,
+        )
+        frame["Return"] = frame["Adj Close"].pct_change()
+        frame["Cumulative Return"] = 1.0
+        frames[ticker] = frame
+    historical_data = pd.concat(frames).unstack(level=0)
+    # On Friday the 5th the dollar ticker did not trade, and the dollar lost a fifth for a day.
+    historical_data.loc[index[3], ("Return", "USD")] = float("nan")
+    rates = pd.DataFrame({"EURUSD=X": [1.0, 1.0, 1.0, 1.25, 1.0, 1.0]}, index=index)
+
+    converted = historical_model.convert_historical_data_currency(
+        historical_data, {"USD": "USD", "EUR": "EUR"}, "EUR", rates
+    )
+    weekly = historical_model.convert_daily_to_other_period("weekly", converted)
+
+    # Nothing traded at 80 euros: the week ends at Thursday's price, not below its own Low,
+    # and the next week has no recovery of a loss the daily returns never had.
+    assert converted[("Close", "USD")].eq(100.0).all()
+    assert weekly[("Low", "USD")].tolist() == [100.0, 100.0]
+    assert weekly[("Close", "USD")].tolist() == [100.0, 100.0]
+    assert weekly[("Return", "USD")].iloc[1] == 0
+
+    # The value on that Friday is another question: the 100 dollars were worth 80 euros.
+    valued = historical_model.convert_prices_currency(
+        historical_data["Adj Close"], {"USD": "USD", "EUR": "EUR"}, "EUR", rates
+    )
+    assert valued["USD"].tolist() == [100.0, 100.0, 100.0, 80.0, 100.0, 100.0]
+    assert valued["EUR"].eq(100.0).all()

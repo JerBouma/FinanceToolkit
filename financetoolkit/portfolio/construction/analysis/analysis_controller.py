@@ -693,7 +693,7 @@ class AnalysisConstruction:
         Raises:
             InvalidArgumentError: When the assets are listed in different currencies
                 (pence and pounds count as different ones), as their amounts cannot be added
-                up to one portfolio value.
+                up to one portfolio value. A Toolkit with a currency has all prices in it.
 
         As an example:
 

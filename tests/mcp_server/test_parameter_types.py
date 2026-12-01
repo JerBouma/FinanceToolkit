@@ -239,6 +239,55 @@ def test_an_unknown_risk_free_rate_is_refused(captured):
     assert not captured
 
 
+def test_the_tools_that_calculate_on_returns_take_the_currency(schemas):
+    # Performance, risk and portfolio convert the prices to the currency of an investor;
+    # portfolio_performance has the currency of its Portfolio.
+    for tool in ("performance", "risk", "portfolio"):
+        assert schemas[tool]["currency"]["default"] == ""
+        assert types_of(schemas[tool]["currency"]) == {"string"}
+    assert "currency" not in schemas["models"]
+
+
+def test_the_currency_of_another_tool_keeps_its_own_description(schemas):
+    # The commodity prices have a currency of their own, which is not the Toolkit's.
+    assert "investor" in schemas["risk"]["currency"]["description"]
+    assert "investor" not in schemas["macroeconomics"]["currency"]["description"]
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    # Cents of a rand are the rand, as for the Toolkit itself.
+    [
+        (None, ""),
+        ("eur", "EUR"),
+        ("GBp", "GBP"),
+        ("ZAc", "ZAR"),
+    ],  # codespell:ignore zar
+)
+def test_the_currency_reaches_the_toolkit(captured, given, expected):
+    arguments = {"indicator": "get_value_at_risk", "tickers": "AAPL"}
+    if given:
+        arguments["currency"] = given
+    call("risk", arguments)
+
+    assert captured[-1]["toolkit_currency"] == expected
+    assert "currency" not in captured[-1]
+
+
+def test_an_invalid_currency_is_refused(captured):
+    text = call(
+        "portfolio",
+        {
+            "indicator": "get_minimum_variance_weights",
+            "tickers": "AAPL,MSFT",
+            "currency": "euros",
+        },
+    )
+
+    assert "three-letter code such as 'EUR'" in text
+    assert not captured
+
+
 @pytest.mark.parametrize(
     ("risk_aversion", "expected"), [(3, 3), ("3", 3), ("market", "market")]
 )

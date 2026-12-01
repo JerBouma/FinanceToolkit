@@ -1230,6 +1230,17 @@ def test_get_srisk(recorder, risk_module):
     )
 
 
+def test_get_srisk_is_refused_for_a_toolkit_with_a_currency(
+    risk_module, monkeypatch, caplog
+):
+    # The Close, and so the market cap, would be in the currency while the liabilities of
+    # the statements are not.
+    monkeypatch.setattr(risk_module, "_currency", "EUR", raising=False)
+
+    assert risk_module.get_srisk().empty
+    assert "not converted to the currency of the Toolkit (EUR)" in caplog.text
+
+
 def test_get_srisk_takes_the_market_by_its_ticker(risk_module, monkeypatch):
     # The benchmark named as it trades (SPY) is the "Benchmark" column.
     pd.testing.assert_frame_equal(

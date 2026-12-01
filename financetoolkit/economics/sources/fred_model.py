@@ -381,3 +381,41 @@ REAL_YIELD_SERIES: dict[str, str] = {
     "DFII20": "20 Year",
     "DFII30": "30 Year",
 }
+
+
+def get_term_spread_yields(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the monthly average 10-year Treasury constant maturity yield (series GS10) and 3-month Treasury bill
+    secondary market rate (series TB3MS) from FRED: the two rates of the New York Fed's term spread.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The "10-Year Yield" (a bond-equivalent yield) and the "3-Month Discount Rate" (a discount
+        yield) as decimals, indexed by month. Empty when either series cannot be retrieved.
+    """
+    yields = {}
+    for series_id, name in (
+        ("GS10", "10-Year Yield"),
+        ("TB3MS", "3-Month Discount Rate"),
+    ):
+        series = fetch_single_series(series_id, start_date, end_date, api_key)
+
+        if series.empty:
+            return pd.DataFrame()
+
+        yields[name] = series[series_id]
+
+    data = pd.DataFrame(yields)
+    # FRED dates a month on its first day.
+    data.index = data.index.asfreq("M")
+
+    # FRED quotes the rates in percentage points, so divide by 100 for the decimal.
+    return data.dropna(how="all") / 100

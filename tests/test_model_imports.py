@@ -16,10 +16,11 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-# The calculation packages; economics and discovery hold data retrieval, and the `sources`
-# folders of the other packages too, so those are left out.
+# The calculation packages, economics with the rules calculated from its data; discovery holds
+# data retrieval only, and so do the `sources` folders, so those are left out.
 PACKAGES = {
     "econometrics": "Econometrics",
+    "economics": "Economics",
     "etf": "ETF",
     "fixedincome": "Fixed Income",
     "models": "Models",

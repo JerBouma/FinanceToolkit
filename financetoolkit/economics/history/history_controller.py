@@ -13,6 +13,7 @@ from financetoolkit.economics.helpers import (
     resample_to_period,
     validate_period,
 )
+from financetoolkit.economics.history import stock_market_model
 from financetoolkit.economics.prices.prices_controller import PricesEconomics
 from financetoolkit.economics.sources import (
     boe_model,
@@ -51,7 +52,7 @@ ASSET_CLASS_PROXIES = {
 @track_sources
 class HistoryEconomics(PricesEconomics):
     """
-    Long-run data and scenario sets: long-run asset returns, the Bank of England's millennium of macroeconomic data, Shiller's stock market data, DNB's pension scenario set and asset class proxies.
+    Long-run data and scenario sets: long-run asset returns, the Bank of England's millennium of macroeconomic data, Shiller's stock market data with the Excess CAPE Yield and the equity-bond yield gap, DNB's pension scenario set and asset class proxies.
     """
 
     @handle_errors
@@ -780,4 +781,185 @@ class HistoryEconomics(PricesEconomics):
             transform=transform,
             axis="rows",
             row_slice=True,
+        )
+
+    @handle_errors
+    def get_excess_cape_yield(
+        self,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the Excess CAPE Yield of the US stock market: the earnings yield of the cyclically adjusted
+        price-earnings ratio (CAPE) above the real 10-year Treasury yield, how much more stocks earn than bonds after
+        inflation.
+
+        Shiller, Black and Jivraj (2020) introduced the Excess CAPE Yield because the CAPE alone ignores the level of
+        interest rates: a high CAPE is less stretched when real bond yields are low. It tracks the subsequent ten
+        years of US stock returns over bonds more closely than the CAPE does. The real bond yield takes the
+        annualized inflation of the previous ten years as the expected inflation.
+
+        - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
+          Syndicate, November 2020.
+
+        The formula is as follows:
+
+        - CAPE Yield (t) = 1 / CAPE (t)
+        - Trailing Inflation (t) = (CPI (t) / CPI (t - 120 months)) ^ (1 / 10) - 1
+        - Real Bond Yield (t) = Long Interest Rate (t) - Trailing Inflation (t)
+        - Excess CAPE Yield (t) = CAPE Yield (t) - Real Bond Yield (t)
+
+        The inputs are those of `get_shiller_stock_market_data`: the CAPE of the S&P Composite, the consumer price
+        index and the 10-year Treasury yield (GS10, a monthly average of bond-equivalent yields), monthly from 1881,
+        when ten years of inflation are available. The result equals the Excess CAPE Yield column of Shiller's own
+        file. Every value is a decimal (0.03 for 3%), and the trailing inflation is annually compounded.
+
+        Also known as: ECY, excess CAPE yield, CAPE yield spread, real equity risk premium.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The CAPE Yield, Trailing Inflation, Real Bond Yield and Excess CAPE Yield per month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-01-01', end_date='2026-11-30')
+
+        economics.get_excess_cape_yield()
+        ```
+
+        Which returns:
+
+        |         |   CAPE Yield |   Trailing Inflation |   Real Bond Yield |   Excess CAPE Yield |
+        |:--------|-------------:|---------------------:|------------------:|--------------------:|
+        | 2026-01 |       0.0252 |               0.0322 |            0.0099 |              0.0153 |
+        | 2026-02 |       0.0256 |               0.0326 |            0.0087 |              0.0169 |
+        | 2026-03 |       0.027  |               0.0332 |            0.0093 |              0.0177 |
+        | 2026-04 |       0.0262 |               0.0336 |            0.0096 |              0.0166 |
+        | 2026-05 |       0.0248 |               0.0339 |            0.0109 |              0.0139 |
+        | 2026-06 |       0.0248 |               0.0332 |            0.0115 |              0.0132 |
+        | 2026-07 |       0.0248 |               0.0333 |            0.0127 |              0.0121 |
+        | 2026-08 |       0.0243 |               0.0335 |            0.0133 |              0.0111 |
+        | 2026-09 |       0.0248 |               0.0341 |            0.0158 |              0.009  |
+        | 2026-10 |       0.0249 |               0.0343 |            0.017  |              0.008  |
+        | 2026-11 |       0.0254 |               0.0347 |            0.0141 |              0.0113 |
+        """
+        stock_market_data = shiller_model.get_stock_market_data()
+
+        if stock_market_data.empty:
+            raise ValueError("Shiller's stock market data could not be retrieved.")
+
+        excess_cape_yield = stock_market_model.get_excess_cape_yield(
+            stock_market_data["CAPE"],
+            stock_market_data["Consumer Price Index"],
+            stock_market_data["Long Interest Rate"],
+        )
+
+        return finalize_dataset(
+            dataset=excess_cape_yield,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_equity_bond_yield_gap(
+        self,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the equity-bond yield gap of the US stock market: the earnings yield of the S&P Composite minus the
+        10-year Treasury yield, the comparison known as the Fed model.
+
+        The comparison of the earnings yield with the nominal bond yield became known as the Fed model after the
+        Federal Reserve's Humphrey-Hawkins report of July 1997, which noted that the two had moved together. Asness
+        (2003) showed that it compares a real yield (earnings grow with inflation) with a nominal one and does not
+        predict long-term stock returns; the Excess CAPE Yield (`get_excess_cape_yield`) compares with a real bond
+        yield instead.
+
+        - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
+
+        The formula is as follows:
+
+        - Earnings Yield (t) = Earnings (t) / Price (t), with the earnings of the twelve months up to t
+        - Equity-Bond Yield Gap (t) = Earnings Yield (t) - Long Interest Rate (t)
+
+        The inputs are those of `get_shiller_stock_market_data`: the S&P Composite's monthly average price, its
+        trailing twelve-month earnings (the latest months are not published yet, so they are empty) and the 10-year
+        Treasury yield (GS10, a monthly average of bond-equivalent yields). Every value is a decimal (0.05 for 5%).
+
+        Also known as: Fed model, equity risk premium proxy, earnings yield gap, yield gap.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Earnings Yield, Bond Yield and Equity-Bond Yield Gap per month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2025-01-01', end_date='2025-12-31')
+
+        economics.get_equity_bond_yield_gap()
+        ```
+
+        Which returns:
+
+        |         |   Earnings Yield |   Bond Yield |   Equity-Bond Yield Gap |
+        |:--------|-----------------:|-------------:|------------------------:|
+        | 2025-01 |           0.0355 |       0.0463 |                 -0.0108 |
+        | 2025-02 |           0.0355 |       0.0445 |                 -0.009  |
+        | 2025-03 |           0.0381 |       0.0428 |                 -0.0047 |
+        | 2025-04 |           0.0407 |       0.0428 |                 -0.0021 |
+        | 2025-05 |           0.038  |       0.0442 |                 -0.0062 |
+        | 2025-06 |           0.0369 |       0.0438 |                 -0.0069 |
+        | 2025-07 |           0.036  |       0.0439 |                 -0.0079 |
+        | 2025-08 |           0.036  |       0.0426 |                 -0.0066 |
+        | 2025-09 |           0.0357 |       0.0412 |                 -0.0055 |
+        | 2025-10 |           0.035  |       0.0406 |                 -0.0056 |
+        | 2025-11 |           0.035  |       0.0409 |                 -0.0059 |
+        | 2025-12 |           0.0344 |       0.0414 |                 -0.007  |
+        """
+        stock_market_data = shiller_model.get_stock_market_data()
+
+        if stock_market_data.empty:
+            raise ValueError("Shiller's stock market data could not be retrieved.")
+
+        equity_bond_yield_gap = stock_market_model.get_equity_bond_yield_gap(
+            stock_market_data["Price"],
+            stock_market_data["Earnings"],
+            stock_market_data["Long Interest Rate"],
+        )
+
+        return finalize_dataset(
+            dataset=equity_bond_yield_gap,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )

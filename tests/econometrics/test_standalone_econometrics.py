@@ -313,3 +313,42 @@ def test_a_daily_series_with_weekends_counts_a_calendar_year():
     assert get_observations_per_year(every_day) == 365
     assert get_observations_per_year(weekdays) == 252
     assert get_observations_per_year(one_saturday) == 252
+
+
+def test_streaks_list_every_run_and_keep_one_sign():
+    months = pd.period_range("2008-04", periods=9, freq="M")
+    data = (
+        pd.DataFrame(
+            {
+                "Euro Area": [3.6, 3.7, 4.0, 4.1, 3.8, 3.7, 3.5, 3.2, 3.4],
+                "Germany": [2.0, 2.5, 3.0, 3.9, 3.9, 3.6, 3.8, 3.8, 3.8],
+            },
+            index=months,
+        )
+        / 100
+    )
+    econometrics = Econometrics(data=data, rounding=None)
+
+    runs = econometrics.get_streaks(period="monthly", level=0.037, runs=True)
+
+    assert runs.index.names == ["Series", "Run"]
+    assert list(runs.loc["Euro Area", "Sign"]) == [
+        "Below Level",
+        "At Level",
+        "Above Level",
+        "At Level",
+        "Below Level",
+    ]
+    assert runs.loc[("Germany", 2), "Start"] == "2008-07"
+    assert runs.loc[("Germany", 2), "Length"] == 2  # noqa: PLR2004
+    assert runs.loc[("Germany", 2), "Peak"] == pytest.approx(0.039)
+    assert runs.loc[("Germany", 2), "Peak Date"] == "2008-07"
+
+    # A sign keeps those runs, numbered as in the full table.
+    above = econometrics.get_streaks(period="monthly", level=0.037, sign="Above Level")
+    assert list(above.index) == [("Euro Area", 3), ("Germany", 2), ("Germany", 4)]
+    assert set(above["Sign"]) == {"Above Level"}
+
+    # The signs are those of the level, or of zero without one.
+    with pytest.raises(InvalidArgumentError, match="Positive"):
+        econometrics.get_streaks(sign="Above Level")

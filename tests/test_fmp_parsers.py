@@ -208,3 +208,46 @@ def test_the_calendars_keep_the_scheduled_dates_when_the_window_reaches_today(
         "NVDA", api_key="KEY", start_date="2026-08-01", end_date="2026-09-30"
     )
     assert list(calendar.loc["NVDA"].index) == [pd.Timestamp("2026-08-26")]
+
+
+def test_the_commitment_of_traders_has_net_positions_and_decimal_shares(monkeypatch):
+    # The gold report of 17 November 2026; the spread positions are not part of the net.
+    _answer(
+        monkeypatch,
+        [
+            {
+                "date": "2026-11-17",
+                "name": "Gold (GC)",
+                "openInterestAll": 407834,
+                "noncommPositionsLongAll": 210051,
+                "noncommPositionsShortAll": 43919,
+                "noncommPositionsSpreadAll": 73515,
+                "commPositionsLongAll": 77005,
+                "commPositionsShortAll": 270755,
+                "nonreptPositionsLongAll": 47263,
+                "nonreptPositionsShortAll": 19645,
+                "pctOfOiNoncommLongAll": 51.5,
+            }
+        ],
+    )
+
+    report, no_data = fmp_model.get_commitment_of_traders(
+        "GC", api_key="key", start_date="2026-11-01", end_date="2026-11-30"
+    )
+    gold = report.xs("GC", axis=1, level=1).iloc[-1]
+
+    assert no_data == []
+    assert gold["Non-Commercial Net"] == 166132  # noqa: PLR2004
+    assert gold["Commercial Net"] == -193750  # noqa: PLR2004
+    assert gold["Non-Reportable Net"] == 27618  # noqa: PLR2004
+    # Every long contract has a short side.
+    assert (
+        gold[["Non-Commercial Net", "Commercial Net", "Non-Reportable Net"]].sum() == 0
+    )
+    assert gold["% OI Non-Commercial Long"] == pytest.approx(0.515)
+    assert gold["% OI Non-Commercial Net"] == pytest.approx(166132 / 407834)
+    assert (
+        list(report.xs("GC", axis=1, level=1).columns).index("Non-Commercial Net")
+        == list(report.xs("GC", axis=1, level=1).columns).index("Non-Reportable Short")
+        + 1
+    )

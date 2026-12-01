@@ -2401,6 +2401,63 @@ def get_sp500_market_value(api_key: str, user_subscription: str = "Free") -> pd.
 
 
 @log_server_errors_once()
+def add_net_positions(cot_report: pd.DataFrame) -> pd.DataFrame:
+    """
+    Add the net position of every trader group to a Commitment of Traders report, and give its
+    shares of open interest as decimals.
+
+    The net position is the long minus the short position of a group, the figure positioning
+    is read from. The CFTC publishes the shares of open interest as percentages (55.9); they
+    become decimals (0.559), as every ratio in the Finance Toolkit.
+
+    The formula is as follows:
+
+    - Non-Commercial Net = Non-Commercial Long - Non-Commercial Short
+    - Commercial Net = Commercial Long - Commercial Short
+    - Non-Reportable Net = Non-Reportable Long - Non-Reportable Short
+    - % OI Non-Commercial Net = Non-Commercial Net / Open Interest
+    - % OI Commercial Net = Commercial Net / Open Interest
+
+    The spread positions of the non-commercial traders (long and short in the same market) cancel
+    out, so they are not part of the net. Every long contract has a short side, so the three net
+    positions add up to zero.
+
+    Args:
+        cot_report (pd.DataFrame): The report, with the columns of get_commitment_of_traders.
+
+    Returns:
+        pd.DataFrame: The report with the net positions after the Non-Reportable Short column, the
+        shares of open interest as decimals and the net shares after them.
+    """
+    report = cot_report.copy()
+    shares = [column for column in report.columns if str(column).startswith("% OI ")]
+    report[shares] = report[shares].apply(pd.to_numeric, errors="coerce") / 100
+
+    nets = {
+        f"{group} Net": pd.to_numeric(report[f"{group} Long"], errors="coerce")
+        - pd.to_numeric(report[f"{group} Short"], errors="coerce")
+        for group in ("Non-Commercial", "Commercial", "Non-Reportable")
+        if f"{group} Long" in report and f"{group} Short" in report
+    }
+    position = (
+        report.columns.get_loc("Non-Reportable Short") + 1
+        if "Non-Reportable Short" in report
+        else len(report.columns)
+    )
+    for offset, (name, net) in enumerate(nets.items()):
+        report.insert(position + offset, name, net)
+
+    if "Open Interest" in report:
+        # A market without open interest has no share of it, rather than an infinite one.
+        open_interest = pd.to_numeric(report["Open Interest"], errors="coerce")
+        open_interest = open_interest.where(open_interest > 0)
+        for group in ("Non-Commercial", "Commercial"):
+            if f"{group} Net" in report:
+                report[f"% OI {group} Net"] = report[f"{group} Net"] / open_interest
+
+    return report
+
+
 def get_commitment_of_traders(
     tickers: list[str] | str,
     api_key: str,
@@ -2465,7 +2522,7 @@ def get_commitment_of_traders(
                 column for column in naming.values() if column in cot_report.columns
             ]
 
-            return ticker, cot_report[columns], True
+            return ticker, add_net_positions(cot_report[columns]), True
         except KeyError:
             return ticker, cot_report, False
 

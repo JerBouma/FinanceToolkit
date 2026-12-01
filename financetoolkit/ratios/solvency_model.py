@@ -420,9 +420,10 @@ def get_interest_paid_to_expense_ratio(
             in the Income Statement.
 
     Returns:
-        float | pd.Series: The interest paid to interest expense ratio value.
+        float | pd.Series: The interest paid to interest expense ratio value, NaN where no interest paid is
+        reported (0), as a statement without it gives 0.
     """
-    return interest_paid / interest_expense
+    return interest_paid.where(interest_paid != 0) / interest_expense
 
 
 def get_ebitda_interest_coverage_ratio(

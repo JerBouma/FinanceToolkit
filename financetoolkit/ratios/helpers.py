@@ -2,6 +2,10 @@
 
 import pandas as pd
 
+from financetoolkit.utilities import logger_model
+
+logger = logger_model.get_logger()
+
 
 def map_period_data_to_daily_data(
     period_data: pd.DataFrame,
@@ -164,3 +168,28 @@ def align_employee_count(
         )
 
     return aligned
+
+
+def report_unreported_interest_paid(
+    interest_paid: pd.DataFrame, ratio_name: str
+) -> None:
+    """
+    Log which tickers report no interest paid in cash (0) in a period, which the ratios built on it leave out.
+
+    FinancialModelingPrep gives 0 where a cash flow statement does not state the interest paid, which is common
+    (most quarterly statements, and many yearly ones), so a 0 means unknown rather than nothing paid. The ratios
+    that use it are NaN in those periods; this names the tickers so an empty answer has its reason.
+
+    Args:
+        interest_paid (pd.DataFrame): The interest paid in cash, tickers as rows and periods as columns.
+        ratio_name (str): The name of the ratio, used in the message.
+    """
+    unreported = (interest_paid == 0).any(axis=1)
+
+    if unreported.any():
+        logger.warning(
+            "The %s needs the interest paid in cash, which the cash flow statement does not report for %s in "
+            "some or all periods, so it is left out in those periods.",
+            ratio_name,
+            ", ".join(unreported.index[unreported].astype(str)),
+        )

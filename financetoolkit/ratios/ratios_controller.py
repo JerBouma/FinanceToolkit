@@ -28,7 +28,10 @@ from financetoolkit.ratios import (
     solvency_model,
     valuation_model,
 )
-from financetoolkit.ratios.helpers import map_period_data_to_daily_data
+from financetoolkit.ratios.helpers import (
+    map_period_data_to_daily_data,
+    report_unreported_interest_paid,
+)
 from financetoolkit.utilities import factor_model, logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -12792,24 +12795,19 @@ class Ratios:
         | INTC | 0.9129 | 0.9254 | 0.6982 | 1.1978 | 1.0137 |
         | MU   | 0.9344 | 0.8148 | 0.8325 | 0.895  | 0.8763 |
         """
+        interest_paid = self._cash_flow_statement.loc[:, "Interest Paid", :]
+        interest_expense = self._income_statement.loc[:, "Interest Expense", :]
+
         if trailing:
-            interest_paid_to_expense_ratio = (
-                solvency_model.get_interest_paid_to_expense_ratio(
-                    trailing_sum(
-                        self._cash_flow_statement.loc[:, "Interest Paid", :], trailing
-                    ),
-                    trailing_sum(
-                        self._income_statement.loc[:, "Interest Expense", :], trailing
-                    ),
-                )
+            interest_paid = trailing_sum(interest_paid, trailing)
+            interest_expense = trailing_sum(interest_expense, trailing)
+
+        report_unreported_interest_paid(interest_paid, "interest paid to expense ratio")
+        interest_paid_to_expense_ratio = (
+            solvency_model.get_interest_paid_to_expense_ratio(
+                interest_paid, interest_expense
             )
-        else:
-            interest_paid_to_expense_ratio = (
-                solvency_model.get_interest_paid_to_expense_ratio(
-                    self._cash_flow_statement.loc[:, "Interest Paid", :],
-                    self._income_statement.loc[:, "Interest Expense", :],
-                )
-            )
+        )
 
         return finalize_dataset(
             dataset=interest_paid_to_expense_ratio,
@@ -13154,14 +13152,16 @@ class Ratios:
         | T   |  6.6391 |  5.1965 |  6.4156 |  6.7806 | nan      |
         | UNP | 10.8344 | 10.8806 |  8.78   |  9.481  |   8.5004 |
         """
+        interest_paid = trailing_sum(
+            self._cash_flow_statement.loc[:, "Interest Paid", :], trailing
+        )
+        report_unreported_interest_paid(interest_paid, "cash interest coverage ratio")
         cash_interest_coverage = solvency_model.get_cash_interest_coverage_ratio(
             trailing_sum(
                 self._cash_flow_statement.loc[:, "Cash Flow from Operations", :],
                 trailing,
             ),
-            trailing_sum(
-                self._cash_flow_statement.loc[:, "Interest Paid", :], trailing
-            ),
+            interest_paid,
             trailing_sum(
                 self._cash_flow_statement.loc[:, "Income Taxes Paid", :], trailing
             ),
@@ -13282,6 +13282,10 @@ class Ratios:
         # FFO to debt compares a year of cash flow with the debt, so quarterly data defaults to
         # the trailing twelve months.
         trailing = self._get_valuation_trailing(trailing)
+        interest_paid = trailing_sum(
+            self._cash_flow_statement.loc[:, "Interest Paid", :], trailing
+        )
+        report_unreported_interest_paid(interest_paid, "FFO to debt ratio")
 
         funds_from_operations_to_debt = (
             solvency_model.get_funds_from_operations_to_debt_ratio(
@@ -13298,9 +13302,7 @@ class Ratios:
                     self._cash_flow_statement.loc[:, "Stock Based Compensation", :],
                     trailing,
                 ),
-                trailing_sum(
-                    self._cash_flow_statement.loc[:, "Interest Paid", :], trailing
-                ),
+                interest_paid,
                 trailing_sum(
                     self._cash_flow_statement.loc[:, "Income Taxes Paid", :],
                     trailing,

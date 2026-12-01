@@ -217,6 +217,9 @@ class Ratios:
         sleep_timer: bool = False,
         user_subscription: str = "Free",
         analyst_estimates_cache: dict | None = None,
+        analyst_estimates_conversion: (
+            Callable[[pd.DataFrame], pd.DataFrame] | None
+        ) = None,
         period_end_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
         currency_function: Callable[[], pd.Series] | None = None,
         gross_domestic_product_function: Callable[[], pd.DataFrame] | None = None,
@@ -262,6 +265,9 @@ class Ratios:
                 instance), so this is what makes the fetch-once behaviour survive across separate
                 `toolkit.ratios.<method>()` calls rather than resetting every time. Defaults to
                 None, which uses a private dict scoped to this instance only.
+            analyst_estimates_conversion (Callable[[pd.DataFrame], pd.DataFrame], optional):
+                Converts the fetched analyst estimates to the currency of the prices, as the
+                Toolkit does with a currency. Defaults to None, which keeps them as fetched.
             period_end_dates (pd.DataFrame | Callable[[], pd.DataFrame], optional): The last day
                 of the fiscal period behind each statement column, with the tickers as index and
                 the periods as columns, as the Toolkit determines it (the filing days with
@@ -350,6 +356,7 @@ class Ratios:
         self._analyst_estimates_cache: dict = (
             analyst_estimates_cache if analyst_estimates_cache is not None else {}
         )
+        self._analyst_estimates_conversion = analyst_estimates_conversion
         self._available_custom_ratios_options: list[str] = []
         self._custom_ratios: pd.DataFrame = pd.DataFrame()
         self._custom_ratios_growth: pd.DataFrame = pd.DataFrame()
@@ -15096,6 +15103,10 @@ class Ratios:
                     user_subscription=self._user_subscription,
                 ),
             )
+            if self._analyst_estimates_conversion is not None:
+                fetched_analyst_estimates = self._analyst_estimates_conversion(
+                    fetched_analyst_estimates
+                )
             self._analyst_estimates_cache["data"] = fetched_analyst_estimates
 
         return self._analyst_estimates_cache.get("data", pd.DataFrame())

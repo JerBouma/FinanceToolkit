@@ -239,13 +239,25 @@ def test_an_unknown_risk_free_rate_is_refused(captured):
     assert not captured
 
 
-def test_the_tools_that_calculate_on_returns_take_the_currency(schemas):
-    # Performance, risk and portfolio convert the prices to the currency of an investor;
-    # portfolio_performance has the currency of its Portfolio.
-    for tool in ("performance", "risk", "portfolio"):
+def test_the_tools_on_tickers_take_the_currency(schemas):
+    # Every tool on tickers converts its amounts of money to the currency of an investor;
+    # the option chains stay in the listing currency, econometrics leaves it out to stay
+    # within the size of a tool and portfolio_performance has the currency of its Portfolio.
+    for tool in (
+        "market_data",
+        "valuation",
+        "profitability",
+        "momentum",
+        "models",
+        "etf",
+        "performance",
+        "risk",
+        "portfolio",
+    ):
         assert schemas[tool]["currency"]["default"] == ""
         assert types_of(schemas[tool]["currency"]) == {"string"}
-    assert "currency" not in schemas["models"]
+    assert "currency" not in schemas["options"]
+    assert "currency" not in schemas["econometrics"]
 
 
 def test_the_currency_of_another_tool_keeps_its_own_description(schemas):

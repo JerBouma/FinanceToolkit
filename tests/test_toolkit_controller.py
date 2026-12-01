@@ -1379,84 +1379,127 @@ def test_a_trailing_window_longer_than_the_statements_is_reported(statement, cap
     assert caplog.text.count("The trailing window of 100 periods is longer than") == 1
 
 
-def _currency_toolkit(monkeypatch, currency, listed):
+CURRENCY_DAYS = pd.period_range("2022-01-03", "2022-01-07", freq="D")
+# The dollar falls a fifth against the euro over the week; the pound stays at 0.8 euros.
+CURRENCY_RATES = {
+    "EURUSD=X": [1.0, 1.0625, 1.125, 1.1875, 1.25],
+    "EURGBP=X": [1.25] * 5,
+}
+
+
+def _currency_frame(prices, days=CURRENCY_DAYS):
+    """Daily historical data with a constant price per ticker (or a list per day)."""
+    data = {
+        (column, ticker): pd.Series(price, index=days, dtype=float)
+        for column in ["Open", "High", "Low", "Close", "Adj Close"]
+        for ticker, price in prices.items()
+    }
+    for ticker in prices:
+        data[("Volume", ticker)] = pd.Series(10.0, index=days)
+        data[("Dividends", ticker)] = pd.Series(0.0, index=days)
+        data[("Return", ticker)] = data[("Adj Close", ticker)].pct_change()
+        data[("Cumulative Return", ticker)] = (
+            data[("Adj Close", ticker)] / data[("Adj Close", ticker)].iloc[0]
+        )
+    return pd.DataFrame(data)
+
+
+class _Rates:
+    """The Toolkit of the exchange rates (and of the Benchmark's listing currency)."""
+
+    requested: list = []
+    rates: dict = CURRENCY_RATES
+    benchmark_currency = "USD"
+
+    def __init__(self, tickers, start, end, currency=None):
+        self.tickers = tickers
+        _Rates.requested.append((tickers, start, end, currency))
+
+    def _get_listing_currencies(self):
+        return pd.Series(dict.fromkeys(self.tickers, _Rates.benchmark_currency))
+
+    def get_historical_data(self, period):
+        frame = _currency_frame(
+            {ticker: _Rates.rates[ticker] for ticker in self.tickers}
+        )
+        # One ticker comes back without the ticker level.
+        return (
+            frame.xs(self.tickers[0], level=1, axis=1)
+            if len(self.tickers) == 1
+            else frame
+        )
+
+
+def _currency_toolkit(
+    monkeypatch, currency, listed, prices=None, benchmark=None, edit=None
+):
     """A Toolkit of a fund at 100 dollars and one at 50 euros while the dollar falls a fifth."""
     from financetoolkit import toolkit_controller
 
-    days = pd.period_range("2022-01-03", "2022-01-07", freq="D")
-    rate = [1.0, 1.0625, 1.125, 1.1875, 1.25]
-
-    def frame(prices):
-        data = {
-            (column, ticker): pd.Series(price, index=days, dtype=float)
-            for column in ["Open", "High", "Low", "Close", "Adj Close"]
-            for ticker, price in prices.items()
-        }
-        for ticker in prices:
-            data[("Volume", ticker)] = pd.Series(10.0, index=days)
-            data[("Dividends", ticker)] = pd.Series(0.0, index=days)
-            data[("Return", ticker)] = data[("Adj Close", ticker)].pct_change()
-            data[("Cumulative Return", ticker)] = (
-                data[("Adj Close", ticker)] / data[("Adj Close", ticker)].iloc[0]
-            )
-        return pd.DataFrame(data)
-
+    data = _currency_frame(prices or {"US": 100.0, "EU": 50.0})
+    if edit is not None:
+        data = edit(data)
     monkeypatch.setattr(
-        toolkit_controller,
-        "_get_historical_data",
-        lambda **kwargs: (frame({"US": 100.0, "EU": 50.0}), []),
+        toolkit_controller, "_get_historical_data", lambda **kwargs: (data.copy(), [])
     )
+    monkeypatch.setattr(_Rates, "requested", [])
+    monkeypatch.setattr(_Rates, "rates", dict(CURRENCY_RATES))
 
     toolkit = Toolkit(
-        tickers=["US", "EU"],
+        tickers=[ticker for ticker in data["Close"].columns if ticker != benchmark],
         start_date="2022-01-03",
         end_date="2022-01-07",
-        benchmark_ticker=None,
+        benchmark_ticker=benchmark,
         currency=currency,
         sleep_timer=False,
+        rounding=None,
     )
     toolkit._daily_risk_free_rate = risk_free_rate
     toolkit._daily_treasury_data = treasury_data
+    toolkit._historical_statistics = pd.DataFrame({"Currency": listed}).T
 
-    class Rates:
-        requested = []
+    monkeypatch.setattr(toolkit, "_other_toolkit", _Rates)
 
-        def __init__(self, tickers, start, end, currency=None):
-            Rates.requested.append((tickers, start, end))
-
-        def get_historical_data(self, period):
-            # One ticker comes back without the ticker level.
-            return frame({"EURUSD=X": rate}).xs("EURUSD=X", level=1, axis=1)
-
-    monkeypatch.setattr(toolkit, "_other_toolkit", Rates)
-    monkeypatch.setattr(toolkit, "_get_listing_currencies", lambda: pd.Series(listed))
-
-    return toolkit, Rates
+    return toolkit, _Rates
 
 
-def test_toolkit_currency_converts_the_prices_of_risk_performance_and_portfolio(
+def test_toolkit_currency_converts_the_historical_data_where_it_is_retrieved(
     monkeypatch,
 ):
     weights = {"US": 0.5, "EU": 0.5}
     listed, _ = _currency_toolkit(monkeypatch, None, {"US": "USD", "EU": "EUR"})
+    listed_allocation_error = pytest.raises(
+        InvalidArgumentError, match="different currencies"
+    )
+    with listed_allocation_error:
+        listed.portfolio.get_discrete_allocation(weights=weights, portfolio_value=1000)
     toolkit, rates = _currency_toolkit(monkeypatch, "eur", {"US": "USD", "EU": "EUR"})
 
-    converted = toolkit._get_currency_historical_data("daily")
+    converted = toolkit.get_historical_data(rounding=None)
 
     # 100 dollars are 100 euros at a rate of 1 and 80 euros at 1.25; the euro fund stays.
     assert converted[("Close", "US")].tolist() == pytest.approx(
         [100.0, 100 / 1.0625, 100 / 1.125, 100 / 1.1875, 80.0]
     )
     assert converted[("Close", "EU")].eq(50.0).all()
+    assert converted[("Return", "US")].iloc[-1] == pytest.approx(1.1875 / 1.25 - 1)
     assert converted[("Cumulative Return", "US")].iloc[-1] == pytest.approx(0.8)
-    # The rates are retrieved once, from ten days before the start date.
-    assert toolkit._get_currency_historical_data("daily") is converted
-    assert rates.requested == [(["EURUSD=X"], "2021-12-24", "2022-01-07")]
+    # The rates are retrieved once, from ten days before the prices the indicators look back on.
+    toolkit.get_historical_data(period="weekly")
+    toolkit._get_lookback_historical_data("daily")
+    # Up to today, so a quote takes the latest rate.
+    today = pd.Timestamp.now().strftime("%Y-%m-%d")
+    assert rates.requested == [(["EURUSD=X"], "2020-12-23", today, None)]
 
-    # The three modules calculate on the converted prices, the historical data stays as listed.
+    # Every period, the modules and the prices the indicators look back on are in euros.
+    weekly = toolkit.get_historical_data(period="weekly", rounding=None)
+    assert weekly[("Open", "US")].iloc[0] == pytest.approx(100.0)
+    assert weekly[("Low", "US")].iloc[0] == pytest.approx(80.0)
     for module in (toolkit.risk, toolkit.performance, toolkit.portfolio):
         pd.testing.assert_frame_equal(module._historical_data["daily"], converted)
-    assert toolkit.get_historical_data(rounding=None)[("Close", "US")].eq(100.0).all()
+    assert toolkit._get_lookback_historical_data("daily")[("Close", "US")].iloc[
+        -1
+    ] == pytest.approx(80.0)
     assert toolkit.risk.get_maximum_drawdown(period="daily", within_period=False)[
         "US"
     ] == pytest.approx(-0.2)
@@ -1464,14 +1507,12 @@ def test_toolkit_currency_converts_the_prices_of_risk_performance_and_portfolio(
         "US"
     ] == pytest.approx(0.0)
 
-    # The weekly data is converted from the daily data in the currency.
-    weekly = toolkit._get_currency_historical_data("weekly")
-    assert weekly[("Open", "US")].iloc[0] == pytest.approx(100.0)
-    assert weekly[("Low", "US")].iloc[0] == pytest.approx(80.0)
-
-    # Amounts in one currency add up, which those in the listing currencies do not.
-    with pytest.raises(InvalidArgumentError, match="different currencies"):
-        listed.portfolio.get_discrete_allocation(weights=weights, portfolio_value=1000)
+    # The prices are all in euros, so their amounts add up.
+    assert toolkit._get_listing_currencies().to_dict() == {"US": "EUR", "EU": "EUR"}
+    assert toolkit._get_listing_currencies(as_listed=True).to_dict() == {
+        "US": "USD",
+        "EU": "EUR",
+    }
     allocation = toolkit.portfolio.get_discrete_allocation(
         weights=weights, portfolio_value=1000
     )
@@ -1481,7 +1522,7 @@ def test_toolkit_currency_converts_the_prices_of_risk_performance_and_portfolio(
 def test_toolkit_currency_names_a_ticker_without_a_currency(monkeypatch, caplog):
     toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD"})
 
-    converted = toolkit._get_currency_historical_data("daily")
+    converted = toolkit.get_historical_data(rounding=None)
 
     assert converted[("Close", "US")].iloc[-1] == pytest.approx(80.0)
     assert converted[("Close", "EU")].eq(50.0).all()
@@ -1490,9 +1531,9 @@ def test_toolkit_currency_names_a_ticker_without_a_currency(monkeypatch, caplog)
         in caplog.text
     )
 
-    # Every calculation says so, as the MCP server keeps a Toolkit, without a new retrieval.
+    # Every request says so, as the MCP server keeps a Toolkit, without a new retrieval.
     caplog.clear()
-    assert toolkit._get_currency_historical_data("daily") is converted
+    toolkit.get_historical_data()
     assert "No currency found for EU" in caplog.text
     assert len(rates.requested) == 1
 
@@ -1500,6 +1541,8 @@ def test_toolkit_currency_names_a_ticker_without_a_currency(monkeypatch, caplog)
 def test_toolkit_currency_is_checked():
     assert Toolkit("AAPL", currency="GBp")._currency == "GBP"
     assert Toolkit("AAPL")._currency is None
+    # A currency converts the financial statements, whatever convert_currency says.
+    assert Toolkit("AAPL", currency="EUR", convert_currency=False)._convert_currency
 
     with pytest.raises(ValueError, match="valid currency code"):
         Toolkit("AAPL", currency="EURO")
@@ -1509,57 +1552,16 @@ def test_toolkit_currency_is_checked():
 
 
 def test_toolkit_currency_converts_the_benchmark_and_leaves_a_yield(monkeypatch):
-    from financetoolkit import toolkit_controller
-
-    days = pd.period_range("2022-01-03", "2022-01-07", freq="D")
-
-    def frame(prices):
-        data = {
-            (column, ticker): pd.Series(price, index=days, dtype=float)
-            for column in ["Open", "High", "Low", "Close", "Adj Close"]
-            for ticker, price in prices.items()
-        }
-        for ticker in prices:
-            data[("Volume", ticker)] = pd.Series(10.0, index=days)
-            data[("Dividends", ticker)] = pd.Series(0.0, index=days)
-            data[("Return", ticker)] = data[("Adj Close", ticker)].pct_change()
-            data[("Cumulative Return", ticker)] = 1.0
-        return pd.DataFrame(data)
-
-    monkeypatch.setattr(
-        toolkit_controller,
-        "_get_historical_data",
-        lambda **kwargs: (frame({"EU": 50.0, "^IRX": 4.0, "SPY": 400.0}), []),
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"EU": "EUR", "^IRX": "USD"},
+        prices={"EU": 50.0, "^IRX": 4.0, "SPY": 400.0},
+        benchmark="SPY",
     )
-    toolkit = Toolkit(
-        tickers=["EU", "^IRX"],
-        start_date="2022-01-03",
-        end_date="2022-01-07",
-        benchmark_ticker="SPY",
-        currency="EUR",
-        sleep_timer=False,
-    )
-    toolkit._daily_risk_free_rate = risk_free_rate
-    toolkit._daily_treasury_data = treasury_data
+    monkeypatch.setitem(_Rates.rates, "EURUSD=X", [1.25] * 5)
 
-    class Other:
-        def __init__(self, tickers, start, end, currency=None):
-            self.tickers = tickers
-
-        def _get_listing_currencies(self):
-            return pd.Series({"SPY": "USD"})
-
-        def get_historical_data(self, period):
-            return frame({"EURUSD=X": 1.25}).xs("EURUSD=X", level=1, axis=1)
-
-    monkeypatch.setattr(toolkit, "_other_toolkit", Other)
-    monkeypatch.setattr(
-        toolkit,
-        "_get_listing_currencies",
-        lambda: pd.Series({"EU": "EUR", "^IRX": "USD"}),
-    )
-
-    converted = toolkit._get_currency_historical_data("daily")
+    converted = toolkit.get_historical_data(rounding=None)
 
     # The benchmark is listed in dollars, although the Toolkit names it "Benchmark".
     assert converted[("Close", "Benchmark")].eq(320.0).all()
@@ -1572,14 +1574,12 @@ def test_toolkit_currency_names_prices_from_before_the_exchange_rate(
     monkeypatch, caplog
 ):
     toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
-    late = rates.get_historical_data
-
     # The rate starts on the third day: the two days before it have no price in euros.
-    monkeypatch.setattr(
-        rates, "get_historical_data", lambda self, period: late(self, period).iloc[2:]
+    monkeypatch.setitem(
+        rates.rates, "EURUSD=X", [float("nan"), float("nan"), 1.125, 1.1875, 1.25]
     )
 
-    converted = toolkit._get_currency_historical_data("daily")
+    converted = toolkit.get_historical_data(rounding=None)
 
     assert converted[("Close", "US")].isna().tolist() == [
         True,
@@ -1604,99 +1604,90 @@ def test_toolkit_currency_names_prices_from_before_the_exchange_rate(
 def test_toolkit_currency_names_the_date_of_each_ticker_without_an_exchange_rate(
     monkeypatch, caplog
 ):
-    toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "USD"})
-    late = rates.get_historical_data
-    monkeypatch.setattr(
-        rates, "get_historical_data", lambda self, period: late(self, period).iloc[2:]
-    )
-    # EU did not trade on the day the rate starts, so its first price in euros is a day later.
-    toolkit._get_module_historical_data("daily")
-    toolkit._daily_historical_data.loc["2022-01-05", ("Return", "EU")] = float("nan")
+    def did_not_trade(data):
+        # EU did not trade on the day the rate starts, so its first price in euros is a day later.
+        data.loc["2022-01-05", ("Return", "EU")] = float("nan")
+        return data
 
-    converted = toolkit._get_currency_historical_data("daily")
+    toolkit, rates = _currency_toolkit(
+        monkeypatch, "EUR", {"US": "USD", "EU": "USD"}, edit=did_not_trade
+    )
+    monkeypatch.setitem(
+        rates.rates, "EURUSD=X", [float("nan"), float("nan"), 1.125, 1.1875, 1.25]
+    )
+
+    converted = toolkit.get_historical_data(rounding=None)
 
     assert converted["Close"].notna().idxmax().astype(str).to_dict() == {
         "US": "2022-01-05",
         "EU": "2022-01-06",
     }
-    assert "available up to 2022-01-04 for US, so" in caplog.text
-    assert "available up to 2022-01-05 for EU, so" in caplog.text
+    assert "up to 2022-01-04 for US, so" in caplog.text
+    assert "up to 2022-01-05 for EU, so" in caplog.text
 
 
-def test_toolkit_currency_leaves_out_only_the_ticker_without_an_exchange_rate(
-    monkeypatch, caplog
-):
+def test_toolkit_currency_names_a_ticker_without_any_exchange_rate(monkeypatch, caplog):
     toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
-    monkeypatch.setattr(
-        rates, "get_historical_data", lambda self, period: pd.DataFrame()
-    )
+    monkeypatch.setitem(rates.rates, "EURUSD=X", [float("nan")] * 5)
 
-    converted = toolkit._get_currency_historical_data("daily")
+    converted = toolkit.get_historical_data(rounding=None)
 
     # The fund in euros keeps its prices, so a stress test still covers that part.
     assert converted[("Close", "US")].isna().all()
     assert converted[("Close", "EU")].eq(50.0).all()
     assert toolkit._get_currency_prices()["US"].isna().all()
-    assert "No exchange rate to EUR is available up to 2022-01-07 for US" in caplog.text
+    assert (
+        "No exchange rate to EUR is available for US (USD), so they have no prices in EUR."
+        in caplog.text
+    )
 
 
 def test_toolkit_currency_without_any_exchange_rate_names_it(monkeypatch):
-    toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
-    # The fund in euros has no prices at all, which is not for want of an exchange rate.
-    toolkit._get_module_historical_data("daily")
-    toolkit._daily_historical_data.loc[:, pd.IndexSlice[:, "EU"]] = float("nan")
-    arrived = rates.get_historical_data
-    back = []
-    monkeypatch.setattr(
-        rates,
-        "get_historical_data",
-        lambda self, period: arrived(self, period) if back else pd.DataFrame(),
+    toolkit, rates = _currency_toolkit(
+        monkeypatch, "EUR", {"US": "USD"}, prices={"US": 100.0}
     )
+    monkeypatch.setitem(rates.rates, "EURUSD=X", [float("nan")] * 5)
 
-    # Without a price in euros for any ticker a calculation would only report missing data.
+    # A valuation without a price in euros for any ticker says which rate is missing.
     with pytest.raises(
         ValueError,
         match=r"No exchange rate to EUR is available between 2022-01-03 and 2022-01-07 "
         r"for US \(EURUSD=X\)",
     ):
-        toolkit._get_currency_historical_data("daily")
+        toolkit._get_currency_prices()
 
-    # Nothing was kept, so the next calculation retrieves the rate again.
-    back.append(True)
-    assert toolkit._get_currency_historical_data("daily")[("Close", "US")].iloc[
+    # A rate that was not found is retrieved again when it is needed again.
+    monkeypatch.setitem(rates.rates, "EURUSD=X", CURRENCY_RATES["EURUSD=X"])
+    assert toolkit._get_exchange_rates({"US": "USD"})["EURUSD=X"].iloc[
         -1
-    ] == pytest.approx(80.0)
+    ] == pytest.approx(1.25)
 
 
 @pytest.mark.parametrize(
     "rate",
     [
         [1.0, 1.0625, 1.125, 1.1875, 1.25],
-        # At one on every trading day the data of the modules needs no converting.
+        # At one on every trading day the daily data needs no converting.
         [1.0, 1.0, 1.25, 1.0, 1.0],
     ],
 )
 def test_toolkit_currency_values_a_date_at_the_exchange_rate_of_that_date(
     monkeypatch, rate
 ):
-    toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
-    quoted = rates.get_historical_data
-    monkeypatch.setattr(
-        rates,
-        "get_historical_data",
-        lambda self, period: quoted(self, period).assign(**{"Adj Close": rate}),
-    )
     # Neither fund traded on the third day, while the rate went on.
-    toolkit._get_module_historical_data("daily")
-    toolkit._daily_historical_data = toolkit._daily_historical_data.drop(
-        index=pd.Period("2022-01-05", freq="D")
+    toolkit, rates = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "EU": "EUR"},
+        edit=lambda data: data.drop(index=pd.Period("2022-01-05", freq="D")),
     )
+    monkeypatch.setitem(rates.rates, "EURUSD=X", rate)
 
-    traded = toolkit._get_currency_historical_data("daily")
+    traded = toolkit.get_historical_data(rounding=None)
     valued = toolkit._get_currency_prices()
 
-    # The data of the modules has the trading days, the valuation also the day between
-    # them: 100 dollars at the rate of each date.
+    # The daily data has the trading days, the valuation also the day between them: 100
+    # dollars at the rate of each date.
     assert len(traded) == len(valued) - 1
     assert valued["US"].tolist() == pytest.approx([100 / value for value in rate])
     # A fund in euros (or a yield, which is averaged) is not carried to a date it has none.
@@ -1707,15 +1698,20 @@ def test_toolkit_currency_values_a_date_at_the_exchange_rate_of_that_date(
 def test_toolkit_currency_values_the_assets_of_an_attribution_as_their_sector_funds(
     monkeypatch,
 ):
-    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
-    rate = pd.Series([1.0, 1.0625, 1.125, 1.1875, 1.25])
-    # The fund in euros follows the one in dollars, whose exchange is closed on Thursday
-    # while the range goes on: a flat bar without a return.
-    toolkit._get_module_historical_data("daily")
-    daily = toolkit._daily_historical_data
-    for column in ["Open", "High", "Low", "Close", "Adj Close"]:
-        daily[(column, "EU")] = (100 / rate).to_numpy()
-    daily.loc["2022-01-06", ("Return", "US")] = float("nan")
+    rate = pd.Series(CURRENCY_RATES["EURUSD=X"])
+
+    def follow_the_dollar(data):
+        # The fund in euros follows the one in dollars, whose exchange is closed on Thursday
+        # while the range goes on: a flat bar without a return.
+        for column in ["Open", "High", "Low", "Close", "Adj Close"]:
+            data[(column, "EU")] = (100 / rate).to_numpy()
+        data[("Return", "EU")] = data[("Adj Close", "EU")].pct_change()
+        data.loc["2022-01-06", ("Return", "US")] = float("nan")
+        return data
+
+    toolkit, _ = _currency_toolkit(
+        monkeypatch, "EUR", {"US": "USD", "EU": "EUR"}, edit=follow_the_dollar
+    )
 
     portfolio = toolkit.portfolio
     portfolio._benchmark_name = "SPY"
@@ -1748,7 +1744,7 @@ def test_other_prices_and_returns_are_in_the_currency_of_the_toolkit(
     toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
     asked = []
 
-    converted = toolkit._get_currency_historical_data("daily")
+    converted = toolkit.get_historical_data(rounding=None)
     valued = toolkit._get_currency_prices()
 
     class Other:
@@ -1756,7 +1752,7 @@ def test_other_prices_and_returns_are_in_the_currency_of_the_toolkit(
             self.tickers = tickers
             asked.append((tickers, start, end, currency))
 
-        def _get_currency_historical_data(self, period):
+        def get_historical_data(self, period):
             return converted
 
         def _get_currency_prices(self):
@@ -1784,3 +1780,103 @@ def test_other_prices_and_returns_are_in_the_currency_of_the_toolkit(
     )
     assert empty.empty and list(empty.columns) == ["OLD"]
     assert "The prices between 2000-03-24 and 2002-10-09 are left out." in caplog.text
+
+
+def test_toolkit_currency_converts_the_statements_to_it(monkeypatch):
+    from financetoolkit import toolkit_controller
+
+    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    toolkit._statistics_statement = pd.DataFrame(
+        {"2021": ["USD", "GBP"]},
+        index=pd.MultiIndex.from_tuples(
+            [("US", "Reported Currency"), ("EU", "Reported Currency")]
+        ),
+    )
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_historical_data",
+        lambda **kwargs: (_currency_frame({"USDEUR=X": 0.8, "GBPEUR=X": 1.2}), []),
+    )
+
+    toolkit.get_exchange_rates()
+
+    # From the currency each company reports in to the euro, not to the listing currency.
+    assert toolkit._statement_currencies.to_dict() == {
+        "US": "USDEUR=X",
+        "EU": "GBPEUR=X",
+    }
+    statement = pd.DataFrame(
+        {"2021": [10.0, 10.0]},
+        index=pd.MultiIndex.from_tuples([("US", "Revenue"), ("EU", "Revenue")]),
+    )
+    converted = toolkit_controller.currencies_model.convert_currencies(
+        statement,
+        toolkit._statement_currencies,
+        pd.DataFrame({"USDEUR=X": [0.8], "GBPEUR=X": [1.2]}, index=["2021"]),
+    )
+    assert converted["2021"].tolist() == pytest.approx([8.0, 12.0])
+
+
+def test_toolkit_currency_converts_quotes_and_estimates_at_the_rate_of_the_end_date(
+    monkeypatch,
+):
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "UK": "GBp"},
+        prices={"US": 100.0, "UK": 1000.0},
+    )
+    profile = pd.DataFrame(
+        {
+            "US": {
+                "Price": 100.0,
+                "Market Capitalization": 1e9,
+                "Range": "90-110",
+                "Currency": "USD",
+                "Beta": 1.1,
+            },
+            "UK": {
+                "Price": 1000.0,
+                "Market Capitalization": 1e9,
+                "Range": "900-1100",
+                "Currency": "GBp",
+                "Beta": 0.9,
+            },
+        }
+    )
+
+    converted = toolkit._convert_at_latest_rate(
+        profile, ["Price"], major_rows=("Market Capitalization",)
+    )
+
+    # At 1.25 dollars to the euro; a London price is in pence and its market cap in pounds.
+    assert converted.loc["Price"].tolist() == pytest.approx([80.0, 1000 / 100 / 1.25])
+    assert converted.loc["Market Capitalization"].tolist() == pytest.approx(
+        [8e8, 1e9 / 1.25]
+    )
+    assert converted.loc["Range"].tolist() == ["72.0-88.0", "7.2-8.8"]
+    assert converted.loc["Currency"].tolist() == ["EUR", "EUR"]
+    assert converted.loc["Beta"].tolist() == [1.1, 0.9]
+
+    # The estimates from the currency each company reports in, without the analyst counts.
+    monkeypatch.setattr(toolkit, "get_exchange_rates", lambda: None)
+    toolkit._statement_currencies = pd.Series({"US": "USDEUR=X", "UK": "EUREUR=X"})
+    toolkit._daily_exchange_rate_data = pd.DataFrame(
+        {("Adj Close", "USDEUR=X"): [0.9, 0.8, float("nan")]},
+        index=pd.period_range("2022-01-05", periods=3, freq="D"),
+    )
+    estimates = pd.DataFrame(
+        {"2023": [10.0, 5.0, 4.0, 3.0]},
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("US", "Estimated EPS Average"),
+                ("US", "Number of Analysts EPS"),
+                ("UK", "Estimated EPS Average"),
+                ("UK", "Number of Analysts EPS"),
+            ]
+        ),
+    )
+
+    assert toolkit._convert_analyst_estimates(estimates)[
+        "2023"
+    ].tolist() == pytest.approx([8.0, 5.0, 4.0, 3.0])

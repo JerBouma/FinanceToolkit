@@ -1010,6 +1010,167 @@ def convert_daily_to_other_period(
     return period_historical_data
 
 
+def convert_prices_currency(
+    prices: pd.DataFrame,
+    currencies: dict[str, str],
+    currency: str,
+    exchange_rates: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """
+    Converts prices from the currency each ticker is listed in to one currency, each date
+    at the exchange rate of that date or the last one before it, and prices in pence divided
+    by 100 (see `portfolio_model.convert_prices`).
+
+    A ticker whose exchange rate is not available has no prices in the currency, on the dates
+    before the rate starts or on all of them, while the other tickers keep theirs.
+
+    Args:
+        prices (pd.DataFrame): The prices, one column per ticker, on a daily date index.
+        currencies (dict[str, str]): The currency each ticker is listed in, e.g.
+            {"ASML.AS": "EUR", "VOD.L": "GBp"}. A ticker without one is taken to be
+            listed in `currency`.
+        currency (str): The currency to convert to, e.g. "EUR".
+        exchange_rates (pd.DataFrame | None, optional): The daily exchange rates, one
+            column per rate of `portfolio_model.get_exchange_rate_ticker` (e.g. EURUSD=X).
+            Defaults to None, for prices that need no exchange rate.
+
+    Returns:
+        pd.DataFrame: The prices in the currency.
+    """
+    # The Portfolio module is imported when it is first used.
+    from financetoolkit.portfolio import portfolio_model  # noqa: PLC0415
+
+    rates = {
+        ticker: portfolio_model.get_exchange_rate_ticker(
+            currency, currencies.get(ticker) or currency
+        )
+        for ticker in prices.columns
+    }
+    with_rate = [
+        ticker
+        for ticker, rate in rates.items()
+        if rate is None
+        or (
+            exchange_rates is not None
+            and rate in exchange_rates.columns
+            and exchange_rates[rate].notna().any()
+        )
+    ]
+
+    return portfolio_model.convert_prices(
+        prices[with_rate], currencies, currency, exchange_rates
+    ).reindex(columns=prices.columns)
+
+
+def convert_historical_data_currency(
+    daily_historical_data: pd.DataFrame,
+    currencies: dict[str, str],
+    currency: str,
+    exchange_rates: pd.DataFrame | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    return_column: str = "Adj Close",
+) -> pd.DataFrame:
+    """
+    Converts daily historical data from the currency each ticker is listed in to one
+    currency, that of an investor, so that the returns include the moves of the exchange
+    rates that investor sees.
+
+    Open, High, Low, Close, Adj Close and Dividends are converted at the exchange rate of
+    their day, or the last one before it, and prices in pence are divided by 100 (see
+    `convert_prices_currency`). The flat bar of a date the ticker did not trade (see
+    `fill_non_trading_days`) keeps the rate of its last trading day, so it stays at the last
+    traded price; a valuation at such a date takes `convert_prices_currency` instead. The
+    Volume stays the number of shares. It also
+    calculates again, for the tickers that are converted:
+        - Return: The return in the currency, (1 + Return) times the change in the exchange
+          rate since the ticker's previous trading day, minus 1. A date without a Return
+          keeps none, such as a date the ticker did not trade (see `fill_non_trading_days`),
+          so the return of its next trading day holds the move of the rate over both.
+        - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return).
+
+    A ticker listed in the currency keeps its data as it is, and data in which every ticker
+    is, is returned as it was given. A ticker whose exchange rate is not available has no
+    prices and returns in the currency, on the dates before a rate starts or on all of them.
+
+    Args:
+        daily_historical_data (pd.DataFrame): The daily historical data with (column,
+            ticker) columns.
+        currencies (dict[str, str]): The currency each ticker is listed in, e.g.
+            {"ASML.AS": "EUR", "VOD.L": "GBp"}. A ticker without one is taken to be
+            listed in `currency`.
+        currency (str): The currency to convert to, e.g. "EUR".
+        exchange_rates (pd.DataFrame | None, optional): The daily exchange rates, one
+            column per rate of `portfolio_model.get_exchange_rate_ticker` (e.g. EURUSD=X).
+            Defaults to None, for prices that need no exchange rate.
+        start (str | None, optional): The start of the range the cumulative return is
+            based on. Defaults to None.
+        end (str | None, optional): The end of the range the cumulative return is based
+            on. Defaults to None.
+        return_column (str, optional): The column the return is calculated from.
+            Defaults to "Adj Close", which makes the return a total return.
+
+    Returns:
+        pd.DataFrame: The daily historical data in the currency.
+    """
+    columns = daily_historical_data.columns.get_level_values(0).unique()
+    prices = daily_historical_data[return_column]
+
+    # What 1 of the currency each ticker is listed in is worth in the currency, per day.
+    factors = convert_prices_currency(
+        pd.DataFrame(1.0, index=prices.index, columns=prices.columns),
+        currencies,
+        currency,
+        exchange_rates,
+    )
+    listed = factors.columns[factors.eq(1).all()]
+
+    if len(listed) == len(factors.columns):
+        return daily_historical_data
+
+    # A date the ticker did not trade keeps the rate of its last trading day: nothing traded,
+    # so its flat bar stays flat (a period that ends on it closes at the last traded price)
+    # and the move of the rate is in the return of the next trading day.
+    factors = factors.where(
+        prices.notna()
+        & ~helpers.get_non_trading_days(daily_historical_data, return_column)
+    ).ffill()
+
+    converted = daily_historical_data.copy()
+
+    for column in ("Open", "High", "Low", "Close", "Adj Close", "Dividends"):
+        if column in columns:
+            values = daily_historical_data[column]
+            converted[column] = (values * factors[values.columns]).to_numpy()
+
+    if "Return" in columns:
+        returns = daily_historical_data["Return"][prices.columns]
+        in_currency = (1 + returns) * factors / factors.shift() - 1
+        in_currency[listed] = returns[listed]
+        converted["Return"] = drop_non_finite(
+            in_currency[converted["Return"].columns]
+        ).to_numpy()
+
+    if "Cumulative Return" in columns:
+        returns = converted.loc[start:end, "Return"].fillna(0)
+
+        with contextlib.suppress(IndexError):
+            returns.iloc[0] = 0
+
+        cumulative = (
+            (1 + returns)
+            .cumprod()
+            .where(converted.loc[start:end, return_column].notna())
+            .reindex(converted.index)
+        )
+        cumulative[listed] = daily_historical_data["Cumulative Return"][listed]
+        converted["Cumulative Return"] = cumulative[
+            converted["Cumulative Return"].columns
+        ].to_numpy()
+
+    return converted
+
+
 def calculate_period_average(
     period: str,
     daily_data: pd.DataFrame,

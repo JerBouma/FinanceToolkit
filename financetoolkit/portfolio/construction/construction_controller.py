@@ -559,6 +559,7 @@ class PortfolioConstruction(
 
     Prices and returns are in each asset's own listing currency, not converted to one: a
     portfolio of assets in different currencies adds up returns in those currencies, which a
-    logged warning names. Given weights that sum to less than one hold the rest as cash at
+    logged warning names. A Toolkit with a currency (Toolkit(currency="EUR")) converts them
+    to that currency first. Given weights that sum to less than one hold the rest as cash at
     the risk free rate, and weights above one borrow the difference at it.
     """

@@ -175,6 +175,9 @@ MISSING_DATA_PATTERN = re.compile(
     # several currencies added up as listed, and a late listing that shortens the sample.
     r"|^The weights sum to \d+\.\d+(?::| and are scaled)"
     r"|^The assets' prices are in different currencies\b|^The sample starts on\b"
+    # A Toolkit with a currency: a ticker left unconverted, and intraday data, which is not.
+    r"|^No currency found for\b|^The intraday data is in the currency\b"
+    r"|^No exchange rate to \w+ is available up to\b|\bThe prices between .+ are left out\.$"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

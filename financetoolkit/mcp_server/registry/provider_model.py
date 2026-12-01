@@ -363,6 +363,7 @@ class ToolkitProvider:
         benchmark_ticker: str = "SPY",
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
+        toolkit_currency: str = "",
         portfolio: dict[str, Any] | None = None,
         **method_kwargs: Any,
     ) -> Any:
@@ -396,6 +397,9 @@ class ToolkitProvider:
                 rate ("13w", "5y", "10y" or "30y"). Defaults to ``"10y"``.
             toolkit_basket (bool): Whether the Toolkit adds up the tickers into a "Total"
                 (Toolkit(basket=True)). Defaults to ``False``.
+            toolkit_currency (str): The currency of the investor the Risk, Performance and
+                Portfolio modules convert the prices to (Toolkit(currency="EUR")).
+                Defaults to ``""``, each ticker in its listing currency.
             portfolio (dict[str, Any] | None): The portfolio of a ``"portfolio"`` category
                 call: transactions, holdings, weights or a preset, with optional
                 start_date, initial_value, rebalancing and currency (see
@@ -439,6 +443,7 @@ class ToolkitProvider:
             "benchmark_ticker": benchmark_ticker,
             "risk_free_rate": toolkit_risk_free_rate,
             "basket": toolkit_basket,
+            "currency": toolkit_currency,
             "portfolio": portfolio or {},
             # Every keyword argument, whatever its type: filtering to scalars here dropped list-valued arguments from the key entirely, so `lag=[1, 4]` and `lag=[5, 10]` hashed the same and the second call was answered with the first one's frame. The key derivation canonicalises nested structures itself, so nothing has to be excluded to keep it stable.  # noqa: E501
             **method_kwargs,
@@ -516,6 +521,7 @@ class ToolkitProvider:
                     benchmark_ticker=benchmark_ticker,
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
+                    toolkit_currency=toolkit_currency,
                     api_key=effective_key,
                     fred_api_key=effective_fred_key,
                     **method_kwargs,
@@ -536,6 +542,7 @@ class ToolkitProvider:
                     benchmark_ticker=benchmark_ticker,
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
+                    toolkit_currency=toolkit_currency,
                     api_key=effective_key,
                     fred_api_key=effective_fred_key,
                     **method_kwargs,
@@ -610,12 +617,20 @@ class ToolkitProvider:
             )
         # An empty result is not cached: it usually means a missing API key or an
         # unreachable source, and a cached copy would keep answering "No data available"
-        # after the key is added or the source is back.
+        # after the key is added or the source is back. Neither is one in which a ticker
+        # was left unconverted or without prices because its currency or exchange rate was
+        # not found: the cached copy would outlive the Toolkit that could not find it.
         if (
             self._cache_ttl
             and isinstance(result, pd.DataFrame)
             and not result.empty
             and bool(result.notna().to_numpy().any())
+            and not any(
+                str(message).startswith(
+                    ("No currency found for", "No exchange rate to")
+                )
+                for message in (call_messages or [])[first_message:]
+            )
         ):
             self._cache.set(
                 source=MCP_CACHE_SOURCE,
@@ -752,10 +767,11 @@ class ToolkitProvider:
         fred_api_key: str = "",
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
+        toolkit_currency: str = "",
     ) -> list[str]:
         """Return human-readable notes describing data transformations applied to
-        the most recent result for the given Toolkit instance (benchmark handling,
-        fiscal-year relabelling and currency conversion).
+        the most recent result for the given Toolkit instance (benchmark handling, the
+        currency of an investor, fiscal-year relabelling and currency conversion).
 
         Args:
             tickers (list[str]): The ticker symbols of the request.
@@ -771,6 +787,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
+            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
+                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
+                Defaults to "", each ticker in its listing currency.
 
         Returns:
             list[str]: The notes. An empty list when no transformations were applied or
@@ -783,6 +802,15 @@ class ToolkitProvider:
         _, benchmark_note = resolve_benchmark_ticker(tickers, benchmark_ticker)
         if benchmark_note:
             notes.append(benchmark_note)
+
+        # From the request as well: an answer in the currency of an investor reads like one in
+        # the listing currencies, so it says which it is.
+        if toolkit_currency:
+            notes.append(
+                f"Prices and returns are converted to {toolkit_currency} at the exchange rate "
+                "of each day, except those of a ticker another note names as left unconverted "
+                "or without an exchange rate."
+            )
 
         try:
             effective_key = resolve_api_key() or api_key or self._api_key
@@ -797,6 +825,7 @@ class ToolkitProvider:
                 benchmark_ticker=benchmark_ticker,
                 toolkit_risk_free_rate=toolkit_risk_free_rate,
                 toolkit_basket=toolkit_basket,
+                toolkit_currency=toolkit_currency,
                 api_key=effective_key,
                 fred_api_key=effective_fred_key,
             )
@@ -925,6 +954,7 @@ class ToolkitProvider:
         fred_api_key: str = "",
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
+        toolkit_currency: str = "",
     ) -> Toolkit:
         """
         Return a (potentially cached) Toolkit instance for the requested tickers and date range.
@@ -953,6 +983,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
+            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
+                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
+                Defaults to "", each ticker in its listing currency.
 
         Returns:
             Toolkit: A Toolkit instance configured for the requested tickers and parameters.
@@ -976,6 +1009,7 @@ class ToolkitProvider:
             f"{','.join(upper_tickers)}"
             f"|{start_date}|{end_date}|{quarterly}"
             f"|{benchmark_ticker or 'none'}|{toolkit_risk_free_rate}|{toolkit_basket}"
+            f"|{toolkit_currency}"
             f"|{key_hash}"
         )
 
@@ -998,6 +1032,7 @@ class ToolkitProvider:
                 benchmark_ticker=benchmark_ticker,
                 risk_free_rate=toolkit_risk_free_rate,
                 basket=toolkit_basket,
+                currency=toolkit_currency or None,
                 use_cached_data=self._use_cached_data,
                 rounding=None,
             )
@@ -1016,6 +1051,7 @@ class ToolkitProvider:
         fred_api_key: str = "",
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
+        toolkit_currency: str = "",
         **kwargs: Any,
     ) -> pd.DataFrame | pd.Series | dict | float | int | str:
         """
@@ -1038,6 +1074,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
+            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
+                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
+                Defaults to "", each ticker in its listing currency.
             **kwargs: Arbitrary keyword arguments forwarded to the resolved sub-module method.
 
         Returns:
@@ -1054,6 +1093,7 @@ class ToolkitProvider:
             fred_api_key=fred_api_key,
             toolkit_risk_free_rate=toolkit_risk_free_rate,
             toolkit_basket=toolkit_basket,
+            toolkit_currency=toolkit_currency,
         )
         with hold_lock(self.instance_lock(toolkit_instance)):
             module = getattr(toolkit_instance, module_name)
@@ -1071,6 +1111,7 @@ class ToolkitProvider:
         fred_api_key: str = "",
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
+        toolkit_currency: str = "",
         **kwargs: Any,
     ) -> pd.DataFrame | pd.Series | dict | float | int | str:
         """
@@ -1093,6 +1134,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
+            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
+                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
+                Defaults to "", each ticker in its listing currency.
             **kwargs (Any): Additional keyword arguments forwarded to the invoked Toolkit method.
 
         Returns:
@@ -1109,6 +1153,7 @@ class ToolkitProvider:
             fred_api_key=fred_api_key,
             toolkit_risk_free_rate=toolkit_risk_free_rate,
             toolkit_basket=toolkit_basket,
+            toolkit_currency=toolkit_currency,
         )
         with hold_lock(self.instance_lock(toolkit_instance)):
             return getattr(toolkit_instance, method_name)(**kwargs)

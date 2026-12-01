@@ -890,6 +890,21 @@ def test_a_ranking_of_amounts_in_different_currencies_says_so(
     assert '"Rank"' in text
     assert ("in each ticker's own currency (AAPL: USD, ASML.AS: EUR)" in text) is noted
 
+    # In the currency of an investor the values calculated from prices are in that one.
+    if noted:
+        in_euros = asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "risk",
+                {
+                    "indicator": "get_value_at_risk",
+                    "tickers": "AAPL,ASML.AS",
+                    "rank": True,
+                    "currency": "EUR",
+                },
+            )
+        )[0].text
+        assert "compares unlike units" not in in_euros
+
 
 @pytest.mark.parametrize(
     ("tool", "indicator", "name"),

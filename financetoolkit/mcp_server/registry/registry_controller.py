@@ -490,6 +490,16 @@ UNIVERSAL_PARAMETERS = (
 )
 
 
+# The currency of the Toolkit, which the tools that calculate on returns take (performance,
+# risk and portfolio). It is not a shared description: an indicator of another tool has a
+# currency of its own (the commodity prices), and so has the Portfolio below.
+_TOOLKIT_CURRENCY_DESCRIPTION = (
+    "The currency of the investor, e.g. 'EUR': the prices are converted from each ticker's "
+    "listing currency at each day's exchange rate before the returns are taken, so the "
+    "results include the moves of the exchange rates. Left empty, each ticker stays in its "
+    "own listing currency."
+)
+
 # The inputs that describe the portfolio of the portfolio_performance tool. They replace the
 # shared descriptions there: its start_date only applies to holdings, weights and presets,
 # and its weights are a portfolio rather than the weights of the portfolio tool.
@@ -1959,6 +1969,8 @@ class RouterGroupSpec(NamedTuple):
         basket (bool): Whether the tool takes the Toolkit's basket, for the tools that read
             the financial statements (the statements, ratios and models, and the series of
             econometrics), which then add up the tickers into a "Total".
+        currency (bool): Whether the tool takes the Toolkit's currency, for the modules that
+            calculate in the currency of an investor (performance, risk, portfolio).
     """
 
     tool_name: str
@@ -1972,6 +1984,7 @@ class RouterGroupSpec(NamedTuple):
     description: str | None = None
     risk_free_rate: bool = False
     basket: bool = False
+    currency: bool = False
 
 
 def _split_values(value: object) -> list[str]:
@@ -2562,6 +2575,7 @@ class ToolRegistry:
                     description=raw.get("description"),
                     risk_free_rate=bool(raw.get("risk_free_rate")),
                     basket=bool(raw.get("basket")),
+                    currency=bool(raw.get("currency")),
                 )
             )
         return specifications
@@ -3325,6 +3339,23 @@ class ToolRegistry:
                 spec.basket and to_boolean(kwargs.pop("basket", False))
             )
 
+            # The Toolkit's own setting as well: the currency of the investor the prices are
+            # converted to before the returns are taken.
+            toolkit_currency = ""
+            if spec.currency:
+                toolkit_currency = str(kwargs.pop("currency", None) or "").strip()
+                if toolkit_currency and not CURRENCY_PATTERN.match(toolkit_currency):
+                    record_outcome("invalid", tool_name, method_name)
+                    raise ToolError(
+                        f"Invalid `currency` for `{tool_name}` (`{method_name}`): "
+                        f"{toolkit_currency!r}. Please use a three-letter code such as 'EUR'."
+                    )
+                # One Toolkit per currency, however it is written (pence are pounds here),
+                # resolved as the Toolkit does: ZAc is the rand, which ZAC is not.
+                toolkit_currency = currencies_model.get_major_currency(
+                    toolkit_currency
+                ).upper()
+
             # rank is handled here as well, unless the indicator ranks itself.
             rank_tickers = "rank" not in method_param_names.get(
                 method_name, set()
@@ -3712,6 +3743,7 @@ class ToolRegistry:
                             benchmark_ticker=benchmark_ticker,
                             toolkit_risk_free_rate=toolkit_risk_free_rate,
                             toolkit_basket=toolkit_basket,
+                            toolkit_currency=toolkit_currency,
                             **method_kwargs,
                         )
                         upper_tickers = {ticker.upper() for ticker in tickers or []}
@@ -3729,6 +3761,7 @@ class ToolRegistry:
                                 benchmark_ticker=None,
                                 toolkit_risk_free_rate=toolkit_risk_free_rate,
                                 toolkit_basket=toolkit_basket,
+                                toolkit_currency=toolkit_currency,
                                 **method_kwargs,
                             )
                     input_info = call_input_info()
@@ -3807,6 +3840,7 @@ class ToolRegistry:
                     "fred_api_key": provider._fred_api_key,
                     "toolkit_risk_free_rate": toolkit_risk_free_rate,
                     "toolkit_basket": toolkit_basket,
+                    "toolkit_currency": toolkit_currency,
                 }
                 notes: list[str] = []
                 if dispatch_category in ("ticker", "toolkit") and tickers:
@@ -3820,6 +3854,7 @@ class ToolRegistry:
                         fred_api_key=provider._fred_api_key,
                         toolkit_risk_free_rate=toolkit_risk_free_rate,
                         toolkit_basket=toolkit_basket,
+                        toolkit_currency=toolkit_currency,
                     )
                 # The Toolkit of a request is shared by its calls, so its fiscal years can
                 # be relabelled by an earlier call on financial statements; that only
@@ -4305,17 +4340,24 @@ class ToolRegistry:
                                     fred_api_key=provider._fred_api_key,
                                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                                     toolkit_basket=toolkit_basket,
+                                    toolkit_currency=toolkit_currency,
                                 ).items()
                                 if ticker in ranked_tickers
                             }
                             if len(set(currencies.values())) > 1:
+                                listed = ", ".join(
+                                    f"{ticker}: {currency}"
+                                    for ticker, currency in currencies.items()
+                                )
                                 notes.append(
-                                    "The values are in each ticker's own currency ("
-                                    + ", ".join(
-                                        f"{ticker}: {currency}"
-                                        for ticker, currency in currencies.items()
-                                    )
-                                    + "), so the ranking compares unlike units; "
+                                    # Only what is calculated from the prices is converted.
+                                    f"The tickers are listed in different currencies ({listed}): "
+                                    f"a value calculated from prices is in {toolkit_currency}, "
+                                    "one that comes from the market cap or the financial "
+                                    "statements is in each ticker's own currency."
+                                    if toolkit_currency
+                                    else f"The values are in each ticker's own currency ({listed}), "
+                                    "so the ranking compares unlike units; "
                                     "convert them to one currency before comparing."
                                 )
                 # Most economic series are yearly only, whatever quarterly asks for, and a
@@ -4552,6 +4594,8 @@ class ToolRegistry:
             )
         if spec.basket:
             common.append(P("basket", POS, default=False, annotation=bool))
+        if spec.currency:
+            common.append(P("currency", POS, default="", annotation=str))
         portfolio_tool = category == inspector.categories.get("portfolio", "portfolio")
         sig_params = [indicator_param] + [
             P(
@@ -4564,7 +4608,11 @@ class ToolRegistry:
                     description=(
                         _PORTFOLIO_PARAM_DESCRIPTIONS.get(p.name)
                         if portfolio_tool
-                        else None
+                        else (
+                            _TOOLKIT_CURRENCY_DESCRIPTION
+                            if p.name == "currency"
+                            else None
+                        )
                     ),
                 ),
             )
@@ -4844,6 +4892,11 @@ class ToolRegistry:
                     _PORTFOLIO_PARAM_DESCRIPTIONS.get(name)
                     if spec.category
                     == self._inspector.categories.get("portfolio", "portfolio")
+                    else None
+                )
+                or (
+                    _TOOLKIT_CURRENCY_DESCRIPTION
+                    if spec.currency and name == "currency"
                     else None
                 )
                 or _PARAM_DESCRIPTIONS.get(name, "")

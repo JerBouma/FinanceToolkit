@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from financetoolkit.helpers import label_holdings
+from financetoolkit.utilities import logger_model
+
+logger = logger_model.get_logger()
 
 if TYPE_CHECKING:
     from financetoolkit.toolkit_controller import Toolkit
@@ -15,7 +18,8 @@ def get_prices(
     tickers: list[str],
     start: str,
     end: str,
-    other_toolkit: Callable[[list[str], str, str], "Toolkit"],
+    other_toolkit: Callable[..., "Toolkit"],
+    currency: str | None = None,
 ) -> pd.DataFrame:
     """
     Retrieve the daily adjusted close of other assets, such as the holdings of a benchmark.
@@ -24,13 +28,29 @@ def get_prices(
         tickers (list[str]): The tickers.
         start (str): The start date (YYYY-MM-DD).
         end (str): The end date (YYYY-MM-DD).
-        other_toolkit (Callable[[list[str], str, str], Toolkit]): Builds a Toolkit of other
-            tickers between two dates, sharing the API key, cache and source of the caller's.
+        other_toolkit (Callable[..., Toolkit]): Builds a Toolkit of other tickers between two
+            dates, and with a currency as its fourth argument one whose prices are converted to
+            it, sharing the API key, cache and source of the caller's.
+        currency (str | None, optional): The currency to convert the prices to, e.g. "EUR":
+            every date has the last price at the exchange rate of that date, as the value at
+            the start or end of a stress scenario is. Defaults to None, the currency each
+            asset is listed in.
 
     Returns:
         pd.DataFrame: The daily adjusted close per ticker (columns), without rows when there
-            are no prices.
+            are no prices. With a currency, a ticker without an exchange rate for these dates
+            has no prices, and there are no rows when none of them has one; both are logged.
     """
+    if currency:
+        try:
+            return other_toolkit(tickers, start, end, currency)._get_currency_prices()
+        except ValueError as error:
+            # No ticker has an exchange rate on these dates (those of an early crisis).
+            logger.warning(
+                "%s The prices between %s and %s are left out.", error, start, end
+            )
+            return pd.DataFrame(columns=tickers)
+
     historical = other_toolkit(tickers, start, end).get_historical_data(period="daily")
     if historical.empty:
         return pd.DataFrame(columns=tickers)

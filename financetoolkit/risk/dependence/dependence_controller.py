@@ -49,6 +49,9 @@ class DependenceRisk:
         Callable[[], tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]]
         | None
     ) = None
+    # A Toolkit with a currency sets this to it: its prices, and so the market cap of SRISK,
+    # are then in that currency while the liabilities of the statements are not.
+    _currency: str | None = None
     # The Toolkit sets these to the benchmark ticker (reported as "Benchmark") and to a function
     # returning the returns of tickers outside the Toolkit for a period, so a market or system
     # ticker can be named as it trades, also when it is not one of the tickers.
@@ -1209,8 +1212,9 @@ class DependenceRisk:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Raises:
-            ValueError: If the period is not monthly, quarterly or yearly, or if the Toolkit has no
-                benchmark and no market_ticker is given.
+            ValueError: If the period is not monthly, quarterly or yearly, if the Toolkit has no
+                benchmark and no market_ticker is given, or if the Toolkit has a currency, as the
+                liabilities of the statements are not converted to it.
 
         Returns:
             pd.DataFrame: The Beta, LRMES, Total Liabilities, Market Cap, SRISK and SRISK Share, with the
@@ -1266,6 +1270,12 @@ class DependenceRisk:
 
         check_period(period, ["monthly", "quarterly", "yearly"])
         check_rolling(rolling, self._historical_data, period)
+        if self._currency:
+            raise ValueError(
+                "SRISK compares the liabilities of the financial statements with the market cap, "
+                f"and the statements are not converted to the currency of the Toolkit ({self._currency}). "
+                "Please use a Toolkit without a currency for SRISK."
+            )
         if self._capital_shortfall_function is None:
             raise ValueError(
                 "SRISK needs the Total Liabilities and share count of the financial statements, "

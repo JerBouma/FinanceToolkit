@@ -2,6 +2,8 @@
 
 __docformat__ = "google"
 
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
 
@@ -44,6 +46,10 @@ class AttributionConstruction:
     Exposures and attribution: the stress test, the look-through exposure, the Brinson attribution and the
     factor attribution.
     """
+
+    # A Toolkit with a currency sets this to a function returning the daily prices of its
+    # assets valued in it at the exchange rate of each date, as the sector funds are.
+    _valuation_function: Callable[[], pd.DataFrame] | None = None
 
     def _get_prices(self, tickers: list[str], start: str, end: str) -> pd.DataFrame:
         """The daily prices of other tickers over a date range."""
@@ -559,9 +565,16 @@ class AttributionConstruction:
         assets = resolved.index.tolist()
         self._check_currencies(assets)
 
-        # Historical data supplied to the Toolkit can reach beyond its date range.
+        # Historical data supplied to the Toolkit can reach beyond its date range. In the
+        # currency of a Toolkit the assets are valued as their sector funds are, at the
+        # exchange rate of each date: at the rate of an asset's last trading day, a range
+        # that ends on its holiday would count a day of the rate as selection.
         prices = (
-            self._historical_data["daily"]["Adj Close"][assets]
+            (
+                self._valuation_function()
+                if self._valuation_function
+                else self._historical_data["daily"]["Adj Close"]
+            )[assets]
             .loc[self._start_date : self._end_date]
             .dropna(how="all")
         )

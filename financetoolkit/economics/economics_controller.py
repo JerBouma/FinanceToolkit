@@ -393,8 +393,13 @@ class EconomicsBase:
             )
 
         prices = self._combine_sources_for(sources, countries)
+        selected = normalize_requested_countries(countries, prices.columns)
 
-        if "United States" not in prices.columns:
+        # The BLS months are only retrieved (and a month it skipped only named) when the United
+        # States is asked for: the BIS returns it with every other country it publishes.
+        if "United States" not in prices.columns or (
+            selected is not None and "United States" not in selected
+        ):
             return prices
 
         with collect_sources() as recent_sources:

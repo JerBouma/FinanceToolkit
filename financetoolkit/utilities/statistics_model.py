@@ -17,7 +17,11 @@ from financetoolkit.utilities.error_model import (
     check_period,
     validate_window,
 )
-from financetoolkit.utilities.transform_model import apply_transform, is_date_index
+from financetoolkit.utilities.transform_model import (
+    apply_transform,
+    is_date_index,
+    log_short_history,
+)
 
 logger = logger_model.get_logger()
 
@@ -488,6 +492,8 @@ def finalize_dataset(
             )
         )
 
+    emptied_by_window: list = []
+
     validate_window("rolling", rolling, 1)
     validate_window("trailing", trailing, 1)
     # A window longer than the data leaves every period without a complete window, which is
@@ -524,17 +530,32 @@ def finalize_dataset(
                 "without dates. Ask for a value per period "
                 "(such as within_period=True or rolling=) or leave transform out."
             )
+        # Only the countries asked for are named when a gap or a short history empties their
+        # windows.
+        reported = (
+            resolve_countries(countries, country_level(dataset))
+            if countries and isinstance(countries, str | list | tuple)
+            else None
+        )
+        untransformed = dataset
         dataset = apply_transform(
             dataset,
             transform,
             axis="columns" if axis == "columns" else "rows",
-            # Only the countries asked for are named when a gap empties their windows.
-            reported=(
-                resolve_countries(countries, country_level(dataset))
-                if countries and isinstance(countries, str | list | tuple)
-                else None
-            ),
+            reported=reported,
         )
+        # A window longer than the history fetched before the range empties it, which would
+        # otherwise read as a source without data.
+        if apply_slice and isinstance(dataset, pd.DataFrame):
+            by_columns = axis == "columns"
+            emptied_by_window = log_short_history(
+                untransformed.T if by_columns else untransformed,
+                dataset.T if by_columns else dataset,
+                transform,
+                start_date,
+                end_date,
+                reported,
+            )
 
     levels = dataset
 
@@ -627,8 +648,13 @@ def finalize_dataset(
         ]
 
         # Countries that are there but without a value in the window: say where their
-        # data ends (a series that stopped years ago) rather than answer with nothing.
-        if not dataset.empty and bool(dataset.isna().all().all()):
+        # data ends (a series that stopped years ago) rather than answer with nothing, unless
+        # the transform's window already explained it.
+        if (
+            not dataset.empty
+            and bool(dataset.isna().all().all())
+            and not set(dataset.columns) <= set(emptied_by_window)
+        ):
             available_countries = list(dataset.columns)
             last = (
                 unsliced[available_countries].last_valid_index()

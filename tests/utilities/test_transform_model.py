@@ -263,3 +263,44 @@ def test_a_gap_is_named_only_for_the_countries_asked_for(caplog):
 
     assert "United States has no value for 2020-03" in caplog.text
     assert "G7" not in caplog.text
+
+
+def test_a_window_longer_than_the_history_says_how_far_back_to_start(caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (
+        missing_data_notes,
+    )
+
+    data = monthly(
+        [[float(value), float(value)] for value in range(84)], ["Euro Area", "Japan"]
+    )
+    data.index = pd.period_range("2019-12", periods=84, freq="M")
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = statistics_model.finalize_dataset(
+            data,
+            start_date="2021-12-02",
+            end_date="2026-12-01",
+            default_rounding=None,
+            axis="rows",
+            row_slice=True,
+            transform="percentile:359",
+            countries="Euro Area",
+        )
+
+    message = (
+        "transform='percentile:359' needs 359 monthly periods of Euro Area, and the data "
+        "from 2019-12 to 2026-11 has 84, so every value between 2021-12-02 and 2026-12-01 "
+        "is empty. Set start_date to 1997-01 or earlier, or use a shorter window."
+    )
+    assert result["Euro Area"].isna().all()
+    assert caplog.messages == [message]
+    # The MCP server passes it on as a note of the answer.
+    assert missing_data_notes([message]) == [message]
+
+
+def test_the_periods_a_transform_needs_add_up_over_its_steps():
+    data = monthly(list(range(30)))
+
+    assert transform_model.periods_needed(data, [("sma", 12.0), ("diff", 1.0)]) == 13
+    assert transform_model.periods_needed(data, [("yoy", None), ("log", None)]) == 13
+    assert transform_model.periods_needed(data, [("hp_trend", None)]) == 1

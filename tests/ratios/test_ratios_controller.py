@@ -1135,9 +1135,13 @@ def test_debt_to_capital_is_debt_over_debt_plus_equity(ratios_module):
 
 def test_interest_paid_to_expense_compares_cash_with_accrual(ratios_module):
     result = ratios_module.get_interest_paid_to_expense_ratio(rounding=None)
-    expected = _item(
+    interest_paid = _item(
         ratios_module._cash_flow_statement, "Interest Paid", result.columns
-    ) / _item(ratios_module._income_statement, "Interest Expense", result.columns)
+    )
+    # A statement without the interest paid gives 0, which is left out.
+    expected = interest_paid.where(interest_paid != 0) / _item(
+        ratios_module._income_statement, "Interest Expense", result.columns
+    )
 
     assert_rounded_equal(result, expected, check_names=False)
 
@@ -2846,3 +2850,26 @@ def test_get_factor_portfolios_refuses_more_quantiles_than_tickers(ratios_module
         ratios_module.get_factor_portfolios(quantiles=5)
     with pytest.raises(InvalidArgumentError, match="one ratio"):
         ratios_module.get_factor_portfolios("valuation")
+
+
+def test_the_ratios_on_interest_paid_name_a_statement_without_it(caplog):
+    # FinancialModelingPrep gives 0 where a cash flow statement does not state the interest
+    # paid, so those periods are left out and the ticker is named rather than left silent.
+    cash = pd.read_pickle("tests/datasets/cash_dataset.pickle").copy()
+    cash.loc[("MSFT", "Interest Paid"), :] = 0
+    toolkit = _offline_toolkit(cash=cash)
+
+    for ratio in (
+        toolkit.ratios.get_funds_from_operations_to_debt_ratio(),
+        toolkit.ratios.get_cash_interest_coverage_ratio(),
+        toolkit.ratios.get_interest_paid_to_expense_ratio(),
+    ):
+        assert ratio.loc["MSFT"].isna().all()
+        assert ratio.loc["AAPL"].notna().any()
+
+    for name in ("FFO to debt", "cash interest coverage", "interest paid to expense"):
+        assert (
+            f"The {name} ratio needs the interest paid in cash, which the cash flow "
+            "statement does not report for MSFT" in caplog.text
+        )
+    assert "AAPL in some" not in caplog.text

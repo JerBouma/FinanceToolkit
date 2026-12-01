@@ -42,7 +42,7 @@ MSFT,Long-Term Debt to Capitalization,0.3349,0.2607,0.2202,0.1692
 MSFT,Debt-to-Market Cap,0.0415,0.0265,0.0339,
 MSFT,Solvency Ratio,0.3119,0.3804,0.4397,0.4191
 MSFT,Preferred Dividend Coverage Ratio,,,,
-MSFT,Interest Paid to Expense Ratio,0.0,0.0,0.0,0.0
+MSFT,Interest Paid to Expense Ratio,,,,
 MSFT,EBITDA Interest Coverage,25.3782,34.7835,47.4275,52.0244
 MSFT,(EBITDA - CapEx) Interest Coverage,19.4188,25.9932,35.8492,37.7424
 MSFT,Cash Interest Coverage,,,,

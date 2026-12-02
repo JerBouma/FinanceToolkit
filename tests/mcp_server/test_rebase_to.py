@@ -58,6 +58,8 @@ def values(answer_json, column):
         ("2020", "2020-01-01", "2020-12-31"),
         ("2020-03-31", "2020-03-31", "2020-03-31"),
         ("2020-01:2020-06-15", "2020-01-01", "2020-06-15"),
+        ("2023Q4", "2023-10-01", "2023-12-31"),
+        ("2023q4:2024Q1", "2023-10-01", "2024-03-31"),
     ],
 )
 def test_a_base_window_reads_a_year_range_apart_from_a_month(text, first, last):
@@ -66,7 +68,9 @@ def test_a_base_window_reads_a_year_range_apart_from_a_month(text, first, last):
     assert (str(start), str(end)) == (first, last)
 
 
-@pytest.mark.parametrize("text", ["2020-13", "2020-1", "20-01", "1347-1340", "x"])
+@pytest.mark.parametrize(
+    "text", ["2020-13", "2020-1", "20-01", "1347-1340", "x", "2023Q5", "2024Q1:2023Q4"]
+)
 def test_an_unreadable_base_window_is_refused_before_fetching(answer, text):
     answer["result"] = None  # a fetch would fail on it
 

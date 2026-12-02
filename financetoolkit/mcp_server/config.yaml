@@ -458,7 +458,7 @@ instructions: >-
   a value per period and ticker (or country) into a ranking per period, from the highest
   (rank 1) to the lowest, with each one's gap to its neighbour (e.g. the worst return and
   how far it fell beyond the next worst); pick one field with show_columns where there
-  are more. rebase_to='2020' (a year, month, day, a range such as '2019-2021' or
+  are more. rebase_to='2020' (a year, quarter such as '2023Q4', month, day, a range such as '2019-2021' or
   '2020-01:2020-06') indexes each series to 100 at its average over that window, within
   the start_date/end_date fetched (an earlier window needs an earlier start_date); it is
   meant for levels such as prices and indices, not for returns or rates, and is skipped

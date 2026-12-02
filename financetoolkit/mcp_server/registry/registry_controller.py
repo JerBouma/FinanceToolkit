@@ -380,7 +380,7 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "Index a time series to 100 at its average over a base period: every column (a "
         "ticker, country or series) is divided by its mean over the rows in the window "
         "and multiplied by 100, e.g. '1340-1347' for 100 = the 1340-1347 average. A year "
-        "'2020', a month '2020-03', a day '2020-03-31', a range 'START:END' in those "
+        "'2020', a quarter '2020Q3', a month '2020-03', a day '2020-03-31', a range 'START:END' in those "
         "forms ('2020-01:2020-06') or a range of years 'YYYY-YYYY' (a second part of four "
         "digits is a year, of two digits a month). A period row counts when any of its "
         "days lies in the window. Applied before limit, show_columns and rank, on all "
@@ -2678,6 +2678,16 @@ class ToolRegistry:
             ):
                 raise ValueError(
                     f"The series '{reference.text[:80]}' has an invalid ticker: {invalid[0][:40]!r}."
+                )
+            # The Total is the basket of the reference's own tickers, not a ticker to fetch.
+            if by_ticker and any(
+                entity.upper() == "TOTAL" for entity in reference.entities
+            ):
+                raise ValueError(
+                    f"The series '{reference.text[:80]}' names Total, which is the basket of "
+                    "the tickers in the reference: list them and set basket=true, e.g. "
+                    "'market_data:get_income_statement:NVDA,AMD:Revenue' with basket=true "
+                    "gives each ticker and their Total."
                 )
             entities = (
                 [entity.upper() for entity in reference.entities]

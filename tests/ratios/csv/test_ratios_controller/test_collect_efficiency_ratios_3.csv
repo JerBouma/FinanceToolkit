@@ -25,6 +25,9 @@ AAPL,Capex to Operating Cash Flow,0.0996,0.0963,0.0931
 AAPL,Intangibles to Total Assets,0.0,0.0,0.0
 AAPL,Asset Growth,,0.0891,0.0045
 AAPL,Net Operating Assets,0.3865,0.3488,0.3166
+AAPL,Abnormal Capital Investment,,,
+AAPL,Investment to Assets,0.0207,0.0039,0.0091
+AAPL,Operating Leverage,1.2092,1.3709,1.3832
 MSFT,Days of Inventory Outstanding,,17.5232,16.8101
 MSFT,Days of Sales Outstanding,,75.9275,77.7082
 MSFT,Operating Cycle,,93.4507,94.5182
@@ -51,3 +54,6 @@ MSFT,Capex to Operating Cash Flow,0.2624,0.2685,0.2944
 MSFT,Intangibles to Total Assets,0.1699,0.1951,0.2009
 MSFT,Asset Growth,,0.2108,0.2343
 MSFT,Net Operating Assets,0.2319,0.3343,0.3898
+MSFT,Abnormal Capital Investment,,,
+MSFT,Investment to Assets,0.0619,0.0535,0.0581
+MSFT,Operating Leverage,0.4441,0.46,0.4529

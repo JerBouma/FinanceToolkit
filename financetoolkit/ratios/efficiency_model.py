@@ -5,6 +5,8 @@ __docformat__ = "google"
 
 import pandas as pd
 
+from financetoolkit.utilities.statistics_model import shift_periods
+
 
 def get_asset_turnover_ratio(
     sales: pd.Series | pd.DataFrame, average_total_assets: pd.Series | pd.DataFrame
@@ -651,3 +653,119 @@ def get_amount_per_employee(
         float | pd.Series: The amount per employee.
     """
     return amount / employee_count.where(employee_count > 0)
+
+
+def get_abnormal_capital_investment(
+    capital_expenditure: pd.DataFrame,
+    revenue: pd.DataFrame,
+    year: int = 1,
+) -> pd.DataFrame:
+    """
+    Calculate the abnormal capital investment of Titman, Wei and Xie (2004): the capital
+    expenditure over sales of a year against its average over the three years before.
+
+    Titman, Wei and Xie find that companies that raise their capital investment well above
+    its usual level earn lower returns afterwards, as investors underreact to empire building.
+
+    The formula is as follows:
+
+        - CE (t) = |Capital Expenditure (t)| / Revenue (t)
+        - Abnormal Capital Investment (t) = CE (t) / ((CE (t - 1) + CE (t - 2) + CE (t - 3)) / 3) - 1
+
+    Also known as: abnormal capital expenditure, abnormal investment, CI.
+
+    Args:
+        capital_expenditure (pd.DataFrame): The capital expenditure per ticker (rows) and period
+            (columns), as reported (negative) or as a positive amount.
+        revenue (pd.DataFrame): The revenue (sales) over the same span.
+        year (int, optional): The number of periods in a year, 4 for quarterly trailing-year
+            figures, so that the three earlier values are a year apart. Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The abnormal capital investment as a decimal, NaN where the revenue of a
+            year is not positive or the average of the three earlier years is not positive.
+    """
+    capital_intensity = capital_expenditure.abs() / revenue.where(revenue > 0)
+    earlier = sum(shift_periods(capital_intensity, lag * year) for lag in (1, 2, 3)) / 3
+
+    return capital_intensity / earlier.where(earlier > 0) - 1
+
+
+def get_investment_to_assets(
+    property_plant_and_equipment: pd.DataFrame,
+    inventory: pd.DataFrame,
+    total_assets: pd.DataFrame,
+    year: int = 1,
+) -> pd.DataFrame:
+    """
+    Calculate the investment-to-assets of Lyandres, Sun and Zhang (2008): the change in
+    property, plant and equipment plus the change in inventory over a year, relative to the
+    total assets at its start.
+
+    It measures the investment in physical capital and inventory. Lyandres, Sun and Zhang
+    find that high-investment companies earn lower returns, which is the investment factor of
+    Chen, Novy-Marx and Zhang (2011) and the q-factor model of Hou, Xue and Zhang (2015).
+
+    The formula is as follows:
+
+        - Investment-to-Assets = (ΔProperty, Plant and Equipment + ΔInventory) / Total Assets (t - 1)
+
+    Also known as: I/A, investment-to-assets, physical investment.
+
+    Args:
+        property_plant_and_equipment (pd.DataFrame): The gross (or net) property, plant and
+            equipment at the period end, per ticker (rows) and period (columns).
+        inventory (pd.DataFrame): The inventory at the period end; a company without inventory
+            has 0.
+        total_assets (pd.DataFrame): The total assets at the period end.
+        year (int, optional): The number of periods in a year (4 for quarterly data), so the
+            changes are year over year. Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The investment-to-assets as a decimal, NaN where the total assets a year
+            earlier are zero or less.
+    """
+    change_in_property = property_plant_and_equipment - shift_periods(
+        property_plant_and_equipment, year
+    )
+    change_in_inventory = inventory - shift_periods(inventory, year)
+    beginning_total_assets = shift_periods(total_assets, year)
+
+    return (change_in_property + change_in_inventory) / beginning_total_assets.where(
+        beginning_total_assets > 0
+    )
+
+
+def get_operating_leverage(
+    cost_of_goods_sold: pd.DataFrame,
+    selling_general_and_administrative_expenses: pd.DataFrame,
+    total_assets: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Calculate the operating leverage of Novy-Marx (2011): the operating costs, the cost of goods
+    sold plus the selling, general and administrative expenses, relative to the total assets.
+
+    Costs that are largely fixed make the profits of a company with high operating leverage
+    move more with its sales. Novy-Marx finds that operating leverage predicts returns within
+    industries: companies with higher operating leverage earn higher returns.
+
+    The formula is as follows:
+
+        - Operating Leverage = (Cost of Goods Sold + Selling, General and Administrative Expenses) / Total Assets
+
+    Also known as: OL, operating leverage (Novy-Marx), operating costs to assets.
+
+    Args:
+        cost_of_goods_sold (pd.DataFrame): The cost of goods sold per ticker (rows) and period
+            (columns).
+        selling_general_and_administrative_expenses (pd.DataFrame): The selling, general and
+            administrative expenses over the same span; not reported counts as 0.
+        total_assets (pd.DataFrame): The total assets at the period end.
+
+    Returns:
+        pd.DataFrame: The operating leverage as a decimal, NaN where the total assets are zero
+            or less.
+    """
+    operating_costs = cost_of_goods_sold + selling_general_and_administrative_expenses
+
+    return operating_costs / total_assets.where(total_assets > 0)

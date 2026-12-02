@@ -14,8 +14,10 @@ from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.fmp_model import get_analyst_estimates as _get_analyst_estimates
 from financetoolkit.helpers import (
     check_trailing,
+    consensus_estimates,
     get_goodwill_and_intangible_assets,
     handle_portfolio,
+    leading_sum,
     require_input,
     trailing_mean,
     trailing_sum,
@@ -181,6 +183,9 @@ FACTOR_COLLECTIONS = {
         "get_net_capital_expenditure",
         "get_asset_growth",
         "get_net_operating_assets",
+        "get_abnormal_capital_investment",
+        "get_investment_to_assets",
+        "get_operating_leverage",
     ],
 }
 FACTOR_COLLECTIONS["all"] = [
@@ -1379,6 +1384,15 @@ class Ratios:
             )
             efficiency_ratios_dict["Net Operating Assets"] = (
                 self.get_net_operating_assets()
+            )
+            efficiency_ratios_dict["Abnormal Capital Investment"] = (
+                self.get_abnormal_capital_investment(trailing=trailing)
+            )
+            efficiency_ratios_dict["Investment to Assets"] = (
+                self.get_investment_to_assets()
+            )
+            efficiency_ratios_dict["Operating Leverage"] = self.get_operating_leverage(
+                trailing=trailing
             )
         finally:
             self._rounding = toolkit_rounding
@@ -4933,6 +4947,380 @@ class Ratios:
 
         return finalize_dataset(
             dataset=net_operating_assets,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_abnormal_capital_investment(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the abnormal capital investment of Titman, Wei and Xie (2004): how far a
+        company's capital expenditure relative to its sales lies above its average of the three
+        years before.
+
+        Titman, Wei and Xie find that companies that raise their capital investment well above
+        its usual level earn lower returns over the following years, more so when they have
+        more cash flow and less debt: investors underreact to managers who build empires with
+        the shareholders' money. Scaling by sales and comparing with the company's own past
+        takes out the differences in capital intensity between industries.
+
+        The formula is as follows:
+
+            - CE (t) = Capital Expenditure (t) / Revenue (t)
+            - Abnormal Capital Investment (t) = CE (t) / ((CE (t - 1) + CE (t - 2) + CE (t - 3)) / 3) - 1
+
+        Also known as: abnormal capital expenditure, abnormal investment, CI.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods the capital expenditure and
+                revenue are summed over. The window counts calendar periods, so a period without
+                a report makes it NaN. Defaults to None, which uses a year: the trailing 4
+                quarters with quarterly data, compared with the trailing years ending 4, 8 and 12
+                quarters earlier.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The abnormal capital investment per ticker (rows) and period (columns)
+            as a decimal: 0.25 is a capital expenditure to sales 25% above its average of the
+            three years before.
+
+        Notes:
+        - Titman, S., K. C. J. Wei and F. Xie, "Capital Investments and Stock Returns," Journal
+        of Financial and Quantitative Analysis 39(4), 2004, pp. 677-700.
+        - The first three years have no three years before them and are NaN, so set a start
+        date three years earlier to obtain them.
+        - A year whose revenue is not positive, or whose three earlier years average no capital
+        expenditure, is NaN.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "META", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2018-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_abnormal_capital_investment()
+        ```
+
+        Which returns:
+
+        |      |   2018 |    2019 |    2020 |    2021 |    2022 |   2023 |    2024 |   2025 |
+        |:-----|-------:|--------:|--------:|--------:|--------:|-------:|--------:|-------:|
+        | AAPL |    nan | -0.283  | -0.454  | -0.2236 | -0.1624 | 0.0202 | -0.1577 | 0.1471 |
+        | META |    nan |  0.11   | -0.1606 | -0.2604 |  0.4786 | 0.0059 |  0.08   | 0.4902 |
+        | MSFT |    nan |  0.1809 |  0.0788 |  0.1359 |  0.0589 | 0.1332 |  0.4485 | 0.5818 |
+        | XOM  |    nan |  0.3264 |  0.2605 | -0.5006 | -0.4124 | 0.0529 |  0.384  | 0.4329 |
+        """
+        trailing = self._get_valuation_trailing(trailing)
+        year = 4 if self._quarterly else 1
+
+        abnormal_capital_investment = efficiency_model.get_abnormal_capital_investment(
+            capital_expenditure=trailing_sum(
+                self._cash_flow_statement.loc[:, "Capital Expenditure", :], trailing
+            ),
+            revenue=trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
+            year=year,
+        )
+
+        return finalize_dataset(
+            dataset=abnormal_capital_investment,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_investment_to_assets(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the investment-to-assets of Lyandres, Sun and Zhang (2008): the investment in
+        property, plant and equipment and in inventory over a year, relative to the total
+        assets at its start.
+
+        Companies that invest more earn lower returns, as a lower cost of capital makes more
+        projects worth investing in. Lyandres, Sun and Zhang show that this investment factor
+        explains much of the new issues puzzle, and Chen, Novy-Marx and Zhang (2011) and Hou,
+        Xue and Zhang (2015) build the investment factor of their q-factor model on it. It
+        measures physical investment only, where the asset growth of `get_asset_growth` covers
+        every asset.
+
+        The formula is as follows:
+
+            - Investment-to-Assets = (ΔProperty, Plant and Equipment + ΔInventory) / Beginning Total Assets
+
+        The changes are over a year (four quarters with quarterly data) and the beginning total
+        assets those a year earlier.
+
+        Also known as: I/A, investment-to-assets, physical investment.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The investment-to-assets per ticker (rows) and period (columns) as a
+            decimal.
+
+        Notes:
+        - Lyandres, E., L. Sun and L. Zhang, "The New Issues Puzzle: Testing the Investment-Based
+        Explanation," Review of Financial Studies 21(6), 2008, pp. 2825-2855. Chen, L., R.
+        Novy-Marx and L. Zhang, "An Alternative Three-Factor Model," working paper, 2011. Hou,
+        K., C. Xue and L. Zhang, "Digesting Anomalies: An Investment Approach," Review of
+        Financial Studies 28(3), 2015, pp. 650-705.
+        - The paper uses the gross property, plant and equipment. FinancialModelingPrep reports
+        the net amount only, so the net amount is used unless the statements have the gross
+        one (Yahoo Finance data); a company uses the same one in every period, as switching
+        between them would show a change that is not there. The net change is the investment
+        less the depreciation.
+        - A company without an inventory row counts its inventory as 0.
+        - The first year has no balance sheet a year earlier and is NaN, so set an earlier start
+        date to obtain it.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "META", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_investment_to_assets()
+        ```
+
+        Which returns:
+
+        |      |    2021 |    2022 |   2023 |   2024 |   2025 |
+        |:-----|--------:|--------:|-------:|-------:|-------:|
+        | AAPL |  0.0207 |  0.0039 | 0.0091 | 0.0071 | 0.0097 |
+        | META |  0.094  |  0.1339 | 0.0952 | 0.1149 | 0.2193 |
+        | MSFT |  0.0619 |  0.0535 | 0.0581 | 0.1051 | 0.1463 |
+        | XOM  | -0.0333 | -0.0183 | 0.0296 | 0.2067 | 0.0173 |
+        """
+        balance = self._balance_sheet_statement
+        rows = balance.index.get_level_values(1)
+        net_property = balance.loc[:, "Property, Plant and Equipment", :]
+        property_plant_and_equipment = net_property
+        if "Gross Property, Plant and Equipment" in rows:
+            gross_property = balance.loc[
+                :, "Gross Property, Plant and Equipment", :
+            ].reindex_like(net_property)
+            # The gross amount for a company that reports it in any period, the net amount for the others.  # noqa: E501
+            property_plant_and_equipment = gross_property.where(
+                gross_property.notna().any(axis=1), net_property, axis=0
+            )
+        inventory = (
+            balance.loc[:, "Inventory", :].reindex_like(net_property).fillna(0)
+            if "Inventory" in rows
+            else net_property * 0
+        )
+
+        investment_to_assets = efficiency_model.get_investment_to_assets(
+            property_plant_and_equipment=property_plant_and_equipment,
+            inventory=inventory,
+            total_assets=balance.loc[:, "Total Assets", :],
+            year=4 if self._quarterly else 1,
+        )
+
+        return finalize_dataset(
+            dataset=investment_to_assets,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_operating_leverage(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the operating leverage of Novy-Marx (2011): the operating costs, the cost of
+        goods sold plus the selling, general and administrative expenses, relative to the total
+        assets.
+
+        Operating costs are largely fixed in the short run, so the profits of a company with a
+        high operating leverage move more with its sales, which makes it riskier. Novy-Marx
+        finds that operating leverage predicts returns within industries, with higher
+        returns for companies with a higher operating leverage, and that it explains part of
+        the value premium.
+
+        The formula is as follows:
+
+            - Operating Leverage = (Cost of Goods Sold + Selling, General and Administrative Expenses) / Total Assets
+
+        Also known as: OL, operating leverage (Novy-Marx), operating costs to assets.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods the costs are summed over.
+                The window counts calendar periods, so a period without a report makes it NaN.
+                Defaults to None, which uses a year: the trailing 4 quarters with quarterly data,
+                as the measure is annual in the paper.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The operating leverage per ticker (rows) and period (columns) as a
+            decimal.
+
+        Notes:
+        - Novy-Marx, R., "Operating Leverage," Review of Finance 15(1), 2011, pp. 103-134.
+        - The total assets are those at the end of the period, as in the paper.
+        - Selling, general and administrative expenses that are not reported count as 0, as
+        many banks and insurers report none.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_operating_leverage()
+        ```
+
+        Which returns:
+
+        |      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|-------:|-------:|-------:|-------:|-------:|
+        | AAPL | 0.6694 | 0.7049 | 0.6781 | 0.6478 | 0.6919 |
+        | KO   | 0.2885 | 0.3306 | 0.3327 | 0.3259 | 0.3141 |
+        | MSFT | 0.2321 | 0.2477 | 0.2335 | 0.2073 | 0.195  |
+        | XOM  | 0.6573 | 0.8283 | 0.6947 | 0.6009 | 0.5898 |
+        """
+        trailing = self._get_valuation_trailing(trailing)
+
+        cost_of_goods_sold = trailing_sum(
+            self._income_statement.loc[:, "Cost of Goods Sold", :], trailing
+        )
+        selling_general_and_administrative = (
+            trailing_sum(
+                self._income_statement.loc[
+                    :, "Selling, General and Administrative Expenses", :
+                ],
+                trailing,
+            )
+            .reindex_like(cost_of_goods_sold)
+            .fillna(0)
+        )
+
+        operating_leverage = efficiency_model.get_operating_leverage(
+            cost_of_goods_sold=cost_of_goods_sold,
+            selling_general_and_administrative_expenses=selling_general_and_administrative,
+            total_assets=self._balance_sheet_statement.loc[:, "Total Assets", :],
+        )
+
+        return finalize_dataset(
+            dataset=operating_leverage,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
@@ -15113,79 +15501,6 @@ class Ratios:
 
         return self._analyst_estimates_cache.get("data", pd.DataFrame())
 
-    def _get_consensus_eps(
-        self, analyst_estimates: pd.DataFrame, min_analysts: int | None
-    ) -> pd.DataFrame:
-        """
-        Return the consensus (average) EPS estimate per ticker and period, leaving out the
-        periods whose EPS consensus rests on fewer than `min_analysts` analysts.
-
-        Far-out years are often covered by a handful of analysts (or one), which makes their
-        consensus, and every forward ratio built on it, a single opinion rather than a
-        consensus. On quarterly data a thin quarter also leaves out the year-long windows it is
-        part of, since the forward ratios sum four quarters.
-
-        Args:
-            analyst_estimates (pd.DataFrame): The analyst estimates, with the "Estimated EPS
-                Average" and "Number of Analysts EPS" rows per ticker.
-            min_analysts (int | None): The minimum number of analysts behind the EPS
-                consensus, or None to keep every period.
-
-        Returns:
-            pd.DataFrame: The consensus EPS estimate per ticker and period, NaN where too few
-                analysts cover it.
-        """
-        estimated_eps = analyst_estimates.loc[:, "Estimated EPS Average", :]
-
-        if min_analysts is None:
-            return estimated_eps
-
-        # A period without a reported count is left out too: its depth is unknown.
-        analyst_count = (
-            analyst_estimates.loc[:, "Number of Analysts EPS", :]
-            if "Number of Analysts EPS" in analyst_estimates.index.get_level_values(1)
-            else pd.DataFrame(
-                np.nan, index=estimated_eps.index, columns=estimated_eps.columns
-            )
-        )
-
-        return estimated_eps.where(
-            analyst_count.reindex_like(estimated_eps) >= min_analysts
-        )
-
-    def _get_next_twelve_months_eps(self, estimated_eps: pd.DataFrame) -> pd.DataFrame:
-        """
-        Return the estimated EPS of a year from each estimate period onwards.
-
-        A P/E compares the price with a year of earnings. Yearly estimates already cover a
-        year; quarterly estimates cover a quarter, so on quarterly data each period is given
-        the sum of its own estimate and those of the next three quarters (the next twelve
-        months from that quarter). Periods without four consecutive quarterly estimates are
-        NaN.
-
-        Args:
-            estimated_eps (pd.DataFrame): The consensus EPS estimate per ticker and period.
-
-        Returns:
-            pd.DataFrame: The estimated EPS over a year starting at each period.
-        """
-        if not self._quarterly or estimated_eps.empty:
-            return estimated_eps
-
-        # Every quarter in the range, so a missing estimate leaves a gap rather than
-        # pulling a later quarter into the window.
-        quarters = pd.period_range(
-            estimated_eps.columns.min(), estimated_eps.columns.max(), freq="Q"
-        )
-        full = estimated_eps.reindex(columns=quarters).astype(float)
-
-        # A rolling sum over the reversed columns sums each quarter with the three after it.
-        next_four_quarters = (
-            full.iloc[:, ::-1].T.rolling(4, min_periods=4).sum().T.iloc[:, ::-1]
-        )
-
-        return next_four_quarters.reindex(columns=estimated_eps.columns)
-
     @handle_portfolio
     @handle_errors
     def get_forward_price_earnings_ratio(
@@ -15289,8 +15604,11 @@ class Ratios:
             return None
 
         # A year of estimated earnings from each period onwards (four quarters on quarterly data).
-        estimated_eps = self._get_next_twelve_months_eps(
-            self._get_consensus_eps(analyst_estimates, min_analysts)
+        consensus_eps = consensus_estimates(analyst_estimates, min_analysts)
+        estimated_eps = (
+            leading_sum(consensus_eps, 4).reindex(columns=consensus_eps.columns)
+            if self._quarterly and not consensus_eps.empty
+            else consensus_eps
         )
 
         stock_price = (
@@ -15422,11 +15740,15 @@ class Ratios:
             )
             return None
 
-        raw_estimated_eps = self._get_consensus_eps(analyst_estimates, min_analysts)
+        raw_estimated_eps = consensus_estimates(analyst_estimates, min_analysts)
 
         # Both EPS figures cover a year: on quarterly data the estimate of the period and
         # the next three quarters against the last four reported quarters.
-        estimated_eps = self._get_next_twelve_months_eps(raw_estimated_eps)
+        estimated_eps = (
+            leading_sum(raw_estimated_eps, 4).reindex(columns=raw_estimated_eps.columns)
+            if self._quarterly and not raw_estimated_eps.empty
+            else raw_estimated_eps
+        )
 
         reported_eps = self._income_statement.loc[:, "EPS Diluted", :]
 

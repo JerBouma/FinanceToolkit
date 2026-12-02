@@ -1145,3 +1145,165 @@ def get_greenwald_maintenance_capital_expenditure(
     )
     # Growth capital expenditure above the actual capital expenditure leaves no maintenance part, not a negative one.  # noqa: E501
     return (capital_expenditure - growth_capital_expenditure).clip(lower=0)
+
+
+def get_frankel_lee_value(
+    book_value_per_share: float | pd.Series | pd.DataFrame,
+    earnings_per_share_one: float | pd.Series | pd.DataFrame,
+    earnings_per_share_two: float | pd.Series | pd.DataFrame,
+    earnings_per_share_three: float | pd.Series | pd.DataFrame,
+    payout_ratio: float | pd.Series | pd.DataFrame,
+    cost_of_equity: float | pd.Series | pd.DataFrame,
+) -> float | pd.Series | pd.DataFrame:
+    """
+    Calculate the intrinsic value per share of Frankel and Lee (1998): the book value plus three
+    years of residual income forecast from the analysts' earnings estimates, the third held as a
+    perpetuity.
+
+    Frankel and Lee show that this value over the share price (V/P) predicts returns better than
+    the book-to-price ratio, as it adds the profitability analysts expect to the book value.
+
+    The formula is as follows:
+
+        - V = B₀ + (FROE₁ − r) × B₀ / (1 + r) + (FROE₂ − r) × B₁ / (1 + r)² + (FROE₃ − r) × B₂ / ((1 + r)² × r)
+        - FROEₜ = EPSₜ / Bₜ₋₁
+        - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+
+    Where B₀ is the book value per share today, EPSₜ the expected earnings per share of year t
+    and r the cost of equity, a yearly rate, annually compounded.
+
+    See: Frankel, R. and Lee, C. M. C. (1998). Accounting Valuation, Market Expectation, and
+    Cross-Sectional Stock Returns. Journal of Accounting and Economics, 25(3), 283-319.
+    Ohlson, J. A. (1995). Earnings, Book Values, and Dividends in Equity Valuation. Contemporary
+    Accounting Research, 11(2), 661-687.
+
+    Args:
+        book_value_per_share (float | pd.Series | pd.DataFrame): The book value of equity per
+            share today (B₀).
+        earnings_per_share_one (float | pd.Series | pd.DataFrame): The expected earnings per
+            share of the next year (EPS₁).
+        earnings_per_share_two (float | pd.Series | pd.DataFrame): Those of the second year.
+        earnings_per_share_three (float | pd.Series | pd.DataFrame): Those of the third year.
+        payout_ratio (float | pd.Series | pd.DataFrame): The share of the earnings paid out in
+            every forecast year, within 0 and 1.
+        cost_of_equity (float | pd.Series | pd.DataFrame): The cost of equity (r).
+
+    Returns:
+        float | pd.Series | pd.DataFrame: The intrinsic value per share, NaN where the book
+            value is not positive or the cost of equity is not positive.
+    """
+    book_value_one = book_value_per_share + earnings_per_share_one * (1 - payout_ratio)
+    book_value_two = book_value_one + earnings_per_share_two * (1 - payout_ratio)
+
+    rate = cost_of_equity
+    value = (
+        book_value_per_share
+        + (earnings_per_share_one - rate * book_value_per_share) / (1 + rate)
+        + (earnings_per_share_two - rate * book_value_one) / (1 + rate) ** 2
+        + (earnings_per_share_three - rate * book_value_two) / ((1 + rate) ** 2 * rate)
+    )
+    valid = (book_value_per_share > 0) & (rate > 0)
+
+    if isinstance(value, pd.Series | pd.DataFrame):
+        return value.where(valid)
+
+    return float(value) if valid else np.nan
+
+
+def get_equity_duration(
+    return_on_equity: float | pd.Series | pd.DataFrame,
+    sales_growth: float | pd.Series | pd.DataFrame,
+    book_value_of_equity: float | pd.Series | pd.DataFrame,
+    market_value_of_equity: float | pd.Series | pd.DataFrame,
+    forecast_years: int = 10,
+    cost_of_equity: float = 0.12,
+    long_run_return_on_equity: float = 0.12,
+    long_run_sales_growth: float = 0.06,
+    return_on_equity_persistence: float = 0.57,
+    sales_growth_persistence: float = 0.24,
+) -> float | pd.Series | pd.DataFrame:
+    """
+    Calculate the equity duration of Dechow, Sloan and Soliman (2004): the weighted average time,
+    in years, at which the shareholders receive the cash flows that make up the market value of
+    equity.
+
+    Like a bond's Macaulay duration, it measures how sensitive the value of the shares is to the
+    discount rate: growth companies, whose value lies in cash flows far ahead, have a long
+    duration, and value companies a short one. The cash flows to equity of the forecast years
+    follow from a return on equity and a sales growth that revert to their long-run levels,
+    with the book value growing at the sales growth. The part of the market value these cash
+    flows do not explain is received as a perpetuity from the end of the forecast.
+
+    The formula is as follows:
+
+        - ROEₜ = Long-Run ROE + ρ_ROE^t × (ROE₀ − Long-Run ROE)
+        - Growthₜ = Long-Run Growth + ρ_growth^t × (Growth₀ − Long-Run Growth)
+        - Bₜ = Bₜ₋₁ × (1 + Growthₜ), Eₜ = ROEₜ × Bₜ₋₁, CFₜ = Eₜ − (Bₜ − Bₜ₋₁)
+        - Duration = Σ t × CFₜ / (1 + r)ᵗ / P + (T + (1 + r) / r) × (P − Σ CFₜ / (1 + r)ᵗ) / P
+
+    Where the sums run over the forecast years t = 1 to T, P is the market value of equity and r
+    the cost of equity, a yearly rate, annually compounded. The defaults are those of Dechow,
+    Sloan and Soliman: ten forecast years, a cost of equity of 12%, a return on equity reverting
+    to 12% with an autoregressive coefficient of 0.57 and a sales growth reverting to 6% with
+    one of 0.24.
+
+    See: Dechow, P. M., Sloan, R. G. and Soliman, M. T. (2004). Implied Equity Duration: A New
+    Measure of Equity Risk. Review of Accounting Studies, 9(2-3), 197-228. Weber, M. (2018).
+    Cash Flow Duration and the Term Structure of Equity Returns. Journal of Financial Economics,
+    128(3), 486-503.
+
+    Args:
+        return_on_equity (float | pd.Series | pd.DataFrame): The return on equity of the latest
+            year (ROE₀), on the book value at its start.
+        sales_growth (float | pd.Series | pd.DataFrame): The sales growth of the latest year
+            (Growth₀).
+        book_value_of_equity (float | pd.Series | pd.DataFrame): The book value of equity today
+            (B₀).
+        market_value_of_equity (float | pd.Series | pd.DataFrame): The market value of equity
+            today (P).
+        forecast_years (int, optional): The number of forecast years (T). Defaults to 10.
+        cost_of_equity (float, optional): The cost of equity (r). Defaults to 0.12.
+        long_run_return_on_equity (float, optional): The return on equity the forecast reverts
+            to. Defaults to 0.12.
+        long_run_sales_growth (float, optional): The sales growth the forecast reverts to.
+            Defaults to 0.06.
+        return_on_equity_persistence (float, optional): The yearly autoregressive coefficient of
+            the return on equity (ρ_ROE). Defaults to 0.57.
+        sales_growth_persistence (float, optional): The yearly autoregressive coefficient of the
+            sales growth (ρ_growth). Defaults to 0.24.
+
+    Returns:
+        float | pd.Series | pd.DataFrame: The equity duration in years, NaN where the book or
+            market value of equity is not positive.
+    """
+    book_value = book_value_of_equity
+    present_value = 0.0
+    weighted_present_value = 0.0
+    for year in range(1, forecast_years + 1):
+        growth = long_run_sales_growth + sales_growth_persistence**year * (
+            sales_growth - long_run_sales_growth
+        )
+        return_on_book = (
+            long_run_return_on_equity
+            + return_on_equity_persistence**year
+            * (return_on_equity - long_run_return_on_equity)
+        )
+        next_book_value = book_value * (1 + growth)
+        cash_flow = return_on_book * book_value - (next_book_value - book_value)
+        discounted = cash_flow / (1 + cost_of_equity) ** year
+        present_value = present_value + discounted
+        weighted_present_value = weighted_present_value + year * discounted
+        book_value = next_book_value
+
+    duration = (
+        weighted_present_value / market_value_of_equity
+        + (forecast_years + (1 + cost_of_equity) / cost_of_equity)
+        * (market_value_of_equity - present_value)
+        / market_value_of_equity
+    )
+    valid = (book_value_of_equity > 0) & (market_value_of_equity > 0)
+
+    if isinstance(duration, pd.Series | pd.DataFrame):
+        return duration.where(valid)
+
+    return float(duration) if valid else np.nan

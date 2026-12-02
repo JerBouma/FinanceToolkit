@@ -158,6 +158,7 @@ _MODULES = {
         "get_montier_c_score",
         "get_quality_minus_junk",
         "get_rank_z_score",
+        "get_value_composite",
     ],
     "financetoolkit.models.valuation.cfroi_model": [
         "get_cash_flow_return_on_investment",
@@ -169,7 +170,13 @@ _MODULES = {
         "parse_industry_sheet",
     ],
     "financetoolkit.models.valuation.easton_model": [
+        "get_claus_thomas_cost_of_capital",
+        "get_forecast_dispersion",
+        "get_forecast_payout_ratio",
+        "get_gebhardt_lee_swaminathan_cost_of_capital",
+        "get_gordon_cost_of_capital",
         "get_implied_cost_of_capital",
+        "get_ohlson_juettner_nauroth_cost_of_capital",
     ],
     "financetoolkit.models.valuation.enterprise_model": [
         "get_enterprise_value_breakdown",
@@ -186,6 +193,8 @@ _MODULES = {
     ],
     "financetoolkit.models.valuation.intrinsic_model": [
         "get_earnings_power_value",
+        "get_equity_duration",
+        "get_frankel_lee_value",
         "get_free_cash_flow_to_equity",
         "get_free_cash_flow_to_firm",
         "get_gordon_growth_model",
@@ -239,6 +248,7 @@ __all__ = [
     "get_change_in_return_on_asset_criteria",
     "get_chs_failure_probability",
     "get_chs_score",
+    "get_claus_thomas_cost_of_capital",
     "get_corporate_tax_rate",
     "get_cost_of_debt",
     "get_cost_of_equity",
@@ -263,14 +273,20 @@ __all__ = [
     "get_economic_value_added",
     "get_economic_value_added_spread",
     "get_enterprise_value_breakdown",
+    "get_equity_duration",
     "get_excess_return",
     "get_extended_dupont_analysis",
+    "get_forecast_dispersion",
+    "get_forecast_payout_ratio",
+    "get_frankel_lee_value",
     "get_free_cash_flow_to_equity",
     "get_free_cash_flow_to_firm",
     "get_fulmer_h_score",
     "get_fundamental_growth_rate",
     "get_funds_from_operations_to_total_liabilities_ratio",
+    "get_gebhardt_lee_swaminathan_cost_of_capital",
     "get_geometric_average",
+    "get_gordon_cost_of_capital",
     "get_gordon_growth_model",
     "get_graham_criteria",
     "get_graham_intrinsic_value",
@@ -321,6 +337,7 @@ __all__ = [
     "get_no_credit_interval",
     "get_number_of_shares_criteria",
     "get_ohlson_bankruptcy_probability",
+    "get_ohlson_juettner_nauroth_cost_of_capital",
     "get_ohlson_o_score",
     "get_operating_cashflow_criteria",
     "get_owner_earnings",
@@ -365,6 +382,7 @@ __all__ = [
     "get_truncated_variable",
     "get_two_stage_dividend_discount_model",
     "get_unlevered_beta",
+    "get_value_composite",
     "get_weighted_average_cost_of_capital",
     "get_whited_wu_index",
     "get_winsorized_variable",
@@ -522,6 +540,7 @@ if TYPE_CHECKING:
         get_montier_c_score,
         get_quality_minus_junk,
         get_rank_z_score,
+        get_value_composite,
     )
     from financetoolkit.models.valuation.cfroi_model import (
         get_cash_flow_return_on_investment,
@@ -533,7 +552,13 @@ if TYPE_CHECKING:
         parse_industry_sheet,
     )
     from financetoolkit.models.valuation.easton_model import (
+        get_claus_thomas_cost_of_capital,
+        get_forecast_dispersion,
+        get_forecast_payout_ratio,
+        get_gebhardt_lee_swaminathan_cost_of_capital,
+        get_gordon_cost_of_capital,
         get_implied_cost_of_capital,
+        get_ohlson_juettner_nauroth_cost_of_capital,
     )
     from financetoolkit.models.valuation.enterprise_model import (
         get_enterprise_value_breakdown,
@@ -550,6 +575,8 @@ if TYPE_CHECKING:
     )
     from financetoolkit.models.valuation.intrinsic_model import (
         get_earnings_power_value,
+        get_equity_duration,
+        get_frankel_lee_value,
         get_free_cash_flow_to_equity,
         get_free_cash_flow_to_firm,
         get_gordon_growth_model,

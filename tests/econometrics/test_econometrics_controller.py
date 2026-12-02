@@ -1939,3 +1939,62 @@ def test_get_rolling_connectedness(recorder, econometrics_module):
     recorder.capture(
         econometrics_module.get_rolling_connectedness(period="weekly", window=52)
     )
+
+
+def test_get_normality_test(recorder, econometrics_module):
+    for method in (
+        "shapiro_wilk",
+        "anderson_darling",
+        "lilliefors",
+        "dagostino_pearson",
+    ):
+        recorder.capture(econometrics_module.get_normality_test(method=method))
+    recorder.capture(econometrics_module.get_normality_test(period="monthly"))
+
+
+def test_get_normality_test_invalid_method(econometrics_module):
+    with pytest.raises(InvalidArgumentError, match="anderson_darling"):
+        econometrics_module.get_normality_test(method="jarque_bera")
+
+
+def test_get_runs_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_runs_test())
+    recorder.capture(econometrics_module.get_runs_test(cutoff="zero", period="weekly"))
+
+
+def test_get_bds_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_bds_test())
+    recorder.capture(econometrics_module.get_bds_test(dimension=3))
+
+
+def test_get_mincer_zarnowitz_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_mincer_zarnowitz_test())
+    recorder.capture(
+        econometrics_module.get_mincer_zarnowitz_test(method="rolling", lags=5)
+    )
+
+
+def test_get_clark_west_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_clark_west_test(window=100))
+    recorder.capture(
+        econometrics_module.get_clark_west_test(period="weekly", window=52, lags=2)
+    )
+
+
+def test_get_local_projections(recorder, econometrics_module):
+    result = econometrics_module.get_local_projections(period="weekly", periods=4)
+    # The default shock is the Benchmark, which is not among the responses.
+    assert "Benchmark" not in result.columns.get_level_values(0)
+    recorder.capture(result)
+    recorder.capture(
+        econometrics_module.get_local_projections(
+            independent_ticker="AAPL", periods=3, lags=2, cumulative=True
+        )
+    )
+
+
+def test_get_local_projections_invalid_arguments(econometrics_module):
+    with pytest.raises(InvalidArgumentError, match="independent_ticker"):
+        econometrics_module.get_local_projections(independent_ticker="XYZ")
+    with pytest.raises(InvalidArgumentError, match="confidence"):
+        econometrics_module.get_local_projections(confidence=95)

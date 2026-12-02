@@ -11,6 +11,7 @@ from financetoolkit.econometrics.forecasting import (
     forecast_evaluation_model,
     time_series_model,
 )
+from financetoolkit.econometrics.helpers import BENCHMARK_TICKER
 from financetoolkit.helpers import handle_portfolio
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -53,7 +54,7 @@ def _garch_window_size(period: str) -> int:
 @track_sources
 class ForecastingEconometrics:
     """
-    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses, variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Berkowitz, Hong-Li and directional accuracy tests and the model confidence set.
+    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests and the model confidence set.
     """
 
     @handle_portfolio
@@ -192,6 +193,402 @@ class ForecastingEconometrics:
 
         result = forecast_evaluation_model.get_diebold_mariano_test(
             actual, forecast_a, forecast_b, loss=loss, horizon=1
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_mincer_zarnowitz_test(
+        self,
+        period: str | None = None,
+        method: str = "ewma",
+        window: int = 22,
+        lambda_: float = 0.94,
+        lags: int = 0,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Mincer-Zarnowitz test per asset: whether a volatility forecast is unbiased
+        and efficient, judged by regressing the realized variance on the forecast.
+
+        A good forecast has an intercept of 0 and a slope of 1: the realized variance is on
+        average what was forecast. A slope below 1 means the forecast moves more than the
+        variance that follows (it overreacts), above 1 that it moves too little. The R-squared
+        shows how much of the variation in the realized variance the forecast explains, the
+        usual way to rank volatility forecasts of the same asset (Andersen and Bollerslev, 1998).
+        The squared return is a noisy measure of the variance, so the R-squared stays low even
+        for a good forecast.
+
+        The formula is as follows:
+
+        - Realized Variance: rₜ²
+        - EWMA forecast: σₜ² = λ·σₜ₋₁² + (1 - λ)·rₜ₋₁², with λ = `lambda_` (0.94 by default), so the
+          forecast for t uses returns up to t - 1
+        - Rolling forecast: the sample variance (ddof=1) of the `window` (22 by default) returns up
+          to t - 1
+        - rₜ² = a + b·σ̂ₜ² + eₜ, fitted by least squares
+        - F = W / 2, with W = (β̂ - (0, 1)')'Cov(β̂)⁻¹(β̂ - (0, 1)') the Wald statistic of a = 0 and
+          b = 1, F-distributed with 2 and n - 2 degrees of freedom
+        - Cov(β̂) is the ordinary least squares covariance, or the Newey-West covariance with
+          `lags` lags (0 by default)
+
+        For more information about the method, see the following papers:
+
+        - Mincer, J.A. and Zarnowitz, V. (1969). "The Evaluation of Economic Forecasts." In
+        Economic Forecasts and Expectations: Analysis of Forecasting Behavior and Performance,
+        NBER, 3-46.
+        - Andersen, T.G. and Bollerslev, T. (1998). "Answering the Skeptics: Yes, Standard
+        Volatility Models do Provide Accurate Forecasts." International Economic Review, 39(4),
+        885-905.
+
+        Also known as: MZ regression, forecast efficiency test, forecast unbiasedness test.
+
+        Referenced against:
+        - statsmodels, RegressionResults.wald_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.wald_test.html
+
+        Args:
+            period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
+            Defaults to "daily", since `window` is expressed in return observations of this
+            frequency.
+            method (str, optional): The volatility forecasting method. Options are: "ewma"
+            (RiskMetrics EWMA), "rolling" (rolling sample variance). Defaults to "ewma".
+            window (int, optional): The rolling window size used by the rolling method, at least 2.
+            Defaults to 22 (approximately one trading month).
+            lambda_ (float, optional): The decay factor used by the EWMA method. Defaults to 0.94.
+            lags (int, optional): The Newey-West lags of the covariance of the coefficients, 0 for
+            the ordinary least squares covariance. Defaults to 0.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the
+            assets tested. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to
+            None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The intercept, slope, R-squared, F-statistic, its p-value and the number of
+            observations per asset.
+
+        Notes:
+        - The forecasts for period t use only the returns up to period t - 1, as in
+        `get_diebold_mariano_test`, which compares two of these forecasts with each other.
+        - Each asset uses its own return history.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XOM", "CVX", "SHEL", "BP"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_mincer_zarnowitz_test(lags=5)
+        ```
+
+        Which returns:
+
+        |              |       XOM |       CVX |      SHEL |        BP |
+        |:-------------|----------:|----------:|----------:|----------:|
+        | Intercept    |    0.0001 |    0.0001 |    0.0002 |    0.0002 |
+        | Slope        |    0.4378 |    0.6155 |    0.1938 |    0.2136 |
+        | R Squared    |    0.0447 |    0.0331 |    0.0218 |    0.0204 |
+        | F-Statistic  |   18.1866 |    4.1724 |   73.5504 |   75.3465 |
+        | P-Value      |    0      |    0.0156 |    0      |    0      |
+        | Observations | 1253      | 1253      | 1253      | 1253      |
+        """
+        validate_window("window", window, 2)
+        validate_window("lags", lags, 0)
+        check_option("method", method, ("ewma", "rolling"))
+
+        period = period if period else "daily"
+
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        returns = self._filter_benchmark(
+            self._historical_data[period]["Return"]
+            .loc[self._start_date : self._end_date]
+            .dropna(how="all"),
+            include_benchmark=include_benchmark,
+        )
+
+        forecast = forecast_evaluation_model.get_volatility_forecast(
+            returns, method, window, lambda_
+        )
+
+        result = forecast_evaluation_model.get_mincer_zarnowitz_test(
+            returns**2, forecast, lags=lags
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_clark_west_test(
+        self,
+        period: str | None = None,
+        window: int = 252,
+        lags: int = 0,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Clark-West test per asset: whether an autoregressive forecast predicts the
+        next return better than the historical average, the model it nests.
+
+        The historical average is the benchmark of return predictability (Welch and Goyal,
+        2008); the AR(1) forecast adds yesterday's return as a predictor. The larger model has
+        to estimate a slope that is zero when returns are unpredictable, which adds noise to
+        its forecasts, so comparing the plain mean squared prediction errors (as the
+        Diebold-Mariano test does) favours the historical average too much. Clark and West
+        correct the larger model's errors for that noise and test one-sided: a positive
+        statistic above 1.645 (5%) means the AR(1) forecast is better.
+
+        The formula is as follows:
+
+        - Historical average: ŷ₁,ₜ = the mean of the `window` (252 by default) returns up to t - 1
+        - AR(1): ŷ₂,ₜ = a + b·rₜ₋₁, with a and b fitted by least squares on the `window` pairs of
+          returns up to t - 1
+        - fₜ = (rₜ - ŷ₁,ₜ)² - ((rₜ - ŷ₂,ₜ)² - (ŷ₁,ₜ - ŷ₂,ₜ)²)
+        - CW = mean(f) / SE(mean(f)), with SE = s / √n (ddof = 1) or its Newey-West version with
+          `lags` lags (0 by default)
+        - P-Value = 1 - Φ(CW), one-sided
+
+        For more information about the method, see the following papers:
+
+        - Clark, T.E. and West, K.D. (2007). "Approximately Normal Tests for Equal Predictive
+        Accuracy in Nested Models." Journal of Econometrics, 138(1), 291-311.
+        - Welch, I. and Goyal, A. (2008). "A Comprehensive Look at the Empirical Performance of
+        Equity Premium Prediction." The Review of Financial Studies, 21(4), 1455-1508.
+
+        Also known as: CW test, MSPE-adjusted test, nested forecast comparison.
+
+        Shares similar logic:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+        Args:
+            period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
+            Defaults to "daily", since `window` is expressed in return observations of this
+            frequency.
+            window (int, optional): The number of returns (or pairs of returns) both forecasts are
+            estimated on, at least 3. Defaults to 252.
+            lags (int, optional): The Newey-West lags of the standard error, 0 for the ordinary one.
+            Defaults to 0.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the
+            assets tested. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to
+            None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Clark-West statistic, its one-sided p-value, the mean squared
+            prediction errors of the historical average and the AR(1) forecast, the adjusted one of
+            the AR(1) forecast and the number of observations per asset.
+
+        Notes:
+        - Both forecasts are out of sample: the forecast for period t uses the returns up to t - 1
+        only. They are the forecasts `get_directional_accuracy_test` evaluates by their sign.
+        - Each asset uses its own return history.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^GSPC", "BTCUSD", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_clark_west_test(period="weekly", window=104)
+        ```
+
+        Which returns:
+
+        |                            |    ^GSPC |   BTCUSD |      TLT |
+        |:---------------------------|---------:|---------:|---------:|
+        | Clark-West Statistic       |  -1.0092 |   1.7101 |  -0.2758 |
+        | P-Value                    |   0.8436 |   0.0436 |   0.6086 |
+        | MSPE Restricted            |   0.0007 |   0.0083 |   0.0004 |
+        | MSPE Unrestricted          |   0.0007 |   0.0082 |   0.0004 |
+        | MSPE Unrestricted Adjusted |   0.0007 |   0.0081 |   0.0004 |
+        | Observations               | 416      | 417      | 416      |
+        """
+        validate_window("window", window, 3)
+        validate_window("lags", lags, 0)
+
+        period = period if period else "daily"
+
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        returns = self._filter_benchmark(
+            self._historical_data[period]["Return"]
+            .loc[self._start_date : self._end_date]
+            .dropna(how="all"),
+            include_benchmark=include_benchmark,
+        )
+
+        result = forecast_evaluation_model.get_clark_west_test(
+            returns,
+            forecast_evaluation_model.get_return_forecast(returns, "momentum", window),
+            forecast_evaluation_model.get_return_forecast(
+                returns, "autoregressive", window
+            ),
+            lags=lags,
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_local_projections(
+        self,
+        independent_ticker: str | None = None,
+        period: str | None = None,
+        column: str = "Return",
+        periods: int = 10,
+        lags: int = 1,
+        cumulative: bool = False,
+        confidence: float = 0.95,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the impulse response of every ticker to a shock in another by local
+        projections: how much a ticker moves 0, 1, 2, ... periods after a one-unit move in the
+        shock ticker (the independent ticker, the Benchmark by default), with a confidence band.
+
+        Each horizon has its own regression of the ticker h periods ahead on the shock today,
+        with lags of both as controls (Jordà, 2005), so no VAR has to describe the whole
+        system and a misspecified one does not carry its errors into the later horizons. On
+        returns, the response at horizon 0 is close to the beta to the shock ticker, and the
+        later horizons show whether the move continues or reverses; the cumulative response is
+        that of the sum of the returns up to each horizon, close to the response of the price.
+
+        The formula is as follows:
+
+        - yₜ₊ₕ = αₕ + βₕ·sₜ + Σ(l=1..p) (γₕ,ₗ·yₜ₋ₗ + δₕ,ₗ·sₜ₋ₗ) + εₜ₊ₕ for h = 0..H, with y the
+          ticker's `column` (Return by default), s the shock ticker's, H = `periods` (10 by
+          default) and p = `lags` (1 by default)
+        - Cumulative response: Σ(j=0..h) yₜ₊ⱼ on the left instead
+        - Response at horizon h: βₕ, with the band βₕ ± z·SE(βₕ), z = Φ⁻¹((1 + `confidence`) / 2) and
+          SE the Newey-West standard error with h + 1 lags
+
+        For more information about the method, see the following paper:
+
+        - Jordà, Ò. (2005). "Estimation and Inference of Impulse Responses by Local
+        Projections." American Economic Review, 95(1), 161-182.
+
+        Also known as: local projection impulse response, LP-IRF, Jordà local projections.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+        Args:
+            independent_ticker (str | None, optional): The ticker whose move is the shock.
+                Defaults to None, which takes "Benchmark" when the data has it and the first
+                ticker otherwise.
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to model. Defaults to "Return".
+            periods (int, optional): The last horizon H, the number of periods ahead to trace the
+                response out to. Defaults to 10.
+            lags (int, optional): The lags of the ticker and the shock used as controls. Defaults
+                to 1.
+            cumulative (bool, optional): Whether to trace the cumulative response, the response of
+                the price for returns. Defaults to False.
+            confidence (float, optional): The confidence level of the band. Defaults to 0.95.
+            rounding (int | None, optional): The number of decimals to round the
+            results to. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The response, its standard error, the lower and upper band and the
+            observations of every other ticker (columns) per horizon (rows, 0 = impact).
+
+        Notes:
+        - Each ticker is paired with the shock ticker on the dates both have.
+        - The response is to a move of 1 in the shock's units, so for returns to a 100% return;
+        multiply by a typical move (such as 0.01) to read it as the response to a 1% move.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLE", "XLK", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_local_projections(period="weekly", periods=4)["TLT"]
+        ```
+
+        Which returns:
+
+        |   Horizon |   Response |   Standard Error |   Lower |   Upper |   Observations |
+        |----------:|-----------:|-----------------:|--------:|--------:|---------------:|
+        |         0 |    -0.0408 |           0.0515 | -0.1419 |  0.0602 |            520 |
+        |         1 |    -0.0201 |           0.0591 | -0.136  |  0.0958 |            519 |
+        |         2 |     0.0009 |           0.0462 | -0.0896 |  0.0914 |            518 |
+        |         3 |     0.0125 |           0.039  | -0.064  |  0.0889 |            517 |
+        |         4 |     0.0031 |           0.0399 | -0.0752 |  0.0814 |            516 |
+        """
+        if not 0 < confidence < 1:
+            raise InvalidArgumentError(
+                f"confidence is a level between 0 and 1, such as 0.95, not {confidence!r}."
+            )
+        validate_window("periods", periods, 0)
+        validate_window("lags", lags, 0)
+
+        period = period if period else "daily"
+        series = self._get_series_column(period, column)
+
+        if independent_ticker is None:
+            independent_ticker = (
+                BENCHMARK_TICKER
+                if BENCHMARK_TICKER in series.columns
+                else self._tickers[0]
+            )
+        check_option("independent_ticker", independent_ticker, list(series.columns))
+
+        result = pd.concat(
+            {
+                ticker: time_series_model.get_local_projections(
+                    series[ticker],
+                    series[independent_ticker],
+                    horizons=periods,
+                    lags=lags,
+                    cumulative=cumulative,
+                    confidence=confidence,
+                )
+                for ticker in series.columns
+                if ticker != independent_ticker
+            },
+            axis=1,
         )
 
         return apply_rounding(

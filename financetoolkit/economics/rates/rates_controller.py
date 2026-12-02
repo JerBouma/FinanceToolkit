@@ -25,19 +25,26 @@ from financetoolkit.economics.rates import monetary_policy_model
 from financetoolkit.economics.sources import (
     bis_model,
     boe_model,
+    boj_model,
     ecb_model,
     fhfa_model,
+    frb_model,
     fred_model,
     freddie_mac_model,
     gmdb_model,
     mof_model,
+    nyfed_model,
     oecd_model,
     treasury_model,
 )
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.sources import (
+    boc_model,
     bundesbank_model,
     ecb_model as ecb_rates_model,
+    fed_model,
+    fiscaldata_model,
+    rba_model,
 )
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -59,6 +66,25 @@ from financetoolkit.utilities.statistics_model import (
 # ruff: noqa: E501
 
 logger = get_logger()
+
+# The central banks whose total assets are available, the source module whose
+# get_total_assets retrieves them and the frequency they publish at: weekly (each
+# Wednesday, the Eurosystem each Friday), monthly (the end of the month) or quarterly (the
+# end of the quarter).
+CENTRAL_BANK_BALANCE_SHEETS = {
+    "United States": (frb_model, "weekly"),
+    "Euro Area": (ecb_model, "weekly"),
+    "Japan": (boj_model, "monthly"),
+    "United Kingdom": (boe_model, "quarterly"),
+    "Canada": (boc_model, "weekly"),
+    "Australia": (rba_model, "weekly"),
+}
+
+# The New York Fed's natural rate estimates, by model, and the countries each covers.
+NATURAL_RATE_MODELS = {
+    "holston_laubach_williams": ["United States", "Canada", "Euro Area"],
+    "laubach_williams": ["United States"],
+}
 
 # The New York Fed converts the 3-month bill rate to a bond-equivalent yield over 91 days.
 NEW_YORK_FED_BILL_DAYS = 91
@@ -98,7 +124,7 @@ EURO_ADOPTION_YEARS = {
 @track_sources
 class RatesEconomics:
     """
-    Interest rates and money: policy, overnight, short and long-term and real interest rates, the yield curve slope and the recession probability it implies, the Taylor rule, the 30-year mortgage rate, the rates of outstanding US mortgages, real yields, breakeven and expected inflation, the yield decomposition, the money supply and exchange rates.
+    Interest rates and money: policy, overnight, short and long-term and real interest rates, the natural rate of interest, the yield curve slope and the recession probability it implies, the Taylor rule, the 30-year mortgage rate, the rates of outstanding US mortgages, real yields, breakeven and expected inflation, the yield decomposition, the money supply, central bank balance sheets, US net liquidity and exchange rates.
     """
 
     def _get_daily_central_bank_policy_rate(
@@ -3161,6 +3187,599 @@ class RatesEconomics:
             rolling=rolling,
             transform=transform,
             trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_central_bank_balance_sheet(
+        self,
+        countries: list[str] | str | None = None,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the total assets of the central banks: how large the balance sheets are that they expanded with asset
+        purchases and lending, and shrink with quantitative tightening.
+
+        Each balance sheet comes from the central bank's own publication, in millions of its currency, at the
+        frequency it publishes:
+        - United States: the Federal Reserve's total assets on Wednesday of every week, from the consolidated
+          statement of condition of all Federal Reserve Banks in the H.4.1 release, from December 2002.
+        - Euro Area: the total assets of the Eurosystem (the ECB and the national central banks of the euro area) in
+          its weekly consolidated financial statement, drawn up each Friday, from 1999.
+        - Japan: the Bank of Japan's total assets at the end of every month, from the Bank of Japan Accounts, from
+          April 1998.
+        - United Kingdom: the total assets of the Bank of England's consolidated balance sheet at the end of every
+          quarter from September 2013, published about five quarters after the quarter ends.
+        - Canada: the Bank of Canada's total assets on Wednesday of every week, from December 1980.
+        - Australia: the Reserve Bank of Australia's total assets on Wednesday of every week (statistical table
+          A1), from July 2013.
+
+        Longer periods take the balance sheet at the end of each period: the last week, month or quarter published in
+        it. Levels are in different currencies, so compare countries through growth=True.
+
+        See definition: https://www.federalreserve.gov/releases/h41/
+
+        Also known as: central bank assets, Fed balance sheet, WALCL, H.4.1, Eurosystem balance sheet, quantitative
+        easing, quantitative tightening.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to retrieve, from "United States", "Euro Area",
+                "Japan", "United Kingdom", "Canada" and "Australia". Defaults to None, which retrieves every country.
+            period (str | None, optional): The frequency of the data. Options are: "weekly" (weekly data), "monthly"
+                (monthly data), "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is
+                weekly when every country asked for publishes weekly and monthly otherwise, or quarterly when the
+                Economics class was initialized with quarterly=True.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history of each balance sheet, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The total assets in millions of each country's currency, indexed by week, month, quarter or
+            year with a column per country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2024-01-01', end_date='2025-06-30')
+
+        economics.get_central_bank_balance_sheet(period='quarterly')
+        ```
+
+        Which returns:
+
+        |        |   United States |   Euro Area |     Japan |   United Kingdom |   Canada |   Australia |
+        |:-------|----------------:|------------:|----------:|-----------------:|---------:|------------:|
+        | 2024Q1 |         7484739 |     6619689 | 756423100 |           939418 |   306791 |      531303 |
+        | 2024Q2 |         7231163 |     6522003 | 753670900 |           933372 |   272975 |      425914 |
+        | 2024Q3 |         7080059 |     6398397 | 753299200 |           903340 |   278711 |      428716 |
+        | 2024Q4 |         6885963 |     6357247 | 747992000 |           855095 |   280744 |      418331 |
+        | 2025Q1 |         6740253 |     6246998 | 729766900 |           861868 |   250021 |      423310 |
+        | 2025Q2 |         6662200 |     6232169 | 717494200 |           855389 |   245352 |      401165 |
+        """
+        check_period_type(period)
+
+        if countries is not None and not isinstance(countries, str | list | tuple):
+            raise TypeError(
+                "The countries must be a country name or a list of country names, such as "
+                f"'Japan' or ['Japan', 'United States'], not a {type(countries).__name__} ({countries!r})."
+            )
+
+        requested = normalize_requested_countries(
+            countries, CENTRAL_BANK_BALANCE_SHEETS
+        ) or list(CENTRAL_BANK_BALANCE_SHEETS)
+        weekly = all(
+            CENTRAL_BANK_BALANCE_SHEETS[country][1] == "weekly"
+            for country in requested
+            if country in CENTRAL_BANK_BALANCE_SHEETS
+        )
+        period = validate_period(
+            self._default_period(period, "weekly" if weekly else "monthly"),
+            ["weekly", "monthly", "quarterly", "yearly"],
+            "central bank balance sheet",
+        )
+
+        if unavailable := [
+            country
+            for country in requested
+            if country not in CENTRAL_BANK_BALANCE_SHEETS
+        ]:
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No central bank balance sheet data is available for %s. It covers %s.",
+                ", ".join(unavailable),
+                ", ".join(CENTRAL_BANK_BALANCE_SHEETS),
+            )
+
+        balance_sheets = {}
+
+        for country in requested:
+            if country not in CENTRAL_BANK_BALANCE_SHEETS:
+                continue
+
+            total_assets = CENTRAL_BANK_BALANCE_SHEETS[country][0].get_total_assets()
+
+            if total_assets.empty:
+                continue
+
+            # A month or quarter is dated on its last day, so every balance sheet can be
+            # taken at the end of the same periods.
+            total_assets = total_assets.copy()
+            total_assets.index = total_assets.index.asfreq("D", how="end")
+            balance_sheets[country] = resample_to_period(total_assets, period)[country]
+
+        if not balance_sheets:
+            return pd.DataFrame()
+
+        balance_sheet = pd.DataFrame(balance_sheets).sort_index()
+        balance_sheet.index.name = None
+
+        return finalize_dataset(
+            dataset=balance_sheet,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Central Bank Balance Sheet",
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_net_liquidity(
+        self,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get US net liquidity: the Federal Reserve's total assets less the Treasury General Account and the overnight
+        reverse repo, the part of the Fed's balance sheet that reaches banks and markets, daily with each component.
+
+        The Federal Reserve's assets are matched on the liability side mainly by bank reserves, currency, the Treasury
+        General Account (TGA, the Treasury's cash account at the Fed) and overnight reverse repurchase agreements (ON
+        RRP, cash money market funds and others place with the Fed overnight). Money in the TGA and the ON RRP facility
+        is drained from the banking system, so a rising TGA or ON RRP lowers bank reserves even when the balance sheet
+        does not change, as the H.4.1 release's factors supplying and absorbing reserve balances show. Market
+        practitioners track the difference as a measure of the dollar liquidity available to markets. It is a market
+        convention, not an official statistic, followed widely since 2021-2022, when the TGA and the ON RRP facility
+        each swung by more than a trillion dollars while the Fed's assets grew and then shrank.
+
+        Board of Governors of the Federal Reserve System. Factors Affecting Reserve Balances (H.4.1), table 1.
+
+        The formula is as follows:
+
+        - Net Liquidity = Federal Reserve Total Assets - Treasury General Account - Overnight Reverse Repo
+
+        Every component comes from its publisher:
+        - Federal Reserve Total Assets: the Wednesday level of the consolidated statement of condition of all Federal
+          Reserve Banks in the weekly H.4.1 release (the series FRED republishes as WALCL), held from each Wednesday
+          until the next. The release follows on Thursday, so the latest days use the last Wednesday published.
+        - Treasury General Account: the closing balance of the Treasury's account at the Federal Reserve in the Daily
+          Treasury Statement, published the next business day.
+        - Overnight Reverse Repo: the amount accepted in the New York Fed's overnight reverse repo operations of the
+          day, published the same afternoon; zero before the facility opened in 2013.
+
+        The data starts in October 2005, with the Daily Treasury Statement, and ends on the last business day every
+        component is published for. Weekly, monthly, quarterly and yearly periods take the last business day of each
+        period.
+
+        See definition: https://www.federalreserve.gov/releases/h41/
+
+        Also known as: Fed net liquidity, dollar liquidity, liquidity plumbing, TGA, Treasury General Account, ON RRP,
+        overnight reverse repo, reverse repurchase agreements, WALCL.
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "daily" (daily data), "weekly"
+                (weekly data), "monthly" (monthly data), "quarterly" (quarterly data), "yearly" (yearly data).
+                Defaults to None, which is daily, or quarterly when the Economics class was initialized with
+                quarterly=True.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 2005, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Federal Reserve's total assets ("Fed Total Assets"), the "Treasury General Account", the
+            "Overnight Reverse Repo" and the "Net Liquidity" in millions of US dollars, indexed by business day (or
+            period).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-11-16', end_date='2026-11-30')
+
+        economics.get_net_liquidity()
+        ```
+
+        Which returns:
+
+        |            |   Fed Total Assets |   Treasury General Account |   Overnight Reverse Repo |   Net Liquidity |
+        |:-----------|-------------------:|---------------------------:|-------------------------:|----------------:|
+        | 2026-11-16 |            6758867 |                     895774 |                      182 |         5862911 |
+        | 2026-11-17 |            6758867 |                     921222 |                      351 |         5837294 |
+        | 2026-11-18 |            6741452 |                     892310 |                      331 |         5848811 |
+        | 2026-11-19 |            6741452 |                     891223 |                      405 |         5849824 |
+        | 2026-11-20 |            6741452 |                     880764 |                      401 |         5860287 |
+        | 2026-11-23 |            6741452 |                     898796 |                      350 |         5842306 |
+        | 2026-11-24 |            6741452 |                     958390 |                      301 |         5782761 |
+        | 2026-11-25 |            6732044 |                     923563 |                      300 |         5808181 |
+        | 2026-11-27 |            6732044 |                     965602 |                      350 |         5766092 |
+        | 2026-11-30 |            6732044 |                    1031763 |                      242 |         5700039 |
+        """
+        period = validate_period(
+            self._default_period(period, "daily"),
+            ["daily", "weekly", "monthly", "quarterly", "yearly"],
+            "net liquidity",
+        )
+
+        total_assets = frb_model.get_total_assets()
+        treasury_general_account = fiscaldata_model.get_treasury_general_account()
+        overnight_reverse_repo = fed_model.get_overnight_reverse_repo()
+
+        if (
+            total_assets.empty
+            or treasury_general_account.empty
+            or overnight_reverse_repo.empty
+        ):
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No net liquidity data is available, as the %s could not be retrieved.",
+                " and the ".join(
+                    name
+                    for name, data in [
+                        ("Federal Reserve's total assets", total_assets),
+                        ("Treasury General Account", treasury_general_account),
+                        ("overnight reverse repo", overnight_reverse_repo),
+                    ]
+                    if data.empty
+                ),
+            )
+            return pd.DataFrame()
+
+        net_liquidity = monetary_policy_model.get_net_liquidity(
+            total_assets.iloc[:, 0],
+            treasury_general_account.iloc[:, 0],
+            overnight_reverse_repo["Amount Accepted"],
+        )
+
+        return finalize_dataset(
+            dataset=resample_to_period(net_liquidity, period),
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Net Liquidity",
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_natural_rate_of_interest(
+        self,
+        countries: list[str] | str | None = None,
+        model: str = "holston_laubach_williams",
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the natural rate of interest (r-star): the real short-term interest rate that neither stimulates nor
+        restrains the economy once it grows at its potential with stable inflation, as the New York Fed estimates it
+        every quarter.
+
+        The natural rate cannot be observed, so Laubach and Williams (2003) estimate it with a Kalman filter together
+        with potential output and its trend growth: output above potential raises inflation (a Phillips curve), and a
+        real rate above the natural rate lowers output relative to potential (an IS curve). The natural rate is the
+        trend growth rate plus other determinants (such as savings and the demand for safe assets), which follow a
+        random walk. Holston, Laubach and Williams (2017) apply the model to the United States, Canada and the euro
+        area, and since 2023 account for the COVID-19 pandemic with a time-varying volatility and a supply shock
+        indicator. The New York Fed publishes the one-sided estimates, which use only the data up to each quarter, and
+        re-estimates the whole history with every quarter's data, so past values are revised.
+
+        Laubach, T., & Williams, J. C. (2003). Measuring the Natural Rate of Interest. Review of Economics and
+        Statistics, 85(4), 1063-1070.
+
+        Holston, K., Laubach, T., & Williams, J. C. (2017). Measuring the Natural Rate of Interest: International
+        Trends and Determinants. Journal of International Economics, 108, S59-S75.
+
+        Holston, K., Laubach, T., & Williams, J. C. (2023). Measuring the Natural Rate of Interest after COVID-19.
+        Federal Reserve Bank of New York Staff Reports, no. 1063.
+
+        The formula is as follows:
+
+        - Natural Rate = Trend Growth + Other Determinants
+        - Output Gap = Log Real GDP - Log Potential Real GDP
+
+        The estimates are the Federal Reserve Bank of New York's (Measuring the Natural Rate of Interest,
+        https://www.newyorkfed.org/research/policy/rstar), not official forecasts of the New York Fed. Trend growth is
+        annualized; every component is a decimal (0.01 for 1%). With growth=True the change is the relative change of
+        each component, which a rate near zero makes large: lag-differences are often more telling (transform="diff").
+
+        See definition: https://www.newyorkfed.org/research/policy/rstar
+
+        Also known as: r-star, r*, neutral rate of interest, neutral real rate, equilibrium real interest rate,
+        Laubach-Williams, Holston-Laubach-Williams, HLW, LW.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to retrieve, from "United States", "Canada"
+                and "Euro Area" (only the United States for the Laubach-Williams model). Defaults to None, which
+                retrieves every country the model covers.
+            model (str, optional): The model of the estimates. Options are: "holston_laubach_williams" (Holston,
+                Laubach and Williams, for the United States, Canada and the euro area), "laubach_williams" (Laubach
+                and Williams, for the United States). Defaults to "holston_laubach_williams".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1961, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The natural rate, trend growth, other determinants and output gap as decimals, indexed by
+            quarter with a (Country, Component) column each.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2025-01-01', end_date='2026-06-30')
+
+        economics.get_natural_rate_of_interest().xs('Natural Rate', axis=1, level='Component')
+        ```
+
+        Which returns:
+
+        |        |   United States |   Canada |   Euro Area |
+        |:-------|----------------:|---------:|------------:|
+        | 2025Q1 |          0.0079 |   0.0203 |      0.0027 |
+        | 2025Q2 |          0.0091 |   0.0191 |      0.0017 |
+        | 2025Q3 |          0.0105 |   0.0192 |      0.0021 |
+        | 2025Q4 |          0.0089 |   0.0181 |      0.0008 |
+        | 2026Q1 |          0.0109 |   0.0172 |      0      |
+        | 2026Q2 |          0.0101 |   0.0176 |      0.0009 |
+        """
+        check_option("model", model, tuple(NATURAL_RATE_MODELS))
+
+        if countries is not None and not isinstance(countries, str | list | tuple):
+            raise TypeError(
+                "The countries must be a country name or a list of country names, such as "
+                f"'Canada' or ['Canada', 'United States'], not a {type(countries).__name__} ({countries!r})."
+            )
+
+        covered = NATURAL_RATE_MODELS[model]
+        requested = normalize_requested_countries(
+            countries, dict.fromkeys(covered)
+        ) or list(covered)
+
+        if unavailable := [country for country in requested if country not in covered]:
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No natural rate of interest data is available for %s in this model. It covers %s.",
+                ", ".join(unavailable),
+                ", ".join(covered),
+            )
+
+        natural_rate = nyfed_model.get_natural_rate_of_interest(model)
+
+        if natural_rate.empty:
+            return natural_rate
+
+        natural_rate = natural_rate.loc[
+            :,
+            natural_rate.columns.get_level_values("Country").isin(
+                [country for country in requested if country in covered]
+            ),
+        ]
+
+        return finalize_dataset(
+            dataset=natural_rate,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Natural Rate of Interest",
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_consumer_inflation_expectations(
+        self,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the inflation US households expect one, three and five years ahead, monthly from the New York Fed's Survey
+        of Consumer Expectations: the median, the spread of the expectations and the typical point prediction.
+
+        The Survey of Consumer Expectations asks a rotating panel of about 1,300 US household heads every month how
+        likely they think each range of inflation is over the next twelve months and over the twelve months starting
+        two (and, from 2022, four) years from now. The New York Fed fits a distribution to each respondent's
+        probabilities and reports the median across respondents of the mean of those distributions, with the 25th and
+        75th percentile across respondents as a measure of disagreement; the point prediction is the single number a
+        respondent gives when asked directly. Household expectations run above those of professional forecasters
+        (`get_inflation_expectations`) and of the bond market (`get_breakeven_inflation_expectations`), and react more
+        to the prices households pay often, such as food and gasoline.
+
+        Armantier, O., Topa, G., van der Klaauw, W., & Zafar, B. (2017). An Overview of the Survey of Consumer
+        Expectations. Federal Reserve Bank of New York Economic Policy Review, 23(2), 51-72.
+
+        Source: Survey of Consumer Expectations, © 2013-2026 Federal Reserve Bank of New York (FRBNY). The SCE data are
+        available without charge at http://www.newyorkfed.org/microeconomics/sce and may be used subject to license
+        terms posted there. FRBNY disclaims any responsibility for this analysis and interpretation of Survey of
+        Consumer Expectations data.
+
+        Quarterly and yearly periods take the last month of each period. The three-year-ahead expectation is the
+        inflation over the twelve months two years from now, and the five-year-ahead one over the twelve months four
+        years from now, not the average over the years until then.
+
+        See definition: https://www.newyorkfed.org/microeconomics/sce
+
+        Also known as: SCE, household inflation expectations, consumer inflation expectations, New York Fed survey,
+        expected inflation one year ahead.
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
+                "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is monthly, or quarterly
+                when the Economics class was initialized with quarterly=True.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 2013, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The expected inflation as decimals, indexed by month (or period) with a (Statistic, Horizon)
+            column each: the "Median", "25th Percentile" and "75th Percentile" across respondents and the "Median
+            Point Prediction", one, three and five years ahead ("1Y", "3Y", "5Y").
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-05-01', end_date='2026-10-31')
+
+        economics.get_consumer_inflation_expectations(show_columns='Median')
+        ```
+
+        Which returns:
+
+        |         |     1Y |     3Y |     5Y |
+        |:--------|-------:|-------:|-------:|
+        | 2026-05 | 0.0346 | 0.0313 | 0.0302 |
+        | 2026-06 | 0.0367 | 0.0334 | 0.03   |
+        | 2026-07 | 0.0363 | 0.0326 | 0.0302 |
+        | 2026-08 | 0.0358 | 0.0319 | 0.0301 |
+        | 2026-09 | 0.039  | 0.0325 | 0.03   |
+        | 2026-10 | 0.0391 | 0.0329 | 0.03   |
+        """
+        period = validate_period(
+            self._default_period(period, "monthly"),
+            ["monthly", "quarterly", "yearly"],
+            "consumer inflation expectations",
+        )
+
+        expectations = nyfed_model.get_consumer_inflation_expectations()
+
+        if not expectations.empty and period != "monthly":
+            expectations = expectations.copy()
+            expectations.index = expectations.index.asfreq("D", how="end")
+            expectations = resample_to_period(expectations, period)
+
+        return finalize_dataset(
+            dataset=expectations,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Consumer Inflation Expectations",
+            rolling=rolling,
+            transform=transform,
             growth=growth,
             lag=lag,
             rounding=rounding,

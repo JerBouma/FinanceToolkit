@@ -559,3 +559,79 @@ def get_supervisory_scenario(scenario: str, year: int | None = None) -> pd.DataF
             return scenario_data
 
     return pd.DataFrame()
+
+
+# Table 5 of the H.4.1 release (Factors Affecting Reserve Balances), the consolidated
+# statement of condition of all Federal Reserve Banks, as the Data Download Program's
+# package with the full weekly history from December 2002, in millions of dollars.
+BALANCE_SHEET_URL = (
+    "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H41"
+    "&series=ccfdc0c8cb86be87af324da79a6f8826&lastobs=&from=01/01/2002&to=12/31/2099"
+    "&filetype=csv&label=include&layout=seriescolumn&type=package"
+)
+
+# Total assets (less eliminations from consolidation) on Wednesday, the series FRED
+# republishes as WALCL.
+TOTAL_ASSETS_SERIES = "RESPPMA_N.WW"
+
+
+def get_total_assets() -> pd.DataFrame:
+    """
+    Retrieve the total assets of the Federal Reserve, the Wednesday level of the consolidated statement of condition of
+    all Federal Reserve Banks in the weekly H.4.1 release, from December 2002.
+
+    Returns:
+        pd.DataFrame: The total assets in millions of US dollars, indexed by the Wednesday of
+        each week with a single "United States" column.
+
+    Raises:
+        ValueError: When the file misses the dates or the total assets.
+    """
+    description = "Federal Reserve total assets"
+
+    def fetch() -> pd.DataFrame:
+        response = get_request(BALANCE_SHEET_URL, timeout=120)
+
+        # Rows describing the series (description, unit, multiplier, currency and
+        # identifier) come before the row of series names and the observations.
+        lines = response.text.splitlines()
+        header = next(
+            (
+                number
+                for number, line in enumerate(lines)
+                if line.startswith('"Time Period"')
+            ),
+            None,
+        )
+
+        if header is None:
+            raise ValueError(
+                f"The H.4.1 file has no row of series names for the {description}, which means "
+                "its layout changed."
+            )
+
+        data = pd.read_csv(io.StringIO("\n".join(lines[header:])))
+        require_columns(data, {"Time Period", TOTAL_ASSETS_SERIES}, description)
+
+        total_assets = pd.DataFrame(
+            {
+                COUNTRY: pd.to_numeric(
+                    data[TOTAL_ASSETS_SERIES], errors="coerce"
+                ).to_numpy()
+            },
+            index=pd.PeriodIndex(
+                pd.to_datetime(data["Time Period"], format="%Y-%m-%d"), freq="D"
+            ),
+        )
+
+        total_assets.index.name = None
+
+        return total_assets.dropna().sort_index()
+
+    return collect_cached_data(
+        source=policy_model.FEDERAL_RESERVE_BOARD,
+        dataset="balance_sheet",
+        entity="h41_total_assets",
+        fetch=fetch,
+        description=description,
+    )

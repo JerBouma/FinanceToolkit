@@ -7,12 +7,17 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from financetoolkit.econometrics.diagnostics import diagnostics_model
+from financetoolkit.econometrics.diagnostics import (
+    diagnostics_model,
+    independence_model,
+    normality_model,
+)
 from financetoolkit.helpers import handle_portfolio
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
+    check_option,
     check_period,
     handle_errors,
 )
@@ -26,7 +31,7 @@ from financetoolkit.utilities.statistics_model import apply_rounding
 @track_sources
 class DiagnosticsEconometrics:
     """
-    Diagnostic tests of a series: ARCH-LM, Jarque-Bera, Ljung-Box, the variance ratio and CUSUM, and of a GARCH model: the sign bias, adjusted Pearson goodness of fit and GMM orthogonality tests of its residuals and the Nyblom test of the stability of its parameters.
+    Diagnostic tests of a series: ARCH-LM, Jarque-Bera and the other normality tests, Ljung-Box, the runs and BDS tests, the variance ratio and CUSUM, and of a GARCH model: the sign bias, adjusted Pearson goodness of fit and GMM orthogonality tests of its residuals and the Nyblom test of the stability of its parameters.
     """
 
     @handle_portfolio
@@ -254,6 +259,396 @@ class DiagnosticsEconometrics:
         )
 
         result = diagnostics_model.get_jarque_bera_test(returns)
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_normality_test(
+        self,
+        period: str | None = None,
+        within_period: bool = False,
+        method: Literal[
+            "shapiro_wilk", "anderson_darling", "lilliefors", "dagostino_pearson"
+        ] = "shapiro_wilk",
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate a normality test of every asset's returns: whether they are normally
+        distributed, by the Shapiro-Wilk, Anderson-Darling, Lilliefors or D'Agostino-Pearson test.
+
+        Each test has normality as its null hypothesis, so a low p-value means the returns are
+        not normal, which matters for a Value at Risk or option price that assumes they are. The
+        tests look at different things: the Shapiro-Wilk test at how well the ordered returns
+        line up with normal quantiles (the most powerful in most comparisons), the
+        Anderson-Darling test at the distance between the distributions with the most weight on
+        the tails, the Lilliefors test at their largest distance and the D'Agostino-Pearson test
+        at the skewness and kurtosis, like the Jarque-Bera test but also valid in small samples.
+
+        The formula for the Shapiro-Wilk test is as follows:
+
+        - W = (Σ aᵢ·r₍ᵢ₎)² / Σ(rᵢ - mean(r))², with r₍ᵢ₎ the i-th smallest return and aᵢ the
+          weights of Royston (1992) from the normal quantiles Φ⁻¹((i - 3/8) / (n + 1/4))
+        - P-Value from Royston's normalising transformation: z = (ln(1 - W) - μₙ) / σₙ from 12
+          observations, P-Value = 1 - Φ(z)
+
+        The formula for the Anderson-Darling test is as follows:
+
+        - zᵢ = (r₍ᵢ₎ - mean(r)) / s, with s the standard deviation (ddof = 1)
+        - A² = -n - (1 / n)·Σ(i=1..n) (2i - 1)·(ln Φ(zᵢ) + ln(1 - Φ(zₙ₊₁₋ᵢ)))
+        - P-Value from A* = A²·(1 + 0.75 / n + 2.25 / n²) by the formulas of D'Agostino and
+          Stephens (1986), such as exp(1.2937 - 5.709A* + 0.0186A*²) for A* ≥ 0.6
+
+        The formula for the Lilliefors test is as follows:
+
+        - D = max(max(i / n - Φ(zᵢ)), max(Φ(zᵢ) - (i - 1) / n)), with zᵢ as above
+        - P-Value from Dallal and Wilkinson (1986) when that is at most 0.10, otherwise the share
+          of 10,000 simulated normal samples of the same size with a larger D
+
+        The formula for the D'Agostino-Pearson test is as follows:
+
+        - K² = Z₁² + Z₂², chi-squared with 2 degrees of freedom, with Z₁ the skewness √b₁ = m₃ / m₂^(3/2)
+          transformed to a standard normal variable (D'Agostino, 1970) and Z₂ the kurtosis
+          b₂ = m₄ / m₂² transformed likewise (Anscombe and Glynn, 1983), mₖ the central moments
+
+        For more information about the methods, see the following papers:
+
+        - Shapiro, S.S. and Wilk, M.B. (1965). "An Analysis of Variance Test for Normality
+        (Complete Samples)." Biometrika, 52(3/4), 591-611.
+        - Royston, P. (1992). "Approximating the Shapiro-Wilk W-test for non-normality."
+        Statistics and Computing, 2(3), 117-119.
+        - Anderson, T.W. and Darling, D.A. (1954). "A Test of Goodness of Fit." Journal of the
+        American Statistical Association, 49(268), 765-769.
+        - D'Agostino, R.B. and Stephens, M.A. (1986). "Goodness-of-Fit Techniques." Marcel
+        Dekker, New York.
+        - Lilliefors, H.W. (1967). "On the Kolmogorov-Smirnov Test for Normality with Mean and
+        Variance Unknown." Journal of the American Statistical Association, 62(318), 399-402.
+        - Dallal, G.E. and Wilkinson, L. (1986). "An Analytic Approximation to the Distribution
+        of Lilliefors's Test Statistic for Normality." The American Statistician, 40(4), 294-296.
+        - D'Agostino, R.B. and Pearson, E.S. (1973). "Tests for Departure from Normality.
+        Empirical Results for the Distributions of b₂ and √b₁." Biometrika, 60(3), 613-622.
+        - Anscombe, F.J. and Glynn, W.J. (1983). "Distribution of the Kurtosis Statistic b₂ for
+        Normal Samples." Biometrika, 70(1), 227-234.
+
+        Also known as: Shapiro-Wilk test, Anderson-Darling test, Lilliefors test,
+        Kolmogorov-Smirnov normality test, D'Agostino K-squared test, omnibus normality test.
+
+        Referenced against:
+        - scipy, shapiro: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.shapiro.html
+        - statsmodels, normal_ad: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.normal_ad.html
+        - scipy, anderson: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.anderson.html
+        - statsmodels, lilliefors: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.lilliefors.html
+        - scipy, normaltest: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.normaltest.html
+
+        Args:
+            period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
+                Defaults to "daily".
+            within_period (bool, optional): Whether to calculate the test within the specified period or for
+            the entire period. Thus whether to look at the test within a specific year (if period = 'yearly')
+            or look at the entirety of all years. Defaults to False. Note that this requires intraday data
+            when period = 'daily', since a single day only nests observations when intraday data was fetched.
+            method (str, optional): The test. Options are: "shapiro_wilk" (Shapiro-Wilk),
+                "anderson_darling" (Anderson-Darling), "lilliefors" (Lilliefors),
+                "dagostino_pearson" (D'Agostino-Pearson). Defaults to "shapiro_wilk".
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the
+            assets tested. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The statistic of the test and its p-value per asset, and for the
+            D'Agostino-Pearson test the skewness and kurtosis z-scores.
+
+        Notes:
+        - Each asset is tested on its own returns. The Shapiro-Wilk p-value is Royston's
+        approximation, which he validated up to 5,000 observations; the Lilliefors p-values above
+        0.10 are simulated with a fixed seed, so they repeat exactly but carry a simulation error
+        of about 0.005.
+        - The Jarque-Bera test is `get_jarque_bera_test`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^GSPC", "BTCUSD", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_normality_test(period="monthly", method="anderson_darling")
+        ```
+
+        Which returns:
+
+        |                            |   ^GSPC |   BTCUSD |    TLT |
+        |:---------------------------|--------:|---------:|-------:|
+        | Anderson-Darling Statistic |  0.6091 |   0.5914 | 0.2218 |
+        | P-Value                    |  0.1083 |   0.1174 | 0.8223 |
+        """
+        period = period if period else "daily"
+
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        if (
+            period == "daily"
+            and within_period
+            and self._historical_data["intraday"].empty
+        ):
+            raise InvalidArgumentError(
+                "Intraday data is required for within-period daily calculations. Either set "
+                "within_period=False or initialise the Toolkit with an intraday_period."
+            )
+
+        returns = self._filter_benchmark(
+            self._get_returns(period, within_period),
+            include_benchmark=include_benchmark,
+        )
+
+        result = normality_model.get_normality_test(returns, method=method)
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_runs_test(
+        self,
+        period: str | None = None,
+        within_period: bool = False,
+        cutoff: str = "mean",
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Wald-Wolfowitz runs test of every asset's returns: whether returns above
+        and below their mean (or median, or zero) follow each other at random.
+
+        A run is a stretch of consecutive returns on the same side of the cutoff. Fewer runs
+        than expected mean that returns stay on one side for a while (momentum, trends), more
+        runs that they alternate (mean reversion). Unlike the Ljung-Box test it only looks at
+        the side of each return, not its size, so a few large returns do not drive it.
+
+        The formula is as follows:
+
+        - n₁ and n₂, the returns of `period` above and below the cutoff (returns equal to it are
+          left out), n = n₁ + n₂, and R the number of runs
+        - E[R] = 2n₁n₂ / n + 1 and Var[R] = 2n₁n₂(2n₁n₂ - n) / (n²(n - 1))
+        - Z = (R - E[R]) / √Var[R], standard normal, with P-Value = 2·(1 - Φ(|Z|))
+
+        For more information about the method, see the following paper:
+
+        - Wald, A. and Wolfowitz, J. (1940). "On a Test Whether Two Samples are from the Same
+        Population." The Annals of Mathematical Statistics, 11(2), 147-162.
+
+        Also known as: Wald-Wolfowitz test, runs test for randomness, sign runs test.
+
+        Referenced against:
+        - statsmodels, runstest_1samp: https://www.statsmodels.org/stable/generated/statsmodels.sandbox.stats.runs.runstest_1samp.html
+
+        Args:
+            period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
+                Defaults to "daily".
+            within_period (bool, optional): Whether to calculate the test within the specified period or for
+            the entire period. Thus whether to look at the test within a specific year (if period = 'yearly')
+            or look at the entirety of all years. Defaults to False. Note that this requires intraday data
+            when period = 'daily', since a single day only nests observations when intraday data was fetched.
+            cutoff (str, optional): The value that splits the returns. Options are: "mean" (the
+                mean return), "median" (the median return), "zero" (up and down moves). Defaults to
+                "mean".
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the
+            assets tested. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The runs, the expected runs, the Z-statistic, its p-value and the returns
+            above and below the cutoff per asset.
+
+        Notes:
+        - The statistic has no continuity correction, as R's tseries runs.test; statsmodels
+        applies one below 50 observations by default.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^GSPC", "BTCUSD", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_runs_test(cutoff="zero")
+        ```
+
+        Which returns:
+
+        |                    |    ^GSPC |   BTCUSD |     TLT |
+        |:-------------------|---------:|---------:|--------:|
+        | Runs               | 632      | 974      | 647     |
+        | Expected Runs      | 624.325  | 913.487  | 626.324 |
+        | Z-Statistic        |   0.4362 |   2.8338 |   1.17  |
+        | P-Value            |   0.6627 |   0.0046 |   0.242 |
+        | Observations Above | 675      | 909      | 615     |
+        | Observations Below | 579      | 916      | 636     |
+        """
+        check_option("cutoff", cutoff, independence_model.RUNS_CUTOFFS)
+        period = period if period else "daily"
+
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        if (
+            period == "daily"
+            and within_period
+            and self._historical_data["intraday"].empty
+        ):
+            raise InvalidArgumentError(
+                "Intraday data is required for within-period daily calculations. Either set "
+                "within_period=False or initialise the Toolkit with an intraday_period."
+            )
+
+        returns = self._filter_benchmark(
+            self._get_returns(period, within_period),
+            include_benchmark=include_benchmark,
+        )
+
+        result = independence_model.get_runs_test(returns, cutoff=cutoff)
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_bds_test(
+        self,
+        period: str | None = None,
+        within_period: bool = False,
+        dimension: int = 2,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the BDS test of every asset's returns: whether they are independent and
+        identically distributed, against any kind of dependence, linear or nonlinear.
+
+        The test counts how often two stretches of `dimension` consecutive returns are close to
+        each other and compares that with what independent returns would give. Returns with no
+        autocorrelation can still fail it through volatility clustering, which makes calm and
+        turbulent stretches resemble each other. Applied to the standardized residuals of a
+        GARCH model, a pass means the model captured the dependence.
+
+        The formula is as follows:
+
+        - Iₛₜ = 1 if |rₛ - rₜ| < ε, else 0, with ε = 1.5 × the standard deviation of the
+          returns of `period` (ddof = 1), the middle of the 0.5 to 2 BDS recommend
+        - Cₘ = 2 / (nₘ(nₘ - 1))·Σ(s<t) Π(j=0..m-1) Iₛ₊ⱼ,ₜ₊ⱼ, with m = `dimension` (2 by default) and
+          nₘ = n - m + 1, and C₁,ₘ the same for single returns over the last nₘ returns
+        - K = Σₜ(cₜ² - cₜ) / (n(n - 1)(n - 2)), with cₜ = Σ(s≠t) Iₛₜ, and C = C₁ over all n returns
+        - σₘ² = 4·(Kᵐ + 2·Σ(j=1..m-1) Kᵐ⁻ʲ·C²ʲ + (m - 1)²·C²ᵐ - m²·K·C²ᵐ⁻²)
+        - W = √nₘ·(Cₘ - C₁,ₘᵐ) / σₘ, standard normal under independence, with
+          P-Value = 2·(1 - Φ(|W|))
+
+        For more information about the method, see the following papers:
+
+        - Brock, W.A., Dechert, W.D., Scheinkman, J.A. and LeBaron, B. (1996). "A Test for
+        Independence Based on the Correlation Dimension." Econometric Reviews, 15(3), 197-235.
+        - Kanzler, L. (1999). "Very Fast and Correctly Sized Estimation of the BDS Statistic."
+        Working paper, University of Oxford.
+
+        Also known as: Brock-Dechert-Scheinkman test, BDS independence test, nonlinearity test.
+
+        Referenced against:
+        - statsmodels, bds: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.bds.html
+
+        Args:
+            period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
+                Defaults to "daily".
+            within_period (bool, optional): Whether to calculate the test within the specified period or for
+            the entire period. Thus whether to look at the test within a specific year (if period = 'yearly')
+            or look at the entirety of all years. Defaults to False. Note that this requires intraday data
+            when period = 'daily', since a single day only nests observations when intraday data was fetched.
+            dimension (int, optional): The embedding dimension m, the length of the stretches
+                compared, at least 2. Defaults to 2.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the
+            assets tested. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The BDS statistic, its p-value, the correlation integrals of dimension m
+            and 1 and ε per asset.
+
+        Notes:
+        - The test compares every pair of returns, so its memory and time grow with the square of
+        the number of returns: ten years of daily returns make about 3 million pairs.
+        - `independence_model.get_bds_test` takes another distance ε.
+        - The normal approximation needs a few hundred observations; with fewer, the test rejects
+        too often.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^GSPC", "BTCUSD", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_bds_test(dimension=3)
+        ```
+
+        Which returns:
+
+        |                                    |   ^GSPC |   BTCUSD |    TLT |
+        |:-----------------------------------|--------:|---------:|-------:|
+        | BDS Statistic                      |  7.7837 |   5.9472 | 5.1111 |
+        | P-Value                            |  0      |   0      | 0      |
+        | Correlation Integral               |  0.4695 |   0.4688 | 0.3911 |
+        | Correlation Integral (Dimension 1) |  0.7604 |   0.7646 | 0.7211 |
+        | Epsilon                            |  0.016  |   0.0462 | 0.0152 |
+        """
+        period = period if period else "daily"
+
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        if (
+            period == "daily"
+            and within_period
+            and self._historical_data["intraday"].empty
+        ):
+            raise InvalidArgumentError(
+                "Intraday data is required for within-period daily calculations. Either set "
+                "within_period=False or initialise the Toolkit with an intraday_period."
+            )
+
+        returns = self._filter_benchmark(
+            self._get_returns(period, within_period),
+            include_benchmark=include_benchmark,
+        )
+
+        result = independence_model.get_bds_test(returns, dimension=dimension)
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding

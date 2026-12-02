@@ -198,6 +198,75 @@ def get_bank_rate(start_date: str, end_date: str) -> pd.DataFrame:
     return collect_boe_series(SERIES["bank_rate"], "Bank Rate", start_date, end_date)
 
 
+# The total assets of the Bank of England's consolidated balance sheet at the end of every
+# quarter from September 2013, in millions of pounds. The Bank publishes it with a lag of
+# about five quarters, so as not to reveal its liquidity support to banks while it lasts.
+TOTAL_ASSETS_SERIES = "RPQB75A"
+TOTAL_ASSETS_FIRST_DATE = "01/Jan/2013"
+
+
+def get_total_assets() -> pd.DataFrame:
+    """
+    Retrieves the total assets of the Bank of England's consolidated balance sheet at the end of every quarter from
+    September 2013, published about five quarters after the quarter ends.
+
+    The series is requested whole and cached as a whole, as a new quarter is added more than a year after its date.
+
+    Returns:
+        pd.DataFrame: The total assets in millions of pounds, indexed by quarter with a
+        single "United Kingdom" column.
+
+    Raises:
+        ValueError: When the database answers with a web page or a file without the series.
+    """
+    description = "Bank of England total assets"
+
+    def fetch() -> pd.DataFrame:
+        date_to = pd.Timestamp.today().strftime("%d/%b/%Y")
+        response = get_request(
+            f"{BASE_URL}?csv.x=yes&Datefrom={TOTAL_ASSETS_FIRST_DATE}&Dateto={date_to}"
+            f"&SeriesCodes={TOTAL_ASSETS_SERIES}&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N",
+            timeout=120,
+            extra_headers=HEADERS,
+        )
+
+        # The database answers a request it cannot serve with an HTML page and status 200.
+        if "csv" not in response.headers.get("Content-Type", ""):
+            raise ValueError(
+                f"The Bank of England database returned a web page instead of CSV for the "
+                f"{description}, which means it rejected the request or changed its format."
+            )
+
+        data = pd.read_csv(io.StringIO(response.text))
+        require_columns(data, {"DATE", TOTAL_ASSETS_SERIES}, description)
+
+        # Dates are written as "30 Jun 2025", the last day of the quarter.
+        index = pd.PeriodIndex(
+            pd.to_datetime(data["DATE"], format="%d %b %Y"), freq="Q"
+        ).rename(None)
+
+        return (
+            pd.DataFrame(
+                {
+                    COUNTRY: pd.to_numeric(
+                        data[TOTAL_ASSETS_SERIES], errors="coerce"
+                    ).to_numpy()
+                },
+                index=index,
+            )
+            .dropna()
+            .sort_index()
+        )
+
+    return collect_cached_data(
+        source=policy_model.BANK_OF_ENGLAND,
+        dataset="balance_sheet",
+        entity=TOTAL_ASSETS_SERIES,
+        fetch=fetch,
+        description=description,
+    )
+
+
 YIELD_CURVE_URL = (
     "https://www.bankofengland.co.uk/-/media/boe/files/statistics/yield-curves/"
 )

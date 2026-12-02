@@ -633,3 +633,41 @@ def get_national_activity_index(
         data.index = data.index.asfreq("M")
 
     return data
+
+
+# The Atlanta Fed's GDPNow nowcast as FRED republishes it ("Copyrighted: Citation
+# Required": shown with attribution to the Atlanta Fed and FRED,
+# https://fred.stlouisfed.org/legal/). The Atlanta Fed's own file is for personal and
+# educational use only (https://www.atlantafed.org/research-and-data/data/gdpnow), so
+# it is read from FRED.
+GDPNOW_SERIES = "GDPNOW"
+
+
+def get_gdpnow(start_date: str, end_date: str, api_key: str) -> pd.DataFrame:
+    """
+    Retrieve the Atlanta Fed's GDPNow nowcast of US real GDP growth from FRED, the latest estimate for every quarter
+    from 2011, including the quarter that is still running.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The nowcast of the seasonally adjusted annualized growth rate of real
+        GDP as a decimal, indexed by quarter with a single "United States" column.
+    """
+    record_source(policy_model.ATLANTA_FED)
+
+    data = _get_fred_series(GDPNOW_SERIES, start_date, end_date, api_key)
+
+    if data.empty:
+        return data
+
+    # FRED dates a quarter on its first day and quotes the rate in percent.
+    data.index = pd.PeriodIndex(data.index.to_timestamp(), freq="Q")
+    data.index.name = None
+
+    return data.dropna() / 100

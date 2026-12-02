@@ -40,11 +40,26 @@ TRANSFORM_STEPS: dict[str, object] = {
     "cumsum": NO_WINDOW,
     "hp_trend": None,
     "hp_cycle": None,
+    "hamilton_trend": None,
+    "hamilton_cycle": None,
+    "bk_cycle": NO_WINDOW,
+    "cf_cycle": NO_WINDOW,
 }
 
 # Ravn and Uhlig (2002): the smoothing of 1,600 for quarterly data scaled by the fourth power
 # of the number of periods per quarter, which gives 6.25 for yearly and 129,600 for monthly data.
 HP_QUARTERLY_LAMBDA = 1600
+
+# Hamilton (2018): the cycle is the error of a forecast two years ahead from the last year of
+# values (8 and 4 quarters, 24 and 12 months), in periods per year.
+HAMILTON_YEARS_AHEAD = 2
+
+# Baxter and King (1999): business cycles last 1.5 to 8 years (6 to 32 quarters), filtered with
+# 3 years of values on each side (12 quarters); yearly data keeps a band of 2 to 8 years.
+BAND_PASS_SHORTEST_YEARS = 1.5
+BAND_PASS_LONGEST_YEARS = 8
+BAXTER_KING_YEARS_EACH_SIDE = 3
+BAND_PASS_SHORTEST_PERIODS = 2
 
 
 def parse_transform(
@@ -195,6 +210,196 @@ def get_hodrick_prescott_trend(series: pd.Series, smoothing: float) -> pd.Series
     return trend
 
 
+def get_hamilton_trend(series: pd.Series, horizon: int, lags: int) -> pd.Series:
+    """
+    Calculate the Hamilton trend: the value of a series that its last values predicted
+    `horizon` periods earlier, so the cycle (the series minus it) is the part that could not
+    have been foreseen.
+
+    Hamilton (2018) proposes it instead of the Hodrick-Prescott filter, which creates cycles
+    that are not in the data and revises its end points as data arrives. The regression only
+    looks back, so the trend at a date uses no later values, apart from the coefficients that
+    every new observation re-estimates.
+
+    The formula is as follows:
+
+    - yₜ₊ₕ = β₀ + β₁·yₜ + β₂·yₜ₋₁ + ... + βₚ·yₜ₋ₚ₊₁ + vₜ₊ₕ, fitted by least squares
+    - Trend at t + h: the fitted value, and the cycle vₜ₊ₕ the residual; the first h + p - 1
+      dates have none
+    - h = 8 and p = 4 for quarterly data, two years ahead from the last year of values
+
+    Reference: Hamilton, J.D. (2018). "Why You Should Never Use the Hodrick-Prescott Filter."
+    The Review of Economics and Statistics, 100(5), 831-843.
+
+    Referenced against:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+    Args:
+        series (pd.Series): The values, in time order.
+        horizon (int): The periods ahead h.
+        lags (int): The number of values p the prediction uses.
+
+    Returns:
+        pd.Series: The trend on the dates with a value and a prediction.
+    """
+    values = series.dropna()
+    trend = pd.Series(np.nan, index=series.index, dtype=float)
+    data = values.to_numpy(dtype=float)
+    dates = np.arange(lags - 1, len(data) - horizon)
+
+    # The regression needs more observations than its p + 1 coefficients.
+    if len(dates) <= lags + 1:
+        return trend
+
+    design = np.column_stack(
+        [np.ones(len(dates))] + [data[dates - lag] for lag in range(lags)]
+    )
+    coefficients, *_ = np.linalg.lstsq(design, data[dates + horizon], rcond=None)
+    trend.loc[values.index[dates + horizon]] = design @ coefficients
+
+    return trend
+
+
+def get_band_pass_weights(count: int, shortest: float, longest: float) -> np.ndarray:
+    """
+    The weights of the ideal band-pass filter, which keeps the cycles between `shortest` and
+    `longest` periods: B₀ = (b - a) / π and Bⱼ = (sin(jb) - sin(ja)) / (πj), with a = 2π / longest
+    and b = 2π / shortest.
+
+    Args:
+        count (int): The number of weights, B₀ to B₍count - 1₎.
+        shortest (float): The shortest cycle kept, in periods.
+        longest (float): The longest cycle kept, in periods.
+
+    Returns:
+        np.ndarray: The weights B₀ to B₍count - 1₎.
+    """
+    low_frequency, high_frequency = 2 * np.pi / longest, 2 * np.pi / shortest
+    lags = np.arange(1, count)
+
+    return np.r_[
+        (high_frequency - low_frequency) / np.pi,
+        (np.sin(high_frequency * lags) - np.sin(low_frequency * lags)) / (np.pi * lags),
+    ]
+
+
+def get_baxter_king_cycle(
+    series: pd.Series, shortest: float, longest: float, each_side: int
+) -> pd.Series:
+    """
+    Calculate the Baxter-King cycle: the part of a series that moves in cycles between a
+    shortest and longest length, by a symmetric moving average that approximates the ideal
+    band-pass filter.
+
+    The weights are those of the ideal filter cut off at `each_side` values on each side and
+    shifted so they add up to zero, which removes a trend up to a quadratic one. The first and
+    last `each_side` dates have no cycle.
+
+    The formula is as follows:
+
+    - cₜ = Σ(j=-K..K) aⱼ·yₜ₋ⱼ, with K = `each_side`
+    - aⱼ = Bⱼ - θ, with θ = Σ(j=-K..K) Bⱼ / (2K + 1), and B₋ⱼ = Bⱼ the ideal band-pass weights
+      (see `get_band_pass_weights`)
+    - 6 to 32 quarters with K = 12 for quarterly data
+
+    Reference: Baxter, M. and King, R.G. (1999). "Measuring Business Cycles: Approximate
+    Band-Pass Filters for Economic Time Series." The Review of Economics and Statistics,
+    81(4), 575-593.
+
+    Referenced against:
+    - statsmodels, bkfilter: https://www.statsmodels.org/stable/generated/statsmodels.tsa.filters.bk_filter.bkfilter.html
+
+    Args:
+        series (pd.Series): The values, in time order.
+        shortest (float): The shortest cycle kept, in periods.
+        longest (float): The longest cycle kept, in periods.
+        each_side (int): The values K on each side of the moving average.
+
+    Returns:
+        pd.Series: The cycle on the dates with K values on each side.
+    """
+    values = series.dropna()
+    cycle = pd.Series(np.nan, index=series.index, dtype=float)
+
+    if len(values) <= 2 * each_side:
+        return cycle
+
+    weights = get_band_pass_weights(each_side + 1, shortest, longest)
+    weights = np.r_[weights[:0:-1], weights]
+    weights -= weights.mean()
+    filtered = np.convolve(values.to_numpy(dtype=float), weights, mode="valid")
+    cycle.loc[values.index[each_side : len(values) - each_side]] = filtered
+
+    return cycle
+
+
+def get_christiano_fitzgerald_cycle(
+    series: pd.Series, shortest: float, longest: float
+) -> pd.Series:
+    """
+    Calculate the Christiano-Fitzgerald cycle: the part of a series that moves in cycles
+    between a shortest and longest length, by the asymmetric filter that best approximates the
+    ideal band-pass filter when the series is a random walk.
+
+    Every date uses all observations, with the weights of the ideal filter for the nearby
+    ones and the rest of the weight on the first and last observation, so it has a cycle at
+    every date (unlike Baxter-King) at the cost of revisions to the last values. The drift is
+    removed first, as Christiano and Fitzgerald recommend for a random walk with drift.
+
+    The formula is as follows:
+
+    - ỹₜ = yₜ - (t - 1)·(y_T - y₁) / (T - 1), the series without its drift, t = 1..T
+    - cₜ = B₀ỹₜ + Σ(j=1..T-t-1) Bⱼỹₜ₊ⱼ + B̃_T-t·ỹ_T + Σ(j=1..t-2) Bⱼỹₜ₋ⱼ + B̃ₜ₋₁·ỹ₁
+    - B̃_T-t = -B₀ / 2 - Σ(j=1..T-t-1) Bⱼ, and B̃ₜ₋₁ such that all weights add up to zero
+    - Bⱼ the ideal band-pass weights (see `get_band_pass_weights`), 6 to 32 quarters for
+      quarterly data
+
+    Reference: Christiano, L.J. and Fitzgerald, T.J. (2003). "The Band Pass Filter."
+    International Economic Review, 44(2), 435-465.
+
+    Referenced against:
+    - statsmodels, cffilter: https://www.statsmodels.org/stable/generated/statsmodels.tsa.filters.cf_filter.cffilter.html
+
+    Args:
+        series (pd.Series): The values, in time order.
+        shortest (float): The shortest cycle kept, in periods.
+        longest (float): The longest cycle kept, in periods.
+
+    Returns:
+        pd.Series: The cycle on the dates with a value.
+    """
+    values = series.dropna()
+    cycle = pd.Series(np.nan, index=series.index, dtype=float)
+    count = len(values)
+
+    if count < 3:  # noqa: PLR2004
+        return cycle
+
+    data = values.to_numpy(dtype=float)
+    data = data - np.arange(count) * (data[-1] - data[0]) / (count - 1)
+    weights = get_band_pass_weights(count, shortest, longest)
+    # Partial sums S(k) = B₁ + ... + Bₖ, with S(0) = 0.
+    partial = np.r_[0.0, np.cumsum(weights[1:])]
+    filtered = np.empty(count)
+
+    for t in range(count):
+        ahead = max(count - 2 - t, 0)
+        behind = max(t - 1, 0)
+        last_weight = -weights[0] / 2 - partial[ahead]
+        first_weight = -(weights[0] + partial[ahead] + last_weight + partial[behind])
+        filtered[t] = (
+            weights[0] * data[t]
+            + weights[1 : ahead + 1] @ data[t + 1 : t + 1 + ahead]
+            + last_weight * data[-1]
+            + weights[1 : behind + 1] @ data[1:t][::-1]
+            + first_weight * data[0]
+        )
+
+    cycle.loc[values.index] = filtered
+
+    return cycle
+
+
 def default_hp_smoothing(dataset: pd.Series | pd.DataFrame) -> float:
     """
     The Hodrick-Prescott smoothing for the frequency of a dataset's periods (Ravn and Uhlig).
@@ -339,6 +544,11 @@ def periods_needed(dataset: pd.DataFrame, steps: list[tuple[str, float | None]])
             needed += int(window or 1)
         elif name == "yoy":
             needed += periods_in_a_year(dataset, name)
+        elif name.startswith("hamilton_"):
+            per_year = periods_in_a_year(dataset, name)
+            needed += int(window or HAMILTON_YEARS_AHEAD * per_year) + per_year - 1
+        elif name == "bk_cycle":
+            needed += 2 * BAXTER_KING_YEARS_EACH_SIDE * periods_in_a_year(dataset, name)
 
     return needed
 
@@ -475,6 +685,25 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         return np.log(dataset.where(dataset > 0))
     if name == "cumsum":
         return dataset.cumsum(skipna=True).where(dataset.notna())
+    if name.startswith("hamilton_"):
+        per_year = periods_in_a_year(dataset, name)
+        horizon = size if window is not None else HAMILTON_YEARS_AHEAD * per_year
+        trend = dataset.apply(get_hamilton_trend, horizon=horizon, lags=per_year)
+        return trend if name == "hamilton_trend" else dataset - trend
+    if name in ("bk_cycle", "cf_cycle"):
+        per_year = periods_in_a_year(dataset, name)
+        shortest = max(BAND_PASS_SHORTEST_YEARS * per_year, BAND_PASS_SHORTEST_PERIODS)
+        longest = BAND_PASS_LONGEST_YEARS * per_year
+        if name == "bk_cycle":
+            return dataset.apply(
+                get_baxter_king_cycle,
+                shortest=shortest,
+                longest=longest,
+                each_side=BAXTER_KING_YEARS_EACH_SIDE * per_year,
+            )
+        return dataset.apply(
+            get_christiano_fitzgerald_cycle, shortest=shortest, longest=longest
+        )
 
     smoothing = window if window is not None else default_hp_smoothing(dataset)
     trend = dataset.apply(get_hodrick_prescott_trend, smoothing=smoothing)
@@ -491,7 +720,7 @@ def apply_transform(
     """
     Apply a sequence of time series steps to every series of a dataset, in the order given:
     smoothing (moving averages), rolling statistics, changes, logs, cumulation and the
-    Hodrick-Prescott trend or cycle.
+    Hodrick-Prescott, Hamilton and band-pass trends and cycles.
 
     Each series keeps its own history: a rolling step needs a full window of its own values,
     so the first window - 1 periods and the periods after a gap are missing, as are logs of
@@ -514,11 +743,22 @@ def apply_transform(
     - cumsum: the running total
     - hp_trend:λ, hp_cycle:λ: the Hodrick-Prescott trend and the series minus it, with λ by
       default 6.25, 1,600, 129,600 or 45,697,600 for yearly, quarterly, monthly or weekly data
+    - hamilton_trend:h, hamilton_cycle:h: the Hamilton (2018) trend, the prediction of the value
+      h periods ahead from the last year of values (4 quarters, 12 months), and the series minus
+      it, with h by default two years of periods (8 quarters, 24 months)
+    - bk_cycle, cf_cycle: the Baxter-King (1999) and Christiano-Fitzgerald (2003) band-pass
+      cycles of 1.5 to 8 years (6 to 32 quarters; 2 to 8 years for yearly data), Baxter-King
+      with 3 years of values on each side
 
     Reference: Hodrick, R. J., & Prescott, E. C. (1997). "Postwar U.S. Business Cycles: An
     Empirical Investigation." Journal of Money, Credit and Banking, 29(1), 1-16; Ravn, M. O.,
     & Uhlig, H. (2002). "On Adjusting the Hodrick-Prescott Filter for the Frequency of
-    Observations." The Review of Economics and Statistics, 84(2), 371-376.
+    Observations." The Review of Economics and Statistics, 84(2), 371-376; Hamilton, J.D.
+    (2018). "Why You Should Never Use the Hodrick-Prescott Filter." The Review of Economics
+    and Statistics, 100(5), 831-843; Baxter, M. and King, R.G. (1999). "Measuring Business
+    Cycles: Approximate Band-Pass Filters for Economic Time Series." The Review of Economics
+    and Statistics, 81(4), 575-593; Christiano, L.J. and Fitzgerald, T.J. (2003). "The Band
+    Pass Filter." International Economic Review, 44(2), 435-465.
 
     Args:
         dataset (pd.Series | pd.DataFrame): The values.

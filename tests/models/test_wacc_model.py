@@ -161,3 +161,25 @@ def test_unlevered_and_relevered_beta_follow_hamada():
     assert wacc_model.get_relevered_beta(unlevered, 0.5, 0.4) == pytest.approx(1.2)
     # Without debt the levered and unlevered betas are the same.
     assert wacc_model.get_unlevered_beta(1.1, 0.0, 0.25) == pytest.approx(1.1)
+
+
+def test_fama_french_cost_of_equity_recovers_the_loadings():
+    rng = np.random.default_rng(1)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.04, (60, 3)), columns=["Mkt-RF", "SMB", "HML"]
+    )
+    excess = (
+        0.001 + 1.2 * factors["Mkt-RF"] - 0.3 * factors["SMB"] + 0.5 * factors["HML"]
+    )
+    premiums = pd.Series({"Mkt-RF": 0.06, "SMB": 0.02, "HML": 0.03})
+
+    result = wacc_model.get_fama_french_cost_of_equity(excess, factors, premiums, 0.04)
+
+    assert result["Mkt-RF Beta"] == pytest.approx(1.2)
+    assert result["SMB Beta"] == pytest.approx(-0.3)
+    assert result["HML Beta"] == pytest.approx(0.5)
+    assert result["Cost of Equity"] == pytest.approx(0.04 + 0.072 - 0.006 + 0.015)
+    short = wacc_model.get_fama_french_cost_of_equity(
+        excess.iloc[:10], factors, premiums, 0.04
+    )
+    assert np.isnan(short["Cost of Equity"])

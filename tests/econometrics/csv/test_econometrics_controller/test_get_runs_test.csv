@@ -1,0 +1,7 @@
+,AAPL,MSFT
+Runs,394.0,407.0
+Expected Runs,379.3884,379.4835
+Z-Statistic,1.0632,2.0016
+P-Value,0.2877,0.0453
+Observations Above,372.0,376.0
+Observations Below,385.0,381.0

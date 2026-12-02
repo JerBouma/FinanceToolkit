@@ -9,6 +9,10 @@ import numpy as np
 import pandas as pd
 from scipy import integrate, optimize, special, stats
 
+from financetoolkit.econometrics.least_squares_model import (
+    fit_least_squares,
+    get_wald_statistic,
+)
 from financetoolkit.portfolio.construction.optimization import estimation_model
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.volatility import garch_model
@@ -16,6 +20,12 @@ from financetoolkit.utilities.error_model import InvalidArgumentError, check_opt
 from financetoolkit.utilities.statistics_model import newey_west_long_run_variance
 
 MINIMUM_OBSERVATIONS_FOR_DM_TEST = 3
+
+# The Mincer-Zarnowitz regression has two coefficients and needs residual degrees of freedom.
+MINIMUM_OBSERVATIONS_FOR_MZ_TEST = 5
+
+# The Clark-West statistic is the t-statistic of a mean, which needs a few observations.
+MINIMUM_OBSERVATIONS_FOR_CW_TEST = 3
 
 # The exact AR(1) likelihood of the Berkowitz test has three parameters.
 MINIMUM_OBSERVATIONS_FOR_BERKOWITZ_TEST = 10
@@ -1496,3 +1506,203 @@ def get_model_confidence_set(
     )
 
     return result.iloc[::-1]
+
+
+def _align_forecasts(*series: pd.Series) -> np.ndarray:
+    """The values of the series on the dates all of them have, a column per series."""
+    return pd.concat(series, axis=1, join="inner").dropna().to_numpy(dtype=float)
+
+
+def get_mincer_zarnowitz_test(
+    actual: pd.Series | pd.DataFrame,
+    forecast: pd.Series | pd.DataFrame,
+    lags: int = 0,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the Mincer-Zarnowitz test: whether a forecast is unbiased and efficient, judged
+    by regressing the realized values on the forecast and testing for an intercept of 0 and a
+    slope of 1.
+
+    An intercept away from 0 means the forecast is biased, and a slope below 1 that it moves
+    too much (the realized values move less than the forecast says), above 1 too little. The
+    R-squared of the regression shows how much of the realized variation the forecast
+    explains, which compares forecasts of the same series.
+
+    The formula is as follows:
+
+    - yₜ = a + b·ŷₜ + eₜ, fitted by least squares
+    - W = (Rβ̂ - r)'(R·Cov(β̂)·R')⁻¹(Rβ̂ - r), with β̂ = (a, b)', R = I₂ and r = (0, 1)'
+    - F = W / 2, F-distributed with 2 and n - 2 degrees of freedom
+    - Cov(β̂) is the ordinary least squares covariance, or the Newey-West covariance with
+      `lags` lags, which an h-step forecast needs (h - 1 lags) as its errors overlap
+
+    For more information, see the following paper:
+
+    - Mincer, J.A. and Zarnowitz, V. (1969). "The Evaluation of Economic Forecasts." In
+    Economic Forecasts and Expectations: Analysis of Forecasting Behavior and Performance,
+    NBER, 3-46.
+
+    Referenced against:
+    - statsmodels, RegressionResults.wald_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.wald_test.html
+
+    Args:
+        actual (pd.Series | pd.DataFrame): The realized values, a column per series.
+        forecast (pd.Series | pd.DataFrame): The forecasts of the same dates and columns.
+        lags (int, optional): The Newey-West lags of the covariance, 0 for the ordinary least
+            squares covariance. Defaults to 0.
+
+    Returns:
+        pd.Series | pd.DataFrame: The intercept, slope, R-squared, F-statistic, its p-value
+        and the observations, a column per series.
+    """
+    if isinstance(actual, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_mincer_zarnowitz_test(
+                    actual[column], forecast[column], lags
+                )
+                for column in actual.columns
+            }
+        )
+
+    values = _align_forecasts(actual, forecast)
+    count = len(values)
+    result = {
+        "Intercept": np.nan,
+        "Slope": np.nan,
+        "R Squared": np.nan,
+        "F-Statistic": np.nan,
+        "P-Value": np.nan,
+        "Observations": count,
+    }
+
+    if count < MINIMUM_OBSERVATIONS_FOR_MZ_TEST or np.ptp(values[:, 1]) == 0:
+        return pd.Series(result)
+
+    fit = fit_least_squares(
+        values[:, 0],
+        np.column_stack([np.ones(count), values[:, 1]]),
+        cov_type="HAC" if lags > 0 else "nonrobust",
+        lags=lags if lags > 0 else None,
+    )
+    statistic, restrictions = get_wald_statistic(
+        fit["coefficients"], fit["covariance_matrix"], np.eye(2), np.array([0.0, 1.0])
+    )
+    f_statistic = statistic / restrictions
+
+    return pd.Series(
+        result
+        | {
+            "Intercept": float(fit["coefficients"][0]),
+            "Slope": float(fit["coefficients"][1]),
+            "R Squared": fit["r_squared"],
+            "F-Statistic": f_statistic,
+            "P-Value": float(stats.f.sf(f_statistic, restrictions, count - 2)),
+        }
+    )
+
+
+def get_clark_west_test(
+    actual: pd.Series | pd.DataFrame,
+    forecast_restricted: pd.Series | pd.DataFrame,
+    forecast_unrestricted: pd.Series | pd.DataFrame,
+    lags: int = 0,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the Clark-West test: whether a larger forecasting model predicts better than a
+    smaller model nested in it, such as a predictive regression against the historical mean.
+
+    When the smaller model is true, the larger one estimates parameters whose true value is
+    zero, which adds noise to its forecasts, so its mean squared prediction error is expected
+    to be higher even though it nests the true model. The Diebold-Mariano test then rejects
+    too rarely. Clark and West adjust the larger model's error for that noise, the squared
+    difference between the two forecasts, and test the adjusted difference one-sided with
+    standard normal critical values (1.282 at 10% and 1.645 at 5%).
+
+    The formula is as follows:
+
+    - ê₁,ₜ = yₜ - ŷ₁,ₜ (the smaller, restricted model) and ê₂,ₜ = yₜ - ŷ₂,ₜ (the larger model)
+    - fₜ = ê₁,ₜ² - (ê₂,ₜ² - (ŷ₁,ₜ - ŷ₂,ₜ)²)
+    - CW = mean(f) / SE(mean(f)), with SE the standard error of a regression of fₜ on a
+      constant: s / √n (ddof = 1), or its Newey-West version with `lags` lags for an h-step
+      forecast (h - 1 lags)
+    - P-Value = 1 - Φ(CW), one-sided: a positive CW favours the larger model
+
+    For more information, see the following paper:
+
+    - Clark, T.E. and West, K.D. (2007). "Approximately Normal Tests for Equal Predictive
+    Accuracy in Nested Models." Journal of Econometrics, 138(1), 291-311.
+
+    Shares similar logic:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+    Args:
+        actual (pd.Series | pd.DataFrame): The realized values, a column per series.
+        forecast_restricted (pd.Series | pd.DataFrame): The forecasts of the smaller model,
+            on the same dates and columns.
+        forecast_unrestricted (pd.Series | pd.DataFrame): The forecasts of the larger model
+            that nests it.
+        lags (int, optional): The Newey-West lags of the standard error, 0 for the ordinary
+            one. Defaults to 0.
+
+    Returns:
+        pd.Series | pd.DataFrame: The Clark-West statistic, its one-sided p-value, the mean
+        squared prediction errors of both models, the adjusted one of the larger model and the
+        observations, a column per series.
+    """
+    if isinstance(actual, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_clark_west_test(
+                    actual[column],
+                    forecast_restricted[column],
+                    forecast_unrestricted[column],
+                    lags,
+                )
+                for column in actual.columns
+            }
+        )
+
+    values = _align_forecasts(actual, forecast_restricted, forecast_unrestricted)
+    count = len(values)
+    result = {
+        "Clark-West Statistic": np.nan,
+        "P-Value": np.nan,
+        "MSPE Restricted": np.nan,
+        "MSPE Unrestricted": np.nan,
+        "MSPE Unrestricted Adjusted": np.nan,
+        "Observations": count,
+    }
+
+    if count < MINIMUM_OBSERVATIONS_FOR_CW_TEST:
+        return pd.Series(result)
+
+    error_restricted = values[:, 0] - values[:, 1]
+    error_unrestricted = values[:, 0] - values[:, 2]
+    noise = (values[:, 1] - values[:, 2]) ** 2
+    adjusted = error_restricted**2 - (error_unrestricted**2 - noise)
+
+    result |= {
+        "MSPE Restricted": float(np.mean(error_restricted**2)),
+        "MSPE Unrestricted": float(np.mean(error_unrestricted**2)),
+        "MSPE Unrestricted Adjusted": float(np.mean(error_unrestricted**2 - noise)),
+    }
+
+    if np.ptp(adjusted) == 0:
+        return pd.Series(result)
+
+    fit = fit_least_squares(
+        adjusted,
+        np.ones((count, 1)),
+        cov_type="HAC" if lags > 0 else "nonrobust",
+        lags=lags if lags > 0 else None,
+    )
+    statistic = float(fit["t_statistics"][0])
+
+    return pd.Series(
+        result
+        | {
+            "Clark-West Statistic": statistic,
+            "P-Value": float(stats.norm.sf(statistic)),
+        }
+    )

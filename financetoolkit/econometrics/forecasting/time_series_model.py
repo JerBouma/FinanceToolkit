@@ -6,8 +6,10 @@ import math
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from financetoolkit.econometrics.helpers import import_optional
+from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.econometrics.regression import regression_model
 from financetoolkit.econometrics.stationarity import cointegration_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
@@ -1393,3 +1395,94 @@ def get_vecm_forecast(
         "n_observations": int(sm_result.nobs),
         "variable_names": variable_names,
     }
+
+
+def get_local_projections(
+    response: pd.Series,
+    shock: pd.Series,
+    horizons: int = 10,
+    lags: int = 1,
+    cumulative: bool = False,
+    confidence: float = 0.95,
+) -> pd.DataFrame:
+    """
+    Calculate the impulse response of a series to a shock by local projections: how the
+    series moves h periods after a one-unit move in the shock, estimated by a separate
+    regression for every horizon instead of iterating a fitted VAR.
+
+    Each horizon has its own regression of the series h periods ahead on today's shock, with
+    lags of both as controls, so a misspecified VAR does not carry its errors into every
+    later horizon. The errors of overlapping horizons are autocorrelated, so the standard
+    errors are Newey-West with h + 1 lags.
+
+    The formula is as follows:
+
+    - yₜ₊ₕ = αₕ + βₕ·sₜ + Σ(l=1..p) (γₕ,ₗ·yₜ₋ₗ + δₕ,ₗ·sₜ₋ₗ) + εₜ₊ₕ for h = 0..H, with p = `lags`
+    - Cumulative response: Σ(j=0..h) yₜ₊ⱼ on the left instead, the response of the level of a
+      series given as changes (returns)
+    - Response at horizon h: βₕ, with the band βₕ ± z·SE(βₕ), z = Φ⁻¹((1 + confidence) / 2) and
+      SE the Newey-West standard error with h + 1 lags (without a small-sample correction)
+
+    For more information, see the following paper:
+
+    - Jordà, Ò. (2005). "Estimation and Inference of Impulse Responses by Local
+    Projections." American Economic Review, 95(1), 161-182.
+
+    Referenced against:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+    Args:
+        response (pd.Series): The series whose response is traced, in time order.
+        shock (pd.Series): The shock, on the same dates.
+        horizons (int, optional): The last horizon H, at least 0. Defaults to 10.
+        lags (int, optional): The lags p of the series and the shock as controls, at least 0.
+            Defaults to 1.
+        cumulative (bool, optional): Whether to trace the cumulative response. Defaults to
+            False.
+        confidence (float, optional): The confidence level of the band. Defaults to 0.95.
+
+    Returns:
+        pd.DataFrame: The response, its standard error, the lower and upper band and the
+        observations, a row per horizon.
+    """
+    data = pd.concat([response, shock], axis=1, join="inner").dropna()
+    target = data.iloc[:, 0].to_numpy(dtype=float)
+    impulse = data.iloc[:, 1].to_numpy(dtype=float)
+    count = len(data)
+    critical_value = stats.norm.ppf((1 + confidence) / 2)
+    rows = {}
+
+    for horizon in range(horizons + 1):
+        # The dates t with p lags behind them and h periods ahead of them.
+        dates = np.arange(lags, count - horizon)
+        row = {
+            "Response": np.nan,
+            "Standard Error": np.nan,
+            "Lower": np.nan,
+            "Upper": np.nan,
+            "Observations": len(dates),
+        }
+
+        if len(dates) > 2 * lags + 2 + horizon + 1:
+            left = (
+                np.array([target[t : t + horizon + 1].sum() for t in dates])
+                if cumulative
+                else target[dates + horizon]
+            )
+            design = np.column_stack(
+                [np.ones(len(dates)), impulse[dates]]
+                + [target[dates - lag] for lag in range(1, lags + 1)]
+                + [impulse[dates - lag] for lag in range(1, lags + 1)]
+            )
+            fit = fit_least_squares(left, design, cov_type="HAC", lags=horizon + 1)
+            beta, error = fit["coefficients"][1], fit["standard_errors"][1]
+            row |= {
+                "Response": float(beta),
+                "Standard Error": float(error),
+                "Lower": float(beta - critical_value * error),
+                "Upper": float(beta + critical_value * error),
+            }
+
+        rows[horizon] = row
+
+    return pd.DataFrame.from_dict(rows, orient="index").rename_axis("Horizon")

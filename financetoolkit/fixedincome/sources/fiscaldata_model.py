@@ -1,4 +1,4 @@
-"""US Treasury Fiscal Data Auction Model"""
+"""US Treasury Fiscal Data Model"""
 
 __docformat__ = "google"
 
@@ -171,3 +171,104 @@ def get_treasury_auctions(start_date: str, end_date: str) -> pd.DataFrame:
     dates = auctions["Auction Date"].astype(str)
     auctions = auctions[(dates >= start_date) & (dates <= end_date)]
     return auctions.sort_values("Auction Date", kind="stable").reset_index(drop=True)
+
+
+# The operating cash balance of the Daily Treasury Statement (DTS): the Treasury's cash in
+# its account at the Federal Reserve, every business day from October 2005, in millions of
+# dollars. A work of the US government (public domain): https://fiscaldata.treasury.gov/about-us/
+OPERATING_CASH_BALANCE_URL = (
+    "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/dts/"
+    "operating_cash_balance"
+)
+OPERATING_CASH_BALANCE_PAGE_SIZE = 10000
+
+# The line of the account's closing balance, which the statement renamed twice: the
+# "Federal Reserve Account" until September 2021, the "Treasury General Account (TGA)"
+# until April 2022 and its "Closing Balance" since, which carries the amount in the
+# opening balance field (the table lists the opening balance, deposits, withdrawals and
+# closing balance as rows with one amount each).
+CLOSING_BALANCE_ACCOUNTS = {
+    "Federal Reserve Account": "close_today_bal",
+    "Treasury General Account (TGA)": "close_today_bal",
+    "Treasury General Account (TGA) Closing Balance": "open_today_bal",
+}
+
+
+def get_treasury_general_account() -> pd.DataFrame:
+    """
+    Retrieves the closing balance of the Treasury General Account (TGA), the US Treasury's
+    cash account at the Federal Reserve, every business day from October 2005 from the
+    Daily Treasury Statement.
+
+    Returns:
+        pd.DataFrame: The balance in millions of US dollars, indexed by day with a single
+        "Treasury General Account" column.
+
+    Raises:
+        ValueError: When the statement has none of the closing balance lines, which means
+            its layout changed.
+    """
+    description = "Treasury General Account"
+
+    def fetch() -> pd.DataFrame:
+        records: list[dict] = []
+        page = 1
+        while True:
+            # The account names hold parentheses, which the API's "in" filter does not
+            # take, so every line is requested and the closing balances kept here.
+            query = urlencode(
+                {
+                    "fields": "record_date,account_type,close_today_bal,open_today_bal",
+                    "sort": "record_date",
+                    "page[size]": OPERATING_CASH_BALANCE_PAGE_SIZE,
+                    "page[number]": page,
+                }
+            )
+            response = get_request(
+                f"{OPERATING_CASH_BALANCE_URL}?{query}", timeout=120
+            ).json()
+            data = response.get("data", [])
+            records.extend(data)
+            total_pages = int(response.get("meta", {}).get("total-pages", 1) or 1)
+            if page >= total_pages or not data:
+                break
+            page += 1
+
+        frame = pd.DataFrame(records)
+        require_columns(
+            frame,
+            {"record_date", "account_type", "close_today_bal", "open_today_bal"},
+            description,
+        )
+        frame = frame[frame["account_type"].isin(CLOSING_BALANCE_ACCOUNTS)]
+
+        if frame.empty:
+            raise ValueError(
+                f"The Daily Treasury Statement has no closing balance line for the {description}, "
+                "which means its layout changed."
+            )
+
+        in_closing_field = (
+            frame["account_type"].map(CLOSING_BALANCE_ACCOUNTS).eq("close_today_bal")
+        )
+        balance = pd.Series(
+            pd.to_numeric(
+                frame["close_today_bal"].where(
+                    in_closing_field, frame["open_today_bal"]
+                ),
+                errors="coerce",
+            ).to_numpy(),
+            index=pd.PeriodIndex(pd.to_datetime(frame["record_date"]), freq="D"),
+        )
+        balance = balance[~balance.index.duplicated(keep="last")].dropna().sort_index()
+        balance.index.name = None
+
+        return balance.to_frame(name="Treasury General Account")
+
+    return collect_cached_data(
+        source=policy_model.US_TREASURY,
+        dataset="operating_cash_balance",
+        entity="treasury_general_account",
+        fetch=fetch,
+        description=description,
+    )

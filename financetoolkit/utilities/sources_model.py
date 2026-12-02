@@ -66,6 +66,8 @@ SOURCE_NAMES = {
     policy_model.ECONOMIC_POLICY_UNCERTAINTY: "Economic Policy Uncertainty (Baker, Bloom and Davis)",
     policy_model.GEOPOLITICAL_RISK: "Geopolitical Risk Index (Caldara and Iacoviello)",
     policy_model.CHICAGO_FED: "Federal Reserve Bank of Chicago",
+    policy_model.ATLANTA_FED: "Federal Reserve Bank of Atlanta",
+    policy_model.CONSUMER_EXPECTATIONS_SURVEY: "Survey of Consumer Expectations, New York Fed",
 }
 
 # The publisher behind each host the Finance Toolkit requests data from, matched on the end

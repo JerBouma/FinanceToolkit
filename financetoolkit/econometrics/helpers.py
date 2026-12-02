@@ -178,3 +178,52 @@ def import_optional(module_name: str, feature: str) -> ModuleType:
             f"{feature} needs {module_name.partition('.')[0]}. Install it with: "
             "pip install financetoolkit[econometrics]"
         ) from error
+
+
+# Two levels when a 'within period' index nests days inside a period (2020Q1).
+MULTI_PERIOD_INDEX_LEVELS = 2
+
+
+def run_per_series(
+    data: pd.Series | pd.DataFrame,
+    function: Callable[..., pd.Series],
+    **kwargs,
+) -> pd.Series | pd.DataFrame:
+    """
+    Runs a statistical test on every series of the data on its own observations: a column
+    per series, and with a 'within period' index (a period and the dates inside it) a block
+    of rows per period.
+
+    Args:
+        data (pd.Series | pd.DataFrame): The series, a column per series, with dates or
+            (period, date) as the index.
+        function (Callable[..., pd.Series]): The test, which takes the values of one series
+            without missing values (a NumPy array) followed by `kwargs` and returns its
+            statistics as a Series.
+        **kwargs: The further keyword arguments of the test.
+
+    Returns:
+        pd.Series | pd.DataFrame: The statistics of the test, a column per series, with
+        (period, statistic) rows for a 'within period' index.
+    """
+    if isinstance(data, pd.Series):
+        return function(data.dropna().to_numpy(dtype=float), **kwargs)
+
+    if data.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+        periods = data.index.get_level_values(0).unique()
+
+        return pd.concat(
+            [
+                run_per_series(data.loc[period], function, **kwargs)
+                for period in periods
+            ],
+            keys=periods,
+            axis=0,
+        )
+
+    return pd.DataFrame(
+        {
+            column: function(data[column].dropna().to_numpy(dtype=float), **kwargs)
+            for column in data.columns
+        }
+    )

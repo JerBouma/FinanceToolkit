@@ -1,6 +1,8 @@
 """Tests of the macro rules calculated from the Economics data: the Sahm rule, the Taylor rule,
-the yield curve recession probability, the Excess CAPE Yield, the equity-bond yield gap and the
-government debt dynamics."""
+the yield curve recession probability, the Excess CAPE Yield, the equity-bond yield gap, the
+government debt dynamics and US net liquidity, and of the central bank balance sheets, the natural
+rate of interest, consumer inflation expectations and the GDPNow nowcast built on their sources.
+"""
 
 import numpy as np
 import pandas as pd
@@ -13,16 +15,29 @@ from financetoolkit.economics import (
     get_equity_bond_yield_gap,
     get_excess_cape_yield,
     get_inertial_taylor_rule,
+    get_net_liquidity,
     get_sahm_rule,
     get_taylor_rule,
     get_yield_curve_recession_probability,
 )
 from financetoolkit.economics.sources import (
+    boe_model,
+    boj_model,
+    ecb_model,
+    frb_model,
+    fred_model,
     gmdb_model,
     imf_model,
+    nyfed_model,
     oecd_model,
     shiller_model,
     treasury_model,
+)
+from financetoolkit.fixedincome.sources import (
+    boc_model,
+    fed_model,
+    fiscaldata_model,
+    rba_model,
 )
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -325,3 +340,206 @@ def test_shillers_data_file_is_attributed_to_shiller():
         "https://img1.wsimg.com/blobby/go/e5e77e0b/downloads/249997aa/ie_data.xls?ver=1"
     )
     assert source_of_url(url) == policy_model.SHILLER
+
+
+def _days(values: dict[str, float]) -> pd.Series:
+    return pd.Series(
+        list(values.values()), index=pd.PeriodIndex(list(values), freq="D")
+    )
+
+
+def test_net_liquidity_by_hand():
+    # The H.4.1 Wednesday levels, the Daily Treasury Statement and the New York Fed's
+    # overnight reverse repo of 18 to 30 November 2026, in millions of dollars.
+    total_assets = _days({"2026-11-18": 6741452, "2026-11-25": 6732044})
+    treasury = _days(
+        {
+            "2026-11-17": 921222,
+            "2026-11-24": 958390,
+            "2026-11-25": 923563,
+            "2026-11-27": 965602,
+            "2026-11-30": 1031763,
+            "2026-12-01": 1000000,
+        }
+    )
+    reverse_repo = _days({"2026-11-24": 301, "2026-11-25": 300, "2026-11-30": 242})
+
+    liquidity = get_net_liquidity(total_assets, treasury, reverse_repo)
+
+    # Before the first Wednesday and after the last reverse repo day there is no value.
+    assert liquidity.index.astype(str).tolist() == [
+        "2026-11-24",
+        "2026-11-25",
+        "2026-11-27",
+        "2026-11-30",
+    ]
+    # 24 November takes the balance sheet of Wednesday the 18th.
+    assert liquidity.loc["2026-11-24", "Net Liquidity"] == 6741452 - 958390 - 301
+    assert liquidity.loc["2026-11-25", "Net Liquidity"] == 6732044 - 923563 - 300
+    # No operation on the 27th leaves nothing outstanding.
+    assert liquidity.loc["2026-11-27", "Overnight Reverse Repo"] == 0
+    assert liquidity.loc["2026-11-30", "Net Liquidity"] == 5700039
+
+
+def test_get_net_liquidity_resamples_and_reports_a_missing_component(
+    monkeypatch, caplog
+):
+    monkeypatch.setattr(
+        frb_model,
+        "get_total_assets",
+        lambda: _days({"2026-11-18": 6741452, "2026-11-25": 6732044}).to_frame(
+            "United States"
+        ),
+    )
+    monkeypatch.setattr(
+        fiscaldata_model,
+        "get_treasury_general_account",
+        lambda: _days({"2026-11-25": 923563, "2026-11-27": 965602}).to_frame(
+            "Treasury General Account"
+        ),
+    )
+    monkeypatch.setattr(
+        fed_model,
+        "get_overnight_reverse_repo",
+        lambda: _days({"2026-11-25": 300.0, "2026-11-27": 350.0}).to_frame(
+            "Amount Accepted"
+        ),
+    )
+    economics = Economics(start_date="2026-11-01", end_date="2026-11-30")
+
+    weekly = economics.get_net_liquidity(period="weekly")
+
+    assert len(weekly) == 1
+    assert weekly.iloc[0]["Net Liquidity"] == 6732044 - 965602 - 350
+
+    monkeypatch.setattr(fed_model, "get_overnight_reverse_repo", pd.DataFrame)
+    assert economics.get_net_liquidity().empty
+    assert "overnight reverse repo could not be retrieved" in caplog.text
+
+
+def _total_assets(country: str, index: pd.PeriodIndex, values: list[float]):
+    return lambda: pd.DataFrame({country: values}, index=index)
+
+
+def test_get_central_bank_balance_sheet_at_each_frequency(monkeypatch):
+    wednesdays = pd.PeriodIndex(["2025-06-18", "2025-06-25", "2025-07-02"], freq="D")
+    fridays = pd.PeriodIndex(["2025-06-20", "2025-06-27", "2025-07-04"], freq="D")
+    monkeypatch.setattr(
+        frb_model,
+        "get_total_assets",
+        _total_assets("United States", wednesdays, [1.0, 2.0, 3.0]),
+    )
+    monkeypatch.setattr(
+        ecb_model,
+        "get_total_assets",
+        _total_assets("Euro Area", fridays, [10.0, 20.0, 30.0]),
+    )
+    monkeypatch.setattr(
+        boj_model,
+        "get_total_assets",
+        _total_assets(
+            "Japan", pd.PeriodIndex(["2025-06", "2025-07"], freq="M"), [100.0, 200.0]
+        ),
+    )
+    monkeypatch.setattr(
+        boe_model,
+        "get_total_assets",
+        _total_assets(
+            "United Kingdom", pd.PeriodIndex(["2025Q2"], freq="Q"), [855389.0]
+        ),
+    )
+    for module, country in [(boc_model, "Canada"), (rba_model, "Australia")]:
+        monkeypatch.setattr(
+            module,
+            "get_total_assets",
+            _total_assets(country, wednesdays, [5.0, 6.0, 7.0]),
+        )
+    economics = Economics(start_date="2025-06-01", end_date="2025-07-31")
+
+    # Weekly when every country asked for is weekly: the Wednesday and Friday of a week meet.
+    weekly = economics.get_central_bank_balance_sheet(
+        countries="United States,Euro Area"
+    )
+    assert weekly.columns.tolist() == ["United States", "Euro Area"]
+    assert weekly.index.freqstr == "W-FRI"
+    assert weekly["Euro Area"].tolist() == [10.0, 20.0, 30.0]
+    assert weekly["United States"].tolist() == [1.0, 2.0, 3.0]
+
+    # Monthly otherwise, taking the end of each month; the UK's quarter ends in June.
+    monthly = economics.get_central_bank_balance_sheet()
+    assert monthly.index.astype(str).tolist() == ["2025-06", "2025-07"]
+    assert monthly.loc["2025-06", "United Kingdom"] == 855389.0
+    assert pd.isna(monthly.loc["2025-07", "United Kingdom"])
+    assert monthly.loc["2025-06", "United States"] == 2.0
+    assert monthly.loc["2025-07", "Japan"] == 200.0
+
+    with pytest.raises(InvalidArgumentError):
+        economics.get_central_bank_balance_sheet(period="daily")
+
+
+def test_get_natural_rate_of_interest_per_model_and_country(monkeypatch, caplog):
+    columns = pd.MultiIndex.from_tuples(
+        [
+            ("United States", "Natural Rate"),
+            ("Canada", "Natural Rate"),
+            ("Euro Area", "Natural Rate"),
+        ],
+        names=["Country", "Component"],
+    )
+    estimates = pd.DataFrame(
+        [[0.0109, 0.0172, 0.0], [0.0101, 0.0176, 0.0009]],
+        index=pd.PeriodIndex(["2026Q1", "2026Q2"], freq="Q"),
+        columns=columns,
+    )
+    monkeypatch.setattr(
+        nyfed_model, "get_natural_rate_of_interest", lambda model: estimates
+    )
+    economics = Economics(start_date="2026-01-01", end_date="2026-06-30")
+
+    canada = economics.get_natural_rate_of_interest(countries="Canada")
+    assert canada.columns.tolist() == [("Canada", "Natural Rate")]
+    assert canada.iloc[-1, 0] == 0.0176
+
+    economics.get_natural_rate_of_interest(countries="Canada", model="laubach_williams")
+    assert "No natural rate of interest data is available for Canada" in caplog.text
+
+    with pytest.raises(InvalidArgumentError):
+        economics.get_natural_rate_of_interest(model="hlw")
+
+
+def test_get_consumer_inflation_expectations_takes_the_last_month_of_a_quarter(
+    monkeypatch,
+):
+    months = pd.period_range("2026-04", "2026-09", freq="M")
+    expectations = pd.DataFrame(
+        {("Median", "1Y"): [0.031, 0.032, 0.033, 0.034, 0.035, 0.036]}, index=months
+    )
+    monkeypatch.setattr(
+        nyfed_model, "get_consumer_inflation_expectations", lambda: expectations
+    )
+
+    quarterly = Economics(
+        start_date="2026-04-01", end_date="2026-09-30"
+    ).get_consumer_inflation_expectations(period="quarterly")
+
+    assert quarterly.index.astype(str).tolist() == ["2026Q2", "2026Q3"]
+    assert quarterly[("Median", "1Y")].tolist() == [0.033, 0.036]
+
+
+def test_get_gdp_nowcast_needs_a_fred_api_key(monkeypatch, caplog):
+    nowcast = pd.DataFrame(
+        {"United States": [0.032721, 0.031036]},
+        index=pd.PeriodIndex(["2026Q3", "2026Q4"], freq="Q"),
+    )
+    monkeypatch.setattr(fred_model, "get_gdpnow", lambda start, end, api_key: nowcast)
+
+    assert (
+        Economics(start_date="2026-01-01", end_date="2026-12-31", fred_api_key="")
+        .get_gdp_nowcast()
+        .empty
+    )
+    assert "A FRED API key is required to retrieve the GDPNow nowcast" in caplog.text
+
+    assert Economics(
+        start_date="2026-01-01", end_date="2026-12-31", fred_api_key="key"
+    ).get_gdp_nowcast()["United States"].tolist() == [0.0327, 0.031]

@@ -21,12 +21,14 @@ from financetoolkit.models import helpers
 from financetoolkit.models.profitability import growth_model
 from financetoolkit.models.valuation import (
     cfroi_model,
+    damodaran_model,
     easton_model,
     enterprise_model,
     eva_model,
     intrinsic_model,
     wacc_model,
 )
+from financetoolkit.performance import performance_model
 from financetoolkit.performance.performance_model import get_beta
 from financetoolkit.ratios import valuation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -2286,6 +2288,399 @@ class ValuationModels:
         )
 
     @handle_errors
+    def get_bottom_up_beta(
+        self,
+        region: str | None = None,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate Damodaran's bottom-up beta: the unlevered beta of each company's industry,
+        relevered at the company's own debt to equity, a steadier beta than a regression on the
+        company's own returns.
+
+        A regression beta of one company over a year or a few has a standard error of 0.2 to 0.3
+        and reflects the company's past mix of businesses and leverage. The average unlevered beta
+        of the hundreds of companies in an industry is far more precise, and relevering it at the
+        company's current debt to equity gives the beta of its business at its leverage today
+        (Damodaran, Investment Valuation, chapter 8).
+
+        The formula is as follows:
+
+            - Industry Unlevered Beta = Damodaran's unlevered beta of the industry, corrected for cash
+            (the average regression beta unlevered at the industry's debt to equity, divided by one
+            minus the industry's cash over firm value)
+            - Debt to Equity = Total Debt / Market Value of Equity
+            - Bottom-Up Beta = Industry Unlevered Beta * (1 + (1 - Tax Rate) * Debt to Equity)
+
+        The industry of each company and its region are those Damodaran assigns it in his list of
+        companies, found by its listing (or, for a share class or listing the list does not hold,
+        by its name), and the industry betas those of his betas dataset for that region (United
+        States, Europe, Japan, Australia, New Zealand and Canada, China, India or the other emerging
+        markets).
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
+        - Damodaran, A. "Betas by Sector" and "Industry Classifications", the data sets on his
+          Current Data page: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html
+        - Hamada, R. S. (1972). "The Effect of the Firm's Capital Structure on the Systematic Risk
+          of Common Stocks." The Journal of Finance, 27(2), 435-452.
+
+        Also known as: bottom-up beta, relevered industry beta, pure play beta.
+
+        Args:
+            region (str | None, optional): The region whose industry betas to use for every
+                company. Options are: "United States", "Europe", "Japan", "Australia, New Zealand
+                and Canada", "Emerging Markets", "China", "India", "Global". Defaults to None, which
+                uses the region of each company (Damodaran's region of its country); "Global" suits
+                companies that sell worldwide.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Industry Unlevered Beta, Debt to Equity, Tax Rate and
+            Bottom-Up Beta per period.
+
+        Notes:
+        - The industry betas are Damodaran's of this year (he updates them every January from five
+        years of weekly returns up to the previous year), so every period uses today's industry
+        beta at its own debt to equity: a backtest sees today's industry risk.
+        - The debt to equity and the tax rate are those of `get_unlevered_beta`: the book value of
+        Total Debt over the closing price at the fiscal period end times the diluted shares, and
+        the effective tax rate kept within 0 and 1 (over the trailing year with quarterly data).
+        Damodaran relevers with the marginal tax rate of the country.
+        - The industry and region found for each ticker are logged. A ticker the company list does
+        not hold (by listing or name) is NaN, which is logged as well.
+        - Damodaran publishes his data sets openly on his Current Data page, the same source as the
+        industry statistics of `get_industry_statistics` in Discovery; they are retrieved from his
+        website when first needed and cached for 30 days (the company list is about 22 MB).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "ASML.AS"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_bottom_up_beta()
+        ```
+
+        Which returns:
+
+        |                                        |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:---------------------------------------|-------:|-------:|-------:|-------:|-------:|
+        | ('AAPL', 'Industry Unlevered Beta')    | 1.3246 | 1.3246 | 1.3246 | 1.3246 | 1.3246 |
+        | ('AAPL', 'Debt to Equity')             | 0.0551 | 0.0539 | 0.0458 | 0.0339 | 0.0293 |
+        | ('AAPL', 'Tax Rate')                   | 0.133  | 0.162  | 0.1472 | 0.2409 | 0.1561 |
+        | ('AAPL', 'Bottom-Up Beta')             | 1.3879 | 1.3845 | 1.3763 | 1.3587 | 1.3574 |
+        | ('ASML.AS', 'Industry Unlevered Beta') | 1.6929 | 1.6929 | 1.6929 | 1.6929 | 1.6929 |
+        | ('ASML.AS', 'Debt to Equity')          | 0.0158 | 0.0212 | 0.0172 | 0.0175 | 0.0076 |
+        | ('ASML.AS', 'Tax Rate')                | 0.1479 | 0.1471 | 0.1548 | 0.1816 | 0.1732 |
+        | ('ASML.AS', 'Bottom-Up Beta')          | 1.7157 | 1.7236 | 1.7176 | 1.7172 | 1.7035 |
+        | ('KO', 'Industry Unlevered Beta')      | 0.5755 | 0.5755 | 0.5755 | 0.5755 | 0.5755 |
+        | ('KO', 'Debt to Equity')               | 0.1733 | 0.1467 | 0.1698 | 0.17   | 0.1566 |
+        | ('KO', 'Tax Rate')                     | 0.2109 | 0.181  | 0.1736 | 0.1862 | 0.1788 |
+        | ('KO', 'Bottom-Up Beta')               | 0.6542 | 0.6446 | 0.6562 | 0.6551 | 0.6495 |
+        | ('MSFT', 'Industry Unlevered Beta')    | 1.2482 | 1.2482 | 1.2482 | 1.2482 | 1.2482 |
+        | ('MSFT', 'Debt to Equity')             | 0.0399 | 0.0405 | 0.0312 | 0.0293 | 0.0302 |
+        | ('MSFT', 'Tax Rate')                   | 0.1383 | 0.1311 | 0.1898 | 0.1823 | 0.1763 |
+        | ('MSFT', 'Bottom-Up Beta')             | 1.2911 | 1.2921 | 1.2798 | 1.2781 | 1.2793 |
+        """
+        if region is not None:
+            check_option("region", region, damodaran_model.INDUSTRY_REGIONS)
+
+        companies = damodaran_model.get_company_industries()
+        if companies.empty:
+            logger.error(
+                "Damodaran's company list could not be retrieved, so the bottom-up beta is not "
+                "calculated."
+            )
+            return pd.DataFrame()
+
+        profile = self._profile
+        names = (
+            profile.loc["Company Name"]
+            if profile is not None and "Company Name" in profile.index
+            else pd.Series(dtype=object)
+        )
+
+        industry_statistics: dict[str, pd.DataFrame] = {}
+        industry_betas = {}
+        not_found = []
+        for ticker in self._peer_tickers:
+            company = damodaran_model.find_company(ticker, names.get(ticker), companies)
+            if company is None:
+                not_found.append(ticker)
+                continue
+            company_region = region or company["Region"]
+            if company_region not in industry_statistics:
+                industry_statistics[company_region] = (
+                    damodaran_model.get_industry_statistics("betas", company_region)
+                )
+            statistics = industry_statistics[company_region]
+            if company["Industry"] not in statistics.index:
+                not_found.append(ticker)
+                continue
+            industry_betas[ticker] = float(
+                statistics.loc[company["Industry"], "Unlevered beta corrected for cash"]
+            )
+            logger.info(
+                "%s is in Damodaran's industry %s (%s).",
+                ticker,
+                company["Industry"],
+                company_region,
+            )
+
+        if not_found:
+            logger.warning(
+                "%s could not be found in Damodaran's company list or industry betas, so their "
+                "bottom-up beta is NaN.",
+                ", ".join(not_found),
+            )
+
+        trailing = 4 if self._quarterly else None
+        wacc = self._weighted_average_cost_of_capital(trailing=trailing)
+        market_value_equity = wacc.xs("Market Value Equity", level=1).reindex(
+            self._tickers
+        )
+        debt_to_equity = self._rows(
+            self._balance_sheet_statement, "Total Debt"
+        ) / market_value_equity.where(market_value_equity > 0)
+        tax_rate = wacc.xs("Corporate Tax Rate", level=1).reindex(self._tickers)
+
+        components = {}
+        components["Industry Unlevered Beta"] = pd.DataFrame(
+            {
+                period: pd.Series(industry_betas, dtype=float)
+                for period in debt_to_equity.columns
+            }
+        ).reindex(self._tickers)
+        components["Debt to Equity"] = debt_to_equity
+        components["Tax Rate"] = tax_rate
+        components["Bottom-Up Beta"] = wacc_model.get_relevered_beta(
+            unlevered_beta=components["Industry Unlevered Beta"],
+            debt_to_equity=debt_to_equity,
+            tax_rate=tax_rate,
+        )
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    @handle_errors
+    def get_fama_french_cost_of_equity(
+        self,
+        window: int = 60,
+        region: str = "United States",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the cost of equity of the Fama and French three-factor model: the return
+        each company's exposure to the market, size and value factors requires.
+
+        Where the Capital Asset Pricing Model of `get_weighted_average_cost_of_capital` prices only
+        the market risk, Fama and French (1997) estimate industry costs of equity from the loadings
+        on all three factors times their long-run premiums. Small companies and value companies
+        load positively on the size (SMB) and value (HML) factors and get a higher cost of equity
+        than their market beta alone gives; large growth companies a lower one.
+
+        The formula is as follows:
+
+            - Rᵢ − R_f = α + β_M × (R_M − R_f) + β_SMB × SMB + β_HML × HML + ε, over the `window` months up to the period end
+            - λ = the average monthly return of each factor times 12, from the start of the factor file (July 1963) up to the period end
+            - Cost of Equity = Risk-Free Rate + β_M × λ_M + β_SMB × λ_SMB + β_HML × λ_HML
+
+        The monthly returns are compounded from the daily returns of the stock and of the factors
+        of Kenneth French's data library (the market's total return and the one-month Treasury
+        bill rate compounded apart, their difference the market factor). The risk-free rate is the
+        Toolkit's risk-free rate (the 10-year Treasury yield unless set otherwise) at the fiscal
+        period end, as in the Cost of Equity of the CAPM. The cost of equity is a yearly rate.
+
+        For more information, see the following papers:
+
+        - Fama, E. F. and French, K. R. (1993). Common Risk Factors in the Returns on Stocks and
+          Bonds. Journal of Financial Economics, 33(1), 3-56.
+        - Fama, E. F. and French, K. R. (1997). Industry Costs of Equity. Journal of Financial
+          Economics, 43(2), 153-193.
+
+        Also known as: three-factor cost of equity, Fama-French cost of capital, FF3 required
+        return.
+
+        Args:
+            window (int, optional): The number of months of returns the loadings are estimated on,
+                up to each period end; a period with fewer than 24 months of returns is NaN.
+                Defaults to 60, five years as in Fama and French (1997).
+            region (str, optional): The region whose factors to use. Options are: "United
+                States", "Developed", "Developed ex US", "Europe", "Japan", "Asia Pacific ex
+                Japan", "North America". Every region's factors are U.S. dollar returns. Defaults
+                to "United States".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and period the Mkt-RF, SMB and HML Beta, the Mkt-RF, SMB and
+            HML Premium, the Risk Free Rate and the Cost of Equity.
+
+        Notes:
+        - The loadings need months of returns before the start date: the Toolkit's daily data
+        reaches a year before it at most, so set the start date `window` months before the first
+        period wanted (five years by default), or a smaller window.
+        - The premiums are long-run averages from the same factor file, so every period uses only
+        the factor returns up to its end. Fama and French (1997) stress that the premiums, more
+        than the loadings, make any factor cost of equity imprecise: over 1963 to 2025 the yearly
+        premiums are about 6% for the market, 2% for size and 3% for value, each with a standard
+        error of about 2 percentage points.
+        - The factors are measured against the one-month Treasury bill, while the risk-free rate
+        here is the Toolkit's (a long rate by default, as the CAPM Cost of Equity uses), so the
+        cost of equity is higher by the term spread than Fama and French's short-rate version.
+        Compounding the daily long-short factor returns into months approximates Kenneth
+        French's monthly factors, which are built from monthly portfolio returns.
+        - Companies outside the region of the factors (such as European shares against the United
+        States factors) have lower loadings from the time difference between the markets; pass
+        the region of the company.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_fama_french_cost_of_equity().xs("Cost of Equity", level=1).loc[:, "2021":]
+        ```
+
+        Which returns:
+
+        |      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|-------:|-------:|-------:|-------:|-------:|
+        | AAPL | 0.0801 | 0.0986 | 0.1146 | 0.1065 | 0.1005 |
+        | KO   | 0.0682 | 0.0835 | 0.085  | 0.0984 | 0.0838 |
+        | MSFT | 0.0603 | 0.0739 | 0.0815 | 0.0883 | 0.0882 |
+        | XOM  | 0.1274 | 0.1584 | 0.1426 | 0.1496 | 0.1246 |
+        """
+        validate_window("window", window, 24)
+        factor_names = ["Mkt-RF", "SMB", "HML"]
+        daily_factors = performance_model.obtain_fama_and_french_dataset(region=region)
+        if daily_factors.empty:
+            logger.error(
+                "The Fama and French factors of %s could not be retrieved, so the cost of "
+                "equity is not calculated.",
+                region,
+            )
+            return pd.DataFrame()
+
+        # Months compounded from the days: the market's total return and the bill rate apart, so their difference is the monthly market factor.  # noqa: E501
+        months = daily_factors.index.asfreq("M")
+        monthly_risk_free = (1 + daily_factors["RF"]).groupby(months).prod() - 1
+        monthly_factors = (1 + daily_factors[["SMB", "HML"]]).groupby(months).prod() - 1
+        monthly_factors.insert(
+            0,
+            "Mkt-RF",
+            (1 + daily_factors["Mkt-RF"] + daily_factors["RF"]).groupby(months).prod()
+            - 1
+            - monthly_risk_free,
+        )
+
+        daily_returns = self._historical_data["daily"]["Return"]
+        lookback = self._historical_data.get("lookback")
+        if lookback is not None and not lookback.empty:
+            daily_returns = pd.concat([lookback["Return"], daily_returns])
+            daily_returns = daily_returns[~daily_returns.index.duplicated(keep="last")]
+        daily_returns = daily_returns.reindex(columns=self._tickers)
+        stock_months = daily_returns.index.asfreq("M")
+        monthly_returns = (1 + daily_returns).groupby(stock_months).prod(
+            min_count=1
+        ) - 1
+        excess_returns = monthly_returns.sub(
+            monthly_risk_free.reindex(monthly_returns.index), axis=0
+        )
+
+        market_dates = self._market_dates()
+        risk_free_rates = self._values_at_market_dates(
+            self._risk_free_rate_data["daily"]["Adj Close"]
+        )
+
+        components: dict[str, pd.DataFrame] = {}
+        for ticker in self._tickers:
+            for period in market_dates.columns:
+                end_month = pd.Period(market_dates.loc[ticker, period], freq="M")
+                # Only complete months up to the period end: a month in the factor file is complete.
+                history = (
+                    excess_returns[ticker]
+                    .reindex(monthly_factors.loc[:end_month].index)
+                    .dropna()
+                    .iloc[-window:]
+                )
+                premiums = monthly_factors.loc[:end_month, factor_names].mean() * 12
+                result = wacc_model.get_fama_french_cost_of_equity(
+                    excess_returns=history,
+                    factor_returns=monthly_factors[factor_names],
+                    factor_premiums=premiums,
+                    risk_free_rate=float(risk_free_rates.loc[ticker, period]),
+                )
+                for name, value in result.items():
+                    components.setdefault(
+                        name,
+                        pd.DataFrame(
+                            float("nan"),
+                            index=self._tickers,
+                            columns=market_dates.columns,
+                        ),
+                    ).loc[ticker, period] = value
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    @handle_errors
     def get_capitalized_research_and_development(
         self,
         amortization_years: int = 5,
@@ -2662,6 +3057,19 @@ class ValuationModels:
         the cash flow available to both debt and equity holders. That is the cash flow the Weighted
         Average Cost of Capital discounts into an Enterprise Value, from which the debt is then subtracted.
 
+        The Free Cash Flow to Equity (see `get_free_cash_flow_to_equity`) is the cash flow left for the
+        shareholders after the debt holders are paid, so it is discounted at the Cost of Equity and gives
+        the Equity Value directly (Damodaran, Investment Valuation, chapter 14):
+
+            - Equity Value = Present Value of FCFE Projections + Present Value of Terminal Value, with the
+            Terminal Value = Last FCFE Projection * (1 + Perpetual Growth Rate) / (Cost of Equity —
+            Perpetual Growth Rate)
+            - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
+
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapters 12 to 15.
+
         In a five-year DCF the discounted terminal value is often 60% to 80% of the enterprise value, so the
         result is driven mostly by the gap between the WACC and the perpetual growth rate. Practitioners
         therefore show the intrinsic value as a range over several WACC and growth assumptions rather than a
@@ -2685,14 +3093,17 @@ class ValuationModels:
             use for all tickers, or a list or dict that contains a weighted average cost of capital for each
             ticker. Defaults to None, which uses the Weighted Average Cost of Capital of each company of the
             period valued, calculated over a year (the last 4 quarters with quarterly data, with a beta of
-            their daily returns).
+            their daily returns). With the Free Cash Flow to Equity it is the cost of equity instead, which
+            defaults to the Cost of Equity of `get_weighted_average_cost_of_capital` (the Capital Asset
+            Pricing Model) of the period valued.
             periods (int, optional): The number of periods to use for the cash flow projections, at least 1.
                 Defaults to 5.
             cash_flow_type (str, optional): The type of cash flow to use for the cash flow projections. Both
                 reported cash flows are after interest, so discounting them at the WACC and subtracting the debt
-                counts the cost of debt twice. Options are: "Free Cash Flow to Firm", "Free Cash Flow" (as
-                reported on the cash flow statement), "Operating Cash Flow" (as reported on the cash flow
-                statement). Defaults to "Free Cash Flow to Firm".
+                counts the cost of debt twice. Options are: "Free Cash Flow to Firm", "Free Cash Flow to Equity"
+                (see get_free_cash_flow_to_equity, discounted at the cost of equity into the equity value),
+                "Free Cash Flow" (as reported on the cash flow statement), "Operating Cash Flow" (as reported
+                on the cash flow statement). Defaults to "Free Cash Flow to Firm".
             trailing (int | None, optional): The number of trailing periods to sum for the base cash flow.
                 The window counts calendar periods, so a period without a report makes it NaN.
             When set, uses the sum of the latest N consecutive calendar periods that are all reported instead
@@ -2735,6 +3146,12 @@ class ValuationModels:
         securities `get_enterprise_value_breakdown` deducts, and count as 0 when the balance sheet has no
         such row.
         - The Equity Value is divided by the Weighted Average Shares Diluted of the most recent period.
+        - With the Free Cash Flow to Equity no cash, debt, minority interest or preferred stock is added or
+        deducted: the cash flow is already after the payments to and from the debt holders, and the Net
+        Income it starts from includes the interest earned on the cash, so adding the cash would count
+        it twice. Its Net Borrowing makes it lumpy, so a `trailing` sum of several years or a given
+        growth rate keeps one year's borrowing from driving the projection. The growth rate defaults to
+        the reinvestment growth of the operating income, as for the other cash flows.
         - In the historical valuation no period uses figures reported after it, so the series
           shows what this DCF gave at each period end, with the growth and WACC known at that
           period end when they are not given. A period whose cash flow, cash, debt or shares are
@@ -2766,8 +3183,15 @@ class ValuationModels:
         check_option(
             "cash_flow_type",
             cash_flow_type,
-            ["Free Cash Flow to Firm", "Free Cash Flow", "Operating Cash Flow"],
+            [
+                "Free Cash Flow to Firm",
+                "Free Cash Flow to Equity",
+                "Free Cash Flow",
+                "Operating Cash Flow",
+            ],
         )
+        # The Free Cash Flow to Equity is discounted at the Cost of Equity into the equity value directly.
+        to_equity = cash_flow_type == "Free Cash Flow to Equity"
         validate_window("periods", periods, 1)
 
         # The growth and discount rates are annual, so a quarterly base cash flow is the trailing twelve months.
@@ -2784,6 +3208,12 @@ class ValuationModels:
             free_cash_flow_to_firm = self.get_free_cash_flow_to_firm(rounding=15)
             require_input(free_cash_flow_to_firm, "free cash flow to firm")
             cash_flows = free_cash_flow_to_firm.xs("Free Cash Flow to Firm", level=1)
+        elif to_equity:
+            free_cash_flow_to_equity = self.get_free_cash_flow_to_equity(rounding=15)
+            require_input(free_cash_flow_to_equity, "free cash flow to equity")
+            cash_flows = free_cash_flow_to_equity.xs(
+                "Free Cash Flow to Equity", level=1
+            )
         else:
             cash_flows = self._cash_flow_statement.loc[:, cash_flow_type, :]
 
@@ -2812,12 +3242,21 @@ class ValuationModels:
                     weighted_average_cost_of_capital,
                     self._tickers,
                     periods_index,
-                    "weighted average cost of capital",
-                    self._weighted_average_cost_of_capital_rates,
+                    (
+                        "cost of equity"
+                        if to_equity
+                        else "weighted average cost of capital"
+                    ),
+                    (
+                        self._cost_of_equity
+                        if to_equity
+                        else self._weighted_average_cost_of_capital_rates
+                    ),
                 ),
                 periods=periods,
                 trailing=trailing,
                 rounding=rounding,
+                to_equity=to_equity,
             )
 
         growth_rate_dict = helpers.rates_per_ticker(
@@ -2835,8 +3274,12 @@ class ValuationModels:
         wacc_dict = helpers.rates_per_ticker(
             weighted_average_cost_of_capital,
             self._tickers,
-            "weighted average cost of capital",
-            self._latest_weighted_average_cost_of_capital,
+            "cost of equity" if to_equity else "weighted average cost of capital",
+            (
+                self._latest_cost_of_equity
+                if to_equity
+                else self._latest_weighted_average_cost_of_capital
+            ),
         )
 
         intrinsic_values_dict = {}
@@ -2878,7 +3321,8 @@ class ValuationModels:
                 perpetual_growth_rate=perpetual_growth_rate_float,
                 weighted_average_cost_of_capital=weighted_average_cost_of_capital_float,
                 **{
-                    name: value
+                    # The equity value of the FCFE needs no bridge from an enterprise value.
+                    name: 0.0 if to_equity else value
                     for name, value in self._latest_capital(ticker).items()
                     if name != "shares_outstanding"
                 },
@@ -2903,11 +3347,14 @@ class ValuationModels:
         periods: int,
         trailing: int | None,
         rounding: int | None,
+        to_equity: bool = False,
     ) -> pd.DataFrame:
         """
         The intrinsic value per share of every period, each from the base cash flow ending
         in that period, the cash, debt and shares reported at its end and the rates of that
         period (ticker by period frames), so that no period uses figures reported after it.
+        With `to_equity` the cash flows are to equity and give the equity value directly, so
+        no cash, debt, minority interest or preferred stock is added or deducted.
         """
         cash_flows = cash_flows.reindex(self._tickers)
         base_cash_flows = trailing_sum(cash_flows, trailing)
@@ -2926,6 +3373,17 @@ class ValuationModels:
             self._balance_sheet_statement, "Preferred Stock"
         ).fillna(0)
         shares = self._rows(self._income_statement, "Weighted Average Shares Diluted")
+        if to_equity:
+            cash, debt, investments, minority_interest, preferred_stock = (
+                pd.DataFrame(0.0, index=frame.index, columns=frame.columns)
+                for frame in [
+                    cash,
+                    debt,
+                    investments,
+                    minority_interest,
+                    preferred_stock,
+                ]
+            )
 
         intrinsic_values = pd.DataFrame(
             float("nan"), index=self._tickers, columns=base_cash_flows.columns
@@ -4929,6 +5387,273 @@ class ValuationModels:
                 self._cash_flow_statement, "Change in Working Capital"
             ),
         )  # type: ignore[return-value]
+
+    def _unlevered_cost_of_capital(
+        self, market_risk_premium: float | None = None
+    ) -> pd.DataFrame:
+        """
+        The unlevered cost of capital per ticker (rows) and period (columns), the discount rate of
+        the Adjusted Present Value when none is given: the Capital Asset Pricing Model with the
+        unlevered beta of `get_unlevered_beta` (over a year, the last 4 quarters with quarterly
+        data) and the risk-free rate and equity risk premium of the Cost of Equity.
+        """
+        trailing = 4 if self._quarterly else None
+        period = "quarterly" if self._quarterly else "yearly"
+        years = self._cash_flow_statement.columns
+        begin, end = str(years[0]), str(years[-1])
+
+        risk_free_rate, market_returns = self._capital_asset_pricing_inputs(
+            self._risk_free_rate_data[period].loc[begin:end, "Adj Close"],
+            self._historical_data[period].loc[begin:end, "Return"][
+                self._benchmark_name
+            ],
+            market_risk_premium,
+            trailing,
+        )
+        unlevered_beta = self.get_unlevered_beta(trailing=trailing, rounding=15).xs(
+            "Unlevered Beta", level=1
+        )
+
+        return (
+            wacc_model.get_cost_of_equity(
+                risk_free_rate=risk_free_rate,
+                beta=unlevered_beta.T,
+                benchmark_returns=market_returns,
+            )
+            .T.reindex(self._tickers)
+            .astype(float)
+        )
+
+    @handle_errors
+    def get_adjusted_present_value(
+        self,
+        growth_rate: float | list | dict[str, float] | None = None,
+        perpetual_growth_rate: float | list | dict[str, float] | None = None,
+        unlevered_cost_of_capital: float | list | dict[str, float] | None = None,
+        market_risk_premium: float | None = None,
+        periods: int = 5,
+        trailing: int | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Adjusted Present Value (APV) of Myers (1974): what a share is worth as the
+        value of the company without debt plus the value its debt adds through the interest
+        tax shields.
+
+        A DCF at the Weighted Average Cost of Capital folds the tax benefit of debt into the
+        discount rate, which assumes the debt stays a constant share of the company's value.
+        The APV values the operations and the financing apart: the Free Cash Flow to Firm is
+        discounted at the unlevered cost of capital, the return required on the assets alone,
+        and the tax savings on the interest at the cost of debt, as they are as risky as the
+        debt. It suits companies whose leverage changes, such as leveraged buyouts.
+
+        The formula is as follows:
+
+            - Cash Flow Projection_t = Free Cash Flow to Firm_t-1 * (1 + Growth Rate)
+            - Unlevered Firm Value = Sum of Cash Flow Projection_t / (1 + Unlevered Cost of Capital)^t for t = 1
+            to Periods + Last Projection * (1 + Perpetual Growth Rate) / (Unlevered Cost of Capital — Perpetual
+            Growth Rate) / (1 + Unlevered Cost of Capital)^Periods
+            - Tax Shield = Tax Rate * Cost of Debt * Total Debt
+            - Present Value of Tax Shields = Sum of Tax Shield / (1 + Cost of Debt)^t for t = 1 to Periods + Tax
+            Shield * (1 + Perpetual Growth Rate) / (Cost of Debt — Perpetual Growth Rate) / (1 + Cost of
+            Debt)^Periods
+            - Adjusted Present Value = Unlevered Firm Value + Present Value of Tax Shields
+            - Equity Value = Adjusted Present Value + Cash and Cash Equivalents + Short Term Investments —
+            Total Debt — Minority Interest — Preferred Stock
+            - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
+            - Unlevered Cost of Capital = Risk-Free Rate + Unlevered Beta * Equity Risk Premium
+
+        The debt is kept at its current level over the projection periods and grows at the
+        perpetual growth rate after them, with the company. The rates are yearly rates,
+        annually compounded.
+
+        For more information, see the following sources:
+
+        - Myers, S. C. (1974). "Interactions of Corporate Financing and Investment Decisions:
+          Implications for Capital Budgeting." The Journal of Finance, 29(1), 1-25.
+        - Luehrman, T. A. (1997). "Using APV: A Better Tool for Valuing Operations." Harvard
+          Business Review, 75(3), 145-154.
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 15.
+
+        Also known as: APV, adjusted present value, Myers APV, valuation with tax shields.
+
+        Args:
+            growth_rate (float, list or dict, optional): The yearly growth of the Free Cash Flow to
+                Firm over the projection periods, one number or a list or dict with a rate per
+                ticker. Defaults to None, which uses the growth the company's reinvestment supports,
+                as in `get_intrinsic_valuation`.
+            perpetual_growth_rate (float, list or dict, optional): The growth of the cash flow and the
+                debt after the projection periods. Defaults to None, which uses the company's growth
+                kept within 0 and the long-run growth rate of 2.5%, as in `get_intrinsic_valuation`.
+            unlevered_cost_of_capital (float, list or dict, optional): The return required on the
+                assets without debt, which discounts the cash flows. Defaults to None, which uses
+                the risk-free rate plus the latest unlevered beta of `get_unlevered_beta` (over a
+                year) times the equity risk premium of the Cost of Equity.
+            market_risk_premium (float | None, optional): The annual equity risk premium of the
+                unlevered cost of capital. Defaults to None, which takes the equity risk premium of
+                each company's country, as the Cost of Equity of `get_weighted_average_cost_of_capital`.
+            periods (int, optional): The number of projection periods, at least 1. Defaults to 5.
+            trailing (int | None, optional): The number of trailing periods to sum for the base cash
+                flow. The window counts calendar periods, so a period without a report makes it NaN.
+                Defaults to None, which uses 4 (the trailing twelve months) with quarterly data and
+                the most recent year with yearly data.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults
+                to None, which uses the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Unlevered Cost of Capital, Cost of Debt, Tax Rate, Unlevered
+            Firm Value, Present Value of Tax Shields, Adjusted Present Value, Equity Value and
+            Intrinsic Value.
+
+        Notes:
+        - The Cost of Debt (Interest Expense over Total Debt) and the Tax Rate (the effective rate,
+        within 0 and 1) are the latest of `get_weighted_average_cost_of_capital`, over a year with
+        quarterly data. The Total Debt, cash, short term investments, minority interest, preferred
+        stock and diluted shares are the latest reported, as in `get_intrinsic_valuation`.
+        - The expected cost of financial distress, which Damodaran subtracts as the probability of
+        default times the cost of bankruptcy, is left out: it rests on assumptions the statements do
+        not give. The APV therefore counts the full tax benefit of debt, which is an upper bound for
+        highly levered companies.
+        - The unlevered cost of capital must exceed the perpetual growth rate and the cost of debt
+        must exceed it while there is debt; otherwise the value is not calculated (NaN for the tax
+        shields).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["KO", "PEP", "T"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_adjusted_present_value()
+        ```
+
+        Which returns:
+
+        |                                         |   Periods = 5 |
+        |:----------------------------------------|--------------:|
+        | ('KO', 'Unlevered Cost of Capital')     |   0.0447      |
+        | ('KO', 'Cost of Debt')                  |   0.035       |
+        | ('KO', 'Tax Rate')                      |   0.1788      |
+        | ('KO', 'Unlevered Firm Value')          |   1.74415e+11 |
+        | ('KO', 'Present Value of Tax Shields')  |   2.67777e+10 |
+        | ('KO', 'Adjusted Present Value')        |   2.01193e+11 |
+        | ('KO', 'Equity Value')                  |   1.65745e+11 |
+        | ('KO', 'Intrinsic Value')               |  38.4291      |
+        | ('PEP', 'Unlevered Cost of Capital')    |   0.0482      |
+        | ('PEP', 'Cost of Debt')                 |   0.0225      |
+        | ('PEP', 'Tax Rate')                     |   0.1903      |
+        | ('PEP', 'Unlevered Firm Value')         |   3.43893e+11 |
+        | ('PEP', 'Present Value of Tax Shields') | nan           |
+        | ('PEP', 'Adjusted Present Value')       | nan           |
+        | ('PEP', 'Equity Value')                 | nan           |
+        | ('PEP', 'Intrinsic Value')              | nan           |
+        | ('T', 'Unlevered Cost of Capital')      |   0.0457      |
+        | ('T', 'Cost of Debt')                   |   0.0391      |
+        | ('T', 'Tax Rate')                       |   0.1341      |
+        | ('T', 'Unlevered Firm Value')           |   5.50618e+11 |
+        | ('T', 'Present Value of Tax Shields')   |   2.76518e+10 |
+        | ('T', 'Adjusted Present Value')         |   5.7827e+11  |
+        | ('T', 'Equity Value')                   |   4.04559e+11 |
+        | ('T', 'Intrinsic Value')                |  56.3531      |
+        """
+        validate_window("periods", periods, 1)
+        if trailing is None and self._quarterly:
+            trailing = 4
+
+        free_cash_flow_to_firm = self.get_free_cash_flow_to_firm(rounding=15)
+        require_input(free_cash_flow_to_firm, "free cash flow to firm")
+        cash_flows = free_cash_flow_to_firm.xs("Free Cash Flow to Firm", level=1)
+
+        operating_growth = cache(self._operating_growth)
+        growth_rates = helpers.rates_per_ticker(
+            growth_rate,
+            self._tickers,
+            "growth rate",
+            lambda: self._latest(operating_growth()),
+        )
+        perpetual_growth_rates = helpers.rates_per_ticker(
+            perpetual_growth_rate,
+            self._tickers,
+            "perpetual growth rate",
+            lambda: self._stable_growth(self._latest(operating_growth())),
+        )
+        unlevered_costs = helpers.rates_per_ticker(
+            unlevered_cost_of_capital,
+            self._tickers,
+            "unlevered cost of capital",
+            lambda: self._latest(self._unlevered_cost_of_capital(market_risk_premium)),
+        )
+        wacc = self._weighted_average_cost_of_capital(
+            trailing=4 if self._quarterly else None
+        )
+        costs_of_debt = self._latest(
+            wacc.xs("Cost of Debt", level=1).reindex(self._tickers)
+        )
+        tax_rates = self._latest(
+            wacc.xs("Corporate Tax Rate", level=1).reindex(self._tickers)
+        )
+
+        values = {}
+        for ticker in self._tickers:
+            if not helpers.exceeds_growth(
+                ticker,
+                unlevered_costs[ticker],
+                perpetual_growth_rates[ticker],
+                "unlevered cost of capital",
+            ):
+                continue
+            capital = self._latest_capital(ticker)
+            cash_flow_series = (
+                trailing_sum(cash_flows.loc[[ticker]], trailing).loc[ticker].dropna()
+            )
+            if cash_flow_series.empty or not capital["shares_outstanding"] > 0:
+                logger.warning(
+                    "%s has no Free Cash Flow to Firm or shares, so its Adjusted Present Value is "
+                    "not calculated.",
+                    ticker,
+                )
+                continue
+
+            components = intrinsic_model.get_adjusted_present_value(
+                cash_flow=float(cash_flow_series.iloc[-1]),
+                growth_rate=growth_rates[ticker],
+                perpetual_growth_rate=perpetual_growth_rates[ticker],
+                unlevered_cost_of_capital=unlevered_costs[ticker],
+                cost_of_debt=float(costs_of_debt.get(ticker, np.nan)),
+                tax_rate=float(tax_rates.get(ticker, np.nan)),
+                periods=periods,
+                **capital,
+            )
+            rates = pd.DataFrame(
+                {
+                    components.columns[0]: [
+                        unlevered_costs[ticker],
+                        float(costs_of_debt.get(ticker, np.nan)),
+                        float(tax_rates.get(ticker, np.nan)),
+                    ]
+                },
+                index=["Unlevered Cost of Capital", "Cost of Debt", "Tax Rate"],
+            )
+            values[ticker] = apply_rounding(
+                pd.concat([rates, components]),
+                rounding if rounding is not None else self._rounding,
+            )
+
+        if not values:
+            return pd.DataFrame()
+
+        return pd.concat(values)
 
     @handle_errors
     def get_reverse_discounted_cash_flow(

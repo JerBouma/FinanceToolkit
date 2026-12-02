@@ -102,3 +102,79 @@ def test_each_dataset_and_region_has_its_own_file(dataset, region, file_name):
 def test_an_unknown_dataset_or_region_is_refused(dataset, region):
     with pytest.raises(ValueError, match="must be one of"):
         damodaran_model.get_industry_file_name(dataset, region)
+
+
+def company_sheet() -> pd.DataFrame:
+    """The "By company name" worksheet of Damodaran's company list, read with its header."""
+    return pd.DataFrame(
+        {
+            "Company Name": [
+                "ASML Holding N.V. (ENXTAM:ASML)",
+                "Apple Inc. (NasdaqGS:AAPL)",
+                "Tencent Holdings Limited (SEHK:700)",
+                "Berkshire Hathaway Inc. (NYSE:BRK.A)",
+            ],
+            "Exchange:Ticker": [
+                "ENXTAM:ASML",
+                "NasdaqGS:AAPL",
+                "SEHK:700",
+                "NYSE:BRK.A",
+            ],
+            "Industry Group": [
+                "Semiconductor Equip",
+                "Computers/Peripherals",
+                "Software (Entertainment)",
+                "Diversified",
+            ],
+            "Primary Sector": ["IT", "IT", "Communication", "Financials"],
+            "SIC Code": [3559, 3571, 7372, 6331],
+            "Country": ["Netherlands", "United States", "China", "United States"],
+            "Broad Group": [
+                "Developed Europe",
+                "United States",
+                "Emerging Markets",
+                "United States",
+            ],
+            "Sub Group": ["EU & Environs", "United States", "China", "United States"],
+        }
+    )
+
+
+def test_the_company_list_maps_each_company_to_its_industry_region():
+    companies = damodaran_model.parse_company_list(company_sheet())
+
+    assert companies.loc["ENXTAM:ASML", "Region"] == "Europe"
+    assert companies.loc["SEHK:700", "Region"] == "China"
+    assert companies.loc["NasdaqGS:AAPL", "Industry"] == "Computers/Peripherals"
+    assert companies.loc["ENXTAM:ASML", "Company Name"] == "asml"
+    with pytest.raises(ValueError, match="layout changed"):
+        damodaran_model.parse_company_list(company_sheet().drop(columns="Sub Group"))
+
+
+@pytest.mark.parametrize(
+    "ticker, listing",
+    [
+        ("ASML.AS", "ENXTAM:ASML"),
+        ("0700.HK", "SEHK:700"),
+        ("005930.KS", "KOSE:A005930"),
+        ("BRK-B", "NYSE:BRK.B"),
+        ("NOVO-B.CO", "CPSE:NOVO B"),
+    ],
+)
+def test_tickers_become_capital_iq_listings(ticker, listing):
+    assert listing in damodaran_model.get_company_listing_codes(ticker)
+
+
+def test_a_company_is_found_by_listing_or_unique_name():
+    companies = damodaran_model.parse_company_list(company_sheet())
+
+    assert damodaran_model.find_company("ASML.AS", None, companies)["Industry"] == (
+        "Semiconductor Equip"
+    )
+    # The class B shares are not in the list, the company is, by its name.
+    berkshire = damodaran_model.find_company(
+        "BRK-B", "Berkshire Hathaway Inc.", companies
+    )
+    assert berkshire["Industry"] == "Diversified"
+    assert damodaran_model.find_company("BRK-B", None, companies) is None
+    assert damodaran_model.find_company("XYZ.ZZ", "Unknown plc", companies) is None

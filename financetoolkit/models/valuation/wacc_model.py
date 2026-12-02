@@ -6,6 +6,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.models.helpers import least_squares_coefficients
 from financetoolkit.performance import performance_model
 from financetoolkit.ratios import profitability_model, valuation_model
 from financetoolkit.utilities.dataframe_model import concat_frames
@@ -346,3 +347,67 @@ def get_relevered_beta(
     - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
     """
     return unlevered_beta * (1 + (1 - tax_rate) * debt_to_equity)
+
+
+def get_fama_french_cost_of_equity(
+    excess_returns: pd.Series,
+    factor_returns: pd.DataFrame,
+    factor_premiums: pd.Series,
+    risk_free_rate: float,
+    min_observations: int = 24,
+) -> pd.Series:
+    """
+    Calculate the cost of equity of the Fama and French (1993) three-factor model as Fama and
+    French (1997) estimate it: the risk-free rate plus the stock's loadings on the market, size
+    and value factors times the long-run premium of each factor.
+
+    The loadings are the slopes of an ordinary least squares regression (with an intercept) of
+    the stock's excess returns on the factor returns over the same periods.
+
+    The formula is as follows:
+
+        - Rᵢ − R_f = α + β_M × (R_M − R_f) + β_SMB × SMB + β_HML × HML + ε
+        - Cost of Equity = Risk-Free Rate + β_M × λ_M + β_SMB × λ_SMB + β_HML × λ_HML
+
+    Where λ is the yearly premium of each factor. The cost of equity is a yearly rate, in the
+    compounding of the risk-free rate and the premiums given.
+
+    See: Fama, E. F. and French, K. R. (1993). Common Risk Factors in the Returns on Stocks and
+    Bonds. Journal of Financial Economics, 33(1), 3-56. Fama, E. F. and French, K. R. (1997).
+    Industry Costs of Equity. Journal of Financial Economics, 43(2), 153-193.
+
+    Args:
+        excess_returns (pd.Series): The stock's returns minus the risk-free rate per period.
+        factor_returns (pd.DataFrame): The factor returns per period, a column per factor, on
+            the same index as the excess returns.
+        factor_premiums (pd.Series): The yearly premium of each factor, indexed like the factor
+            columns.
+        risk_free_rate (float): The yearly risk-free rate.
+        min_observations (int, optional): The fewest periods with every return to estimate on.
+            Defaults to 24.
+
+    Returns:
+        pd.Series: The beta and the premium of every factor ("<factor> Beta", "<factor>
+        Premium"), the Risk Free Rate and the Cost of Equity; the betas and the cost of equity
+        are NaN with fewer than `min_observations` complete periods.
+    """
+    factors = list(factor_returns.columns)
+    aligned = factor_returns.reindex(excess_returns.index)
+    regressors = np.column_stack([np.ones(len(aligned)), aligned.to_numpy(dtype=float)])
+    coefficients = least_squares_coefficients(
+        excess_returns.to_numpy(dtype=float), regressors, min_observations
+    )
+    betas = pd.Series(coefficients[1:], index=factors)
+    premiums = factor_premiums.reindex(factors).astype(float)
+
+    result = {}
+    for factor in factors:
+        result[f"{factor} Beta"] = betas[factor]
+    for factor in factors:
+        result[f"{factor} Premium"] = premiums[factor]
+    result["Risk Free Rate"] = risk_free_rate
+    result["Cost of Equity"] = risk_free_rate + float(
+        (betas * premiums).sum(min_count=len(factors))
+    )
+
+    return pd.Series(result, dtype=float)

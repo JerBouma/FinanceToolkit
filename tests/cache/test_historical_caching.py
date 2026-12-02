@@ -620,3 +620,63 @@ def test_a_split_retrieves_the_whole_range_again(cache, monkeypatch):
     split = bars("2020-01-01", "2020-01-20")
     split[["Close", "Adj Close"]] = 0.25
     assert historical_model._adjustment_changed(bars("2020-01-01", "2020-01-20"), split)
+
+
+def test_yahoo_finance_prices_stored_by_an_older_yfinance_are_fetched_again(
+    cache, monkeypatch
+):
+    """Test that a Yahoo Finance frame cached without the quote currency marker, as yfinance
+    before 1.6 stored London prices in pounds, is not served."""
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_historical_data",
+        lambda **kwargs: pd.DataFrame(),  # noqa: ARG005
+    )
+
+    def bars(close, start, end):
+        return pd.DataFrame(
+            {
+                "Open": close,
+                "High": close,
+                "Low": close,
+                "Close": close,
+                "Adj Close": close,
+                "Volume": 100.0,
+            },
+            index=pd.period_range(start=start, end=end, freq="D"),
+        )
+
+    cache.store(
+        source="YahooFinance",
+        dataset="historical",
+        entity="ULVR.L",
+        data=bars(50.4, "2020-01-01", "2020-12-31"),
+        start="2020-01-01",
+        end="2020-12-31",
+        parameters={
+            "interval": "1d",
+            "return_column": "Adj Close",
+            "include_dividends": True,
+            "divide_ohlc_by": None,
+            "user_subscription": "Free",
+        },
+    )
+
+    monkeypatch.setattr(
+        historical_model.yfinance_model,
+        "get_historical_data",
+        lambda ticker, start, end, **kwargs: bars(5040.0, start, end),  # noqa: ARG005
+    )
+
+    historical_data, _ = historical_model.get_historical_data(
+        tickers=["ULVR.L"],
+        api_key="test-key",
+        enforce_source=None,
+        start="2020-01-01",
+        end="2020-12-31",
+        interval="1d",
+        show_errors=False,
+        cache=cache,
+    )
+
+    assert (historical_data["Close"].stack().dropna() == 5040.0).all()

@@ -655,9 +655,9 @@ MAXIMUM_NAMED_COLUMNS = 10
 
 def parse_base_window(text: str) -> tuple[pd.Period, pd.Period]:
     """
-    The first and last day of a base window: 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD' for one
-    year, month or day, 'START:END' for a range in those forms, or 'YYYY-YYYY' for a range
-    of years. A second part of four digits is a year ('1340-1347'), one of two digits a
+    The first and last day of a base window: 'YYYY', 'YYYYQn', 'YYYY-MM' or 'YYYY-MM-DD' for
+    one year, quarter, month or day, 'START:END' for a range in those forms, or 'YYYY-YYYY' for
+    a range of years. A second part of four digits is a year ('1340-1347'), one of two digits a
     month ('2020-03'), so the two never mix up.
 
     The days are daily periods rather than timestamps, which end in 1677 and cannot hold
@@ -669,7 +669,7 @@ def parse_base_window(text: str) -> tuple[pd.Period, pd.Period]:
     Returns:
         tuple[pd.Period, pd.Period]: The first and the last day of the window.
     """
-    text = str(text).strip()
+    text = str(text).strip().upper()
     year_range = re.fullmatch(r"(\d{4})-(\d{4})", text)
     if year_range:
         parts = list(year_range.groups())
@@ -679,17 +679,20 @@ def parse_base_window(text: str) -> tuple[pd.Period, pd.Period]:
         parts = [text, text]
 
     usage = (
-        f"rebase_to={text!r} is not a date or a range: use 'YYYY', 'YYYY-MM' or "
-        "'YYYY-MM-DD', a range 'START:END' in those forms (e.g. '2020-01:2020-06'), or "
+        f"rebase_to={text!r} is not a date or a range: use 'YYYY', 'YYYYQn' (a quarter), "
+        "'YYYY-MM' or 'YYYY-MM-DD', a range 'START:END' in those forms (e.g. "
+        "'2020-01:2020-06' or '2023Q4:2024Q1'), or "
         "'YYYY-YYYY' for a range of years (e.g. '1340-1347')."
     )
     if len(parts) != 2 or not all(  # noqa: PLR2004
-        re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?)?", part) for part in parts
+        re.fullmatch(r"\d{4}(Q[1-4]|-\d{2}(-\d{2})?)?", part) for part in parts
     ):
         raise ValueError(usage)
     try:
         start, end = (
-            pd.Period(part, freq=BASE_DATE_FREQUENCIES[len(part)]).asfreq("D", how=how)
+            pd.Period(
+                part, freq="Q" if "Q" in part else BASE_DATE_FREQUENCIES[len(part)]
+            ).asfreq("D", how=how)
             for part, how in zip(parts, ("start", "end"), strict=True)
         )
     except ValueError as exc:  # a month 13 or a day 32

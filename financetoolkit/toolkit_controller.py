@@ -6945,7 +6945,9 @@ class Toolkit:
             )
             self._fiscal_year_adjustments.update(_fy_adj)
 
-            if convert_currency:
+            # Without statements there is nothing to convert, and the exchange rates would
+            # ask for the statistics, which come with the balance sheet, again and again.
+            if convert_currency and not self._balance_sheet_statement.empty:
                 self.get_exchange_rates(
                     period="quarterly" if self._quarterly else "yearly",
                 )
@@ -7168,7 +7170,9 @@ class Toolkit:
             )
             self._fiscal_year_adjustments.update(_fy_adj)
 
-            if convert_currency:
+            # Without statements there is nothing to convert, and the exchange rates would
+            # ask for the statistics, which come with the balance sheet, again and again.
+            if convert_currency and not self._income_statement.empty:
                 self.get_exchange_rates(
                     period="quarterly" if self._quarterly else "yearly",
                 )
@@ -7414,7 +7418,9 @@ class Toolkit:
             )
             self._fiscal_year_adjustments.update(_fy_adj)
 
-            if convert_currency:
+            # Without statements there is nothing to convert, and the exchange rates would
+            # ask for the statistics, which come with the balance sheet, again and again.
+            if convert_currency and not self._cash_flow_statement.empty:
                 self.get_exchange_rates(
                     period="quarterly" if self._quarterly else "yearly",
                 )

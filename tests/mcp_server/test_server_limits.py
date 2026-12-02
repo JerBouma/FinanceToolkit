@@ -192,6 +192,11 @@ def test_series_references_are_held_to_the_entity_limit(captured):
         indicator="get_ols",
         series="valuation:get_price_to_earnings_ratio:AAPL&x=1",
     )
+    assert "basket of the tickers in the reference" in call(
+        "econometrics",
+        indicator="get_level_significance",
+        series="market_data:get_cash_flow_statement:Total:Capital Expenditure",
+    )
     assert not captured
 
 

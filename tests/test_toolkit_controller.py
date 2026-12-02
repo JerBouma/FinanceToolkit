@@ -2174,3 +2174,34 @@ def test_point_in_time_basket_total_is_public_once_every_ticker_filed(
         pd.to_datetime(["2021-03-02", "2022-02-10"])
     )
     assert pd.isna(availability.loc["Total"].iloc[2])
+
+
+def test_a_ticker_without_statements_returns_empty_statements(monkeypatch):
+    """A ticker no source has statements for gives empty statements, while the currency
+    conversion would otherwise ask for the statistics, and so the balance sheet, again.
+    """
+    from financetoolkit import toolkit_controller
+
+    calls = {"count": 0}
+
+    def no_statements(**kwargs):  # noqa: ARG001
+        calls["count"] += 1
+        return pd.DataFrame(), pd.DataFrame(), ["XXQQZ1"], {}
+
+    monkeypatch.setattr(
+        toolkit_controller, "collect_financial_statements", no_statements
+    )
+
+    toolkit = Toolkit(
+        ["XXQQZ1"],
+        api_key="",
+        start_date="2023-01-01",
+        end_date="2024-12-31",
+        convert_currency=True,
+        benchmark_ticker=None,
+    )
+
+    assert toolkit.get_cash_flow_statement().empty
+    assert toolkit.get_income_statement().empty
+    assert toolkit.get_balance_sheet_statement().empty
+    assert calls["count"] < 20  # noqa: PLR2004

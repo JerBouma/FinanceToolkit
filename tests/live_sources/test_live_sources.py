@@ -7,7 +7,8 @@ of Japan, the OECD, the IMF and IMF PortWatch, BIS, ECB, Bank of England, Bank o
 Japan's Ministry of Finance, the U.S. Treasury, the Federal Reserve Board, the New York
 Fed, the Census Bureau, the BEA, the Department of Labor, Freddie Mac, the NBER, the World
 Bank, Shiller, Cboe, STOXX, EEX, the Global Macro Database, the Jordà-Schularick-Taylor
-Macrohistory Database, the ESRB, the NGFS and the DNB scenario set), the Fixed Income
+Macrohistory Database, the ESRB, the NGFS, the DNB scenario set, the OFR Financial Stress
+Index and the Economic Policy Uncertainty and Geopolitical Risk indices), the Fixed Income
 sources (the ECB policy rates and Euribor, the Bundesbank, Bank of Canada, Riksbank,
 Norges Bank, the Reserve Bank of Australia, the New York Fed, the Treasury's HQM curve
 and FedInvest prices, EIOPA and ESMA's CEREP), Kenneth French's factor library, Aswath
@@ -63,12 +64,14 @@ from financetoolkit.economics.sources import (
     ngfs_model,
     nyfed_model,
     oecd_model,
+    ofr_model,
     ons_model,
     portwatch_model,
     sbj_model,
     shiller_model,
     stoxx_model,
     treasury_model,
+    uncertainty_model,
     world_bank_model,
 )
 from financetoolkit.fixedincome.sources import (
@@ -677,6 +680,28 @@ SOURCES = {
         ),
         "Euro Area",
         "monthly",
+    ),
+    # Financial stress and uncertainty: the OFR (daily, two business days behind), and the
+    # Economic Policy Uncertainty and Geopolitical Risk indices (monthly, around 100).
+    "OFR Financial Stress Index": (
+        lambda: ofr_model.get_financial_stress_index()[
+            ["Financial Stress Index"]
+        ].rename(columns={"Financial Stress Index": "World"}),
+        "World",
+        "daily",
+        (-10, 40),
+    ),
+    "Economic Policy Uncertainty index": (
+        uncertainty_model.get_economic_policy_uncertainty,
+        "United States",
+        "monthly",
+        (10, 2000),
+    ),
+    "Geopolitical Risk index": (
+        lambda: uncertainty_model.get_geopolitical_risk()["Index"],
+        "World",
+        "monthly",
+        (10, 2000),
     ),
     # Market data: STOXX, EEX and Yahoo Finance (Cboe follows below)
     "STOXX VSTOXX implied volatility": (

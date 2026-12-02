@@ -259,6 +259,19 @@ FRED_SOURCES = {
         ),
         "daily",
     ),
+    # The Chicago Fed indices: the NFCI is weekly, a week behind, and the CFNAI monthly.
+    "FRED Chicago Fed National Financial Conditions Index": (
+        lambda: economics_fred_model.get_financial_conditions_index(
+            START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
+    "FRED Chicago Fed National Activity Index": (
+        lambda: economics_fred_model.get_national_activity_index(
+            START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
 }
 
 

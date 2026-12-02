@@ -58,7 +58,6 @@ from financetoolkit.utilities.sources_model import (
     track_sources,
 )
 from financetoolkit.utilities.statistics_model import (
-    apply_rounding,
     euro_area_hint,
     finalize_dataset,
 )
@@ -1714,6 +1713,9 @@ class RatesEconomics:
         neutral_rate: float = 0.02,
         inflation_target: float = 0.02,
         smoothing: float = 0.85,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -1772,6 +1774,11 @@ class RatesEconomics:
             inflation_target (float, optional): The inflation target, as a decimal. Defaults to 0.02.
             smoothing (float, optional): The weight of the previous quarter's policy rate in the inertial rule,
                 between 0 and 1. Only applies to the inertial rule. Defaults to 0.85.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1903,6 +1910,9 @@ class RatesEconomics:
             default_rounding=self._rounding,
             indicator_name="Taylor Rule",
             countries=countries,
+            transform=transform,
+            growth=growth,
+            lag=lag,
             rounding=rounding,
             axis="rows",
             row_slice=True,
@@ -1912,6 +1922,9 @@ class RatesEconomics:
     @handle_errors
     def get_yield_curve_recession_probability(
         self,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -1955,6 +1968,11 @@ class RatesEconomics:
         probability.
 
         Args:
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1994,9 +2012,12 @@ class RatesEconomics:
         | 2026-09 |          0.0499 |          0.0403 |        0.0096 |                  0.1276 |
         | 2026-10 |          0.0513 |          0.0415 |        0.0098 |                  0.1242 |
         """
+        # Growth, lag and transform steps need the months before the start date.
+        history_start = buffered_start_date(self._start_date, "monthly")
+
         if self._fred_api_key:
             rates = fred_model.get_term_spread_yields(
-                self._start_date, self._end_date, self._fred_api_key
+                history_start, self._end_date, self._fred_api_key
             )
 
             if rates.empty:
@@ -2012,7 +2033,7 @@ class RatesEconomics:
             )
         else:
             yield_curve = treasury_model.get_yield_curve(
-                "nominal", self._start_date, self._end_date
+                "nominal", history_start, self._end_date
             )
 
             if yield_curve.empty:
@@ -2040,6 +2061,9 @@ class RatesEconomics:
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
             rounding=rounding,
             axis="rows",
             row_slice=True,
@@ -2754,6 +2778,9 @@ class RatesEconomics:
         countries: list[str] | str | None = None,
         maturities: list[str] | str = "10Y",
         period: str = "daily",
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -2796,6 +2823,11 @@ class RatesEconomics:
             period (str, optional): The frequency of the data: the                 curve on the last trading day of
                 each week or month. Options are: "daily" (daily data), "weekly" (weekly data), "monthly" (monthly
                 data). Defaults to "daily".
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the class (4 unless set otherwise).
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2892,8 +2924,17 @@ class RatesEconomics:
         decomposition = pd.concat(decompositions, axis=1)
         decomposition.columns.names = ["Country", "Maturity", None]
 
-        return apply_rounding(
-            decomposition, rounding if rounding is not None else self._rounding
+        return finalize_dataset(
+            dataset=decomposition,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            axis="rows",
+            apply_slice=False,
         )
 
     @handle_errors

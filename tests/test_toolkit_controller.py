@@ -1880,3 +1880,14 @@ def test_toolkit_currency_converts_quotes_and_estimates_at_the_rate_of_the_end_d
     assert toolkit._convert_analyst_estimates(estimates)[
         "2023"
     ].tolist() == pytest.approx([8.0, 5.0, 4.0, 3.0])
+
+    # Without a currency, the estimates follow the statements to the currency of the prices,
+    # so a forward P/E divides a price by earnings in the same currency.
+    toolkit._currency = None
+    toolkit._convert_currency = True
+    assert toolkit._convert_analyst_estimates(estimates)[
+        "2023"
+    ].tolist() == pytest.approx([8.0, 5.0, 4.0, 3.0])
+
+    toolkit._convert_currency = False
+    assert toolkit._convert_analyst_estimates(estimates).equals(estimates)

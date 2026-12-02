@@ -7597,19 +7597,22 @@ class Toolkit:
     def _convert_analyst_estimates(self, estimates: pd.DataFrame) -> pd.DataFrame:
         """
         Converts the analyst estimates from the currency each company reports in to the
-        currency of the Toolkit at the exchange rate of the end date, the rate of the last
-        price of the historical data, so a forward P/E is the same in every currency. The
-        numbers of analysts stay as they are.
+        currency of the Toolkit, or without one to the currency of its prices when the
+        financial statements are converted (convert_currency), at the exchange rate of the
+        end date, the rate of the last price of the historical data. A forward P/E then
+        divides a price by earnings in the same currency, also for a company listed in
+        another currency than it reports in. The numbers of analysts stay as they are.
 
         Args:
             estimates (pd.DataFrame): The analyst estimates, with (ticker, item) as index and
                 the periods as columns.
 
         Returns:
-            pd.DataFrame: The estimates in the currency of the Toolkit; the estimates as they
-                are without a currency or without the currencies the companies report in.
+            pd.DataFrame: The estimates in the currency of the Toolkit or of the prices; the
+                estimates as they are without a conversion or without the currencies the
+                companies report in.
         """
-        if not self._currency or estimates.empty:
+        if not (self._currency or self._convert_currency) or estimates.empty:
             return estimates
 
         self.get_exchange_rates()

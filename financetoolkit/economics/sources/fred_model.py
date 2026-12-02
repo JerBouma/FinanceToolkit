@@ -42,8 +42,9 @@ def _get_fred_series(
 
 # FRED's copies of the BLS price indices, not seasonally adjusted: the Producer Price
 # Index for final demand (from November 2009), the export and import price indices of
-# all commodities (from 1983 and 1982) and the CPI-U components (from 1913 to 1957).
+# all commodities (from 1983 and 1982) and the CPI-U and its components (from 1913 to 1957).
 PRICE_INDEX_SERIES = {
+    "consumer_all": "CPIAUCNS",
     "producer": "PPIFID",
     "export": "IQ",
     "import": "IR",
@@ -61,17 +62,18 @@ def get_price_index(
 ) -> pd.DataFrame:
     """
     Retrieve the full history of a US price index from FRED, which republishes the BLS series: the producer, export or
-    import price index or a component of the CPI.
+    import price index, the CPI or a component of it.
 
     The series are the Producer Price Index for final demand (PPIFID), the export or import price index of all
-    commodities (IQ and IR), or a component of the Consumer Price Index (CPILFENS for the core index, CPIENGNS,
-    CPIUFDNS, CUUR0000SAC, CUUR0000SAS and CUUR0000SAH1), not seasonally adjusted.
+    commodities (IQ and IR), or the Consumer Price Index (CPIAUCNS for all items, CPILFENS for the core index,
+    CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS and CUUR0000SAH1), not seasonally adjusted.
 
     Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
 
     Args:
         measure (str): The price index. Options are: "producer" (producer price index), "export" (export price index),
-            "import" (import price index), "consumer_core" (consumer prices less food and energy), "consumer_energy"
+            "import" (import price index), "consumer_all" (consumer prices of all items),
+            "consumer_core" (consumer prices less food and energy), "consumer_energy"
             (energy), "consumer_food" (food), "consumer_goods" (goods), "consumer_services" (services),
             "consumer_shelter" (shelter).
         start_date (str): Start date in YYYY-MM-DD format.

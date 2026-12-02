@@ -2340,6 +2340,8 @@ class ValuationModels:
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
         - Damodaran, A. "Betas by Sector" and "Industry Classifications", the data sets on his
           Current Data page: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html
+        - Damodaran, A. "Betas by Sector" of earlier years, on his Archived Data page:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/dataarchived.html
         - Hamada, R. S. (1972). "The Effect of the Firm's Capital Structure on the Systematic Risk
           of Common Stocks." The Journal of Finance, 27(2), 435-452.
 
@@ -2373,9 +2375,17 @@ class ValuationModels:
             Bottom-Up Beta per period.
 
         Notes:
-        - The industry betas are Damodaran's of this year (he updates them every January from five
-        years of weekly returns up to the previous year), so every period uses today's industry
-        beta at its own debt to equity: a backtest sees today's industry risk.
+        - Each period uses the industry betas Damodaran published at the start of its year: he
+        updates them every January from the returns up to the previous year and archives each year's
+        file, so the fiscal year 2023 uses the betas of January 2023 (his archive file of the 2022
+        data), and the years from the one his current file was published in use the current file.
+        A backtest sees the industry risk as it was known then. A year whose archive file does not
+        exist (the regional files start with the betas of January 2012, the US file with those of
+        January 2000, and the Australia, New Zealand and Canada files of January 2014 and 2015 are
+        missing) or whose file does not have the company's industry (most industries of the files
+        before January 2014 are named differently) is NaN.
+        - The industry of each company is the one Damodaran assigns it in his current company list,
+        also for the earlier years.
         - The debt to equity and the tax rate are those of `get_unlevered_beta`: the book value of
         Total Debt over the closing price at the fiscal period end times the diluted shares, and
         the effective tax rate kept within 0 and 1 (over the trailing year with quarterly data).
@@ -2383,8 +2393,9 @@ class ValuationModels:
         - The industry and region found for each ticker are logged. A ticker the company list does
         not hold (by listing or name) is NaN, which is logged as well.
         - Damodaran publishes his data sets openly on his Current Data page, the same source as the
-        industry statistics of `get_industry_statistics` in Discovery; they are retrieved from his
-        website when first needed and cached for 30 days (the company list is about 22 MB).
+        industry statistics of `get_industry_statistics` in Discovery, and the earlier years on his
+        Archived Data page; they are retrieved from his website when first needed and cached for 30
+        days (the company list is about 22 MB), the archive files for a year.
 
         As an example:
 
@@ -2405,22 +2416,22 @@ class ValuationModels:
 
         |                                        |   2021 |   2022 |   2023 |   2024 |   2025 |
         |:---------------------------------------|-------:|-------:|-------:|-------:|-------:|
-        | ('AAPL', 'Industry Unlevered Beta')    | 1.3246 | 1.3246 | 1.3246 | 1.3246 | 1.3246 |
+        | ('AAPL', 'Industry Unlevered Beta')    | 1.1386 | 1.2488 | 1.227  | 1.1004 | 1.12   |
         | ('AAPL', 'Debt to Equity')             | 0.0551 | 0.0539 | 0.0458 | 0.0339 | 0.0293 |
         | ('AAPL', 'Tax Rate')                   | 0.133  | 0.162  | 0.1472 | 0.2409 | 0.1561 |
-        | ('AAPL', 'Bottom-Up Beta')             | 1.3879 | 1.3845 | 1.3763 | 1.3587 | 1.3574 |
-        | ('ASML.AS', 'Industry Unlevered Beta') | 1.6929 | 1.6929 | 1.6929 | 1.6929 | 1.6929 |
+        | ('AAPL', 'Bottom-Up Beta')             | 1.1929 | 1.3052 | 1.2749 | 1.1287 | 1.1477 |
+        | ('ASML.AS', 'Industry Unlevered Beta') | 1.3669 | 1.4989 | 1.8277 | 1.743  | 1.8275 |
         | ('ASML.AS', 'Debt to Equity')          | 0.0158 | 0.0212 | 0.0172 | 0.0175 | 0.0076 |
         | ('ASML.AS', 'Tax Rate')                | 0.1479 | 0.1471 | 0.1548 | 0.1816 | 0.1732 |
-        | ('ASML.AS', 'Bottom-Up Beta')          | 1.7157 | 1.7236 | 1.7176 | 1.7172 | 1.7035 |
-        | ('KO', 'Industry Unlevered Beta')      | 0.5755 | 0.5755 | 0.5755 | 0.5755 | 0.5755 |
+        | ('ASML.AS', 'Bottom-Up Beta')          | 1.3853 | 1.5261 | 1.8543 | 1.768  | 1.8389 |
+        | ('KO', 'Industry Unlevered Beta')      | 0.7063 | 1.1155 | 1.2014 | 0.7018 | 0.51   |
         | ('KO', 'Debt to Equity')               | 0.1733 | 0.1467 | 0.1698 | 0.17   | 0.1566 |
         | ('KO', 'Tax Rate')                     | 0.2109 | 0.181  | 0.1736 | 0.1862 | 0.1788 |
-        | ('KO', 'Bottom-Up Beta')               | 0.6542 | 0.6446 | 0.6562 | 0.6551 | 0.6495 |
-        | ('MSFT', 'Industry Unlevered Beta')    | 1.2482 | 1.2482 | 1.2482 | 1.2482 | 1.2482 |
+        | ('KO', 'Bottom-Up Beta')               | 0.8029 | 1.2496 | 1.37   | 0.7989 | 0.5756 |
+        | ('MSFT', 'Industry Unlevered Beta')    | 0.8935 | 1.1225 | 1.413  | 1.2725 | 1.22   |
         | ('MSFT', 'Debt to Equity')             | 0.0399 | 0.0405 | 0.0312 | 0.0293 | 0.0302 |
         | ('MSFT', 'Tax Rate')                   | 0.1383 | 0.1311 | 0.1898 | 0.1823 | 0.1763 |
-        | ('MSFT', 'Bottom-Up Beta')             | 1.2911 | 1.2921 | 1.2798 | 1.2781 | 1.2793 |
+        | ('MSFT', 'Bottom-Up Beta')             | 0.9243 | 1.1619 | 1.4487 | 1.303  | 1.2504 |
         """
         if region is not None:
             check_option("region", region, damodaran_model.INDUSTRY_REGIONS)
@@ -2433,6 +2444,16 @@ class ValuationModels:
             )
             return pd.DataFrame()
 
+        trailing = 4 if self._quarterly else None
+        wacc = self._weighted_average_cost_of_capital(trailing=trailing)
+        market_value_equity = wacc.xs("Market Value Equity", level=1).reindex(
+            self._tickers
+        )
+        debt_to_equity = self._rows(
+            self._balance_sheet_statement, "Total Debt"
+        ) / market_value_equity.where(market_value_equity > 0)
+        tax_rate = wacc.xs("Corporate Tax Rate", level=1).reindex(self._tickers)
+
         profile = self._profile
         names = (
             profile.loc["Company Name"]
@@ -2440,7 +2461,11 @@ class ValuationModels:
             else pd.Series(dtype=object)
         )
 
-        industry_statistics: dict[str, pd.DataFrame] = {}
+        # Each period uses the betas published in the January of its year: the current file from
+        # the year it was published, the archive file of the year before for earlier years.
+        current_betas: dict[str, pd.DataFrame] = {}
+        archived_betas: dict[tuple[str, int], pd.DataFrame] = {}
+        archive_failures: dict[str, str] = {}
         industry_betas = {}
         not_found = []
         for ticker in self._peer_tickers:
@@ -2449,17 +2474,39 @@ class ValuationModels:
                 not_found.append(ticker)
                 continue
             company_region = region or company["Region"]
-            if company_region not in industry_statistics:
-                industry_statistics[company_region] = (
-                    damodaran_model.get_industry_statistics("betas", company_region)
+            if company_region not in current_betas:
+                current_betas[company_region] = damodaran_model.get_industry_betas(
+                    company_region
                 )
-            statistics = industry_statistics[company_region]
-            if company["Industry"] not in statistics.index:
+            current = current_betas[company_region]
+            if company["Industry"] not in current.index:
                 not_found.append(ticker)
                 continue
-            industry_betas[ticker] = float(
-                statistics.loc[company["Industry"], "Unlevered beta corrected for cash"]
-            )
+            current_year = int(current["Year Published"].max())
+
+            betas = {}
+            for period in debt_to_equity.columns:
+                year = int(str(period)[:4])
+                if year >= current_year:
+                    published = current
+                else:
+                    if (company_region, year) not in archived_betas:
+                        archived_betas[company_region, year] = (
+                            damodaran_model.get_industry_betas(
+                                company_region, year, archive_failures
+                            )
+                        )
+                    published = archived_betas[company_region, year]
+                betas[period] = (
+                    float(
+                        published.loc[
+                            company["Industry"], damodaran_model.UNLEVERED_BETA_COLUMN
+                        ]
+                    )
+                    if company["Industry"] in published.index
+                    else np.nan
+                )
+            industry_betas[ticker] = betas
             logger.info(
                 "%s is in Damodaran's industry %s (%s).",
                 ticker,
@@ -2474,23 +2521,22 @@ class ValuationModels:
                 ", ".join(not_found),
             )
 
-        trailing = 4 if self._quarterly else None
-        wacc = self._weighted_average_cost_of_capital(trailing=trailing)
-        market_value_equity = wacc.xs("Market Value Equity", level=1).reindex(
-            self._tickers
-        )
-        debt_to_equity = self._rows(
-            self._balance_sheet_statement, "Total Debt"
-        ) / market_value_equity.where(market_value_equity > 0)
-        tax_rate = wacc.xs("Corporate Tax Rate", level=1).reindex(self._tickers)
+        if archive_failures:
+            logger.warning(
+                "Damodaran's archived industry betas %s could not be retrieved, so the bottom-up "
+                "beta of the years they cover is NaN.",
+                "; ".join(
+                    f"{file_name}.xls ({reason})"
+                    for file_name, reason in archive_failures.items()
+                ),
+            )
 
         components = {}
-        components["Industry Unlevered Beta"] = pd.DataFrame(
-            {
-                period: pd.Series(industry_betas, dtype=float)
-                for period in debt_to_equity.columns
-            }
-        ).reindex(self._tickers)
+        components["Industry Unlevered Beta"] = (
+            pd.DataFrame(industry_betas, index=debt_to_equity.columns, dtype=float)
+            .T.reindex(self._tickers)
+            .reindex(columns=debt_to_equity.columns)
+        )
         components["Debt to Equity"] = debt_to_equity
         components["Tax Rate"] = tax_rate
         components["Bottom-Up Beta"] = wacc_model.get_relevered_beta(

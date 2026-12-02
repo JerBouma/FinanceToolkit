@@ -1615,11 +1615,18 @@ class PricesEconomics:
         | 2025Q4 |          0.0109 |      0.0189 |  0.0104 |    0.0207 |
         """
         # The index is turned into its change on the same quarter a year earlier, the
-        # measure FRED publishes, so both sources mean the same thing.
-        index = bis_model.get_commercial_property_prices(
-            buffered_start_date(self._start_date, "monthly"), self._end_date
+        # measure FRED publishes, so both sources mean the same thing. With point_in_time,
+        # the BIS is not asked, as it keeps no first releases.
+        commercial_real_estate_prices = (
+            pd.DataFrame()
+            if self._point_in_time
+            else change_over_periods(
+                bis_model.get_commercial_property_prices(
+                    buffered_start_date(self._start_date, "monthly"), self._end_date
+                ),
+                4,
+            )
         )
-        commercial_real_estate_prices = change_over_periods(index, 4)
 
         if self._fred_api_key:
             united_states = fred_model.get_commercial_real_estate_prices(

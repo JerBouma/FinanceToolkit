@@ -164,6 +164,10 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "Also analyse the tickers as one company, 'Total': its statements are the sums of "
         "theirs and its ratios are calculated on those sums (per-share figures stay empty)."
     ),
+    "point_in_time": (
+        "true for the US series of FRED as first published, indexed by the day each was "
+        "published (no later revisions); indicators from other sources are left out."
+    ),
     "growth": "Return period-over-period growth rates instead of absolute values.",
     "lag": "Number of periods to lag when computing growth rates.",
     "compound": (
@@ -410,6 +414,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "benchmark_ticker": "SPY by default; 'None' for no benchmark.",
     "risk_free_rate": "The Treasury yield used as the risk-free rate.",
     "basket": "true adds the tickers together as one company, 'Total'.",
+    "point_in_time": "true for the US FRED series as first published, by publication day.",
     "compound": "With growth=true, the compound annual growth rate over lag periods.",
     "standardize": "Return Z-scores of the values (of the growth with growth=true).",
     "cumulative": "Compound the values over time, starting at 1.",
@@ -1971,6 +1976,8 @@ class RouterGroupSpec(NamedTuple):
         currency (bool): Whether the tool takes the Toolkit's currency, for the tools on
             tickers whose amounts of money it converts (all but options, and econometrics,
             whose tool would otherwise outgrow MAXIMUM_TOOL_CHARACTERS).
+        point_in_time (bool): Whether the tool takes Economics' point_in_time, for the tools
+            with US series from FRED, which then come as first published.
     """
 
     tool_name: str
@@ -1985,6 +1992,7 @@ class RouterGroupSpec(NamedTuple):
     risk_free_rate: bool = False
     basket: bool = False
     currency: bool = False
+    point_in_time: bool = False
 
 
 def _split_values(value: object) -> list[str]:
@@ -2576,6 +2584,7 @@ class ToolRegistry:
                     risk_free_rate=bool(raw.get("risk_free_rate")),
                     basket=bool(raw.get("basket")),
                     currency=bool(raw.get("currency")),
+                    point_in_time=bool(raw.get("point_in_time")),
                 )
             )
         return specifications
@@ -3338,6 +3347,10 @@ class ToolRegistry:
             toolkit_basket = bool(
                 spec.basket and to_boolean(kwargs.pop("basket", False))
             )
+            # Economics' own setting: its FRED series as first published.
+            point_in_time = bool(
+                spec.point_in_time and to_boolean(kwargs.pop("point_in_time", False))
+            )
 
             # The Toolkit's own setting as well: the currency of the investor the prices are
             # converted to before the returns are taken.
@@ -3737,6 +3750,7 @@ class ToolRegistry:
                             "end_date": end_date,
                             "quarterly": quarterly,
                             "portfolio": portfolio_inputs,
+                            "point_in_time": point_in_time,
                         }
                         result = provider.call_method(
                             **call_arguments,
@@ -4589,6 +4603,8 @@ class ToolRegistry:
             )
         if spec.basket:
             common.append(P("basket", POS, default=False, annotation=bool))
+        if spec.point_in_time:
+            common.append(P("point_in_time", POS, default=False, annotation=bool))
         if spec.currency:
             common.append(P("currency", POS, default="", annotation=str))
         portfolio_tool = category == inspector.categories.get("portfolio", "portfolio")

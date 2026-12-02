@@ -167,11 +167,13 @@ _MODULES = {
         "find_company",
         "get_company_industries",
         "get_company_listing_codes",
+        "get_industry_betas",
         "get_industry_file_name",
         "get_industry_statistics",
         "get_synthetic_rating_table",
         "normalize_company_name",
         "parse_company_list",
+        "parse_industry_betas",
         "parse_industry_sheet",
     ],
     "financetoolkit.models.valuation.easton_model": [
@@ -313,6 +315,7 @@ __all__ = [
     "get_implied_cost_of_capital",
     "get_implied_growth_rate",
     "get_index_market_value",
+    "get_industry_betas",
     "get_industry_file_name",
     "get_industry_sales_growth",
     "get_industry_statistics",
@@ -406,6 +409,7 @@ __all__ = [
     "get_zmijewski_score",
     "normalize_company_name",
     "parse_company_list",
+    "parse_industry_betas",
     "parse_industry_sheet",
 ]
 
@@ -565,11 +569,13 @@ if TYPE_CHECKING:
         find_company,
         get_company_industries,
         get_company_listing_codes,
+        get_industry_betas,
         get_industry_file_name,
         get_industry_statistics,
         get_synthetic_rating_table,
         normalize_company_name,
         parse_company_list,
+        parse_industry_betas,
         parse_industry_sheet,
     )
     from financetoolkit.models.valuation.easton_model import (

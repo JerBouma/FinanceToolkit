@@ -181,6 +181,8 @@ MISSING_DATA_PATTERN = re.compile(
     r"|^No currency found for\b|^The intraday data is in the currency\b"
     r"|^No exchange rate to \w+ is available (?:up to|for|between)\b"
     r"|\bThe prices between .+ are left out\.$"
+    # The countries an Economics indicator has no first releases of with point_in_time.
+    r"|\bwith point_in_time=True leaves out\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

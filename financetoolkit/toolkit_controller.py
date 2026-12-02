@@ -288,7 +288,9 @@ class Toolkit:
             filing dates of FinancialModelingPrep: tickers without them (Yahoo Finance data, supplied
             statements and companies that do not file with the SEC) are left out of the statements and
             everything calculated from them, and analyst estimates only count with an end_date in the
-            last 7 days. See "Point in time" below. Defaults to False.
+            last 7 days. toolkit.economics then gives the US series of FRED as first published, indexed
+            by the day each was published, and leaves out the rest. See "Point in time" below. Defaults
+            to False.
             basket (bool): Analyse the tickers as one basket as well: a company named "Total" is added
             whose financial statements are the sums of those of the tickers, so every ratio and model is
             also calculated for the group as a whole (on the summed figures, not as an average of the
@@ -424,6 +426,12 @@ class Toolkit:
             statement period, every earlier period being empty. With an earlier end_date the analyst
             estimates, and everything calculated from them, are empty. The monthly analyst
             recommendations (get_analyst_recommendations) do have a history and are point in time.
+
+            Macroeconomic data is revised for months after it is first published. toolkit.economics gets
+            point_in_time from the Toolkit and then gives the US series that come from FRED as they were
+            first published (FRED's real-time archive, ALFRED), indexed by the day each was published;
+            every other indicator and country is left out with a warning, as their publishers keep only
+            their revised figures. This needs a FRED API key.
 
             ```python
             from financetoolkit import Toolkit
@@ -1648,6 +1656,10 @@ class Toolkit:
         from financetoolkit import Economics. This is useful if you only want to use the Economics class
         and not the other classes within the Toolkit module.
 
+        A Toolkit created with point_in_time=True gives an Economics module with point_in_time=True: the US
+        series from FRED as first published, indexed by the day they were published, and the other methods
+        left out (see the Economics class).
+
         See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/economics
 
         As an example:
@@ -1686,6 +1698,7 @@ class Toolkit:
             allow_stale_oecd_cache=self._allow_stale_oecd_cache,
             cache=self._cache,
             api_key=self._api_key,
+            point_in_time=self._point_in_time,
         )
 
     def _add_basket_total(self, statement: pd.DataFrame) -> pd.DataFrame:

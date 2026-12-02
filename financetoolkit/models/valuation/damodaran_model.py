@@ -2,6 +2,7 @@
 
 __docformat__ = "google"
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit.cache import policy_model
@@ -271,6 +272,141 @@ def get_industry_statistics(dataset: str, region: str) -> pd.DataFrame:
         logger.error("%s No data is returned for it.", unreadable[0])
 
     return statistics
+
+
+# Damodaran keeps the datasets of earlier years on his Archived Data page
+# (https://pages.stern.nyu.edu/~adamodar/New_Home_Page/dataarchived.html), named by the year of
+# the data: betas24.xls holds the US industry betas he published on 5 January 2025 from the
+# returns up to 2024, betaEurope24.xls those of Europe. The same terms apply as to his current data.
+ARCHIVE_URL = "https://pages.stern.nyu.edu/~adamodar/pc/archives/{file}.xls"
+UNLEVERED_BETA_COLUMN = "Unlevered beta corrected for cash"
+
+# The first year of data each region's archive holds: the US file of 1998 has no unlevered
+# beta corrected for cash yet, and the regional files start with the data of 2011.
+FIRST_ARCHIVED_BETAS = {"United States": 1999}
+FIRST_ARCHIVED_REGIONAL_BETAS = 2011
+
+
+def parse_industry_betas(sheets: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """
+    Reads the unlevered beta corrected for cash of every industry, and the year the file was
+    published, from one of Aswath Damodaran's betas workbooks of any year.
+
+    The layout differs between the years: the table is on a worksheet named "Sheet1" until the
+    data of 2017 and on "Industry Averages" after, its header starts with "Industry Name",
+    "Industry" or a misspelling of it ("Indusry Name", "Induistry Name"), and the column is
+    written "Unlevered beta corrected for cash" or "Unlevered Beta corrected for cash". The files
+    from the data of 2013 open with the date they were updated; the earlier ones have no date.
+
+    Args:
+        sheets (dict[str, pd.DataFrame]): The worksheets of the workbook, read without a header.
+
+    Returns:
+        pd.DataFrame: The "Unlevered beta corrected for cash" and the "Year Published" (NaN when
+        the file has no date) per industry, indexed by Industry, or an empty DataFrame when no
+        worksheet has the column.
+    """
+    for sheet in sheets.values():
+        if sheet.empty:
+            continue
+
+        labels = sheet.map(lambda value: " ".join(str(value).split()).lower())
+        header_rows = labels.index[
+            labels[0].str.startswith("ind")
+            & labels.eq(UNLEVERED_BETA_COLUMN.lower()).any(axis=1)
+        ]
+        if header_rows.empty:
+            continue
+
+        position = sheet.index.get_loc(header_rows[0])
+        column = labels.columns[
+            labels.iloc[position].eq(UNLEVERED_BETA_COLUMN.lower()).to_numpy()
+        ][0]
+
+        published = np.nan
+        for row in range(position):
+            if labels.iloc[row, 0] == "date updated:":
+                published = float(pd.Timestamp(sheet.iloc[row, 1]).year)
+
+        betas = pd.DataFrame(
+            {
+                UNLEVERED_BETA_COLUMN: pd.to_numeric(
+                    sheet.iloc[position + 1 :, column], errors="coerce"
+                ).to_numpy(),
+                "Year Published": published,
+            },
+            index=sheet.iloc[position + 1 :, 0].astype(str).str.strip(),
+        )
+        betas.index.name = "Industry"
+
+        return betas[
+            ~betas.index.isin(["", "nan"]) & betas[UNLEVERED_BETA_COLUMN].notna()
+        ]
+
+    return pd.DataFrame()
+
+
+def get_industry_betas(
+    region: str, year: int | None = None, failures: dict[str, str] | None = None
+) -> pd.DataFrame:
+    """
+    Retrieves Aswath Damodaran's unlevered beta corrected for cash of every industry in a
+    region, as he published it in January of a year.
+
+    He publishes the betas every January from the returns up to the year before, and archives
+    the file of each year under the year of its data: the betas published in January 2025 are
+    the archive file of 2024 (betas24.xls for the United States).
+
+    Args:
+        region (str): The region, one of the keys of INDUSTRY_REGIONS.
+        year (int | None, optional): The year the betas were published in. Defaults to None,
+            which retrieves the current file.
+        failures (dict[str, str] | None, optional): Where an archive file that could not be
+            retrieved is recorded, as the reason per file name, so a caller asking for many
+            years reports them in one line. Defaults to None, which logs the failure.
+
+    Returns:
+        pd.DataFrame: The "Unlevered beta corrected for cash" and the "Year Published" per
+        industry, indexed by Industry, or an empty DataFrame when the year has no archive file
+        or it could not be retrieved.
+
+    Raises:
+        ValueError: When the region is not available.
+    """
+    file_name = get_industry_file_name("betas", region)
+
+    if year is not None:
+        first_year = FIRST_ARCHIVED_BETAS.get(region, FIRST_ARCHIVED_REGIONAL_BETAS)
+        if year - 1 < first_year:
+            return pd.DataFrame()
+        file_name = f"{file_name}{(year - 1) % 100:02d}"
+
+    url = (ARCHIVE_URL if year is not None else INDUSTRY_URL).format(file=file_name)
+    description = f"Damodaran industry betas of {file_name}.xls"
+
+    betas = collect_cached_data(
+        source=policy_model.DAMODARAN,
+        dataset="industry_beta_archive" if year is not None else "industry_betas",
+        entity=file_name,
+        fetch=lambda: parse_industry_betas(
+            read_excel(
+                get_request(url, timeout=60).content,
+                description,
+                sheet_name=None,
+                header=None,
+            )
+        ),
+        description=description,
+        expect_empty=True,
+        failures=failures,
+    )
+
+    if not betas.empty and year is not None:
+        # The archive files before the data of 2013 have no date, and are published in the
+        # January after the year of their data like the later ones.
+        betas["Year Published"] = betas["Year Published"].fillna(year)
+
+    return betas
 
 
 # Aswath Damodaran's list of the companies in his industry datasets (about 48,000, one row per

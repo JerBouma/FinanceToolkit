@@ -2,12 +2,15 @@
 
 __docformat__ = "google"
 
+import functools
+import inspect
 import io
 import time
 import zipfile
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import TypeVar
 
 import pandas as pd
 import requests
@@ -27,6 +30,10 @@ from pandas.tseries.holiday import (
 from financetoolkit.cache import frame_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
+from financetoolkit.fixedincome.sources.fred_model import (
+    collect_first_releases,
+    collects_first_releases,
+)
 from financetoolkit.helpers import split_values
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -1229,3 +1236,234 @@ def rebase_to_first(data: pd.DataFrame) -> pd.DataFrame:
         pd.DataFrame: The growth of 1 per column.
     """
     return data if data.empty else data / data.bfill().iloc[0]
+
+
+# The Economics methods that point_in_time=True serves: their US data comes from FRED, whose
+# real-time (ALFRED) archive keeps every observation as it was first published and the day it
+# was. The others come from publishers that only keep their latest, revised, figures (the OECD,
+# IMF, BIS, ECB, Eurostat, the Treasury, the Fed Board's files and the like) and are left out.
+POINT_IN_TIME_METHODS = {
+    "get_commercial_real_estate_prices",
+    "get_consumer_price_index",
+    "get_continuing_jobless_claims",
+    "get_export_price_index",
+    "get_financial_conditions_index",
+    "get_gdp_nowcast",
+    "get_housing_starts",
+    "get_import_price_index",
+    "get_industrial_production_index",
+    "get_inflation_rate",
+    "get_initial_jobless_claims",
+    "get_insured_unemployment_rate",
+    "get_job_vacancy_rate",
+    "get_mortgage_rate_30_year",
+    "get_national_activity_index",
+    "get_nonfarm_payrolls",
+    "get_producer_price_index",
+    "get_real_personal_income",
+    "get_recession_indicator",
+    "get_retail_sales",
+    "get_yield_curve_recession_probability",
+}
+
+PUBLICATION_DATE_NAME = "Published"
+
+# The class serve_point_in_time decorates, kept as its own type for the type checker.
+ServedClass = TypeVar("ServedClass", bound=type)
+
+# The countries left out with point_in_time are named up to this many, and counted beyond.
+MAXIMUM_NAMED_COUNTRIES = 5
+
+
+def index_by_publication_date(
+    data: pd.DataFrame,
+    publication_dates: dict[str, pd.Series],
+    end_date: str | None = None,
+) -> pd.DataFrame:
+    """
+    Indexes a result calculated on first releases by the day each row was first published, so a
+    row only appears once everything in it was public.
+
+    A row (a day, week, month, quarter or year) is published on the last day an observation that
+    falls in it was first published, so a quarter averaged from three months is published with
+    its last month. When several rows are published on one day (the history a series started
+    with in FRED's real-time archive, or two months released together), the latest of them is
+    kept: it is what was current that day, and the earlier ones are still in its growth and
+    windows.
+
+    Args:
+        data (pd.DataFrame): The result, indexed by period (a PeriodIndex or a DatetimeIndex).
+        publication_dates (dict[str, pd.Series]): The day each observation was first published
+            (see collect_first_releases), indexed by its observation date, per series.
+        end_date (str | None, optional): The last publication day to keep. Defaults to None,
+            which keeps every row.
+
+    Returns:
+        pd.DataFrame: The rows that were published, indexed by the day they were published
+        (named "Published"), in the order of those days.
+    """
+    if data.empty or not publication_dates:
+        return data
+
+    # An observation of several series published on different days counts from the last.
+    published = pd.concat(publication_dates.values()).groupby(level=0).max()
+    observed = (
+        published.index.to_timestamp()
+        if isinstance(published.index, pd.PeriodIndex)
+        else pd.DatetimeIndex(published.index)
+    )
+
+    if isinstance(data.index, pd.PeriodIndex):
+        rows = observed.to_period(data.index.freq)
+    else:
+        # A row dated by a day holds the observations from the row before up to that day.
+        positions = pd.DatetimeIndex(data.index).searchsorted(observed, side="left")
+        inside = positions < len(data.index)
+        rows = data.index[positions[inside]]
+        published = published[inside]
+
+    row_published = (
+        pd.Series(published.to_numpy(), index=rows).groupby(level=0).max()
+    ).reindex(data.index)
+
+    data = data.assign(**{PUBLICATION_DATE_NAME: row_published.to_numpy()})
+    # A row without a value, such as a quarter whose months are not all published, is left out.
+    data = data[data[PUBLICATION_DATE_NAME].notna()].dropna(
+        how="all", subset=list(data.columns.drop(PUBLICATION_DATE_NAME))
+    )
+    data = data.set_index(PUBLICATION_DATE_NAME).sort_index(kind="stable")
+    data = data[~data.index.duplicated(keep="last")]
+
+    if end_date is not None:
+        data = data.loc[: pd.Timestamp(end_date)]
+
+    return data
+
+
+def run_point_in_time(method: Callable, self, /, *args, **kwargs):
+    """
+    Runs an Economics method point in time when its instance has point_in_time=True: the
+    methods of POINT_IN_TIME_METHODS return their data as first published, indexed by the day
+    it was published, and the others, or arguments whose data has no first releases, nothing.
+
+    The method and the instance are positional-only, as an Economics method may take an
+    argument named method itself (get_taylor_rule).
+
+    Args:
+        method (Callable): The unwrapped method.
+        self: The Economics instance.
+        *args: The method's positional arguments.
+        **kwargs: The method's keyword arguments.
+
+    Returns:
+        The method's result, point in time where it applies.
+    """
+    # A method called by another one returns its first releases by period, as the
+    # calling method indexes the result.
+    if not getattr(self, "_point_in_time", False) or collects_first_releases():
+        return method(self, *args, **kwargs)
+
+    name = method.__name__
+
+    if name not in POINT_IN_TIME_METHODS:
+        logger.warning(
+            "%s is left out with point_in_time=True: its sources keep only their latest, "
+            "revised figures, not what they first published. Only the series that come "
+            "from FRED's real-time archive are served point in time.",
+            name,
+        )
+        return pd.DataFrame()
+
+    if not getattr(self, "_fred_api_key", ""):
+        logger.warning(
+            "%s needs a FRED API key with point_in_time=True: only FRED's real-time archive "
+            "keeps the figures as first published. Obtain a free key at "
+            "https://fred.stlouisfed.org/docs/api/api_key.html.",
+            name,
+        )
+        return pd.DataFrame()
+
+    with collect_first_releases() as publication_dates:
+        result = method(self, *args, **kwargs)
+
+    if not isinstance(result, pd.DataFrame) or result.empty:
+        return result
+
+    if not publication_dates:
+        logger.warning(
+            "%s is left out with point_in_time=True for these arguments: its data then "
+            "does not come from FRED's real-time archive, which is the only source that "
+            "keeps the figures as first published.",
+            name,
+        )
+        return pd.DataFrame()
+
+    # Only the United States come from FRED; the other countries come from publishers
+    # that keep their revised figures alone.
+    if "countries" in inspect.signature(method).parameters:
+        if "United States" not in result.columns:
+            logger.warning(
+                "%s with point_in_time=True has the United States alone: the other "
+                "countries come from publishers that keep only their revised figures.",
+                name,
+            )
+            return pd.DataFrame()
+
+        if others := [
+            str(column) for column in result.columns if column != "United States"
+        ]:
+            logger.warning(
+                "%s with point_in_time=True leaves out %s: only the United States come "
+                "from FRED's real-time archive, which keeps the figures as first published.",
+                name,
+                (
+                    ", ".join(others)
+                    if len(others) <= MAXIMUM_NAMED_COUNTRIES
+                    else f"the {len(others)} other countries"
+                ),
+            )
+        result = result[["United States"]]
+
+    return index_by_publication_date(
+        result, publication_dates, getattr(self, "_end_date", None)
+    )
+
+
+def _serve_point_in_time(method: Callable) -> Callable:
+    """
+    Wraps an Economics method so that with point_in_time=True it returns its data as first
+    published, indexed by the day it was published, or nothing when its data has no first
+    releases (see run_point_in_time).
+
+    Args:
+        method (Callable): The method.
+
+    Returns:
+        Callable: The wrapped method.
+    """
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        return run_point_in_time(method, self, *args, **kwargs)
+
+    return wrapper
+
+
+def serve_point_in_time(cls: ServedClass) -> ServedClass:
+    """
+    Class decorator that serves the public methods of Economics point in time when the class
+    is created with point_in_time=True: the methods of POINT_IN_TIME_METHODS return each FRED
+    observation as first published, indexed by the day it was published, and the others
+    return nothing, with a warning.
+
+    Args:
+        cls (ServedClass): The class.
+
+    Returns:
+        ServedClass: The same class.
+    """
+    for name in dir(cls):
+        if name.startswith("get_") and callable(getattr(cls, name)):
+            setattr(cls, name, _serve_point_in_time(getattr(cls, name)))
+
+    return cls

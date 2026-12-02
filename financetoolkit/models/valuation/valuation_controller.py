@@ -11,6 +11,8 @@ import pandas as pd
 from financetoolkit.helpers import (
     calendar_periods,
     check_trailing,
+    consensus_estimates,
+    leading_sum,
     require_input,
     trailing_mean,
     trailing_sum,
@@ -705,10 +707,123 @@ class ValuationModels:
             :, self._start_date : self._end_date
         ]
 
+    def _forward_earnings_per_share(
+        self, min_analysts: int | None, years: int
+    ) -> list[pd.DataFrame]:
+        """
+        The analyst consensus EPS of the next `years` fiscal years after every statement period,
+        per ticker (rows) and period (columns): EPS₁ first. On quarterly data each is a year of
+        estimates, the sum of four quarters, as in the forward P/E: EPS₁ the four quarters after
+        the period and EPS₂ the four after those. A missing estimate leaves the years that need
+        it NaN.
+        """
+        estimated_eps = consensus_estimates(self._analyst_estimates, min_analysts)
+
+        # Every period from the first statement period to the last estimate, so that a shift by one column is a shift by one period and a missing estimate leaves a gap.  # noqa: E501
+        columns = self._balance_sheet_statement.columns
+        estimated_eps.columns = pd.PeriodIndex(estimated_eps.columns).asfreq(
+            columns.freq
+        )
+        periods = pd.period_range(
+            min(columns.min(), estimated_eps.columns.min()),
+            max(columns.max(), estimated_eps.columns.max()),
+            freq=columns.freq,
+        )
+        estimated_eps = estimated_eps.reindex(
+            index=self._tickers, columns=periods
+        ).astype(float)
+
+        periods_per_year = 4 if self._quarterly else 1
+        if self._quarterly:
+            estimated_eps = leading_sum(estimated_eps, 4).reindex(columns=periods)
+
+        return [
+            estimated_eps.shift(-1 - year * periods_per_year, axis=1).reindex(
+                columns=columns
+            )
+            for year in range(years)
+        ]
+
+    def _trailing_dividends_per_share(self) -> pd.DataFrame:
+        """
+        The dividends per share paid over the year up to each fiscal period end, per ticker
+        (rows) and period (columns), from the daily data of a year before the start date where
+        available so the first periods have a full year.
+        """
+        daily = self._historical_data.get("lookback")
+        if daily is None or daily.empty:
+            daily = self._historical_data["daily"]
+            logger.warning(
+                "No daily data from a year before the start date, so the dividends per share of "
+                "the first periods cover less than a year in the implied cost of capital."
+            )
+        dividends = daily["Dividends"].reindex(columns=self._tickers).fillna(0)
+        dividends.index = dividends.index.to_timestamp()
+
+        return self._values_at_market_dates(dividends.rolling("365D").sum())
+
+    def _book_value_per_share(self) -> pd.DataFrame:
+        """
+        The book value of common equity per share at every period end, per ticker (rows) and
+        period (columns): the Total Shareholder Equity minus the Preferred Stock (0 when not
+        reported) over the Weighted Average Shares Diluted, the shares of the market values.
+        """
+        balance = self._balance_sheet_statement
+        common_equity = self._rows(balance, "Total Shareholder Equity") - self._rows(
+            balance, "Preferred Stock"
+        ).fillna(0)
+        shares = self._rows(self._income_statement, "Weighted Average Shares Diluted")
+
+        return common_equity / shares.where(shares > 0)
+
+    def _forecast_payout_ratio(self) -> pd.DataFrame:
+        """
+        The payout ratio of the residual income forecasts per ticker (rows) and period
+        (columns), from the dividends and net income of the year up to the period (the trailing
+        four quarters on quarterly data), see `easton_model.get_forecast_payout_ratio`.
+        """
+        trailing, _ = self._annual_trailing(None)
+
+        return easton_model.get_forecast_payout_ratio(
+            dividends=trailing_sum(
+                self._rows(self._cash_flow_statement, "Dividends Paid"), trailing
+            ).fillna(0),
+            net_income=trailing_sum(
+                self._rows(self._income_statement, "Net Income"), trailing
+            ),
+            total_assets=self._rows(self._balance_sheet_statement, "Total Assets"),
+        )
+
+    def _median_return_on_equity(self) -> pd.DataFrame:
+        """
+        The median Return on Equity (on the equity at the start of the year) of each company
+        over the up to 10 years up to every period (columns), from at least 3 years, the target
+        return on equity of the Gebhardt, Lee and Swaminathan implied cost of capital when none
+        is given. Each period only uses the years up to it.
+        """
+        trailing, periods_per_year = self._annual_trailing(None)
+        return_on_equity, _ = self._return_on_equity_and_payout(trailing)
+
+        return (
+            calendar_periods(return_on_equity.reindex(self._tickers).astype(float))
+            .T.rolling(10 * periods_per_year, min_periods=3 * periods_per_year)
+            .median()
+            .T.reindex(columns=return_on_equity.columns)
+        )
+
     @handle_errors
     def get_implied_cost_of_capital(
         self,
+        method: Literal[
+            "easton",
+            "gebhardt_lee_swaminathan",
+            "claus_thomas",
+            "ohlson_juettner_nauroth",
+            "gordon",
+            "average",
+        ] = "easton",
         modified: bool = True,
+        target_return_on_equity: float | dict[str, float] | None = None,
         min_analysts: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
@@ -718,30 +833,79 @@ class ValuationModels:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate Easton's (2004) implied cost of equity capital: the return on equity the share
-        price implies.
+        Calculate the implied cost of equity capital: the return on equity the share price
+        implies, from the earnings analysts expect.
 
-        It is the expected rate of return on equity at which the share price equals the value of
-        the next two years of earnings expected by analysts. Where the Cost of Equity of
-        `get_weighted_average_cost_of_capital` is the return the Capital Asset Pricing Model
-        (CAPM) requires from a beta and a market risk premium, this is the return the market
-        price itself implies (ex-ante).
+        It is the expected rate of return on equity at which the share price equals the value
+        of the earnings, book value and dividends expected by analysts. Where the Cost of
+        Equity of `get_weighted_average_cost_of_capital` is the return the Capital Asset Pricing
+        Model (CAPM) requires from a beta and a market risk premium, this is the return the
+        market price itself implies (ex-ante). The models differ in what they assume after the
+        years analysts forecast, so the research literature reports several of them and their
+        average (Hou, van Dijk and Zhang, 2012).
 
-        The formula is as follows:
+        The formula for Easton's model is as follows:
 
             - PEG: r = √((EPS₂ − EPS₁) / P₀)
             - MPEG: r = A + √(A² + (EPS₂ − EPS₁) / P₀)
             - A = DPS₁ / (2 × P₀)
 
-        Where EPS₁ and EPS₂ are the analyst consensus (average) EPS estimates of the two fiscal
-        years after the period, P₀ the share price at the end of the period and DPS₁ the
-        dividends per share of the next year. The MPEG rate is the positive root of Easton's
-        valuation equation P₀ = EPS₁ / r + (EPS₂ + r × DPS₁ − (1 + r) × EPS₁) / r², which assumes the
-        abnormal growth in earnings stays constant after the second year; the PEG rate leaves
-        the dividends out (DPS₁ = 0). The rate is a yearly rate, annually compounded.
+        The MPEG rate is the positive root of Easton's valuation equation P₀ = EPS₁ / r + (EPS₂ +
+        r × DPS₁ − (1 + r) × EPS₁) / r², which assumes the abnormal growth in earnings stays
+        constant after the second year; the PEG rate leaves the dividends out (DPS₁ = 0).
 
-        See: Easton, P. D. (2004). PE Ratios, PEG Ratios, and Estimating the Implied Expected
-        Rate of Return on Equity Capital. The Accounting Review, 79(1), 73-95.
+        The formula for the Gebhardt, Lee and Swaminathan model is as follows:
+
+            - P₀ = B₀ + Σ (FROEₜ − r) × Bₜ₋₁ / (1 + r)ᵗ for t = 1 to 11 + (FROE₁₂ − r) × B₁₁ / (r × (1 + r)¹¹)
+            - FROEₜ = EPSₜ / Bₜ₋₁ for t = 1 to 3
+            - FROEₜ = FROE₃ + (t − 3) / 9 × (Target ROE − FROE₃) for t = 4 to 12
+            - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+
+        The formula for the Claus and Thomas model is as follows:
+
+            - P₀ = B₀ + Σ AEₜ / (1 + r)ᵗ for t = 1 to 5 + AE₅ × (1 + g) / ((r − g) × (1 + r)⁵)
+            - AEₜ = EPSₜ − r × Bₜ₋₁, with Bₜ as above
+            - g = Risk-Free Rate − 3%
+
+        The formula for the Ohlson and Juettner-Nauroth model (as Gode and Mohanram, 2003,
+        implement it) is as follows:
+
+            - r = A + √(A² + EPS₁ / P₀ × (g₂ − g))
+            - A = ½ × (g + DPS₁ / P₀), g₂ = (EPS₂ − EPS₁) / EPS₁
+            - g = Risk-Free Rate − 3%
+
+        The formula for the Gordon growth model (as Hou, van Dijk and Zhang, 2012, apply it) is
+        as follows:
+
+            - r = EPS₁ / P₀
+
+        The average is the mean of the five rates (Easton, Gebhardt-Lee-Swaminathan,
+        Claus-Thomas, Ohlson-Juettner-Nauroth and Gordon) that are available for a period.
+
+        Where EPSₜ is the analyst consensus (average) EPS estimate of the t-th fiscal year after
+        the period, P₀ the share price at the end of the period, B₀ the book value of common
+        equity per share, DPS₁ the dividends per share of the next year, the Payout Ratio the
+        share of the earnings paid out in every forecast year and g the perpetual growth rate
+        (the expected inflation: the 10-year risk-free rate minus 3%, as Claus and Thomas, 2001,
+        and Gode and Mohanram, 2003, set it). Every rate is a yearly rate, annually compounded.
+
+        For more information, see the following papers:
+
+        - Easton, P. D. (2004). PE Ratios, PEG Ratios, and Estimating the Implied Expected Rate
+          of Return on Equity Capital. The Accounting Review, 79(1), 73-95.
+        - Gebhardt, W. R., Lee, C. M. C. and Swaminathan, B. (2001). Toward an Implied Cost of
+          Capital. Journal of Accounting Research, 39(1), 135-176.
+        - Claus, J. and Thomas, J. (2001). Equity Premia as Low as Three Percent? Evidence from
+          Analysts' Earnings Forecasts for Domestic and International Stock Markets. The Journal
+          of Finance, 56(5), 1629-1666.
+        - Ohlson, J. A. and Juettner-Nauroth, B. E. (2005). Expected EPS and EPS Growth as
+          Determinants of Value. Review of Accounting Studies, 10(2-3), 349-365.
+        - Gode, D. and Mohanram, P. (2003). Inferring the Cost of Capital Using the
+          Ohlson-Juettner Model. Review of Accounting Studies, 8(4), 399-431.
+        - Gordon, M. J. (1962). The Investment, Financing, and Valuation of the Corporation.
+          Irwin.
+        - Hou, K., van Dijk, M. A. and Zhang, Y. (2012). The Implied Cost of Capital: A New
+          Approach. Journal of Accounting and Economics, 53(3), 504-526.
 
         The estimates are the analysts' consensus from FinancialModelingPrep, the same estimates
         as `get_forward_price_earnings_ratio` of the Ratios module uses, which requires an
@@ -749,12 +913,24 @@ class ValuationModels:
         These are the current analyst estimates, also for past periods, so the result of every
         period, the example below included, changes as analysts revise their estimates.
 
-        Also known as: implied cost of capital, ICC, PEG / MPEG cost of equity, Easton model.
+        Also known as: implied cost of capital, ICC, PEG / MPEG cost of equity, Easton model,
+        GLS, Claus-Thomas, Ohlson-Juettner, Gode-Mohanram, expected return from analyst
+        forecasts.
 
         Args:
-            modified (bool, optional): Whether to return the MPEG rate, which includes the
-                dividends and is the version Easton prefers, instead of the PEG rate. Defaults to
-                True.
+            method (str, optional): The model whose implied rate to return. Options are:
+                "easton" (Easton's PEG or MPEG rate), "gebhardt_lee_swaminathan" (Gebhardt,
+                Lee and Swaminathan's residual income model), "claus_thomas" (Claus and
+                Thomas' abnormal earnings model), "ohlson_juettner_nauroth" (Ohlson and
+                Juettner-Nauroth's abnormal earnings growth model), "gordon" (the Gordon growth
+                model), "average" (the mean of the five). Defaults to "easton".
+            modified (bool, optional): Whether Easton's rate is the MPEG rate, which includes the
+                dividends and is the version Easton prefers, instead of the PEG rate; it applies
+                to Easton's model and to the average. Defaults to True.
+            target_return_on_equity (float | dict[str, float] | None, optional): The return on
+                equity the Gebhardt, Lee and Swaminathan forecast fades to by year twelve, one
+                number or a number per ticker. Defaults to None, which uses each company's median
+                Return on Equity over the up to 10 years up to the period (from at least 3).
             min_analysts (int | None, optional): The minimum number of analysts behind the EPS
                 consensus of an estimate period; a period that relies on one covered by fewer is
                 NaN. The number per period is the "Number of Analysts EPS" of
@@ -781,25 +957,37 @@ class ValuationModels:
                 (columns) as a decimal.
 
         Notes:
-        - EPS₁ and EPS₂ of a fiscal year are the consensus estimates of the next two fiscal years.
-        On quarterly data each is a year of estimates, as in the forward P/E: EPS₁ the sum of the
-        estimates of the four quarters after the period and EPS₂ that of the four quarters after
-        those.
+        - EPS₁ to EPS₅ of a fiscal year are the consensus estimates of the next five fiscal
+        years. On quarterly data each is a year of estimates, as in the forward P/E: EPS₁ the sum
+        of the estimates of the four quarters after the period, EPS₂ that of the four quarters
+        after those, and so on. Easton, Ohlson-Juettner-Nauroth and Gordon need two years (one
+        for Gordon), Gebhardt-Lee-Swaminathan three and Claus-Thomas five; where an estimate is
+        missing the rate is NaN. The papers extend the forecasts with the analysts' long-term
+        growth rate, which FinancialModelingPrep does not give, so its estimates of the later
+        years take its place.
         - P₀ is the traded close (adjusted for splits, not for dividends) on the last trading day up
         to the end of the fiscal period, as the other market values of the Models module.
         - DPS₁ is the dividends per share paid over the year up to the end of the fiscal period.
         FinancialModelingPrep has no dividend forecasts, and Easton allows the current dividend in
-        their place; a growth assumption on top would add an input the data does not give. The
-        dividends move the rate little: A is half the dividend yield.
-        - The rate is NaN where the estimated earnings do not grow (EPS₂ ≤ EPS₁), the price is not
-        positive or an estimate is missing: the model has no real, positive rate there, so it is
-        never shown as 0.
+        their place.
+        - B₀ is the Total Shareholder Equity minus the Preferred Stock over the Weighted Average
+        Shares Diluted. The Payout Ratio is the Dividends Paid over the Net Income of the year up
+        to the period, or over 6% of the Total Assets when the Net Income is not positive (as
+        Gebhardt, Lee and Swaminathan set it), kept within 0 and 1.
+        - Gebhardt, Lee and Swaminathan fade the return on equity to the median of the company's
+        industry. The Toolkit has no industry universe, so the target is the company's own median
+        return on equity unless `target_return_on_equity` is given.
+        - The risk-free rate is the Toolkit's risk-free rate (the 10-year Treasury yield unless set
+        otherwise) on the fiscal period end.
+        - A rate is NaN where the model has no positive rate up to 100%: the estimated earnings do
+        not grow (Easton), the earnings or price are not positive, or no rate solves the valuation
+        equation. It is never shown as 0.
         - FinancialModelingPrep keeps the latest consensus for every fiscal year, not the consensus as
         it stood at the end of each period, so for past periods the estimates may include later
         revisions, the same as the forward P/E. Only the latest periods are ex-ante estimates;
         earlier ones show the rate the price implied for the earnings now expected for those years.
-        - On quarterly data FinancialModelingPrep gives estimates for the coming quarters only, and a
-        rate needs eight quarters of estimates after its period, so only the latest periods have one.
+        - On quarterly data FinancialModelingPrep gives estimates for the coming quarters only, so
+        only the latest periods have a rate, and the models needing three or five years rarely do.
         - Without daily data from a year before the start date, the dividends of the first periods
         cover less than a year, which is logged.
 
@@ -815,95 +1003,121 @@ class ValuationModels:
             end_date="2025-12-31",
         )
 
-        toolkit.models.get_implied_cost_of_capital()
+        toolkit.models.get_implied_cost_of_capital(method="average")
         ```
 
         Which returns:
 
-        |      |   2021 |   2022 |     2023 |   2024 |   2025 |
-        |:-----|-------:|-------:|---------:|-------:|-------:|
-        | KO   | 0.0736 | 0.0665 |   0.0665 | 0.0927 | 0.0679 |
-        | MDLZ | 0.0793 | 0.0653 | nan      | 0.0695 | 0.0944 |
-        | PEP  | 0.0803 | 0.071  | nan      | 0.0641 | 0.0589 |
+        |      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|-------:|-------:|-------:|-------:|-------:|
+        | KO   | 0.0569 | 0.059  | 0.0681 | 0.078  | 0.0705 |
+        | MDLZ | 0.0584 | 0.0584 | 0.0538 | 0.0658 | 0.0777 |
+        | PEP  | 0.0576 | 0.0594 | 0.0679 | 0.0705 | 0.0637 |
         """
-        analyst_estimates = self._analyst_estimates
-
-        if analyst_estimates.empty:
+        check_option(
+            "method",
+            method,
+            [
+                "easton",
+                "gebhardt_lee_swaminathan",
+                "claus_thomas",
+                "ohlson_juettner_nauroth",
+                "gordon",
+                "average",
+            ],
+        )
+        if self._analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
                 "Premium FMP subscription."
             )
             return pd.DataFrame()
 
-        estimated_eps = analyst_estimates.loc[:, "Estimated EPS Average", :]
-        if min_analysts is not None:
-            # A period without a reported count is left out too: its depth is unknown.
-            analyst_count = (
-                analyst_estimates.loc[:, "Number of Analysts EPS", :]
-                if "Number of Analysts EPS"
-                in analyst_estimates.index.get_level_values(1)
-                else pd.DataFrame(
-                    float("nan"),
-                    index=estimated_eps.index,
-                    columns=estimated_eps.columns,
+        years = {
+            "easton": 2,
+            "ohlson_juettner_nauroth": 2,
+            "gordon": 1,
+            "gebhardt_lee_swaminathan": 3,
+        }.get(method, 5)
+        earnings_per_share = self._forward_earnings_per_share(min_analysts, years)
+        share_price = self._period_prices()
+        rates = {}
+
+        if method in {"easton", "ohlson_juettner_nauroth", "average"}:
+            dividends_per_share = self._trailing_dividends_per_share()
+        if method in {"claus_thomas", "ohlson_juettner_nauroth", "average"}:
+            # The expected inflation, which Claus and Thomas and Gode and Mohanram approximate as the 10-year risk-free rate minus 3%.  # noqa: E501
+            perpetual_growth_rate = (
+                self._values_at_market_dates(
+                    self._risk_free_rate_data["daily"]["Adj Close"]
+                )
+                - easton_model.REAL_RISK_FREE_RATE
+            )
+        if method in {"gebhardt_lee_swaminathan", "claus_thomas", "average"}:
+            book_value_per_share = self._book_value_per_share()
+            payout_ratio = self._forecast_payout_ratio()
+
+        if method in {"easton", "average"}:
+            rates["easton"] = easton_model.get_implied_cost_of_capital(
+                earnings_per_share_one=earnings_per_share[0],
+                earnings_per_share_two=earnings_per_share[1],
+                share_price=share_price,
+                dividends_per_share=dividends_per_share,
+                modified=modified,
+            )
+        if method in {"gebhardt_lee_swaminathan", "average"}:
+            columns = self._balance_sheet_statement.columns
+            target = helpers.rates_per_period(
+                target_return_on_equity,
+                self._tickers,
+                columns,
+                "target return on equity",
+                self._median_return_on_equity,
+            )
+            rates["gebhardt_lee_swaminathan"] = (
+                easton_model.get_gebhardt_lee_swaminathan_cost_of_capital(
+                    book_value_per_share=book_value_per_share,
+                    earnings_per_share_one=earnings_per_share[0],
+                    earnings_per_share_two=earnings_per_share[1],
+                    earnings_per_share_three=earnings_per_share[2],
+                    share_price=share_price,
+                    payout_ratio=payout_ratio,
+                    target_return_on_equity=target,
                 )
             )
-            estimated_eps = estimated_eps.where(
-                analyst_count.reindex_like(estimated_eps) >= min_analysts
+        if method in {"claus_thomas", "average"}:
+            rates["claus_thomas"] = easton_model.get_claus_thomas_cost_of_capital(
+                book_value_per_share=book_value_per_share,
+                earnings_per_share_one=earnings_per_share[0],
+                earnings_per_share_two=earnings_per_share[1],
+                earnings_per_share_three=earnings_per_share[2],
+                earnings_per_share_four=earnings_per_share[3],
+                earnings_per_share_five=earnings_per_share[4],
+                share_price=share_price,
+                payout_ratio=payout_ratio,
+                perpetual_growth_rate=perpetual_growth_rate,
+            )
+        if method in {"ohlson_juettner_nauroth", "average"}:
+            rates["ohlson_juettner_nauroth"] = (
+                easton_model.get_ohlson_juettner_nauroth_cost_of_capital(
+                    earnings_per_share_one=earnings_per_share[0],
+                    earnings_per_share_two=earnings_per_share[1],
+                    share_price=share_price,
+                    dividends_per_share=dividends_per_share,
+                    perpetual_growth_rate=perpetual_growth_rate,
+                )
+            )
+        if method in {"gordon", "average"}:
+            rates["gordon"] = easton_model.get_gordon_cost_of_capital(
+                earnings_per_share_one=earnings_per_share[0],
+                share_price=share_price,
             )
 
-        # Every period from the first statement period to the last estimate, so that a shift by one column is a shift by one period and a missing estimate leaves a gap.  # noqa: E501
-        columns = self._balance_sheet_statement.columns
-        estimated_eps.columns = pd.PeriodIndex(estimated_eps.columns).asfreq(
-            columns.freq
-        )
-        periods = pd.period_range(
-            min(columns.min(), estimated_eps.columns.min()),
-            max(columns.max(), estimated_eps.columns.max()),
-            freq=columns.freq,
-        )
-        estimated_eps = estimated_eps.reindex(
-            index=self._tickers, columns=periods
-        ).astype(float)
-
-        # A year of estimates: on quarterly data each quarter with the three after it (a rolling sum over the reversed columns).  # noqa: E501
-        periods_per_year = 4 if self._quarterly else 1
-        if self._quarterly:
-            estimated_eps = (
-                estimated_eps.iloc[:, ::-1]
-                .T.rolling(4, min_periods=4)
-                .sum()
-                .T.iloc[:, ::-1]
-            )
-
-        earnings_per_share_one = estimated_eps.shift(-1, axis=1).reindex(
-            columns=columns
-        )
-        earnings_per_share_two = estimated_eps.shift(
-            -1 - periods_per_year, axis=1
-        ).reindex(columns=columns)
-
-        # The dividends paid over the year up to each fiscal period end, from the daily data of a year before the start date where available so the first periods have a full year.  # noqa: E501
-        daily = self._historical_data.get("lookback")
-        if daily is None or daily.empty:
-            daily = self._historical_data["daily"]
-            logger.warning(
-                "No daily data from a year before the start date, so the dividends per share of "
-                "the first periods cover less than a year in the implied cost of capital."
-            )
-        dividends = daily["Dividends"].reindex(columns=self._tickers).fillna(0)
-        dividends.index = dividends.index.to_timestamp()
-        dividends_per_share = self._values_at_market_dates(
-            dividends.rolling("365D").sum()
-        )
-
-        implied_cost_of_capital = easton_model.get_implied_cost_of_capital(
-            earnings_per_share_one=earnings_per_share_one,
-            earnings_per_share_two=earnings_per_share_two,
-            share_price=self._period_prices(),
-            dividends_per_share=dividends_per_share,
-            modified=modified,
-        )
+        implied_cost_of_capital = (
+            pd.concat(rates.values()).groupby(level=0, sort=False).mean()
+            if method == "average"
+            else rates[method]
+        ).reindex(self._tickers)
 
         return finalize_dataset(
             dataset=implied_cost_of_capital,
@@ -917,6 +1131,426 @@ class ValuationModels:
             axis="columns",
             transform=transform,
         )
+
+    @handle_errors
+    def get_frankel_lee_value(
+        self,
+        cost_of_equity: float | dict[str, float] | None = None,
+        min_analysts: int | None = None,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the intrinsic value of Frankel and Lee (1998) and its ratio to the share price
+        (V/P): what the analysts' earnings forecasts make a share worth against what it costs.
+
+        The value is the book value plus three years of residual income forecast from the
+        analyst consensus, the third held as a perpetuity. Frankel and Lee show that V/P
+        predicts returns better than the book-to-price ratio, as it adds the profitability that
+        analysts expect to the book value; a V/P above 1 means the share is cheap against those
+        forecasts at the cost of equity used.
+
+        The formula is as follows:
+
+            - V = B₀ + (FROE₁ − r) × B₀ / (1 + r) + (FROE₂ − r) × B₁ / (1 + r)² + (FROE₃ − r) × B₂ / ((1 + r)² × r)
+            - FROEₜ = EPSₜ / Bₜ₋₁
+            - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+            - Value to Price = V / P₀
+
+        Where B₀ is the book value of common equity per share at the end of the period, EPSₜ the
+        analyst consensus EPS of the t-th fiscal year after it, P₀ the share price and r the cost
+        of equity, a yearly rate, annually compounded.
+
+        For more information, see the following papers:
+
+        - Frankel, R. and Lee, C. M. C. (1998). Accounting Valuation, Market Expectation, and
+          Cross-Sectional Stock Returns. Journal of Accounting and Economics, 25(3), 283-319.
+        - Ohlson, J. A. (1995). Earnings, Book Values, and Dividends in Equity Valuation.
+          Contemporary Accounting Research, 11(2), 661-687.
+
+        The estimates are the analysts' consensus from FinancialModelingPrep, as in
+        `get_implied_cost_of_capital`, which requires an `api_key` and a Premium FMP
+        subscription.
+
+        Also known as: V/P, Frankel-Lee value, residual income value from analyst forecasts.
+
+        Args:
+            cost_of_equity (float | dict[str, float] | None, optional): The cost of equity (r), one
+                number or a number per ticker. Defaults to None, which uses each company's Cost of
+                Equity of the period (the CAPM of `get_weighted_average_cost_of_capital`, over a
+                year with quarterly data).
+            min_analysts (int | None, optional): The minimum number of analysts behind the EPS
+                consensus of an estimate period; a period that relies on one covered by fewer is
+                NaN. Defaults to None, which keeps every period.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Book Value per Share, Cost of Equity, Payout Ratio,
+            Intrinsic Value, Share Price and Value to Price per period.
+
+        Notes:
+        - EPS₁ to EPS₃ are the consensus estimates of the three fiscal years after the period (on
+        quarterly data each the sum of four quarters), the Payout Ratio and the book value as in
+        `get_implied_cost_of_capital`: dividends over the net income of the year (over 6% of the
+        total assets when it is not positive), kept within 0 and 1.
+        - Frankel and Lee divide the forecast earnings by the average book value of the year;
+        this takes the book value at its start, so that the residual income of every year is the
+        forecast earnings minus the cost of equity on the capital invested at its start (Ohlson,
+        1995), which gives the same value.
+        - FinancialModelingPrep keeps the latest consensus for every fiscal year, so for past
+        periods the estimates may include later revisions; only the latest periods are ex-ante.
+        - The value is NaN where the book value per share or the cost of equity is not positive.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_frankel_lee_value().xs("Value to Price", level=1)
+        ```
+
+        Which returns:
+
+        |      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|-------:|-------:|-------:|-------:|-------:|
+        | AAPL | 0.53   | 0.484  | 0.4978 | 0.4228 | 0.3534 |
+        | KO   | 1.238  | 0.8926 | 0.9629 | 1.247  | 1.1627 |
+        | MSFT | 0.6172 | 0.5295 | 0.4738 | 0.4084 | 0.5206 |
+        """
+        if self._analyst_estimates.empty:
+            logger.error(
+                "No analyst estimates available. This requires an api_key to be set and a "
+                "Premium FMP subscription."
+            )
+            return pd.DataFrame()
+
+        earnings_per_share = self._forward_earnings_per_share(min_analysts, 3)
+        columns = self._balance_sheet_statement.columns
+        share_price = self._period_prices()
+
+        components = {}
+        components["Book Value per Share"] = self._book_value_per_share()
+        components["Cost of Equity"] = helpers.rates_per_period(
+            cost_of_equity,
+            self._tickers,
+            columns,
+            "cost of equity",
+            self._cost_of_equity,
+        )
+        components["Payout Ratio"] = self._forecast_payout_ratio()
+        components["Intrinsic Value"] = intrinsic_model.get_frankel_lee_value(
+            book_value_per_share=components["Book Value per Share"],
+            earnings_per_share_one=earnings_per_share[0],
+            earnings_per_share_two=earnings_per_share[1],
+            earnings_per_share_three=earnings_per_share[2],
+            payout_ratio=components["Payout Ratio"],
+            cost_of_equity=components["Cost of Equity"],
+        )
+        components["Share Price"] = share_price
+        components["Value to Price"] = components[
+            "Intrinsic Value"
+        ] / share_price.where(share_price > 0)
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    @handle_errors
+    def get_equity_duration(
+        self,
+        forecast_years: int = 10,
+        cost_of_equity: float = 0.12,
+        long_run_return_on_equity: float = 0.12,
+        long_run_sales_growth: float = 0.06,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the implied equity duration of Dechow, Sloan and Soliman (2004): the weighted
+        average time, in years, at which the shareholders receive the cash flows that make up
+        the market value of the shares.
+
+        Like a bond's duration, it measures how sensitive the value of the shares is to the
+        discount rate. Growth companies, whose value lies in cash flows far ahead, have a long
+        duration and value companies a short one; Weber (2018) finds that short-duration shares
+        earn higher returns. The cash flows to equity of the forecast years follow from a return
+        on equity and a sales growth that revert to their long-run levels, with the book value
+        growing at the sales growth; the part of the market value they do not explain is
+        received as a perpetuity from the end of the forecast.
+
+        The formula is as follows:
+
+            - ROEₜ = Long-Run ROE + 0.57ᵗ × (ROE₀ − Long-Run ROE)
+            - Growthₜ = Long-Run Growth + 0.24ᵗ × (Growth₀ − Long-Run Growth)
+            - Bₜ = Bₜ₋₁ × (1 + Growthₜ), Eₜ = ROEₜ × Bₜ₋₁, CFₜ = Eₜ − (Bₜ − Bₜ₋₁)
+            - Duration = Σ t × CFₜ / (1 + r)ᵗ / P + (T + (1 + r) / r) × (P − Σ CFₜ / (1 + r)ᵗ) / P
+
+        Where the sums run over the forecast years t = 1 to T, ROE₀ is the Return on Equity of
+        the year up to the period (Net Income over the shareholders' equity at its start),
+        Growth₀ the revenue growth over that year, B₀ the Total Shareholder Equity minus the
+        Preferred Stock, P the market value of equity (the share price times the diluted
+        shares) and r the cost of equity, a yearly rate, annually compounded. The
+        autoregressive coefficients 0.57 and 0.24 are those Dechow, Sloan and Soliman estimate.
+
+        For more information, see the following papers:
+
+        - Dechow, P. M., Sloan, R. G. and Soliman, M. T. (2004). Implied Equity Duration: A New
+          Measure of Equity Risk. Review of Accounting Studies, 9(2-3), 197-228.
+        - Weber, M. (2018). Cash Flow Duration and the Term Structure of Equity Returns. Journal
+          of Financial Economics, 128(3), 486-503.
+
+        Also known as: implied equity duration, cash flow duration, equity duration.
+
+        Args:
+            forecast_years (int, optional): The number of forecast years (T), at least 1.
+                Defaults to 10, as in the paper.
+            cost_of_equity (float, optional): The cost of equity (r), the same for every company
+                as in the paper, so that the duration reflects the timing of the cash flows only.
+                Defaults to 0.12.
+            long_run_return_on_equity (float, optional): The Return on Equity the forecast
+                reverts to. Defaults to 0.12, as in the paper.
+            long_run_sales_growth (float, optional): The sales growth the forecast reverts to.
+                Defaults to 0.06, as in the paper.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The equity duration in years per ticker (rows) and period (columns).
+
+        Notes:
+        - On quarterly data the Return on Equity and the revenue growth are those of the trailing
+        twelve months against the four quarters before, as the forecast years are years.
+        - The first period (the first four quarters on quarterly data) has no year before it and
+        is NaN, so set an earlier start date to obtain it.
+        - The duration is NaN where the book value or the market value of equity is not
+        positive. A market value far above what the forecast cash flows explain gives a long
+        duration, one below them a short or even negative one.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_equity_duration()
+        ```
+
+        Which returns:
+
+        |      |    2021 |    2022 |    2023 |    2024 |    2025 |
+        |:-----|--------:|--------:|--------:|--------:|--------:|
+        | AAPL | 18.5402 | 18.637  | 18.4158 | 18.8083 | 18.5437 |
+        | KO   | 18.163  | 18.3327 | 18.0971 | 18.2586 | 17.8533 |
+        | MSFT | 18.4179 | 18.2008 | 18.3622 | 18.4005 | 18.3437 |
+        | XOM  | 16.2457 | 15.6105 | 15.2809 | 15.3117 | 16.2173 |
+        """
+        validate_window("forecast_years", forecast_years, 1)
+        trailing, periods_per_year = self._annual_trailing(None)
+
+        return_on_equity, _ = self._return_on_equity_and_payout(trailing)
+        revenue = trailing_sum(self._rows(self._income_statement, "Revenue"), trailing)
+        previous_revenue = calendar_periods(revenue).shift(periods_per_year, axis=1)
+        previous_revenue = previous_revenue.reindex(columns=revenue.columns)
+        # Growth from a negative base is measured against its absolute value.
+        sales_growth = (revenue - previous_revenue) / previous_revenue.abs().where(
+            previous_revenue != 0
+        )
+
+        balance = self._balance_sheet_statement
+        book_value = self._rows(balance, "Total Shareholder Equity") - self._rows(
+            balance, "Preferred Stock"
+        ).fillna(0)
+        market_value = self._period_prices() * self._rows(
+            self._income_statement, "Weighted Average Shares Diluted"
+        )
+
+        equity_duration = intrinsic_model.get_equity_duration(
+            return_on_equity=return_on_equity.reindex(self._tickers),
+            sales_growth=sales_growth,
+            book_value_of_equity=book_value,
+            market_value_of_equity=market_value,
+            forecast_years=forecast_years,
+            cost_of_equity=cost_of_equity,
+            long_run_return_on_equity=long_run_return_on_equity,
+            long_run_sales_growth=long_run_sales_growth,
+        )
+
+        return finalize_dataset(
+            dataset=equity_duration,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="columns",
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_analyst_forecast_dispersion(
+        self,
+        min_analysts: int | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the dispersion of the analysts' EPS forecasts: how far apart the highest and
+        lowest estimate of a fiscal year lie relative to the consensus.
+
+        Diether, Malloy and Scherbina (2002) find that shares with a higher dispersion of
+        analyst forecasts earn lower returns: with short sales constrained, the price reflects
+        the more optimistic investors when opinions differ widely. They measure dispersion as
+        the standard deviation of the forecasts over the absolute mean forecast;
+        FinancialModelingPrep gives the highest, lowest and average estimate but no standard
+        deviation, so this takes the range of the forecasts instead.
+
+        The formula is as follows:
+
+            - Forecast Dispersion = (Estimated EPS High − Estimated EPS Low) / |Estimated EPS Average|
+
+        For more information, see the following paper:
+
+        - Diether, K. B., Malloy, C. J. and Scherbina, A. (2002). Differences of Opinion and the
+          Cross Section of Stock Returns. The Journal of Finance, 57(5), 2113-2141.
+
+        The estimates are the analysts' consensus from FinancialModelingPrep (see
+        `Toolkit.get_analyst_estimates`), which requires an `api_key` and a Premium FMP
+        subscription.
+
+        Also known as: analyst disagreement, dispersion in analysts' earnings forecasts, EPS
+        forecast range.
+
+        Args:
+            min_analysts (int | None, optional): The minimum number of analysts behind the EPS
+                consensus of an estimate period; a period covered by fewer is NaN, as the range of
+                one or two forecasts says little about disagreement. Defaults to None, which keeps
+                every period.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The forecast dispersion per ticker (rows) and estimated fiscal period
+            (columns) as a decimal, from the start date onwards, the future fiscal periods
+            included.
+
+        Notes:
+        - The range grows with the number of analysts while the standard deviation does not, so
+        compare companies with a similar coverage or set `min_analysts`. With two forecasts the
+        range is twice their standard deviation (ddof=0) and √2 times it (ddof=1).
+        - The dispersion is NaN where the consensus EPS is zero.
+        - FinancialModelingPrep keeps the latest estimates for every fiscal year: a fiscal year
+        that has been reported mostly shows the dispersion analysts had left at its end, which is
+        small.
+        - For some fiscal years FinancialModelingPrep gives a high and low estimate that lie a fixed
+        12.4% around the mean (AAPL's 2022, 2024, 2030 and 2031), which is not a spread of actual
+        forecasts: such years show a dispersion of exactly 0.2481.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "ASML.AS"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2026-01-01",
+            end_date="2026-12-31",
+        )
+
+        toolkit.models.get_analyst_forecast_dispersion()
+        ```
+
+        Which returns:
+
+        |         |   2026 |   2027 |   2028 |   2029 |   2030 |     2031 |
+        |:--------|-------:|-------:|-------:|-------:|-------:|---------:|
+        | AAPL    | 0.0056 | 0.2286 | 0.2373 | 0.269  | 0.2481 |   0.2481 |
+        | ASML.AS | 0.1607 | 0.4644 | 0.6083 | 0.3654 | 0.3654 | nan      |
+        | KO      | 0.0119 | 0.0283 | 0.1181 | 0.0561 | 0.0561 | nan      |
+        | MSFT    | 0.011  | 0.0231 | 0.1092 | 0.1887 | 0.1482 |   0.1482 |
+        """
+        analyst_estimates = self._analyst_estimates
+
+        if analyst_estimates.empty:
+            logger.error(
+                "No analyst estimates available. This requires an api_key to be set and a "
+                "Premium FMP subscription."
+            )
+            return pd.DataFrame()
+
+        dispersion = easton_model.get_forecast_dispersion(
+            high_estimate=consensus_estimates(
+                analyst_estimates, min_analysts, "Estimated EPS High"
+            ),
+            low_estimate=consensus_estimates(
+                analyst_estimates, min_analysts, "Estimated EPS Low"
+            ),
+            average_estimate=consensus_estimates(
+                analyst_estimates, min_analysts, "Estimated EPS Average"
+            ),
+        ).reindex(self._tickers)
+
+        dispersion = apply_rounding(
+            dispersion.astype(float),
+            rounding if rounding is not None else self._rounding,
+        )
+        return dispersion.loc[:, self._start_date :]
 
     @handle_errors
     def get_economic_value_added(

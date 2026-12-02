@@ -25,6 +25,9 @@ AAPL,Capex to Operating Cash Flow,,0.176,-0.1773,0.1309
 AAPL,Intangibles to Total Assets,,,,
 AAPL,Asset Growth,,,-0.9403,-1.0976
 AAPL,Net Operating Assets,,,-0.0974,-0.0924
+AAPL,Abnormal Capital Investment,,,,
+AAPL,Investment to Assets,,,-0.8112,1.3386
+AAPL,Operating Leverage,,0.1442,0.053,-0.038
 AAPL,Current Ratio,,-0.212,-0.1817,0.1236
 AAPL,Quick Ratio,,-0.3025,-0.299,0.2616
 AAPL,Cash Ratio,,-0.4215,-0.3716,0.3504
@@ -154,6 +157,9 @@ MSFT,Capex to Operating Cash Flow,,0.0559,-0.0017,0.1962
 MSFT,Intangibles to Total Assets,,0.0303,0.2539,-0.1321
 MSFT,Asset Growth,,,-0.1364,0.3883
 MSFT,Net Operating Assets,,,0.4414,0.166
+MSFT,Abnormal Capital Investment,,,,
+MSFT,Investment to Assets,,,-0.1356,0.0866
+MSFT,Operating Leverage,,-0.0122,0.0675,-0.0574
 MSFT,Current Ratio,,-0.1732,-0.142,-0.0087
 MSFT,Quick Ratio,,-0.1855,-0.1744,-0.0201
 MSFT,Cash Ratio,,-0.2218,-0.2502,-0.0303

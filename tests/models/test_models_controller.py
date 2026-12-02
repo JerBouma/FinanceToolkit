@@ -3173,3 +3173,152 @@ def test_get_bottom_up_beta(models_module, monkeypatch, caplog):
     assert "MSFT could not be found" in caplog.text
     with pytest.raises(InvalidArgumentError):
         models_module.get_bottom_up_beta(region="Mars")
+
+
+def _synthetic_estimates():
+    """Consensus EPS growing 10% a year from 2015, with a range of 20% around it."""
+    years = pd.period_range("2015", "2027", freq="Y")
+    rows = {}
+    for ticker, base in {"AAPL": 3.0, "MSFT": 5.0}.items():
+        average = [base * 1.1**year for year in range(len(years))]
+        rows[(ticker, "Estimated EPS Average")] = average
+        rows[(ticker, "Estimated EPS High")] = [value * 1.1 for value in average]
+        rows[(ticker, "Estimated EPS Low")] = [value * 0.9 for value in average]
+        rows[(ticker, "Number of Analysts EPS")] = [20.0] * len(years)
+    return pd.DataFrame(rows, index=years).T
+
+
+def test_implied_cost_of_capital_methods(models_module, monkeypatch):
+    from financetoolkit.models.valuation import easton_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        models_module, "_analyst_estimates", _synthetic_estimates(), raising=False
+    )
+    rates = {
+        method: models_module.get_implied_cost_of_capital(
+            method=method, target_return_on_equity=0.2, rounding=10
+        )
+        for method in [
+            "easton",
+            "gebhardt_lee_swaminathan",
+            "claus_thomas",
+            "ohlson_juettner_nauroth",
+            "gordon",
+        ]
+    }
+    average = models_module.get_implied_cost_of_capital(
+        method="average", target_return_on_equity=0.2, rounding=10
+    )
+
+    # The Gordon rate is next year's estimate over the price at the period end.
+    price = models_module._period_prices()
+    estimate = _synthetic_estimates().loc[
+        ("AAPL", "Estimated EPS Average"), pd.Period("2021", "Y")
+    ]
+    assert rates["gordon"].loc["AAPL", pd.Period("2020", "Y")] == pytest.approx(
+        estimate / price.loc["AAPL", pd.Period("2020", "Y")]
+    )
+    for frame in rates.values():
+        assert frame.loc[:, "2020":"2022"].notna().all().all()
+        assert frame.loc[:, "2020":"2022"].gt(0).all().all()
+    stacked = pd.concat(rates.values())
+    assert average.loc[:, "2020":"2022"].to_numpy() == pytest.approx(
+        stacked.groupby(level=0)
+        .mean()
+        .reindex(average.index)
+        .loc[:, "2020":"2022"]
+        .to_numpy()
+    )
+    # The default target is each company's own median return on equity, from three years of history.
+    assert (
+        models_module.get_implied_cost_of_capital(method="gebhardt_lee_swaminathan")
+        .loc[:, "2020":"2022"]
+        .isna()
+        .all()
+        .all()
+    )
+    assert easton_model.REAL_RISK_FREE_RATE == 0.03
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_implied_cost_of_capital(method="fama_french")
+
+
+def test_get_frankel_lee_value(models_module, monkeypatch):
+    from financetoolkit.models.valuation import intrinsic_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        models_module, "_analyst_estimates", _synthetic_estimates(), raising=False
+    )
+    result = models_module.get_frankel_lee_value(cost_of_equity=0.09, rounding=10)
+    period = pd.Period("2021", "Y")
+    row = result.loc["MSFT"]
+    estimates = _synthetic_estimates().loc["MSFT"].loc["Estimated EPS Average"]
+
+    expected = intrinsic_model.get_frankel_lee_value(
+        row.loc["Book Value per Share", period],
+        estimates[pd.Period("2022", "Y")],
+        estimates[pd.Period("2023", "Y")],
+        estimates[pd.Period("2024", "Y")],
+        row.loc["Payout Ratio", period],
+        0.09,
+    )
+    assert row.loc["Intrinsic Value", period] == pytest.approx(expected)
+    assert row.loc["Value to Price", period] == pytest.approx(
+        expected / row.loc["Share Price", period]
+    )
+    assert row.loc["Cost of Equity", period] == 0.09
+
+
+def test_get_equity_duration(models_module):
+    duration = models_module.get_equity_duration()
+
+    # The first year has no year before it; the others are a few decades at most.
+    assert duration.loc[:, "2021":"2022"].notna().all().all()
+    assert duration.loc[:, "2021":"2022"].stack().between(5, 60).all()
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_equity_duration(forecast_years=0)
+
+
+def test_get_analyst_forecast_dispersion(models_module, monkeypatch):
+    estimates = _synthetic_estimates()
+    estimates.loc[("AAPL", "Number of Analysts EPS"), pd.Period("2027", "Y")] = 2
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    dispersion = models_module.get_analyst_forecast_dispersion()
+    thin = models_module.get_analyst_forecast_dispersion(min_analysts=3)
+
+    assert dispersion.loc[:, "2020":].stack().to_numpy() == pytest.approx(0.2)
+    # The estimates beyond the end date are kept: they are the forecasts.
+    assert pd.Period("2027", "Y") in dispersion.columns
+    assert pd.isna(thin.loc["AAPL", pd.Period("2027", "Y")])
+
+
+def test_get_value_score_ranks_the_cheapest_highest():
+    items = growing_company()
+    items = {
+        row: {"A": values["A"], "B": values["A"], "C": values["A"]}
+        for row, values in items.items()
+    }
+    items["Total Shareholder Equity"] = {
+        "A": growing(600),
+        "B": growing(300),
+        "C": growing(100),
+    }
+    items["EBITDA"] = {ticker: growing(60) for ticker in "ABC"}
+    items["Dividends Paid"] = {ticker: growing(-5) for ticker in "ABC"}
+    items["Common Stock Purchased"] = {ticker: growing(-5) for ticker in "ABC"}
+    items["Common Stock Issued"] = {ticker: growing(1) for ticker in "ABC"}
+    items["Minority Interest"] = {ticker: [0.0] * QUARTERS for ticker in "ABC"}
+    items["Preferred Stock"] = {ticker: [0.0] * QUARTERS for ticker in "ABC"}
+    models = synthetic_models(items)
+    models._period_prices = lambda: pd.DataFrame(
+        {"A": 50.0, "B": 100.0, "C": 200.0},
+        index=models._balance_sheet_statement.columns,
+    ).T
+
+    scores = models.get_value_score()
+    value_score = scores.xs("Value Score", level=1)
+
+    # The same company at a quarter and a half of C's price is the cheapest on every yield.
+    assert (value_score.loc["A"] > value_score.loc["B"]).all()
+    assert (value_score.loc["B"] > value_score.loc["C"]).all()
+    assert "Shareholder Yield" in scores.index.get_level_values(1)

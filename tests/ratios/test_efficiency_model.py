@@ -207,3 +207,37 @@ def test_intangibles_to_total_assets_and_amount_per_employee():
     )
     assert per_employee.iloc[0] == pytest.approx(394328e6 / 164000)
     assert np.isnan(per_employee.iloc[1])
+
+
+def test_abnormal_capital_investment_against_the_three_years_before():
+    columns = pd.period_range("2020", periods=4, freq="Y")
+    capex = pd.DataFrame([[-10.0, -12.0, -14.0, -24.0]], index=["A"], columns=columns)
+    revenue = pd.DataFrame([[100.0, 100.0, 100.0, 120.0]], index=["A"], columns=columns)
+
+    result = efficiency_model.get_abnormal_capital_investment(capex, revenue)
+
+    # 0.20 against the average of 0.10, 0.12 and 0.14.
+    assert result.iloc[0, 3] == pytest.approx(0.2 / 0.12 - 1)
+    assert result.iloc[0, :3].isna().all()
+
+
+def test_investment_to_assets_is_the_yearly_change_over_beginning_assets():
+    columns = pd.period_range("2023", periods=2, freq="Y")
+    ppe = pd.DataFrame([[100.0, 130.0]], index=["A"], columns=columns)
+    inventory = pd.DataFrame([[20.0, 10.0]], index=["A"], columns=columns)
+    assets = pd.DataFrame([[400.0, 500.0]], index=["A"], columns=columns)
+
+    result = efficiency_model.get_investment_to_assets(ppe, inventory, assets)
+
+    assert result.iloc[0, 1] == pytest.approx((30 - 10) / 400)
+    assert pd.isna(result.iloc[0, 0])
+
+
+def test_operating_leverage_is_operating_costs_over_assets():
+    result = efficiency_model.get_operating_leverage(
+        pd.DataFrame({"2024": [60.0]}),
+        pd.DataFrame({"2024": [20.0]}),
+        pd.DataFrame({"2024": [200.0]}),
+    )
+
+    assert result.iloc[0, 0] == pytest.approx(0.4)

@@ -385,3 +385,44 @@ def least_squares_coefficients(
         regressors[complete] / norms, dependent[complete], rcond=None
     )
     return scaled_fit / norms if rank == regressors.shape[1] else coefficients
+
+
+def apply_elementwise(
+    function: Callable[..., float],
+    *inputs: pd.Series | pd.DataFrame | float,
+) -> pd.Series | pd.DataFrame | float:
+    """
+    Applies a function of floats to every element of aligned inputs, such as a rate solved
+    numerically per ticker and period.
+
+    The first input that is a Series or DataFrame sets the index (and columns) of the result;
+    the others must have its shape or be single numbers.
+
+    Args:
+        function (Callable[..., float]): The function, taking one float per input.
+        *inputs (pd.Series | pd.DataFrame | float): The inputs, in the order the function
+            takes them.
+
+    Returns:
+        pd.Series | pd.DataFrame | float: The function's value per element, in the shape of the
+        first Series or DataFrame, or a float when every input is a number.
+    """
+    reference = next(
+        (value for value in inputs if isinstance(value, pd.Series | pd.DataFrame)),
+        None,
+    )
+    arrays = [
+        (
+            value.reindex_like(reference).to_numpy(dtype=float)
+            if isinstance(value, pd.Series | pd.DataFrame)
+            else np.asarray(value, dtype=float)
+        )
+        for value in inputs
+    ]
+    result = np.vectorize(function, otypes=[float])(*arrays)
+
+    if reference is None:
+        return float(result)
+    if isinstance(reference, pd.DataFrame):
+        return pd.DataFrame(result, index=reference.index, columns=reference.columns)
+    return pd.Series(result, index=reference.index, name=reference.name)

@@ -2990,9 +2990,9 @@ class Discovery:
 
         Returns:
             pd.DataFrame: The latest trades indexed by symbol, the latest disclosures first, with the Transaction
-            Date, Disclosure Date, Chamber, the member's Name, Office and District, the Owner, Asset Description and
-            Asset Type, the Type of trade, the Amount as disclosed with its lower (Amount Low) and upper (Amount
-            High) bound in US dollars, a Comment and the Link to the disclosure.
+            Date, Disclosure Date, Chamber, the member's Name and District, the Owner, Asset Description and Asset
+            Type, the Type of trade, the Amount as disclosed with its lower (Amount Low) and upper (Amount High)
+            bound in US dollars, and the Link to the disclosure.
 
         As an example:
 

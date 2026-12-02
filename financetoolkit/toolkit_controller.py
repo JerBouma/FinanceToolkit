@@ -57,7 +57,6 @@ from financetoolkit.fmp_model import (
     get_shares_float as _get_shares_float,
     get_stock_grades as _get_stock_grades,
     get_stock_splits as _get_stock_splits,
-    report_without_data as _report_without_data,
 )
 from financetoolkit.fundamentals_model import collect_financial_statements
 from financetoolkit.helpers import (
@@ -3549,7 +3548,8 @@ class Toolkit:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The ESG Risk Rating (a letter), the Industry Rank and the Industry per fiscal year (rows),
+            pd.DataFrame: The ESG Risk Rating (a letter), the Industry Rank (text such as "5 out of 7") and the
+            Industry per fiscal year (rows),
             with the measure and the ticker as column levels (only the measure for a single ticker).
 
         Notes:
@@ -3578,7 +3578,7 @@ class Toolkit:
             return None
 
         if self._esg_ratings.empty or overwrite:
-            self._esg_ratings, no_data = self._collect_per_ticker(
+            self._esg_ratings, _ = self._collect_per_ticker(
                 dataset="esg_ratings",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_COLUMNS,
@@ -3591,7 +3591,6 @@ class Toolkit:
                     user_subscription=self._fmp_plan,
                 ),
             )
-            _report_without_data(no_data, "ESG rating")
 
         if len(self._tickers) == 1 and not self._esg_ratings.empty:
             return self._esg_ratings.xs(self._tickers[0], axis=1, level=1)
@@ -4757,10 +4756,10 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The trades per ticker, indexed by transaction date, with the Disclosure Date, the Chamber,
-            the member's Name, Office and District, the Owner (the member, a spouse, a child or a joint account), the
+            the member's Name and District, the Owner (the member, a spouse, a child or a joint account), the
             Asset Description and Asset Type, the Type of trade (a purchase, a full or partial sale or an exchange),
-            the Amount as disclosed with its lower (Amount Low) and upper (Amount High) bound in US dollars, a
-            Comment and the Link to the disclosure. An open-ended amount such as "Over $50,000,000" has no upper
+            the Amount as disclosed with its lower (Amount Low) and upper (Amount High) bound in US dollars, and
+            the Link to the disclosure. An open-ended amount such as "Over $50,000,000" has no upper
             bound (NaN).
 
         Notes:
@@ -4793,7 +4792,7 @@ class Toolkit:
             or overwrite
             or self._congressional_trades_chamber != chamber
         ):
-            self._congressional_trades, no_data = self._collect_per_ticker(
+            self._congressional_trades, _ = self._collect_per_ticker(
                 dataset="congressional_trades",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_INDEX,
@@ -4812,7 +4811,6 @@ class Toolkit:
                 ),
             )
             self._congressional_trades_chamber = chamber
-            _report_without_data(no_data, "congressional trades")
 
         if len(self._tickers) == 1 and not self._congressional_trades.empty:
             return self._congressional_trades.loc[self._tickers[0]]
@@ -4883,7 +4881,7 @@ class Toolkit:
             return None
 
         if self._beneficial_ownership.empty or overwrite:
-            self._beneficial_ownership, no_data = self._collect_per_ticker(
+            self._beneficial_ownership, _ = self._collect_per_ticker(
                 dataset="beneficial_ownership",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_INDEX,
@@ -4896,7 +4894,6 @@ class Toolkit:
                     user_subscription=self._fmp_plan,
                 ),
             )
-            _report_without_data(no_data, "beneficial ownership")
 
         beneficial_ownership = apply_rounding(
             self._beneficial_ownership,
@@ -4966,7 +4963,7 @@ class Toolkit:
             return None
 
         if self._mutual_fund_holders.empty or overwrite:
-            self._mutual_fund_holders, no_data = self._collect_per_ticker(
+            self._mutual_fund_holders, _ = self._collect_per_ticker(
                 dataset="mutual_fund_holders",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_INDEX,
@@ -4976,7 +4973,6 @@ class Toolkit:
                     user_subscription=self._fmp_plan,
                 ),
             )
-            _report_without_data(no_data, "mutual fund holders")
 
         mutual_fund_holders = apply_rounding(
             self._mutual_fund_holders,
@@ -5825,7 +5821,7 @@ class Toolkit:
             return None
 
         if self._analyst_consensus.empty or overwrite:
-            self._analyst_consensus, no_data = self._collect_per_ticker(
+            self._analyst_consensus, _ = self._collect_per_ticker(
                 dataset="analyst_consensus",
                 tickers=self._tickers,
                 ticker_axis=ticker_model.TICKER_ON_COLUMNS,
@@ -5835,7 +5831,6 @@ class Toolkit:
                     user_subscription=self._fmp_plan,
                 ),
             )
-            _report_without_data(no_data, "analyst consensus")
 
         return apply_rounding(
             self._analyst_consensus,

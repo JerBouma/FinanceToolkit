@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 
+import functools
 import hashlib
 import random
 import re
@@ -2268,6 +2269,64 @@ def get_esg_scores(
     return pd.DataFrame(), no_data
 
 
+ESG_RATING_COLUMNS: dict = {
+    "ESGRiskRating": "ESG Risk Rating",
+    "industryRank": "Industry Rank",
+    "industry": "Industry",
+}
+
+
+def collect_esg_ratings(
+    ticker: str,
+    api_key: str,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    user_subscription: str = "Free",
+) -> tuple[str, pd.DataFrame | pd.Series, bool]:
+    """
+    Retrieves and shapes one ticker's ESG risk ratings per fiscal year, filtered by fiscal
+    year, keeping the latest rating of a year rated more than once.
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        start_date (str | None): The start date to select the fiscal years with.
+        end_date (str | None): The end date to select the fiscal years with.
+        user_subscription (str): The subscription type of the user. Defaults to "Free".
+
+    Returns:
+        tuple[str, pd.DataFrame | pd.Series, bool]: The ticker, the ratings indexed by fiscal year (or the error
+            response, so it is reported) and whether there is data.
+    """
+    url = f"https://financialmodelingprep.com/stable/esg-ratings?symbol={ticker}&apikey={api_key}"
+    ratings = get_financial_data(url=url, user_subscription=user_subscription)
+
+    if "fiscalYear" not in ratings.columns or "ESGRiskRating" not in ratings.columns:
+        return ticker, ratings, False
+
+    ratings.index = pd.PeriodIndex(
+        pd.to_numeric(ratings["fiscalYear"], errors="coerce").astype(int).astype(str),
+        freq="Y",
+        name="Fiscal Year",
+    )
+    ratings = ratings.sort_index(kind="stable").rename(columns=ESG_RATING_COLUMNS)
+    # A fiscal year rated more than once keeps the latest rating.
+    ratings = ratings[~ratings.index.duplicated(keep="last")]
+    ratings = ratings.loc[
+        (pd.Period(start_date, freq="Y") if start_date else ratings.index.min()) : (
+            pd.Period(end_date, freq="Y") if end_date else ratings.index.max()
+        )
+    ]
+
+    return (
+        ticker,
+        ratings[
+            [name for name in ESG_RATING_COLUMNS.values() if name in ratings.columns]
+        ],
+        not ratings.empty,
+    )
+
+
 def get_esg_ratings(
     tickers: list[str] | str,
     api_key: str,
@@ -2290,49 +2349,20 @@ def get_esg_ratings(
         tuple[pd.DataFrame, list[str]]: The ratings per fiscal year (rows) with the measure
             and the ticker as column levels, and the tickers for which no data could be found.
     """
-    naming: dict = {
-        "ESGRiskRating": "ESG Risk Rating",
-        "industryRank": "Industry Rank",
-        "industry": "Industry",
-    }
-
-    def worker(ticker):
-        url = f"https://financialmodelingprep.com/stable/esg-ratings?symbol={ticker}&apikey={api_key}"
-        ratings = get_financial_data(url=url, user_subscription=user_subscription)
-
-        if (
-            "fiscalYear" not in ratings.columns
-            or "ESGRiskRating" not in ratings.columns
-        ):
-            return ticker, ratings, False
-
-        ratings.index = pd.PeriodIndex(
-            pd.to_numeric(ratings["fiscalYear"], errors="coerce")
-            .astype(int)
-            .astype(str),
-            freq="Y",
-            name="Fiscal Year",
-        )
-        ratings = ratings.sort_index(kind="stable").rename(columns=naming)
-        # A fiscal year rated more than once keeps the latest rating.
-        ratings = ratings[~ratings.index.duplicated(keep="last")]
-        ratings = ratings.loc[
-            (pd.Period(start_date, freq="Y") if start_date else ratings.index.min()) : (
-                pd.Period(end_date, freq="Y") if end_date else ratings.index.max()
-            )
-        ]
-
-        return (
-            ticker,
-            ratings[[name for name in naming.values() if name in ratings.columns]],
-            not ratings.empty,
-        )
-
     ticker_list = _to_ticker_list(tickers)
     _require_fmp_api_key(api_key)
 
     ratings, no_data = _collect_per_ticker_frames(
-        worker, ticker_list, "ESG ratings", user_subscription
+        functools.partial(
+            collect_esg_ratings,
+            api_key=api_key,
+            start_date=start_date,
+            end_date=end_date,
+            user_subscription=user_subscription,
+        ),
+        ticker_list,
+        "ESG ratings",
+        user_subscription,
     )
 
     if ratings.empty:
@@ -2775,25 +2805,6 @@ def _collect_per_ticker_frames(
         return pd.concat(data_dict, axis=1), no_data
 
     return pd.concat(data_dict, axis=0), no_data
-
-
-def report_without_data(tickers: list[str], description: str) -> None:
-    """
-    Logs the tickers a dataset has no data for when that is an answer rather than a
-    failure, such as a company no member of Congress traded in: the tickers stay in the
-    Toolkit instance, where an invalid ticker would be removed.
-
-    Args:
-        tickers (list[str]): The tickers without data.
-        description (str): What the data is, such as "congressional trades".
-    """
-    if tickers:
-        logger.warning(
-            "No %s data is available for %s: Financial Modeling Prep publishes none for "
-            "them (in the date range, where it applies).",
-            description,
-            ", ".join(tickers),
-        )
 
 
 def get_executives(
@@ -3466,7 +3477,6 @@ CONGRESSIONAL_TRADE_COLUMNS = [
     "Disclosure Date",
     "Chamber",
     "Name",
-    "Office",
     "District",
     "Owner",
     "Asset Description",
@@ -3522,6 +3532,10 @@ def format_congressional_trades(trades: pd.DataFrame, chamber: str) -> pd.DataFr
     """
     trades = trades.copy()
     trades["Chamber"] = chamber
+    # The office is the member's name again, and the disclosure link comes as the comment.
+    trades = trades.drop(columns="office", errors="ignore")
+    if "link" not in trades.columns:
+        trades = trades.rename(columns={"comment": "link"})
     trades["Name"] = (
         trades.reindex(columns=["firstName", "lastName"])
         .fillna("")
@@ -3543,7 +3557,6 @@ def format_congressional_trades(trades: pd.DataFrame, chamber: str) -> pd.DataFr
             "symbol": "Symbol",
             "transactionDate": "Transaction Date",
             "disclosureDate": "Disclosure Date",
-            "office": "Office",
             "district": "District",
             "owner": "Owner",
             "assetDescription": "Asset Description",
@@ -3578,6 +3591,60 @@ def check_congress_chamber(chamber: str) -> list[str]:
     return list(CONGRESS_CHAMBERS) if chamber == "both" else [chamber]
 
 
+def collect_congressional_trades(
+    ticker: str,
+    api_key: str,
+    chambers: list[str],
+    start_date: str | None = None,
+    end_date: str | None = None,
+    user_subscription: str = "Free",
+) -> tuple[str, pd.DataFrame | pd.Series, bool]:
+    """
+    Retrieves and shapes the Senate and House trades disclosed in one ticker, filtered by
+    transaction date.
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        chambers (list[str]): The chambers to retrieve, "senate" and/or "house".
+        start_date (str | None): The start date to filter the transaction dates with.
+        end_date (str | None): The end date to filter the transaction dates with.
+        user_subscription (str): The subscription type of the user. Defaults to "Free".
+
+    Returns:
+        tuple[str, pd.DataFrame | pd.Series, bool]: The ticker, the trades indexed by transaction date (or the error
+            response, so it is reported) and whether there is data.
+    """
+    frames, errors = [], []
+    for name in chambers:
+        url = f"https://financialmodelingprep.com/stable/{name}-trades?symbol={ticker}&apikey={api_key}"
+        trades = get_financial_data(url=url, user_subscription=user_subscription)
+
+        if "transactionDate" in trades.columns:
+            frames.append(format_congressional_trades(trades, CONGRESS_CHAMBERS[name]))
+        elif not trades.empty:
+            errors.append(trades)
+
+    if not frames:
+        # An error response (e.g. a plan without access) stays in so it is reported.
+        return ticker, (errors[0] if errors else pd.DataFrame()), False
+
+    trades = (
+        pd.concat(frames, ignore_index=True)
+        .drop(columns="Symbol", errors="ignore")
+        .set_index("Transaction Date")
+        .sort_index(kind="stable")
+    )
+    # The endpoints take no date range, so it is applied here.
+    trades = trades.loc[
+        pd.Timestamp(start_date or trades.index.min()) : pd.Timestamp(
+            end_date or trades.index.max()
+        )
+    ]
+
+    return ticker, trades, not trades.empty
+
+
 def get_congressional_trades(
     tickers: list[str] | str,
     api_key: str,
@@ -3603,45 +3670,110 @@ def get_congressional_trades(
         tuple[pd.DataFrame, list[str]]: The trades indexed by ticker and transaction date,
             and the tickers for which no data could be found.
     """
-    chambers = check_congress_chamber(chamber)
-
-    def worker(ticker):
-        frames, errors = [], []
-        for name in chambers:
-            url = f"https://financialmodelingprep.com/stable/{name}-trades?symbol={ticker}&apikey={api_key}"
-            trades = get_financial_data(url=url, user_subscription=user_subscription)
-
-            if "transactionDate" in trades.columns:
-                frames.append(
-                    format_congressional_trades(trades, CONGRESS_CHAMBERS[name])
-                )
-            elif not trades.empty:
-                errors.append(trades)
-
-        if not frames:
-            # An error response (e.g. a plan without access) stays in so it is reported.
-            return ticker, (errors[0] if errors else pd.DataFrame()), False
-
-        trades = (
-            pd.concat(frames, ignore_index=True)
-            .drop(columns="Symbol", errors="ignore")
-            .set_index("Transaction Date")
-            .sort_index(kind="stable")
-        )
-        # The endpoints take no date range, so it is applied here.
-        trades = trades.loc[
-            pd.Timestamp(start_date or trades.index.min()) : pd.Timestamp(
-                end_date or trades.index.max()
-            )
-        ]
-
-        return ticker, trades, not trades.empty
-
     ticker_list = _to_ticker_list(tickers)
     _require_fmp_api_key(api_key)
 
     return _collect_per_ticker_frames(
-        worker, ticker_list, "congressional trades", user_subscription
+        functools.partial(
+            collect_congressional_trades,
+            api_key=api_key,
+            chambers=check_congress_chamber(chamber),
+            start_date=start_date,
+            end_date=end_date,
+            user_subscription=user_subscription,
+        ),
+        ticker_list,
+        "congressional trades",
+        user_subscription,
+    )
+
+
+BENEFICIAL_OWNERSHIP_COLUMNS: dict = {
+    "nameOfReportingPerson": "Reporting Person",
+    "typeOfReportingPerson": "Type of Reporting Person",
+    "citizenshipOrPlaceOfOrganization": "Citizenship or Place of Organization",
+    "amountBeneficiallyOwned": "Amount Beneficially Owned",
+    "percentOfClass": "Percent of Class",
+    "soleVotingPower": "Sole Voting Power",
+    "sharedVotingPower": "Shared Voting Power",
+    "soleDispositivePower": "Sole Dispositive Power",
+    "sharedDispositivePower": "Shared Dispositive Power",
+    "acceptedDate": "Accepted Date",
+    "cusip": "CUSIP",
+    "url": "URL",
+}
+
+
+def collect_beneficial_ownership(
+    ticker: str,
+    api_key: str,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    user_subscription: str = "Free",
+) -> tuple[str, pd.DataFrame | pd.Series, bool]:
+    """
+    Retrieves and shapes the Schedule 13D and 13G filings of one ticker, filtered by filing
+    date, with the percentage of the class as a decimal.
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        start_date (str | None): The start date to filter the filing dates with.
+        end_date (str | None): The end date to filter the filing dates with.
+        user_subscription (str): The subscription type of the user. Defaults to "Free".
+
+    Returns:
+        tuple[str, pd.DataFrame | pd.Series, bool]: The ticker, the filings indexed by filing date (or the error
+            response, so it is reported) and whether there is data.
+    """
+    url = (
+        "https://financialmodelingprep.com/stable/acquisition-of-beneficial-ownership"
+        f"?symbol={ticker}&apikey={api_key}"
+    )
+    filings = _get_records(url=url, user_subscription=user_subscription)
+
+    if "filingDate" not in filings.columns:
+        return ticker, filings, False
+
+    filings["Filing Date"] = pd.to_datetime(filings["filingDate"], errors="coerce")
+    amounts = [
+        column
+        for column in (
+            "amountBeneficiallyOwned",
+            "percentOfClass",
+            "soleVotingPower",
+            "sharedVotingPower",
+            "soleDispositivePower",
+            "sharedDispositivePower",
+        )
+        if column in filings.columns
+    ]
+    filings[amounts] = filings[amounts].apply(pd.to_numeric, errors="coerce")
+    # Published as a percentage; every other ratio in the Finance Toolkit is a decimal.
+    if "percentOfClass" in filings.columns:
+        filings["percentOfClass"] = filings["percentOfClass"] / 100
+    filings = (
+        filings.rename(columns=BENEFICIAL_OWNERSHIP_COLUMNS)
+        .set_index("Filing Date")
+        .sort_index(kind="stable")
+    )
+    # The endpoint takes no date range, so it is applied here.
+    filings = filings.loc[
+        pd.Timestamp(start_date or filings.index.min()) : pd.Timestamp(
+            end_date or filings.index.max()
+        )
+    ]
+
+    return (
+        ticker,
+        filings[
+            [
+                name
+                for name in BENEFICIAL_OWNERSHIP_COLUMNS.values()
+                if name in filings.columns
+            ]
+        ],
+        not filings.empty,
     )
 
 
@@ -3668,71 +3800,79 @@ def get_beneficial_ownership(
         tuple[pd.DataFrame, list[str]]: The filings indexed by ticker and filing date, and
             the tickers for which no data could be found.
     """
-    naming: dict = {
-        "nameOfReportingPerson": "Reporting Person",
-        "typeOfReportingPerson": "Type of Reporting Person",
-        "citizenshipOrPlaceOfOrganization": "Citizenship or Place of Organization",
-        "amountBeneficiallyOwned": "Amount Beneficially Owned",
-        "percentOfClass": "Percent of Class",
-        "soleVotingPower": "Sole Voting Power",
-        "sharedVotingPower": "Shared Voting Power",
-        "soleDispositivePower": "Sole Dispositive Power",
-        "sharedDispositivePower": "Shared Dispositive Power",
-        "acceptedDate": "Accepted Date",
-        "cusip": "CUSIP",
-        "url": "URL",
-    }
-
-    def worker(ticker):
-        url = (
-            "https://financialmodelingprep.com/stable/acquisition-of-beneficial-ownership"
-            f"?symbol={ticker}&apikey={api_key}"
-        )
-        filings = _get_records(url=url, user_subscription=user_subscription)
-
-        if "filingDate" not in filings.columns:
-            return ticker, filings, False
-
-        filings["Filing Date"] = pd.to_datetime(filings["filingDate"], errors="coerce")
-        amounts = [
-            column
-            for column in (
-                "amountBeneficiallyOwned",
-                "percentOfClass",
-                "soleVotingPower",
-                "sharedVotingPower",
-                "soleDispositivePower",
-                "sharedDispositivePower",
-            )
-            if column in filings.columns
-        ]
-        filings[amounts] = filings[amounts].apply(pd.to_numeric, errors="coerce")
-        # Published as a percentage; every other ratio in the Finance Toolkit is a decimal.
-        if "percentOfClass" in filings.columns:
-            filings["percentOfClass"] = filings["percentOfClass"] / 100
-        filings = (
-            filings.rename(columns=naming)
-            .set_index("Filing Date")
-            .sort_index(kind="stable")
-        )
-        # The endpoint takes no date range, so it is applied here.
-        filings = filings.loc[
-            pd.Timestamp(start_date or filings.index.min()) : pd.Timestamp(
-                end_date or filings.index.max()
-            )
-        ]
-
-        return (
-            ticker,
-            filings[[name for name in naming.values() if name in filings.columns]],
-            not filings.empty,
-        )
-
     ticker_list = _to_ticker_list(tickers)
     _require_fmp_api_key(api_key)
 
     return _collect_per_ticker_frames(
-        worker, ticker_list, "beneficial ownership filings", user_subscription
+        functools.partial(
+            collect_beneficial_ownership,
+            api_key=api_key,
+            start_date=start_date,
+            end_date=end_date,
+            user_subscription=user_subscription,
+        ),
+        ticker_list,
+        "beneficial ownership filings",
+        user_subscription,
+    )
+
+
+MUTUAL_FUND_HOLDER_COLUMNS: dict = {
+    "shares": "Shares",
+    "change": "Change",
+    "weightPercent": "Weight",
+    "dateReported": "Date Reported",
+    "cik": "CIK",
+}
+
+
+def collect_mutual_fund_holders(
+    ticker: str,
+    api_key: str,
+    user_subscription: str = "Free",
+) -> tuple[str, pd.DataFrame | pd.Series, bool]:
+    """
+    Retrieves and shapes the mutual funds that hold one ticker, the most shares first, with
+    the weight in the fund as a decimal.
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        user_subscription (str): The subscription type of the user. Defaults to "Free".
+
+    Returns:
+        tuple[str, pd.DataFrame | pd.Series, bool]: The ticker, the holders indexed by fund (or the error
+            response, so it is reported) and whether there is data.
+    """
+    url = f"https://financialmodelingprep.com/stable/funds/disclosure-holders-latest?symbol={ticker}&apikey={api_key}"
+    holders = _get_records(url=url, user_subscription=user_subscription)
+
+    if "holder" not in holders.columns:
+        return ticker, holders, False
+
+    holders["shares"] = pd.to_numeric(holders.get("shares"), errors="coerce")
+    # Published as a percentage; every other ratio in the Finance Toolkit is a decimal.
+    if "weightPercent" in holders.columns:
+        holders["weightPercent"] = (
+            pd.to_numeric(holders["weightPercent"], errors="coerce") / 100
+        )
+    holders = (
+        holders.sort_values("shares", ascending=False, kind="stable")
+        .set_index("holder")
+        .rename(columns=MUTUAL_FUND_HOLDER_COLUMNS)
+    )
+    holders.index.name = "Holder"
+
+    return (
+        ticker,
+        holders[
+            [
+                name
+                for name in MUTUAL_FUND_HOLDER_COLUMNS.values()
+                if name in holders.columns
+            ]
+        ],
+        not holders.empty,
     )
 
 
@@ -3755,45 +3895,18 @@ def get_mutual_fund_holders(
         tuple[pd.DataFrame, list[str]]: The holders indexed by ticker and fund, and the
             tickers for which no data could be found.
     """
-    naming: dict = {
-        "shares": "Shares",
-        "change": "Change",
-        "weightPercent": "Weight",
-        "dateReported": "Date Reported",
-        "cik": "CIK",
-    }
-
-    def worker(ticker):
-        url = f"https://financialmodelingprep.com/stable/funds/disclosure-holders-latest?symbol={ticker}&apikey={api_key}"
-        holders = _get_records(url=url, user_subscription=user_subscription)
-
-        if "holder" not in holders.columns:
-            return ticker, holders, False
-
-        holders["shares"] = pd.to_numeric(holders.get("shares"), errors="coerce")
-        # Published as a percentage; every other ratio in the Finance Toolkit is a decimal.
-        if "weightPercent" in holders.columns:
-            holders["weightPercent"] = (
-                pd.to_numeric(holders["weightPercent"], errors="coerce") / 100
-            )
-        holders = (
-            holders.sort_values("shares", ascending=False, kind="stable")
-            .set_index("holder")
-            .rename(columns=naming)
-        )
-        holders.index.name = "Holder"
-
-        return (
-            ticker,
-            holders[[name for name in naming.values() if name in holders.columns]],
-            not holders.empty,
-        )
-
     ticker_list = _to_ticker_list(tickers)
     _require_fmp_api_key(api_key)
 
     return _collect_per_ticker_frames(
-        worker, ticker_list, "mutual fund holders", user_subscription
+        functools.partial(
+            collect_mutual_fund_holders,
+            api_key=api_key,
+            user_subscription=user_subscription,
+        ),
+        ticker_list,
+        "mutual fund holders",
+        user_subscription,
     )
 
 
@@ -4344,6 +4457,52 @@ def get_analyst_recommendations(
     )
 
 
+ANALYST_CONSENSUS_COLUMNS: dict = {
+    "strongBuy": "Strong Buy",
+    "buy": "Buy",
+    "hold": "Hold",
+    "sell": "Sell",
+    "strongSell": "Strong Sell",
+}
+
+
+def collect_analyst_consensus(
+    ticker: str,
+    api_key: str,
+    user_subscription: str = "Free",
+) -> tuple[str, pd.DataFrame | pd.Series, bool]:
+    """
+    Retrieves one ticker's analyst consensus and adds the number of analysts, the buy share
+    and the mean recommendation to the counts.
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        user_subscription (str): The subscription type of the user. Defaults to "Free".
+
+    Returns:
+        tuple[str, pd.DataFrame | pd.Series, bool]: The ticker, the counts, measures and
+            consensus as a Series (or the error response, so it is reported) and whether
+            there is data.
+    """
+    url = f"https://financialmodelingprep.com/stable/grades-consensus?symbol={ticker}&apikey={api_key}"
+    consensus = get_financial_data(url=url, user_subscription=user_subscription)
+
+    if not set(ANALYST_CONSENSUS_COLUMNS).issubset(consensus.columns):
+        return ticker, consensus, False
+
+    measures = add_recommendation_measures(
+        consensus[list(ANALYST_CONSENSUS_COLUMNS)]
+        .rename(columns=ANALYST_CONSENSUS_COLUMNS)
+        .iloc[[0]]
+    ).iloc[0]
+    measures["Consensus"] = (
+        consensus["consensus"].iloc[0] if "consensus" in consensus else None
+    )
+
+    return ticker, measures, True
+
+
 def get_analyst_consensus(
     tickers: list[str] | str,
     api_key: str,
@@ -4364,35 +4523,19 @@ def get_analyst_consensus(
         tuple[pd.DataFrame, list[str]]: The counts, measures and consensus (rows) per ticker
             (columns), and the tickers for which no data could be found.
     """
-    naming: dict = {
-        "strongBuy": "Strong Buy",
-        "buy": "Buy",
-        "hold": "Hold",
-        "sell": "Sell",
-        "strongSell": "Strong Sell",
-    }
-
-    def worker(ticker):
-        url = f"https://financialmodelingprep.com/stable/grades-consensus?symbol={ticker}&apikey={api_key}"
-        consensus = get_financial_data(url=url, user_subscription=user_subscription)
-
-        if not set(naming).issubset(consensus.columns):
-            return ticker, consensus, False
-
-        measures = add_recommendation_measures(
-            consensus[list(naming)].rename(columns=naming).iloc[[0]]
-        ).iloc[0]
-        measures["Consensus"] = (
-            consensus["consensus"].iloc[0] if "consensus" in consensus else None
-        )
-
-        return ticker, measures, True
-
     ticker_list = _to_ticker_list(tickers)
     _require_fmp_api_key(api_key)
 
     return _collect_per_ticker_frames(
-        worker, ticker_list, "analyst consensus", user_subscription, unstack=True
+        functools.partial(
+            collect_analyst_consensus,
+            api_key=api_key,
+            user_subscription=user_subscription,
+        ),
+        ticker_list,
+        "analyst consensus",
+        user_subscription,
+        unstack=True,
     )
 
 
@@ -4681,6 +4824,56 @@ def get_etf_sector_weightings(
     )
 
 
+ETF_ASSET_EXPOSURE_COLUMNS: dict = {
+    "sharesNumber": "Shares",
+    "weightPercentage": "Weight",
+    "marketValue": "Market Value",
+}
+
+
+def collect_etf_asset_exposure(
+    ticker: str,
+    api_key: str,
+    user_subscription: str = "Free",
+) -> tuple[str, pd.DataFrame | pd.Series, bool]:
+    """
+    Retrieves and shapes the ETFs and funds that hold one ticker, the largest market value
+    first, with the weight in the fund as a decimal.
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        user_subscription (str): The subscription type of the user. Defaults to "Free".
+
+    Returns:
+        tuple[str, pd.DataFrame | pd.Series, bool]: The ticker, the holders indexed by fund (or the error
+            response, so it is reported) and whether there is data.
+    """
+    url = f"https://financialmodelingprep.com/stable/etf/asset-exposure?symbol={ticker}&apikey={api_key}"
+    exposure = _get_records(url=url, user_subscription=user_subscription)
+
+    if "symbol" not in exposure.columns or "weightPercentage" not in exposure.columns:
+        return ticker, exposure, False
+
+    exposure[list(ETF_ASSET_EXPOSURE_COLUMNS)] = exposure.reindex(
+        columns=list(ETF_ASSET_EXPOSURE_COLUMNS)
+    ).apply(pd.to_numeric, errors="coerce")
+    # Published as a percentage; every other ratio in the Finance Toolkit is a decimal.
+    exposure["weightPercentage"] = exposure["weightPercentage"] / 100
+    exposure = (
+        exposure.sort_values("sharesNumber", ascending=False, kind="stable")
+        .set_index("symbol")
+        .rename(columns=ETF_ASSET_EXPOSURE_COLUMNS)
+    )
+    exposure.index.name = "Fund"
+
+    return (
+        ticker,
+        exposure[list(ETF_ASSET_EXPOSURE_COLUMNS.values())],
+        not exposure.empty,
+    )
+
+
 def get_etf_asset_exposure(
     tickers: list[str] | str,
     api_key: str,
@@ -4688,7 +4881,7 @@ def get_etf_asset_exposure(
 ) -> tuple[pd.DataFrame, list[str]]:
     """
     Retrieves the ETFs and funds that hold each ticker: the shares and market value each
-    holds and the weight of the ticker in it (as a decimal), the largest positions first.
+    holds and the weight of the ticker in it (as a decimal), the most shares first.
     It is the reverse of get_etf_holdings.
 
     Args:
@@ -4700,41 +4893,18 @@ def get_etf_asset_exposure(
         tuple[pd.DataFrame, list[str]]: The holders indexed by ticker and fund, and the
             tickers for which no data could be found.
     """
-    naming: dict = {
-        "sharesNumber": "Shares",
-        "weightPercentage": "Weight",
-        "marketValue": "Market Value",
-    }
-
-    def worker(ticker):
-        url = f"https://financialmodelingprep.com/stable/etf/asset-exposure?symbol={ticker}&apikey={api_key}"
-        exposure = _get_records(url=url, user_subscription=user_subscription)
-
-        if (
-            "symbol" not in exposure.columns
-            or "weightPercentage" not in exposure.columns
-        ):
-            return ticker, exposure, False
-
-        exposure[list(naming)] = exposure.reindex(columns=list(naming)).apply(
-            pd.to_numeric, errors="coerce"
-        )
-        # Published as a percentage; every other ratio in the Finance Toolkit is a decimal.
-        exposure["weightPercentage"] = exposure["weightPercentage"] / 100
-        exposure = (
-            exposure.sort_values("marketValue", ascending=False, kind="stable")
-            .set_index("symbol")
-            .rename(columns=naming)
-        )
-        exposure.index.name = "Fund"
-
-        return ticker, exposure[list(naming.values())], not exposure.empty
-
     ticker_list = _to_ticker_list(tickers)
     _require_fmp_api_key(api_key)
 
     return _collect_per_ticker_frames(
-        worker, ticker_list, "ETF asset exposure", user_subscription
+        functools.partial(
+            collect_etf_asset_exposure,
+            api_key=api_key,
+            user_subscription=user_subscription,
+        ),
+        ticker_list,
+        "ETF asset exposure",
+        user_subscription,
     )
 
 

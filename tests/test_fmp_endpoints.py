@@ -2132,8 +2132,10 @@ def test_congressional_trades_join_both_chambers_and_read_the_amount_range(respo
             "transactionDate": "2026-10-21",
             "firstName": "Shelley",
             "lastName": "Moore Capito",
+            "office": "Shelley M Capito",
             "type": "Purchase",
             "amount": "$1,001 - $15,000",
+            "comment": "https://efdsearch.senate.gov/search/view/ptr/1/",
         },
         {
             "symbol": "AAPL",
@@ -2166,6 +2168,9 @@ def test_congressional_trades_join_both_chambers_and_read_the_amount_range(respo
     # Both chambers, in date order, and the trade before the start date left out.
     assert trades["Chamber"].tolist() == ["House", "Senate"]
     assert trades["Name"].tolist() == ["Harriet Hageman", "Shelley Moore Capito"]
+    # The office repeats the name, and the link to the disclosure comes as the comment.
+    assert "Office" not in trades.columns and "Comment" not in trades.columns
+    assert trades["Link"].iloc[1] == "https://efdsearch.senate.gov/search/view/ptr/1/"
     assert trades.loc[pd.Timestamp("2026-10-21"), "Amount Low"] == 1001
     assert (
         trades.loc[pd.Timestamp("2026-10-21"), "Amount High"] == 15000
@@ -2274,7 +2279,8 @@ def test_the_etf_holders_of_a_stock_are_the_largest_positions_first(responses):
             "asset": "AAPL",
             "sharesNumber": 43831,
             "weightPercentage": 10.79,
-            "marketValue": 22171836.84,
+            # In the fund's own currency, so not comparable across funds.
+            "marketValue": 1e13,
         },
         {
             "symbol": "VOO",

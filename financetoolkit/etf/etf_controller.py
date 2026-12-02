@@ -629,7 +629,7 @@ class ETF:
     ) -> pd.DataFrame | None:
         """
         Get the ETFs and funds that hold each ticker: the shares and market value each holds and how much of it the
-        ticker makes up, the largest positions first. It is the reverse of get_holdings.
+        ticker makes up, the most shares first. It is the reverse of get_holdings.
 
         This shows how much of a company is held through index and other exchange traded funds, and so how much of
         its trading follows their flows rather than news about the company itself: stocks held more by ETFs are
@@ -653,9 +653,9 @@ class ETF:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame | None: The holders per ticker, indexed by fund with the largest Market Value first (only by
-            fund for a single ticker), with the Shares the fund holds, the Weight of the ticker in the fund (a
-            decimal) and the Market Value of the position. None without an API key.
+            pd.DataFrame | None: The holders per ticker, indexed by fund with the most Shares first (only by fund for
+            a single ticker), with the Shares the fund holds, the Weight of the ticker in the fund (a decimal) and
+            the Market Value of the position in the fund's own currency. None without an API key.
 
         As an example:
 
@@ -672,20 +672,9 @@ class ETF:
         toolkit.etf.get_holders().head()
         ```
         """
-        with count_request_failures() as failed_requests:
-            holders = self._fund_data_function("holders", overwrite=overwrite)
+        holders = self._fund_data_function("holders", overwrite=overwrite)
         if holders is None:
             return None
-
-        held = set() if holders.empty else set(holders.index.get_level_values(0))
-        if not failed_requests() and (
-            without := [ticker for ticker in self._funds() if ticker not in held]
-        ):
-            logger.warning(
-                "No ETF holders data is available for %s: Financial Modeling Prep lists no ETF "
-                "or fund that holds them.",
-                ", ".join(without),
-            )
 
         holders = apply_rounding(
             holders, rounding if rounding is not None else self._rounding

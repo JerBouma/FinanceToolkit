@@ -4079,6 +4079,109 @@ def test_the_financial_conditions_index_averages_complete_months(monkeypatch, ca
     assert "FRED API key" in caplog.text
 
 
+def test_the_cleveland_fed_measures_are_named_monthly_and_credit_the_cleveland_fed(
+    monkeypatch,
+):
+    from financetoolkit.economics.sources import fred_model
+    from financetoolkit.utilities.sources_model import collect_sources
+
+    def fake(series_ids, start_date, end_date, api_key):
+        index = pd.PeriodIndex(["2026-09-01", "2026-10-01"], freq="D")
+        return pd.DataFrame(
+            {series_id: [2.5, 2.7] for series_id in series_ids}, index=index
+        )
+
+    monkeypatch.setattr(fred_model, "get_fred_data", fake)
+
+    with collect_sources() as sources:
+        index = fred_model.get_underlying_inflation_index(
+            "2026-09-01", "2026-10-31", "key"
+        )
+        expected = fred_model.get_expected_inflation(
+            [1, 10], "2026-09-01", "2026-10-31", "key"
+        )
+
+    assert "ClevelandFed" in sources
+    assert list(index.columns) == ["Median CPI", "16% Trimmed-Mean CPI"]
+    assert index.index.tolist() == [
+        pd.Period("2026-09", "M"),
+        pd.Period("2026-10", "M"),
+    ]
+    # Expected inflation is published in percent.
+    assert list(expected.columns) == ["1Y", "10Y"]
+    assert expected.loc[pd.Period("2026-10", "M"), "10Y"] == pytest.approx(0.027)
+
+
+def test_the_underlying_inflation_is_the_change_of_the_cleveland_fed_index(
+    monkeypatch, caplog
+):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import fred_model
+
+    months = pd.period_range("2025-10", "2026-10", freq="M")
+    # The median CPI index of FRED (MEDCPIM094SFRBCLE) for September and October 2026, whose
+    # monthly change the Cleveland Fed reports as 0.3% (0.30040% on FRED's MEDCPIM157SFRBCLE)
+    # and 3.66% at an annual rate (MEDCPIM158SFRBCLE).
+    median = [364.0] + [370.0] * 10 + [374.953702507600, 376.080069966100]
+    index = pd.DataFrame(
+        {"Median CPI": median, "16% Trimmed-Mean CPI": median}, index=months
+    )
+    monkeypatch.setattr(
+        fred_model, "get_underlying_inflation_index", lambda *args: index
+    )
+
+    economics = Economics(
+        start_date="2026-10-01", end_date="2026-10-31", fred_api_key="key", rounding=8
+    )
+    october = pd.Period("2026-10", "M")
+
+    assert economics.get_underlying_inflation().loc[october, "Median CPI"] == (
+        pytest.approx(376.080069966100 / 364.0 - 1, abs=1e-8)
+    )
+    assert economics.get_underlying_inflation(change="monthly").loc[
+        october, "Median CPI"
+    ] == pytest.approx(0.0030040, abs=1e-7)
+    assert economics.get_underlying_inflation(change="annualized").loc[
+        october, "Median CPI"
+    ] == pytest.approx(0.0366498, abs=1e-6)
+
+    with pytest.raises(InvalidArgumentError, match="year_over_year"):
+        economics.get_underlying_inflation(change="quarterly")
+
+    without_key = Economics(start_date="2026-09-01", fred_api_key="")
+    assert without_key.get_underlying_inflation().empty
+    assert "FRED API key" in caplog.text
+
+
+def test_the_model_inflation_expectations_take_horizons_of_1_to_30_years(monkeypatch):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import fred_model
+
+    asked = []
+
+    def fake(maturity_years, start_date, end_date, api_key):
+        asked.append(maturity_years)
+        return pd.DataFrame(
+            {f"{years}Y": [0.03] for years in maturity_years},
+            index=pd.PeriodIndex(["2026-11"], freq="M"),
+        )
+
+    monkeypatch.setattr(fred_model, "get_expected_inflation", fake)
+
+    economics = Economics(
+        start_date="2026-11-01", end_date="2026-11-30", fred_api_key="key"
+    )
+    default = economics.get_model_inflation_expectations()
+    chosen = economics.get_model_inflation_expectations(maturity_years="3,7")
+
+    assert asked == [[1, 2, 5, 10, 20, 30], [3, 7]]
+    assert list(default.columns) == ["1Y", "2Y", "5Y", "10Y", "20Y", "30Y"]
+    assert list(chosen.columns) == ["3Y", "7Y"]
+
+    with pytest.raises(InvalidArgumentError, match="1 to 30"):
+        economics.get_model_inflation_expectations(maturity_years=[40])
+
+
 def test_the_geopolitical_risk_index_keeps_countries_for_the_share(monkeypatch):
     from financetoolkit import Economics
     from financetoolkit.economics.sources import uncertainty_model

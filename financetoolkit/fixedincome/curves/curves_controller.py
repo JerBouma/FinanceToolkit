@@ -17,6 +17,7 @@ from financetoolkit.economics.helpers import (
 from financetoolkit.economics.sources import (
     boe_model,
     ecb_model as economics_ecb_model,
+    frb_model,
     nyfed_model,
     oecd_model,
     treasury_model,
@@ -2386,6 +2387,7 @@ class CurvesFixedIncome:
     @handle_errors
     def get_term_premium(
         self,
+        method: str = "acm",
         period: str = "daily",
         maturity_years: list[int] | str | None = None,
         rounding: int | None = None,
@@ -2396,10 +2398,11 @@ class CurvesFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the Treasury term premia of Adrian, Crump and Moench (2013): the extra
-        yield investors demand for holding a long Treasury instead of rolling over short
-        ones, as the Federal Reserve Bank of New York estimates it daily from 1961 for
-        maturities of 1 to 10 years.
+        Retrieves the Treasury term premia: the extra yield investors demand for holding a
+        long Treasury instead of rolling over short ones, daily for maturities of 1 to 10
+        years from the model of Adrian, Crump and Moench (2013), which the Federal Reserve
+        Bank of New York estimates from 1961, or from the three-factor model of Kim and
+        Wright (2005), which the Federal Reserve Board estimates from 1990.
 
         A Treasury yield is split into the average short rate investors expect over the
         bond's life and the term premium. The split tells whether a move in long yields
@@ -2410,25 +2413,41 @@ class CurvesFixedIncome:
         Regressions. Journal of Financial Economics, 110(1), 110-138.
         https://doi.org/10.1016/j.jfineco.2013.04.009
 
+        Kim, D. H., & Wright, J. H. (2005). An Arbitrage-Free Three-Factor Term Structure
+        Model and the Recent Behavior of Long-Term Yields and Distant-Horizon Forward Rates.
+        Finance and Economics Discussion Series 2005-33, Federal Reserve Board.
+        https://www.federalreserve.gov/pubs/feds/2005/200533/200533abs.html
+
+        The Adrian-Crump-Moench model prices the curve with five principal components of
+        yields, estimated by linear regressions; the Kim-Wright model is a three-factor
+        Gaussian affine model that also uses survey forecasts of the short rate, which
+        anchors its expected short rates. Both are fitted to the zero-coupon curve of
+        Gürkaynak, Sack and Wright (2007).
+
+        The formula of both models is as follows:
+
+        - Term Premium = Fitted Yield - Expected Short Rate
+
         Three components are returned per maturity: the "Term Premium", the "Expected Short
         Rate" (the risk-neutral yield, the yield if investors were indifferent to risk) and
-        the "Fitted Yield" of the model, which is their sum. The model is fitted to the
-        zero-coupon Treasury curve of Gürkaynak, Sack and Wright (2007), so every value is a
-        continuously compounded zero-coupon rate, as a decimal fraction (0.0067 for 0.67%).
-        Weekly and monthly periods take the last day of each period,
-        matching the New York Fed's own month-end series.
+        the "Fitted Yield" of the model, which is their sum. Every value is a continuously
+        compounded zero-coupon rate, as both models are fitted to continuously compounded
+        zero-coupon yields, as a decimal fraction (0.0067 for 0.67%). Weekly and monthly
+        periods take the last day of each period, matching the New York Fed's own month-end
+        series.
 
-        The term premium is a model estimate rather than an observed price: it rests on the
-        model's five pricing factors (principal components of the yield curve), and other
-        models, such as that of Kim and Wright (2005), give different levels with similar
-        movements.
+        The term premium is a model estimate rather than an observed price, and the two models give different levels
+        with similar movements.
 
-        See definition: https://www.newyorkfed.org/research/data_indicators/term-premia-tabs
+        See definitions: https://www.newyorkfed.org/research/data_indicators/term-premia-tabs and
+        https://www.federalreserve.gov/data/three-factor-nominal-term-structure-model.htm
 
-        Also known as: ACM term premium, Treasury term premium, risk-neutral yield, expected
-        short rate, bond risk premium.
+        Also known as: ACM term premium, Kim-Wright term premium, Treasury term premium,
+        risk-neutral yield, expected short rate, bond risk premium.
 
         Args:
+            method (str, optional): The model. Options are: "acm" (Adrian, Crump and Moench, from the Federal Reserve
+                Bank of New York), "kim_wright" (Kim and Wright, from the Federal Reserve Board). Defaults to "acm".
             period (str, optional): The frequency of the data. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
             maturity_years (list[int] | str | None, optional): The maturities in years to keep,
@@ -2477,10 +2496,16 @@ class CurvesFixedIncome:
         | 2026-09 | 0.0042 | 0.0057 | 0.0089 |
         | 2026-10 | 0.0024 | 0.0037 | 0.0068 |
         """
-        period = validate_period(
-            period, ["daily", "weekly", "monthly"], "ACM term premium"
+        check_option("method", method, ("acm", "kim_wright"))
+        period = validate_period(period, ["daily", "weekly", "monthly"], "term premium")
+        term_premium = resample_to_period(
+            (
+                frb_model.get_kim_wright_term_premium()
+                if method == "kim_wright"
+                else nyfed_model.get_term_premium()
+            ),
+            period,
         )
-        term_premium = resample_to_period(nyfed_model.get_term_premium(), period)
 
         if isinstance(maturity_years, str):
             maturity_years = [
@@ -2508,6 +2533,241 @@ class CurvesFixedIncome:
             axis="rows",
             row_slice=True,
             transform=transform,
+        )
+
+    @handle_errors
+    def get_federal_reserve_yield_curve(
+        self,
+        curve: str = "nominal",
+        maturity_years: list[int] | str | None = None,
+        period: str = "daily",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Retrieves the US Treasury zero-coupon yield curve that the Federal Reserve Board fits every day with the method
+        of Gürkaynak, Sack and Wright: the single rate that discounts a payment at each maturity, for the nominal curve
+        from 1961 (maturities of 1 to 30 years) and the TIPS (real) curve from 1999 (2 to 20 years).
+
+        The Board fits the Svensson (1994) curve to the prices of off-the-run Treasury notes and bonds, leaving out
+        bills and the most recently issued securities whose liquidity premium distorts their yields, so the curve
+        is smooth and free of the quirks of single bonds. The real curve is fitted the same way to TIPS. Unlike
+        `get_zero_coupon_curve`, which bootstraps the Treasury's par yields of the day, this is the curve most
+        academic work on US yields uses, with history back to 1961. The parameters of each day's fit are in
+        `get_federal_reserve_svensson_parameters`.
+
+        Gürkaynak, R. S., Sack, B., & Wright, J. H. (2007). The U.S. Treasury Yield Curve: 1961 to the Present.
+        Journal of Monetary Economics, 54(8), 2291-2304. https://doi.org/10.1016/j.jmoneco.2007.06.029
+
+        Gürkaynak, R. S., Sack, B., & Wright, J. H. (2010). The TIPS Yield Curve and Inflation Compensation.
+        American Economic Journal: Macroeconomics, 2(1), 70-92. https://doi.org/10.1257/mac.2.1.70
+
+        The Board publishes the zero-coupon yields continuously compounded; they are returned annually compounded,
+        like the other zero-coupon curves of the Finance Toolkit. The formula is as follows:
+
+        - Annually Compounded Yield = e^(Continuously Compounded Yield) - 1
+
+        A curve is fitted only to the maturities the securities of the day span, so the longest maturities start
+        later (the 10-year point in 1971, the 20-year point in 1981 and the 30-year point in 1985). The Board updates
+        the files every week and notes that they are a staff research product rather than an official statistical
+        release. Weekly and monthly periods take the curve on the last day of each period.
+
+        See definitions: https://www.federalreserve.gov/data/nominal-yield-curve.htm and
+        https://www.federalreserve.gov/data/tips-yield-curve-and-inflation-compensation.htm
+
+        Also known as: GSW yield curve, Gürkaynak-Sack-Wright curve, Fed zero-coupon curve, TIPS real yield curve,
+        Svensson curve.
+
+        Args:
+            curve (str, optional): The curve. Options are: "nominal" (Treasury notes and bonds), "real" (TIPS).
+                Defaults to "nominal".
+            maturity_years (list[int] | str | None, optional): The maturities in years to keep, from 1 to 30 for the
+                nominal curve and 2 to 20 for the real curve, e.g. [2, 5, 10] (or "2,5,10"). Defaults to None, which
+                keeps every maturity.
+            period (str, optional): The frequency of the data. Options are: "daily", "weekly", "monthly". Defaults to
+                "daily".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the growth data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The zero-coupon yields as decimals (annually compounded), indexed by date with a column per
+            maturity in years.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome(start_date='2026-05-01', end_date='2026-10-31')
+
+        fixedincome.get_federal_reserve_yield_curve(period='monthly', maturity_years=[1, 2, 5, 10, 20, 30])
+        ```
+
+        Which returns:
+
+        |         |     1Y |     2Y |     5Y |    10Y |    20Y |    30Y |
+        |:--------|-------:|-------:|-------:|-------:|-------:|-------:|
+        | 2026-05 | 0.0395 | 0.0401 | 0.0423 | 0.0463 | 0.052  | 0.0532 |
+        | 2026-06 | 0.0414 | 0.0415 | 0.0427 | 0.0459 | 0.0512 | 0.0521 |
+        | 2026-07 | 0.0423 | 0.043  | 0.0454 | 0.0495 | 0.0551 | 0.0562 |
+        | 2026-08 | 0.0428 | 0.0436 | 0.0458 | 0.0494 | 0.0544 | 0.056  |
+        | 2026-09 | 0.0466 | 0.0496 | 0.0517 | 0.0543 | 0.0591 | 0.0583 |
+        | 2026-10 | 0.0449 | 0.0465 | 0.0479 | 0.0506 | 0.0556 | 0.0554 |
+        """
+        check_option("curve", curve, tuple(frb_model.YIELD_CURVE_FILES))
+        period = validate_period(
+            period, ["daily", "weekly", "monthly"], "Federal Reserve yield curve"
+        )
+
+        yield_curve = frb_model.get_gsw_yield_curve(curve).drop(
+            columns=list(frb_model.SVENSSON_PARAMETERS.values())
+        )
+        yield_curve = resample_to_period(np.expm1(yield_curve), period)
+
+        if maturity_years is not None:
+            yield_curve = yield_curve[
+                [
+                    f"{maturity}Y"
+                    for maturity in parse_maturities(maturity_years, [])
+                    if f"{maturity}Y" in yield_curve.columns
+                ]
+            ]
+
+        return finalize_dataset(
+            dataset=yield_curve,
+            indicator_name="Federal Reserve Yield Curve",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            growth=growth,
+            lag=lag,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_federal_reserve_svensson_parameters(
+        self,
+        curve: str = "nominal",
+        period: str = "daily",
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Retrieves the parameters of the Svensson curve that the Federal Reserve Board fits every day to US Treasury
+        notes and bonds (from 1961) or to TIPS (from 1999) with the method of Gürkaynak, Sack and Wright: the level,
+        slope and two curvatures that describe the whole yield curve of the day.
+
+        The parameters give the continuously compounded zero-coupon yield at any maturity, also between and beyond the
+        published maturities, which is what `get_federal_reserve_yield_curve` returns (annually compounded) for whole
+        years. Beta 0 is the level the yields tend to at long maturities, Beta 0 + Beta 1 the instantaneous short
+        rate, and Beta 2 and Beta 3 the humps whose positions Tau 1 and Tau 2 set. Before the Board used the second
+        hump (until 1980 for the nominal curve and 2004 for the real curve), Beta 3 is zero or empty and Tau 2 empty:
+        the Nelson-Siegel (1987) curve.
+
+        Svensson, L. E. O. (1994). Estimating and Interpreting Forward Interest Rates: Sweden 1992-1994. NBER Working
+        Paper 4871. https://doi.org/10.3386/w4871
+
+        Gürkaynak, R. S., Sack, B., & Wright, J. H. (2007). The U.S. Treasury Yield Curve: 1961 to the Present.
+        Journal of Monetary Economics, 54(8), 2291-2304. https://doi.org/10.1016/j.jmoneco.2007.06.029
+
+        Gürkaynak, R. S., Sack, B., & Wright, J. H. (2010). The TIPS Yield Curve and Inflation Compensation.
+        American Economic Journal: Macroeconomics, 2(1), 70-92. https://doi.org/10.1257/mac.2.1.70
+
+        The formula for the continuously compounded zero-coupon yield y at a maturity of m years is as follows:
+
+        - y(m) = β0 + β1 × (1 - e^(-m/τ1)) / (m/τ1) + β2 × [(1 - e^(-m/τ1)) / (m/τ1) - e^(-m/τ1)]
+          + β3 × [(1 - e^(-m/τ2)) / (m/τ2) - e^(-m/τ2)]
+
+        When Tau 1 and Tau 2 are close, the two curvature loadings nearly coincide, so the fit can give Beta 2 and
+        Beta 3 large values of opposite sign (with the level moving into Beta 1): the curve they describe, and the
+        yields, are unaffected, but single parameters are then hard to read on their own.
+
+        The Board updates the files every week and notes that they are a staff research product rather than an
+        official statistical release. Weekly and monthly periods take the parameters of the last day of each period.
+
+        See definitions: https://www.federalreserve.gov/data/nominal-yield-curve.htm and
+        https://www.federalreserve.gov/data/tips-yield-curve-and-inflation-compensation.htm
+
+        Also known as: GSW parameters, Svensson parameters, Nelson-Siegel-Svensson betas, Fed yield curve factors.
+
+        Args:
+            curve (str, optional): The curve. Options are: "nominal" (Treasury notes and bonds), "real" (TIPS).
+                Defaults to "nominal".
+            period (str, optional): The frequency of the data. Options are: "daily", "weekly", "monthly". Defaults to
+                "daily".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The betas as decimals (of a continuously compounded yield) and the taus in years, indexed by
+            date with a column per parameter ("Beta 0" to "Beta 3", "Tau 1" and "Tau 2").
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome(start_date='2026-05-01', end_date='2026-10-31')
+
+        fixedincome.get_federal_reserve_svensson_parameters(period='monthly', rounding=6)
+        ```
+
+        Which returns:
+
+        |         |   Beta 0 |   Beta 1 |    Beta 2 |   Beta 3 |    Tau 1 |   Tau 2 |
+        |:--------|---------:|---------:|----------:|---------:|---------:|--------:|
+        | 2026-05 |  1.4e-05 | 0.038272 | -4.754    | 4.86755  | 13.282   | 13.4591 |
+        | 2026-06 |  0       | 0.0407   | -4.61953  | 4.72558  | 12.2529  | 12.4384 |
+        | 2026-07 |  3.3e-05 | 0.040798 | -4.53542  | 4.65498  | 13.5322  | 13.72   |
+        | 2026-08 |  2e-05   | 0.04118  | -3.5171   | 3.63592  | 16.3788  | 16.6299 |
+        | 2026-09 |  0       | 0.039278 |  0.052703 | 0.170928 |  1.86455 | 15.7025 |
+        | 2026-10 |  0       | 0.040536 |  0.039924 | 0.162458 |  2.03482 | 16.3773 |
+        """
+        check_option("curve", curve, tuple(frb_model.YIELD_CURVE_FILES))
+        period = validate_period(
+            period,
+            ["daily", "weekly", "monthly"],
+            "Federal Reserve Svensson parameters",
+        )
+
+        parameters = frb_model.get_gsw_yield_curve(curve)[
+            list(frb_model.SVENSSON_PARAMETERS.values())
+        ]
+
+        return finalize_dataset(
+            dataset=resample_to_period(parameters, period),
+            indicator_name="Federal Reserve Svensson Parameters",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
         )
 
     @handle_errors

@@ -1757,6 +1757,24 @@ class ValuationModels:
 
         Which returns:
 
+        |                                        |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:---------------------------------------|-------:|-------:|-------:|-------:|-------:|
+        | ('AAPL', 'Industry Unlevered Beta')    | 1.3246 | 1.3246 | 1.3246 | 1.3246 | 1.3246 |
+        | ('AAPL', 'Debt to Equity')             | 0.0551 | 0.0539 | 0.0458 | 0.0339 | 0.0293 |
+        | ('AAPL', 'Tax Rate')                   | 0.133  | 0.162  | 0.1472 | 0.2409 | 0.1561 |
+        | ('AAPL', 'Bottom-Up Beta')             | 1.3879 | 1.3845 | 1.3763 | 1.3587 | 1.3574 |
+        | ('ASML.AS', 'Industry Unlevered Beta') | 1.6929 | 1.6929 | 1.6929 | 1.6929 | 1.6929 |
+        | ('ASML.AS', 'Debt to Equity')          | 0.0158 | 0.0212 | 0.0172 | 0.0175 | 0.0076 |
+        | ('ASML.AS', 'Tax Rate')                | 0.1479 | 0.1471 | 0.1548 | 0.1816 | 0.1732 |
+        | ('ASML.AS', 'Bottom-Up Beta')          | 1.7157 | 1.7236 | 1.7176 | 1.7172 | 1.7035 |
+        | ('KO', 'Industry Unlevered Beta')      | 0.5755 | 0.5755 | 0.5755 | 0.5755 | 0.5755 |
+        | ('KO', 'Debt to Equity')               | 0.1733 | 0.1467 | 0.1698 | 0.17   | 0.1566 |
+        | ('KO', 'Tax Rate')                     | 0.2109 | 0.181  | 0.1736 | 0.1862 | 0.1788 |
+        | ('KO', 'Bottom-Up Beta')               | 0.6542 | 0.6446 | 0.6562 | 0.6551 | 0.6495 |
+        | ('MSFT', 'Industry Unlevered Beta')    | 1.2482 | 1.2482 | 1.2482 | 1.2482 | 1.2482 |
+        | ('MSFT', 'Debt to Equity')             | 0.0399 | 0.0405 | 0.0312 | 0.0293 | 0.0302 |
+        | ('MSFT', 'Tax Rate')                   | 0.1383 | 0.1311 | 0.1898 | 0.1823 | 0.1763 |
+        | ('MSFT', 'Bottom-Up Beta')             | 1.2911 | 1.2921 | 1.2798 | 1.2781 | 1.2793 |
         """
         if region is not None:
             check_option("region", region, damodaran_model.INDUSTRY_REGIONS)
@@ -1947,6 +1965,12 @@ class ValuationModels:
 
         Which returns:
 
+        |      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|-------:|-------:|-------:|-------:|-------:|
+        | AAPL | 0.0801 | 0.0986 | 0.1146 | 0.1065 | 0.1005 |
+        | KO   | 0.0682 | 0.0835 | 0.085  | 0.0984 | 0.0838 |
+        | MSFT | 0.0603 | 0.0739 | 0.0815 | 0.0883 | 0.0882 |
+        | XOM  | 0.1274 | 0.1584 | 0.1426 | 0.1496 | 0.1246 |
         """
         validate_window("window", window, 24)
         factor_names = ["Mkt-RF", "SMB", "HML"]
@@ -4882,6 +4906,32 @@ class ValuationModels:
 
         Which returns:
 
+        |                                         |   Periods = 5 |
+        |:----------------------------------------|--------------:|
+        | ('KO', 'Unlevered Cost of Capital')     |   0.0447      |
+        | ('KO', 'Cost of Debt')                  |   0.035       |
+        | ('KO', 'Tax Rate')                      |   0.1788      |
+        | ('KO', 'Unlevered Firm Value')          |   1.74415e+11 |
+        | ('KO', 'Present Value of Tax Shields')  |   2.67777e+10 |
+        | ('KO', 'Adjusted Present Value')        |   2.01193e+11 |
+        | ('KO', 'Equity Value')                  |   1.65745e+11 |
+        | ('KO', 'Intrinsic Value')               |  38.4291      |
+        | ('PEP', 'Unlevered Cost of Capital')    |   0.0482      |
+        | ('PEP', 'Cost of Debt')                 |   0.0225      |
+        | ('PEP', 'Tax Rate')                     |   0.1903      |
+        | ('PEP', 'Unlevered Firm Value')         |   3.43893e+11 |
+        | ('PEP', 'Present Value of Tax Shields') | nan           |
+        | ('PEP', 'Adjusted Present Value')       | nan           |
+        | ('PEP', 'Equity Value')                 | nan           |
+        | ('PEP', 'Intrinsic Value')              | nan           |
+        | ('T', 'Unlevered Cost of Capital')      |   0.0457      |
+        | ('T', 'Cost of Debt')                   |   0.0391      |
+        | ('T', 'Tax Rate')                       |   0.1341      |
+        | ('T', 'Unlevered Firm Value')           |   5.50618e+11 |
+        | ('T', 'Present Value of Tax Shields')   |   2.76518e+10 |
+        | ('T', 'Adjusted Present Value')         |   5.7827e+11  |
+        | ('T', 'Equity Value')                   |   4.04559e+11 |
+        | ('T', 'Intrinsic Value')                |  56.3531      |
         """
         validate_window("periods", periods, 1)
         if trailing is None and self._quarterly:

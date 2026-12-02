@@ -490,14 +490,13 @@ UNIVERSAL_PARAMETERS = (
 )
 
 
-# The currency of the Toolkit, which the tools that calculate on returns take (performance,
-# risk and portfolio). It is not a shared description: an indicator of another tool has a
-# currency of its own (the commodity prices), and so has the Portfolio below.
+# The currency of the Toolkit, which the tools on tickers take. It is not a shared
+# description: an indicator of another tool has a currency of its own (the commodity prices),
+# and so has the Portfolio below.
 _TOOLKIT_CURRENCY_DESCRIPTION = (
-    "The currency of the investor, e.g. 'EUR': the prices are converted from each ticker's "
-    "listing currency at each day's exchange rate before the returns are taken, so the "
-    "results include the moves of the exchange rates. Left empty, each ticker stays in its "
-    "own listing currency."
+    "The investor's currency, e.g. 'EUR', that every amount of money is converted to (prices "
+    "at each day's rate, statements at closing and average rates); rates and option chains "
+    "are not. Empty keeps each ticker's own currency."
 )
 
 # The inputs that describe the portfolio of the portfolio_performance tool. They replace the
@@ -1969,8 +1968,9 @@ class RouterGroupSpec(NamedTuple):
         basket (bool): Whether the tool takes the Toolkit's basket, for the tools that read
             the financial statements (the statements, ratios and models, and the series of
             econometrics), which then add up the tickers into a "Total".
-        currency (bool): Whether the tool takes the Toolkit's currency, for the modules that
-            calculate in the currency of an investor (performance, risk, portfolio).
+        currency (bool): Whether the tool takes the Toolkit's currency, for the tools on
+            tickers whose amounts of money it converts (all but options, and econometrics,
+            whose tool would otherwise outgrow MAXIMUM_TOOL_CHARACTERS).
     """
 
     tool_name: str
@@ -4344,20 +4344,15 @@ class ToolRegistry:
                                 ).items()
                                 if ticker in ranked_tickers
                             }
+                            # With a currency every ticker is in it, so this note is not given.
                             if len(set(currencies.values())) > 1:
-                                listed = ", ".join(
-                                    f"{ticker}: {currency}"
-                                    for ticker, currency in currencies.items()
-                                )
                                 notes.append(
-                                    # Only what is calculated from the prices is converted.
-                                    f"The tickers are listed in different currencies ({listed}): "
-                                    f"a value calculated from prices is in {toolkit_currency}, "
-                                    "one that comes from the market cap or the financial "
-                                    "statements is in each ticker's own currency."
-                                    if toolkit_currency
-                                    else f"The values are in each ticker's own currency ({listed}), "
-                                    "so the ranking compares unlike units; "
+                                    "The values are in each ticker's own currency ("
+                                    + ", ".join(
+                                        f"{ticker}: {currency}"
+                                        for ticker, currency in currencies.items()
+                                    )
+                                    + "), so the ranking compares unlike units; "
                                     "convert them to one currency before comparing."
                                 )
                 # Most economic series are yearly only, whatever quarterly asks for, and a

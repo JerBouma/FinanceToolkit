@@ -4,7 +4,12 @@ __docformat__ = "google"
 
 import pandas as pd
 
-from financetoolkit.fixedincome.sources.fred_model import fetch_single_series
+from financetoolkit.cache import policy_model
+from financetoolkit.fixedincome.sources.fred_model import (
+    fetch_single_series,
+    get_fred_data,
+)
+from financetoolkit.utilities.sources_model import record_source
 
 FRED_SERIES_COLUMN = "United States"
 
@@ -419,3 +424,107 @@ def get_term_spread_yields(
 
     # FRED quotes the rates in percentage points, so divide by 100 for the decimal.
     return data.dropna(how="all") / 100
+
+
+# The Chicago Fed's indices as FRED republishes them. The Chicago Fed allows reproducing its
+# own files only "not for the purpose of private and/or commercial gain"
+# (https://www.chicagofed.org/utilities/legal-notices); FRED lists these series as
+# "Copyrighted: Citation Required", which may be used and shown with attribution to the
+# Chicago Fed and FRED (https://fred.stlouisfed.org/legal/), so they are read from FRED.
+FINANCIAL_CONDITIONS_SERIES = {
+    "NFCI": "NFCI",
+    "ANFCI": "ANFCI",
+    "NFCIRISK": "Risk",
+    "NFCICREDIT": "Credit",
+    "NFCILEVERAGE": "Leverage",
+    "NFCINONFINLEVERAGE": "Nonfinancial Leverage",
+}
+NATIONAL_ACTIVITY_SERIES = {
+    "CFNAI": "CFNAI",
+    "CFNAIMA3": "CFNAI-MA3",
+    "CFNAIDIFF": "Diffusion Index",
+}
+
+
+def _get_chicago_fed_series(
+    series: dict[str, str], start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve Chicago Fed series from FRED, named by their column and with the Chicago Fed
+    named among the sources beside FRED.
+
+    Args:
+        series (dict[str, str]): The column name per FRED series identifier.
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The series that came back, in the order given, indexed by the day FRED
+        dates each observation.
+    """
+    record_source(policy_model.CHICAGO_FED)
+
+    data = get_fred_data(list(series), start_date, end_date, api_key)
+
+    if data.empty:
+        return data
+
+    data = data.rename(columns=series)[
+        [name for series_id, name in series.items() if series_id in data.columns]
+    ]
+    data.index.name = None
+
+    return data.dropna(how="all")
+
+
+def get_financial_conditions_index(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the Chicago Fed National Financial Conditions Index (NFCI), its adjusted version (ANFCI) and the risk,
+    credit, leverage and nonfinancial leverage subindexes from FRED, weekly from 1971.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The indices in standard deviations from their average (positive is
+        tighter than average), indexed by the Friday each week ends.
+    """
+    return _get_chicago_fed_series(
+        FINANCIAL_CONDITIONS_SERIES, start_date, end_date, api_key
+    )
+
+
+def get_national_activity_index(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the Chicago Fed National Activity Index (CFNAI), its three-month moving average and its diffusion index
+    from FRED, monthly from 1967.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The indices in standard deviations from trend growth (zero is growth
+        at trend), indexed by month.
+    """
+    data = _get_chicago_fed_series(
+        NATIONAL_ACTIVITY_SERIES, start_date, end_date, api_key
+    )
+
+    if not data.empty:
+        # FRED dates a month on its first day.
+        data.index = data.index.asfreq("M")
+
+    return data

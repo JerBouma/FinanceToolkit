@@ -55,6 +55,11 @@ EUROPEAN_SYSTEMIC_RISK_BOARD = "ESRB"
 DAMODARAN = "Damodaran"
 FINRA = "FINRA"
 FEDERAL_HOUSING_FINANCE_AGENCY = "FHFA"
+OFFICE_OF_FINANCIAL_RESEARCH = "OFR"
+ECONOMIC_POLICY_UNCERTAINTY = "EconomicPolicyUncertainty"
+GEOPOLITICAL_RISK = "GeopoliticalRisk"
+# Named in the sources of the Chicago Fed indices, which are retrieved (and cached) through FRED.
+CHICAGO_FED = "ChicagoFed"
 
 # The market risk premium is published per country, so it is one cache entry. The name
 # marks the premiums as decimals, so an entry holding percentages under another name is
@@ -272,7 +277,8 @@ POLICIES: dict[str, CachePolicy] = {
     # The consumer prices are one request for every measure, kept for six hours so the
     # month a release publishes appears the same day.
     f"{BUREAU_OF_LABOR_STATISTICS}.consumer_prices": CachePolicy(ttl_seconds=DAY // 4),
-    # A past year of the Treasury yield curve is final; only the current year changes.
+    # A past year or archived period of the Treasury yield curve is final; only the current
+    # year changes.
     f"{US_TREASURY}.par_yield_curve": CachePolicy(ttl_seconds=DAY),
     f"{US_TREASURY}.par_yield_curve_year": CachePolicy(ttl_seconds=30 * DAY),
     f"{US_TREASURY}.par_yield_curve_real": CachePolicy(ttl_seconds=DAY),
@@ -375,6 +381,14 @@ POLICIES: dict[str, CachePolicy] = {
     ),
     # The Ken French factor files are published monthly as a single zip archive; named "factors_decimal" because the loaders were corrected to divide the published percentages by 100, and the rename is what stops a cache warmed by an older release from serving percent-scaled factors against decimal returns, so the policy has to follow that rename or the archive falls back to the one day default and is re-downloaded every day.  # noqa: E501
     f"{KEN_FRENCH}.factors_decimal": CachePolicy(ttl_seconds=7 * DAY),
+    # The OFR Financial Stress Index is republished whole every business day, two days behind.
+    f"{OFFICE_OF_FINANCIAL_RESEARCH}.financial_stress_index": CachePolicy(
+        ttl_seconds=DAY
+    ),
+    # The Economic Policy Uncertainty and Geopolitical Risk files are monthly, republished
+    # whole at the start of every month (the US news-based index a few days into it).
+    f"{ECONOMIC_POLICY_UNCERTAINTY}.index": CachePolicy(ttl_seconds=DAY),
+    f"{GEOPOLITICAL_RISK}.index": CachePolicy(ttl_seconds=DAY),
     # Computed MCP tool responses layered on top of the source caches.
     f"{MCP}.tool": CachePolicy(ttl_seconds=DAY),
     f"{MCP}.tool_messages": CachePolicy(ttl_seconds=DAY),

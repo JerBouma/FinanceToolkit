@@ -2157,3 +2157,103 @@ def test_the_alpha_of_each_period_is_the_difference_of_its_returns(performance_m
         check_column_type=False,
         atol=1e-8,
     )
+
+
+def test_get_maximum_daily_return(recorder, performance_module):
+    maximum = performance_module.get_maximum_daily_return()
+    recorder.capture(maximum.iloc[-6:])
+    recorder.capture(
+        performance_module.get_maximum_daily_return(period="quarterly", top=5)
+    )
+
+    returns = performance_module._historical_data["daily"]["Return"]["AAPL"]
+    month = returns[returns.index.asfreq("M") == pd.Period("2020-03", "M")]
+    assert np.isclose(
+        performance_module.get_maximum_daily_return(rounding=10).loc["2020-03", "AAPL"],
+        month.max(),
+    )
+
+
+def test_get_52_week_high_ratio(recorder, performance_module):
+    recorder.capture(performance_module.get_52_week_high_ratio().iloc[-6:])
+
+    close = performance_module._historical_data["daily"]["Close"]["MSFT"]
+    assert np.isclose(
+        performance_module.get_52_week_high_ratio(period="daily", rounding=10)[
+            "MSFT"
+        ].iloc[-1],
+        close.iloc[-1] / close.iloc[-252:].max(),
+    )
+
+
+def test_get_information_discreteness(recorder, performance_module):
+    recorder.capture(performance_module.get_information_discreteness().iloc[-6:])
+
+    returns = performance_module._historical_data["daily"]["Return"]["AAPL"].iloc[
+        -252:-21
+    ]
+    expected = np.sign((1 + returns).prod() - 1) * (
+        (returns < 0).mean() - (returns > 0).mean()
+    )
+    assert np.isclose(
+        performance_module.get_information_discreteness(period="daily", rounding=10)[
+            "AAPL"
+        ].iloc[-1],
+        expected,
+    )
+
+
+def test_get_time_series_momentum(recorder, performance_module):
+    position = performance_module.get_time_series_momentum()
+    recorder.capture(position.iloc[-6:])
+
+    # The size of the position is the target volatility over the annualized volatility.
+    returns = performance_module._historical_data["daily"]["Return"]["AAPL"]
+    volatility = np.sqrt(252 * returns.ewm(com=60).var(bias=True).iloc[-1])
+    assert np.isclose(
+        abs(position["AAPL"].iloc[-1]), round(0.4 / volatility, 4), atol=1e-4
+    )
+
+
+def test_get_residual_momentum(recorder, performance_module, monkeypatch):
+    # Synthetic daily factors on the Toolkit's dates, so the regressions run offline.
+    dates = performance_module._historical_data["daily"].index
+    rng = np.random.default_rng(1)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 3)),
+        index=dates,
+        columns=["Mkt-RF", "SMB", "HML"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        performance_model,
+        "obtain_fama_and_french_three_factor_dataset",
+        lambda region: factors,
+    )
+
+    residual_momentum = performance_module.get_residual_momentum(window=24, formation=6)
+    recorder.capture(residual_momentum)
+
+    assert residual_momentum.notna().all().all()
+    # December 2019 to December 2022 are 37 months, the first 23 without a full window.
+    assert len(residual_momentum) == 37 - 23  # noqa: PLR2004
+
+
+def test_get_beta_frazzini_pedersen(performance_module):
+    beta = performance_module.get_beta(
+        method="frazzini_pedersen", period="monthly", rounding=10
+    )
+
+    returns = np.log1p(performance_module._historical_data["daily"]["Return"])
+    asset, market = returns["AAPL"], returns["Benchmark"]
+    correlation = np.corrcoef(
+        asset.rolling(3).sum().iloc[2:], market.rolling(3).sum().iloc[2:]
+    )[0, 1]
+    expected = (
+        0.6 * correlation * asset.iloc[-252:].std() / market.iloc[-252:].std() + 0.4
+    )
+
+    assert np.isclose(beta["AAPL"].iloc[-1], expected)
+
+    with pytest.raises(InvalidArgumentError, match="rolling does not apply"):
+        performance_module.get_beta(method="frazzini_pedersen", rolling=6)

@@ -42,7 +42,7 @@ logger = get_logger()
 @track_sources
 class ActivityEconomics:
     """
-    Activity and sentiment: consumer and business confidence, the composite leading indicator, share prices, retail sales, industrial production, capacity utilization, housing starts, real personal income, the recession indicator, supply chain pressure, chokepoint transits and the economic calendar.
+    Activity and sentiment: consumer and business confidence, the composite leading indicator, share prices, retail sales, industrial production, capacity utilization, housing starts, real personal income, the recession indicator, the Chicago Fed National Activity Index, supply chain pressure, chokepoint transits and the economic calendar.
     """
 
     @handle_errors
@@ -1331,6 +1331,119 @@ class ActivityEconomics:
         return finalize_dataset(
             dataset=supply_chain_pressure,
             indicator_name="Supply Chain Pressure Index",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_national_activity_index(
+        self,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the Chicago Fed National Activity Index (CFNAI): whether the US economy grows faster or slower than its
+        trend, monthly from 1967, with its three-month moving average and diffusion index.
+
+        The CFNAI is a weighted average of 85 monthly indicators of US economic activity in four groups: production
+        and income; employment, unemployment and hours; personal consumption and housing; and sales, orders and
+        inventories. It is the common factor of the indicators, as Stock and Watson built it, with each indicator made
+        stationary and standardized, so the index is in standard deviations: zero is growth at the trend rate, a
+        positive value growth above trend and a negative value growth below it. Since the monthly index is volatile,
+        the Chicago Fed reads its three-month moving average: values below -0.70 have historically come with
+        economic contractions, and values above +0.70 more than two years into an expansion with rising inflation.
+        The diffusion index, also averaged over three months, measures how widely a change in the index is spread
+        over its 85 indicators; values below -0.35 have historically come with contractions.
+
+        Stock, J. H., & Watson, M. W. (1999). Forecasting Inflation. Journal of Monetary Economics, 44(2), 293-335.
+
+        The formula is as follows:
+
+        - CFNAI = Σ (Weight of Indicator × Standardized Indicator), over the 85 indicators
+        - Three Month Moving Average = (CFNAI + CFNAI of the Previous Month + CFNAI of the Month Before) / 3
+
+        The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
+        attribution to the Chicago Fed; it requires a FRED API key. The index is revised every month as the
+        underlying indicators are.
+
+        See definition: https://www.chicagofed.org/research/data/cfnai/current-data
+
+        Also known as: CFNAI, CFNAI-MA3, Chicago Fed National Activity Index, national activity.
+
+        Args:
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1967, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The index ("CFNAI"), its three-month moving average ("CFNAI-MA3") and the
+            diffusion index ("Diffusion Index"), in standard deviations, indexed by month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-05-01', end_date='2026-10-31', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_national_activity_index()
+        ```
+
+        Which returns:
+
+        |         |   CFNAI |   CFNAI-MA3 |   Diffusion Index |
+        |:--------|--------:|------------:|------------------:|
+        | 2026-05 |   -0.08 |       -0.03 |              0.03 |
+        | 2026-06 |    0.03 |        0.02 |              0.11 |
+        | 2026-07 |    0.13 |        0.02 |              0.13 |
+        | 2026-08 |   -0.13 |        0.01 |              0.08 |
+        | 2026-09 |    0.05 |        0.01 |              0.04 |
+        | 2026-10 |   -0.06 |       -0.05 |             -0.02 |
+        """
+        helpers.require_fred_api_key(
+            self._fred_api_key, "the Chicago Fed National Activity Index"
+        )
+
+        # Asked for in full, so the windows of the first rows shown do not depend on the start date.
+        national_activity = fred_model.get_national_activity_index(
+            "1967-01-01", self._end_date, self._fred_api_key
+        )
+
+        return finalize_dataset(
+            dataset=national_activity,
+            indicator_name="Chicago Fed National Activity Index",
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

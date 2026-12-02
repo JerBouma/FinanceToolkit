@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 
+import contextlib
 import os
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -258,6 +259,7 @@ class Toolkit:
             convert_currency (bool | None): Convert financial statements currency to match historical data currency.
             Important for cross-ticker comparison and calculations involving both data types.
             Defaults to None (True if FMP plan is Premium, False if Free or without an API key). Can be overridden.
+            With a currency the statements are always converted, to that currency.
             intraday_period (str | None): Intraday data interval ('1min', '5min', '15min', '30min', '1hour').
             Enables short-term analysis using Risk, Performance, and Technicals modules. Requires FMP Premium.
             Defaults to None (no intraday data).
@@ -285,37 +287,53 @@ class Toolkit:
             also calculated for the group as a whole (on the summed figures, not as an average of the
             ratios) and the market cap of the Total is the sum of theirs. See "Basket" below. Defaults
             to False.
-            currency (str | None): The currency of the investor, e.g. "EUR". The Risk, Performance and
-            Portfolio modules then calculate on prices converted from the currency each ticker (and the
-            Benchmark) is listed in at the exchange rate of each day, so their returns include the moves
-            of the exchange rates this investor sees. See "Currency" below. Defaults to None, each
-            ticker in the currency it is listed in.
+            currency (str | None): The currency every amount of money of the Toolkit is expressed in, e.g.
+            "EUR": prices, dividends, market caps and financial statements, and so the ratios, models,
+            technical indicators, performance, risk and portfolio measures calculated from them. See
+            "Currency" below. Defaults to None, each ticker's prices in the currency it is listed in and its
+            financial statements in that currency as well (or as reported, see convert_currency).
 
         Currency:
 
-            With currency="EUR", the prices and dividends the Risk, Performance and Portfolio modules
-            calculate on are converted to euros at the exchange rate of each day (prices in pence are
-            divided by 100 first) and the returns are calculated again from the converted prices. A
-            euro investor in a fund listed in US dollars earns the return of the fund and of the
-            dollar against the euro, so its volatility, drawdowns, betas, optimal weights and stress
-            tests differ from those in dollars; the tickers of a portfolio listed in several
-            currencies become comparable and their amounts can be added up. Other tickers these
-            modules retrieve, such as the prices of earlier crises in a stress test, are converted as
-            well. A date a ticker did not trade keeps the rate of its last trading day in the returns
-            and period tables, while a value at a date, such as the start and end of a stress scenario
-            or of an attribution, takes the rate of that date. A ticker whose currency is unknown is
-            taken to be listed in the currency, and one without an exchange rate has no prices in it;
-            both are named in a warning.
+            With currency="EUR", everything the Toolkit gives in money is in euros, as an investor in
+            euros sees it:
 
-            The historical data itself (get_historical_data) and the other modules stay in the listing
-            currency of each ticker, and so do intraday data, the risk free rate (a US Treasury yield),
-            factor returns such as those of Fama and French and market capitalizations: that of the
-            Ratios module (the Residual Value of the beta implied return) and those of the company
-            profiles (the market weights of Black-Litterman, unless market_weights are passed). SRISK
-            is refused with a currency, as it compares the market cap with the liabilities of the
-            financial statements, which are not converted. Prices passed to the Toolkit (historical)
-            come without the currency they are listed in, so they cannot be combined with a currency:
-            convert them before passing them instead.
+            - Historical data (get_historical_data, every period): Open, High, Low, Close, Adj Close and
+              Dividends at the exchange rate of each day, from the currency each ticker and the Benchmark
+              is listed in (prices in pence are divided by 100 first). The Return and Cumulative Return
+              are calculated again from the converted prices, so a fund listed in US dollars earns the
+              return of the fund and of the dollar against the euro. The Volume stays a number of shares.
+              A date a ticker did not trade keeps the rate of its last trading day, so its flat bar stays
+              flat and the move of the rate lands in the return of its next trading day; a value at a
+              date, such as the start and end of a stress scenario or of an attribution, takes the rate of
+              that date.
+            - Financial statements: converted from the currency they are reported in, as convert_currency
+              does to the listing currency, at the closing rate of each fiscal period for the balance
+              sheet and the average rate of the fiscal period for the income and cash flow statement.
+              A currency always converts the statements, also when convert_currency is False or the FMP
+              plan is Free.
+            - Company profiles, quotes and price targets (prices, market caps, dividends, ranges and
+              averages), which are those of today, at the latest exchange rate, and the analyst
+              estimates (from the currency the company reports in) at the rate of the end date, that of
+              the last price they are compared with (the forward P/E).
+            - So the ratios, the models (DCF, WACC, intrinsic values), the technical indicators and the
+              Performance, Risk, Portfolio, ETF and Econometrics modules all calculate in euros. Other
+              tickers these modules retrieve, such as style indices, sector funds and the prices of
+              earlier crises in a stress test, are converted as well. A ratio of a price and a flow,
+              such as the P/E, divides a price at the rate of its day by earnings at the average rate
+              of the fiscal period, so it moves with the difference between the two rates, as it does
+              for a company listed in another currency than it reports in (ASML on NASDAQ).
+
+            Not converted: rates and yields (the risk free rate is a US Treasury yield and the Treasury
+            yields stay rates), factor returns such as those of Fama and French, the Economics and Fixed
+            Income modules, the Options module (strikes and option prices stay in the listing currency),
+            intraday data (named in a warning), the exchange rates themselves and the other datasets of
+            the Toolkit that hold amounts as published (price targets, the dividend and earnings
+            calendars, earnings surprises, insider and institutional figures, executive compensation,
+            segment revenues). A ticker whose listing currency is unknown is taken to be listed in the
+            currency, and one without an exchange rate has no prices in it; both are named in a warning.
+            Prices passed to the Toolkit (historical) come without the currency they are listed in, so
+            they cannot be combined with a currency: convert them before passing them instead.
 
         Basket:
 
@@ -630,11 +648,13 @@ class Toolkit:
         self._daily_historical_data_params: tuple | None = None
         # Per period, the daily data and the settings its conversion was made with.
         self._period_historical_data_sources: dict[str, tuple] = {}
-        # The historical data in the currency of the Toolkit per period (empty when no ticker
-        # needs converting), the daily data and listing currencies it was converted from, the
-        # tickers without a listing currency and what a calculation on it is told.
-        self._currency_historical_data: dict[str, pd.DataFrame] = {}
-        self._currency_historical_data_source: tuple | None = None
+        # With a currency: the daily data as listed that the daily data was converted from (a
+        # value at a date takes the rate of that date, see _get_currency_prices), the currency
+        # the prices of each ticker are listed in, the daily exchange rates that convert them
+        # and what every calculation on the converted data is told.
+        self._listed_daily_historical_data: pd.DataFrame = pd.DataFrame()
+        self._price_currencies: dict[str, str] | None = None
+        self._price_exchange_rates: pd.DataFrame = pd.DataFrame()
         self._currency_warnings: list[str] = []
         # The prices from PRICE_LOOKBACK_DAYS before the start date that the technical
         # indicators and daily ratios are calculated from, per period, with the settings they
@@ -698,10 +718,15 @@ class Toolkit:
             self._cash_flow_statement
         )
 
+        # A currency is that of everything in money, the statements included.
         self._convert_currency = (
-            convert_currency
-            if convert_currency is not None
-            else self._fmp_plan != "Free"
+            True
+            if self._currency
+            else (
+                convert_currency
+                if convert_currency is not None
+                else self._fmp_plan != "Free"
+            )
         )
 
         # Supplied statements get the Total of a basket as they are, without a currency check.
@@ -834,6 +859,7 @@ class Toolkit:
             sleep_timer=self._sleep_timer,
             user_subscription=self._fmp_plan,
             analyst_estimates_cache=self._analyst_estimates_cache,
+            analyst_estimates_conversion=self._convert_analyst_estimates,
             period_end_dates=lambda: self._get_daily_start_dates(
                 self._get_module_statement("balance_sheet_statement", "Ratios")
             ),
@@ -1167,7 +1193,7 @@ class Toolkit:
         # for that period.
         performance = Performance(
             tickers=lambda: self._get_historical_tickers(include_benchmark=False),
-            historical_data=LazyDict(self._get_currency_historical_data),
+            historical_data=LazyDict(self._get_module_historical_data),
             risk_free_rate_data=LazyDict(
                 lambda period: self._get_module_risk_free_rate(period)["Adj Close"]
             ),
@@ -1238,7 +1264,7 @@ class Toolkit:
         # for that period.
         risk = Risk(
             tickers=lambda: self._get_historical_tickers(include_benchmark=True),
-            historical_data=LazyDict(self._get_currency_historical_data),
+            historical_data=LazyDict(self._get_module_historical_data),
             risk_free_rate_data=LazyDict(
                 lambda period: self._get_module_risk_free_rate(period)["Adj Close"]
             ),
@@ -1280,10 +1306,6 @@ class Toolkit:
         # benchmark is its "Benchmark" column and another ticker is retrieved for the same dates.
         risk._benchmark_name = self._benchmark_ticker
         risk._other_returns_function = self._other_returns
-
-        # With a currency the Close, and so the market cap of SRISK, is in it while the
-        # liabilities of the statements are not, so SRISK is refused.
-        risk._currency = self._currency
 
         if self._portfolio_weights:
             risk._portfolio_weights = self._portfolio_weights
@@ -1355,8 +1377,8 @@ class Toolkit:
         """
         A Toolkit of other tickers (sector funds, a fund's holdings, earlier crises) that
         shares this one's key, cache and source. It is unrounded, as its results are used in
-        calculations that are rounded once at the end. With a currency, the historical data
-        of its Risk, Performance and Portfolio modules is in that currency.
+        calculations that are rounded once at the end. With a currency, its prices are in
+        that currency.
         """
         return Toolkit(
             tickers=tickers,
@@ -1376,13 +1398,8 @@ class Toolkit:
         The returns of other tickers (style indices, say) over this Toolkit's dates, a column
         per ticker, in the currency of the Toolkit when it has one.
         """
-        if self._currency:
-            return self._other_toolkit(
-                tickers, self._start_date, self._end_date, self._currency
-            )._get_currency_historical_data(period)["Return"]
-
         returns = self._other_toolkit(
-            tickers, self._start_date, self._end_date
+            tickers, self._start_date, self._end_date, self._currency
         ).get_historical_data(period=period)["Return"]
 
         # One ticker comes back as a Series.
@@ -1492,7 +1509,7 @@ class Toolkit:
 
         # The prices and the risk free rate of a period are retrieved when a calculation
         # first needs them.
-        historical_data = LazyDict(self._get_currency_historical_data)
+        historical_data = LazyDict(self._get_module_historical_data)
         risk_free_rate_data = LazyDict(
             lambda period: self._get_module_risk_free_rate(period)["Adj Close"]
         )
@@ -1517,12 +1534,9 @@ class Toolkit:
                 end=self._end_date,
                 other_toolkit=self._other_toolkit,
             ),
-            # Prices passed to the Toolkit come without the currency they are listed in, and
-            # those of a Toolkit with a currency are all in that one.
+            # Prices passed to the Toolkit come without the currency they are listed in.
             currency_function=(
-                self._get_listing_currencies
-                if self._historical.empty and not self._currency
-                else None
+                self._get_listing_currencies if self._historical.empty else None
             ),
             rounding=self._rounding,
             start_date=self._start_date,
@@ -1760,19 +1774,30 @@ class Toolkit:
             )
         )
 
-    def _get_listing_currencies(self) -> pd.Series:
+    def _get_listing_currencies(self, as_listed: bool = False) -> pd.Series:
         """
-        Returns the currency each ticker is listed in, which its prices are quoted in.
+        Returns the currency the prices of each ticker are in: the currency it is listed in,
+        or the currency of the Toolkit when it has one, as its prices are converted to it.
+
+        Args:
+            as_listed (bool, optional): Whether to return the currency each ticker is listed
+                in, also with a currency. Defaults to False.
 
         Returns:
             pd.Series: The currency per ticker, empty when it is unknown.
         """
         statistics = self.get_historical_statistics()
         if isinstance(statistics, pd.Series):
-            return pd.Series({self._tickers[0]: statistics.get("Currency")})
-        if statistics.empty or "Currency" not in statistics.index:
-            return pd.Series(dtype=object)
-        return statistics.loc["Currency"]
+            currencies = pd.Series({self._tickers[0]: statistics.get("Currency")})
+        elif statistics.empty or "Currency" not in statistics.index:
+            currencies = pd.Series(dtype=object)
+        else:
+            currencies = statistics.loc["Currency"]
+
+        if self._currency and not as_listed:
+            return pd.Series(self._currency, index=currencies.index, dtype=object)
+
+        return currencies
 
     def get_profile(self, show_columns: str | list[str] | None = None):
         """
@@ -1838,6 +1863,11 @@ class Toolkit:
                     api_key=self._api_key,
                     user_subscription=self._fmp_plan,
                 ),
+            )
+            self._profile = self._convert_at_latest_rate(
+                self._profile,
+                ["Price", "Last Dividend", "Change", "DCF", "DCF Difference"],
+                major_rows=("Market Capitalization",),
             )
 
         if self._remove_invalid_tickers:
@@ -1912,6 +1942,23 @@ class Toolkit:
                     api_key=self._api_key,
                     user_subscription=self._fmp_plan,
                 ),
+            )
+            self._quote = self._convert_at_latest_rate(
+                self._quote,
+                [
+                    "Price",
+                    "Change",
+                    "Day Low",
+                    "Day High",
+                    "Year High",
+                    "Year Low",
+                    "Price Average 50 Days",
+                    "Price Average 200 Days",
+                    "Open",
+                    "Previous Close",
+                    "EPS",
+                ],
+                major_rows=("Market Capitalization",),
             )
 
         if self._remove_invalid_tickers:
@@ -2120,6 +2167,9 @@ class Toolkit:
                     sleep_timer=self._sleep_timer,
                     user_subscription=self._fmp_plan,
                 ),
+            )
+            self._analyst_estimates = self._convert_analyst_estimates(
+                self._analyst_estimates
             )
 
         if self._remove_invalid_tickers:
@@ -3004,6 +3054,16 @@ class Toolkit:
                     columns={self._benchmark_ticker: "Benchmark"}, level=1
                 )
 
+            # Converted here, where the prices enter the Toolkit, so every period and module
+            # calculates in the currency without a conversion of its own.
+            if self._currency and not self._daily_historical_data.empty:
+                self._listed_daily_historical_data = self._daily_historical_data
+                self._daily_historical_data, self._currency_warnings = (
+                    self._convert_to_currency(
+                        self._daily_historical_data, self._start_date, return_column
+                    )
+                )
+
         if self._remove_invalid_tickers:
             self._tickers = [
                 ticker
@@ -3013,6 +3073,10 @@ class Toolkit:
 
         if self._daily_historical_data.empty:
             return pd.DataFrame()
+
+        # On every request, as the MCP server keeps a Toolkit for many of them.
+        for warning in self._currency_warnings:
+            logger.warning(warning)
 
         # Named as the other periods are, whichever is requested first.
         if self._daily_historical_data.index.name != "Date":
@@ -3236,6 +3300,14 @@ class Toolkit:
 
         if self._intraday_historical_data.empty:
             return pd.DataFrame()
+
+        # Converting every minute at a rate of that minute needs intraday exchange rates.
+        if self._currency:
+            logger.warning(
+                "The intraday data is in the currency each ticker is listed in, not converted "
+                "to %s.",
+                self._currency,
+            )
 
         if self._remove_invalid_tickers:
             self._tickers = [
@@ -5577,7 +5649,19 @@ class Toolkit:
         )
 
         return apply_rounding(
-            _add_price_target_metrics(self._price_targets, prices),
+            _add_price_target_metrics(
+                # The targets are prices, in the currency of the quote's price.
+                self._convert_at_latest_rate(
+                    self._price_targets,
+                    [
+                        row
+                        for row in self._price_targets.index
+                        if str(row).startswith("Target ")
+                        or str(row).endswith(" Average")
+                    ],
+                ),
+                prices,
+            ),
             rounding if rounding is not None else self._rounding,
         )
 
@@ -6441,14 +6525,20 @@ class Toolkit:
                 self.get_statistics_statement()
 
             if not self._statistics_statement.empty:
+                reported_currencies = self._statistics_statement.xs(
+                    "Reported Currency", axis=0, level=1
+                )
                 (
                     self._statement_currencies,
                     self._currencies,
                 ) = currencies_model.determine_currencies(
-                    statement_currencies=self._statistics_statement.xs(
-                        "Reported Currency", axis=0, level=1
+                    statement_currencies=reported_currencies,
+                    # With a currency the prices are in it, and so the statements go to it.
+                    historical_currencies=(
+                        pd.Series(self._currency, index=reported_currencies.index)
+                        if self._currency
+                        else self._historical_statistics.loc["Currency"]
                     ),
-                    historical_currencies=self._historical_statistics.loc["Currency"],
                 )
 
         # Separate same-currency comparisons from actual exchange rates; GBP and GBp are the same currency in different units, so there is no rate to retrieve for that pair either, and the unit difference is applied as a factor during conversion.
@@ -7692,11 +7782,12 @@ class Toolkit:
 
     def _get_price_currencies(self, tickers: list[str]) -> dict[str, str]:
         """
-        Returns the currency the prices of each ticker of the historical data are in, the
-        Benchmark included. It is the currency of the historical statistics, and for a
+        Returns the currency the prices of each ticker of the historical data are listed in,
+        the Benchmark included. It is the currency of the historical statistics, and for a
         currency or crypto pair without one (FinancialModelingPrep has no profile for BTCUSD)
         the one its symbol ends in. A ticker without a currency is left out, and so is a
-        Treasury yield, which is a rate rather than a price.
+        Treasury yield, which is a rate rather than a price. The currencies are retrieved
+        once per set of tickers.
 
         Args:
             tickers (list[str]): The tickers of the historical data.
@@ -7704,7 +7795,16 @@ class Toolkit:
         Returns:
             dict[str, str]: The currency per ticker, e.g. {"VOD.L": "GBp", "Benchmark": "USD"}.
         """
-        listed = self._get_listing_currencies().to_dict()
+        if self._price_currencies is not None and set(tickers) <= set(
+            self._price_currencies["tickers"]
+        ):
+            return {
+                ticker: currency
+                for ticker, currency in self._price_currencies["currencies"].items()
+                if ticker in tickers
+            }
+
+        listed = self._get_listing_currencies(as_listed=True).to_dict()
         if self._benchmark_ticker and "Benchmark" in tickers:
             listed["Benchmark"] = (
                 self._other_toolkit(
@@ -7723,13 +7823,17 @@ class Toolkit:
             if listing and symbol not in TREASURY_YIELD_TICKERS:
                 currencies[ticker] = listing
 
+        self._price_currencies = {"tickers": list(tickers), "currencies": currencies}
+
         return currencies
 
     def _get_exchange_rates(self, currencies: dict[str, str]) -> pd.DataFrame:
         """
         Returns the daily exchange rates that convert these currencies to the currency of the
-        Toolkit, from ten days before the start date so the first days have the last rate
-        before them.
+        Toolkit. They start ten days before the prices the technical indicators look back on
+        (PRICE_LOOKBACK_DAYS before the start date), so the first days have the last rate
+        before them, and run up to today, so a quote or profile takes the latest rate. They
+        are retrieved once and again only for a rate that is not among them.
 
         Args:
             currencies (dict[str, str]): The currency per ticker, e.g. {"VOD.L": "GBp"}.
@@ -7744,14 +7848,18 @@ class Toolkit:
         rate_tickers = portfolio_model.get_exchange_rate_tickers(
             currencies, self._currency
         )
+        if set(rate_tickers) <= set(self._price_exchange_rates.columns):
+            return self._price_exchange_rates[rate_tickers]
+
         exchange_rates = pd.DataFrame(columns=rate_tickers, dtype=float)
         if rate_tickers:
             rates = self._other_toolkit(
                 rate_tickers,
                 (
-                    datetime.strptime(self._start_date, "%Y-%m-%d") - timedelta(days=10)
+                    datetime.strptime(self._start_date, "%Y-%m-%d")
+                    - timedelta(days=PRICE_LOOKBACK_DAYS + 10)
                 ).strftime("%Y-%m-%d"),
-                self._end_date,
+                max(self._end_date, datetime.now().strftime("%Y-%m-%d")),
             ).get_historical_data(period="daily")
             if not rates.empty:
                 # One rate comes back without the ticker level.
@@ -7761,144 +7869,99 @@ class Toolkit:
                     else rates["Adj Close"].reindex(columns=rate_tickers)
                 )
 
+        # Only the rates found are kept, so a rate that was not is retrieved again.
+        self._price_exchange_rates = exchange_rates.dropna(axis=1, how="all")
+
         return exchange_rates
 
-    def _get_currency_historical_data(self, period: str) -> pd.DataFrame:
+    def _convert_to_currency(
+        self,
+        daily_historical_data: pd.DataFrame,
+        start: str | None,
+        return_column: str,
+    ) -> tuple[pd.DataFrame, list[str]]:
         """
-        Returns the historical data of a period for the Risk, Performance and Portfolio
-        modules: that of the other modules (see _get_module_historical_data), converted to the
-        currency of the Toolkit when it has one. The daily data is converted from the currency
-        each ticker and the Benchmark is listed in at the exchange rate of each day (see
-        historical_model.convert_historical_data_currency) and the weekly, monthly, quarterly
-        and yearly data is converted from that, so each day's prices and dividends are at that
-        day's rate.
+        Converts daily historical data from the currency each ticker and the Benchmark is
+        listed in to the currency of the Toolkit at the exchange rate of each day (see
+        historical_model.convert_historical_data_currency), as it is retrieved.
 
-        The currencies and exchange rates are retrieved once and the conversion is kept until
-        the daily data is retrieved again, as the prices are. A ticker without a currency is
-        taken to be listed in the currency of the Toolkit, and prices without an exchange rate
-        (from before it starts, or of a rate there is none of) are left out; both are logged,
-        on every calculation as the MCP server keeps a Toolkit for many requests. Intraday
-        data is not converted, which is logged as well.
+        A ticker without a currency is taken to be listed in the currency of the Toolkit, and
+        prices without an exchange rate (from before it starts, or of a rate there is none
+        of) are left out; the warnings say both.
 
         Args:
-            period (str): "intraday", "daily", "weekly", "monthly", "quarterly" or "yearly".
+            daily_historical_data (pd.DataFrame): The daily historical data as listed, with
+                (column, ticker) columns.
+            start (str | None): The date the Cumulative Return starts from, None for the first
+                date of the data.
+            return_column (str): The column the Return is calculated from.
 
         Returns:
-            pd.DataFrame: The historical data of the period, in the currency of the Toolkit.
-
-        Raises:
-            InvalidArgumentError: For any other period, naming the periods.
-            ValueError: When none of the tickers has an exchange rate, naming the rates; nothing
-                is kept then, so the next calculation retrieves them again.
+            tuple[pd.DataFrame, list[str]]: The daily historical data in the currency and the
+                warnings about the tickers left unconverted or without prices.
         """
-        historical_data = self._get_module_historical_data(period)
+        tickers = daily_historical_data.columns.get_level_values(1).unique().tolist()
+        currencies = self._get_price_currencies(tickers)
+        exchange_rates = self._get_exchange_rates(currencies)
+        converted = _convert_historical_data_currency(
+            daily_historical_data=daily_historical_data,
+            currencies=currencies,
+            currency=self._currency,
+            exchange_rates=exchange_rates,
+            start=start,
+            end=self._end_date,
+            return_column=return_column,
+        )
 
-        if not self._currency or historical_data.empty:
-            return historical_data
+        listed = daily_historical_data[return_column].notna()
+        unconverted = listed & converted[return_column].isna()
+        warnings = []
 
-        if period == "intraday":
-            logger.warning(
-                "The intraday data is in the currency each ticker is listed in, not converted "
-                "to %s.",
-                self._currency,
+        unknown = [
+            self._benchmark_ticker if ticker == "Benchmark" else ticker
+            for ticker in tickers
+            if ticker not in currencies
+            and (self._benchmark_ticker if ticker == "Benchmark" else ticker)
+            not in TREASURY_YIELD_TICKERS
+            and listed[ticker].any()
+        ]
+        if unknown:
+            warnings.append(
+                f"No currency found for {', '.join(unknown)}, so their prices are taken to "
+                f"be in {self._currency} and are not converted."
             )
-            return historical_data
 
-        daily_historical_data = self._daily_historical_data
-        settings = self._daily_historical_data_params
-        return_column = settings[1] if settings else "Adj Close"
-        source = self._currency_historical_data_source
-
-        if source is None or source[0] is not daily_historical_data:
-            tickers = (
-                daily_historical_data.columns.get_level_values(1).unique().tolist()
-            )
-            currencies = self._get_price_currencies(tickers)
-            exchange_rates = self._get_exchange_rates(currencies)
-            converted = _convert_historical_data_currency(
-                daily_historical_data=daily_historical_data,
-                currencies=currencies,
-                currency=self._currency,
-                exchange_rates=exchange_rates,
-                start=self._start_date,
-                end=self._end_date,
-                return_column=return_column,
-            )
-            listed = daily_historical_data[return_column].notna()
-            unconverted = listed & converted[return_column].isna()
-
-            def named(names):
-                return ", ".join(
-                    str(self._benchmark_ticker) if name == "Benchmark" else name
-                    for name in names
+        # An exchange rate there is none of leaves a ticker without prices, and one that
+        # starts after the prices leaves them without a value up to a date of its own.
+        without = [
+            ticker
+            for ticker in tickers
+            if listed[ticker].any() and unconverted[ticker][listed[ticker]].all()
+        ]
+        if without:
+            warnings.append(
+                f"No exchange rate to {self._currency} is available for "
+                + ", ".join(
+                    f"{self._benchmark_ticker if ticker == 'Benchmark' else ticker} "
+                    f"({currencies.get(ticker)})"
+                    for ticker in without
                 )
-
-            # Without a price in the currency for any of the tickers there is nothing to
-            # calculate on, which the calculation would report as missing data.
-            holdings = [ticker for ticker in tickers if ticker != "Benchmark"]
-            if (
-                unconverted[holdings].to_numpy().any()
-                and not converted[return_column][holdings].notna().to_numpy().any()
-            ):
-                without = unconverted[holdings].columns[unconverted[holdings].any()]
-                raise ValueError(
-                    f"No exchange rate to {self._currency} is available between "
-                    f"{self._start_date} and {self._end_date} for {named(without)} "
-                    f"({', '.join(exchange_rates.columns[exchange_rates.isna().all()])}), so "
-                    f"there are no prices in {self._currency} to calculate on."
-                )
-
-            # Data in which no ticker needs converting comes back as it is, and is used as it is.
-            self._currency_historical_data = (
-                {} if converted is daily_historical_data else {"daily": converted}
+                + f", so they have no prices in {self._currency}."
             )
-            self._currency_historical_data_source = (
-                daily_historical_data,
-                currencies,
-                exchange_rates,
+        late = unconverted.drop(columns=without)
+        last_unconverted = late[::-1].idxmax()[late.any()]
+        for date in sorted(set(last_unconverted)):
+            names = ", ".join(
+                self._benchmark_ticker if ticker == "Benchmark" else ticker
+                for ticker in last_unconverted.index[last_unconverted == date]
+            )
+            warnings.append(
+                f"No exchange rate to {self._currency} is available up to {date} for "
+                f"{names}, so their prices up to that date are left out and their returns "
+                "start after it."
             )
 
-            unknown = [
-                ticker
-                for ticker in tickers
-                if ticker not in currencies
-                and (self._benchmark_ticker if ticker == "Benchmark" else ticker)
-                not in TREASURY_YIELD_TICKERS
-                and listed[ticker].any()
-            ]
-            self._currency_warnings = []
-            if unknown:
-                self._currency_warnings.append(
-                    f"No currency found for {named(unknown)}, so their prices are taken to "
-                    f"be in {self._currency} and are not converted."
-                )
-            # An exchange rate that starts after the prices, or that there is none of,
-            # leaves them without a value up to a date of each ticker's own.
-            last_unconverted = unconverted[::-1].idxmax()[unconverted.any()]
-            for date in sorted(set(last_unconverted)):
-                self._currency_warnings.append(
-                    f"No exchange rate to {self._currency} is available up to {date} for "
-                    f"{named(last_unconverted.index[last_unconverted == date])}, so their "
-                    "prices up to that date are left out and their returns start after it."
-                )
-
-        for warning in self._currency_warnings:
-            logger.warning(warning)
-
-        if not self._currency_historical_data:
-            return historical_data
-
-        if period not in self._currency_historical_data:
-            self._currency_historical_data[period] = _convert_daily_to_other_period(
-                period=period,
-                daily_historical_data=self._currency_historical_data["daily"],
-                start=self._start_date,
-                end=self._end_date,
-                rounding=None,
-                return_column=return_column,
-            )
-
-        return self._currency_historical_data[period]
+        return converted, warnings
 
     def _get_currency_prices(self) -> pd.DataFrame:
         """
@@ -7908,9 +7971,9 @@ class Toolkit:
         not trade and a date only the exchange rates have. A ticker that needs no exchange
         rate (and a yield) keeps its own dates.
 
-        The historical data of the modules (see _get_currency_historical_data) keeps the rate
-        of the last trading day on a date a ticker did not trade, as its returns are those
-        between trading days; valued at such a date, a holding has moved with the rate.
+        The historical data (see get_historical_data) keeps the rate of the last trading day
+        on a date a ticker did not trade, as its returns are those between trading days;
+        valued at such a date, a holding has moved with the rate.
 
         Returns:
             pd.DataFrame: The Adj Close per date (rows) and ticker (columns), without rows
@@ -7919,22 +7982,20 @@ class Toolkit:
         Raises:
             ValueError: When none of the tickers has an exchange rate, naming the rates.
         """
-        historical_data = self._get_currency_historical_data("daily")
-
-        source = self._currency_historical_data_source
-
-        if historical_data.empty:
-            return pd.DataFrame(columns=self._tickers)
-        if source is None:
-            return historical_data["Adj Close"]
-
         # Imported when first used, so the Finance Toolkit loads only what is needed.
         from financetoolkit.portfolio import portfolio_model  # noqa: PLC0415
 
-        listed, currencies, exchange_rates = source
-        prices = listed["Adj Close"]
-        dated = exchange_rates.dropna(how="all").index
-        if len(dated):
+        self.get_historical_data(period="daily")
+        listed = self._listed_daily_historical_data
+
+        if listed.empty:
+            return pd.DataFrame(columns=self._tickers)
+
+        prices = listed["Adj Close"].loc[self._start_date : self._end_date]
+        currencies = self._get_price_currencies(prices.columns.tolist())
+        exchange_rates = self._get_exchange_rates(currencies)
+        dated = exchange_rates.loc[: self._end_date].dropna(how="all").index
+        if len(dated) and len(prices):
             prices = prices.reindex(prices.index.union(dated[dated >= prices.index[0]]))
         # Only a price that is converted is carried to the dates after it, where its value
         # moves with the rate; carried as well, a yield would count twice in an average.
@@ -7947,8 +8008,133 @@ class Toolkit:
         ]
         prices[rated] = prices[rated].ffill()
 
-        return _convert_prices_currency(
+        converted = _convert_prices_currency(
             prices, currencies, self._currency, exchange_rates
+        )
+
+        if prices.notna().to_numpy().any() and not converted.notna().to_numpy().any():
+            raise ValueError(
+                f"No exchange rate to {self._currency} is available between "
+                f"{self._start_date} and {self._end_date} for {', '.join(prices.columns)} "
+                f"({', '.join(exchange_rates.columns)}), so there are no prices in "
+                f"{self._currency}."
+            )
+
+        return converted
+
+    def _convert_at_latest_rate(
+        self,
+        data: pd.DataFrame,
+        price_rows: list[str],
+        major_rows: tuple[str, ...] = (),
+    ) -> pd.DataFrame:
+        """
+        Converts the amounts of a company profile, quote or price target, which are those of
+        today, from the currency each ticker is listed in to the currency of the Toolkit at
+        the latest exchange rate.
+
+        Args:
+            data (pd.DataFrame): The data, with the tickers as columns.
+            price_rows (list[str]): The rows quoted as the prices are, in pence for a London
+                listing.
+            major_rows (tuple[str, ...], optional): The rows in the major unit of the listing
+                currency, pounds for a London listing, such as the market cap. Defaults to ().
+
+        Returns:
+            pd.DataFrame: The data with these rows in the currency of the Toolkit and a
+                "Currency" row naming it; the data as it is without a currency.
+        """
+        if not self._currency or data is None or data.empty:
+            return data
+
+        tickers = data.columns.tolist()
+        currencies = self._get_price_currencies(tickers)
+        exchange_rates = self._get_exchange_rates(currencies)
+        today = pd.PeriodIndex([datetime.now().strftime("%Y-%m-%d")], freq="D")
+        factors = _convert_prices_currency(
+            pd.DataFrame(1.0, index=today, columns=tickers),
+            currencies,
+            self._currency,
+            exchange_rates,
+        ).iloc[0]
+        major_factors = _convert_prices_currency(
+            pd.DataFrame(1.0, index=today, columns=tickers),
+            {
+                ticker: currencies_model.get_major_currency(currency)
+                for ticker, currency in currencies.items()
+            },
+            self._currency,
+            exchange_rates,
+        ).iloc[0]
+
+        converted = data.copy()
+        for rows, factor in ((price_rows, factors), (list(major_rows), major_factors)):
+            for row in [row for row in rows if row in converted.index]:
+                converted.loc[row] = (
+                    pd.to_numeric(converted.loc[row], errors="coerce") * factor
+                ).to_numpy()
+
+        # A profile's 52-week range is a text such as "164.08-260.10".
+        if "Range" in converted.index:
+            for ticker in tickers:
+                bounds = str(converted.loc["Range", ticker]).split("-")
+                with contextlib.suppress(ValueError):
+                    converted.loc["Range", ticker] = "-".join(
+                        str(round(float(bound) * factors[ticker], 4))
+                        for bound in bounds
+                    )
+
+        if "Currency" in converted.index:
+            converted.loc["Currency"] = self._currency
+
+        return converted
+
+    def _convert_analyst_estimates(self, estimates: pd.DataFrame) -> pd.DataFrame:
+        """
+        Converts the analyst estimates from the currency each company reports in to the
+        currency of the Toolkit, or without one to the currency of its prices when the
+        financial statements are converted (convert_currency), at the exchange rate of the
+        end date, the rate of the last price of the historical data. A forward P/E then
+        divides a price by earnings in the same currency, also for a company listed in
+        another currency than it reports in. The numbers of analysts stay as they are.
+
+        Args:
+            estimates (pd.DataFrame): The analyst estimates, with (ticker, item) as index and
+                the periods as columns.
+
+        Returns:
+            pd.DataFrame: The estimates in the currency of the Toolkit or of the prices; the
+                estimates as they are without a conversion or without the currencies the
+                companies report in.
+        """
+        if not (self._currency or self._convert_currency) or estimates.empty:
+            return estimates
+
+        self.get_exchange_rates()
+        if self._statement_currencies.empty or self._daily_exchange_rate_data.empty:
+            return estimates
+
+        latest = (
+            self._daily_exchange_rate_data["Adj Close"]
+            .loc[: self._end_date]
+            .ffill()
+            .iloc[-1]
+        )
+
+        return currencies_model.convert_currencies(
+            financial_statement_data=estimates,
+            financial_statement_currencies=self._statement_currencies,
+            exchange_rate_data=pd.DataFrame(
+                [latest.to_numpy()] * len(estimates.columns),
+                index=estimates.columns,
+                columns=latest.index,
+            ),
+            items_not_to_adjust=[
+                item
+                for item in estimates.index.get_level_values(1).unique()
+                if str(item).startswith("Number of Analysts")
+            ],
+            financial_statement_name="analyst estimates",
         )
 
     def _get_lookback_historical_data(self, period: str) -> pd.DataFrame:
@@ -8022,16 +8208,23 @@ class Toolkit:
                 cache=self._cache,
             )
 
-            # The same tickers as the other modules; without earlier prices, their prices.
-            warmup_historical_data = (
-                warmup_historical_data.rename(
-                    columns={self._benchmark_ticker: "Benchmark"}, level=1
+            # The same tickers as the other modules, in the same currency; without earlier
+            # prices, their prices.
+            if warmup_historical_data.empty:
+                warmup_historical_data = daily_historical_data
+            else:
+                warmup_historical_data = (
+                    warmup_historical_data.rename(
+                        columns={self._benchmark_ticker: "Benchmark"}, level=1
+                    )
+                    .rename_axis("Date")
+                    .reindex(columns=daily_historical_data.columns)
                 )
-                .rename_axis("Date")
-                .reindex(columns=daily_historical_data.columns)
-                if not warmup_historical_data.empty
-                else daily_historical_data
-            )
+                # Its warnings are those of the daily data, which every request logs.
+                if self._currency:
+                    warmup_historical_data, _ = self._convert_to_currency(
+                        warmup_historical_data, None, return_column
+                    )
 
             self._lookback_historical_data = {"daily": warmup_historical_data}
             self._lookback_historical_data_params = params

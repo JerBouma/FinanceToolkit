@@ -397,9 +397,9 @@ class ToolkitProvider:
                 rate ("13w", "5y", "10y" or "30y"). Defaults to ``"10y"``.
             toolkit_basket (bool): Whether the Toolkit adds up the tickers into a "Total"
                 (Toolkit(basket=True)). Defaults to ``False``.
-            toolkit_currency (str): The currency of the investor the Risk, Performance and
-                Portfolio modules convert the prices to (Toolkit(currency="EUR")).
-                Defaults to ``""``, each ticker in its listing currency.
+            toolkit_currency (str): The currency every amount of money of the Toolkit is
+                converted to (Toolkit(currency="EUR")). Defaults to ``""``, each ticker in its
+                listing currency.
             portfolio (dict[str, Any] | None): The portfolio of a ``"portfolio"`` category
                 call: transactions, holdings, weights or a preset, with optional
                 start_date, initial_value, rebalancing and currency (see
@@ -787,9 +787,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
-            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
-                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
-                Defaults to "", each ticker in its listing currency.
+            toolkit_currency (str, optional): The currency every amount of money of the
+                Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
+                its listing currency.
 
         Returns:
             list[str]: The notes. An empty list when no transformations were applied or
@@ -807,9 +807,13 @@ class ToolkitProvider:
         # the listing currencies, so it says which it is.
         if toolkit_currency:
             notes.append(
-                f"Prices and returns are converted to {toolkit_currency} at the exchange rate "
-                "of each day, except those of a ticker another note names as left unconverted "
-                "or without an exchange rate."
+                f"Amounts of money are converted to {toolkit_currency}: prices and dividends at "
+                "the exchange rate of each day, financial statements at the closing rate "
+                "(balance sheet) and the fiscal-period average rate (income and cash flow), "
+                "quotes and profiles at the latest rate, analyst estimates at the rate of the "
+                "end date; rates and yields "
+                "are not, nor the prices of a ticker another note names as left unconverted or "
+                "without an exchange rate."
             )
 
         try:
@@ -983,9 +987,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
-            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
-                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
-                Defaults to "", each ticker in its listing currency.
+            toolkit_currency (str, optional): The currency every amount of money of the
+                Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
+                its listing currency.
 
         Returns:
             Toolkit: A Toolkit instance configured for the requested tickers and parameters.
@@ -1074,9 +1078,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
-            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
-                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
-                Defaults to "", each ticker in its listing currency.
+            toolkit_currency (str, optional): The currency every amount of money of the
+                Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
+                its listing currency.
             **kwargs: Arbitrary keyword arguments forwarded to the resolved sub-module method.
 
         Returns:
@@ -1134,9 +1138,9 @@ class ToolkitProvider:
                 ("13w", "5y", "10y" or "30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
-            toolkit_currency (str, optional): The currency of the investor the Risk, Performance
-                and Portfolio modules convert the prices to (Toolkit(currency="EUR")).
-                Defaults to "", each ticker in its listing currency.
+            toolkit_currency (str, optional): The currency every amount of money of the
+                Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
+                its listing currency.
             **kwargs (Any): Additional keyword arguments forwarded to the invoked Toolkit method.
 
         Returns:

@@ -266,7 +266,7 @@ def test_the_currency_is_part_of_the_toolkit(provider):
     assert euros is not default
 
     # An answer in the currency of an investor says so, one in the listing currencies does not.
-    in_euros = "Prices and returns are converted to EUR"
+    in_euros = "Amounts of money are converted to EUR"
     assert not any(
         in_euros in note for note in provider.get_transformation_notes(**arguments)
     )

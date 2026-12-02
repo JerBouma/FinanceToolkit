@@ -592,12 +592,16 @@ direct_methods:
   - "get_stock_splits"
   - "get_insider_trade_statistics"
   - "get_institutional_ownership"
+  - "get_beneficial_ownership"
+  - "get_mutual_fund_holders"
+  - "get_congressional_trades"
   - "get_short_volume"
   - "get_short_interest"
   - "get_stock_grades"
   - "get_price_targets"
   - "get_price_target_history"
   - "get_analyst_recommendations"
+  - "get_analyst_consensus"
   - "get_earnings_call_transcripts"
   # - "get_exchange_rates"
 
@@ -1068,7 +1072,7 @@ tool_groups:
 
   - tool_name:    "etf"
     display_name: "ETF Analysis"
-    description:  "ETFs and other funds: holdings (the 25 largest by weight unless limit= says otherwise), sector and country weightings, information, profile (expense ratio, assets, NAV, premium or discount), tracking against benchmark_ticker (the fund's index or another fund of it), concentration (merge_share_classes=true counts GOOGL and GOOG as one, also in holdings), overlap and active share between funds, look-through valuation, liquidity, the contribution of each holding or sector to the return (and its share of it) and the return without some holdings (exclude=). Requires tickers='VOO,QQQ'; tickers that are not a fund return no data. The holdings carry no sector or country: use the weightings or the Finance Database server. get_contribution and get_return_excluding price the holdings one request each (holdings= limits that). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "ETFs and other funds: holdings (the 25 largest by weight unless limit= says otherwise), sector and country weightings, information, profile (expense ratio, assets, NAV, premium or discount), tracking against benchmark_ticker (the fund's index or another fund of it), concentration (merge_share_classes=true counts GOOGL and GOOG as one, also in holdings), overlap and active share between funds, look-through valuation, liquidity, the contribution of each holding or sector to the return (and its share of it) and the return without some holdings (exclude=). Requires tickers='VOO,QQQ'; tickers that are not a fund return no data. get_holders is the reverse of the holdings: the ETFs and funds that hold tickers='AAPL', largest position first (the 25 largest unless limit= says otherwise). The holdings carry no sector or country: use the weightings or the Finance Database server. get_contribution and get_return_excluding price the holdings one request each (holdings= limits that). search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "etf"
     category:     "ticker"
 
@@ -1219,7 +1223,7 @@ tool_groups:
   # BOTH tickers= and countries= are accepted.
   - tool_name:       "environment"
     display_name:    "Environment & ESG"
-    description:     "Environmental and ESG data: ESG scores per company (tickers='AAPL'), carbon emissions and renewable energy per country (countries='United States'), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Environmental and ESG data: ESG scores and ESG risk ratings with the industry rank per company (tickers='AAPL'), carbon emissions and renewable energy per country (countries='United States'), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "mixed"
     category:        "mixed"
     index_category:  "environment"
@@ -1229,6 +1233,7 @@ tool_groups:
       - "get_carbon_price"
       - "get_climate_scenario"
       - "get_esg_scores"
+      - "get_esg_ratings"
     method_to_module:
       get_carbon_footprint:
         module:   "economics"
@@ -1243,6 +1248,9 @@ tool_groups:
         module:   "economics"
         category: "standalone"
       get_esg_scores:
+        module:   "toolkit"
+        category: "toolkit"
+      get_esg_ratings:
         module:   "toolkit"
         category: "toolkit"
 
@@ -1507,7 +1515,7 @@ tool_groups:
   # ── Discovery ────────────────────────────────────────────────────────────
   - tool_name:    "discovery"
     display_name: "Market Discovery"
-    description:  "Market discovery, without tickers or countries: lists of stocks, ETFs, indices, currencies, commodities and cryptocurrencies, the stock screener (market cap in US dollars; primary_only=true for one listing per company), gainers, losers and most active stocks, sector and industry performance and P/E, index constituents (also on a past date) and their changes, Damodaran's industry statistics, earnings, IPO and split calendars, 8-K filings, insider trades, mergers, and news and press release feeds. The news feeds are the latest articles across the whole market and cannot be narrowed to one company. To screen by classification, use the Finance Database server. The earnings calendar covers the coming week unless start_date/end_date say otherwise. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Market discovery, without tickers or countries: lists of stocks, ETFs, indices, currencies, commodities and cryptocurrencies, the stock screener (market cap in US dollars; primary_only=true for one listing per company), gainers, losers and most active stocks, sector and industry performance and P/E, index constituents (also on a past date) and their changes, Damodaran's industry statistics, earnings, IPO and split calendars, 8-K filings, insider trades, the latest trades of members of Congress (chamber='senate', 'house' or 'both'), mergers, exchange trading hours (and which are open now) and holidays (exchange='NYSE'), the average ESG scores per sector, and news and press release feeds. The news feeds are the latest articles across the whole market and cannot be narrowed to one company. To screen by classification, use the Finance Database server. The earnings calendar covers the coming week unless start_date/end_date say otherwise. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "discovery"
     category:     "discovery"
 
@@ -1515,7 +1523,7 @@ tool_groups:
   # Method list is populated at startup from toolkit_direct_methods above.
   - tool_name:                    "market_data"
     display_name:                 "Raw Financial Data"
-    description:                  "Raw data per ticker: historical prices, income statement, balance sheet and cash flow statement, profile, quote, analyst estimates, price targets, grades and recommendations, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional ownership, short sale volume, short interest with days to cover, earnings call transcripts (the full text of one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Requires tickers='AAPL,MSFT'; currency and crypto pairs as EURUSD or BTCUSD. basket=true adds a 'Total' of the statements. The holdings of funds are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers; get_short_volume is daily short sale volume, get_short_interest the open short positions twice a month. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:                  "Raw data per ticker: historical prices, income statement, balance sheet and cash flow statement, profile, quote, analyst estimates, price targets, grades, recommendations and today's consensus, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional ownership, 13D/13G major holders, mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume, short interest with days to cover, earnings call transcripts (the full text of one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Requires tickers='AAPL,MSFT'; currency and crypto pairs as EURUSD or BTCUSD. basket=true adds a 'Total' of the statements. The holdings of funds are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers; get_short_volume is daily short sale volume, get_short_interest the open short positions twice a month. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:                  "toolkit"
     index_category:               "market_data"
     category:                     "toolkit"
@@ -1616,6 +1624,12 @@ method_defaults:
   # question about its exposure needs. limit= asks for more.
   etf.get_holdings:
     limit: 25
+  # The ETFs holding a large company number in the thousands, and a fund holder list in the
+  # hundreds; the largest 25 are what a question about who holds it needs.
+  etf.get_holders:
+    limit: 25
+  get_mutual_fund_holders:
+    limit: 25
   # Every holding is a price request; 500 covers the S&P 500 in full and keeps a world fund
   # of thousands of holdings to its largest. holdings= asks for others.
   etf.get_contribution:
@@ -1700,6 +1714,9 @@ full_text_methods:
 # ──────────────────────────────────────────────────────────────────────────────
 undated_methods:
   - "etf.get_holdings"
+  - "etf.get_holders"
+  - "market_data.get_mutual_fund_holders"
+  - "market_data.get_analyst_consensus"
   - "etf.get_concentration"
   - "etf.get_overlap"
   - "etf.get_active_share"

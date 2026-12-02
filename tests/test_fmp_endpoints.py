@@ -2121,3 +2121,265 @@ def test_an_unanswered_market_risk_premium_is_empty_and_reported(
     assert premium.empty and list(premium.columns) == []
     assert "The market risk premium could not be retrieved" in caplog.text
     assert reason in caplog.text
+
+
+def test_congressional_trades_join_both_chambers_and_read_the_amount_range(responses):
+    canned, requested = responses
+    canned["senate-trades"] = [
+        {
+            "symbol": "AAPL",
+            "disclosureDate": "2026-11-04",
+            "transactionDate": "2026-10-21",
+            "firstName": "Shelley",
+            "lastName": "Moore Capito",
+            "type": "Purchase",
+            "amount": "$1,001 - $15,000",
+        },
+        {
+            "symbol": "AAPL",
+            "disclosureDate": "2025-02-01",
+            "transactionDate": "2025-01-10",
+            "firstName": "Old",
+            "lastName": "Trade",
+            "type": "Sale",
+            "amount": "$15,001 - $50,000",
+        },
+    ]
+    canned["house-trades"] = [
+        {
+            "symbol": "AAPL",
+            "disclosureDate": "2026-11-24",
+            "transactionDate": "2026-10-14",
+            "firstName": "Harriet",
+            "lastName": "Hageman",
+            "type": "Sale (Full)",
+            "amount": "Over $50,000,000",
+        }
+    ]
+
+    trades, missing = fmp_model.get_congressional_trades(
+        ["AAPL"], "key", start_date="2026-01-01"
+    )
+    trades = trades.loc["AAPL"]
+
+    assert missing == []
+    # Both chambers, in date order, and the trade before the start date left out.
+    assert trades["Chamber"].tolist() == ["House", "Senate"]
+    assert trades["Name"].tolist() == ["Harriet Hageman", "Shelley Moore Capito"]
+    assert trades.loc[pd.Timestamp("2026-10-21"), "Amount Low"] == 1001
+    assert (
+        trades.loc[pd.Timestamp("2026-10-21"), "Amount High"] == 15000
+    )  # noqa: PLR2004
+    # "Over $50,000,000" has no upper bound.
+    assert trades.loc[pd.Timestamp("2026-10-14"), "Amount Low"] == 50_000_000
+    assert pd.isna(trades.loc[pd.Timestamp("2026-10-14"), "Amount High"])
+
+    requested.clear()
+    fmp_model.get_congressional_trades(["AAPL"], "key", chamber="senate")
+    assert [url.split("/stable/")[1].split("?")[0] for url in requested] == [
+        "senate-trades"
+    ]
+
+
+def test_an_unknown_congress_chamber_names_the_options(responses):
+    with pytest.raises(ValueError, match="'senate', 'house' or 'both'"):
+        fmp_model.get_congressional_trades(["AAPL"], "key", chamber="congress")
+
+
+@pytest.mark.parametrize(
+    ("amount", "bounds"),
+    [
+        ("$1,001 - $15,000", (1001, 15000)),
+        ("$50,000,001 +", (50_000_001, None)),
+        ("Over $50,000,000", (50_000_000, None)),
+        ("$5,000", (5000, 5000)),
+        ("", (None, None)),
+    ],
+)
+def test_congressional_amounts_are_read_as_bounds(amount, bounds):
+    low, high = fmp_model.parse_amount_range(amount)
+
+    assert [None if pd.isna(value) else value for value in (low, high)] == list(bounds)
+
+
+def test_beneficial_ownership_keeps_the_cusip_and_gives_the_percentage_as_a_decimal(
+    responses,
+):
+    canned, _ = responses
+    canned["acquisition-of-beneficial-ownership"] = [
+        {
+            "filingDate": "2026-04-29",
+            "acceptedDate": "2026-04-29",
+            "cusip": "037833100",
+            "nameOfReportingPerson": "Vanguard Capital Management",
+            "amountBeneficiallyOwned": 1_310_000_000,
+            "percentOfClass": 8.88,
+            "soleVotingPower": 0,
+            "sharedVotingPower": 1000,
+            "typeOfReportingPerson": "IA",
+        },
+        {
+            "filingDate": "2019-02-11",
+            "cusip": "037833100",
+            "nameOfReportingPerson": "Before the start",
+            "percentOfClass": 6.5,
+        },
+    ]
+
+    filings, _ = fmp_model.get_beneficial_ownership(
+        ["AAPL"], "key", start_date="2020-01-01"
+    )
+    filings = filings.loc["AAPL"]
+
+    assert filings.index.tolist() == [pd.Timestamp("2026-04-29")]
+    assert filings["Percent of Class"].iloc[0] == pytest.approx(0.0888)
+    assert filings["CUSIP"].iloc[0] == "037833100"
+    assert filings["Reporting Person"].iloc[0] == "Vanguard Capital Management"
+
+
+def test_mutual_fund_holders_come_largest_first_with_decimal_weights(responses):
+    canned, _ = responses
+    canned["funds/disclosure-holders-latest"] = [
+        {
+            "cik": "0000071958",
+            "holder": "NICHOLAS FUND, INC.",
+            "shares": 540375,
+            "dateReported": "2026-10-31",
+            "change": -119535,
+            "weightPercent": 4.5,
+        },
+        {
+            "cik": "0000036405",
+            "holder": "VANGUARD INDEX FUNDS",
+            "shares": 480_000_000,
+            "dateReported": "2026-09-30",
+            "change": 1_000_000,
+            "weightPercent": 6.1,
+        },
+    ]
+
+    holders, _ = fmp_model.get_mutual_fund_holders(["AAPL"], "key")
+    holders = holders.loc["AAPL"]
+
+    assert holders.index.tolist() == ["VANGUARD INDEX FUNDS", "NICHOLAS FUND, INC."]
+    assert holders.loc["NICHOLAS FUND, INC.", "Weight"] == pytest.approx(0.045)
+    assert holders.loc["NICHOLAS FUND, INC.", "CIK"] == "0000071958"
+
+
+def test_the_etf_holders_of_a_stock_are_the_largest_positions_first(responses):
+    canned, _ = responses
+    canned["etf/asset-exposure"] = [
+        {
+            "symbol": "ZWT-T.TO",
+            "asset": "AAPL",
+            "sharesNumber": 43831,
+            "weightPercentage": 10.79,
+            "marketValue": 22171836.84,
+        },
+        {
+            "symbol": "VOO",
+            "asset": "AAPL",
+            "sharesNumber": 100_000_000,
+            "weightPercentage": 7.1,
+            "marketValue": 35e9,
+        },
+    ]
+
+    holders, _ = fmp_model.get_etf_asset_exposure(["AAPL"], "key")
+    holders = holders.loc["AAPL"]
+
+    assert holders.index.tolist() == ["VOO", "ZWT-T.TO"]
+    assert holders.loc["ZWT-T.TO", "Weight"] == pytest.approx(0.1079)
+
+
+def test_the_analyst_consensus_adds_the_measures_to_the_counts(responses):
+    canned, _ = responses
+    canned["grades-consensus"] = [
+        {
+            "symbol": "AAPL",
+            "strongBuy": 1,
+            "buy": 70,
+            "hold": 32,
+            "sell": 9,
+            "strongSell": 0,
+            "consensus": "Buy",
+        }
+    ]
+
+    consensus, _ = fmp_model.get_analyst_consensus(["AAPL"], "key")
+    aapl = consensus["AAPL"]
+
+    assert aapl["Analysts"] == 112  # noqa: PLR2004
+    # (1 + 70) / 112
+    assert aapl["Buy Share"] == pytest.approx(71 / 112)
+    # (1 × 1 + 2 × 70 + 3 × 32 + 4 × 9 + 5 × 0) / 112
+    assert aapl["Mean Recommendation"] == pytest.approx(273 / 112)
+    assert aapl["Consensus"] == "Buy"
+
+
+def test_esg_ratings_are_per_fiscal_year_and_ticker(responses):
+    canned, _ = responses
+    canned["esg-ratings"] = [
+        {
+            "symbol": "AAPL",
+            "industry": "CONSUMER ELECTRONICS",
+            "fiscalYear": 2024,
+            "ESGRiskRating": "A",
+            "industryRank": "1 out of 5",
+        },
+        {
+            "symbol": "AAPL",
+            "industry": "CONSUMER ELECTRONICS",
+            "fiscalYear": 2018,
+            "ESGRiskRating": "B",
+            "industryRank": "4 out of 5",
+        },
+    ]
+
+    ratings, _ = fmp_model.get_esg_ratings(["AAPL"], "key", start_date="2020-01-01")
+
+    assert ratings.index.tolist() == [pd.Period("2024", freq="Y")]
+    assert ratings[("ESG Risk Rating", "AAPL")].iloc[0] == "A"
+    assert ratings[("Industry Rank", "AAPL")].iloc[0] == "1 out of 5"
+
+
+def test_the_toolkit_keeps_tickers_without_congressional_trades(
+    responses, cache_location, caplog, monkeypatch
+):
+    canned, _ = responses
+    canned["senate-trades"] = [
+        {
+            "symbol": "AAPL",
+            "disclosureDate": "2026-11-04",
+            "transactionDate": "2026-10-21",
+            "firstName": "Shelley",
+            "lastName": "Moore Capito",
+            "type": "Purchase",
+            "amount": "$1,001 - $15,000",
+        }
+    ]
+
+    def answer_aapl_only(
+        url, sleep_timer=True, raw=False, user_subscription="Free"
+    ):  # noqa: ARG001
+        endpoint = url.split("/stable/")[1].split("?")[0]
+        records = canned.get(endpoint, []) if "symbol=AAPL" in url else []
+        return records if raw else pd.DataFrame(records)
+
+    toolkit = toolkit_controller.Toolkit(
+        ["AAPL", "MSFT"],
+        api_key="test-key",
+        sleep_timer=False,
+        use_cached_data=cache_location,
+        benchmark_ticker=None,
+        start_date="2026-01-01",
+        end_date="2026-11-30",
+    )
+    monkeypatch.setattr(fmp_model, "get_financial_data", answer_aapl_only)
+
+    trades = toolkit.get_congressional_trades(chamber="senate")
+
+    assert set(trades.index.get_level_values(0)) == {"AAPL"}
+    # A company nobody in Congress traded is an answer, not an invalid ticker.
+    assert toolkit._tickers == ["AAPL", "MSFT"]
+    assert "No congressional trades data is available for MSFT" in caplog.text

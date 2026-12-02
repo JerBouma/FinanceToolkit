@@ -14,6 +14,9 @@ from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
 from financetoolkit.economics.helpers import COUNTRY_CODES
 from financetoolkit.fmp_model import (
+    CONGRESS_CHAMBERS,
+    check_congress_chamber,
+    format_congressional_trades,
     get_financial_data,
     to_financial_modeling_prep_symbols,
 )
@@ -47,6 +50,7 @@ def get_cached_financial_data(
     url: str,
     user_subscription: str = "Free",
     sleep_timer: bool = True,
+    dataset: str = "discovery",
 ) -> pd.DataFrame:
     """
     Retrieve a discovery endpoint, serving it from the cache when it is still fresh.
@@ -60,6 +64,8 @@ def get_cached_financial_data(
         url (str): The full request URL, including the API key.
         user_subscription (str): The subscription type of the user. Defaults to "Free".
         sleep_timer (bool): Whether to wait and retry when the rate limit is reached.
+        dataset (str): The dataset the response is cached under, whose cache policy sets
+            how long it stays fresh. Defaults to "discovery".
 
     Returns:
         pd.DataFrame: The endpoint's response, either freshly retrieved or cached, and an
@@ -73,7 +79,7 @@ def get_cached_financial_data(
     if cache is not None:
         cached_response = cache.get(
             source=policy_model.FINANCIAL_MODELING_PREP,
-            dataset="discovery",
+            dataset=dataset,
             entity=entity,
         )
 
@@ -100,7 +106,7 @@ def get_cached_financial_data(
     ):
         cache.set(
             source=policy_model.FINANCIAL_MODELING_PREP,
-            dataset="discovery",
+            dataset=dataset,
             entity=entity,
             data=response,
         )
@@ -3108,3 +3114,220 @@ def get_insider_trading_latest(
     )
 
     return insider_trading.set_index("Symbol")
+
+
+def get_congressional_trades_latest(
+    api_key: str,
+    chamber: str = "both",
+    limit: int = 100,
+    page: int = 0,
+    user_subscription: str = "Free",
+) -> pd.DataFrame:
+    """
+    Get the most recent trades members of the United States Senate and House of
+    Representatives disclosed under the STOCK Act.
+
+    Args:
+        api_key (str): the API key from Financial Modeling Prep.
+        chamber (str, optional): "senate", "house" or "both". Defaults to "both".
+        limit (int, optional): The number of trades to return per chamber. Defaults to 100.
+        page (int, optional): The page number to retrieve. Defaults to 0.
+        user_subscription (str, optional): The user subscription level. Defaults to "Free".
+
+    Returns:
+        pd.DataFrame: The latest trades, indexed by symbol, the latest disclosures first.
+    """
+    frames = []
+
+    for name in check_congress_chamber(chamber):
+        trades = get_cached_financial_data(
+            url=(
+                f"https://financialmodelingprep.com/stable/{name}-latest"
+                f"?page={page}&limit={limit}&apikey={api_key}"
+            ),
+            user_subscription=user_subscription,
+        )
+
+        if "transactionDate" in trades.columns:
+            frames.append(format_congressional_trades(trades, CONGRESS_CHAMBERS[name]))
+
+    if not frames:
+        return pd.DataFrame()
+
+    trades = pd.concat(frames, ignore_index=True).sort_values(
+        ["Disclosure Date", "Transaction Date"], ascending=False, kind="stable"
+    )
+
+    return trades.set_index("Symbol")
+
+
+def get_exchange_market_hours(
+    api_key: str, exchange: str | None = None, user_subscription: str = "Free"
+) -> pd.DataFrame:
+    """
+    Get the regular trading hours of stock exchanges and whether each is open now.
+
+    Args:
+        api_key (str): the API key from Financial Modeling Prep.
+        exchange (str | None, optional): The exchange, such as "NASDAQ". Defaults to None,
+            which returns every exchange.
+        user_subscription (str, optional): The user subscription level. Defaults to "Free".
+
+    Returns:
+        pd.DataFrame: The name, opening and closing hour (with their UTC offset), time zone
+        and whether the market is open, indexed by exchange.
+    """
+    url = (
+        "https://financialmodelingprep.com/stable/exchange-market-hours"
+        f"?exchange={quote(exchange)}&apikey={api_key}"
+        if exchange
+        else f"https://financialmodelingprep.com/stable/all-exchange-market-hours?apikey={api_key}"
+    )
+
+    # Whether a market is open changes with the clock, so it is cached for a minute only.
+    hours = get_cached_financial_data(
+        url=url, user_subscription=user_subscription, dataset="market_hours"
+    )
+
+    if "exchange" not in hours.columns:
+        return pd.DataFrame()
+
+    hours = hours.rename(
+        columns={
+            "exchange": "Exchange",
+            "name": "Name",
+            "openingHour": "Opening Hour",
+            "closingHour": "Closing Hour",
+            "timezone": "Timezone",
+            "isMarketOpen": "Is Market Open",
+        }
+    )
+    columns = ["Name", "Opening Hour", "Closing Hour", "Timezone", "Is Market Open"]
+
+    return hours.set_index("Exchange").sort_index()[
+        [column for column in columns if column in hours.columns]
+    ]
+
+
+# The holidays of the coming year when no range is given.
+HOLIDAY_RANGE_DAYS = 365
+
+
+def get_exchange_holidays(
+    api_key: str,
+    exchange: str = "NYSE",
+    start_date: str | None = None,
+    end_date: str | None = None,
+    user_subscription: str = "Free",
+) -> pd.DataFrame:
+    """
+    Get the holidays of a stock exchange: the days it is closed and the days it closes
+    (or opens) at another time than usual.
+
+    Args:
+        api_key (str): the API key from Financial Modeling Prep.
+        exchange (str, optional): The exchange, such as "NYSE". Defaults to "NYSE".
+        start_date (str | None, optional): The first date. Defaults to None, which is today.
+        end_date (str | None, optional): The last date. Defaults to None, which is a year
+            after the start date.
+        user_subscription (str, optional): The user subscription level. Defaults to "Free".
+
+    Returns:
+        pd.DataFrame: The holidays indexed by date, with their name, whether the exchange is
+        closed and the adjusted opening and closing time of a shortened day.
+    """
+    start = pd.Timestamp(start_date) if start_date else pd.Timestamp.today().normalize()
+    end = (
+        pd.Timestamp(end_date)
+        if end_date
+        else start + pd.Timedelta(days=HOLIDAY_RANGE_DAYS)
+    )
+    url = (
+        "https://financialmodelingprep.com/stable/holidays-by-exchange"
+        f"?exchange={quote(exchange)}&from={start:%Y-%m-%d}&to={end:%Y-%m-%d}&apikey={api_key}"
+    )
+
+    holidays = get_cached_financial_data(url=url, user_subscription=user_subscription)
+
+    if "date" not in holidays.columns:
+        return pd.DataFrame()
+
+    holidays["date"] = pd.to_datetime(holidays["date"], errors="coerce")
+    # A shortened day has an adjusted time and no closure; read as a closure only when
+    # the exchange says so.
+    if "isClosed" in holidays.columns:
+        holidays["isClosed"] = holidays["isClosed"].astype("boolean").fillna(False)
+    holidays = holidays.rename(
+        columns={
+            "date": "Date",
+            "exchange": "Exchange",
+            "name": "Name",
+            "isClosed": "Is Closed",
+            "adjOpenTime": "Adjusted Open Time",
+            "adjCloseTime": "Adjusted Close Time",
+        }
+    )
+    # The endpoint can answer with more than the range, so it is applied here.
+    holidays = holidays.set_index("Date").sort_index().loc[start:end]
+    columns = [
+        "Exchange",
+        "Name",
+        "Is Closed",
+        "Adjusted Open Time",
+        "Adjusted Close Time",
+    ]
+
+    return holidays[[column for column in columns if column in holidays.columns]]
+
+
+def get_esg_benchmark(
+    api_key: str, year: int | None = None, user_subscription: str = "Free"
+) -> pd.DataFrame:
+    """
+    Get the average Environmental, Social, Governance and ESG scores per sector, the
+    benchmark a company's ESG scores are compared with.
+
+    Args:
+        api_key (str): the API key from Financial Modeling Prep.
+        year (int | None, optional): The fiscal year. Defaults to None, which returns every
+            year.
+        user_subscription (str, optional): The user subscription level. Defaults to "Free".
+
+    Returns:
+        pd.DataFrame: The average scores indexed by fiscal year and sector.
+    """
+    url = "https://financialmodelingprep.com/stable/esg-benchmark?" + (
+        f"year={year}&" if year is not None else ""
+    )
+
+    # The averages change once a year at most.
+    benchmark = get_cached_financial_data(
+        url=f"{url}apikey={api_key}",
+        user_subscription=user_subscription,
+        dataset="esg_benchmark",
+    )
+
+    if "sector" not in benchmark.columns or "fiscalYear" not in benchmark.columns:
+        return pd.DataFrame()
+
+    benchmark = benchmark.rename(
+        columns={
+            "fiscalYear": "Fiscal Year",
+            "sector": "Sector",
+            "period": "Period",
+            "environmentalScore": "Environmental Score",
+            "socialScore": "Social Score",
+            "governanceScore": "Governance Score",
+            "ESGScore": "ESG Score",
+        }
+    )
+    columns = [
+        "Period",
+        "Environmental Score",
+        "Social Score",
+        "Governance Score",
+        "ESG Score",
+    ]
+    benchmark = benchmark.set_index(["Fiscal Year", "Sector"]).sort_index()
+
+    return benchmark[[column for column in columns if column in benchmark.columns]]

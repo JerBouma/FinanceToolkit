@@ -156,6 +156,7 @@ POLICIES: dict[str, CachePolicy] = {
     f"{FINANCIAL_MODELING_PREP}.earnings_calendar": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.dividend_calendar": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.esg_scores": CachePolicy(ttl_seconds=7 * DAY),
+    f"{FINANCIAL_MODELING_PREP}.esg_ratings": CachePolicy(ttl_seconds=7 * DAY),
     f"{FINANCIAL_MODELING_PREP}.revenue_geographic_segmentation": CachePolicy(
         ttl_seconds=7 * DAY
     ),
@@ -176,12 +177,18 @@ POLICIES: dict[str, CachePolicy] = {
     f"{FINANCIAL_MODELING_PREP}.shares_float": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.insider_trade_statistics": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.institutional_ownership": CachePolicy(ttl_seconds=DAY),
+    # Disclosed within days (13D/13G) to weeks (STOCK Act trades, N-PORT holdings).
+    f"{FINANCIAL_MODELING_PREP}.congressional_trades": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.beneficial_ownership": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.mutual_fund_holders": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.stock_grades": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.price_targets": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.price_target_history": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.analyst_recommendations": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.analyst_consensus": CachePolicy(ttl_seconds=DAY),
     # Fund holdings and allocations are republished daily by most issuers.
     f"{FINANCIAL_MODELING_PREP}.etf_holdings": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.etf_holders": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.etf_information": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.etf_country_weightings": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.etf_sector_weightings": CachePolicy(ttl_seconds=DAY),
@@ -198,6 +205,10 @@ POLICIES: dict[str, CachePolicy] = {
     ),
     # Short lived because several are intraday movers rather than static lists.
     f"{FINANCIAL_MODELING_PREP}.discovery": CachePolicy(ttl_seconds=3600),
+    # Whether an exchange is open changes with the clock.
+    f"{FINANCIAL_MODELING_PREP}.market_hours": CachePolicy(ttl_seconds=60),
+    # Sector averages of a fiscal year, which change once a year at most.
+    f"{FINANCIAL_MODELING_PREP}.esg_benchmark": CachePolicy(ttl_seconds=7 * DAY),
     # Probed on every construction, so a short lifetime removes almost all the calls.
     f"{FINANCIAL_MODELING_PREP}.subscription_plan": CachePolicy(ttl_seconds=3600),
     # Describes the instrument rather than its price, so it barely changes.

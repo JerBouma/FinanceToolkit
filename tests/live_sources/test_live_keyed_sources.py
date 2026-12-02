@@ -121,6 +121,11 @@ FMP_SOURCES = {
     "FMP price targets": lambda: toolkit().get_price_targets(),
     "FMP price target history": lambda: toolkit().get_price_target_history(),
     "FMP analyst recommendations": lambda: toolkit().get_analyst_recommendations(),
+    "FMP analyst consensus": lambda: toolkit().get_analyst_consensus(),
+    "FMP congressional trades": lambda: toolkit().get_congressional_trades(),
+    "FMP beneficial ownership": lambda: toolkit().get_beneficial_ownership(),
+    "FMP mutual fund holders": lambda: toolkit().get_mutual_fund_holders(),
+    "FMP ESG ratings": lambda: toolkit().get_esg_ratings(),
     "FMP earnings call transcripts": lambda: toolkit().get_earnings_call_transcripts(),
     "FMP mergers and acquisitions": (
         lambda: toolkit("CVX", "2021-01-01").get_mergers_acquisitions()
@@ -180,6 +185,12 @@ FMP_SOURCES = {
     "FMP market earnings calendar": lambda: discovery().get_earnings_calendar(),
     "FMP 8-K filings": lambda: discovery().get_sec_filings_8k(),
     "FMP latest insider trading": lambda: discovery().get_insider_trading_latest(),
+    "FMP latest congressional trades": (
+        lambda: discovery().get_congressional_trades_latest()
+    ),
+    "FMP exchange market hours": lambda: discovery().get_exchange_market_hours(),
+    "FMP exchange holidays": lambda: discovery().get_exchange_holidays(),
+    "FMP ESG benchmark": lambda: discovery().get_esg_benchmark(),
     # Funds. The lambdas keep the Toolkit from being created when the module is imported.
     "FMP ETF holdings": lambda: fund().etf.get_holdings(),  # noqa: PLW0108
     "FMP ETF information": lambda: fund().etf.get_information(),  # noqa: PLW0108
@@ -189,6 +200,7 @@ FMP_SOURCES = {
     "FMP ETF sector weightings": (
         lambda: fund().etf.get_sector_weightings()  # noqa: PLW0108
     ),
+    "FMP ETF holders": lambda: toolkit().etf.get_holders(),  # noqa: PLW0108
 }
 
 # The FinancialModelingPrep data that must also be current: the latest close, and the

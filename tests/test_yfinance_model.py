@@ -496,11 +496,11 @@ def test_a_52_53_week_company_is_labelled_and_dated_as_from_fmp(monkeypatch):
         statistics_statement=normalized,
     )
     availability = determine_availability_dates(
-        period_ends, statistics_statement=normalized, quarter=True
+        period_ends, statistics_statement=normalized
     )
 
-    # The fourth quarter gets the annual reporting deadline, as with FMP's Q4.
-    assert (availability - period_ends).loc["HD"].dt.days.tolist() == [90, 90, 90, 120]
+    # Yahoo Finance reports no filing dates, so no period has a point-in-time date.
+    assert availability.loc["HD"].isna().all()
 
 
 def test_a_yearly_yahoo_statement_is_a_full_fiscal_year(monkeypatch):

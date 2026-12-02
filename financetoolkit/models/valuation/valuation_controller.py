@@ -983,9 +983,12 @@ class ValuationModels:
         not grow (Easton), the earnings or price are not positive, or no rate solves the valuation
         equation. It is never shown as 0.
         - FinancialModelingPrep keeps the latest consensus for every fiscal year, not the consensus as
-        it stood at the end of each period, so for past periods the estimates may include later
-        revisions, the same as the forward P/E. Only the latest periods are ex-ante estimates;
-        earlier ones show the rate the price implied for the earnings now expected for those years.
+        it stood at the end of each period, so historical periods use today's estimates and look
+        ahead: they may include later revisions, the same as the forward P/E. Only the latest periods
+        are ex-ante estimates; earlier ones show the rate the price implied for the earnings now
+        expected for those years. With point_in_time on the Toolkit, which has no earlier estimates to take, only the
+        last statement period has a value and only with an end date within the last week; every earlier
+        period is NaN, and with an earlier end date the result is empty.
         - On quarterly data FinancialModelingPrep gives estimates for the coming quarters only, so
         only the latest periods have a rate, and the models needing three or five years rarely do.
         - Without daily data from a year before the start date, the dividends of the first periods
@@ -1029,7 +1032,8 @@ class ValuationModels:
         if self._analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return pd.DataFrame()
 
@@ -1216,8 +1220,11 @@ class ValuationModels:
         this takes the book value at its start, so that the residual income of every year is the
         forecast earnings minus the cost of equity on the capital invested at its start (Ohlson,
         1995), which gives the same value.
-        - FinancialModelingPrep keeps the latest consensus for every fiscal year, so for past
-        periods the estimates may include later revisions; only the latest periods are ex-ante.
+        - FinancialModelingPrep keeps the latest consensus for every fiscal year, so historical
+        periods use today's estimates and look ahead: they may include later revisions; only the
+        latest periods are ex-ante. With point_in_time on the Toolkit, which has no earlier estimates to take, only the
+        last statement period has a value and only with an end date within the last week; every earlier
+        period is NaN, and with an earlier end date the result is empty.
         - The value is NaN where the book value per share or the cost of equity is not positive.
 
         As an example:
@@ -1246,7 +1253,8 @@ class ValuationModels:
         if self._analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return pd.DataFrame()
 
@@ -1496,7 +1504,10 @@ class ValuationModels:
         - The dispersion is NaN where the consensus EPS is zero.
         - FinancialModelingPrep keeps the latest estimates for every fiscal year: a fiscal year
         that has been reported mostly shows the dispersion analysts had left at its end, which is
-        small.
+        small, and every year shows today's estimates rather than those known before, so they look
+        ahead. With point_in_time on the Toolkit only the fiscal years after the last one filed have
+        a value, and only with an end date within the last week; with an earlier end date the
+        result is empty.
         - For some fiscal years FinancialModelingPrep gives a high and low estimate that lie a fixed
         12.4% around the mean (AAPL's 2022, 2024, 2030 and 2031), which is not a spread of actual
         forecasts: such years show a dispersion of exactly 0.2481.
@@ -1530,7 +1541,8 @@ class ValuationModels:
         if analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return pd.DataFrame()
 

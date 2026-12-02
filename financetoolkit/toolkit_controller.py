@@ -129,6 +129,10 @@ PRICE_LOOKBACK_DAYS = 366
 # The daily prices that give two returns, the fewest a spread, ratio or regression of returns
 # (and most technical indicators) has a value for.
 MINIMUM_DAILY_OBSERVATIONS = 3
+# FinancialModelingPrep keeps only today's analyst estimates, so with point_in_time they count for an end
+# date at most this many days ago: a weekend and a few holidays, never an earlier quarter.
+ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
+
 # The Treasury yields: rates in percent, which a currency conversion leaves as they are.
 TREASURY_YIELD_TICKERS = ("^IRX", "^FVX", "^TNX", "^TYX")
 
@@ -280,8 +284,11 @@ class Toolkit:
             different mechanism). Defaults to True.
             point_in_time (bool): Use each period's figures only from the day they were filed, as a backtest
             would have seen them: the statements leave out the periods filed after end_date and daily ratios
-            apply a period's figures from its filing day instead of from its period end. See "Point in time"
-            below. Defaults to False.
+            apply a period's figures from its filing day instead of from its period end. This needs the
+            filing dates of FinancialModelingPrep: tickers without them (Yahoo Finance data, supplied
+            statements and companies that do not file with the SEC) are left out of the statements and
+            everything calculated from them, and analyst estimates only count with an end_date in the
+            last 7 days. See "Point in time" below. Defaults to False.
             basket (bool): Analyse the tickers as one basket as well: a company named "Total" is added
             whose financial statements are the sums of those of the tickers, so every ratio and model is
             also calculated for the group as a whole (on the summed figures, not as an average of the
@@ -388,23 +395,35 @@ class Toolkit:
 
             A company files its figures weeks after a period ends, so a backtest that uses them from the
             period end knows them before the market did. With point_in_time=True, a period counts from the
-            first day its figures were public:
+            first day its figures were public, which takes the filing dates FinancialModelingPrep reports:
 
                 - The Accepted Date of the SEC filing: that day, or the next day when the filing was
                   accepted at or after the 16:00 New York close.
                 - Otherwise the day after the Filing Date.
-                - Otherwise, for companies that do not file with the SEC (FinancialModelingPrep then
-                  reports about the period end as the filing date, so a filing date within a week of
-                  the period end is not used) and for sources without filing dates such as
-                  Yahoo Finance, the period end plus 120 days for a fiscal year (and for the quarter that
-                  closes it, which comes with the annual report) and 90 days for another quarter, the
-                  longest common reporting deadlines (the EU Transparency Directive and Form 20-F).
+
+            Point in time is therefore only available with FinancialModelingPrep data and real filing
+            dates. A ticker whose statements have neither date is left out of the statements and of every
+            ratio and model calculated from them, and the tickers left out are logged once: Yahoo Finance
+            data and supplied statements report no filing dates, and for companies that do not file with
+            the SEC FinancialModelingPrep reports about the period end as the filing date, which is not
+            used (a filing date within a week of the period end). Of five tickers of which three have
+            filing dates, the results hold those three. A ticker with filing dates for some periods only
+            keeps those periods; the periods without one are left empty, as are periods filed after
+            end_date. Prices and other data that do not come from the statements keep every ticker.
 
             The statements, and every ratio and model calculated from them, then hold only the periods
             that were public on end_date, so end_date acts as the "as of" date. Daily ratios (show_daily)
             apply each period's figures from that first day, so every day only sees what was public on
             it. The figures themselves are the ones the source reports today: a later restatement
             replaces the originally filed figures, as no source in the Toolkit keeps earlier versions.
+
+            Analyst estimates have no history either: FinancialModelingPrep gives today's consensus for
+            every fiscal year. With point_in_time=True they only count when end_date lies within the last
+            7 days, and then only for the latest period: the forward ratios keep the fiscal years after
+            the last one filed, and the implied cost of capital and the Frankel-Lee value only the last
+            statement period, every earlier period being empty. With an earlier end_date the analyst
+            estimates, and everything calculated from them, are empty. The monthly analyst
+            recommendations (get_analyst_recommendations) do have a history and are point in time.
 
             ```python
             from financetoolkit import Toolkit
@@ -530,6 +549,8 @@ class Toolkit:
         )
         self._quarterly = quarterly
         self._point_in_time = point_in_time
+        # The tickers point_in_time left out for lack of filing dates, logged once each.
+        self._point_in_time_excluded: list[str] = []
 
         # Data before the start date, so the first periods have what they build on: a prior
         # year for annual growth, and for quarterly data the three quarters before the first
@@ -709,7 +730,7 @@ class Toolkit:
         self._statement_currencies: pd.Series = pd.Series()
         self._fiscal_year_adjustments: dict[str, list[dict]] = {}
 
-        # Supplied statements carry no filing dates, so point_in_time uses the reporting deadlines.
+        # Supplied statements carry no filing dates, so point_in_time leaves their tickers out.
         self._balance_sheet_statement = self._remove_unfiled_periods(
             self._balance_sheet_statement
         )
@@ -762,6 +783,8 @@ class Toolkit:
 
         # Shared across every `toolkit.ratios` access so estimates are fetched once.
         self._analyst_estimates_cache: dict = {}
+        # With point_in_time, why the analyst estimates are empty is logged once.
+        self._analyst_estimates_point_in_time_logged = False
 
         pd.set_option("display.float_format", str)
 
@@ -859,7 +882,9 @@ class Toolkit:
             sleep_timer=self._sleep_timer,
             user_subscription=self._fmp_plan,
             analyst_estimates_cache=self._analyst_estimates_cache,
-            analyst_estimates_conversion=self._convert_analyst_estimates,
+            analyst_estimates_conversion=lambda estimates: self._point_in_time_analyst_estimates(
+                self._convert_analyst_estimates(estimates)
+            ),
             period_end_dates=lambda: self._get_daily_start_dates(
                 self._get_module_statement("balance_sheet_statement", "Ratios")
             ),
@@ -2111,6 +2136,14 @@ class Toolkit:
         Returns:
             pandas.DataFrame: The analyst estimates for the specified tickers.
 
+        Notes:
+        - FinancialModelingPrep keeps the latest estimate for every fiscal year, so the fiscal
+        years already reported show today's estimates and look ahead: they are not the estimates
+        known before those years were reported.
+        - With point_in_time, only the fiscal years after each ticker's last period filed by the
+        end date are kept, and only with an end date within the last 7 days; with an earlier end
+        date the estimates are empty (see "Point in time" on the Toolkit).
+
         As an example:
 
         ```python
@@ -2168,8 +2201,8 @@ class Toolkit:
                     user_subscription=self._fmp_plan,
                 ),
             )
-            self._analyst_estimates = self._convert_analyst_estimates(
-                self._analyst_estimates
+            self._analyst_estimates = self._point_in_time_analyst_estimates(
+                self._convert_analyst_estimates(self._analyst_estimates)
             )
 
         if self._remove_invalid_tickers:
@@ -7635,6 +7668,16 @@ class Toolkit:
                 statements can be retrieved.
         """
         if getattr(self, f"_{statement}").empty:
+            if self._point_in_time_excluded and all(
+                ticker in self._point_in_time_excluded
+                for ticker in self._tickers
+                if ticker not in ("Portfolio", "Total")
+            ):
+                raise ValueError(
+                    f"With point_in_time, {', '.join(self._point_in_time_excluded)} have no filing dates "
+                    f"from FinancialModelingPrep and are left out, so the {module} class has no financial "
+                    "statements to calculate this from."
+                )
             if not self._api_key and module == "Models":
                 raise ValueError(
                     "The models class requires an API key from FinancialModelPrep. "
@@ -8089,6 +8132,79 @@ class Toolkit:
 
         return converted
 
+    def _point_in_time_analyst_estimates(self, estimates: pd.DataFrame) -> pd.DataFrame:
+        """
+        Keeps the analyst estimates that were known on the end date when point_in_time is set.
+
+        FinancialModelingPrep has no history of the estimates: it gives today's consensus for
+        every fiscal year, including the years already reported. They are therefore only known
+        when the end date lies within ANALYST_ESTIMATES_POINT_IN_TIME_DAYS of today, and then
+        only for the fiscal periods after each ticker's last period filed by the end date: an
+        estimate for a period already filed is the one the analysts hold today, not the one
+        they held before the filing. A ticker without filed periods (see "Point in time" on the
+        Toolkit) keeps no estimates. With an earlier end date nothing is known, which is
+        logged once.
+
+        Args:
+            estimates (pd.DataFrame): The analyst estimates, with (ticker, item) as index and
+                the periods as columns.
+
+        Returns:
+            pd.DataFrame: The estimates known on the end date; empty when none were.
+        """
+        if not self._point_in_time or estimates.empty:
+            return estimates
+
+        end_date = pd.Timestamp(self._end_date)
+        earliest_end_date = pd.Timestamp.today().normalize() - pd.Timedelta(
+            days=ANALYST_ESTIMATES_POINT_IN_TIME_DAYS
+        )
+
+        if end_date < earliest_end_date:
+            if not self._analyst_estimates_point_in_time_logged:
+                self._analyst_estimates_point_in_time_logged = True
+                logger.warning(
+                    "With point_in_time, analyst estimates are left out for an end date before %s: "
+                    "FinancialModelingPrep only has today's estimates, not those known on %s, so "
+                    "everything calculated from them is empty.",
+                    earliest_end_date.strftime("%Y-%m-%d"),
+                    end_date.strftime("%Y-%m-%d"),
+                )
+            return pd.DataFrame()
+
+        if self._balance_sheet_statement.empty:
+            self.get_balance_sheet_statement()
+
+        availability = self._get_availability_dates()
+
+        if availability.empty:
+            return pd.DataFrame()
+
+        filed = (availability <= end_date).fillna(False).astype(bool)
+        last_filed = filed.apply(
+            lambda row: row[row].index.max() if row.any() else None, axis=1
+        ).dropna()
+
+        periods = pd.PeriodIndex(
+            estimates.columns.astype(str), freq=availability.columns.freq
+        )
+        known = pd.DataFrame(
+            [
+                (
+                    periods > last_filed[ticker]
+                    if ticker in last_filed.index
+                    else [False] * len(periods)
+                )
+                for ticker in estimates.index.get_level_values(0)
+            ],
+            index=estimates.index,
+            columns=estimates.columns,
+        )
+
+        estimates = estimates.where(known).loc[known.any(axis=1), known.any(axis=0)]
+
+        return estimates if not estimates.empty else pd.DataFrame()
+
     def _convert_analyst_estimates(self, estimates: pd.DataFrame) -> pd.DataFrame:
         """
         Converts the analyst estimates from the currency each company reports in to the
@@ -8329,8 +8445,9 @@ class Toolkit:
     ) -> pd.DataFrame:
         """
         Returns the first day the figures of every statement column were public per ticker:
-        the filing day, or the period end plus the reporting deadline when no filing date is
-        known (see helpers.determine_availability_dates and "Point in time" on the Toolkit).
+        the filing day FinancialModelingPrep reports, NaT for a period without one (see
+        helpers.determine_availability_dates and "Point in time" on the Toolkit). The Total of a
+        basket is public once every ticker in it has filed, the latest of their days.
 
         Args:
             statement (pd.DataFrame | None, optional): The statement whose periods and tickers
@@ -8345,11 +8462,17 @@ class Toolkit:
         if period_end_dates.empty:
             return period_end_dates
 
-        return determine_availability_dates(
+        availability = determine_availability_dates(
             period_end_dates=period_end_dates,
             statistics_statement=self._statistics_statement,
-            quarter=self._quarterly,
         )
+
+        if "Total" in availability.index and len(availability.index) > 1:
+            availability.loc["Total"] = availability.drop(index="Total").max(
+                skipna=False
+            )
+
+        return availability
 
     def _get_daily_start_dates(
         self, statement: pd.DataFrame | None = None
@@ -8373,8 +8496,9 @@ class Toolkit:
     def _remove_unfiled_periods(self, statement: pd.DataFrame) -> pd.DataFrame:
         """
         Removes the figures that were not yet public on the end date when point_in_time is set:
-        each ticker's periods filed after the end date become NaN, and periods no ticker had
-        filed are left out.
+        each ticker's periods filed after the end date, or without a filing date, become NaN,
+        periods no ticker had filed are left out, and tickers without a filing date for any
+        period are left out entirely (logged once per ticker).
 
         Args:
             statement (pd.DataFrame): A statement with a (ticker, item) index and the periods
@@ -8387,6 +8511,33 @@ class Toolkit:
             return statement
 
         availability = self._get_availability_dates(statement)
+        without_dates = availability.index[availability.isna().all(axis=1)].tolist()
+
+        if without_dates:
+            not_logged = [
+                ticker
+                for ticker in without_dates
+                if ticker not in self._point_in_time_excluded
+            ]
+            if not_logged:
+                self._point_in_time_excluded.extend(not_logged)
+                logger.warning(
+                    "Point in time needs the filing dates FinancialModelingPrep reports, so %s "
+                    "%s left out of the financial statements and everything calculated from "
+                    "them: their statements have no Accepted Date or Filing Date after the "
+                    "period end (Yahoo Finance and supplied statements report none, and for "
+                    "companies that do not file with the SEC FinancialModelingPrep gives the "
+                    "period end).",
+                    ", ".join(not_logged),
+                    "is" if len(not_logged) == 1 else "are",
+                )
+
+            statement = statement.drop(index=without_dates, level=0)
+            availability = availability.drop(index=without_dates)
+
+            if statement.empty:
+                return statement
+
         end_date = pd.Timestamp(self._end_date)
         filed = (availability <= end_date).reindex(
             index=statement.index.get_level_values(0), columns=statement.columns

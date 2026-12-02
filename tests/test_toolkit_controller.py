@@ -677,49 +677,283 @@ def test_toolkit_dates_and_tickers_are_checked_after_their_defaults():
     assert toolkit._benchmark_ticker == "SPY"
 
 
-def test_point_in_time_leaves_out_periods_filed_after_the_end_date():
-    def toolkit(end_date, point_in_time):
-        instance = Toolkit(
-            tickers=["AAPL", "MSFT"],
-            historical=pd.read_pickle("tests/datasets/historical_dataset.pickle"),
-            balance=pd.read_pickle("tests/datasets/balance_dataset.pickle"),
-            income=pd.read_pickle("tests/datasets/income_dataset.pickle"),
-            cash=pd.read_pickle("tests/datasets/cash_dataset.pickle"),
-            convert_currency=False,
-            start_date="2019-12-31",
-            end_date=end_date,
-            sleep_timer=False,
-            point_in_time=point_in_time,
-        )
-        # The daily ratios need the risk-free rate; supplied, so nothing is retrieved.
-        instance._daily_risk_free_rate = risk_free_rate
-        instance._daily_treasury_data = treasury_data
-        return instance
+# FinancialModelingPrep's statistics: AAPL filed with the SEC 40 days after each year (labelled
+# 2020 to 2022), while for MSFT, as for a company that does not file with the SEC, the Filing
+# Date is the period end, which is not a filing date.
+POINT_IN_TIME_STATISTICS = pd.DataFrame(
+    [
+        ["2021-02-09", "2022-02-09", "2023-02-09"],
+        ["2020-12-31", "2021-12-31", "2022-12-31"],
+    ],
+    index=pd.MultiIndex.from_tuples([("AAPL", "Filing Date"), ("MSFT", "Filing Date")]),
+    columns=["2020", "2021", "2022"],
+)
 
-    # Supplied statements have no filing dates, so a year counts from 120 days after it ends:
-    # 2022 is public from 30 April 2023 on.
-    before = toolkit("2023-03-31", point_in_time=True)
-    after = toolkit("2023-06-30", point_in_time=True)
+POINT_IN_TIME_STATEMENTS = {
+    "balance": balance_dataset,
+    "income": income_dataset,
+    "cashflow": cash_dataset,
+}
 
-    assert pd.Period("2022") not in before.get_income_statement().columns
-    assert pd.Period("2022") in after.get_income_statement().columns
+# Today's consensus as FinancialModelingPrep gives it, for fiscal years reported and to come.
+ANALYST_ESTIMATES = pd.DataFrame(
+    [
+        [6.0, 6.5, 7.0, 7.5, 8.0],
+        [6.6, 7.2, 7.7, 8.3, 8.8],
+        [5.4, 5.9, 6.3, 6.8, 7.2],
+        [30, 30, 30, 20, 10],
+        [9.0, 10.0, 11.0, 12.0, 13.0],
+        [9.9, 11.0, 12.1, 13.2, 14.3],
+        [8.1, 9.0, 9.9, 10.8, 11.7],
+        [30, 30, 30, 20, 10],
+    ],
+    index=pd.MultiIndex.from_product(
+        [
+            ["AAPL", "MSFT"],
+            [
+                "Estimated EPS Average",
+                "Estimated EPS High",
+                "Estimated EPS Low",
+                "Number of Analysts EPS",
+            ],
+        ]
+    ),
+    columns=pd.PeriodIndex(["2022", "2023", "2024", "2025", "2026"], freq="Y"),
+)
+
+
+def _point_in_time_toolkit(monkeypatch, statistics, end_date, point_in_time=True):
+    """A Toolkit retrieving the test statements, without 2023, with the given statistics."""
+    from financetoolkit import toolkit_controller  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        toolkit_controller,
+        "collect_financial_statements",
+        lambda tickers, statement, **kwargs: (  # noqa: ARG005
+            POINT_IN_TIME_STATEMENTS[statement].loc[tickers, :"2022"],
+            statistics,
+            [],
+            {},
+        ),
+    )
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        api_key="KEY",
+        historical=historical_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date=end_date,
+        sleep_timer=False,
+        point_in_time=point_in_time,
+    )
+    toolkit._daily_risk_free_rate = risk_free_rate
+    toolkit._daily_treasury_data = treasury_data
+
+    return toolkit
+
+
+def _with_analyst_estimates(monkeypatch, toolkit):
+    """Serves ANALYST_ESTIMATES to the Toolkit and to its Ratios and Models."""
+    from financetoolkit.ratios import ratios_controller  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        ratios_controller.ticker_model,
+        "collect_per_ticker",
+        lambda **kwargs: (ANALYST_ESTIMATES.copy(), []),  # noqa: ARG005
+    )
+    monkeypatch.setattr(
+        toolkit,
+        "_collect_per_ticker",
+        lambda **kwargs: (ANALYST_ESTIMATES.copy(), []),  # noqa: ARG005
+    )
+
+    return toolkit
+
+
+def test_point_in_time_leaves_out_tickers_without_filing_dates(
+    monkeypatch, known_fmp_plan, caplog
+):
+    toolkit = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30"
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        income = toolkit.get_income_statement()
+        balance = toolkit.get_balance_sheet_statement()
+        price_to_earnings = toolkit.ratios.get_price_to_earnings_ratio()
+
+    # MSFT's filing dates are its period ends, so it is left out of the statements and of
+    # everything calculated from them, and that is logged once.
+    assert income.index.get_level_values(0).unique().tolist() == ["AAPL"]
+    assert balance.index.get_level_values(0).unique().tolist() == ["AAPL"]
+    assert price_to_earnings.index.tolist() == ["AAPL"]
+    left_out = [
+        record for record in caplog.records if "MSFT is left out" in record.message
+    ]
+    assert len(left_out) == 1
+
+    # Prices do not come from the statements and keep every ticker.
+    assert "MSFT" in toolkit.get_historical_data()["Close"].columns
+
+    # Without point_in_time both tickers are there.
+    regular = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30", point_in_time=False
+    )
+    assert regular.get_income_statement().index.get_level_values(
+        0
+    ).unique().tolist() == [
+        "AAPL",
+        "MSFT",
+    ]
+
+
+def test_point_in_time_keeps_the_periods_with_filing_dates(monkeypatch, known_fmp_plan):
+    # AAPL has a filing date for 2022 only, MSFT for every year.
+    statistics = pd.DataFrame(
+        [
+            [None, None, "2023-02-02 18:30:00"],
+            ["2021-01-20", "2022-01-20", "2023-01-20"],
+        ],
+        index=pd.MultiIndex.from_tuples(
+            [("AAPL", "Accepted Date"), ("MSFT", "Filing Date")]
+        ),
+        columns=["2020", "2021", "2022"],
+    )
+    toolkit = _point_in_time_toolkit(monkeypatch, statistics, "2023-06-30")
+    revenue = toolkit.get_income_statement().xs("Revenue", level=1)
+
+    assert revenue.index.tolist() == ["AAPL", "MSFT"]
+    assert revenue.loc["AAPL", ["2020", "2021"]].isna().all()
     assert (
-        pd.Period("2022") in toolkit("2023-03-31", False).get_income_statement().columns
+        revenue.loc["AAPL", "2022"] == income_dataset.loc[("AAPL", "Revenue"), "2022"]
+    )
+    assert revenue.loc["MSFT"].notna().all()
+
+    # An end date before AAPL's filing (accepted after the close, so public on 3 February)
+    # leaves its 2022 out as well, while MSFT had filed it.
+    before = _point_in_time_toolkit(monkeypatch, statistics, "2023-02-02")
+    revenue = before.get_income_statement().xs("Revenue", level=1)
+    assert revenue.loc["AAPL"].isna().all()
+    assert revenue.loc["MSFT"].notna().all()
+
+
+def test_point_in_time_leaves_out_supplied_statements(caplog):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        historical=historical_dataset,
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date="2023-06-30",
+        sleep_timer=False,
+        point_in_time=True,
     )
 
-    # Daily ratios apply 2021 from its availability day (30 April 2022) instead of from its
-    # period end, so the first months of 2022 still use the figures of 2020.
-    daily = after.ratios.get_price_to_earnings_ratio(show_daily=True)
-    regular = toolkit("2023-06-30", False).ratios.get_price_to_earnings_ratio(
-        show_daily=True
-    )
-    january = daily.loc["2022-01-03":"2022-04-29"]
-    may = daily.loc["2022-05-02":]
+    # Supplied statements carry no filing dates, so no ticker is left.
+    assert toolkit.get_income_statement().empty
+    assert any("AAPL, MSFT are left out" in record.message for record in caplog.records)
+    # The models say why they have nothing to calculate from.
+    assert toolkit.models.get_altman_z_score().empty
+    assert any("have no filing dates" in record.message for record in caplog.records)
 
-    assert not january.empty and not may.empty
 
+def test_point_in_time_daily_ratios_apply_figures_from_the_filing_day(
+    monkeypatch, known_fmp_plan
+):
+    daily = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30"
+    ).ratios.get_price_to_earnings_ratio(show_daily=True)["AAPL"]
+    regular = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30", point_in_time=False
+    ).ratios.get_price_to_earnings_ratio(show_daily=True)["AAPL"]
+
+    # AAPL's 2021 was filed on 9 February 2022 and is public from the 10th, so the days
+    # before still use the figures of 2020; from then on they match the period ends.
+    january = daily.loc["2022-01-03":"2022-02-09"]
+    later = daily.loc["2022-02-10":]
+
+    assert not january.empty and not later.empty
     assert not january.equals(regular.loc[january.index])
-    pd.testing.assert_frame_equal(may, regular.loc[may.index])
+    pd.testing.assert_series_equal(later, regular.loc[later.index])
+
+
+def test_point_in_time_analyst_estimates_are_empty_before_today(
+    monkeypatch, known_fmp_plan, caplog
+):
+    toolkit = _with_analyst_estimates(
+        monkeypatch,
+        _point_in_time_toolkit(monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30"),
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        assert toolkit.get_analyst_estimates().empty
+        assert toolkit.ratios.get_forward_price_earnings_ratio() is None
+        assert toolkit.models.get_analyst_forecast_dispersion().empty
+
+    reasons = [
+        record
+        for record in caplog.records
+        if "only has today's estimates" in record.message
+    ]
+    assert len(reasons) == 1
+
+
+def test_point_in_time_analyst_estimates_only_count_for_the_latest_period(
+    monkeypatch, known_fmp_plan
+):
+    today = pd.Timestamp.today().strftime("%Y-%m-%d")
+    toolkit = _with_analyst_estimates(
+        monkeypatch,
+        _point_in_time_toolkit(monkeypatch, POINT_IN_TIME_STATISTICS, today),
+    )
+
+    # AAPL's last filed year is 2022, so its estimates for 2022 (made today) are left out,
+    # and MSFT has no filing dates at all.
+    estimates = toolkit.get_analyst_estimates()
+    assert estimates.index.get_level_values(0).unique().tolist() == ["AAPL"]
+    assert [str(period) for period in estimates.columns] == [
+        "2023",
+        "2024",
+        "2025",
+        "2026",
+    ]
+
+    forward = toolkit.ratios.get_forward_price_earnings_ratio()
+    assert [str(period) for period in forward.columns] == [
+        "2023",
+        "2024",
+        "2025",
+        "2026",
+    ]
+
+    dispersion = toolkit.models.get_analyst_forecast_dispersion()
+    assert [str(period) for period in dispersion.columns] == [
+        "2023",
+        "2024",
+        "2025",
+        "2026",
+    ]
+    assert dispersion.loc["AAPL"].notna().all()
+
+    # The implied cost of capital of a period takes the estimates of the year after it, so
+    # only the last statement period has one; without point_in_time the earlier periods use
+    # today's estimates as well.
+    implied = toolkit.models.get_implied_cost_of_capital(method="gordon")
+    assert implied.loc["AAPL", ["2020", "2021"]].isna().all()
+    assert implied.loc["AAPL", "2022"] > 0
+
+    regular = _with_analyst_estimates(
+        monkeypatch,
+        _point_in_time_toolkit(
+            monkeypatch, POINT_IN_TIME_STATISTICS, today, point_in_time=False
+        ),
+    )
+    assert (
+        regular.models.get_implied_cost_of_capital(method="gordon").loc["AAPL", "2021"]
+        > 0
+    )
 
 
 def test_statistics_come_from_the_balance_sheet_getter(monkeypatch, known_fmp_plan):
@@ -1227,14 +1461,30 @@ class PeerToolkitBuilt(Exception):
 
 
 @pytest.mark.parametrize("quarterly", [False, True])
-def test_peer_comparison_uses_the_settings_of_the_toolkit(monkeypatch, quarterly):
+def test_peer_comparison_uses_the_settings_of_the_toolkit(
+    monkeypatch, known_fmp_plan, quarterly
+):
     from financetoolkit import toolkit_controller
 
+    # Point in time takes the filing dates of FinancialModelingPrep.
+    monkeypatch.setattr(
+        toolkit_controller,
+        "collect_financial_statements",
+        lambda tickers, statement, **kwargs: (  # noqa: ARG005
+            POINT_IN_TIME_STATEMENTS[statement].loc[tickers],
+            pd.concat(
+                {
+                    ticker: POINT_IN_TIME_STATISTICS.loc[["AAPL"]].droplevel(0)
+                    for ticker in tickers
+                }
+            ),
+            [],
+            {},
+        ),
+    )
     toolkit = Toolkit(
         tickers=["AAPL", "MSFT"],
-        balance=balance_dataset,
-        income=income_dataset,
-        cash=cash_dataset,
+        api_key="KEY",
         convert_currency=False,
         start_date="2019-12-31",
         end_date="2021-12-31",
@@ -1891,3 +2141,36 @@ def test_toolkit_currency_converts_quotes_and_estimates_at_the_rate_of_the_end_d
 
     toolkit._convert_currency = False
     assert toolkit._convert_analyst_estimates(estimates).equals(estimates)
+
+
+def test_point_in_time_basket_total_is_public_once_every_ticker_filed(
+    monkeypatch, known_fmp_plan
+):
+    statistics = pd.DataFrame(
+        [
+            ["2021-02-09", "2022-02-09", "2023-02-09"],
+            ["2021-03-01", "2022-01-20", None],
+            ["USD", "USD", "USD"],
+            ["USD", "USD", "USD"],
+        ],
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("AAPL", "Filing Date"),
+                ("MSFT", "Filing Date"),
+                ("AAPL", "Reported Currency"),
+                ("MSFT", "Reported Currency"),
+            ]
+        ),
+        columns=["2020", "2021", "2022"],
+    )
+    toolkit = _point_in_time_toolkit(monkeypatch, statistics, "2023-06-30")
+    toolkit._basket = True
+    statement = toolkit.get_income_statement()
+
+    availability = toolkit._get_availability_dates(statement)
+
+    # The latest filing of the two, and none where one of them has no filing date.
+    assert availability.loc["Total"].tolist()[:2] == list(
+        pd.to_datetime(["2021-03-02", "2022-02-10"])
+    )
+    assert pd.isna(availability.loc["Total"].iloc[2])

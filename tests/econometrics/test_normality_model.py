@@ -29,10 +29,11 @@ def test_the_shapiro_wilk_test_matches_scipy(count):
         result = normality_model.get_shapiro_wilk_test(values)
         reference = stats.shapiro(values)
 
+        # Older scipy releases (installed on Python 3.11 and 3.12) round W at about 1e-10.
         assert result["Shapiro-Wilk Statistic"] == pytest.approx(
-            reference.statistic, abs=1e-12
+            reference.statistic, abs=1e-8
         )
-        assert result["P-Value"] == pytest.approx(reference.pvalue, abs=1e-12)
+        assert result["P-Value"] == pytest.approx(reference.pvalue, abs=1e-8)
 
 
 @pytest.mark.filterwarnings("ignore::FutureWarning")

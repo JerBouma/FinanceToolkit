@@ -609,3 +609,19 @@ def test_get_graham_criteria():
     assert criteria["Earnings Stability"].iloc[0, 10] == 1
     assert pd.isna(criteria["Dividend Record"].iloc[0, 18])
     assert criteria["Dividend Record"].iloc[0, 19] == 1
+
+
+def test_value_composite_ranks_the_cheapest_highest():
+    tickers = ["A", "B", "C"]
+    yields = {
+        "Earnings Yield": pd.DataFrame({"2024": [0.10, 0.05, 0.01]}, index=tickers),
+        "Book to Price": pd.DataFrame({"2024": [0.80, 0.50, 0.10]}, index=tickers),
+        "Sales to Price": pd.DataFrame({"2024": [np.nan, 0.9, 0.2]}, index=tickers),
+    }
+
+    scores = quality_model.get_value_composite(yields)
+
+    assert list(scores) == [*yields, "Value Score"]
+    # Ranks 3, 2, 1 standardize to 1, 0, -1.
+    assert scores["Earnings Yield"]["2024"].tolist() == pytest.approx([1.0, 0.0, -1.0])
+    assert scores["Value Score"]["2024"].tolist() == pytest.approx([1.0, 0.0, -1.0])

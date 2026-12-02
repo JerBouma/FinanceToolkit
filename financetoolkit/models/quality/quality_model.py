@@ -706,6 +706,31 @@ def get_quality_minus_junk(
     return scores
 
 
+def get_value_composite(yields: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """
+    A value composite from valuation yields, each a ticker by period frame in which a higher
+    value means a cheaper company, in the manner of O'Shaughnessy's (2012) Value Composite and
+    the rank z-scores of Asness, Frazzini and Pedersen (2019).
+
+    Every yield is turned into the cross-sectional z-score of its ranks and the Value Score is
+    the z-score of the ranks of their average. A yield that is missing for a ticker is left out
+    of that ticker's average.
+
+    Args:
+        yields (dict[str, pd.DataFrame]): The yields, e.g. {"Earnings Yield": ..., "Book to
+            Price": ...}.
+
+    Returns:
+        dict[str, pd.DataFrame]: The rank z-score of every yield and the Value Score, each a
+        ticker by period frame.
+    """
+    scores = {name: get_rank_z_score(frame) for name, frame in yields.items()}
+    average = pd.concat(scores.values()).groupby(level=0, sort=False).mean()
+    first = next(iter(scores.values()))
+    scores["Value Score"] = get_rank_z_score(average.reindex(first.index))
+    return scores
+
+
 def get_accrual_quality(
     working_capital_accruals: pd.DataFrame,
     operating_cash_flow: pd.DataFrame,

@@ -958,3 +958,41 @@ def test_run_in_parallel_names_a_failed_fetch_without_its_function(caplog):
     assert helpers.run_in_parallel(lambda fetch: fetch(), [(failing,)]) == []
     assert "No data could be retrieved for one of the requests" in caplog.text
     assert "<function" not in caplog.text
+
+
+def test_consensus_estimates_leave_out_thin_coverage():
+    from financetoolkit.helpers import consensus_estimates  # noqa: PLC0415
+
+    columns = pd.period_range("2026", periods=2, freq="Y")
+    estimates = pd.DataFrame(
+        [[5.0, 6.0], [10.0, 2.0], [6.0, 7.0]],
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("A", "Estimated EPS Average"),
+                ("A", "Number of Analysts EPS"),
+                ("A", "Estimated EPS High"),
+            ]
+        ),
+        columns=columns,
+    )
+
+    assert consensus_estimates(estimates, None).loc["A"].tolist() == [5.0, 6.0]
+    thin = consensus_estimates(estimates, 3, "Estimated EPS High").loc["A"]
+    assert thin.iloc[0] == 6.0
+    assert pd.isna(thin.iloc[1])
+
+
+def test_leading_sum_sums_each_period_with_the_next_ones():
+    from financetoolkit.helpers import leading_sum  # noqa: PLC0415
+
+    quarters = pd.PeriodIndex(
+        ["2026Q1", "2026Q2", "2026Q3", "2026Q4", "2027Q2"], freq="Q"
+    )
+    frame = pd.DataFrame([[1.0, 2.0, 3.0, 4.0, 6.0]], index=["A"], columns=quarters)
+
+    result = leading_sum(frame, 4)
+
+    assert result.loc["A", pd.Period("2026Q1", freq="Q")] == 10.0
+    # 2027Q1 is missing, so the windows that include it are NaN.
+    assert pd.isna(result.loc["A", pd.Period("2026Q2", freq="Q")])
+    assert pd.Period("2027Q1", freq="Q") in result.columns

@@ -2873,3 +2873,18 @@ def test_the_ratios_on_interest_paid_name_a_statement_without_it(caplog):
             "statement does not report for MSFT" in caplog.text
         )
     assert "AAPL in some" not in caplog.text
+
+
+def test_get_abnormal_capital_investment(recorder, ratios_module):
+    recorder.capture(ratios_module.get_abnormal_capital_investment())
+    recorder.capture(ratios_module.get_abnormal_capital_investment(trailing=2))
+
+
+def test_get_investment_to_assets(recorder, ratios_module):
+    recorder.capture(ratios_module.get_investment_to_assets())
+    recorder.capture(ratios_module.get_investment_to_assets(growth=True))
+
+
+def test_get_operating_leverage(recorder, ratios_module):
+    recorder.capture(ratios_module.get_operating_leverage())
+    recorder.capture(ratios_module.get_operating_leverage(trailing=2))

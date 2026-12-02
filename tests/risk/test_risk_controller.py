@@ -2171,3 +2171,44 @@ def test_get_mean_excess_function(recorder, risk_module):
 
     with pytest.raises(InvalidArgumentError, match="quantiles"):
         risk_module.get_mean_excess_function(quantiles=[90])
+
+
+def test_get_absorption_ratio(recorder, risk_module):
+    absorption_ratio = risk_module.get_absorption_ratio(window=250, long_window=100)
+    recorder.capture(absorption_ratio.iloc[-10:])
+
+    # Two tickers give one eigenvector; the benchmark is left out.
+    returns = risk_module._historical_data["daily"]["Return"][["AAPL", "MSFT"]].dropna()
+    covariance = np.cov(
+        returns.to_numpy()[-250:],
+        rowvar=False,
+        aweights=0.5 ** (np.arange(250)[::-1] / 250),
+    )
+    eigenvalues = np.sort(np.linalg.eigvalsh(covariance))[::-1]
+
+    assert list(absorption_ratio.columns) == ["Absorption Ratio", "Standardized Shift"]
+    assert np.isclose(
+        risk_module.get_absorption_ratio(window=250, rounding=10)[
+            "Absorption Ratio"
+        ].iloc[-1],
+        eigenvalues[0] / eigenvalues.sum(),
+    )
+
+
+def test_get_financial_turbulence(recorder, risk_module):
+    turbulence = risk_module.get_financial_turbulence(minimum_periods=300)
+    recorder.capture(turbulence.iloc[-10:])
+
+    assert list(turbulence.columns) == [
+        "Turbulence",
+        "Magnitude Surprise",
+        "Correlation Surprise",
+    ]
+    assert turbulence.iloc[-1].notna().all()
+
+
+def test_systemic_risk_measures_need_two_tickers(risk_module, monkeypatch):
+    risk = copy.copy(risk_module)
+    monkeypatch.setattr(risk, "_tickers", ["AAPL", "Benchmark"])
+
+    assert risk.get_absorption_ratio().empty

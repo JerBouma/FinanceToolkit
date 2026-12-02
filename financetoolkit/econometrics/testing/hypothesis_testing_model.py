@@ -557,3 +557,94 @@ def get_hausman_wu_test(
             "Endogenous (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
         }
     )
+
+
+def get_grs_test(excess_returns: pd.DataFrame, factors: pd.DataFrame) -> pd.Series:
+    """
+    Calculate the Gibbons, Ross and Shanken (GRS) test: whether a factor model prices a set of
+    assets, judged by whether the intercepts (alphas) of their time-series regressions on the
+    factors are all zero together.
+
+    Testing each alpha on its own ignores that the regressions' errors are correlated; the GRS
+    statistic tests them jointly and has an exact F distribution when the errors are normal.
+    It also reads as the gap in squared Sharpe ratios: the alphas are zero exactly when the
+    factors' tangency portfolio is as good as the one of the factors and the assets together.
+
+    The formula is as follows:
+
+    - rᵢ,ₜ = αᵢ + βᵢ'fₜ + εᵢ,ₜ for each asset i, fitted by least squares on the T dates all
+      assets and factors have
+    - Σ̂ = ε̂'ε̂ / T, the covariance of the residuals, and Ω̂ = (1 / T)·Σ(fₜ - f̄)(fₜ - f̄)', the
+      covariance of the factors, both maximum likelihood estimates
+    - GRS = ((T - N - L) / N)·α̂'Σ̂⁻¹α̂ / (1 + f̄'Ω̂⁻¹f̄), F-distributed with N and T - N - L degrees
+      of freedom, for N assets and L factors
+    - Squared Sharpe ratios: θ̂ₚ² = f̄'Ω̂⁻¹f̄ (the factors) and θ̂² = θ̂ₚ² + α̂'Σ̂⁻¹α̂ (factors and
+      assets)
+
+    For more information, see the following paper:
+
+    - Gibbons, M.R., Ross, S.A. and Shanken, J. (1989). "A Test of the Efficiency of a Given
+    Portfolio." Econometrica, 57(5), 1121-1152.
+
+    Shares similar logic:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+    Args:
+        excess_returns (pd.DataFrame): The excess returns of the assets, a column per asset.
+        factors (pd.DataFrame): The factor returns (excess returns or long-short returns), a
+            column per factor, on the same dates.
+
+    Returns:
+        pd.Series: The GRS statistic, its p-value, the mean absolute alpha, the squared Sharpe
+        ratios of the factors and of factors and assets together, and the observations,
+        assets and factors. NaN when there are not more dates than assets and factors.
+
+    Notes:
+    - GRS (1989) is identical to ((T - N - L) / N)·(|Σ̂ᵣ| / |Σ̂| - 1), with Σ̂ᵣ the residual
+    covariance of the regressions without an intercept, the likelihood ratio form.
+    """
+    data = pd.concat([excess_returns, factors], axis=1, join="inner").dropna()
+    assets = excess_returns.shape[1]
+    factor_count = factors.shape[1]
+    observations = len(data)
+    result = {
+        "GRS Statistic": np.nan,
+        "P-Value": np.nan,
+        "Mean Absolute Alpha": np.nan,
+        "Squared Sharpe Ratio Factors": np.nan,
+        "Squared Sharpe Ratio Factors and Assets": np.nan,
+        "Observations": observations,
+        "Assets": assets,
+        "Factors": factor_count,
+    }
+
+    if observations <= assets + factor_count:
+        return pd.Series(result)
+
+    returns = data.iloc[:, :assets].to_numpy(dtype=float)
+    factor_values = data.iloc[:, assets:].to_numpy(dtype=float)
+    design = np.column_stack([np.ones(observations), factor_values])
+    coefficients, *_ = np.linalg.lstsq(design, returns, rcond=None)
+    residuals = returns - design @ coefficients
+    alphas = coefficients[0]
+
+    residual_covariance = residuals.T @ residuals / observations
+    factor_mean = factor_values.mean(axis=0)
+    centered = factor_values - factor_mean
+    factor_covariance = centered.T @ centered / observations
+
+    alpha_term = float(alphas @ np.linalg.solve(residual_covariance, alphas))
+    factor_sharpe = float(factor_mean @ np.linalg.solve(factor_covariance, factor_mean))
+    denominator_degrees = observations - assets - factor_count
+    statistic = denominator_degrees / assets * alpha_term / (1 + factor_sharpe)
+
+    return pd.Series(
+        result
+        | {
+            "GRS Statistic": statistic,
+            "P-Value": float(stats.f.sf(statistic, assets, denominator_degrees)),
+            "Mean Absolute Alpha": float(np.mean(np.abs(alphas))),
+            "Squared Sharpe Ratio Factors": factor_sharpe,
+            "Squared Sharpe Ratio Factors and Assets": factor_sharpe + alpha_term,
+        }
+    )

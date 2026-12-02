@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.api as sm
+from scipy import stats
 
 from financetoolkit.econometrics.forecasting import forecast_evaluation_model
 
@@ -704,3 +706,75 @@ def test_hong_li_test_is_nan_for_pits_without_variation():
         result = forecast_evaluation_model.get_hong_li_test(pd.Series(constant), 4)
         assert result.drop("Observations").isna().all()
         assert result["Observations"] == 300
+
+
+@pytest.mark.parametrize("lags", [0, 4])
+def test_the_mincer_zarnowitz_test_matches_statsmodels(lags):
+    rng = np.random.default_rng(3)
+    forecast = pd.Series(rng.standard_normal(300))
+    actual = 0.1 + 0.8 * forecast + 0.5 * rng.standard_normal(300)
+    result = forecast_evaluation_model.get_mincer_zarnowitz_test(actual, forecast, lags)
+
+    model = sm.OLS(actual.to_numpy(), sm.add_constant(forecast.to_numpy()))
+    fit = (
+        model.fit()
+        if lags == 0
+        else model.fit(
+            cov_type="HAC", cov_kwds={"maxlags": lags, "use_correction": False}
+        )
+    )
+    wald = fit.wald_test((np.eye(2), np.array([0.0, 1.0])), use_f=True, scalar=True)
+
+    assert result["Intercept"] == pytest.approx(fit.params[0])
+    assert result["Slope"] == pytest.approx(fit.params[1])
+    assert result["R Squared"] == pytest.approx(fit.rsquared)
+    assert result["F-Statistic"] == pytest.approx(wald.statistic)
+    assert result["P-Value"] == pytest.approx(wald.pvalue)
+
+
+def test_an_unbiased_forecast_passes_the_mincer_zarnowitz_test():
+    rng = np.random.default_rng(4)
+    forecast = pd.DataFrame({"A": rng.standard_normal(500)})
+    actual = forecast + rng.standard_normal((500, 1))
+    result = forecast_evaluation_model.get_mincer_zarnowitz_test(actual, forecast)
+
+    assert result.loc["P-Value", "A"] > SIGNIFICANCE_LEVEL
+    assert result.loc["Observations", "A"] == 500
+
+
+@pytest.mark.parametrize("lags", [0, 3])
+def test_the_clark_west_test_matches_its_regression_on_a_constant(lags):
+    rng = np.random.default_rng(5)
+    predictor = pd.Series(rng.standard_normal(400))
+    actual = 0.2 * predictor + rng.standard_normal(400)
+    restricted = pd.Series(np.zeros(400))
+    unrestricted = 0.15 * predictor
+    result = forecast_evaluation_model.get_clark_west_test(
+        actual, restricted, unrestricted, lags
+    )
+
+    adjusted = (actual - restricted) ** 2 - (
+        (actual - unrestricted) ** 2 - (restricted - unrestricted) ** 2
+    )
+    model = sm.OLS(adjusted.to_numpy(), np.ones(400))
+    fit = (
+        model.fit()
+        if lags == 0
+        else model.fit(
+            cov_type="HAC", cov_kwds={"maxlags": lags, "use_correction": False}
+        )
+    )
+
+    assert result["Clark-West Statistic"] == pytest.approx(fit.tvalues[0])
+    assert result["P-Value"] == pytest.approx(1 - stats.norm.cdf(fit.tvalues[0]))
+    assert result["MSPE Restricted"] == pytest.approx(np.mean(actual**2))
+    # The larger model wins: a predictor with a true slope of 0.2.
+    assert result["P-Value"] < SIGNIFICANCE_LEVEL
+
+
+def test_the_clark_west_test_needs_observations():
+    result = forecast_evaluation_model.get_clark_west_test(
+        pd.Series([0.1, 0.2]), pd.Series([0.0, 0.0]), pd.Series([0.1, 0.1])
+    )
+    assert np.isnan(result["Clark-West Statistic"])
+    assert result["Observations"] == 2

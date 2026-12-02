@@ -3,6 +3,9 @@
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.api as sm
+from statsmodels.tsa.filters.bk_filter import bkfilter
+from statsmodels.tsa.filters.cf_filter import cffilter
 from statsmodels.tsa.filters.hp_filter import hpfilter
 
 from financetoolkit.utilities import statistics_model, transform_model
@@ -105,6 +108,58 @@ def test_the_hodrick_prescott_filter_matches_statsmodels():
         transform_model.apply_transform(as_monthly, "hp_cycle")["B"],
         monthly_cycle,
         atol=1e-8,
+    )
+
+
+def test_the_hamilton_filter_matches_a_regression_two_years_ahead():
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame(
+        {"A": rng.normal(0.5, 1, 100).cumsum()},
+        index=pd.period_range("2000Q1", periods=100, freq="Q"),
+    )
+    values = data["A"].to_numpy()
+    dates = np.arange(3, 100 - 8)
+    design = sm.add_constant(np.column_stack([values[dates - lag] for lag in range(4)]))
+    fitted = sm.OLS(values[dates + 8], design).fit().fittedvalues
+
+    trend = transform_model.apply_transform(data, "hamilton_trend")["A"]
+    cycle = transform_model.apply_transform(data, "hamilton_cycle")["A"]
+
+    assert trend.iloc[:11].isna().all()
+    np.testing.assert_allclose(trend.iloc[11:], fitted, atol=1e-10)
+    np.testing.assert_allclose(cycle.iloc[11:], values[11:] - fitted, atol=1e-10)
+    # A horizon of its own keeps the year of values (4 quarters) as the regressors.
+    assert (
+        transform_model.apply_transform(data, "hamilton_cycle:4")["A"].notna().sum()
+        == 93
+    )
+
+
+def test_the_band_pass_filters_match_statsmodels():
+    rng = np.random.default_rng(2)
+    data = pd.DataFrame(
+        {"A": rng.normal(0.3, 1, 120).cumsum()},
+        index=pd.period_range("1990Q1", periods=120, freq="Q"),
+    )
+
+    baxter_king = transform_model.apply_transform(data, "bk_cycle")["A"]
+    np.testing.assert_allclose(
+        baxter_king.dropna(), bkfilter(data["A"].to_numpy(), 6, 32, 12), atol=1e-10
+    )
+    assert baxter_king.iloc[:12].isna().all() and baxter_king.iloc[-12:].isna().all()
+
+    christiano_fitzgerald = transform_model.apply_transform(data, "cf_cycle")["A"]
+    np.testing.assert_allclose(
+        christiano_fitzgerald,
+        cffilter(data["A"].to_numpy(), 6, 32, drift=True)[0],
+        atol=1e-10,
+    )
+
+    as_monthly = data.set_axis(pd.period_range("1990-01", periods=120, freq="M"))
+    np.testing.assert_allclose(
+        transform_model.apply_transform(as_monthly, "cf_cycle")["A"],
+        cffilter(data["A"].to_numpy(), 18, 96, drift=True)[0],
+        atol=1e-10,
     )
 
 
@@ -304,3 +359,5 @@ def test_the_periods_a_transform_needs_add_up_over_its_steps():
     assert transform_model.periods_needed(data, [("sma", 12.0), ("diff", 1.0)]) == 13
     assert transform_model.periods_needed(data, [("yoy", None), ("log", None)]) == 13
     assert transform_model.periods_needed(data, [("hp_trend", None)]) == 1
+    assert transform_model.periods_needed(data, [("hamilton_cycle", None)]) == 36
+    assert transform_model.periods_needed(data, [("bk_cycle", None)]) == 73

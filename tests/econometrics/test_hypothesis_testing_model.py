@@ -428,3 +428,69 @@ def test_get_wald_test_reports_the_independent_restrictions():
         result, np.array([[0, 1, 0], [0, 2, 0]])
     )
     assert outcome["Restrictions (q)"] == 1
+
+
+def grs_residual_determinant(excess_returns, design):
+    coefficients, *_ = np.linalg.lstsq(design, excess_returns, rcond=None)
+    residuals = excess_returns - design @ coefficients
+    return np.linalg.det(residuals.T @ residuals / len(design))
+
+
+def test_the_grs_test_equals_its_likelihood_ratio_form():
+    rng = np.random.default_rng(5)
+    observations, assets = 240, 6
+    factors = pd.DataFrame(
+        rng.normal(0.005, 0.04, (observations, 3)), columns=["Mkt-RF", "SMB", "HML"]
+    )
+    excess_returns = pd.DataFrame(
+        factors.to_numpy() @ rng.normal(1, 0.3, (3, assets))
+        + rng.normal(0.002, 0.02, (observations, assets))
+    )
+    result = hypothesis_testing_model.get_grs_test(excess_returns, factors)
+
+    # Gibbons, Ross and Shanken (1989): the statistic is also ((T - N - L) / N) times the ratio
+    # of the determinants of the residual covariances without and with the intercepts, minus 1.
+    with_intercept = grs_residual_determinant(
+        excess_returns.to_numpy(), np.column_stack([np.ones(observations), factors])
+    )
+    without_intercept = grs_residual_determinant(
+        excess_returns.to_numpy(), factors.to_numpy()
+    )
+    expected = (
+        (observations - assets - 3) / assets * (without_intercept / with_intercept - 1)
+    )
+
+    assert abs(result["GRS Statistic"] - expected) < 1e-10
+    assert (
+        abs(result["P-Value"] - stats.f.sf(expected, assets, observations - assets - 3))
+        < 1e-12
+    )
+    assert result["P-Value"] < 0.05
+    assert (
+        result["Squared Sharpe Ratio Factors and Assets"]
+        > result["Squared Sharpe Ratio Factors"]
+    )
+
+
+def test_the_grs_test_rejects_zero_alphas_at_its_size():
+    # With zero alphas and normal errors the statistic is exactly F(N, T - N - L), so the test
+    # rejects about 5% of the samples at the 5% level.
+    rng = np.random.default_rng(6)
+    rejections = 0
+    for _ in range(400):
+        factors = pd.DataFrame(rng.normal(0.0005, 0.01, (120, 1)), columns=["Mkt-RF"])
+        excess_returns = pd.DataFrame(
+            factors.to_numpy() * np.array([0.8, 1.0, 1.2])
+            + rng.normal(0, 0.005, (120, 3))
+        )
+        rejections += (
+            hypothesis_testing_model.get_grs_test(excess_returns, factors)["P-Value"]
+            < 0.05
+        )
+
+    assert 0.025 < rejections / 400 < 0.08
+    assert np.isnan(
+        hypothesis_testing_model.get_grs_test(excess_returns.iloc[:3], factors)[
+            "GRS Statistic"
+        ]
+    )

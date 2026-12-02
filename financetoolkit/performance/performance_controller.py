@@ -10,6 +10,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from financetoolkit.econometrics.testing import hypothesis_testing_model
 from financetoolkit.helpers import LazyDict, handle_portfolio
 from financetoolkit.performance import performance_model
 from financetoolkit.performance.helpers import determine_within_dataset
@@ -2160,6 +2161,135 @@ class Performance:
             axis="rows",
             row_slice=True,
             transform=transform,
+        )
+
+    @handle_errors
+    def get_grs_test(
+        self,
+        factors_to_calculate: list[str] | None = None,
+        region: str = "United States",
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series:
+        """
+        Calculate the Gibbons, Ross and Shanken (GRS) test: whether the Fama and French factors
+        explain the returns of all the Toolkit's tickers together, judged by whether their
+        alphas are jointly zero.
+
+        Each ticker's daily excess return is regressed on the factors, as in
+        `get_fama_and_french_model`. One alpha can look significant by chance when many tickers
+        are tested; the GRS statistic tests all of them at once, taking into account that the
+        tickers' residuals are correlated. A low p-value means that at least one ticker earns a
+        return the factors do not explain, so the factor model does not price this set of
+        assets. With only the market factor it is the original test of whether the market
+        portfolio is mean-variance efficient (the CAPM).
+
+        The formula is as follows:
+
+        - rᵢ,ₜ - RFₜ = αᵢ + βᵢ'fₜ + εᵢ,ₜ for each ticker i, fitted by least squares on the T days all
+          tickers and factors have, with fₜ the factors (by default Mkt-RF, SMB, HML, RMW and CMA)
+          and RF the risk-free rate of the Fama and French dataset
+        - Σ̂ = ε̂'ε̂ / T, the covariance of the residuals, and Ω̂ = (1 / T)·Σ(fₜ - f̄)(fₜ - f̄)', the
+          covariance of the factors
+        - GRS = ((T - N - L) / N)·α̂'Σ̂⁻¹α̂ / (1 + f̄'Ω̂⁻¹f̄), F-distributed with N and T - N - L
+          degrees of freedom, for N tickers and L factors
+        - Squared Sharpe ratios (daily): θ̂ₚ² = f̄'Ω̂⁻¹f̄ of the factors and θ̂² = θ̂ₚ² + α̂'Σ̂⁻¹α̂ of the
+          factors and tickers together; the GRS statistic is large when adding the tickers
+          improves the best Sharpe ratio
+
+        For more information about the method, see the following papers:
+
+        - Gibbons, M.R., Ross, S.A. and Shanken, J. (1989). "A Test of the Efficiency of a Given
+        Portfolio." Econometrica, 57(5), 1121-1152.
+        - Fama, E.F. and French, K.R. (2015). "A Five-Factor Asset Pricing Model." Journal of
+        Financial Economics, 116(1), 1-22.
+
+        Also known as: GRS test, Gibbons-Ross-Shanken test, joint alpha test, test of
+        mean-variance efficiency.
+
+        Shares similar logic:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+        Args:
+            factors_to_calculate (list[str] | None, optional): The factors. Options are: "Mkt-RF", "SMB", "HML",
+                "RMW", "CMA". Defaults to None, which takes all five; ["Mkt-RF"] tests the CAPM
+                and ["Mkt-RF", "SMB", "HML"] the three-factor model.
+            region (str, optional): The region whose factors to use (the factors of Ken French's library
+                for that region's stocks). Options are: "United States", "Developed", "Developed ex US",
+                "Europe", "Japan", "Asia Pacific ex Japan", "North America". Every region's factors are
+                U.S. dollar returns. Defaults to "United States".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.Series: The GRS statistic, its p-value, the mean absolute daily alpha, the squared
+            daily Sharpe ratios of the factors and of the factors and tickers together, and the
+            number of days, tickers and factors.
+
+        Notes:
+        - The test needs a balanced panel, so it uses the days every ticker and factor has; a
+        ticker with a short history shortens the test for all of them.
+        - The F distribution is exact for normal residuals; with daily returns, which have fat
+        tails, it is an approximation.
+        - The test needs more days than tickers and factors together, and is most informative for
+        portfolios (such as sector or style ETFs) rather than single stocks.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLK", "XLF", "XLE", "XLV", "XLU", "XLP"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.performance.get_grs_test(factors_to_calculate=["Mkt-RF", "SMB", "HML"])
+        ```
+
+        Which returns:
+
+        |                                         |     Value |
+        |:----------------------------------------|----------:|
+        | GRS Statistic                           |    0.532  |
+        | P-Value                                 |    0.7843 |
+        | Mean Absolute Alpha                     |    0.0001 |
+        | Squared Sharpe Ratio Factors            |    0.0061 |
+        | Squared Sharpe Ratio Factors and Assets |    0.0087 |
+        | Observations                            | 1254      |
+        | Assets                                  |    6      |
+        | Factors                                 |    3      |
+        """
+        factors = (
+            factors_to_calculate
+            if factors_to_calculate
+            else ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+        )
+
+        for factor in factors:
+            check_option(
+                "factors_to_calculate", factor, ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+            )
+
+        returns = self._get_column("daily", "Return", within_period=False)[
+            self._tickers_with_returns
+        ].loc[self._start_date : self._end_date]
+        factor_dataset = self._get_fama_and_french_dataset(region).reindex(
+            returns.index
+        )
+
+        result = hypothesis_testing_model.get_grs_test(
+            returns.sub(factor_dataset["RF"], axis=0), factor_dataset[factors]
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
         )
 
     @handle_portfolio

@@ -545,3 +545,50 @@ def test_get_rolling_connectedness_matches_the_last_window():
         time_series_model.get_rolling_connectedness(data, window=300)
     with pytest.raises(ValueError, match="too few"):
         time_series_model.get_rolling_connectedness(data, lags=2, window=10)
+
+
+def test_local_projections_match_statsmodels_and_recover_the_response():
+    import statsmodels.api as sm  # noqa: PLC0415
+
+    rng = np.random.default_rng(2)
+    count = 600
+    shock = rng.standard_normal(count)
+    response = np.zeros(count)
+    for t in range(1, count):
+        response[t] = (
+            0.5 * response[t - 1]
+            + 0.8 * shock[t]
+            + 0.3 * shock[t - 1]
+            + 0.5 * rng.standard_normal()
+        )
+
+    result = time_series_model.get_local_projections(
+        pd.Series(response), pd.Series(shock), horizons=4, lags=2
+    )
+
+    horizon, lags = 3, 2
+    dates = np.arange(lags, count - horizon)
+    design = sm.add_constant(
+        np.column_stack(
+            [shock[dates]]
+            + [response[dates - lag] for lag in (1, 2)]
+            + [shock[dates - lag] for lag in (1, 2)]
+        )
+    )
+    fit = sm.OLS(response[dates + horizon], design).fit(
+        cov_type="HAC", cov_kwds={"maxlags": horizon + 1, "use_correction": False}
+    )
+    assert result.loc[3, "Response"] == pytest.approx(fit.params[1])
+    assert result.loc[3, "Standard Error"] == pytest.approx(fit.bse[1])
+    assert result.loc[3, "Observations"] == len(dates)
+
+    # The true responses are 0.8, 0.7, 0.35 and 0.175.
+    np.testing.assert_allclose(
+        result["Response"].iloc[:4], [0.8, 0.7, 0.35, 0.175], atol=0.08
+    )
+    assert (result["Lower"] < result["Response"]).all()
+
+    cumulative = time_series_model.get_local_projections(
+        pd.Series(response), pd.Series(shock), horizons=2, lags=1, cumulative=True
+    )
+    np.testing.assert_allclose(cumulative["Response"], [0.8, 1.5, 1.85], atol=0.1)

@@ -2157,3 +2157,35 @@ def test_the_alpha_of_each_period_is_the_difference_of_its_returns(performance_m
         check_column_type=False,
         atol=1e-8,
     )
+
+
+def test_get_grs_test(recorder, performance_module, monkeypatch):
+    # Factors made from the Benchmark's own returns, so the test runs without downloading the
+    # Fama and French data.
+    benchmark = performance_module._historical_data["daily"]["Return"]["Benchmark"]
+    rng = np.random.default_rng(0)
+    factors = pd.DataFrame(
+        {
+            "Mkt-RF": benchmark,
+            "SMB": rng.normal(0, 0.005, len(benchmark)),
+            "HML": rng.normal(0, 0.005, len(benchmark)),
+            "RMW": rng.normal(0, 0.003, len(benchmark)),
+            "CMA": rng.normal(0, 0.003, len(benchmark)),
+            "RF": 0.0001,
+        },
+        index=benchmark.index,
+    )
+    monkeypatch.setattr(
+        performance_module, "_get_fama_and_french_dataset", lambda region: factors
+    )
+
+    capm = performance_module.get_grs_test(factors_to_calculate=["Mkt-RF"])
+    assert capm["Assets"] == len(performance_module._tickers_with_returns)
+    assert capm["Factors"] == 1
+    recorder.capture(capm)
+    recorder.capture(performance_module.get_grs_test())
+
+
+def test_get_grs_test_invalid_factor(performance_module):
+    with pytest.raises(InvalidArgumentError, match="Mkt-RF"):
+        performance_module.get_grs_test(factors_to_calculate=["MOM"])

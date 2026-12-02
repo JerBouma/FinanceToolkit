@@ -512,6 +512,9 @@ class JobsEconomics:
         self,
         countries: list[str] | str | None = None,
         threshold: float = 0.005,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -552,6 +555,11 @@ class JobsEconomics:
                 which includes every country with a monthly unemployment rate.
             threshold (float, optional): The rise of the three-month average above its low that signals a
                 recession, as a decimal. Defaults to 0.005 (0.5 percentage points, Sahm's threshold).
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -622,6 +630,9 @@ class JobsEconomics:
             default_rounding=self._rounding,
             indicator_name="Sahm Rule",
             countries=countries,
+            transform=transform,
+            growth=growth,
+            lag=lag,
             rounding=rounding,
             axis="rows",
             row_slice=True,

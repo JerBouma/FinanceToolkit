@@ -331,6 +331,14 @@ def test_get_government_debt_dynamics(monkeypatch):
     )
     assert list(dynamics.index.astype(str)) == ["2023", "2024"]
 
+    # The growth of the debt ratio, not a column named after the growth of nominal GDP.
+    growth = Economics(
+        start_date="2023-01-01", end_date="2024-12-31"
+    ).get_government_debt_dynamics(growth=True, rounding=8)
+    assert growth["Italy"].loc["2024", "Debt to GDP Ratio"] == pytest.approx(
+        1.36 / 1.35 - 1, abs=1e-8
+    )
+
 
 def test_shillers_data_file_is_attributed_to_shiller():
     from financetoolkit.cache import policy_model
@@ -543,3 +551,31 @@ def test_get_gdp_nowcast_needs_a_fred_api_key(monkeypatch, caplog):
     assert Economics(
         start_date="2026-01-01", end_date="2026-12-31", fred_api_key="key"
     ).get_gdp_nowcast()["United States"].tolist() == [0.0327, 0.031]
+
+
+def test_the_growth_of_the_recession_probability_uses_the_month_before_the_start(
+    monkeypatch,
+):
+    days = pd.period_range("2026-08-01", "2026-10-31", freq="D")
+    spread = pd.Series(0.01, index=days).where(days.month != 8, 0.02)  # noqa: PLR2004
+    curve = pd.DataFrame({"3 Mo": 0.04, "10 Yr": 0.04 + spread}, index=days)
+    starts = []
+
+    def yield_curve(curve_type, start, end):  # noqa: ARG001
+        starts.append(start)
+        return curve.loc[start:end]
+
+    monkeypatch.setattr(treasury_model, "get_yield_curve", yield_curve)
+    economics = Economics(
+        start_date="2026-09-01", end_date="2026-10-31", fred_api_key=""
+    )
+
+    growth = economics.get_yield_curve_recession_probability(growth=True, rounding=6)
+    assert starts[0] < "2026-09-01"
+    assert list(growth.index.astype(str)) == ["2026-09", "2026-10"]
+    assert growth.loc["2026-09", "Term Spread"] == pytest.approx(-0.5)
+
+    differences = economics.get_yield_curve_recession_probability(
+        transform="diff", rounding=6
+    )
+    assert differences.loc["2026-10", "Term Spread"] == pytest.approx(0)

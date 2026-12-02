@@ -12,6 +12,7 @@ import pandas as pd
 from financetoolkit import fmp_model
 from financetoolkit.cache import cache_controller
 from financetoolkit.discovery import discovery_model
+from financetoolkit.fmp_model import check_congress_chamber
 from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.utilities import error_model, logger_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -2958,3 +2959,274 @@ class Discovery:
         )
 
         return insider_trading
+
+    def get_congressional_trades_latest(
+        self,
+        chamber: str = "both",
+        limit: int = 100,
+        page: int = 0,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the most recent trades members of the United States Congress disclosed, across every company.
+
+        Under the STOCK Act of 2012, members of the Senate and the House of Representatives, their spouses and
+        dependent children disclose every trade over $1,000 within 45 days. This lists the latest disclosures of
+        either chamber: who traded which security, when, which way and for how much. The amount is disclosed as a
+        range (such as $1,001 - $15,000), which Amount Low and Amount High give as numbers. The trades of specific
+        companies over a date range come from the Toolkit's get_congressional_trades.
+
+        Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
+
+        Args:
+            chamber (str, optional): The chamber whose members' trades to get. Options are: "senate" (the Senate),
+                "house" (the House of Representatives), "both" (the trades of both). Defaults to "both".
+            limit (int, optional): The number of trades to return per chamber. Defaults to 100.
+            page (int, optional): The page number to retrieve. Defaults to 0.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The latest trades indexed by symbol, the latest disclosures first, with the Transaction
+            Date, Disclosure Date, Chamber, the member's Name and District, the Owner, Asset Description and Asset
+            Type, the Type of trade, the Amount as disclosed with its lower (Amount Low) and upper (Amount High)
+            bound in US dollars, and the Link to the disclosure.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        trades = discovery.get_congressional_trades_latest(limit=5)
+
+        trades[["Transaction Date", "Chamber", "Name", "Type", "Amount"]]
+        ```
+
+        Which returns:
+
+        | Symbol   | Transaction Date    | Chamber   | Name                 | Type           | Amount              |
+        |:---------|:--------------------|:----------|:---------------------|:---------------|:--------------------|
+        | HD       | 2026-11-24 00:00:00 | House     | David Taylor         | Sale           | $1,001 - $15,000    |
+        | LRCX     | 2026-11-24 00:00:00 | House     | David Taylor         | Purchase       | $1,001 - $15,000    |
+        | PG       | 2026-11-24 00:00:00 | House     | David Taylor         | Sale           | $1,001 - $15,000    |
+        | FWONK    | 2026-11-09 00:00:00 | Senate    | John W. Hickenlooper | Sale (Partial) | $100,001 - $250,000 |
+        | SIRI     | 2026-11-04 00:00:00 | Senate    | John W. Hickenlooper | Sale (Partial) | $50,001 - $100,000  |
+        | SIRI     | 2026-10-29 00:00:00 | Senate    | John W. Hickenlooper | Sale (Full)    | $100,001 - $250,000 |
+        |          | 2026-11-04 00:00:00 | House     | Suzan K. DelBene     | Purchase       | $15,001 - $50,000   |
+        | NVDA     | 2026-11-07 00:00:00 | Senate    | Rand Paul            | Purchase       | $1,001 - $15,000    |
+        | NVDA     | 2026-11-05 00:00:00 | Senate    | Rand Paul            | Purchase       | $1,001 - $15,000    |
+        | ABT      | 2026-09-08 00:00:00 | House     | Harriet Hageman      | Purchase       | $1,001 - $15,000    |
+        """
+        check_congress_chamber(chamber)
+        _validate_arguments(limit=limit, page=page)
+
+        return discovery_model.get_congressional_trades_latest(
+            api_key=self._api_key,
+            chamber=chamber,
+            limit=limit,
+            page=page,
+            user_subscription=self._fmp_plan,
+        )
+
+    def get_exchange_market_hours(
+        self,
+        exchange: str | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the regular trading hours of the stock exchanges of the world and whether each is open right now.
+
+        The opening and closing hours are local times with their offset to UTC (such as 09:30 AM -05:00 for New York
+        in winter), so the sessions of exchanges in different time zones can be compared, e.g. to see when Europe
+        and the United States trade at the same time. The holidays and shortened days of an exchange come from
+        get_exchange_holidays.
+
+        Also known as: trading hours, market hours, is the market open, exchange sessions.
+
+        Args:
+            exchange (str | None, optional): The exchange, such as "NASDAQ", "NYSE", "LSE" or "XETRA". Defaults to
+                None, which returns every exchange.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Name, Opening Hour and Closing Hour (local, with the UTC offset), Timezone and whether
+            the market Is Market Open now, indexed by exchange.
+
+        Notes:
+            The hours are the regular session; pre-market and after-hours trading are not included. Whether a
+            market is open is kept for a minute in the cache.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        discovery.get_exchange_market_hours()[["Name", "Opening Hour", "Closing Hour", "Is Market Open"]].head()
+        ```
+
+        Which returns:
+
+        | Exchange   | Name                           | Opening Hour    | Closing Hour    | Is Market Open   |
+        |:-----------|:-------------------------------|:----------------|:----------------|:-----------------|
+        | AMEX       | New York Stock Exchange Arca   | 09:30 AM -05:00 | 04:00 PM -05:00 | False            |
+        | AMS        | Euronext Amsterdam             | 09:00 AM +01:00 | 05:30 PM +01:00 | False            |
+        | AQS        | Aquis Stock Exchange           | 08:00 AM +00:00 | 04:30 PM +00:00 | False            |
+        | ASE        | American Stock Exchange        | 09:30 AM -05:00 | 04:00 PM -05:00 | False            |
+        | ASX        | Australian Securities Exchange | 10:00 AM +11:00 | 04:00 PM +11:00 | True             |
+        """
+        if exchange is not None and (
+            not isinstance(exchange, str) or not exchange.strip()
+        ):
+            raise InvalidArgumentError(
+                f"Please pass an exchange such as 'NASDAQ' or 'LSE', or None for every exchange, not {exchange!r}."
+            )
+
+        return discovery_model.get_exchange_market_hours(
+            api_key=self._api_key,
+            exchange=exchange.strip().upper() if exchange else None,
+            user_subscription=self._fmp_plan,
+        )
+
+    def get_exchange_holidays(
+        self,
+        exchange: str = "NYSE",
+        start_date: str | None = None,
+        end_date: str | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the holidays of a stock exchange: the days it is closed and the days it opens late or closes early.
+
+        A closed day has no trading at all, while a shortened day (such as the day after Thanksgiving on the New
+        York exchanges, which close at 13:00) has an adjusted opening or closing time. Knowing them matters for
+        anything that counts trading days, such as settlement dates, option expiries and the number of days in a
+        return series.
+
+        Also known as: market holidays, trading holidays, early closes, half days, exchange calendar.
+
+        Args:
+            exchange (str, optional): The exchange, such as "NYSE", "NASDAQ", "LSE" or "XETRA". Defaults to "NYSE".
+            start_date (str | None, optional): The first date, written as YYYY-MM-DD. Defaults to None, which is
+                today.
+            end_date (str | None, optional): The last date, written as YYYY-MM-DD. Defaults to None, which is a year
+                after the start date.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The holidays indexed by date, with the Exchange, the Name of the holiday, whether the
+            exchange Is Closed, and the Adjusted Open Time and Adjusted Close Time (local) of a shortened day.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        holidays = discovery.get_exchange_holidays(exchange="NYSE", start_date="2026-01-01", end_date="2026-12-31")
+
+        holidays[["Name", "Is Closed", "Adjusted Close Time"]]
+        ```
+
+        Which returns:
+
+        | Date                | Name                                 | Is Closed   | Adjusted Close Time   |
+        |:--------------------|:-------------------------------------|:------------|:----------------------|
+        | 2026-01-19 00:00:00 | Martin Luther King, Jr. Day          | True        | nan                   |
+        | 2026-02-16 00:00:00 | Washington's Birthday                | True        | nan                   |
+        | 2026-04-03 00:00:00 | Good Friday                          | True        | nan                   |
+        | 2026-05-25 00:00:00 | Memorial Day                         | True        | nan                   |
+        | 2026-06-19 00:00:00 | Juneteenth                           | True        | nan                   |
+        | 2026-07-03 00:00:00 | Independence Day                     | True        | nan                   |
+        | 2026-09-07 00:00:00 | Labor Day                            | True        | nan                   |
+        | 2026-11-26 00:00:00 | Thanksgiving Day                     | True        | nan                   |
+        | 2026-11-27 00:00:00 | Day after Thanksgiving (early close) | False       | 13:00                 |
+        | 2026-12-24 00:00:00 | Christmas Eve (early close)          | False       | 13:00                 |
+        | 2026-12-25 00:00:00 | Christmas                            | True        | nan                   |
+        """
+        if not isinstance(exchange, str) or not exchange.strip():
+            raise InvalidArgumentError(
+                f"Please pass an exchange such as 'NYSE' or 'LSE', not {exchange!r}."
+            )
+        _validate_arguments(start_date=start_date, end_date=end_date)
+
+        return discovery_model.get_exchange_holidays(
+            api_key=self._api_key,
+            exchange=exchange.strip().upper(),
+            start_date=start_date,
+            end_date=end_date,
+            user_subscription=self._fmp_plan,
+        )
+
+    def get_esg_benchmark(
+        self,
+        year: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the average Environmental, Social, Governance and ESG scores of each sector, the benchmark to compare a
+        company's ESG scores with.
+
+        ESG scores differ widely between sectors, as the environmental and social risks of an oil producer are not
+        those of a software company, so a company's scores (the Toolkit's get_esg_scores) read best against the
+        average of its own sector, as its ESG rating's industry rank (get_esg_ratings) does.
+
+        Also known as: ESG sector averages, ESG industry benchmark, average ESG score.
+
+        Args:
+            year (int | None, optional): The fiscal year, such as 2024. Defaults to None, which returns every year.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Period of the averages and the average Environmental Score, Social Score, Governance
+            Score and ESG Score (0 to 100), indexed by fiscal year and sector.
+
+        Notes:
+            The sectors are Financial Modeling Prep's ESG sectors, which are finer than the sectors of the company
+            profiles (such as "LUXURY GOODS").
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        discovery.get_esg_benchmark(year=2024)[["Period", "ESG Score"]].head()
+        ```
+
+        Which returns:
+
+        |                                | Period   |   ESG Score |
+        |:-------------------------------|:---------|------------:|
+        | (2024, 'ADVERTISING AGENCIES') | Q1       |       66.31 |
+        | (2024, 'ADVERTISING AGENCIES') | Q3       |       67.02 |
+        | (2024, 'ADVERTISING AGENCIES') | FY       |       63.89 |
+        | (2024, 'ADVERTISING AGENCIES') | Q2       |       65.86 |
+        | (2024, 'AEROSPACE & DEFENSE')  | Q3       |       65.74 |
+        """
+        if year is not None and (
+            isinstance(year, bool) or not isinstance(year, numbers.Integral)
+        ):
+            raise InvalidArgumentError(
+                f"The year must be a whole number such as 2024, or None for every year, not {year!r}."
+            )
+
+        return discovery_model.get_esg_benchmark(
+            api_key=self._api_key, year=year, user_subscription=self._fmp_plan
+        )

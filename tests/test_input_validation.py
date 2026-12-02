@@ -157,6 +157,21 @@ def test_the_calendar_refuses_arguments_it_cannot_honour(arguments, message):
         ("get_sec_filings_8k", {"limit": 0}, ValueError, "one or more"),
         ("get_sec_filings_8k", {"limit": "ten"}, InvalidArgumentError, "whole number"),
         ("get_insider_trading_latest", {"page": -1}, ValueError, "zero or more"),
+        (
+            "get_congressional_trades_latest",
+            {"chamber": "congress"},
+            InvalidArgumentError,
+            "'senate', 'house' or 'both'",
+        ),
+        ("get_congressional_trades_latest", {"limit": 0}, ValueError, "one or more"),
+        ("get_exchange_market_hours", {"exchange": ""}, InvalidArgumentError, "NASDAQ"),
+        (
+            "get_exchange_holidays",
+            {"start_date": "2026-13-01"},
+            ValueError,
+            "YYYY-MM-DD",
+        ),
+        ("get_esg_benchmark", {"year": "2024"}, InvalidArgumentError, "whole number"),
         ("get_sector_performance", {"date": "2026/09/31"}, ValueError, "YYYY-MM-DD"),
         (
             "search_crypto_news",

@@ -39,6 +39,11 @@ _MODULES = {
         "get_srisk",
         "get_srisk_share",
     ],
+    "financetoolkit.risk.dependence.systemic_model": [
+        "get_absorption_ratio",
+        "get_absorption_ratio_shift",
+        "get_financial_turbulence",
+    ],
     "financetoolkit.risk.distribution.dispersion_model": [
         "get_central_moment",
         "get_gini_mean_difference",
@@ -243,6 +248,8 @@ __all__ = [
     "fit_student_t",
     "garch_log_maximization",
     "get_abdi_ranaldo_spread",
+    "get_absorption_ratio",
+    "get_absorption_ratio_shift",
     "get_acerbi_szekely_test",
     "get_amihud_illiquidity",
     "get_amihud_lambda",
@@ -299,6 +306,7 @@ __all__ = [
     "get_expected_quadratic_shortfall",
     "get_expected_quadratic_shortfall_samples",
     "get_expected_rescaled_range",
+    "get_financial_turbulence",
     "get_frank_copula_density",
     "get_frank_copula_parameters",
     "get_frank_copula_simulation",
@@ -458,6 +466,11 @@ if TYPE_CHECKING:
         get_market_beta,
         get_srisk,
         get_srisk_share,
+    )
+    from financetoolkit.risk.dependence.systemic_model import (
+        get_absorption_ratio,
+        get_absorption_ratio_shift,
+        get_financial_turbulence,
     )
     from financetoolkit.risk.distribution.dispersion_model import (
         get_central_moment,

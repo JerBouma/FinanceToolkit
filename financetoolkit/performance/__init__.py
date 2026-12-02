@@ -12,6 +12,13 @@ from typing import TYPE_CHECKING
 from financetoolkit.helpers import import_functions_when_used
 
 _MODULES = {
+    "financetoolkit.performance.characteristics_model": [
+        "get_52_week_high_ratio",
+        "get_information_discreteness",
+        "get_maximum_daily_return",
+        "get_residual_momentum",
+        "get_time_series_momentum",
+    ],
     "financetoolkit.performance.factor_portfolio_model": [
         "assign_breakpoint_portfolios",
         "get_double_sort_portfolios",
@@ -66,6 +73,7 @@ _MODULES = {
         "get_fama_and_french_model_single",
         "get_fama_decomposition",
         "get_forecast_cone",
+        "get_frazzini_pedersen_beta",
         "get_gain_to_pain_ratio",
         "get_geltner_returns",
         "get_geometric_excess_return",
@@ -141,6 +149,7 @@ __all__ = [
     "assign_breakpoint_portfolios",
     "download_factor_file",
     "factor_url",
+    "get_52_week_high_ratio",
     "get_adjusted_sharpe_ratio",
     "get_alpha",
     "get_annualized_return",
@@ -184,12 +193,14 @@ __all__ = [
     "get_fama_and_french_model_single",
     "get_fama_decomposition",
     "get_forecast_cone",
+    "get_frazzini_pedersen_beta",
     "get_gain_to_pain_ratio",
     "get_geltner_returns",
     "get_geometric_excess_return",
     "get_henriksson_merton_model",
     "get_implied_frequency",
     "get_implied_precision",
+    "get_information_discreteness",
     "get_information_ratio",
     "get_jensens_alpha",
     "get_kappa_ratio",
@@ -199,6 +210,7 @@ __all__ = [
     "get_log_returns",
     "get_m2_excess_return",
     "get_m2_ratio",
+    "get_maximum_daily_return",
     "get_minimum_track_record_length",
     "get_modified_jensens_alpha",
     "get_monotonicity_test",
@@ -216,6 +228,7 @@ __all__ = [
     "get_r_squared",
     "get_rachev_ratio",
     "get_regression_epsilon",
+    "get_residual_momentum",
     "get_residual_standard_deviation",
     "get_residual_value",
     "get_return_concentration",
@@ -242,6 +255,7 @@ __all__ = [
     "get_strategy_risk",
     "get_style_analysis",
     "get_style_weights",
+    "get_time_series_momentum",
     "get_tracking_error",
     "get_trailing_returns",
     "get_treynor_mazuy_model",
@@ -260,6 +274,13 @@ __all__ = [
 ]
 
 if TYPE_CHECKING:
+    from financetoolkit.performance.characteristics_model import (
+        get_52_week_high_ratio,
+        get_information_discreteness,
+        get_maximum_daily_return,
+        get_residual_momentum,
+        get_time_series_momentum,
+    )
     from financetoolkit.performance.factor_portfolio_model import (
         assign_breakpoint_portfolios,
         get_double_sort_portfolios,
@@ -314,6 +335,7 @@ if TYPE_CHECKING:
         get_fama_and_french_model_single,
         get_fama_decomposition,
         get_forecast_cone,
+        get_frazzini_pedersen_beta,
         get_gain_to_pain_ratio,
         get_geltner_returns,
         get_geometric_excess_return,

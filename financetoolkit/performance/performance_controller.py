@@ -12,7 +12,7 @@ import pandas as pd
 
 from financetoolkit.econometrics.testing import hypothesis_testing_model
 from financetoolkit.helpers import LazyDict, handle_portfolio
-from financetoolkit.performance import performance_model
+from financetoolkit.performance import characteristics_model, performance_model
 from financetoolkit.performance.helpers import determine_within_dataset
 from financetoolkit.risk.helpers import (
     check_rolling,
@@ -920,6 +920,7 @@ class Performance:
             "scholes_williams",
             "upside",
             "downside",
+            "frazzini_pedersen",
         ] = "ols",
         lags: int = 1,
         rounding: int | None = None,
@@ -980,6 +981,9 @@ class Performance:
                 - "scholes_williams": the lagged, same and leading slopes over the benchmark's
                   autocorrelation (Scholes and Williams, 1977).
                 - "upside" or "downside": the OLS Beta on the days the benchmark rose or fell.
+                - "frazzini_pedersen": the correlation of overlapping three-day log returns over five years
+                  times the ratio of the daily volatilities over one year, shrunk 0.6 / 0.4 towards 1, at the
+                  end of each period (Frazzini and Pedersen, 2014).
                 Defaults to "ols".
             lags (int, optional): The number of leads and lags of the Dimson Beta. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -1020,6 +1024,15 @@ class Performance:
         picks the observations: upside uses the periods the benchmark rose, downside those it fell.
         - Every estimator needs at least three observations in a period (Dimson: more than the number of
         slopes plus one), otherwise the period is NaN.
+        - The Frazzini-Pedersen Beta is the Beta of their betting against beta factor: Beta = 0.6 x ρ x σ_i / σ_m
+        + 0.4, with ρ the correlation of the overlapping three-day log returns (the sum of three consecutive
+        daily log returns) of the ticker and the benchmark over the last five years (1260 days, at least 750)
+        and σ the standard deviations of their daily log returns over the last year (252 days, at least 120).
+        Correlations move more slowly than volatilities, hence the longer window, and the three-day returns
+        allow for a late reaction to the market. It is an estimate at a date from the daily returns up to
+        it, so each period shows the Beta of its last day, `rolling` does not apply, and the first values
+        need three years of daily returns from the start date (Frazzini, A. and Pedersen, L.H. (2014).
+        "Betting Against Beta." Journal of Financial Economics, 111(1), 1-25).
 
         As an example:
 
@@ -1049,25 +1062,40 @@ class Performance:
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)
 
-        returns = self._get_column(period, "Return", within_period=not rolling)
-        benchmark_returns = self._get_column(
-            period, "Return", within_period=not rolling, benchmark=True
-        )
-
-        if method != "ols":
-            beta = performance_model.get_beta_estimate(
-                returns,
-                benchmark_returns,
-                method=method,
-                lags=lags,
-                window_size=rolling,
+        if method == "frazzini_pedersen":
+            if rolling:
+                raise InvalidArgumentError(
+                    "The Frazzini-Pedersen Beta has its own windows (five years for the correlation, one year "
+                    "for the volatilities), so rolling does not apply. Please leave rolling at None."
+                )
+            # An estimate at a date from the daily returns up to it, so each period shows that of its last day.
+            daily_beta = performance_model.get_frazzini_pedersen_beta(
+                self._get_column("daily", "Return", within_period=False),
+                self._get_column(
+                    "daily", "Return", within_period=False, benchmark=True
+                ),
             )
-        elif rolling:
-            beta = performance_model.get_beta(
-                returns, benchmark_returns, window=rolling
-            )
+            beta = factor_model.sample_by_period(daily_beta, period)
         else:
-            beta = performance_model.get_beta(returns, benchmark_returns)
+            returns = self._get_column(period, "Return", within_period=not rolling)
+            benchmark_returns = self._get_column(
+                period, "Return", within_period=not rolling, benchmark=True
+            )
+
+            if method != "ols":
+                beta = performance_model.get_beta_estimate(
+                    returns,
+                    benchmark_returns,
+                    method=method,
+                    lags=lags,
+                    window_size=rolling,
+                )
+            elif rolling:
+                beta = performance_model.get_beta(
+                    returns, benchmark_returns, window=rolling
+                )
+            else:
+                beta = performance_model.get_beta(returns, benchmark_returns)
 
         return finalize_dataset(
             dataset=beta,
@@ -11373,6 +11401,645 @@ class Performance:
 
         return finalize_dataset(
             dataset=probabilistic_momentum,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_maximum_daily_return(
+        self,
+        period: str = "monthly",
+        top: int = 1,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate MAX, the largest daily return of each ticker within each period (or the average of the few largest):
+        how lottery-like a stock is, the characteristic of Bali, Cakici and Whitelaw (2011).
+
+        Investors who like lottery-like payoffs overpay for stocks with extreme positive daily returns, so the stocks
+        with the highest MAX in a month earned lower returns in the next month: about 1% a month less for the decile
+        with the highest MAX than for the one with the lowest in the paper, a result that held after controlling
+        for size, value, momentum, short-term reversal, liquidity and idiosyncratic volatility.
+
+        The formula is as follows:
+
+        - MAX(top) = MEAN(the top largest daily returns within the period)
+
+        With the default top of 1 it is the largest daily return of the period; the paper also uses the average
+        of the five largest daily returns of the month as a robustness check.
+
+        For more information, see the following paper:
+
+        - Bali, T.G., Cakici, N. and Whitelaw, R.F. (2011). "Maxing Out: Stocks as Lotteries and the Cross-Section
+        of Expected Returns." Journal of Financial Economics, 99(2), 427-446.
+
+        Also known as: MAX, MAX effect, lottery demand, maximum daily return, extreme returns.
+
+        Args:
+            period (str, optional): The period the largest daily returns are taken within. Options are: "weekly",
+                "monthly", "quarterly", "yearly". Defaults to "monthly", as in the paper.
+            top (int, optional): The number of largest daily returns averaged. Defaults to 1.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The MAX as a return per period and ticker.
+
+        Notes:
+        - The returns are the daily returns of the dividend-adjusted close. A period with fewer than `top` daily
+        returns of a ticker is NaN.
+        - The first and last period of the date range can be partial periods, with fewer days to take the largest
+        return from.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "TSLA", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.performance.get_maximum_daily_return()
+        ```
+
+        Which returns:
+
+        | Date    |   AAPL |   TSLA |     KO |
+        |:--------|-------:|-------:|-------:|
+        | 2025-01 | 0.0365 | 0.0822 | 0.0318 |
+        | 2025-02 | 0.0218 | 0.0577 | 0.0473 |
+        | 2025-03 | 0.0195 | 0.1193 | 0.0178 |
+        | 2025-04 | 0.1533 | 0.2269 | 0.0259 |
+        | 2025-05 | 0.0631 | 0.0694 | 0.0354 |
+        | 2025-06 | 0.0225 | 0.0823 | 0.0131 |
+        """
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+
+        maximum_daily_return = characteristics_model.get_maximum_daily_return(
+            self._get_column("daily", "Return", within_period=False),
+            period=period,
+            top=top,
+        )
+
+        return finalize_dataset(
+            dataset=maximum_daily_return,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_52_week_high_ratio(
+        self,
+        period: str = "monthly",
+        window: int = 252,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the 52-Week High Ratio of each ticker: its price as a fraction of its highest price of the last
+        year, how close it trades to the anchor investors compare it with, the momentum signal of George and Hwang
+        (2004).
+
+        Investors anchor on the 52-week high: near it they are reluctant to bid the price higher on good news, and
+        far below it they are slow to let it fall further on bad news, so the news is absorbed slowly. In the paper
+        stocks close to their 52-week high kept outperforming those far from it over the next 6 to 12 months, the
+        returns did not reverse in the long run, and the ratio explained a large part of the profits of ordinary
+        price momentum.
+
+        The formula is as follows:
+
+        - 52-Week High Ratio = Close_t / MAX(Close over the last 252 trading days, day t included)
+
+        The ratio is at most 1, which is a new 52-week high. Each period shows the ratio of its last trading day,
+        as George and Hwang rank the stocks at the end of every month.
+
+        For more information, see the following paper:
+
+        - George, T.J. and Hwang, C.Y. (2004). "The 52-Week High and Momentum Investing." The Journal of Finance,
+        59(5), 2145-2176.
+
+        Also known as: 52-week high, 52WH, nearness to the 52-week high, price to 52-week high, anchoring.
+
+        Args:
+            period (str, optional): The period whose last trading day is shown. Options are: "daily", "weekly",
+                "monthly", "quarterly", "yearly". Defaults to "monthly".
+            window (int, optional): The number of trading days of the high, at least 1. Defaults to 252, a year.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The ratio, between 0 and 1, per period and ticker.
+
+        Notes:
+        - The price is the traded close adjusted for splits but not for dividends, the price investors see and
+        anchor on, as George and Hwang use the split-adjusted prices of CRSP.
+        - The high is taken over each ticker's own trading days, and the first value needs `window` closes from
+        the start date, so set start_date a year before the dates of interest.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "TSLA", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2024-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.performance.get_52_week_high_ratio()
+        ```
+
+        Which returns:
+
+        | Date    |   AAPL |   TSLA |     KO |
+        |:--------|-------:|-------:|-------:|
+        | 2024-12 | 0.9668 | 0.8416 | 0.8528 |
+        | 2025-01 | 0.9111 | 0.8432 | 0.8695 |
+        | 2025-02 | 0.9337 | 0.6106 | 0.9753 |
+        | 2025-03 | 0.8576 | 0.5401 | 0.981  |
+        | 2025-04 | 0.8204 | 0.588  | 0.9817 |
+        | 2025-05 | 0.7754 | 0.722  | 0.9756 |
+        | 2025-06 | 0.7921 | 0.662  | 0.9574 |
+        """
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        prices = self._historical_data["daily"]["Close"][self._tickers_with_returns]
+        high_ratio = characteristics_model.get_52_week_high_ratio(prices, window=window)
+
+        return finalize_dataset(
+            dataset=factor_model.sample_by_period(high_ratio, period),
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_information_discreteness(
+        self,
+        period: str = "monthly",
+        window: int = 252,
+        skip: int = 21,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the Information Discreteness of each ticker: whether its momentum return of the last year came
+        in many small daily moves (continuous information) or in a few large ones (discrete information), the
+        "frog in the pan" measure of momentum quality of Da, Gurun and Warachka (2014).
+
+        Investors pay less attention to a series of small changes than to a few dramatic ones, like the frog that
+        does not notice the water heating slowly, so they underreact to information that arrives continuously. In
+        the paper, among stocks with the same past return, momentum earned 5.94% over six months for those with
+        continuous information and -2.07% for those with discrete information, and the profits of continuous
+        information lasted longer.
+
+        The formula is as follows:
+
+        - PRET = PRODUCT(1 + Return) - 1 over the formation period
+        - Information Discreteness = SIGN(PRET) x (% Negative Days - % Positive Days)
+
+        Where the formation period is the 252 trading days up to the date without the most recent 21 (the past 12
+        months without the last month, as for momentum) and the percentages are the shares of its daily returns
+        below and above zero. A negative value means continuous information: a past winner that rose on most of
+        its days, or a past loser that fell on most of them. Each period shows the value of its last trading day.
+
+        For more information, see the following paper:
+
+        - Da, Z., Gurun, U.G. and Warachka, M. (2014). "Frog in the Pan: Continuous Information and Momentum." The
+        Review of Financial Studies, 27(7), 2171-2218.
+
+        Also known as: information discreteness, ID, frog in the pan, FIP, momentum quality, continuous
+        information.
+
+        Args:
+            period (str, optional): The period whose last trading day is shown. Options are: "daily", "weekly",
+                "monthly", "quarterly", "yearly". Defaults to "monthly".
+            window (int, optional): The number of trading days back the formation period starts. Defaults to 252.
+            skip (int, optional): The number of most recent trading days left out of the formation period, at
+                least 0 and below `window`. Defaults to 21.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Information Discreteness, between -1 and 1, per period and ticker.
+
+        Notes:
+        - The paper uses calendar months (months t-12 to t-2); 252 and 21 trading days are the same span in
+        trading days, so the measure exists on every day.
+        - The returns are those of the dividend-adjusted close on each ticker's own trading days. The first value
+        needs `window` daily returns from the start date, so set start_date a year before the dates of interest.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "TSLA", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2024-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.performance.get_information_discreteness()
+        ```
+
+        Which returns:
+
+        | Date    |    AAPL |    TSLA |      KO |
+        |:--------|--------:|--------:|--------:|
+        | 2025-01 | -0.1732 | -0.039  | -0.0563 |
+        | 2025-02 | -0.1732 | -0.0043 | -0.0823 |
+        | 2025-03 | -0.1905 |  0.0216 | -0.0909 |
+        | 2025-04 | -0.1905 |  0.0043 | -0.0866 |
+        | 2025-05 | -0.1732 | -0.0043 | -0.0606 |
+        | 2025-06 |  0.1126 | -0.0303 | -0.0563 |
+        """
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        information_discreteness = characteristics_model.get_information_discreteness(
+            self._get_column("daily", "Return", within_period=False),
+            window=window,
+            skip=skip,
+        )
+
+        return finalize_dataset(
+            dataset=factor_model.sample_by_period(information_discreteness, period),
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_time_series_momentum(
+        self,
+        period: str = "monthly",
+        window: int = 252,
+        target_volatility: float = 0.4,
+        center_of_mass: float = 60,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the Time Series Momentum position of each ticker: long when its excess return of the last year
+        was positive and short when it was negative, scaled to a target volatility, the trend signal of Moskowitz,
+        Ooi and Pedersen (2012).
+
+        Where cross-sectional momentum compares assets with each other, time series momentum compares an asset
+        with its own past: in the paper the excess return of the last 12 months of each of 58 futures and forwards
+        (equity indices, currencies, commodities and bonds) predicted its own return of the next month, and a
+        portfolio of the positions did best in extreme up and down markets. Scaling each position by the asset's
+        volatility gives every asset the same risk.
+
+        The formula is as follows:
+
+        - Excess Return = PRODUCT(1 + Return) - PRODUCT(1 + Risk Free Return) over the last 252 days
+        - σ² = Observations per Year x SUM((1 - δ) δ^i (Return_(t - i) - EWMA Mean)²), with δ / (1 - δ) = 60
+        - Time Series Momentum = SIGN(Excess Return) x 0.4 / σ
+
+        Where σ is the annualized exponentially weighted volatility of the daily returns with a center of mass of 60
+        days, the ex ante volatility of the paper, and 0.4 the 40% target volatility the paper scales a single
+        position to. A position of 0.5 is long half the capital and -2 short twice the capital. Each period shows
+        the position at its last trading day, the one held over the next period.
+
+        For more information, see the following paper:
+
+        - Moskowitz, T.J., Ooi, Y.H. and Pedersen, L.H. (2012). "Time Series Momentum." Journal of Financial
+        Economics, 104(2), 228-250.
+
+        Also known as: time series momentum, TSMOM, trend following, absolute momentum, volatility scaled trend.
+
+        Args:
+            period (str, optional): The period whose last trading day is shown. Options are: "daily", "weekly",
+                "monthly", "quarterly", "yearly". Defaults to "monthly", as the paper rebalances monthly.
+            window (int, optional): The number of daily returns of the lookback. Defaults to 252, 12 months.
+            target_volatility (float, optional): The annualized volatility a position is scaled to. Defaults to
+                0.4.
+            center_of_mass (float, optional): The center of mass of the exponential weights of the volatility, in
+                days. Defaults to 60.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The position, as a multiple of the capital (negative for short), per period and ticker.
+
+        Notes:
+        - The volatility is annualized with the daily returns in a year of each ticker's own calendar: 252, or 365
+        for one that trades every day such as a cryptocurrency (the paper uses 261 weekdays for futures).
+        - The risk free return is that of the Toolkit's risk free rate over each daily return. The returns are
+        those of the dividend-adjusted close, so the excess return of a stock is its total return over cash, as
+        the return of a futures contract is an excess return.
+        - The first value needs `window` daily returns from the start date, so set start_date a year before the
+        dates of interest.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["QQQ", "TLT", "GLD"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2024-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.performance.get_time_series_momentum()
+        ```
+
+        Which returns:
+
+        | Date    |    QQQ |     TLT |    GLD |
+        |:--------|-------:|--------:|-------:|
+        | 2025-01 | 2.1155 | -3.0156 | 2.6763 |
+        | 2025-02 | 2.1096 | -2.884  | 2.703  |
+        | 2025-03 | 1.8588 | -3.024  | 2.8193 |
+        | 2025-04 | 1.1371 |  2.6146 | 2.0483 |
+        | 2025-05 | 1.2718 | -2.7634 | 1.8418 |
+        | 2025-06 | 1.459  | -2.8677 | 1.9456 |
+        """
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        returns = self._get_column("daily", "Return", within_period=False)
+        risk_free_returns = self._risk_free_rate_data["daily"].reindex(
+            index=returns.index, columns=returns.columns
+        )
+
+        time_series_momentum = characteristics_model.get_time_series_momentum(
+            returns,
+            risk_free_returns,
+            window=window,
+            target_volatility=target_volatility,
+            center_of_mass=center_of_mass,
+            periods_per_year=get_observations_per_year(returns),
+        )
+
+        return finalize_dataset(
+            dataset=factor_model.sample_by_period(time_series_momentum, period),
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_residual_momentum(
+        self,
+        region: str = "United States",
+        window: int = 36,
+        formation: int = 12,
+        skip: int = 1,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the Residual Momentum of each ticker per month: the momentum of the part of its returns that the
+        Fama and French three factors do not explain, standardized by its volatility, the momentum signal of
+        Blitz, Huij and Martens (2011).
+
+        Ordinary momentum buys the stocks that did well, which tilts it towards whatever factors did well, and it
+        crashed when those factors reversed (as in 2009). Ranking on the residual returns of a factor model removes
+        these exposures: in the paper residual momentum earned about the same return as ordinary momentum with
+        about half the volatility, and its profits were stable over the business cycle.
+
+        The formula is as follows:
+
+        - Excess Return_t = α + β_1 Mkt-RF_t + β_2 SMB_t + β_3 HML_t + ε_t over the last 36 months
+        - Residual Momentum = SUM(ε over the formation months) / STDEV(ε over the formation months)
+
+        Where the regression is ordinary least squares on the monthly excess returns of the 36 months up to and
+        including the month shown, and the formation months are the last 12 months without the most recent one
+        (months t-12 to t-2 for a signal used in month t). The standard deviation has n - 1 in the denominator.
+
+        For more information, see the following papers:
+
+        - Blitz, D., Huij, J. and Martens, M. (2011). "Residual Momentum." Journal of Empirical Finance, 18(3),
+        506-521.
+        - Fama, E.F. and French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds." Journal of
+        Financial Economics, 33(1), 3-56.
+
+        Also known as: residual momentum, idiosyncratic momentum, factor-neutral momentum.
+
+        Args:
+            region (str, optional): The region whose Fama and French factors to use. Options are: "United States",
+                "Developed", "Developed ex US", "Europe", "Japan", "Asia Pacific ex Japan", "North America".
+                Defaults to "United States".
+            window (int, optional): The number of months of the regression. Defaults to 36.
+            formation (int, optional): The number of months back the formation period starts. Defaults to 12.
+            skip (int, optional): The number of most recent months left out of the formation period. Defaults to 1.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Residual Momentum per month and ticker.
+
+        Notes:
+        - The monthly returns compound the daily returns of the dividend-adjusted close, and the monthly factors
+        compound the daily factors of Kenneth French's data library: the market return and the risk free rate
+        each on their own (the market excess return is their difference), SMB and HML as returns. These are close
+        to, not equal to, the monthly factor files.
+        - A month needs 36 complete months of returns and factors, so set start_date three years before the dates
+        of interest. Kenneth French publishes the factors about a month after the month ends, so the latest month
+        is NaN until then.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2020-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.performance.get_residual_momentum().loc["2025"]
+        ```
+
+        Which returns:
+
+        | Date    |    AAPL |    MSFT |      KO |
+        |:--------|--------:|--------:|--------:|
+        | 2025-01 |  1.149  | -6.0429 |  0.0573 |
+        | 2025-02 |  0.9498 | -5.983  | -0.3925 |
+        | 2025-03 |  3.8062 | -7.2231 |  1.4547 |
+        | 2025-04 |  3.6228 | -5.3104 |  1.5697 |
+        | 2025-05 |  1.8042 | -4.6669 |  1.6358 |
+        | 2025-06 | -1.3684 | -1.2424 |  1.9364 |
+        """
+        daily_factors = performance_model.obtain_fama_and_french_three_factor_dataset(
+            region=region
+        )
+        daily_factors = daily_factors.set_axis(
+            to_period_index(daily_factors.index).asfreq("D"), axis=0
+        )
+
+        risk_free = performance_model.get_returns(daily_factors["RF"], "monthly")
+        monthly_factors = pd.DataFrame(
+            {
+                "Mkt-RF": performance_model.get_returns(
+                    daily_factors["Mkt-RF"] + daily_factors["RF"], "monthly"
+                )
+                - risk_free,
+                "SMB": performance_model.get_returns(daily_factors["SMB"], "monthly"),
+                "HML": performance_model.get_returns(daily_factors["HML"], "monthly"),
+            }
+        )
+
+        monthly_returns = self._get_column("monthly", "Return", within_period=False)
+        excess_returns = monthly_returns.sub(
+            risk_free.reindex(monthly_returns.index), axis=0
+        )
+
+        residual_momentum = characteristics_model.get_residual_momentum(
+            excess_returns,
+            monthly_factors.reindex(excess_returns.index),
+            window=window,
+            formation=formation,
+            skip=skip,
+        )
+
+        return finalize_dataset(
+            dataset=residual_momentum,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

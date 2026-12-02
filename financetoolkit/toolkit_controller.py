@@ -21,16 +21,22 @@ from financetoolkit.discovery.discovery_model import (
 )
 from financetoolkit.fmp_model import (
     add_price_target_metrics as _add_price_target_metrics,
+    check_congress_chamber,
     determine_subscription_plan as _determine_subscription_plan,
+    get_analyst_consensus as _get_analyst_consensus,
     get_analyst_estimates as _get_analyst_estimates,
     get_analyst_recommendations as _get_analyst_recommendations,
+    get_beneficial_ownership as _get_beneficial_ownership,
     get_commitment_of_traders as _get_commitment_of_traders,
     get_company_notes as _get_company_notes,
+    get_congressional_trades as _get_congressional_trades,
     get_dividend_calendar as _get_dividend_calendar,
     get_earnings_calendar as _get_earnings_calendar,
     get_earnings_call_transcripts as _get_earnings_call_transcripts,
     get_employee_count as _get_employee_count,
+    get_esg_ratings as _get_esg_ratings,
     get_esg_scores as _get_esg_scores,
+    get_etf_asset_exposure as _get_etf_asset_exposure,
     get_etf_country_weightings as _get_etf_country_weightings,
     get_etf_holdings as _get_etf_holdings,
     get_etf_information as _get_etf_information,
@@ -41,6 +47,7 @@ from financetoolkit.fmp_model import (
     get_institutional_ownership as _get_institutional_ownership,
     get_market_risk_premium as _get_market_risk_premium,
     get_mergers_acquisitions as _get_mergers_acquisitions,
+    get_mutual_fund_holders as _get_mutual_fund_holders,
     get_price_target_history as _get_price_target_history,
     get_price_targets as _get_price_targets,
     get_profile as _get_profile,
@@ -580,6 +587,7 @@ class Toolkit:
             self._earnings_calendar: pd.DataFrame = pd.DataFrame()
             self._earnings_calendar_actual_dates: bool | None = None
             self._esg_scores: pd.DataFrame = pd.DataFrame()
+            self._esg_ratings: pd.DataFrame = pd.DataFrame()
             self._revenue_geographic_segmentation: pd.DataFrame = pd.DataFrame()
             self._revenue_product_segmentation: pd.DataFrame = pd.DataFrame()
             self._revenue_geographic_segmentation_growth: pd.DataFrame = pd.DataFrame()
@@ -595,11 +603,17 @@ class Toolkit:
             self._stock_splits: pd.DataFrame = pd.DataFrame()
             self._insider_trade_statistics: pd.DataFrame = pd.DataFrame()
             self._institutional_ownership: pd.DataFrame = pd.DataFrame()
+            self._congressional_trades: pd.DataFrame = pd.DataFrame()
+            self._congressional_trades_chamber: str | None = None
+            self._beneficial_ownership: pd.DataFrame = pd.DataFrame()
+            self._mutual_fund_holders: pd.DataFrame = pd.DataFrame()
             self._stock_grades: pd.DataFrame = pd.DataFrame()
             self._price_targets: pd.DataFrame = pd.DataFrame()
             self._price_target_history: pd.DataFrame = pd.DataFrame()
             self._analyst_recommendations: pd.DataFrame = pd.DataFrame()
+            self._analyst_consensus: pd.DataFrame = pd.DataFrame()
             self._etf_holdings: pd.DataFrame = pd.DataFrame()
+            self._etf_holders: pd.DataFrame = pd.DataFrame()
             self._etf_information: pd.DataFrame = pd.DataFrame()
             self._etf_country_weightings: pd.DataFrame = pd.DataFrame()
             self._etf_sector_weightings: pd.DataFrame = pd.DataFrame()
@@ -3582,6 +3596,90 @@ class Toolkit:
 
         return esg_scores
 
+    def get_esg_ratings(
+        self, overwrite: bool = False, show_columns: str | list[str] | None = None
+    ):
+        """
+        Get the ESG risk rating of each company per fiscal year: a letter rating, the industry the company is rated
+        in and its rank within that industry.
+
+        Where get_esg_scores gives the Environmental, Social and Governance scores themselves, the rating places the
+        company on a letter scale and ranks it against the companies of its own industry, which is how ESG scores are
+        best compared: what counts as a good environmental record differs between an oil producer and a software
+        company.
+
+        Automatically filtered to this Toolkit instance's start and end date, by fiscal year.
+
+        Also known as: ESG rating, ESG risk rating, sustainability rating, ESG industry rank.
+
+        Args:
+            overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The ESG Risk Rating (a letter), the Industry Rank (text such as "5 out of 7") and the
+            Industry per fiscal year (rows),
+            with the measure and the ticker as column levels (only the measure for a single ticker).
+
+        Notes:
+            The ratings are Financial Modeling Prep's, so they can differ from other ESG rating providers' ratings,
+            which often disagree (Berg, Kölbel and Rigobon, 2022, "Aggregate Confusion: The Divergence of ESG
+            Ratings"). The average scores per sector come from Discovery's get_esg_benchmark. A company
+            without a rating returns no data, which is logged; it is not removed from the Toolkit instance.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2020-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.get_esg_ratings(show_columns="ESG Risk Rating")
+        ```
+
+        Which returns:
+
+        | Fiscal Year   | AAPL   | MSFT   |
+        |:--------------|:-------|:-------|
+        | 2020          | B      | B      |
+        | 2021          | B      | B      |
+        | 2022          | B      | B      |
+        | 2023          | B      | B      |
+        | 2024          | B      | B      |
+        | 2025          | B      | B      |
+        """
+        if not self._api_key:
+            self._missing_api_key_message()
+            return None
+
+        if self._esg_ratings.empty or overwrite:
+            self._esg_ratings, _ = self._collect_per_ticker(
+                dataset="esg_ratings",
+                tickers=self._tickers,
+                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                parameters={"start_date": self._start_date, "end_date": self._end_date},
+                collector=lambda tickers: _get_esg_ratings(
+                    tickers=tickers,
+                    api_key=self._api_key,
+                    start_date=self._start_date,
+                    end_date=self._end_date,
+                    user_subscription=self._fmp_plan,
+                ),
+            )
+
+        if len(self._tickers) == 1 and not self._esg_ratings.empty:
+            return self._esg_ratings.xs(self._tickers[0], axis=1, level=1)
+
+        return self._esg_ratings
+
     def get_market_risk_premium(
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
@@ -4708,6 +4806,308 @@ class Toolkit:
 
         return institutional_ownership
 
+    def get_congressional_trades(
+        self,
+        chamber: str = "both",
+        overwrite: bool = False,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the trades members of the United States Congress disclosed in each company: who traded, when, which way
+        and for how much.
+
+        Under the STOCK Act of 2012, members of the Senate and the House of Representatives, their spouses and
+        dependent children disclose every trade over $1,000 in a Periodic Transaction Report within 45 days. The
+        amount is disclosed as a range (such as $1,001 - $15,000), which Amount Low and Amount High give as numbers.
+        Studies of these trades disagree on whether they beat the market: Ziobrowski, Cheng, Boyd and Ziobrowski
+        (2004) found that senators' purchases outperformed by about 12% a year in 1993-1998, while Eggers and
+        Hainmueller (2013) found that the portfolios of members of Congress lagged the market in 2004-2008. They do
+        show which companies lawmakers, who vote on the rules those companies work under, buy and sell.
+
+        Automatically filtered to this Toolkit instance's start and end date, by the transaction date.
+
+        Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
+
+        Args:
+            chamber (str): The chamber whose members' trades to get. Options are: "senate" (the Senate), "house" (the
+                House of Representatives), "both" (the trades of both). Defaults to "both".
+            overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The trades per ticker, indexed by transaction date, with the Disclosure Date, the Chamber,
+            the member's Name and District, the Owner (the member, a spouse, a child or a joint account), the
+            Asset Description and Asset Type, the Type of trade (a purchase, a full or partial sale or an exchange),
+            the Amount as disclosed with its lower (Amount Low) and upper (Amount High) bound in US dollars, and
+            the Link to the disclosure. An open-ended amount such as "Over $50,000,000" has no upper
+            bound (NaN).
+
+        Notes:
+            A company no member traded in the date range returns no data, which is logged; it is not removed from
+            the Toolkit instance.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2026-07-01",
+            end_date="2026-11-30",
+        )
+
+        toolkit.get_congressional_trades(show_columns=["Chamber", "Name", "Type", "Amount"])
+        ```
+
+        Which returns:
+
+        | Transaction Date    | Chamber   | Name                 | Type           | Amount              |
+        |:--------------------|:----------|:---------------------|:---------------|:--------------------|
+        | 2026-07-21 00:00:00 | Senate    | Shelley Moore Capito | Sale (Partial) | $1,001 - $15,000    |
+        | 2026-07-30 00:00:00 | House     | Rich McCormick       | Sale           | $1,001 - $15,000    |
+        | 2026-08-13 00:00:00 | House     | Cleo Fields          | Purchase       | $1,001 - $15,000    |
+        | 2026-08-13 00:00:00 | House     | Ed Case              | Purchase       | $1,001 - $15,000    |
+        | 2026-08-18 00:00:00 | House     | John J. McGuire      | Sale (Partial) | $1,001 - $15,000    |
+        | 2026-08-20 00:00:00 | House     | Scott Franklin       | Sale           | $1,001 - $15,000    |
+        | 2026-08-20 00:00:00 | House     | Scott Franklin       | Sale           | $1,001 - $15,000    |
+        | 2026-09-04 00:00:00 | House     | Ro Khanna            | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Cleo Fields          | Purchase       | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-22 00:00:00 | House     | Pete Sessions        | Sale           | $100,001 - $250,000 |
+        | 2026-10-02 00:00:00 | House     | Ro Khanna            | Purchase       | $15,001 - $50,000   |
+        | 2026-10-02 00:00:00 | House     | Pete Sessions        | Sale           | $250,001 - $500,000 |
+        | 2026-10-14 00:00:00 | House     | Harriet Hageman      | Sale           | $1,001 - $15,000    |
+        | 2026-10-21 00:00:00 | Senate    | Shelley Moore Capito | Sale (Partial) | $1,001 - $15,000    |
+        | 2026-11-16 00:00:00 | House     | Ed Case              | Purchase       | $1,001 - $15,000    |
+        """
+        if not self._api_key:
+            self._missing_api_key_message()
+            return None
+
+        check_congress_chamber(chamber)
+
+        if (
+            self._congressional_trades.empty
+            or overwrite
+            or self._congressional_trades_chamber != chamber
+        ):
+            self._congressional_trades, _ = self._collect_per_ticker(
+                dataset="congressional_trades",
+                tickers=self._tickers,
+                ticker_axis=ticker_model.TICKER_ON_INDEX,
+                parameters={
+                    "chamber": chamber,
+                    "start_date": self._start_date,
+                    "end_date": self._end_date,
+                },
+                collector=lambda tickers: _get_congressional_trades(
+                    tickers=tickers,
+                    api_key=self._api_key,
+                    chamber=chamber,
+                    start_date=self._start_date,
+                    end_date=self._end_date,
+                    user_subscription=self._fmp_plan,
+                ),
+            )
+            self._congressional_trades_chamber = chamber
+
+        if len(self._tickers) == 1 and not self._congressional_trades.empty:
+            return self._congressional_trades.loc[self._tickers[0]]
+
+        return self._congressional_trades
+
+    def get_beneficial_ownership(
+        self,
+        overwrite: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the major shareholders of each company: the investors that own more than 5% of a class of its shares, from
+        their Schedule 13D and 13G filings.
+
+        Anyone who comes to own more than 5% of a class of a company's voting shares files with the SEC within days
+        (Section 13(d) of the Securities Exchange Act): a Schedule 13D, or the short Schedule 13G for passive investors
+        such as index funds, and an amendment when the holding changes materially. Each filing gives the shares the
+        investor owns, the power to vote and to sell them, alone or shared with others, and its percentage of the
+        class. A new 13D in particular can announce an activist investor, which comes with positive abnormal returns
+        around the filing (Brav, Jiang, Partnoy and Thomas, 2008, "Hedge Fund Activism, Corporate Governance, and Firm
+        Performance").
+
+        Automatically filtered to this Toolkit instance's start and end date, by the filing date.
+
+        Also known as: 13D filings, 13G filings, major holders, 5% holders, blockholders, activist stakes.
+
+        Args:
+            overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
+                rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The filings per ticker, indexed by filing date, with the Reporting Person, its Type (such as
+            IA for an investment adviser), Citizenship or Place of Organization, the Amount Beneficially Owned
+            (shares), the Percent of Class (a decimal), the Sole and Shared Voting Power and Sole and Shared
+            Dispositive Power (shares), the Accepted Date, the CUSIP and the URL of the filing.
+
+        Notes:
+            A filing names one reporting person per row; a group that files together has a row per member. A
+            company without filings in the date range returns no data, which is logged; it is not removed from the
+            Toolkit instance.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2026-11-30",
+        )
+
+        toolkit.get_beneficial_ownership(show_columns=["Reporting Person", "Percent of Class"])
+        ```
+
+        Which returns:
+
+        | Filing Date         | Reporting Person            |   Percent of Class |
+        |:--------------------|:----------------------------|-------------------:|
+        | 2025-07-29 00:00:00 | The Vanguard Group          |             0.0947 |
+        | 2026-03-26 00:00:00 | The Vanguard Group          |             0      |
+        | 2026-04-29 00:00:00 | Vanguard Capital Management |             0.0748 |
+        """
+        if not self._api_key:
+            self._missing_api_key_message()
+            return None
+
+        if self._beneficial_ownership.empty or overwrite:
+            self._beneficial_ownership, _ = self._collect_per_ticker(
+                dataset="beneficial_ownership",
+                tickers=self._tickers,
+                ticker_axis=ticker_model.TICKER_ON_INDEX,
+                parameters={"start_date": self._start_date, "end_date": self._end_date},
+                collector=lambda tickers: _get_beneficial_ownership(
+                    tickers=tickers,
+                    api_key=self._api_key,
+                    start_date=self._start_date,
+                    end_date=self._end_date,
+                    user_subscription=self._fmp_plan,
+                ),
+            )
+
+        beneficial_ownership = apply_rounding(
+            self._beneficial_ownership,
+            rounding if rounding is not None else self._rounding,
+        )
+
+        if len(self._tickers) == 1 and not beneficial_ownership.empty:
+            return beneficial_ownership.loc[self._tickers[0]]
+
+        return beneficial_ownership
+
+    def get_mutual_fund_holders(
+        self,
+        overwrite: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the mutual funds that hold each company: the shares each fund holds, how that changed since its previous
+        disclosure and how much of the fund the company makes up.
+
+        Registered funds disclose their portfolio holdings every quarter in Form N-PORT. Where get_institutional_ownership
+        sums up the 13F filings of every investment manager, this lists the funds themselves, largest holding first,
+        with the change in shares since the fund's previous report showing which funds are buying and which are
+        selling.
+
+        The holders are those of each fund's latest disclosure, whatever this Toolkit instance's dates; Date Reported
+        is the date of the positions, which differs between funds.
+
+        Also known as: fund holders, mutual fund ownership, N-PORT holdings.
+
+        Args:
+            overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
+                rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The holders per ticker, indexed by fund (Holder) with the most shares first, with the Shares
+            held, the Change in shares since the fund's previous disclosure, the Weight of the company in the fund
+            (a decimal), the Date Reported and the fund's CIK.
+
+        Notes:
+            A company without fund holders returns no data, which is logged; it is not removed from the Toolkit
+            instance. The ETFs that hold a company come from toolkit.etf.get_holders.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2026-01-01",
+            end_date="2026-11-30",
+        )
+
+        toolkit.get_mutual_fund_holders().head()
+        ```
+
+        Which returns:
+
+        | Holder                        |     Shares |   Change |   Weight | Date Reported   |        CIK |
+        |:------------------------------|-----------:|---------:|---------:|:----------------|-----------:|
+        | VANGUARD INDEX FUNDS          | 1010329645 | -6668424 |   0.0618 | 2026-09-30      | 0000036405 |
+        | iSHARES TRUST                 |  334481010 | -8103745 |   0.0277 | 2026-09-30      | 0001100663 |
+        | FIDELITY CONCORD STREET TRUST |  252647178 |  3579909 |   0.0566 | 2026-08-31      | 0000819118 |
+        | SPDR S&P 500 ETF TRUST        |  179068000 |  1101954 |   0.0737 | 2026-09-30      | 0000884394 |
+        | INVESCO QQQ TRUST, SERIES 1   |  110420418 | -2511990 |   0.0733 | 2026-09-30      | 0001067839 |
+        """
+        if not self._api_key:
+            self._missing_api_key_message()
+            return None
+
+        if self._mutual_fund_holders.empty or overwrite:
+            self._mutual_fund_holders, _ = self._collect_per_ticker(
+                dataset="mutual_fund_holders",
+                tickers=self._tickers,
+                ticker_axis=ticker_model.TICKER_ON_INDEX,
+                collector=lambda tickers: _get_mutual_fund_holders(
+                    tickers=tickers,
+                    api_key=self._api_key,
+                    user_subscription=self._fmp_plan,
+                ),
+            )
+
+        mutual_fund_holders = apply_rounding(
+            self._mutual_fund_holders,
+            rounding if rounding is not None else self._rounding,
+        )
+
+        if len(self._tickers) == 1 and not mutual_fund_holders.empty:
+            return mutual_fund_holders.loc[self._tickers[0]]
+
+        return mutual_fund_holders
+
     @transform_result
     def get_short_volume(
         self,
@@ -5493,6 +5893,100 @@ class Toolkit:
 
         return analyst_recommendations
 
+    def get_analyst_consensus(
+        self,
+        overwrite: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get how many analysts recommend each company as a strong buy, buy, hold, sell or strong sell today, and the
+        consensus of those recommendations.
+
+        Next to the counts come the number of analysts, the share of them recommending a (strong) buy, the mean
+        recommendation on the conventional scale from 1 (strong buy) to 5 (strong sell), as used by I/B/E/S and Zacks,
+        and the consensus Financial Modeling Prep draws from the counts (such as "Buy"). Analysts' recommendations,
+        and the changes in them, predict returns (Womack, 1996; Barber, Lehavy, McNichols and Trueman, 2001).
+
+        The consensus is today's, whatever this Toolkit instance's dates; get_analyst_recommendations gives the
+        counts per month.
+
+        The formula is as follows:
+
+        - Analysts = Strong Buy + Buy + Hold + Sell + Strong Sell
+        - Buy Share = (Strong Buy + Buy) / Analysts
+        - Mean Recommendation = (1 × Strong Buy + 2 × Buy + 3 × Hold + 4 × Sell + 5 × Strong Sell) / Analysts
+
+        Also known as: analyst ratings, consensus rating, buy/hold/sell counts, street consensus.
+
+        Args:
+            overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
+            rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
+                rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Strong Buy, Buy, Hold, Sell and Strong Sell counts, the number of Analysts, the Buy
+            Share (a decimal), the Mean Recommendation and the Consensus (rows) per ticker (columns).
+
+        Notes:
+            The counts are those of the analysts covered by Financial Modeling Prep, so they can differ from other
+            data providers' counts. A company without analyst coverage returns no data, which is logged; it is
+            not removed from the Toolkit instance.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "NVDA", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2026-01-01",
+            end_date="2026-11-30",
+        )
+
+        toolkit.get_analyst_consensus()
+        ```
+
+        Which returns:
+
+        |                     | AAPL   | NVDA   | MSFT   |
+        |:--------------------|:-------|:-------|:-------|
+        | Strong Buy          | 1.0    | 2.0    | 0.0    |
+        | Buy                 | 70.0   | 53.0   | 68.0   |
+        | Hold                | 32.0   | 24.0   | 15.0   |
+        | Sell                | 9.0    | 3.0    | 0.0    |
+        | Strong Sell         | 0.0    | 0.0    | 0.0    |
+        | Analysts            | 112.0  | 82.0   | 83.0   |
+        | Buy Share           | 0.6339 | 0.6707 | 0.8193 |
+        | Mean Recommendation | 2.4375 | 2.3415 | 2.1807 |
+        | Consensus           | Buy    | Buy    | Buy    |
+        """
+        if not self._api_key:
+            self._missing_api_key_message()
+            return None
+
+        if self._analyst_consensus.empty or overwrite:
+            self._analyst_consensus, _ = self._collect_per_ticker(
+                dataset="analyst_consensus",
+                tickers=self._tickers,
+                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                collector=lambda tickers: _get_analyst_consensus(
+                    tickers=tickers,
+                    api_key=self._api_key,
+                    user_subscription=self._fmp_plan,
+                ),
+            )
+
+        return apply_rounding(
+            self._analyst_consensus,
+            rounding if rounding is not None else self._rounding,
+        )
+
     def _collect_fund_data(
         self, dataset: str, overwrite: bool = False
     ) -> pd.DataFrame | None:
@@ -5502,8 +5996,8 @@ class Toolkit:
         get_sector_weightings) and builds its analyses on them.
 
         Args:
-            dataset (str): The dataset: holdings, information, country_weightings or
-                sector_weightings.
+            dataset (str): The dataset: holdings, holders (the funds that hold each ticker),
+                information, country_weightings or sector_weightings.
             overwrite (bool, optional): Whether to collect the dataset again. Defaults to False.
 
         Returns:
@@ -5517,6 +6011,7 @@ class Toolkit:
         # The holdings have a row per asset of every fund, the other datasets a column per fund.
         collector, ticker_axis = {
             "holdings": (_get_etf_holdings, ticker_model.TICKER_ON_INDEX),
+            "holders": (_get_etf_asset_exposure, ticker_model.TICKER_ON_INDEX),
             "information": (_get_etf_information, ticker_model.TICKER_ON_COLUMNS),
             "country_weightings": (
                 _get_etf_country_weightings,

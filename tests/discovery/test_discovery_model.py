@@ -1181,3 +1181,131 @@ def test_an_error_names_the_endpoint_and_symbol_it_asked_for(monkeypatch, caplog
         "Could not reach Financial Modeling Prep for historical-price-eod/light (^MOVE)"
         in caplog.text
     )
+
+
+def test_the_latest_congressional_trades_of_both_chambers_are_newest_first(
+    monkeypatch,
+):
+    answers = {
+        "senate-latest": {
+            "symbol": ["FWONK"],
+            "disclosureDate": ["2026-11-29"],
+            "transactionDate": ["2026-11-09"],
+            "firstName": ["John"],
+            "lastName": ["W. Hickenlooper"],
+            "amount": ["$1,001 - $15,000"],
+        },
+        "house-latest": {
+            "symbol": ["NVDA"],
+            "disclosureDate": ["2026-11-30"],
+            "transactionDate": ["2026-11-01"],
+            "firstName": ["Jane"],
+            "lastName": ["Doe"],
+            "amount": ["$15,001 - $50,000"],
+        },
+    }
+
+    def fake(url, user_subscription="Free", dataset="discovery"):  # noqa: ARG001
+        return pd.DataFrame(answers[url.split("/stable/")[1].split("?")[0]])
+
+    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
+
+    trades = discovery_model.get_congressional_trades_latest(api_key="KEY")
+
+    assert list(trades.index) == ["NVDA", "FWONK"]
+    assert trades["Chamber"].tolist() == ["House", "Senate"]
+    assert trades.loc["NVDA", "Amount High"] == 50000  # noqa: PLR2004
+
+
+def test_market_hours_of_one_or_every_exchange(monkeypatch):
+    requested = []
+
+    def fake(url, user_subscription="Free", dataset="discovery"):  # noqa: ARG001
+        requested.append((url.split("/stable/")[1].split("&apikey")[0], dataset))
+        return pd.DataFrame(
+            {
+                "exchange": ["NASDAQ"],
+                "name": ["NASDAQ"],
+                "openingHour": ["09:30 AM -05:00"],
+                "closingHour": ["04:00 PM -05:00"],
+                "timezone": ["America/New_York"],
+                "isMarketOpen": [False],
+            }
+        )
+
+    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
+
+    hours = discovery_model.get_exchange_market_hours(api_key="KEY", exchange="NASDAQ")
+    discovery_model.get_exchange_market_hours(api_key="KEY")
+
+    assert not hours.loc["NASDAQ", "Is Market Open"]
+    assert hours.loc["NASDAQ", "Opening Hour"] == "09:30 AM -05:00"
+    # Whether a market is open is cached under its own, short-lived policy.
+    assert requested == [
+        ("exchange-market-hours?exchange=NASDAQ", "market_hours"),
+        ("all-exchange-market-hours?apikey=KEY", "market_hours"),
+    ]
+
+
+def test_exchange_holidays_are_asked_for_a_range_and_tell_early_closes_apart(
+    monkeypatch,
+):
+    requested = []
+
+    def fake(url, user_subscription="Free", dataset="discovery"):  # noqa: ARG001
+        requested.append(url)
+        return pd.DataFrame(
+            {
+                "exchange": ["NYSE", "NYSE", "NYSE"],
+                "date": ["2026-11-26", "2026-11-27", "2027-01-01"],
+                "name": [
+                    "Thanksgiving",
+                    "Day after Thanksgiving (early close)",
+                    "New Year",
+                ],
+                "isClosed": [True, None, True],
+                "adjOpenTime": [None, None, None],
+                "adjCloseTime": [None, "13:00", None],
+            }
+        )
+
+    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
+
+    holidays = discovery_model.get_exchange_holidays(
+        api_key="KEY", exchange="NYSE", start_date="2026-01-01", end_date="2026-12-31"
+    )
+
+    assert "from=2026-01-01&to=2026-12-31" in requested[0]
+    # The day outside the range is left out.
+    assert holidays.index.tolist() == [
+        pd.Timestamp("2026-11-26"),
+        pd.Timestamp("2026-11-27"),
+    ]
+    assert holidays["Is Closed"].tolist() == [True, False]
+    assert holidays.loc["2026-11-27", "Adjusted Close Time"] == "13:00"
+
+
+def test_the_esg_benchmark_is_indexed_by_year_and_sector(monkeypatch):
+    requested = []
+
+    def fake(url, user_subscription="Free", dataset="discovery"):  # noqa: ARG001
+        requested.append(url)
+        return pd.DataFrame(
+            {
+                "fiscalYear": [2023, 2023],
+                "period": ["Q3", "Q3"],
+                "sector": ["LUXURY GOODS", "BANKS"],
+                "environmentalScore": [62.81, 55.0],
+                "socialScore": [64.88, 60.0],
+                "governanceScore": [66.23, 70.0],
+                "ESGScore": [64.64, 61.67],
+            }
+        )
+
+    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
+
+    benchmark = discovery_model.get_esg_benchmark(api_key="KEY", year=2023)
+
+    assert "esg-benchmark?year=2023&" in requested[0]
+    assert benchmark.loc[(2023, "LUXURY GOODS"), "ESG Score"] == pytest.approx(64.64)
+    assert list(benchmark.index.get_level_values(1)) == ["BANKS", "LUXURY GOODS"]

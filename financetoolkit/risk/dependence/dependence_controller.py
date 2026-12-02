@@ -11,7 +11,7 @@ import pandas as pd
 
 from financetoolkit.ratios import valuation_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
-from financetoolkit.risk.dependence import copula_model, covar_model
+from financetoolkit.risk.dependence import copula_model, covar_model, systemic_model
 from financetoolkit.risk.helpers import check_rolling
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -38,7 +38,8 @@ MINIMUM_TICKERS_FOR_ALL_PAIRS = 2
 class DependenceRisk:
     """
     Dependence between assets: copula fits, simulations and the best fitting copula, the tail dependence coefficient,
-    and the systemic risk measures CoVaR, Marginal Expected Shortfall and SRISK.
+    the systemic risk measures CoVaR, Marginal Expected Shortfall and SRISK, and the Absorption Ratio and Financial
+    Turbulence of the set of tickers.
     """
 
     # The Toolkit sets this to a function returning the Total Liabilities of the balance sheet
@@ -1360,5 +1361,310 @@ class DependenceRisk:
             standardize=standardize,
             axis="rows",
             apply_slice=False,
+            transform=transform,
+        )
+
+    def _get_system_returns(self) -> pd.DataFrame:
+        # The assets of a systemic risk measure of the whole set: every ticker, without the benchmark (the market they make up) and the Portfolio (a combination of them). Only the dates all of them have a return on count, so a cryptocurrency's weekend returns are left out next to stocks.  # noqa: E501
+        returns = self._historical_data["daily"]["Return"]
+        assets = [
+            ticker
+            for ticker in self._tickers
+            if ticker not in ("Benchmark", "Portfolio") and ticker in returns.columns
+        ]
+        if len(assets) < systemic_model.MINIMUM_ASSETS:
+            raise ValueError(
+                "A systemic risk measure of a set of assets needs at least 2 tickers in the Toolkit, "
+                f"which has {', '.join(assets) or 'none'} (the benchmark is left out)."
+            )
+
+        return returns[assets]
+
+    @handle_errors
+    def get_absorption_ratio(
+        self,
+        window: int = 500,
+        half_life: float = 250,
+        fraction: float = 0.2,
+        short_window: int = 15,
+        long_window: int = 252,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Absorption Ratio of the Toolkit's tickers: the share of their total variance that a few
+        common drivers (the largest eigenvectors) explain, how tightly they move together and so how fragile
+        the market they make up is, with its standardized shift as the early warning signal.
+
+        Kritzman, Li, Page and Rigobon (2011) take the eigenvectors (principal components) of the covariance
+        matrix of a set of assets, such as the industries of a stock market. When a few eigenvectors absorb most
+        of the variance, the assets are tightly coupled and a shock spreads quickly and broadly; when the variance
+        is spread over many, the market is more resilient. The level of the ratio matters less than its change:
+        in the paper all of the 1% worst monthly drawdowns of the U.S. stock market followed a rise of the 15-day
+        average of the ratio by more than one standard deviation above its one-year average.
+
+        The formula is as follows:
+
+        - Absorption Ratio = SUM(σ²_E1, ..., σ²_En) / SUM(σ²_A1, ..., σ²_AN)
+        - Standardized Shift = (MEAN(AR, 15 days) - MEAN(AR, 1 year)) / STDEV(AR, 1 year)
+
+        Where σ²_Ei is the variance of the i-th eigenvector (its eigenvalue, from the largest down), σ²_Aj the
+        variance of ticker j, N the number of tickers and n = max(1, ROUND(0.2 x N)) the number of eigenvectors,
+        about one fifth of the tickers as in the paper. The covariance matrix of every day is estimated from the
+        last 500 daily returns with exponential weights that halve every 250 days into the past, and the
+        standard deviation of the shift is that of the ratio over the last year (with n - 1 in the denominator).
+
+        For more information, see the following paper:
+
+        - Kritzman, M., Li, Y., Page, S. and Rigobon, R. (2011). "Principal Components as a Measure of Systemic
+        Risk." The Journal of Portfolio Management, 37(4), 112-126.
+
+        Also known as: absorption ratio, AR, principal components systemic risk, market fragility, AR shift.
+
+        Args:
+            window (int, optional): The number of daily returns of every covariance matrix. Defaults to 500.
+            half_life (float, optional): The number of days after which the weight of a return has halved.
+                Defaults to 250.
+            fraction (float, optional): The share of the number of tickers that sets the number of eigenvectors,
+                above 0 and at most 1. Defaults to 0.2.
+            short_window (int, optional): The number of days of the recent average of the shift. Defaults to 15.
+            long_window (int, optional): The number of days of the long average and the standard deviation of
+                the shift. Defaults to 252.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values over time. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Raises:
+            ValueError: If the Toolkit has fewer than two tickers besides the benchmark.
+
+        Returns:
+            pd.DataFrame: The Absorption Ratio and its Standardized Shift per day.
+
+        Notes:
+        - The ratio is one number for the set of tickers, so it is meant for a broad set, such as the sectors or
+        industries of a market (the paper uses the 51 industries of the MSCI USA index) or the markets of
+        several countries. The benchmark and a Portfolio are left out.
+        - Only the days on which every ticker has a return are used, so a cryptocurrency's weekend returns are
+        left out next to stocks.
+        - The first value needs 500 daily returns and the shift another year of values, so set start_date at
+        least three years before the dates of interest.
+        - With fewer than ten tickers one eigenvector is used and the ratio is the share of the first principal
+        component.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.risk.get_absorption_ratio().loc["2025-04-01":"2025-04-11"]
+        ```
+
+        Which returns:
+
+        | Date       |   Absorption Ratio |   Standardized Shift |
+        |:-----------|-------------------:|---------------------:|
+        | 2025-04-01 |             0.6902 |              -1.1174 |
+        | 2025-04-02 |             0.6906 |              -1.0909 |
+        | 2025-04-03 |             0.707  |              -1.0332 |
+        | 2025-04-04 |             0.7373 |              -0.9111 |
+        | 2025-04-07 |             0.7371 |              -0.7886 |
+        | 2025-04-08 |             0.7376 |              -0.6628 |
+        | 2025-04-09 |             0.7798 |              -0.4358 |
+        | 2025-04-10 |             0.7827 |              -0.2009 |
+        | 2025-04-11 |             0.784  |               0.0348 |
+        """
+        absorption_ratio = systemic_model.get_absorption_ratio(
+            self._get_system_returns(),
+            window=window,
+            half_life=half_life,
+            fraction=fraction,
+        )
+        result = pd.concat(
+            [
+                absorption_ratio,
+                systemic_model.get_absorption_ratio_shift(
+                    absorption_ratio, short_window, long_window
+                ),
+            ],
+            axis=1,
+        )
+
+        return finalize_dataset(
+            dataset=result,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_financial_turbulence(
+        self,
+        window: int = 2520,
+        minimum_periods: int = 756,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Financial Turbulence of the Toolkit's tickers: how unusual their returns of a day are given
+        their history, in the size of the moves and in how they move together, split into the Magnitude Surprise
+        and the Correlation Surprise.
+
+        Kritzman and Li (2010) measure turbulence as the Mahalanobis distance of the day's returns of a set of
+        assets from their historical mean, which uses the historical covariance matrix: a day is turbulent when
+        the returns are large given the volatilities, or when assets that usually move together move apart (or
+        the other way around). Turbulent days cluster, and the returns of risk premia are lower while they last.
+        Kinlaw and Turkington (2014) split the turbulence into a Magnitude Surprise, the same distance without
+        the correlations, and a Correlation Surprise, the ratio of the two. Periods of high Correlation Surprise
+        were followed by higher volatility and lower returns than periods with the same Magnitude Surprise and
+        usual correlations.
+
+        The formula is as follows:
+
+        - Turbulence = (y - μ)' Σ^-1 (y - μ) / N
+        - Magnitude Surprise = (y - μ)' D^-1 (y - μ) / N
+        - Correlation Surprise = Turbulence / Magnitude Surprise
+
+        Where y are the returns of the N tickers on the day, μ and Σ the mean and the sample covariance matrix
+        (with n - 1 in the denominator) of their returns before that day and D the diagonal of Σ (the variances,
+        without the correlations). The division by N follows Kinlaw and Turkington, so the Turbulence and the
+        Magnitude Surprise average about 1, and above 1 the day is more unusual than an average day. A
+        Correlation Surprise above 1 means the tickers moved against their usual correlations. The history
+        starts with 756 daily returns (3 years) and grows to the last 2520 (10 years), as in Kinlaw and
+        Turkington.
+
+        For more information, see the following papers:
+
+        - Kritzman, M. and Li, Y. (2010). "Skulls, Financial Turbulence, and Risk Management." Financial Analysts
+        Journal, 66(5), 30-41.
+        - Kinlaw, W. and Turkington, D. (2014). "Correlation Surprise." Journal of Asset Management, 14(6),
+        385-399.
+        - Chow, G., Jacquier, E., Kritzman, M. and Lowry, K. (1999). "Optimal Portfolios in Good Times and Bad."
+        Financial Analysts Journal, 55(3), 65-73.
+
+        Also known as: financial turbulence, turbulence index, Mahalanobis distance, correlation surprise,
+        magnitude surprise, multivariate unusualness.
+
+        Shares similar logic:
+        - scipy, mahalanobis: https://github.com/scipy/scipy/blob/v1.18.0/scipy/spatial/distance.py#L994
+
+        Args:
+            window (int, optional): The largest number of earlier daily returns the mean and covariance matrix
+                are estimated from. Defaults to 2520 (10 years).
+            minimum_periods (int, optional): The fewest earlier daily returns a day needs, at most `window`.
+                Defaults to 756 (3 years).
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values over time. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Raises:
+            ValueError: If the Toolkit has fewer than two tickers besides the benchmark.
+
+        Returns:
+            pd.DataFrame: The Turbulence, Magnitude Surprise and Correlation Surprise per day.
+
+        Notes:
+        - The measure is one number for the set of tickers, meant for a broad set such as the sectors of a
+        market, asset classes or currencies. The benchmark and a Portfolio are left out.
+        - Only the days on which every ticker has a return are used, so a cryptocurrency's weekend returns are
+        left out next to stocks.
+        - The first value needs 756 daily returns before it, so set start_date at least three years before the
+        dates of interest. Kinlaw and Turkington aggregate the days of a month into a monthly signal; a moving
+        average through `transform` (such as "sma:21") does the same.
+        - The day itself is not part of its history, so every value is out of sample.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2018-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.risk.get_financial_turbulence().loc["2025-04-01":"2025-04-11"]
+        ```
+
+        Which returns:
+
+        | Date       |   Turbulence |   Magnitude Surprise |   Correlation Surprise |
+        |:-----------|-------------:|---------------------:|-----------------------:|
+        | 2025-04-01 |       1.5094 |               0.4249 |                 3.5526 |
+        | 2025-04-02 |       0.6355 |               0.3603 |                 1.7638 |
+        | 2025-04-03 |       5.4493 |               9.8018 |                 0.5559 |
+        | 2025-04-04 |       4.2223 |              19.2694 |                 0.2191 |
+        | 2025-04-07 |       1.1018 |               0.6193 |                 1.7792 |
+        | 2025-04-08 |       2.3511 |               1.6243 |                 1.4474 |
+        | 2025-04-09 |       8.6975 |              30.3416 |                 0.2867 |
+        | 2025-04-10 |       3.0123 |               4.8691 |                 0.6187 |
+        | 2025-04-11 |       0.9086 |               1.5493 |                 0.5864 |
+        """
+        turbulence = systemic_model.get_financial_turbulence(
+            self._get_system_returns(),
+            window=window,
+            minimum_periods=minimum_periods,
+        )
+
+        return finalize_dataset(
+            dataset=turbulence,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
             transform=transform,
         )

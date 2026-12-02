@@ -621,6 +621,80 @@ class ETF:
 
         return holdings
 
+    def get_holders(
+        self,
+        overwrite: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame | None:
+        """
+        Get the ETFs and funds that hold each ticker: the shares and market value each holds and how much of it the
+        ticker makes up, the most shares first. It is the reverse of get_holdings.
+
+        This shows how much of a company is held through index and other exchange traded funds, and so how much of
+        its trading follows their flows rather than news about the company itself: stocks held more by ETFs are
+        more volatile (Ben-David, Franzoni and Moussawi, 2018, "Do ETFs Increase Volatility?").
+
+        The tickers are the holdings here (companies, or funds held by other funds), not the funds: a ticker
+        that no ETF or fund holds returns no data, which is logged. They are not removed from the Toolkit instance.
+
+        The holders are those of the latest holdings Financial Modeling Prep publishes, whatever the Toolkit's
+        dates.
+
+        Also known as: ETF holders, ETF exposure, ETF ownership, which ETFs hold a stock, reverse ETF lookup.
+
+        Args:
+            overwrite (bool, optional): Whether to retrieve the holders again. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the shares, weights and market values
+                to. Defaults to None, which uses the rounding of the Toolkit.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame | None: The holders per ticker, indexed by fund with the most Shares first (only by fund for
+            a single ticker), with the Shares the fund holds, the Weight of the ticker in the fund (a decimal) and
+            the Market Value of the position in the fund's own currency. None without an API key.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2026-01-01",
+            end_date="2026-11-30",
+        )
+
+        toolkit.etf.get_holders().head()
+        ```
+
+        Which returns:
+
+        | Fund      |      Shares |   Weight |   Market Value |
+        |:----------|------------:|---------:|---------------:|
+        | 189400.KS | 5.05495e+13 |   0.0503 |    3.71057e+08 |
+        | VOO       | 3.87821e+08 |   0.0769 |    1.33655e+11 |
+        | VFINX     | 3.87821e+08 |   0.0769 |    1.33655e+11 |
+        | VFIAX     | 3.87821e+08 |   0.0769 |    1.33655e+11 |
+        | VFFSX     | 3.87821e+08 |   0.0769 |    1.33655e+11 |
+        """
+        holders = self._fund_data_function("holders", overwrite=overwrite)
+        if holders is None:
+            return None
+
+        holders = apply_rounding(
+            holders, rounding if rounding is not None else self._rounding
+        )
+
+        if len(self._tickers) == 1 and not holders.empty:
+            return holders.loc[self._tickers[0]]
+
+        return holders
+
     def get_information(
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ) -> pd.DataFrame | None:

@@ -879,6 +879,15 @@ STATIC_SOURCES = {
         "Default Spread",
         (0, 0.5),
     ),
+    # The companies per region of the company list; the last region is the United States.
+    "Damodaran company list": (
+        lambda: damodaran_model.get_company_industries()
+        .groupby("Region")
+        .size()
+        .to_frame("Companies"),
+        "Companies",
+        (1000, 30000),
+    ),
     "Eurostat life tables": (
         lambda: eurostat_model.get_life_table(
             "life_expectancy", "total", YEARLY_START, END, ["DE"]

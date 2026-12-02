@@ -271,3 +271,273 @@ def get_industry_statistics(dataset: str, region: str) -> pd.DataFrame:
         logger.error("%s No data is returned for it.", unreadable[0])
 
     return statistics
+
+
+# Aswath Damodaran's list of the companies in his industry datasets (about 48,000, one row per
+# company at its primary listing), with the industry and region he assigns each to. The
+# listings are written as S&P Capital IQ exchange codes, "ENXTAM:ASML". Like the industry
+# datasets it is published openly on his Current Data page:
+# https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html
+COMPANY_LIST_URL = INDUSTRY_URL.format(file="indname")
+COMPANY_LIST_SHEET = "By company name"
+
+# The regions of the company list and the region files of the industry datasets: China and
+# India have files of their own within the emerging markets.
+COMPANY_REGIONS = {
+    "United States": "United States",
+    "Developed Europe": "Europe",
+    "Japan": "Japan",
+    "Australia, NZ and Canada": "Australia, New Zealand and Canada",
+    "Emerging Markets": "Emerging Markets",
+}
+EMERGING_SUB_REGIONS = {"China": "China", "India": "India"}
+
+# The S&P Capital IQ exchange codes of the company list per Yahoo Finance (and
+# FinancialModelingPrep) ticker suffix, in the order they are tried. A ticker without a
+# suffix is a United States listing.
+EXCHANGE_CODES = {
+    "": ["NYSE", "NasdaqGS", "NasdaqGM", "NasdaqCM", "NYSEAM", "OTCPK"],
+    "AS": ["ENXTAM"],
+    "PA": ["ENXTPA"],
+    "BR": ["ENXTBR"],
+    "LS": ["ENXTLS"],
+    "IR": ["ISE"],
+    "DE": ["XTRA", "DB"],
+    "F": ["DB", "XTRA"],
+    "L": ["LSE", "AIM"],
+    "SW": ["SWX"],
+    "MI": ["BIT"],
+    "MC": ["BME"],
+    "ST": ["OM", "NGM"],
+    "CO": ["CPSE"],
+    "HE": ["HLSE"],
+    "OL": ["OB"],
+    "VI": ["WBAG"],
+    "WA": ["WSE"],
+    "AT": ["ATSE"],
+    "IS": ["IBSE"],
+    "T": ["TSE"],
+    "HK": ["SEHK"],
+    "SS": ["SHSE"],
+    "SZ": ["SZSE"],
+    "KS": ["KOSE"],
+    "KQ": ["KOSDAQ"],
+    "TW": ["TWSE"],
+    "TWO": ["TPEX"],
+    "NS": ["NSEI"],
+    "BO": ["BSE"],
+    "AX": ["ASX"],
+    "NZ": ["NZSE"],
+    "TO": ["TSX"],
+    "V": ["TSXV"],
+    "SA": ["BOVESPA"],
+    "MX": ["BMV"],
+    "JO": ["JSE"],
+    "SI": ["SGX", "Catalist"],
+    "KL": ["KLSE"],
+    "BK": ["SET"],
+    "JK": ["IDX"],
+    "TA": ["TASE"],
+    "SR": ["SASE"],
+}
+
+# Words that differ between how two sources write the same company name.
+COMPANY_NAME_SUFFIXES = {
+    "inc",
+    "incorporated",
+    "corp",
+    "corporation",
+    "co",
+    "company",
+    "ltd",
+    "limited",
+    "plc",
+    "sa",
+    "nv",
+    "ag",
+    "se",
+    "ab",
+    "asa",
+    "as",
+    "spa",
+    "the",
+    "holding",
+    "holdings",
+    "group",
+}
+
+
+def normalize_company_name(name: str) -> str:
+    """
+    Returns a company name without punctuation, case and legal-form words such as Inc., N.V.
+    or plc, so that two sources' spellings of one company compare equal.
+
+    Args:
+        name (str): The company name.
+
+    Returns:
+        str: The normalized name, e.g. "asml" for "ASML Holding N.V.".
+    """
+    words = "".join(
+        character if character.isalnum() else " "
+        for character in str(name).lower().replace(".", "")
+    ).split()
+    return " ".join(word for word in words if word not in COMPANY_NAME_SUFFIXES)
+
+
+def get_company_listing_codes(ticker: str) -> list[str]:
+    """
+    Returns the S&P Capital IQ listings ("ENXTAM:ASML") a Yahoo Finance or FinancialModelingPrep
+    ticker can have in Damodaran's company list, in the order they are tried.
+
+    Hong Kong codes drop their leading zeros, Korean codes carry an "A" in front, and the share
+    classes that Yahoo Finance writes with a dash are written with a dot (United States) or a
+    space (elsewhere).
+
+    Args:
+        ticker (str): The ticker, e.g. "ASML.AS", "0700.HK" or "BRK-B".
+
+    Returns:
+        list[str]: The candidate listings, empty for a suffix the list does not cover.
+    """
+    symbol, dot, suffix = ticker.upper().rpartition(".")
+    if not dot:
+        symbol, suffix = suffix, ""
+    codes = EXCHANGE_CODES.get(suffix)
+    if codes is None:
+        return []
+
+    # Share classes: "BRK-B" is "BRK.B" in the United States and "NOVO-B.CO" is "NOVO B".
+    symbol = symbol.replace("-", "." if suffix == "" else " ")
+    if suffix == "HK":
+        symbol = symbol.lstrip("0") or "0"
+    if suffix in {"KS", "KQ"}:
+        symbol = f"A{symbol}"
+
+    return [f"{code}:{symbol}" for code in codes]
+
+
+def parse_company_list(sheet: pd.DataFrame) -> pd.DataFrame:
+    """
+    Reads the "By company name" worksheet of Damodaran's company list.
+
+    Args:
+        sheet (pd.DataFrame): The worksheet, read with its header row.
+
+    Returns:
+        pd.DataFrame: One row per company, indexed by its listing ("ENXTAM:ASML"), with the
+        Company Name (normalized, see normalize_company_name), Industry, Country and Region
+        (a region of INDUSTRY_REGIONS).
+
+    Raises:
+        ValueError: When a column the list should have is missing, which means its layout
+            changed.
+    """
+    columns = [
+        "Company Name",
+        "Exchange:Ticker",
+        "Industry Group",
+        "Country",
+        "Broad Group",
+        "Sub Group",
+    ]
+    missing = [column for column in columns if column not in sheet.columns]
+    if missing:
+        raise ValueError(
+            f"The Damodaran company list has no {', '.join(missing)} column, which means its layout changed."
+        )
+
+    companies = (
+        sheet[columns].dropna(subset=["Exchange:Ticker", "Industry Group"]).copy()
+    )
+    companies["Exchange:Ticker"] = companies["Exchange:Ticker"].astype(str).str.strip()
+    # The names end with the listing in brackets, "ASML Holding N.V. (ENXTAM:ASML)".
+    companies["Company Name"] = (
+        companies["Company Name"]
+        .astype(str)
+        .str.replace(r"\s*\([^()]*\)\s*$", "", regex=True)
+        .map(normalize_company_name)
+    )
+    companies["Region"] = (
+        companies["Sub Group"]
+        .map(EMERGING_SUB_REGIONS)
+        .where(companies["Broad Group"] == "Emerging Markets")
+        .fillna(companies["Broad Group"].map(COMPANY_REGIONS))
+    )
+    companies = companies.rename(columns={"Industry Group": "Industry"})
+
+    return companies.drop_duplicates("Exchange:Ticker").set_index("Exchange:Ticker")[
+        ["Company Name", "Industry", "Country", "Region"]
+    ]
+
+
+def get_company_industries() -> pd.DataFrame:
+    """
+    Retrieves Aswath Damodaran's list of companies with the industry and region he assigns
+    each to, the companies behind his industry datasets.
+
+    Returns:
+        pd.DataFrame: One row per company, see parse_company_list, or an empty DataFrame
+            (logged) when the source cannot be reached or answers with something other than
+            the workbook.
+
+    Raises:
+        ValueError: When the workbook's layout changed.
+    """
+    description = "Damodaran company list"
+    unreadable: list[str] = []
+
+    def fetch() -> pd.DataFrame:
+        content = get_request(COMPANY_LIST_URL, timeout=120).content
+
+        try:
+            sheet = read_excel(content, description, sheet_name=COMPANY_LIST_SHEET)
+        except ValueError as error:
+            unreadable.append(str(error))
+            return pd.DataFrame()
+
+        return parse_company_list(sheet)
+
+    companies = collect_cached_data(
+        source=policy_model.DAMODARAN,
+        dataset="company_industries",
+        entity="indname",
+        fetch=fetch,
+        description=description,
+        expect_empty=True,
+    )
+
+    if unreadable:
+        logger.error("%s No data is returned for it.", unreadable[0])
+
+    return companies
+
+
+def find_company(
+    ticker: str, company_name: str | None, companies: pd.DataFrame
+) -> pd.Series | None:
+    """
+    Finds a company in Damodaran's company list: by its listing first, and where the ticker is
+    not the listing the list holds (a second share class or a listing on another exchange)
+    by its name, when exactly one company has that name.
+
+    Args:
+        ticker (str): The Yahoo Finance or FinancialModelingPrep ticker.
+        company_name (str | None): The company's name, or None to match on the listing only.
+        companies (pd.DataFrame): The company list, see get_company_industries.
+
+    Returns:
+        pd.Series | None: The company's row (Company Name, Industry, Country, Region), or None
+            when it is not found.
+    """
+    for listing in get_company_listing_codes(ticker):
+        if listing in companies.index:
+            return companies.loc[listing]
+
+    if company_name:
+        name = normalize_company_name(company_name)
+        matches = companies[companies["Company Name"] == name]
+        if name and len(matches) == 1:
+            return matches.iloc[0]
+
+    return None

@@ -526,3 +526,85 @@ def test_get_intrinsic_value_present_values_add_up_to_the_enterprise_value():
     assert result["Present Value of Cash Flows"] + result[
         "Present Value of Terminal Value"
     ] == pytest.approx(result["Enterprise Value"], rel=1e-12)
+
+
+def test_present_value_of_tax_shields_by_hand():
+    # Permanent debt without growth: the tax rate times the debt (Modigliani and Miller).
+    assert intrinsic_model.get_present_value_of_tax_shields(
+        100.0, 0.05, 0.25, 0.0
+    ) == pytest.approx(25.0)
+
+    shield = 0.25 * 0.05 * 100
+    expected = sum(shield / 1.05**t for t in range(1, 4)) + shield * 1.02 / (
+        (0.05 - 0.02) * 1.05**3
+    )
+    assert intrinsic_model.get_present_value_of_tax_shields(
+        100.0, 0.05, 0.25, 0.02, periods=3
+    ) == pytest.approx(expected)
+    assert pd.isna(
+        intrinsic_model.get_present_value_of_tax_shields(100.0, 0.02, 0.25, 0.03)
+    )
+    assert (
+        intrinsic_model.get_present_value_of_tax_shields(0.0, 0.02, 0.25, 0.03) == 0.0
+    )
+
+
+def test_adjusted_present_value_adds_the_tax_shields_to_the_unlevered_value():
+    result = intrinsic_model.get_adjusted_present_value(
+        cash_flow=10.0,
+        growth_rate=0.0,
+        perpetual_growth_rate=0.0,
+        unlevered_cost_of_capital=0.1,
+        cost_of_debt=0.05,
+        tax_rate=0.25,
+        cash_and_cash_equivalents=5.0,
+        total_debt=100.0,
+        shares_outstanding=10.0,
+    ).iloc[:, 0]
+
+    assert result["Unlevered Firm Value"] == pytest.approx(100.0)
+    assert result["Present Value of Tax Shields"] == pytest.approx(25.0)
+    assert result["Adjusted Present Value"] == pytest.approx(125.0)
+    assert result["Equity Value"] == pytest.approx(30.0)
+    assert result["Intrinsic Value"] == pytest.approx(3.0)
+
+
+def test_frankel_lee_value_by_hand():
+
+    # Forecast returns on equity equal to the cost of equity leave only the book value.
+    assert intrinsic_model.get_frankel_lee_value(10, 1, 1, 1, 1, 0.1) == pytest.approx(
+        10
+    )
+
+    value = intrinsic_model.get_frankel_lee_value(10.0, 1.5, 1.6, 1.8, 0.4, 0.09)
+    book_one = 10 + 1.5 * 0.6
+    book_two = book_one + 1.6 * 0.6
+    expected = (
+        10
+        + (1.5 - 0.09 * 10) / 1.09
+        + (1.6 - 0.09 * book_one) / 1.09**2
+        + (1.8 - 0.09 * book_two) / (1.09**2 * 0.09)
+    )
+    assert value == pytest.approx(expected, rel=1e-12)
+
+
+def test_equity_duration_by_hand():
+
+    # A company already at the long-run levels: cash flows of 6 growing 6% a year.
+    rate = 0.12
+    cash_flows = [6 * 1.06 ** (year - 1) for year in range(1, 11)]
+    present_value = sum(cf / (1 + rate) ** t for t, cf in enumerate(cash_flows, 1))
+    weighted = sum(t * cf / (1 + rate) ** t for t, cf in enumerate(cash_flows, 1))
+    expected = weighted / 100 + (10 + (1 + rate) / rate) * (100 - present_value) / 100
+
+    duration = intrinsic_model.get_equity_duration(0.12, 0.06, 100.0, 100.0)
+    assert duration == pytest.approx(expected, rel=1e-12)
+
+    frame = intrinsic_model.get_equity_duration(
+        pd.DataFrame({"2024": [0.12, 0.3]}),
+        pd.DataFrame({"2024": [0.06, 0.2]}),
+        pd.DataFrame({"2024": [100.0, -5.0]}),
+        pd.DataFrame({"2024": [100.0, 100.0]}),
+    )
+    assert frame.iloc[0, 0] == pytest.approx(expected, rel=1e-12)
+    assert pd.isna(frame.iloc[1, 0])

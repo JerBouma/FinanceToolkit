@@ -1396,6 +1396,172 @@ class QualityModels:
 
     @handle_errors
     @transform_result
+    def get_value_score(
+        self,
+        diluted: bool = True,
+        trailing: int | None = None,
+        rounding: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        The Value Score ranks how cheap each company is against the others on six valuation
+        yields at once, the value counterpart of the Quality Score.
+
+        A single multiple can mislead (a loss makes the earnings yield useless, a large debt
+        load flatters the price-to-sales ratio), so composites of several yields pick value
+        more reliably: O'Shaughnessy's Value Composite Two combines these six, and Asness,
+        Moskowitz and Pedersen (2013) find a value premium across markets and asset classes
+        with composite measures. Every yield is ranked across the tickers given in each period
+        and turned into a z-score, and the Value Score is the z-score of their average. A
+        positive score is cheaper than the average of the tickers given.
+
+        The yields are as follows (a higher yield is cheaper):
+
+            - Earnings Yield = Net Income / Market Capitalization
+            - Book to Price = Total Shareholder Equity / Market Capitalization
+            - Sales to Price = Revenue / Market Capitalization
+            - EBITDA to Enterprise Value = EBITDA / (Market Capitalization + Total Debt + Minority
+            Interest + Preferred Stock - Cash and Cash Equivalents)
+            - Cash Flow to Price = Operating Cash Flow / Market Capitalization
+            - Shareholder Yield = (Dividends Paid + Common Stock Purchased - Common Stock Issued) /
+            Market Capitalization
+
+        For more information, see the following sources:
+
+        - O'Shaughnessy, J. P. (2012). "What Works on Wall Street." McGraw-Hill, 4th edition,
+          chapter 15 (Value Composite Two).
+        - Asness, C. S., Moskowitz, T. J. and Pedersen, L. H. (2013). "Value and Momentum
+          Everywhere." The Journal of Finance, 68(3), 929-985.
+
+        Also known as: value composite, VC2, cheapness score, value factor score.
+
+        Args:
+            diluted (bool, optional): Whether the market capitalization uses the diluted shares.
+                Defaults to True.
+            trailing (int | None, optional): Sum the flows over this many periods. The window
+                counts calendar periods, so a period without a report makes it NaN. Defaults to
+                None, which is 4 for quarterly data (a trailing twelve months) and 1 otherwise.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Toolkit (4 unless set
+                otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and period the rank z-score of every yield and the Value
+            Score.
+
+        Notes:
+        - The scores are relative to the tickers given: pass a broad or comparable set (at least
+        three tickers, preferably many more). With fewer than three, it is empty.
+        - Yields rather than multiples are ranked, so a negative earnings or cash flow ranks as
+        expensive instead of breaking the ratio. A yield that is missing for a ticker is left out
+        of that ticker's average, as in the Quality Score; O'Shaughnessy gives such a ticker the
+        middle rank instead.
+        - O'Shaughnessy ranks percentiles over the whole market and averages them; the rank
+        z-scores here are the method of the Quality Score, which orders the tickers the same way.
+        - The market capitalization is the traded close at the fiscal period end times the
+        (diluted) weighted average shares, as the other market values of the Models module.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "GOOGL", "META", "NVDA", "INTC", "IBM", "ORCL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_value_score().xs("Value Score", level=1)
+        ```
+
+        Which returns:
+
+        |       |    2021 |    2022 |    2023 |    2024 |     2025 |
+        |:------|--------:|--------:|--------:|--------:|---------:|
+        | AAPL  | -0.6124 | -0.2041 | -0.6161 | -0.6124 |  -0.8018 |
+        | GOOGL | -0.2041 |  0.6124 |  0.8214 |  1.4289 |  -0.2673 |
+        | IBM   |  1.0206 |  0.2041 |  1.4375 |  1.0206 |   0.8018 |
+        | INTC  |  1.4289 |  1.4289 | -0.2054 |  0.2041 |   0.2673 |
+        | META  |  0.6124 |  1.0206 |  0.8214 |  0.6124 |   1.3363 |
+        | MSFT  | -1.0206 | -0.6124 | -1.0268 | -1.0206 |  -1.3363 |
+        | NVDA  | -1.4289 | -1.4289 | -1.4375 | -1.4289 | nan      |
+        | ORCL  |  0.2041 | -1.0206 |  0.2054 | -0.2041 | nan      |
+        """
+        if len(self._peer_tickers) < quality_model.QUALITY_MINIMUM_TICKERS:
+            logger.warning(
+                "The Value Score ranks the tickers against each other and needs at least "
+                "three tickers, while %s were given.",
+                len(self._peer_tickers),
+            )
+            return pd.DataFrame()
+
+        if trailing is None and self._quarterly:
+            trailing = 4
+        inputs = self._score_inputs(trailing)
+        shares = self._rows(
+            self._income_statement,
+            "Weighted Average Shares Diluted" if diluted else "Weighted Average Shares",
+        )
+        market_cap = self._period_prices() * shares
+        market_cap = market_cap.where(market_cap > 0)
+        enterprise_value = (
+            market_cap
+            + inputs["Total Debt"].fillna(0)
+            + inputs["Minority Interest"].fillna(0)
+            + inputs["Preferred Stock"].fillna(0)
+            - inputs["Cash and Cash Equivalents"].fillna(0)
+        )
+
+        cash_flow = self._cash_flow_statement
+        dividends = trailing_sum(self._rows(cash_flow, "Dividends Paid"), trailing)
+        buybacks = trailing_sum(
+            self._rows(cash_flow, "Common Stock Purchased"), trailing
+        )
+        net_payout = (
+            dividends.abs().fillna(0)
+            + buybacks.abs().fillna(0)
+            - inputs["Common Stock Issued"].abs().fillna(0)
+        )
+        ebitda = trailing_sum(self._rows(self._income_statement, "EBITDA"), trailing)
+
+        yields = {
+            "Earnings Yield": inputs["Net Income"] / market_cap,
+            "Book to Price": self._rows(
+                self._balance_sheet_statement, "Total Shareholder Equity"
+            )
+            / market_cap,
+            "Sales to Price": inputs["Revenue"] / market_cap,
+            "EBITDA to Enterprise Value": ebitda
+            / enterprise_value.where(enterprise_value > 0),
+            "Cash Flow to Price": inputs["Operating Cash Flow"] / market_cap,
+            "Shareholder Yield": net_payout.where(market_cap.notna()) / market_cap,
+        }
+
+        results = quality_model.get_value_composite(
+            {name: frame.reindex(self._peer_tickers) for name, frame in yields.items()}
+        )
+
+        return self._finish_score(
+            results,
+            rounding,
+            first_columns=(trailing or 1) - 1,
+            name="The Value Score",
+        )
+
+    @handle_errors
+    @transform_result
     def get_accrual_quality(
         self,
         method: Literal["dechow_dichev", "mcnichols"] = "dechow_dichev",

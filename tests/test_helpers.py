@@ -391,7 +391,7 @@ def test_enriching_a_response_without_prices_adds_no_row():
     assert enriched.empty
 
 
-def test_availability_dates_use_real_filings_and_otherwise_the_deadline():
+def test_availability_dates_use_real_filings_only():
     periods = pd.PeriodIndex(["2023Q1", "2023Q2", "2023Q3"], freq="Q")
     period_end_dates = pd.DataFrame(
         [pd.to_datetime(["2023-03-31", "2023-06-30", "2023-09-30"])] * 2,
@@ -416,62 +416,27 @@ def test_availability_dates_use_real_filings_and_otherwise_the_deadline():
         columns=periods.astype(str),
     )
 
-    availability = helpers.determine_availability_dates(
-        period_end_dates, statistics, quarter=True
-    )
+    availability = helpers.determine_availability_dates(period_end_dates, statistics)
 
     # Accepted before the close counts that day, after the close the next day, and a
     # filing date without a time from the day after it.
     assert availability.loc["SEC"].tolist() == list(
         pd.to_datetime(["2023-04-28", "2023-08-05", "2023-10-26"])
     )
-    # Dates around the period end are not filings, so the quarterly deadline is used.
-    assert availability.loc["NONSEC"].tolist() == list(
-        pd.to_datetime(["2023-06-29", "2023-09-28", "2023-12-29"])
-    )
+    # Dates around the period end are not filings, so these periods have no date.
+    assert availability.loc["NONSEC"].isna().all()
 
 
-def test_availability_dates_without_statistics_use_the_annual_deadline():
+def test_availability_dates_without_statistics_are_empty():
     period_end_dates = pd.DataFrame(
         [pd.to_datetime(["2022-12-31"])],
         index=["AAPL"],
         columns=pd.PeriodIndex(["2022"], freq="Y"),
     )
 
-    availability = helpers.determine_availability_dates(
-        period_end_dates, None, quarter=False
-    )
+    availability = helpers.determine_availability_dates(period_end_dates, None)
 
-    assert availability.loc["AAPL"].tolist() == [pd.Timestamp("2023-04-30")]
-
-
-def test_availability_of_the_quarter_closing_a_fiscal_year_uses_the_annual_deadline():
-    periods = pd.PeriodIndex(["2023Q3", "2023Q4"], freq="Q")
-    period_end_dates = pd.DataFrame(
-        [
-            pd.to_datetime(["2023-09-30", "2023-12-31"]),
-            pd.to_datetime(["2023-09-30", "2023-12-31"]),
-        ],
-        index=["SEPTEMBER", "DECEMBER"],
-        columns=periods,
-    )
-    statistics = pd.DataFrame(
-        [["Q4", "Q1"]],
-        index=pd.MultiIndex.from_tuples([("SEPTEMBER", "Period")]),
-        columns=periods.astype(str),
-    )
-
-    availability = helpers.determine_availability_dates(
-        period_end_dates, statistics, quarter=True
-    )
-
-    # The fiscal Q4 label decides where the source reports it, December otherwise.
-    assert availability.loc["SEPTEMBER"].tolist() == list(
-        pd.to_datetime(["2024-01-28", "2024-03-30"])
-    )
-    assert availability.loc["DECEMBER"].tolist() == list(
-        pd.to_datetime(["2023-12-29", "2024-04-29"])
-    )
+    assert availability.loc["AAPL"].isna().all()
 
 
 def test_importing_the_package_keeps_runtime_warnings_visible():

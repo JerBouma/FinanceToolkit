@@ -15571,6 +15571,13 @@ class Ratios:
                 year are forward P/E ratios; earlier columns divide today's price by the estimates
                 made for years that have already been reported.
 
+        Notes:
+        - FinancialModelingPrep keeps the latest estimate for every fiscal year, so the periods up
+        to the latest reported fiscal year use today's estimates and look ahead: they are not the
+        estimates known before those years were reported. With point_in_time on the Toolkit only
+        the fiscal years after the last one filed are kept, and only with an end date within the
+        last week; with an earlier end date the result is empty.
+
         As an example:
 
         ```python
@@ -15599,7 +15606,8 @@ class Ratios:
         if analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return None
 
@@ -15708,6 +15716,13 @@ class Ratios:
         Returns:
             pd.DataFrame: Forward PEG ratio for each period covered by the analyst estimates.
 
+        Notes:
+        - FinancialModelingPrep keeps the latest estimate for every fiscal year, so the periods up
+        to the latest reported fiscal year use today's estimates and look ahead: they are not the
+        estimates known before those years were reported. With point_in_time on the Toolkit only
+        the fiscal years after the last one filed are kept, and only with an end date within the
+        last week; with an earlier end date the result is empty.
+
         As an example:
 
         ```python
@@ -15736,7 +15751,8 @@ class Ratios:
         if analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return None
 

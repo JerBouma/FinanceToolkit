@@ -874,6 +874,12 @@ STATIC_SOURCES = {
         "Beta",
         (0.5, 1.5),
     ),
+    # The industry betas Damodaran published in January 2025, from his archive (betas24.xls).
+    "Damodaran archived industry betas": (
+        lambda: damodaran_model.get_industry_betas("United States", 2025),
+        damodaran_model.UNLEVERED_BETA_COLUMN,
+        (0.3, 2.0),
+    ),
     "Damodaran synthetic rating table": (
         damodaran_model.get_synthetic_rating_table,
         "Default Spread",

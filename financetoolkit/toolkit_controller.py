@@ -1623,6 +1623,10 @@ class Toolkit:
         from financetoolkit import Economics. This is useful if you only want to use the Economics class
         and not the other classes within the Toolkit module.
 
+        A Toolkit created with point_in_time=True gives an Economics module with point_in_time=True: the US
+        series from FRED as first published, indexed by the day they were published, and the other methods
+        left out (see the Economics class).
+
         See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/economics
 
         As an example:
@@ -1661,6 +1665,7 @@ class Toolkit:
             allow_stale_oecd_cache=self._allow_stale_oecd_cache,
             cache=self._cache,
             api_key=self._api_key,
+            point_in_time=self._point_in_time,
         )
 
     def _add_basket_total(self, statement: pd.DataFrame) -> pd.DataFrame:

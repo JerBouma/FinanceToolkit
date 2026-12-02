@@ -331,3 +331,16 @@ def test_fred_source_is_current(name, caplog):
     assert latest >= pd.Timestamp(
         TODAY - timedelta(days=max_age)
     ), f"{name} is not current: the latest observation is of {latest.date()}"
+
+
+@needs_fred
+def test_fred_first_releases_are_served_with_their_publication_days():
+    # Nonfarm payrolls of October 2024 as the Employment Situation report of 1 November 2024
+    # published them (ALFRED's vintage of that day), before the revisions and benchmark since.
+    with fred_model.collect_first_releases() as publication_dates:
+        payrolls = fred_model.fetch_single_series(
+            "PAYEMS", "2024-10-01", "2024-10-31", FRED_API_KEY
+        )
+
+    assert payrolls["PAYEMS"].iloc[0] == 159005
+    assert publication_dates["PAYEMS"].iloc[0] == pd.Timestamp("2024-11-01")

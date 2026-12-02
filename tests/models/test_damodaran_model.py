@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.economics import helpers as economics_helpers
 from financetoolkit.models.valuation import damodaran_model
 
 
@@ -178,3 +179,99 @@ def test_a_company_is_found_by_listing_or_unique_name():
     assert berkshire["Industry"] == "Diversified"
     assert damodaran_model.find_company("BRK-B", None, companies) is None
     assert damodaran_model.find_company("XYZ.ZZ", "Unknown plc", companies) is None
+
+
+def betas_sheet(header: str, column: str, date: str | None) -> pd.DataFrame:
+    """A betas worksheet in the layout of one of Damodaran's years, read without a header."""
+    rows = [
+        ["Date updated:", date] if date else ["Created by:", "Aswath Damodaran"],
+        ["What is this data?", "Beta, Unlevered beta and other risk measures"],
+        [header, "Number of firms", "Beta", column, "HiLo Risk"],
+        ["Advertising", 52, 1.18, 0.8264, 0.69],
+        ["Semiconductor", 66, 1.40, 1.3000, 0.55],
+        [None, None, None, None, None],
+        ["Total Market", 5994, 1.0, 0.9000, 0.60],
+    ]
+    return pd.DataFrame([row + [None] * (5 - len(row)) for row in rows])
+
+
+@pytest.mark.parametrize(
+    ("header", "column", "date", "published"),
+    [
+        ("Industry Name", "Unlevered beta corrected for cash", "2025-01-05", 2025.0),
+        ("Industry", "Unlevered beta corrected for cash", "2015-01-05", 2015.0),
+        ("Induistry Name", "Unlevered beta corrected for cash", "2019-01-05", 2019.0),
+        ("Industry Name", "Unlevered Beta corrected for cash", None, np.nan),
+    ],
+)
+def test_the_industry_betas_of_every_year_are_read(header, column, date, published):
+    explanations = pd.DataFrame([["Variable", "Explanation"], ["Beta", "Average"]])
+    betas = damodaran_model.parse_industry_betas(
+        {
+            "Explanations & FAQ": explanations,
+            "Industry Averages": betas_sheet(header, column, date),
+        }
+    )
+
+    assert betas.index.tolist() == ["Advertising", "Semiconductor", "Total Market"]
+    assert betas.loc["Advertising", "Unlevered beta corrected for cash"] == 0.8264
+    assert betas["Year Published"].iloc[0] == pytest.approx(published, nan_ok=True)
+
+
+def test_a_betas_workbook_without_the_column_is_empty():
+    sheet = betas_sheet("Industry Name", "Unlevered Beta", None)
+
+    assert damodaran_model.parse_industry_betas({"Sheet1": sheet}).empty
+
+
+@pytest.mark.parametrize(
+    ("region", "year", "url"),
+    [
+        ("United States", None, "pc/datasets/betas.xls"),
+        ("United States", 2025, "pc/archives/betas24.xls"),
+        ("United States", 2000, "pc/archives/betas99.xls"),
+        ("Europe", 2012, "pc/archives/betaEurope11.xls"),
+        ("Australia, New Zealand and Canada", 2020, "pc/archives/betaRest19.xls"),
+    ],
+)
+def test_the_betas_of_a_year_come_from_its_archive_file(monkeypatch, region, year, url):
+    requested = []
+
+    class Response:
+        content = b""
+
+    monkeypatch.setattr(
+        damodaran_model,
+        "get_request",
+        lambda request_url, timeout: requested.append(request_url) or Response(),
+    )
+    monkeypatch.setattr(
+        damodaran_model,
+        "read_excel",
+        lambda content, description, **kwargs: {
+            "Sheet1": betas_sheet(
+                "Industry Name", "Unlevered beta corrected for cash", None
+            )
+        },
+    )
+    # Nothing is read from a cache another test filled.
+    monkeypatch.setattr(economics_helpers, "get_active_cache", lambda: None)
+
+    betas = damodaran_model.get_industry_betas(region, year)
+
+    assert requested == [f"https://pages.stern.nyu.edu/~adamodar/{url}"]
+    # An archive file without a date counts as published in the January of the year asked for.
+    assert betas["Year Published"].iloc[0] == pytest.approx(
+        np.nan if year is None else year, nan_ok=True
+    )
+
+
+def test_years_before_the_archive_are_not_requested(monkeypatch):
+    monkeypatch.setattr(
+        damodaran_model,
+        "get_request",
+        lambda url, timeout: pytest.fail(f"{url} is requested"),
+    )
+
+    assert damodaran_model.get_industry_betas("United States", 1999).empty
+    assert damodaran_model.get_industry_betas("Japan", 2011).empty

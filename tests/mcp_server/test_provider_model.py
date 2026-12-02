@@ -518,3 +518,15 @@ def test_a_correlation_of_series_is_named_as_for_tickers():
     result = ToolkitProvider.call_econometrics_with_data("get_correlation", data)
 
     assert list(result.columns) == ["Correlation"]
+
+
+def test_point_in_time_is_refused_outside_economics(provider):
+    with pytest.raises(ValueError, match="point_in_time applies to"):
+        provider.call_standalone_module_functionality(
+            "fixedincome",
+            "get_government_bond_yield",
+            "2024-01-01",
+            "2024-12-31",
+            False,
+            point_in_time=True,
+        )

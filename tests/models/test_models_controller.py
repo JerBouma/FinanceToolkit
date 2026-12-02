@@ -3138,6 +3138,28 @@ def test_get_fama_french_cost_of_equity(models_module, monkeypatch):
         models_module.get_fama_french_cost_of_equity(window=12)
 
 
+# The year whose archive file is missing in _industry_betas_by_year.
+MISSING_BETA_YEAR = 2021
+# The year the current file in _industry_betas_by_year was published.
+CURRENT_BETA_YEAR = 2023
+
+
+def _industry_betas_by_year(region, year=None, failures=None):
+    """Industry betas that differ per year published: 1 + year / 10000, and 2 in the current file."""
+    if year == MISSING_BETA_YEAR:
+        failures[f"betas{(year - 1) % 100:02d}"] = "Damodaran answered HTTP 404"
+        return pd.DataFrame()
+    return pd.DataFrame(
+        {
+            "Unlevered beta corrected for cash": [
+                2.0 if year is None else 1 + year / 10000
+            ],
+            "Year Published": [year or CURRENT_BETA_YEAR],
+        },
+        index=["Computers/Peripherals"],
+    )
+
+
 def test_get_bottom_up_beta(models_module, monkeypatch, caplog):
     from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
 
@@ -3153,18 +3175,36 @@ def test_get_bottom_up_beta(models_module, monkeypatch, caplog):
     monkeypatch.setattr(damodaran_model, "get_company_industries", lambda: companies)
     monkeypatch.setattr(
         damodaran_model,
-        "get_industry_statistics",
-        lambda dataset, region: pd.DataFrame(
-            {"Unlevered beta corrected for cash": [1.1]},
-            index=["Computers/Peripherals"],
-        ),
+        "get_industry_betas",
+        _industry_betas_by_year,
     )
 
     result = models_module.get_bottom_up_beta(rounding=10)
     aapl = result.loc["AAPL"]
+    years = [int(str(period)[:4]) for period in aapl.columns]
+    published = pd.Series(
+        [
+            (
+                np.nan
+                if year == MISSING_BETA_YEAR
+                else 2.0 if year >= CURRENT_BETA_YEAR else 1 + year / 10000
+            )
+            for year in years
+        ],
+        index=aapl.columns,
+    )
 
-    assert aapl.loc["Industry Unlevered Beta"].eq(1.1).all()
-    relevered = 1.1 * (1 + (1 - aapl.loc["Tax Rate"]) * aapl.loc["Debt to Equity"])
+    # Each year uses the betas published in its January: the archive file of the year before, and
+    # the current file from the year it was published.
+    pd.testing.assert_series_equal(
+        aapl.loc["Industry Unlevered Beta"], published, check_names=False
+    )
+    assert MISSING_BETA_YEAR in years
+    assert CURRENT_BETA_YEAR in years
+    assert "betas20.xls (Damodaran answered HTTP 404)" in caplog.text
+    relevered = aapl.loc["Industry Unlevered Beta"] * (
+        1 + (1 - aapl.loc["Tax Rate"]) * aapl.loc["Debt to Equity"]
+    )
     assert aapl.loc["Bottom-Up Beta"].dropna().to_numpy() == pytest.approx(
         relevered.dropna().to_numpy()
     )

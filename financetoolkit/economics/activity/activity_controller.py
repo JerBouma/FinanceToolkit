@@ -26,6 +26,7 @@ from financetoolkit.economics.sources import (
 )
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
 )
@@ -520,7 +521,8 @@ class ActivityEconomics:
         Args:
             inflation_adjusted (bool, optional): Whether to return the sales deflated by the US
                 consumer price index (real sales, in the money of the index's latest month)
-                instead of the nominal sales. Defaults to False.
+                instead of the nominal sales; not available with point_in_time, as the latest
+                month's prices were not known before. Defaults to False.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
             trailing (int, optional): The trailing window size to use for summing the data over
@@ -572,6 +574,14 @@ class ActivityEconomics:
         | 2025-11-01 |          705453 |
         | 2025-12-01 |          706264 |
         """
+        if inflation_adjusted and self._point_in_time:
+            raise InvalidArgumentError(
+                "inflation_adjusted=True expresses the retail sales in the prices of the latest "
+                "month, which were not known at the earlier publication days. With "
+                "point_in_time=True, leave inflation_adjusted out and deflate with "
+                "get_consumer_price_index() if needed."
+            )
+
         # FRED republishes these figures, so it is used when a key is set and the
         # publisher otherwise.
         retail_sales = (

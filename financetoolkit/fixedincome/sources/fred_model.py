@@ -1,5 +1,9 @@
 """FRED Model"""
 
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 import numpy as np
 import pandas as pd
 import requests
@@ -14,6 +18,54 @@ from financetoolkit.utilities.requests_model import get_request
 logger = logger_model.get_logger()
 
 FRED_API_BASE_URL = "https://api.stlouisfed.org/fred/series/observations"
+
+# FRED's real-time (ALFRED) request for the value of every observation as it was first published
+# and the day it was published: every vintage from FRED's earliest real-time date to its latest,
+# answered with the initial release only
+# (https://fred.stlouisfed.org/docs/api/fred/series_observations.html#output_type).
+FIRST_RELEASE_PARAMETERS = (
+    "&realtime_start=1776-07-04&realtime_end=9999-12-31&output_type=4"
+)
+PUBLISHED_COLUMN = "Published"
+
+# The publication day of every observation retrieved inside collect_first_releases, per series.
+_FIRST_RELEASES: ContextVar[dict[str, pd.Series] | None] = ContextVar(
+    "financetoolkit_fred_first_releases", default=None
+)
+
+
+@contextmanager
+def collect_first_releases() -> Generator[dict[str, pd.Series]]:
+    """
+    Retrieves every FRED series requested while the block runs as it was first published, and
+    collects the day each observation was published, including in the worker threads the block
+    starts.
+
+    FRED's real-time (ALFRED) archive keeps every value an observation had and the days it held
+    it. Inside the block, fetch_single_series returns the first of those values, so data that was
+    revised after its release shows its value of the day it came out.
+
+    Yields:
+        dict[str, pd.Series]: The day each observation was first published (a Timestamp), indexed
+        by its observation date, per FRED series identifier, filled while the block runs.
+    """
+    publication_dates: dict[str, pd.Series] = {}
+    token = _FIRST_RELEASES.set(publication_dates)
+
+    try:
+        yield publication_dates
+    finally:
+        _FIRST_RELEASES.reset(token)
+
+
+def collects_first_releases() -> bool:
+    """
+    Whether FRED series are retrieved as first published, inside collect_first_releases.
+
+    Returns:
+        bool: True inside collect_first_releases.
+    """
+    return _FIRST_RELEASES.get() is not None
 
 
 def fetch_single_series(
@@ -53,11 +105,14 @@ def fetch_single_series(
     cache = get_active_cache()
     cached_data = None
     fetch_start, fetch_end = start_date, end_date
+    publication_dates = _FIRST_RELEASES.get()
+    # First releases with their publication days are cached apart from the latest values.
+    dataset = "series" if publication_dates is None else "first_release"
 
     if cache is not None:
         plan = cache.plan(
             source=policy_model.FRED,
-            dataset="series",
+            dataset=dataset,
             entities=[series_id],
             start=start_date,
             end=end_date,
@@ -66,19 +121,29 @@ def fetch_single_series(
         fetch_span = plan.get_fetch_span(series_id)
 
         if fetch_span is None:
-            return cached_data if cached_data is not None else pd.DataFrame()
+            return _record_first_releases(
+                cached_data if cached_data is not None else pd.DataFrame(),
+                series_id,
+                publication_dates,
+            )
 
         fetch_start = fetch_span[0].strftime("%Y-%m-%d")
         fetch_end = fetch_span[1].strftime("%Y-%m-%d")
 
     data = _request_series(
-        series_id, fetch_start, fetch_end, api_key, failures, unreachable
+        series_id,
+        fetch_start,
+        fetch_end,
+        api_key,
+        failures,
+        unreachable,
+        first_release=publication_dates is not None,
     )
 
     if cache is not None and not data.empty:
         cache.store(
             source=policy_model.FRED,
-            dataset="series",
+            dataset=dataset,
             entity=series_id,
             data=data,
             start=fetch_start,
@@ -89,7 +154,33 @@ def fetch_single_series(
         data = frame_model.merge_frames(cached_data, data)
         data = frame_model.slice_frame(data, start_date, end_date)
 
-    return data
+    return _record_first_releases(data, series_id, publication_dates)
+
+
+def _record_first_releases(
+    data: pd.DataFrame,
+    series_id: str,
+    publication_dates: dict[str, pd.Series] | None,
+) -> pd.DataFrame:
+    """
+    Moves the publication days of first-released observations into the collection of
+    collect_first_releases, so the series is returned in the layout of its latest values.
+
+    Args:
+        data (pd.DataFrame): The observations, with a Published column for first releases.
+        series_id (str): The FRED series identifier.
+        publication_dates (dict[str, pd.Series] | None): The collection of
+            collect_first_releases, or None outside it.
+
+    Returns:
+        pd.DataFrame: The observations without the Published column.
+    """
+    if publication_dates is None or PUBLISHED_COLUMN not in data.columns:
+        return data
+
+    publication_dates[series_id] = data[PUBLISHED_COLUMN].dropna()
+
+    return data.drop(columns=PUBLISHED_COLUMN)
 
 
 def _request_series(
@@ -99,6 +190,7 @@ def _request_series(
     api_key: str,
     failures: dict[str, str] | None = None,
     unreachable: set[str] | None = None,
+    first_release: bool = False,
 ) -> pd.DataFrame:
     """
     Perform the actual FRED observations request for a single series.
@@ -114,6 +206,8 @@ def _request_series(
             itself is down: no answer, a server error (5xx) or a rate limit (429). A rejected
             request (another 4xx, such as a series that does not exist) concerns that series
             only and is not recorded here. Defaults to None.
+        first_release (bool, optional): Whether to request every observation as it was first
+            published, with the day it was published in a Published column. Defaults to False.
 
     Returns:
         pd.DataFrame: A DataFrame indexed by a daily PeriodIndex with the series ID as
@@ -140,6 +234,7 @@ def _request_series(
         f"&observation_end={end_date}"
         f"&api_key={api_key}"
         "&file_type=json"
+        f"{FIRST_RELEASE_PARAMETERS if first_release else ''}"
     )
 
     try:
@@ -194,12 +289,18 @@ def _request_series(
     if not observations:
         return pd.DataFrame()
 
-    data = pd.DataFrame(observations)[["date", "value"]]
-    data = data.set_index("date")
+    observations = pd.DataFrame(observations)
+    data = observations[["date", "value"]].set_index("date")
     data.index = pd.PeriodIndex(data.index, freq="D")
     data.index.name = "Date"
     data.columns = [series_id]
     data = data.replace(".", np.nan).astype(float)
+
+    if first_release:
+        # The start of the real-time period of a first release is the day it was published.
+        data[PUBLISHED_COLUMN] = pd.to_datetime(
+            observations["realtime_start"]
+        ).to_numpy()
 
     return data
 
@@ -294,7 +395,10 @@ def get_fred_data(
         return pd.DataFrame()
 
     fred_data = pd.concat(frames, axis=1)
-    fred_data = fred_data.interpolate(limit_area="inside")
+
+    # A gap filled from the observation after it would show a value before it was published.
+    if not collects_first_releases():
+        fred_data = fred_data.interpolate(limit_area="inside")
 
     return fred_data
 

@@ -455,3 +455,22 @@ def test_the_strategy_payoff_takes_legs_as_objects_or_json(captured, legs):
     assert captured[-1]["legs"] == [
         {"strike_price": 150, "put_option": False, "premium": 5}
     ]
+
+
+def test_the_tools_with_fred_series_take_point_in_time(schemas):
+    for tool in ("macroeconomics", "jobs", "rates"):
+        assert schemas[tool]["point_in_time"]["default"] is False
+        assert types_of(schemas[tool]["point_in_time"]) == {"boolean"}
+    assert "point_in_time" not in schemas["government"]
+    assert "point_in_time" not in schemas["valuation"]
+
+
+@pytest.mark.parametrize(("given", "expected"), [(None, False), ("true", True)])
+def test_point_in_time_reaches_economics(captured, given, expected):
+    arguments = {"indicator": "get_nonfarm_payrolls", "countries": "United States"}
+    if given:
+        arguments["point_in_time"] = given
+    text = call("jobs", arguments)
+
+    assert "error" not in text.lower()
+    assert captured[-1]["point_in_time"] is expected

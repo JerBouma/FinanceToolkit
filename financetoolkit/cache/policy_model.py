@@ -232,6 +232,9 @@ POLICIES: dict[str, CachePolicy] = {
     ),
     # Macro sources revise heavily and publish on a lag, so the tail stays long.
     f"{FRED}.series": CachePolicy(ttl_seconds=DAY, revision_days=365),
+    # A first release never changes, but a month or quarter is first published up to a year
+    # after it (GDP, the quarterly series), so the last year is asked for again once a day.
+    f"{FRED}.first_release": CachePolicy(ttl_seconds=DAY, revision_days=365),
     f"{OECD}.query": CachePolicy(ttl_seconds=DAY, revision_days=1095),
     f"{GLOBAL_MACRO_DATABASE}.dataset": CachePolicy(ttl_seconds=7 * DAY),
     # Full history per series and no date range accepted, so only a TTL applies.
@@ -351,6 +354,9 @@ POLICIES: dict[str, CachePolicy] = {
     f"{DAMODARAN}.synthetic_ratings": CachePolicy(ttl_seconds=30 * DAY),
     # The industry datasets are updated every January.
     f"{DAMODARAN}.industry_statistics": CachePolicy(ttl_seconds=30 * DAY),
+    f"{DAMODARAN}.industry_betas": CachePolicy(ttl_seconds=30 * DAY),
+    # An archived year of the industry datasets is never changed again.
+    f"{DAMODARAN}.industry_beta_archive": CachePolicy(ttl_seconds=365 * DAY),
     # The company list is updated with the industry datasets, every January, and is 22 MB.
     f"{DAMODARAN}.company_industries": CachePolicy(ttl_seconds=30 * DAY),
     f"{FEDERAL_RESERVE_BOARD}.scenario": CachePolicy(ttl_seconds=30 * DAY),

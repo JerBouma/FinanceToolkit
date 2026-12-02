@@ -2563,7 +2563,9 @@ def test_single_country_sources_are_chosen_for_short_forms_and_any_casing(monkey
         (source("Japan"), "Japan"),
     ]
 
-    combined = Economics._combine_sources_for(sources, "usa, united kingdom")
+    combined = Economics(use_cached_data=False)._combine_sources_for(
+        sources, "usa, united kingdom"
+    )
 
     assert sorted(fetched) == ["United Kingdom", "United States"]
     assert sorted(combined.columns) == ["United Kingdom", "United States"]

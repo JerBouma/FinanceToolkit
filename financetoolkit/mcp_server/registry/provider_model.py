@@ -365,6 +365,7 @@ class ToolkitProvider:
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
         portfolio: dict[str, Any] | None = None,
+        point_in_time: bool = False,
         **method_kwargs: Any,
     ) -> Any:
         """
@@ -404,6 +405,9 @@ class ToolkitProvider:
                 call: transactions, holdings, weights or a preset, with optional
                 start_date, initial_value, rebalancing and currency (see
                 ``registry_controller._portfolio_inputs``). Defaults to None.
+            point_in_time (bool): Whether Economics returns its FRED series as first
+                published, indexed by the day they were published (Economics(point_in_time=True)).
+                Defaults to ``False``.
             **method_kwargs: Additional keyword arguments forwarded verbatim to
                 the underlying controller method.
 
@@ -445,6 +449,7 @@ class ToolkitProvider:
             "basket": toolkit_basket,
             "currency": toolkit_currency,
             "portfolio": portfolio or {},
+            "point_in_time": point_in_time,
             # Every keyword argument, whatever its type: filtering to scalars here dropped list-valued arguments from the key entirely, so `lag=[1, 4]` and `lag=[5, 10]` hashed the same and the second call was answered with the first one's frame. The key derivation canonicalises nested structures itself, so nothing has to be excluded to keep it stable.  # noqa: E501
             **method_kwargs,
         }
@@ -558,6 +563,7 @@ class ToolkitProvider:
                     countries=countries,
                     api_key=effective_key,
                     fred_api_key=effective_fred_key,
+                    point_in_time=point_in_time,
                     **method_kwargs,
                 )
             elif category == "portfolio":
@@ -1316,6 +1322,7 @@ class ToolkitProvider:
         countries: list[str] | None = None,
         api_key: str = "",
         fred_api_key: str = "",
+        point_in_time: bool = False,
         **kwargs: Any,
     ) -> Any:
         """
@@ -1338,6 +1345,9 @@ class ToolkitProvider:
             api_key (str, optional): FinancialModelingPrep API key, used by Discovery. Defaults to "".
             fred_api_key (str, optional): FRED API key, used by Economics and FixedIncome
                 for the subset of their tools backed by FRED data. Optional. Defaults to "".
+            point_in_time (bool, optional): Whether Economics returns its FRED series as first
+                published, indexed by the day they were published; the other modules keep no
+                first releases, so their methods are refused with it. Defaults to False.
             **kwargs: Additional keyword arguments forwarded to the target method.
 
         Returns:
@@ -1349,6 +1359,13 @@ class ToolkitProvider:
         # Keyed by whichever key affects the module, so users and keys never collide.
         effective_key = api_key or self._api_key
         effective_fred_key = fred_api_key or self._fred_api_key
+        if point_in_time and module_name != "economics":
+            raise ValueError(
+                f"point_in_time applies to the macroeconomic indicators of FRED only: {method_name} "
+                "comes from sources that keep only their latest, revised figures. Leave "
+                "point_in_time out for it."
+            )
+
         if module_name == "discovery":
             key_hash = hashlib.sha256((effective_key or "").encode()).hexdigest()
             cache_key = f"discovery|{key_hash}"
@@ -1357,7 +1374,7 @@ class ToolkitProvider:
             key_hash = hashlib.sha256(
                 f"{effective_key or ''}|{effective_fred_key or ''}".encode()
             ).hexdigest()
-            cache_key = f"{module_name}|{start_date}|{end_date}|{quarterly}|{key_hash}"
+            cache_key = f"{module_name}|{start_date}|{end_date}|{quarterly}|{point_in_time}|{key_hash}"
 
         # Locked across check-create-store to stop two threads building duplicates.
         with self._lock:
@@ -1373,6 +1390,7 @@ class ToolkitProvider:
                         cache=self._cache,
                         api_key=effective_key,
                         rounding=None,
+                        point_in_time=point_in_time,
                     )
                 elif module_name == "fixedincome":
                     # get_treasury_rates is served by FMP, so without the key it silently returns no data.

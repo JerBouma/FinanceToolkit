@@ -3570,8 +3570,19 @@ class Toolkit:
             end_date="2025-12-31",
         )
 
-        toolkit.get_esg_ratings(show_columns=["ESG Risk Rating", "Industry Rank"])
+        toolkit.get_esg_ratings(show_columns="ESG Risk Rating")
         ```
+
+        Which returns:
+
+        | Fiscal Year   | AAPL   | MSFT   |
+        |:--------------|:-------|:-------|
+        | 2020          | B      | B      |
+        | 2021          | B      | B      |
+        | 2022          | B      | B      |
+        | 2023          | B      | B      |
+        | 2024          | B      | B      |
+        | 2025          | B      | B      |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -4780,6 +4791,31 @@ class Toolkit:
 
         toolkit.get_congressional_trades(show_columns=["Chamber", "Name", "Type", "Amount"])
         ```
+
+        Which returns:
+
+        | Transaction Date    | Chamber   | Name                 | Type           | Amount              |
+        |:--------------------|:----------|:---------------------|:---------------|:--------------------|
+        | 2026-07-21 00:00:00 | Senate    | Shelley Moore Capito | Sale (Partial) | $1,001 - $15,000    |
+        | 2026-07-30 00:00:00 | House     | Rich McCormick       | Sale           | $1,001 - $15,000    |
+        | 2026-08-13 00:00:00 | House     | Cleo Fields          | Purchase       | $1,001 - $15,000    |
+        | 2026-08-13 00:00:00 | House     | Ed Case              | Purchase       | $1,001 - $15,000    |
+        | 2026-08-18 00:00:00 | House     | John J. McGuire      | Sale (Partial) | $1,001 - $15,000    |
+        | 2026-08-20 00:00:00 | House     | Scott Franklin       | Sale           | $1,001 - $15,000    |
+        | 2026-08-20 00:00:00 | House     | Scott Franklin       | Sale           | $1,001 - $15,000    |
+        | 2026-09-04 00:00:00 | House     | Ro Khanna            | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Cleo Fields          | Purchase       | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-08 00:00:00 | House     | Kevin Hern           | Sale           | $1,001 - $15,000    |
+        | 2026-09-22 00:00:00 | House     | Pete Sessions        | Sale           | $100,001 - $250,000 |
+        | 2026-10-02 00:00:00 | House     | Ro Khanna            | Purchase       | $15,001 - $50,000   |
+        | 2026-10-02 00:00:00 | House     | Pete Sessions        | Sale           | $250,001 - $500,000 |
+        | 2026-10-14 00:00:00 | House     | Harriet Hageman      | Sale           | $1,001 - $15,000    |
+        | 2026-10-21 00:00:00 | Senate    | Shelley Moore Capito | Sale (Partial) | $1,001 - $15,000    |
+        | 2026-11-16 00:00:00 | House     | Ed Case              | Purchase       | $1,001 - $15,000    |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -4867,14 +4903,20 @@ class Toolkit:
         toolkit = Toolkit(
             ["AAPL"],
             api_key="FINANCIAL_MODELING_PREP_KEY",
-            start_date="2024-01-01",
+            start_date="2025-01-01",
             end_date="2026-11-30",
         )
 
-        toolkit.get_beneficial_ownership(
-            show_columns=["Reporting Person", "Amount Beneficially Owned", "Percent of Class"]
-        )
+        toolkit.get_beneficial_ownership(show_columns=["Reporting Person", "Percent of Class"])
         ```
+
+        Which returns:
+
+        | Filing Date         | Reporting Person            |   Percent of Class |
+        |:--------------------|:----------------------------|-------------------:|
+        | 2025-07-29 00:00:00 | The Vanguard Group          |             0.0947 |
+        | 2026-03-26 00:00:00 | The Vanguard Group          |             0      |
+        | 2026-04-29 00:00:00 | Vanguard Capital Management |             0.0748 |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -4957,6 +4999,16 @@ class Toolkit:
 
         toolkit.get_mutual_fund_holders().head()
         ```
+
+        Which returns:
+
+        | Holder                        |     Shares |   Change |   Weight | Date Reported   |        CIK |
+        |:------------------------------|-----------:|---------:|---------:|:----------------|-----------:|
+        | VANGUARD INDEX FUNDS          | 1010329645 | -6668424 |   0.0618 | 2026-09-30      | 0000036405 |
+        | iSHARES TRUST                 |  334481010 | -8103745 |   0.0277 | 2026-09-30      | 0001100663 |
+        | FIDELITY CONCORD STREET TRUST |  252647178 |  3579909 |   0.0566 | 2026-08-31      | 0000819118 |
+        | SPDR S&P 500 ETF TRUST        |  179068000 |  1101954 |   0.0737 | 2026-09-30      | 0000884394 |
+        | INVESCO QQQ TRUST, SERIES 1   |  110420418 | -2511990 |   0.0733 | 2026-09-30      | 0001067839 |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -5815,6 +5867,20 @@ class Toolkit:
 
         toolkit.get_analyst_consensus()
         ```
+
+        Which returns:
+
+        |                     | AAPL   | NVDA   | MSFT   |
+        |:--------------------|:-------|:-------|:-------|
+        | Strong Buy          | 1.0    | 2.0    | 0.0    |
+        | Buy                 | 70.0   | 53.0   | 68.0   |
+        | Hold                | 32.0   | 24.0   | 15.0   |
+        | Sell                | 9.0    | 3.0    | 0.0    |
+        | Strong Sell         | 0.0    | 0.0    | 0.0    |
+        | Analysts            | 112.0  | 82.0   | 83.0   |
+        | Buy Share           | 0.6339 | 0.6707 | 0.8193 |
+        | Mean Recommendation | 2.4375 | 2.3415 | 2.1807 |
+        | Consensus           | Buy    | Buy    | Buy    |
         """
         if not self._api_key:
             self._missing_api_key_message()

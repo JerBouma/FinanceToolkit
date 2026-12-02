@@ -671,6 +671,16 @@ class ETF:
 
         toolkit.etf.get_holders().head()
         ```
+
+        Which returns:
+
+        | Fund      |      Shares |   Weight |   Market Value |
+        |:----------|------------:|---------:|---------------:|
+        | 189400.KS | 5.05495e+13 |   0.0503 |    3.71057e+08 |
+        | VOO       | 3.87821e+08 |   0.0769 |    1.33655e+11 |
+        | VFINX     | 3.87821e+08 |   0.0769 |    1.33655e+11 |
+        | VFIAX     | 3.87821e+08 |   0.0769 |    1.33655e+11 |
+        | VFFSX     | 3.87821e+08 |   0.0769 |    1.33655e+11 |
         """
         holders = self._fund_data_function("holders", overwrite=overwrite)
         if holders is None:

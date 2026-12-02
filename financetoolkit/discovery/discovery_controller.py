@@ -3005,6 +3005,21 @@ class Discovery:
 
         trades[["Transaction Date", "Chamber", "Name", "Type", "Amount"]]
         ```
+
+        Which returns:
+
+        | Symbol   | Transaction Date    | Chamber   | Name                 | Type           | Amount              |
+        |:---------|:--------------------|:----------|:---------------------|:---------------|:--------------------|
+        | HD       | 2026-11-24 00:00:00 | House     | David Taylor         | Sale           | $1,001 - $15,000    |
+        | LRCX     | 2026-11-24 00:00:00 | House     | David Taylor         | Purchase       | $1,001 - $15,000    |
+        | PG       | 2026-11-24 00:00:00 | House     | David Taylor         | Sale           | $1,001 - $15,000    |
+        | FWONK    | 2026-11-09 00:00:00 | Senate    | John W. Hickenlooper | Sale (Partial) | $100,001 - $250,000 |
+        | SIRI     | 2026-11-04 00:00:00 | Senate    | John W. Hickenlooper | Sale (Partial) | $50,001 - $100,000  |
+        | SIRI     | 2026-10-29 00:00:00 | Senate    | John W. Hickenlooper | Sale (Full)    | $100,001 - $250,000 |
+        |          | 2026-11-04 00:00:00 | House     | Suzan K. DelBene     | Purchase       | $15,001 - $50,000   |
+        | NVDA     | 2026-11-07 00:00:00 | Senate    | Rand Paul            | Purchase       | $1,001 - $15,000    |
+        | NVDA     | 2026-11-05 00:00:00 | Senate    | Rand Paul            | Purchase       | $1,001 - $15,000    |
+        | ABT      | 2026-09-08 00:00:00 | House     | Harriet Hageman      | Purchase       | $1,001 - $15,000    |
         """
         check_congress_chamber(chamber)
         _validate_arguments(limit=limit, page=page)
@@ -3055,8 +3070,18 @@ class Discovery:
 
         discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
 
-        discovery.get_exchange_market_hours().head()
+        discovery.get_exchange_market_hours()[["Name", "Opening Hour", "Closing Hour", "Is Market Open"]].head()
         ```
+
+        Which returns:
+
+        | Exchange   | Name                           | Opening Hour    | Closing Hour    | Is Market Open   |
+        |:-----------|:-------------------------------|:----------------|:----------------|:-----------------|
+        | AMEX       | New York Stock Exchange Arca   | 09:30 AM -05:00 | 04:00 PM -05:00 | False            |
+        | AMS        | Euronext Amsterdam             | 09:00 AM +01:00 | 05:30 PM +01:00 | False            |
+        | AQS        | Aquis Stock Exchange           | 08:00 AM +00:00 | 04:30 PM +00:00 | False            |
+        | ASE        | American Stock Exchange        | 09:30 AM -05:00 | 04:00 PM -05:00 | False            |
+        | ASX        | Australian Securities Exchange | 10:00 AM +11:00 | 04:00 PM +11:00 | True             |
         """
         if exchange is not None and (
             not isinstance(exchange, str) or not exchange.strip()
@@ -3110,8 +3135,26 @@ class Discovery:
 
         discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
 
-        discovery.get_exchange_holidays(exchange="NYSE", start_date="2026-01-01", end_date="2026-12-31")
+        holidays = discovery.get_exchange_holidays(exchange="NYSE", start_date="2026-01-01", end_date="2026-12-31")
+
+        holidays[["Name", "Is Closed", "Adjusted Close Time"]]
         ```
+
+        Which returns:
+
+        | Date                | Name                                 | Is Closed   | Adjusted Close Time   |
+        |:--------------------|:-------------------------------------|:------------|:----------------------|
+        | 2026-01-19 00:00:00 | Martin Luther King, Jr. Day          | True        | nan                   |
+        | 2026-02-16 00:00:00 | Washington's Birthday                | True        | nan                   |
+        | 2026-04-03 00:00:00 | Good Friday                          | True        | nan                   |
+        | 2026-05-25 00:00:00 | Memorial Day                         | True        | nan                   |
+        | 2026-06-19 00:00:00 | Juneteenth                           | True        | nan                   |
+        | 2026-07-03 00:00:00 | Independence Day                     | True        | nan                   |
+        | 2026-09-07 00:00:00 | Labor Day                            | True        | nan                   |
+        | 2026-11-26 00:00:00 | Thanksgiving Day                     | True        | nan                   |
+        | 2026-11-27 00:00:00 | Day after Thanksgiving (early close) | False       | 13:00                 |
+        | 2026-12-24 00:00:00 | Christmas Eve (early close)          | False       | 13:00                 |
+        | 2026-12-25 00:00:00 | Christmas                            | True        | nan                   |
         """
         if not isinstance(exchange, str) or not exchange.strip():
             raise InvalidArgumentError(
@@ -3164,8 +3207,18 @@ class Discovery:
 
         discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
 
-        discovery.get_esg_benchmark(year=2024).head()
+        discovery.get_esg_benchmark(year=2024)[["Period", "ESG Score"]].head()
         ```
+
+        Which returns:
+
+        |                                | Period   |   ESG Score |
+        |:-------------------------------|:---------|------------:|
+        | (2024, 'ADVERTISING AGENCIES') | Q1       |       66.31 |
+        | (2024, 'ADVERTISING AGENCIES') | Q3       |       67.02 |
+        | (2024, 'ADVERTISING AGENCIES') | FY       |       63.89 |
+        | (2024, 'ADVERTISING AGENCIES') | Q2       |       65.86 |
+        | (2024, 'AEROSPACE & DEFENSE')  | Q3       |       65.74 |
         """
         if year is not None and (
             isinstance(year, bool) or not isinstance(year, numbers.Integral)

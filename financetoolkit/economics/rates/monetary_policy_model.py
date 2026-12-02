@@ -124,3 +124,69 @@ def get_yield_curve_recession_probability(
     """
     # The coefficients are estimated on the spread in percentage points.
     return ndtr(intercept + slope * term_spread * 100)
+
+
+def get_net_liquidity(
+    total_assets: pd.Series,
+    treasury_general_account: pd.Series,
+    overnight_reverse_repo: pd.Series,
+) -> pd.DataFrame:
+    """
+    Calculate US net liquidity: the Federal Reserve's balance sheet less the cash the Treasury and money market funds
+    hold at the Fed, the part of the Fed's assets that reaches banks and markets as reserves.
+
+    The Federal Reserve's assets are matched on the liability side mainly by bank reserves, currency, the Treasury
+    General Account (TGA) and overnight reverse repurchase agreements (ON RRP). Money in the TGA and the ON RRP
+    facility is drained from the banking system, so a rising TGA or ON RRP lowers reserves even when the balance sheet
+    does not change, as the H.4.1 release's factors supplying and absorbing reserve balances show. Market
+    practitioners track the difference as a measure of the dollar liquidity available to markets; it is a market
+    convention, not an official statistic, followed widely since 2021-2022, when the TGA and the ON RRP facility each
+    swung by more than a trillion dollars while the Fed's assets grew and then shrank.
+
+    Board of Governors of the Federal Reserve System. Factors Affecting Reserve Balances (H.4.1), table 1.
+
+    The formula is as follows:
+
+    - Net Liquidity = Federal Reserve Total Assets - Treasury General Account - Overnight Reverse Repo
+
+    The total assets are the Wednesday level of the weekly H.4.1 release, held from each Wednesday until the next,
+    and the TGA and ON RRP are the daily balances. A business day without an overnight reverse repo operation (before
+    the facility opened in 2013) has nothing outstanding in it.
+
+    Args:
+        total_assets (pd.Series): The Federal Reserve's total assets, indexed by the Wednesday of each week.
+        treasury_general_account (pd.Series): The closing balance of the Treasury General Account, indexed by business
+            day.
+        overnight_reverse_repo (pd.Series): The amount accepted in the overnight reverse repo operations, indexed by
+            the day of the operation.
+
+    Returns:
+        pd.DataFrame: The total assets, the Treasury General Account, the overnight reverse repo and the net liquidity
+        in the unit of the inputs, indexed by the business days of the Treasury General Account from the first
+        Wednesday of the total assets up to the last day of the overnight reverse repo.
+    """
+    days = treasury_general_account.dropna().index
+    days = days[
+        (days >= total_assets.dropna().index.min())
+        & (days <= overnight_reverse_repo.dropna().index.max())
+    ]
+
+    # The balance sheet holds from its Wednesday until the next one is published.
+    assets = (
+        total_assets.dropna()
+        .reindex(total_assets.dropna().index.union(days))
+        .ffill()
+        .reindex(days)
+    )
+    treasury = treasury_general_account.reindex(days)
+    reverse_repo = overnight_reverse_repo.reindex(days).fillna(0)
+
+    return pd.DataFrame(
+        {
+            "Fed Total Assets": assets,
+            "Treasury General Account": treasury,
+            "Overnight Reverse Repo": reverse_repo,
+            "Net Liquidity": assets - treasury - reverse_repo,
+        },
+        index=days,
+    )

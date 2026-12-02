@@ -42,7 +42,7 @@ logger = get_logger()
 @track_sources
 class ActivityEconomics:
     """
-    Activity and sentiment: consumer and business confidence, the composite leading indicator, share prices, retail sales, industrial production, capacity utilization, housing starts, real personal income, the recession indicator, the Chicago Fed National Activity Index, supply chain pressure, chokepoint transits and the economic calendar.
+    Activity and sentiment: consumer and business confidence, the composite leading indicator, share prices, retail sales, industrial production, capacity utilization, housing starts, real personal income, the recession indicator, the Chicago Fed National Activity Index, the Atlanta Fed's GDPNow nowcast, supply chain pressure, chokepoint transits and the economic calendar.
     """
 
     @handle_errors
@@ -1444,6 +1444,109 @@ class ActivityEconomics:
         return finalize_dataset(
             dataset=national_activity,
             indicator_name="Chicago Fed National Activity Index",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_gdp_nowcast(
+        self,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the Atlanta Fed's GDPNow nowcast: the US real GDP growth of the running quarter as the data released so far
+        point to, before the Bureau of Economic Analysis publishes it.
+
+        GDPNow forecasts each of the 13 subcomponents of GDP the BEA adds up (such as consumer spending on goods and
+        services, business investment, residential investment, government spending, net exports and inventories) from
+        the monthly data released during the quarter, with a dynamic factor model and bridge equations, and aggregates
+        them as the BEA does (a bottom-up nowcast). It is updated six or seven times a month after major releases, so the latest quarter changes until the BEA's advance estimate; for a quarter the BEA has
+        published, the value is the final nowcast before that estimate. It is a model estimate, not an official
+        forecast of the Atlanta Fed.
+
+        Higgins, P. C. (2014). GDPNow: A Model for GDP "Nowcasting". Federal Reserve Bank of Atlanta Working Paper
+        2014-7.
+
+        The data is the Federal Reserve Bank of Atlanta's, retrieved from FRED, which republishes it with attribution
+        to the Atlanta Fed; it requires a FRED API key.
+
+        See definition: https://www.atlantafed.org/research-and-data/data/gdpnow
+
+        Also known as: GDPNow, GDP nowcast, Atlanta Fed GDPNow, real-time GDP estimate.
+
+        Args:
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 2011, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The nowcast of the seasonally adjusted annualized growth rate of real GDP as a decimal, indexed
+            by quarter with a single "United States" column.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2025-07-01', end_date='2026-12-31', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_gdp_nowcast()
+        ```
+
+        Which returns:
+
+        |        |   United States |
+        |:-------|----------------:|
+        | 2025Q3 |          0.0347 |
+        | 2025Q4 |          0.0424 |
+        | 2026Q1 |          0.0124 |
+        | 2026Q2 |          0.0154 |
+        | 2026Q3 |          0.0327 |
+        | 2026Q4 |          0.031  |
+        """
+        helpers.require_fred_api_key(self._fred_api_key, "the GDPNow nowcast")
+
+        # Asked for in full, so the windows of the first rows shown do not depend on the start date.
+        nowcast = fred_model.get_gdpnow(
+            "2011-01-01", self._end_date, self._fred_api_key
+        )
+
+        return finalize_dataset(
+            dataset=nowcast,
+            indicator_name="GDPNow",
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

@@ -211,3 +211,54 @@ def collect_price_index(measure: str) -> pd.DataFrame:
         fetch=fetch,
         description=description,
     )
+
+
+# The total assets of the Bank of Japan Accounts at the end of every month, from April
+# 1998, in 100 million yen.
+BALANCE_SHEET_DATABASE = "BS01"
+BALANCE_SHEET_SERIES = "MABJMTA"
+BALANCE_SHEET_FIRST_MONTH = "199804"
+
+
+def get_total_assets() -> pd.DataFrame:
+    """
+    Retrieves the total assets of the Bank of Japan at the end of every month from April 1998, from the Bank of Japan
+    Accounts.
+
+    Returns:
+        pd.DataFrame: The total assets in millions of yen, indexed by month with a single
+        "Japan" column.
+
+    Raises:
+        ValueError: When the API reports an error or the response has no observations.
+    """
+    description = "Bank of Japan total assets"
+
+    def fetch() -> pd.DataFrame:
+        observations = request_boj_series(
+            BALANCE_SHEET_DATABASE,
+            BALANCE_SHEET_SERIES,
+            description,
+            BALANCE_SHEET_FIRST_MONTH,
+            pd.Timestamp.today().strftime("%Y%m"),
+        )
+
+        # Months are written as 202609; the Bank publishes in 100 million yen.
+        index = pd.PeriodIndex(
+            pd.to_datetime(observations.index, format="%Y%m"), freq="M"
+        )
+
+        # Months not published yet are listed without a value.
+        return (
+            pd.DataFrame({COUNTRY: observations.to_numpy() * 100}, index=index)
+            .dropna()
+            .sort_index()
+        )
+
+    return collect_cached_data(
+        source=policy_model.BANK_OF_JAPAN,
+        dataset="balance_sheet",
+        entity=f"{BALANCE_SHEET_DATABASE}/{BALANCE_SHEET_SERIES}",
+        fetch=fetch,
+        description=description,
+    )

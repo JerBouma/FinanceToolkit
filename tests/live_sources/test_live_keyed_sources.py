@@ -284,6 +284,12 @@ FRED_SOURCES = {
         ),
         "monthly",
     ),
+    # GDPNow nowcasts the running quarter, dated on its first day, so it is never older
+    # than a month or two.
+    "FRED Atlanta Fed GDPNow": (
+        lambda: economics_fred_model.get_gdpnow(START, END, FRED_API_KEY),
+        "monthly",
+    ),
 }
 
 

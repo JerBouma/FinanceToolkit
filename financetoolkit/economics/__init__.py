@@ -25,6 +25,7 @@ _MODULES = {
     ],
     "financetoolkit.economics.rates.monetary_policy_model": [
         "get_inertial_taylor_rule",
+        "get_net_liquidity",
         "get_taylor_rule",
         "get_yield_curve_recession_probability",
     ],
@@ -36,6 +37,7 @@ __all__ = [
     "get_equity_bond_yield_gap",
     "get_excess_cape_yield",
     "get_inertial_taylor_rule",
+    "get_net_liquidity",
     "get_sahm_rule",
     "get_taylor_rule",
     "get_yield_curve_recession_probability",
@@ -55,6 +57,7 @@ if TYPE_CHECKING:
     )
     from financetoolkit.economics.rates.monetary_policy_model import (
         get_inertial_taylor_rule,
+        get_net_liquidity,
         get_taylor_rule,
         get_yield_curve_recession_probability,
     )

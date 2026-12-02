@@ -10,6 +10,7 @@ import pandas as pd
 from financetoolkit.cache import policy_model
 from financetoolkit.economics.helpers import (
     COUNTRY_CODES,
+    collect_cached_data,
     collect_ranged_data,
     require_columns,
 )
@@ -452,3 +453,52 @@ def get_period_survey_inflation_expectations(
     months = pd.period_range(survey.index[0], survey.index[-1] + 2, freq="M")
 
     return survey.reindex(months).ffill(limit=2)
+
+
+# The total assets of the Eurosystem (the ECB and the national central banks of the euro
+# area) in its weekly consolidated financial statement, in millions of euros, from 1999.
+BALANCE_SHEET_KEY = "ILM/W.U2.C.T000000.Z5.Z01"
+
+
+def get_total_assets() -> pd.DataFrame:
+    """
+    Retrieves the total assets of the Eurosystem, the ECB and the national central banks of the euro area together, from
+    its weekly consolidated financial statement, from 1999.
+
+    Returns:
+        pd.DataFrame: The total assets in millions of euros, indexed by the Friday each
+        week's statement is drawn up on, with a single "Euro Area" column.
+
+    Raises:
+        ValueError: When the response misses the periods or values.
+    """
+    description = "Eurosystem total assets"
+
+    def fetch() -> pd.DataFrame:
+        response = get_request(
+            f"{BASE_URL}{BALANCE_SHEET_KEY}?format=csvdata&detail=dataonly", timeout=120
+        )
+        data = pd.read_csv(io.StringIO(response.text))
+        require_columns(data, {"TIME_PERIOD", "OBS_VALUE"}, description)
+
+        # Weeks are written as ISO weeks (2026-W48); the statement is drawn up on their Friday.
+        index = pd.PeriodIndex(
+            pd.to_datetime(data["TIME_PERIOD"] + "-5", format="%G-W%V-%u"), freq="D"
+        ).rename(None)
+
+        return (
+            pd.DataFrame(
+                {COUNTRY: pd.to_numeric(data["OBS_VALUE"], errors="coerce").to_numpy()},
+                index=index,
+            )
+            .dropna()
+            .sort_index()
+        )
+
+    return collect_cached_data(
+        source=policy_model.EUROPEAN_CENTRAL_BANK,
+        dataset="balance_sheet",
+        entity=BALANCE_SHEET_KEY,
+        fetch=fetch,
+        description=description,
+    )

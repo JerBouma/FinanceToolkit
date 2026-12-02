@@ -60,6 +60,11 @@ ECONOMIC_POLICY_UNCERTAINTY = "EconomicPolicyUncertainty"
 GEOPOLITICAL_RISK = "GeopoliticalRisk"
 # Named in the sources of the Chicago Fed indices, which are retrieved (and cached) through FRED.
 CHICAGO_FED = "ChicagoFed"
+# Named in the sources of the GDPNow nowcast, which is retrieved (and cached) through FRED.
+ATLANTA_FED = "AtlantaFed"
+# Named beside the New York Fed in the sources of its Survey of Consumer Expectations, whose
+# licence asks every presentation of the data to name the survey.
+CONSUMER_EXPECTATIONS_SURVEY = "SurveyOfConsumerExpectations"
 
 # The market risk premium is published per country, so it is one cache entry. The name
 # marks the premiums as decimals, so an entry holding percentages under another name is
@@ -391,6 +396,20 @@ POLICIES: dict[str, CachePolicy] = {
     # whole at the start of every month (the US news-based index a few days into it).
     f"{ECONOMIC_POLICY_UNCERTAINTY}.index": CachePolicy(ttl_seconds=DAY),
     f"{GEOPOLITICAL_RISK}.index": CachePolicy(ttl_seconds=DAY),
+    # The Daily Treasury Statement adds a business day every afternoon, a day behind.
+    f"{US_TREASURY}.operating_cash_balance": CachePolicy(ttl_seconds=DAY),
+    # Central bank balance sheets, republished whole: weekly for the Federal Reserve (H.4.1,
+    # Thursday), the Eurosystem (Tuesday), the Bank of Canada and the RBA, monthly for the
+    # Bank of Japan and quarterly, about five quarters late, for the Bank of England.
+    f"{FEDERAL_RESERVE_BOARD}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    f"{EUROPEAN_CENTRAL_BANK}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    f"{BANK_OF_JAPAN}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    f"{BANK_OF_ENGLAND}.balance_sheet": CachePolicy(ttl_seconds=7 * DAY),
+    f"{BANK_OF_CANADA}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    # The New York Fed re-estimates the natural rate of interest once a quarter and
+    # publishes the Survey of Consumer Expectations once a month.
+    f"{FEDERAL_RESERVE}.natural_rate": CachePolicy(ttl_seconds=7 * DAY),
+    f"{FEDERAL_RESERVE}.consumer_expectations": CachePolicy(ttl_seconds=DAY),
     # Computed MCP tool responses layered on top of the source caches.
     f"{MCP}.tool": CachePolicy(ttl_seconds=DAY),
     f"{MCP}.tool_messages": CachePolicy(ttl_seconds=DAY),

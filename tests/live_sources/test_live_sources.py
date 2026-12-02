@@ -8,7 +8,8 @@ Japan's Ministry of Finance, the U.S. Treasury, the Federal Reserve Board, the N
 Fed, the Census Bureau, the BEA, the Department of Labor, Freddie Mac, the NBER, the World
 Bank, Shiller, Cboe, STOXX, EEX, the Global Macro Database, the Jordà-Schularick-Taylor
 Macrohistory Database, the ESRB, the NGFS, the DNB scenario set, the OFR Financial Stress
-Index and the Economic Policy Uncertainty and Geopolitical Risk indices), the Fixed Income
+Index, the Economic Policy Uncertainty and Geopolitical Risk indices and the central bank
+balance sheets), the Fixed Income
 sources (the ECB policy rates and Euribor, the Bundesbank, Bank of Canada, Riksbank,
 Norges Bank, the Reserve Bank of Australia, the New York Fed, the Treasury's HQM curve
 and FedInvest prices, EIOPA and ESMA's CEREP), Kenneth French's factor library, Aswath
@@ -703,6 +704,75 @@ SOURCES = {
         "monthly",
         (10, 2000),
     ),
+    # US liquidity: the Treasury General Account (the Daily Treasury Statement, a business
+    # day behind) and the overnight reverse repo (the same afternoon), in millions of dollars.
+    "Daily Treasury Statement Treasury General Account": (
+        fiscaldata_model.get_treasury_general_account,
+        "Treasury General Account",
+        "daily",
+        (1_000, 3_000_000),
+    ),
+    "New York Fed overnight reverse repo": (
+        fed_model.get_overnight_reverse_repo,
+        "Amount Accepted",
+        "daily",
+        (0, 3_000_000),
+    ),
+    # Central bank total assets in millions of local currency: weekly for the Federal
+    # Reserve, the Eurosystem, the Bank of Canada and the RBA, monthly for the Bank of Japan.
+    "Federal Reserve H.4.1 total assets": (
+        frb_model.get_total_assets,
+        "United States",
+        "weekly",
+        (1_000_000, 20_000_000),
+    ),
+    "Eurosystem total assets": (
+        ecb_model.get_total_assets,
+        "Euro Area",
+        "weekly",
+        (1_000_000, 20_000_000),
+    ),
+    "Bank of Japan total assets": (
+        boj_model.get_total_assets,
+        "Japan",
+        "monthly",
+        (100_000_000, 2_000_000_000),
+    ),
+    "Bank of Canada total assets": (
+        boc_model.get_total_assets,
+        "Canada",
+        "weekly",
+        (50_000, 1_000_000),
+    ),
+    "Reserve Bank of Australia total assets": (
+        rba_model.get_total_assets,
+        "Australia",
+        "weekly",
+        (50_000, 1_500_000),
+    ),
+    # The New York Fed's natural rate estimates (quarterly, a quarter or two behind) and the
+    # Survey of Consumer Expectations (monthly, about a week after the month).
+    "New York Fed Holston-Laubach-Williams natural rate": (
+        lambda: nyfed_model.get_natural_rate_of_interest("holston_laubach_williams").xs(
+            "Natural Rate", axis=1, level="Component"
+        ),
+        "United States",
+        "quarterly",
+    ),
+    "New York Fed Laubach-Williams natural rate": (
+        lambda: nyfed_model.get_natural_rate_of_interest("laubach_williams").xs(
+            "Natural Rate", axis=1, level="Component"
+        ),
+        "United States",
+        "quarterly",
+    ),
+    "New York Fed Survey of Consumer Expectations": (
+        lambda: nyfed_model.get_consumer_inflation_expectations()["Median"].rename(
+            columns={"1Y": "United States"}
+        ),
+        "United States",
+        "monthly",
+    ),
     # Market data: STOXX, EEX and Yahoo Finance (Cboe follows below)
     "STOXX VSTOXX implied volatility": (
         lambda: stoxx_model.get_vstoxx_term_structure()[["1M"]].rename(
@@ -888,6 +958,12 @@ STATIC_SOURCES = {
         lambda: frb_model.get_supervisory_scenario("adverse"),
         ("United States", "Unemployment rate"),
         (0, 0.3),
+    ),
+    # The Bank of England publishes its balance sheet about five quarters after the quarter.
+    "Bank of England total assets": (
+        boe_model.get_total_assets,
+        "United Kingdom",
+        (100_000, 3_000_000),
     ),
     "NGFS carbon price scenario": (
         lambda: ngfs_model.get_carbon_price("Net Zero 2050", "REMIND-MAgPIE"),

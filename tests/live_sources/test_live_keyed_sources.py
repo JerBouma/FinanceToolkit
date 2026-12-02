@@ -271,6 +271,19 @@ FRED_SOURCES = {
         ),
         "daily",
     ),
+    # The Cleveland Fed's measures, monthly: the CPI ones about ten days into the next month.
+    "FRED Cleveland Fed median and trimmed-mean CPI": (
+        lambda: economics_fred_model.get_underlying_inflation_index(
+            START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
+    "FRED Cleveland Fed expected inflation": (
+        lambda: economics_fred_model.get_expected_inflation(
+            [1, 10], START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
     # The Chicago Fed indices: the NFCI is weekly, a week behind, and the CFNAI monthly.
     "FRED Chicago Fed National Financial Conditions Index": (
         lambda: economics_fred_model.get_financial_conditions_index(

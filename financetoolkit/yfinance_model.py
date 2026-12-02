@@ -248,9 +248,9 @@ def get_statistics_statement(
         - The fiscal quarter of each quarterly period (``period``, Q1 to Q4, and FY for a
           year), as FinancialModelingPrep reports it. It is derived from the last fiscal year
           end on the quote summary (``lastFiscalYearEnd``): the quarter ending in the month
-          the fiscal year ends is Q4, which is published with the annual report and so gets
-          the annual reporting deadline when no filing date is known. Left out when Yahoo
-          Finance does not report a fiscal year end.
+          the fiscal year ends is Q4. Left out when Yahoo Finance does not report a fiscal
+          year end. Yahoo Finance reports no filing dates, so point_in_time leaves its tickers
+          out.
 
     Args:
         ticker (str): the ticker to retrieve the statistics for.

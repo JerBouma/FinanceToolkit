@@ -31,6 +31,7 @@ from financetoolkit.economics.sources import (
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
+    check_option,
     handle_errors,
 )
 from financetoolkit.utilities.logger_model import get_logger
@@ -523,6 +524,131 @@ class PricesEconomics:
             axis="rows",
             row_slice=True,
             dropna=period == "monthly",
+        )
+
+    @handle_errors
+    def get_underlying_inflation(
+        self,
+        change: str = "year_over_year",
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the median CPI and the 16% trimmed-mean CPI of the Federal Reserve Bank of Cleveland: how fast US prices
+        rise once the components with the most extreme price changes of the month are set aside, monthly from 1983.
+
+        Core inflation leaves out food and energy by decision; these measures leave out whatever moved most in the
+        month. Every month the Cleveland Fed ranks the monthly price changes of the components of the Consumer Price
+        Index by size, each with its expenditure weight in the CPI. The median CPI is the price change of the component at
+        the middle of the weights, and the 16% trimmed-mean CPI the weighted average of the components left after the
+        8% of the weights with the smallest changes and the 8% with the largest are cut off. Bryan and Cecchetti found
+        such measures to track the trend of inflation better than the CPI and core CPI, as single prices with large
+        moves (weather, oil, tax changes) no longer drive them.
+
+        Bryan, M. F., & Cecchetti, S. G. (1994). Measuring Core Inflation. In N. G. Mankiw (Ed.), Monetary Policy
+        (pp. 195-219). University of Chicago Press. https://www.nber.org/papers/w4303
+
+        The Cleveland Fed publishes each measure as a seasonally adjusted index (December 1982 = 100), from which the
+        changes are calculated. The formula for each change of the index I in month t is as follows:
+
+        - Year over Year = I(t) / I(t - 12) - 1
+        - Monthly = I(t) / I(t - 1) - 1
+        - Annualized = (I(t) / I(t - 1))^12 - 1
+
+        The data is the Federal Reserve Bank of Cleveland's, retrieved from FRED, which republishes it with
+        attribution to the Cleveland Fed; it requires a FRED API key.
+
+        See definition: https://www.clevelandfed.org/indicators-and-data/median-cpi
+
+        Also known as: median CPI, trimmed-mean CPI, Cleveland Fed median CPI, underlying inflation, trend inflation.
+
+        Args:
+            change (str, optional): The change of the index. Options are: "year_over_year" (the change on the same
+                month a year earlier), "monthly" (the change on the month before, the figure the Cleveland Fed leads
+                with), "annualized" (the change on the month before at an annual rate). Defaults to "year_over_year".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1983, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The inflation as decimals, indexed by month with the columns "Median CPI" and "16%
+            Trimmed-Mean CPI".
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-05-01', end_date='2026-10-31', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_underlying_inflation()
+        ```
+
+        Which returns:
+
+        |         |   Median CPI |   16% Trimmed-Mean CPI |
+        |:--------|-------------:|-----------------------:|
+        | 2026-05 |       0.0285 |                 0.0291 |
+        | 2026-06 |       0.0271 |                 0.0263 |
+        | 2026-07 |       0.0269 |                 0.026  |
+        | 2026-08 |       0.0258 |                 0.0257 |
+        | 2026-09 |       0.0261 |                 0.0266 |
+        | 2026-10 |       0.028  |                 0.0289 |
+        """
+        check_option("change", change, ("year_over_year", "monthly", "annualized"))
+        helpers.require_fred_api_key(
+            self._fred_api_key, "the median and trimmed-mean CPI"
+        )
+
+        # Asked for in full, so the first changes and the windows of the first rows shown do
+        # not depend on the start date.
+        index = fred_model.get_underlying_inflation_index(
+            "1982-12-01", self._end_date, self._fred_api_key
+        )
+        underlying_inflation = change_over_periods(
+            index, 12 if change == "year_over_year" else 1
+        )
+
+        if change == "annualized":
+            underlying_inflation = (1 + underlying_inflation) ** 12 - 1
+
+        return finalize_dataset(
+            dataset=underlying_inflation,
+            indicator_name="Underlying Inflation",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )
 
     @handle_errors

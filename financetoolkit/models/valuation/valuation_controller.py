@@ -983,9 +983,12 @@ class ValuationModels:
         not grow (Easton), the earnings or price are not positive, or no rate solves the valuation
         equation. It is never shown as 0.
         - FinancialModelingPrep keeps the latest consensus for every fiscal year, not the consensus as
-        it stood at the end of each period, so for past periods the estimates may include later
-        revisions, the same as the forward P/E. Only the latest periods are ex-ante estimates;
-        earlier ones show the rate the price implied for the earnings now expected for those years.
+        it stood at the end of each period, so historical periods use today's estimates and look
+        ahead: they may include later revisions, the same as the forward P/E. Only the latest periods
+        are ex-ante estimates; earlier ones show the rate the price implied for the earnings now
+        expected for those years. With point_in_time on the Toolkit, which has no earlier estimates to take, only the
+        last statement period has a value and only with an end date within the last week; every earlier
+        period is NaN, and with an earlier end date the result is empty.
         - On quarterly data FinancialModelingPrep gives estimates for the coming quarters only, so
         only the latest periods have a rate, and the models needing three or five years rarely do.
         - Without daily data from a year before the start date, the dividends of the first periods
@@ -1029,7 +1032,8 @@ class ValuationModels:
         if self._analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return pd.DataFrame()
 
@@ -1216,8 +1220,11 @@ class ValuationModels:
         this takes the book value at its start, so that the residual income of every year is the
         forecast earnings minus the cost of equity on the capital invested at its start (Ohlson,
         1995), which gives the same value.
-        - FinancialModelingPrep keeps the latest consensus for every fiscal year, so for past
-        periods the estimates may include later revisions; only the latest periods are ex-ante.
+        - FinancialModelingPrep keeps the latest consensus for every fiscal year, so historical
+        periods use today's estimates and look ahead: they may include later revisions; only the
+        latest periods are ex-ante. With point_in_time on the Toolkit, which has no earlier estimates to take, only the
+        last statement period has a value and only with an end date within the last week; every earlier
+        period is NaN, and with an earlier end date the result is empty.
         - The value is NaN where the book value per share or the cost of equity is not positive.
 
         As an example:
@@ -1246,7 +1253,8 @@ class ValuationModels:
         if self._analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return pd.DataFrame()
 
@@ -1496,7 +1504,10 @@ class ValuationModels:
         - The dispersion is NaN where the consensus EPS is zero.
         - FinancialModelingPrep keeps the latest estimates for every fiscal year: a fiscal year
         that has been reported mostly shows the dispersion analysts had left at its end, which is
-        small.
+        small, and every year shows today's estimates rather than those known before, so they look
+        ahead. With point_in_time on the Toolkit only the fiscal years after the last one filed have
+        a value, and only with an end date within the last week; with an earlier end date the
+        result is empty.
         - For some fiscal years FinancialModelingPrep gives a high and low estimate that lie a fixed
         12.4% around the mean (AAPL's 2022, 2024, 2030 and 2031), which is not a spread of actual
         forecasts: such years show a dispersion of exactly 0.2481.
@@ -1530,7 +1541,8 @@ class ValuationModels:
         if analyst_estimates.empty:
             logger.error(
                 "No analyst estimates available. This requires an api_key to be set and a "
-                "Premium FMP subscription."
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
             )
             return pd.DataFrame()
 
@@ -2404,22 +2416,22 @@ class ValuationModels:
 
         |                                        |   2021 |   2022 |   2023 |   2024 |   2025 |
         |:---------------------------------------|-------:|-------:|-------:|-------:|-------:|
-        | ('AAPL', 'Industry Unlevered Beta')    | 1.3246 | 1.3246 | 1.3246 | 1.3246 | 1.3246 |
+        | ('AAPL', 'Industry Unlevered Beta')    | 1.1386 | 1.2488 | 1.227  | 1.1004 | 1.12   |
         | ('AAPL', 'Debt to Equity')             | 0.0551 | 0.0539 | 0.0458 | 0.0339 | 0.0293 |
         | ('AAPL', 'Tax Rate')                   | 0.133  | 0.162  | 0.1472 | 0.2409 | 0.1561 |
-        | ('AAPL', 'Bottom-Up Beta')             | 1.3879 | 1.3845 | 1.3763 | 1.3587 | 1.3574 |
-        | ('ASML.AS', 'Industry Unlevered Beta') | 1.6929 | 1.6929 | 1.6929 | 1.6929 | 1.6929 |
+        | ('AAPL', 'Bottom-Up Beta')             | 1.1929 | 1.3052 | 1.2749 | 1.1287 | 1.1477 |
+        | ('ASML.AS', 'Industry Unlevered Beta') | 1.3669 | 1.4989 | 1.8277 | 1.743  | 1.8275 |
         | ('ASML.AS', 'Debt to Equity')          | 0.0158 | 0.0212 | 0.0172 | 0.0175 | 0.0076 |
         | ('ASML.AS', 'Tax Rate')                | 0.1479 | 0.1471 | 0.1548 | 0.1816 | 0.1732 |
-        | ('ASML.AS', 'Bottom-Up Beta')          | 1.7157 | 1.7236 | 1.7176 | 1.7172 | 1.7035 |
-        | ('KO', 'Industry Unlevered Beta')      | 0.5755 | 0.5755 | 0.5755 | 0.5755 | 0.5755 |
+        | ('ASML.AS', 'Bottom-Up Beta')          | 1.3853 | 1.5261 | 1.8543 | 1.768  | 1.8389 |
+        | ('KO', 'Industry Unlevered Beta')      | 0.7063 | 1.1155 | 1.2014 | 0.7018 | 0.51   |
         | ('KO', 'Debt to Equity')               | 0.1733 | 0.1467 | 0.1698 | 0.17   | 0.1566 |
         | ('KO', 'Tax Rate')                     | 0.2109 | 0.181  | 0.1736 | 0.1862 | 0.1788 |
-        | ('KO', 'Bottom-Up Beta')               | 0.6542 | 0.6446 | 0.6562 | 0.6551 | 0.6495 |
-        | ('MSFT', 'Industry Unlevered Beta')    | 1.2482 | 1.2482 | 1.2482 | 1.2482 | 1.2482 |
+        | ('KO', 'Bottom-Up Beta')               | 0.8029 | 1.2496 | 1.37   | 0.7989 | 0.5756 |
+        | ('MSFT', 'Industry Unlevered Beta')    | 0.8935 | 1.1225 | 1.413  | 1.2725 | 1.22   |
         | ('MSFT', 'Debt to Equity')             | 0.0399 | 0.0405 | 0.0312 | 0.0293 | 0.0302 |
         | ('MSFT', 'Tax Rate')                   | 0.1383 | 0.1311 | 0.1898 | 0.1823 | 0.1763 |
-        | ('MSFT', 'Bottom-Up Beta')             | 1.2911 | 1.2921 | 1.2798 | 1.2781 | 1.2793 |
+        | ('MSFT', 'Bottom-Up Beta')             | 0.9243 | 1.1619 | 1.4487 | 1.303  | 1.2504 |
         """
         if region is not None:
             check_option("region", region, damodaran_model.INDUSTRY_REGIONS)

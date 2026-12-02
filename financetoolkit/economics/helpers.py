@@ -1340,11 +1340,100 @@ def index_by_publication_date(
     return data
 
 
+def run_point_in_time(method: Callable, self, /, *args, **kwargs):
+    """
+    Runs an Economics method point in time when its instance has point_in_time=True: the
+    methods of POINT_IN_TIME_METHODS return their data as first published, indexed by the day
+    it was published, and the others, or arguments whose data has no first releases, nothing.
+
+    The method and the instance are positional-only, as an Economics method may take an
+    argument named method itself (get_taylor_rule).
+
+    Args:
+        method (Callable): The unwrapped method.
+        self: The Economics instance.
+        *args: The method's positional arguments.
+        **kwargs: The method's keyword arguments.
+
+    Returns:
+        The method's result, point in time where it applies.
+    """
+    # A method called by another one returns its first releases by period, as the
+    # calling method indexes the result.
+    if not getattr(self, "_point_in_time", False) or collects_first_releases():
+        return method(self, *args, **kwargs)
+
+    name = method.__name__
+
+    if name not in POINT_IN_TIME_METHODS:
+        logger.warning(
+            "%s is left out with point_in_time=True: its sources keep only their latest, "
+            "revised figures, not what they first published. Only the series that come "
+            "from FRED's real-time archive are served point in time.",
+            name,
+        )
+        return pd.DataFrame()
+
+    if not getattr(self, "_fred_api_key", ""):
+        logger.warning(
+            "%s needs a FRED API key with point_in_time=True: only FRED's real-time archive "
+            "keeps the figures as first published. Obtain a free key at "
+            "https://fred.stlouisfed.org/docs/api/api_key.html.",
+            name,
+        )
+        return pd.DataFrame()
+
+    with collect_first_releases() as publication_dates:
+        result = method(self, *args, **kwargs)
+
+    if not isinstance(result, pd.DataFrame) or result.empty:
+        return result
+
+    if not publication_dates:
+        logger.warning(
+            "%s is left out with point_in_time=True for these arguments: its data then "
+            "does not come from FRED's real-time archive, which is the only source that "
+            "keeps the figures as first published.",
+            name,
+        )
+        return pd.DataFrame()
+
+    # Only the United States come from FRED; the other countries come from publishers
+    # that keep their revised figures alone.
+    if "countries" in inspect.signature(method).parameters:
+        if "United States" not in result.columns:
+            logger.warning(
+                "%s with point_in_time=True has the United States alone: the other "
+                "countries come from publishers that keep only their revised figures.",
+                name,
+            )
+            return pd.DataFrame()
+
+        if others := [
+            str(column) for column in result.columns if column != "United States"
+        ]:
+            logger.warning(
+                "%s with point_in_time=True leaves out %s: only the United States come "
+                "from FRED's real-time archive, which keeps the figures as first published.",
+                name,
+                (
+                    ", ".join(others)
+                    if len(others) <= MAXIMUM_NAMED_COUNTRIES
+                    else f"the {len(others)} other countries"
+                ),
+            )
+        result = result[["United States"]]
+
+    return index_by_publication_date(
+        result, publication_dates, getattr(self, "_end_date", None)
+    )
+
+
 def _serve_point_in_time(method: Callable) -> Callable:
     """
     Wraps an Economics method so that with point_in_time=True it returns its data as first
     published, indexed by the day it was published, or nothing when its data has no first
-    releases (see serve_point_in_time).
+    releases (see run_point_in_time).
 
     Args:
         method (Callable): The method.
@@ -1355,75 +1444,7 @@ def _serve_point_in_time(method: Callable) -> Callable:
 
     @functools.wraps(method)
     def wrapper(self, *args, **kwargs):
-        # A method called by another one returns its first releases by period, as the
-        # calling method indexes the result.
-        if not getattr(self, "_point_in_time", False) or collects_first_releases():
-            return method(self, *args, **kwargs)
-
-        name = method.__name__
-
-        if name not in POINT_IN_TIME_METHODS:
-            logger.warning(
-                "%s is left out with point_in_time=True: its sources keep only their latest, "
-                "revised figures, not what they first published. Only the series that come "
-                "from FRED's real-time archive are served point in time.",
-                name,
-            )
-            return pd.DataFrame()
-
-        if not getattr(self, "_fred_api_key", ""):
-            logger.warning(
-                "%s needs a FRED API key with point_in_time=True: only FRED's real-time archive "
-                "keeps the figures as first published. Obtain a free key at "
-                "https://fred.stlouisfed.org/docs/api/api_key.html.",
-                name,
-            )
-            return pd.DataFrame()
-
-        with collect_first_releases() as publication_dates:
-            result = method(self, *args, **kwargs)
-
-        if not isinstance(result, pd.DataFrame) or result.empty:
-            return result
-
-        if not publication_dates:
-            logger.warning(
-                "%s is left out with point_in_time=True for these arguments: its data then "
-                "does not come from FRED's real-time archive, which is the only source that "
-                "keeps the figures as first published.",
-                name,
-            )
-            return pd.DataFrame()
-
-        # Only the United States come from FRED; the other countries come from publishers
-        # that keep their revised figures alone.
-        if "countries" in inspect.signature(method).parameters:
-            if "United States" not in result.columns:
-                logger.warning(
-                    "%s with point_in_time=True has the United States alone: the other "
-                    "countries come from publishers that keep only their revised figures.",
-                    name,
-                )
-                return pd.DataFrame()
-
-            if others := [
-                str(column) for column in result.columns if column != "United States"
-            ]:
-                logger.warning(
-                    "%s with point_in_time=True leaves out %s: only the United States come "
-                    "from FRED's real-time archive, which keeps the figures as first published.",
-                    name,
-                    (
-                        ", ".join(others)
-                        if len(others) <= MAXIMUM_NAMED_COUNTRIES
-                        else f"the {len(others)} other countries"
-                    ),
-                )
-            result = result[["United States"]]
-
-        return index_by_publication_date(
-            result, publication_dates, getattr(self, "_end_date", None)
-        )
+        return run_point_in_time(method, self, *args, **kwargs)
 
     return wrapper
 

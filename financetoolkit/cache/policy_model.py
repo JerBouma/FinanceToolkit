@@ -32,6 +32,8 @@ DEPARTMENT_OF_LABOR = "DepartmentOfLabor"
 CENSUS_BUREAU = "CensusBureau"
 BUREAU_OF_ECONOMIC_ANALYSIS = "BEA"
 FEDERAL_RESERVE_BOARD = "FederalReserveBoard"
+# Named in the sources of the Cleveland Fed inflation measures, which are retrieved (and cached) through FRED.
+CLEVELAND_FED = "ClevelandFed"
 NATIONAL_BUREAU_OF_ECONOMIC_RESEARCH = "NBER"
 IBGE = "IBGE"
 BUNDESBANK = "Bundesbank"
@@ -360,6 +362,9 @@ POLICIES: dict[str, CachePolicy] = {
     # The company list is updated with the industry datasets, every January, and is 22 MB.
     f"{DAMODARAN}.company_industries": CachePolicy(ttl_seconds=30 * DAY),
     f"{FEDERAL_RESERVE_BOARD}.scenario": CachePolicy(ttl_seconds=30 * DAY),
+    # The fitted Treasury curves and the Kim-Wright term premia are updated every week, as one
+    # file per curve with the full daily history.
+    f"{FEDERAL_RESERVE_BOARD}.yield_curve": CachePolicy(ttl_seconds=DAY),
     # A published day of short sale volume does not change, but FINRA publishes the file of
     # a day in the evening, so once a day has passed the last week is asked for again.
     f"{FINRA}.short_volume": CachePolicy(ttl_seconds=DAY, revision_days=7),

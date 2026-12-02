@@ -528,6 +528,47 @@ def test_get_intrinsic_value_present_values_add_up_to_the_enterprise_value():
     ] == pytest.approx(result["Enterprise Value"], rel=1e-12)
 
 
+def test_present_value_of_tax_shields_by_hand():
+    # Permanent debt without growth: the tax rate times the debt (Modigliani and Miller).
+    assert intrinsic_model.get_present_value_of_tax_shields(
+        100.0, 0.05, 0.25, 0.0
+    ) == pytest.approx(25.0)
+
+    shield = 0.25 * 0.05 * 100
+    expected = sum(shield / 1.05**t for t in range(1, 4)) + shield * 1.02 / (
+        (0.05 - 0.02) * 1.05**3
+    )
+    assert intrinsic_model.get_present_value_of_tax_shields(
+        100.0, 0.05, 0.25, 0.02, periods=3
+    ) == pytest.approx(expected)
+    assert pd.isna(
+        intrinsic_model.get_present_value_of_tax_shields(100.0, 0.02, 0.25, 0.03)
+    )
+    assert (
+        intrinsic_model.get_present_value_of_tax_shields(0.0, 0.02, 0.25, 0.03) == 0.0
+    )
+
+
+def test_adjusted_present_value_adds_the_tax_shields_to_the_unlevered_value():
+    result = intrinsic_model.get_adjusted_present_value(
+        cash_flow=10.0,
+        growth_rate=0.0,
+        perpetual_growth_rate=0.0,
+        unlevered_cost_of_capital=0.1,
+        cost_of_debt=0.05,
+        tax_rate=0.25,
+        cash_and_cash_equivalents=5.0,
+        total_debt=100.0,
+        shares_outstanding=10.0,
+    ).iloc[:, 0]
+
+    assert result["Unlevered Firm Value"] == pytest.approx(100.0)
+    assert result["Present Value of Tax Shields"] == pytest.approx(25.0)
+    assert result["Adjusted Present Value"] == pytest.approx(125.0)
+    assert result["Equity Value"] == pytest.approx(30.0)
+    assert result["Intrinsic Value"] == pytest.approx(3.0)
+
+
 def test_frankel_lee_value_by_hand():
 
     # Forecast returns on equity equal to the cost of equity leave only the book value.

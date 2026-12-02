@@ -346,6 +346,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{DAMODARAN}.synthetic_ratings": CachePolicy(ttl_seconds=30 * DAY),
     # The industry datasets are updated every January.
     f"{DAMODARAN}.industry_statistics": CachePolicy(ttl_seconds=30 * DAY),
+    # The company list is updated with the industry datasets, every January, and is 22 MB.
+    f"{DAMODARAN}.company_industries": CachePolicy(ttl_seconds=30 * DAY),
     f"{FEDERAL_RESERVE_BOARD}.scenario": CachePolicy(ttl_seconds=30 * DAY),
     # A published day of short sale volume does not change, but FINRA publishes the file of
     # a day in the evening, so once a day has passed the last week is asked for again.

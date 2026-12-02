@@ -2871,6 +2871,141 @@ class RatesEconomics:
         )
 
     @handle_errors
+    def get_model_inflation_expectations(
+        self,
+        maturity_years: list[int] | str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the US inflation expected over the next 1 to 30 years by the model of the Federal Reserve Bank of
+        Cleveland, which combines Treasury yields, inflation data, inflation swaps and survey forecasts, monthly from
+        1982.
+
+        Breakeven inflation (`get_breakeven_inflation_expectations`) is the gap between nominal and real Treasury
+        yields, which also holds an inflation risk premium and the liquidity premium of TIPS; survey forecasts
+        (`get_inflation_expectations`) hold neither but come from a few forecasters a few times a year. The Cleveland
+        Fed's model splits the nominal Treasury yields into the expected inflation, the inflation risk premium, the
+        real risk premium and the real interest rate, with the expected inflation of each horizon the average yearly
+        inflation over the next 1 to 30 years.
+
+        Haubrich, J., Pennacchi, G., & Ritchken, P. (2012). Inflation Expectations, Real Rates, and Risk Premia:
+        Evidence from Inflation Swaps. The Review of Financial Studies, 25(5), 1588-1629.
+        https://doi.org/10.1093/rfs/hhs003
+
+        Rates are returned as a decimal fraction (0.0304 for 3.04%), the average yearly CPI inflation over each
+        horizon. The data is the Federal Reserve Bank of Cleveland's, retrieved from FRED, one series per horizon; it
+        requires a FRED API key.
+
+        See definition: https://www.clevelandfed.org/indicators-and-data/inflation-expectations
+
+        Also known as: Cleveland Fed inflation expectations, model-based inflation expectations, expected inflation
+        term structure.
+
+        Args:
+            maturity_years (list[int] | str | None, optional): The horizons in years, from 1 to 30, e.g. [1, 5, 10]
+                (or "1,5,10"). Defaults to None, which retrieves 1, 2, 5, 10, 20 and 30 years.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1982, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The expected inflation as decimals, indexed by month with a column per horizon ("1Y" to
+            "30Y").
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-05-01', end_date='2026-11-30', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_model_inflation_expectations()
+        ```
+
+        Which returns:
+
+        |         |     1Y |     2Y |     5Y |    10Y |    20Y |    30Y |
+        |:--------|-------:|-------:|-------:|-------:|-------:|-------:|
+        | 2026-05 | 0.0354 | 0.0298 | 0.026  | 0.0249 | 0.0249 | 0.0252 |
+        | 2026-06 | 0.0304 | 0.0276 | 0.0253 | 0.0247 | 0.0249 | 0.0252 |
+        | 2026-07 | 0.0239 | 0.0244 | 0.0243 | 0.0244 | 0.0249 | 0.0253 |
+        | 2026-08 | 0.024  | 0.0247 | 0.0249 | 0.025  | 0.0254 | 0.0257 |
+        | 2026-09 | 0.0266 | 0.0264 | 0.026  | 0.0258 | 0.026  | 0.0261 |
+        | 2026-10 | 0.0298 | 0.0288 | 0.0278 | 0.0274 | 0.0271 | 0.027  |
+        | 2026-11 | 0.0304 | 0.0287 | 0.0272 | 0.0267 | 0.0265 | 0.0266 |
+        """
+        if maturity_years is None:
+            maturity_years = list(fred_model.EXPECTED_INFLATION_YEARS)
+        elif isinstance(maturity_years, str):
+            maturity_years = [
+                int(float(years))
+                for years in maturity_years.split(",")
+                if years.strip()
+            ]
+        else:
+            maturity_years = [int(years) for years in maturity_years]
+
+        unknown = [
+            years
+            for years in maturity_years
+            if years not in fred_model.EXPECTED_INFLATION_HORIZONS
+        ]
+        if unknown:
+            raise InvalidArgumentError(
+                f"The horizons {unknown} are not available: the Cleveland Fed publishes expected inflation for 1 to "
+                "30 years, so pass maturity_years from 1 to 30, such as [1, 5, 10]."
+            )
+        helpers.require_fred_api_key(
+            self._fred_api_key, "the Cleveland Fed's inflation expectations"
+        )
+
+        # Asked for in full, so the windows of the first rows shown do not depend on the start
+        # date.
+        expected_inflation = fred_model.get_expected_inflation(
+            maturity_years, "1982-01-01", self._end_date, self._fred_api_key
+        )
+
+        return finalize_dataset(
+            dataset=expected_inflation,
+            indicator_name="Model Inflation Expectations",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_inflation_expectations(
         self,
         countries: list[str] | str | None = None,

@@ -750,3 +750,207 @@ def test_one_rejected_fred_series_is_reported_in_the_singular_without_a_double_p
 
     assert "FRED answered HTTP 503: Service unavailable." in caplog.text
     assert ".." not in caplog.text
+
+
+def gsw_file(curve, rows):
+    """A Federal Reserve Board yield curve file with its notes above the header row and
+    the given days, each a dict of column values (every other column empty)."""
+    from financetoolkit.economics.sources import frb_model
+
+    prefix, maturities = frb_model.YIELD_CURVE_MATURITIES[curve]
+    columns = [
+        *frb_model.SVENSSON_PARAMETERS,
+        *(f"{prefix}{maturity:02d}" for maturity in maturities),
+    ]
+    lines = [
+        '"Note: This is not an official Federal Reserve statistical release."',
+        "",
+        "Series,Compounding Convention,Mnemonic(s)",
+        "Zero-coupon yield,Continuously Compounded,SVENYXX",
+        "",
+        "Date," + ",".join(columns),
+    ]
+    for day, values in rows.items():
+        lines.append(
+            day + "," + ",".join(str(values.get(column, "NA")) for column in columns)
+        )
+
+    return "\n".join(lines) + "\n"
+
+
+# The nominal curve the Board fitted on 30 October 2026: its parameters (betas in percent)
+# and the zero-coupon yields it publishes (percent, continuously compounded).
+GSW_PARAMETERS_2026_10_30 = {
+    "BETA0": 2.22044605683804e-14,
+    "BETA1": 4.05359444477227,
+    "BETA2": 3.9923674492181,
+    "BETA3": 16.2458265006107,
+    "TAU1": 2.03481610666883,
+    "TAU2": 16.3773071919678,
+}
+GSW_YIELDS_2026_10_30 = {
+    1: 4.3905,
+    2: 4.5433,
+    5: 4.6804,
+    10: 4.9324,
+    20: 5.4082,
+    30: 5.393,
+}
+
+
+def test_the_gsw_curve_is_read_into_decimals_with_its_parameters():
+    from financetoolkit.economics.sources import frb_model
+
+    text = gsw_file(
+        "nominal",
+        {
+            "1961-06-14": {
+                "BETA0": 3.9176,
+                "BETA1": -1.278,
+                "BETA2": -1.9494,
+                "BETA3": 0,
+                "TAU1": 0.3392,
+                "TAU2": -999.99,
+                "SVENY01": 3.5492,
+            },
+            "2026-10-30": {
+                **GSW_PARAMETERS_2026_10_30,
+                **{
+                    f"SVENY{years:02d}": value
+                    for years, value in GSW_YIELDS_2026_10_30.items()
+                },
+            },
+            # The Board lists the latest days before their fit is in, with every value empty.
+            "2026-11-02": {},
+        },
+    )
+
+    curve = frb_model.parse_gsw_yield_curve(text, "nominal")
+
+    assert list(curve.columns[:2]) == ["1Y", "2Y"]
+    assert list(curve.columns[-6:]) == list(frb_model.SVENSSON_PARAMETERS.values())
+    assert curve.index.tolist() == [
+        pd.Period("1961-06-14", "D"),
+        pd.Period("2026-10-30", "D"),
+    ]
+    first = curve.loc[pd.Period("1961-06-14", "D")]
+    assert first["1Y"] == pytest.approx(0.035492)
+    assert first["Beta 0"] == pytest.approx(0.039176)
+    assert first["Tau 1"] == pytest.approx(0.3392)
+    # The unused second decay (a Nelson-Siegel curve) is empty, not -999.99.
+    assert np.isnan(first["Tau 2"])
+
+
+def test_the_gsw_parameters_give_the_published_yields():
+    from financetoolkit.fixedincome.curves.curve_model import (
+        nelson_siegel_svensson_yield,
+    )
+
+    # The Board's own yields are the Svensson curve of its parameters (rounded to four
+    # decimals in percent), which checks the units and order of the parameters returned.
+    parameters = GSW_PARAMETERS_2026_10_30
+    yields = nelson_siegel_svensson_yield(
+        np.array(list(GSW_YIELDS_2026_10_30)),
+        parameters["BETA0"] / 100,
+        parameters["BETA1"] / 100,
+        parameters["BETA2"] / 100,
+        parameters["BETA3"] / 100,
+        parameters["TAU1"],
+        parameters["TAU2"],
+    )
+
+    assert yields == pytest.approx(
+        np.array(list(GSW_YIELDS_2026_10_30.values())) / 100, abs=1e-6
+    )
+
+
+def test_the_federal_reserve_yield_curve_is_annually_compounded(monkeypatch):
+    from financetoolkit import FixedIncome
+    from financetoolkit.economics.sources import frb_model
+
+    text = gsw_file(
+        "nominal",
+        {
+            "2026-10-29": {"SVENY01": 4.4, "SVENY10": 4.9, "BETA1": 4.0},
+            "2026-10-30": {
+                **GSW_PARAMETERS_2026_10_30,
+                **{
+                    f"SVENY{years:02d}": value
+                    for years, value in GSW_YIELDS_2026_10_30.items()
+                },
+            },
+        },
+    )
+    monkeypatch.setattr(
+        frb_model,
+        "get_gsw_yield_curve",
+        lambda curve: frb_model.parse_gsw_yield_curve(text, curve),
+    )
+
+    fixedincome = FixedIncome(start_date="2026-10-01", end_date="2026-10-31")
+    curve = fixedincome.get_federal_reserve_yield_curve(
+        period="monthly", maturity_years="1,10", rounding=8
+    )
+    parameters = fixedincome.get_federal_reserve_svensson_parameters(rounding=8)
+
+    assert list(curve.columns) == ["1Y", "10Y"]
+    # The month takes its last day, converted from continuous to annual compounding.
+    assert curve.loc[pd.Period("2026-10", "M"), "10Y"] == pytest.approx(
+        np.expm1(0.049324), abs=1e-8
+    )
+    assert parameters.loc[pd.Period("2026-10-30", "D"), "Tau 2"] == pytest.approx(
+        16.37730719, abs=1e-8
+    )
+
+    with pytest.raises(InvalidArgumentError, match="nominal"):
+        fixedincome.get_federal_reserve_yield_curve(curve="breakeven")
+
+
+def test_the_kim_wright_term_premium_splits_the_fitted_yield(monkeypatch):
+    from financetoolkit import FixedIncome
+    from financetoolkit.economics.sources import frb_model
+
+    columns = [
+        *(f"THREEFY{years:02d}00.B" for years in frb_model.KIM_WRIGHT_MATURITIES),
+        *(f"THREEFYTP{years:02d}00.B" for years in frb_model.KIM_WRIGHT_MATURITIES),
+    ]
+    published = {
+        "THREEFY1000.B": 4.93039989471436,
+        "THREEFYTP1000.B": 0.908900022506714,
+    }
+    text = "\n".join(
+        [
+            '"Data on the nominal term structure model from Kim and Wright 2005-33 FEDS paper."',
+            '"All rates are in percentage points."',
+            "Date," + ",".join(columns),
+            "2026-10-30,"
+            + ",".join(str(published.get(column, 1.0)) for column in columns),
+            "2026-11-02," + ",".join("NA" for _ in columns),
+        ]
+    )
+
+    term_premium = frb_model.parse_kim_wright_term_premium(text)
+
+    assert term_premium.index.tolist() == [pd.Period("2026-10-30", "D")]
+    october = term_premium.loc[pd.Period("2026-10-30", "D")]
+    assert october[("Term Premium", "10Y")] == pytest.approx(0.009089)
+    assert october[("Fitted Yield", "10Y")] == pytest.approx(0.0493040)
+    assert october[("Expected Short Rate", "10Y")] == pytest.approx(
+        0.0493040 - 0.009089
+    )
+
+    monkeypatch.setattr(frb_model, "get_kim_wright_term_premium", lambda: term_premium)
+    monkeypatch.setattr(
+        nyfed_model, "get_term_premium", lambda: pytest.fail("ACM asked for")
+    )
+
+    fixedincome = FixedIncome(start_date="2026-10-01", end_date="2026-10-31")
+    monthly = fixedincome.get_term_premium(
+        method="kim_wright", period="monthly", maturity_years=[10], rounding=6
+    )
+
+    assert monthly.loc[
+        pd.Period("2026-10", "M"), ("Term Premium", "10Y")
+    ] == pytest.approx(0.009089)
+    with pytest.raises(InvalidArgumentError, match="kim_wright"):
+        fixedincome.get_term_premium(method="kw")

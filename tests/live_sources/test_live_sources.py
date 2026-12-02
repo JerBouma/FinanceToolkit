@@ -556,6 +556,30 @@ SOURCES = {
         "United States",
         "daily",
     ),
+    # The Federal Reserve Board's fitted curves and Kim-Wright term premia, updated weekly.
+    "Federal Reserve Board nominal yield curve": (
+        lambda: frb_model.get_gsw_yield_curve("nominal")[["10Y"]].rename(
+            columns={"10Y": "United States"}
+        ),
+        "United States",
+        "weekly",
+        (-0.01, 0.2),
+    ),
+    "Federal Reserve Board TIPS yield curve": (
+        lambda: frb_model.get_gsw_yield_curve("real")[["10Y"]].rename(
+            columns={"10Y": "United States"}
+        ),
+        "United States",
+        "weekly",
+        (-0.05, 0.1),
+    ),
+    "Federal Reserve Board Kim-Wright term premium": (
+        lambda: frb_model.get_kim_wright_term_premium()["Term Premium"][["10Y"]].rename(
+            columns={"10Y": "United States"}
+        ),
+        "United States",
+        "weekly",
+    ),
     "New York Fed supply chain pressure index": (
         nyfed_model.get_supply_chain_pressure_index,
         "World",

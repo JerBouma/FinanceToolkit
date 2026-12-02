@@ -91,6 +91,111 @@ def get_price_index(
     return data
 
 
+# The Federal Reserve Bank of Cleveland's median and 16% trimmed-mean CPI as indices
+# (December 1982 = 100, seasonally adjusted), as FRED republishes them ("Copyrighted:
+# Citation Required": shown with attribution to the Cleveland Fed and FRED,
+# https://fred.stlouisfed.org/legal/).
+UNDERLYING_INFLATION_SERIES = {
+    "MEDCPIM094SFRBCLE": "Median CPI",
+    "TRMMEANCPIM094SFRBCLE": "16% Trimmed-Mean CPI",
+}
+
+# The Cleveland Fed's model of expected inflation, one FRED series per horizon of 1 to 30
+# years (in the public domain on FRED).
+EXPECTED_INFLATION_SERIES = "EXPINF{years}YR"
+EXPECTED_INFLATION_HORIZONS = range(1, 31)
+# The horizons retrieved unless others are asked for.
+EXPECTED_INFLATION_YEARS = (1, 2, 5, 10, 20, 30)
+
+
+def _get_cleveland_fed_series(
+    series: dict[str, str], start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve Cleveland Fed series from FRED, named by their column, indexed by month and
+    with the Cleveland Fed named among the sources beside FRED.
+
+    Args:
+        series (dict[str, str]): The column name per FRED series identifier.
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The series that came back, in the order given, indexed by month.
+    """
+    record_source(policy_model.CLEVELAND_FED)
+
+    data = get_fred_data(list(series), start_date, end_date, api_key)
+
+    if data.empty:
+        return data
+
+    data = data.rename(columns=series)[
+        [name for series_id, name in series.items() if series_id in data.columns]
+    ]
+    # FRED dates a month on its first day.
+    data.index = pd.PeriodIndex(data.index.to_timestamp(), freq="M")
+    data.index.name = None
+
+    return data.dropna(how="all")
+
+
+def get_underlying_inflation_index(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the Cleveland Fed's median CPI and 16% trimmed-mean CPI from FRED as price indices, monthly from
+    December 1982.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The indices (December 1982 = 100, seasonally adjusted), indexed by month with a column
+        "Median CPI" and "16% Trimmed-Mean CPI".
+    """
+    return _get_cleveland_fed_series(
+        UNDERLYING_INFLATION_SERIES, start_date, end_date, api_key
+    )
+
+
+def get_expected_inflation(
+    maturity_years: list[int], start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the expected inflation of the Cleveland Fed's model from FRED, monthly from 1982, for horizons of 1 to 30
+    years.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        maturity_years (list[int]): The horizons in years, from 1 to 30.
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The average yearly inflation expected over each horizon as a decimal, indexed by month with a
+        column per horizon ("1Y" to "30Y").
+    """
+    data = _get_cleveland_fed_series(
+        {
+            EXPECTED_INFLATION_SERIES.format(years=years): f"{years}Y"
+            for years in maturity_years
+        },
+        start_date,
+        end_date,
+        api_key,
+    )
+
+    return data / 100
+
+
 def get_nonfarm_payrolls(start_date: str, end_date: str, api_key: str) -> pd.DataFrame:
     """
     Retrieve total nonfarm payroll employment from FRED (series PAYEMS): the number of US jobs outside farming.

@@ -38,6 +38,7 @@ SOURCE_NAMES = {
     policy_model.CENSUS_BUREAU: "U.S. Census Bureau",
     policy_model.BUREAU_OF_ECONOMIC_ANALYSIS: "U.S. Bureau of Economic Analysis",
     policy_model.FEDERAL_RESERVE_BOARD: "Federal Reserve Board",
+    policy_model.CLEVELAND_FED: "Federal Reserve Bank of Cleveland",
     policy_model.NATIONAL_BUREAU_OF_ECONOMIC_RESEARCH: "National Bureau of Economic Research",
     policy_model.IBGE: "IBGE (Brazilian Institute of Geography and Statistics)",
     policy_model.BUNDESBANK: "Deutsche Bundesbank",

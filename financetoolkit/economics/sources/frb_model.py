@@ -197,6 +197,204 @@ def get_excess_bond_premium() -> pd.DataFrame:
     )
 
 
+# The fitted Treasury curves of the Federal Reserve Board's staff, updated every week with
+# daily data: the nominal curve of Gürkaynak, Sack and Wright (2007) from 1961, the TIPS
+# (real) curve of Gürkaynak, Sack and Wright (2010) from 1999 and the term premia of the
+# three-factor model of Kim and Wright (2005) from 1990. Data of the Board is in the public
+# domain (https://www.federalreserve.gov/disclaimer.htm). Every file starts with notes on
+# the series before the header row, which starts with "Date".
+YIELD_CURVE_URL = "https://www.federalreserve.gov/data/yield-curve-tables/{file}.csv"
+YIELD_CURVE_FILES = {"nominal": "feds200628", "real": "feds200805"}
+
+# The zero-coupon yield columns of each curve and the maturities they cover: SVENY01 to
+# SVENY30 for the nominal curve and TIPSY02 to TIPSY20 for the TIPS curve.
+YIELD_CURVE_MATURITIES = {
+    "nominal": ("SVENY", range(1, 31)),
+    "real": ("TIPSY", range(2, 21)),
+}
+
+# The Svensson (1994) parameters of each fitted curve. The betas are in percent and the
+# taus in years; -999.99 marks a tau the fit did not use (a Nelson-Siegel curve).
+SVENSSON_PARAMETERS = {
+    "BETA0": "Beta 0",
+    "BETA1": "Beta 1",
+    "BETA2": "Beta 2",
+    "BETA3": "Beta 3",
+    "TAU1": "Tau 1",
+    "TAU2": "Tau 2",
+}
+UNUSED_PARAMETER = -999.99
+
+KIM_WRIGHT_URL = YIELD_CURVE_URL.format(file="feds200533")
+KIM_WRIGHT_MATURITIES = range(1, 11)
+
+
+def read_yield_curve_table(text: str, description: str) -> pd.DataFrame:
+    """
+    Read one of the Federal Reserve Board's yield curve tables, skipping the notes above
+    the header row.
+
+    Args:
+        text (str): The CSV file.
+        description (str): What is read, used in the error message.
+
+    Returns:
+        pd.DataFrame: The table indexed by day, with the file's own column names.
+
+    Raises:
+        ValueError: When the file has no header row starting with "Date".
+    """
+    lines = text.splitlines()
+    header = next(
+        (row for row, line in enumerate(lines) if line.startswith("Date,")), None
+    )
+
+    if header is None:
+        raise ValueError(
+            f"The {description} file of the Federal Reserve Board has no row of column names "
+            "starting with 'Date', so its format changed."
+        )
+
+    data = pd.read_csv(io.StringIO("\n".join(lines[header:])), na_values=["NA"])
+    data.index = pd.PeriodIndex(pd.to_datetime(data.pop("Date")), freq="D")
+    data.index.name = None
+
+    return data.apply(pd.to_numeric, errors="coerce")
+
+
+def parse_gsw_yield_curve(text: str, curve: str) -> pd.DataFrame:
+    """
+    Parse the Gürkaynak-Sack-Wright yield curve file of the Federal Reserve Board into the
+    zero-coupon yields and the Svensson parameters of every day.
+
+    Args:
+        text (str): The CSV file.
+        curve (str): The curve, "nominal" or "real".
+
+    Returns:
+        pd.DataFrame: The zero-coupon yields as decimals (continuously compounded) in columns
+        "1Y" to "30Y" ("2Y" to "20Y" for the real curve), followed by the parameters, the
+        betas as decimals and the taus in years.
+
+    Raises:
+        ValueError: When the file misses one of the expected columns.
+    """
+    description = f"Gürkaynak-Sack-Wright {curve} yield curve"
+    data = read_yield_curve_table(text, description)
+
+    prefix, maturities = YIELD_CURVE_MATURITIES[curve]
+    yield_columns = {
+        f"{prefix}{maturity:02d}": f"{maturity}Y" for maturity in maturities
+    }
+    require_columns(data, {*yield_columns, *SVENSSON_PARAMETERS}, description)
+
+    yields = data[list(yield_columns)].rename(columns=yield_columns) / 100
+    parameters = (
+        data[list(SVENSSON_PARAMETERS)]
+        .rename(columns=SVENSSON_PARAMETERS)
+        .mask(lambda values: values == UNUSED_PARAMETER)
+    )
+    parameters[["Beta 0", "Beta 1", "Beta 2", "Beta 3"]] /= 100
+
+    # The Board lists the latest days before their fit is in, with every value empty.
+    return pd.concat([yields, parameters], axis=1).dropna(how="all").sort_index()
+
+
+def get_gsw_yield_curve(curve: str = "nominal") -> pd.DataFrame:
+    """
+    Retrieve the daily US Treasury yield curve that the Federal Reserve Board fits with the method of Gürkaynak, Sack
+    and Wright: the zero-coupon yields and the Svensson parameters of the nominal curve from 1961 or the TIPS (real)
+    curve from 1999.
+
+    Args:
+        curve (str): The curve, "nominal" or "real". Defaults to "nominal".
+
+    Returns:
+        pd.DataFrame: The zero-coupon yields as decimals (continuously compounded) per maturity in years, followed by
+        the Svensson parameters (betas as decimals, taus in years), indexed by day.
+
+    Raises:
+        ValueError: When the file misses one of the expected columns.
+    """
+    url = YIELD_CURVE_URL.format(file=YIELD_CURVE_FILES[curve])
+
+    return collect_cached_data(
+        source=policy_model.FEDERAL_RESERVE_BOARD,
+        dataset="yield_curve",
+        entity=f"gsw_{curve}",
+        fetch=lambda: parse_gsw_yield_curve(get_request(url, timeout=180).text, curve),
+        description=f"Gürkaynak-Sack-Wright {curve} yield curve",
+    )
+
+
+def parse_kim_wright_term_premium(text: str) -> pd.DataFrame:
+    """
+    Parse the Kim-Wright term premium file of the Federal Reserve Board into the term premium, the expected short rate
+    and the fitted zero-coupon yield per maturity.
+
+    Args:
+        text (str): The CSV file.
+
+    Returns:
+        pd.DataFrame: The components as decimals (continuously compounded), indexed by day with a column per component
+        ("Term Premium", "Expected Short Rate", "Fitted Yield") and maturity ("1Y" to "10Y").
+
+    Raises:
+        ValueError: When the file misses one of the expected columns.
+    """
+    description = "Kim-Wright term premium"
+    data = read_yield_curve_table(text, description)
+
+    fitted = {
+        f"THREEFY{maturity:02d}00.B": f"{maturity}Y"
+        for maturity in KIM_WRIGHT_MATURITIES
+    }
+    premium = {
+        f"THREEFYTP{maturity:02d}00.B": f"{maturity}Y"
+        for maturity in KIM_WRIGHT_MATURITIES
+    }
+    require_columns(data, {*fitted, *premium}, description)
+
+    fitted_yield = data[list(fitted)].rename(columns=fitted) / 100
+    term_premium = data[list(premium)].rename(columns=premium) / 100
+
+    # The expected short rate is the fitted yield minus the term premium (the risk-neutral
+    # yield), as the file's notes define it.
+    components = pd.concat(
+        {
+            "Term Premium": term_premium,
+            "Expected Short Rate": fitted_yield - term_premium,
+            "Fitted Yield": fitted_yield,
+        },
+        axis=1,
+    )
+
+    return components.dropna(how="all").sort_index()
+
+
+def get_kim_wright_term_premium() -> pd.DataFrame:
+    """
+    Retrieve the daily Treasury term premia of the three-factor arbitrage-free model of Kim and Wright (2005), as the
+    Federal Reserve Board publishes them from 1990 for maturities of 1 to 10 years.
+
+    Returns:
+        pd.DataFrame: The components as decimals (continuously compounded), indexed by day with a column per component
+        ("Term Premium", "Expected Short Rate", "Fitted Yield") and maturity ("1Y" to "10Y").
+
+    Raises:
+        ValueError: When the file misses one of the expected columns.
+    """
+    return collect_cached_data(
+        source=policy_model.FEDERAL_RESERVE_BOARD,
+        dataset="yield_curve",
+        entity="kim_wright_term_premium",
+        fetch=lambda: parse_kim_wright_term_premium(
+            get_request(KIM_WRIGHT_URL, timeout=180).text
+        ),
+        description="Kim-Wright term premium",
+    )
+
+
 # The scenarios of the Federal Reserve's annual supervisory stress test, published in
 # February of the year of the test, each as a CSV file for US ("Domestic") and foreign
 # ("International") variables, with the history of the same variables from 1976.

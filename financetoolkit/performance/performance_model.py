@@ -593,6 +593,97 @@ def get_beta_estimate(
     return _beta_of_sample(frame, market, method, lags)
 
 
+@by_own_trading_days(compound=True)
+def get_frazzini_pedersen_beta(
+    returns: pd.Series | pd.DataFrame,
+    benchmark_returns: pd.Series,
+    volatility_window: int = 252,
+    correlation_window: int = 1260,
+    minimum_volatility_observations: int = 120,
+    minimum_correlation_observations: int = 750,
+    shrinkage: float = 0.6,
+    prior_beta: float = 1.0,
+) -> pd.DataFrame:
+    """
+    Calculate the Beta of Frazzini and Pedersen (2014), the Beta of their betting against beta factor: the
+    correlation with the benchmark over five years times the ratio of the volatilities over one year, shrunk
+    towards 1, on every date.
+
+    The formula is as follows:
+
+        - Time Series Beta = ρ(r3_i, r3_m) x σ(r_i) / σ(r_m)
+        - Beta = shrinkage x Time Series Beta + (1 - shrinkage) x Prior Beta
+
+    Where r_i and r_m are the daily log returns of the asset and the benchmark, σ their standard deviations
+    (with n - 1 in the denominator) over the last `volatility_window` days (a year, with at least 120 returns),
+    r3 the overlapping three-day log returns (the sum of three consecutive daily log returns) and ρ their
+    correlation over the last `correlation_window` days (five years, with at least 750 returns). The
+    correlation comes from a longer window as correlations move more slowly than volatilities, and from
+    three-day returns to allow for the asynchronous trading of stocks that react late. The shrinkage of 0.6
+    towards a prior of 1, the cross-sectional mean Beta, reduces the influence of estimation noise (Vasicek,
+    1973).
+
+    For more information, see the following papers:
+
+    - Frazzini, A. and Pedersen, L.H. (2014). "Betting Against Beta." Journal of Financial Economics,
+    111(1), 1-25.
+    - Vasicek, O.A. (1973). "A Note on Using Cross-Sectional Information in Bayesian Estimation of Security
+    Betas." The Journal of Finance, 28(5), 1233-1239.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The daily asset returns, one column per asset.
+        benchmark_returns (pd.Series): The daily benchmark returns on the same dates.
+        volatility_window (int, optional): The number of daily returns of the volatilities. Defaults to 252.
+        correlation_window (int, optional): The number of three-day returns of the correlation. Defaults to
+            1260.
+        minimum_volatility_observations (int, optional): The fewest returns of a volatility. Defaults to 120.
+        minimum_correlation_observations (int, optional): The fewest three-day returns of a correlation.
+            Defaults to 750.
+        shrinkage (float, optional): The weight of the time series Beta, between 0 and 1. Defaults to 0.6.
+        prior_beta (float, optional): The Beta it is shrunk towards. Defaults to 1.0.
+
+    Returns:
+        pd.DataFrame: The Beta per date (rows) and asset (columns), NaN until the minimum numbers of returns
+        are there.
+    """
+    validate_window("volatility_window", volatility_window, 2)
+    validate_window("correlation_window", correlation_window, 3)
+    if not 0 <= shrinkage <= 1:
+        raise ValueError("The shrinkage weight is between 0 and 1.")
+
+    frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
+    asset_log_returns = np.log1p(frame)
+    beta = pd.DataFrame(index=frame.index, columns=frame.columns, dtype=np.float64)
+
+    for column in frame.columns:
+        # The benchmark is taken on the dates the asset has a return, so both windows hold the same days.
+        benchmark_log_returns = np.log1p(benchmark_returns.where(frame[column].notna()))
+        asset_volatility = (
+            asset_log_returns[column]
+            .rolling(volatility_window, min_periods=minimum_volatility_observations)
+            .std()
+        )
+        benchmark_volatility = benchmark_log_returns.rolling(
+            volatility_window, min_periods=minimum_volatility_observations
+        ).std()
+        # Overlapping three-day returns: the sum of every three consecutive daily log returns.
+        correlation = (
+            asset_log_returns[column]
+            .rolling(3)
+            .sum()
+            .rolling(correlation_window, min_periods=minimum_correlation_observations)
+            .corr(benchmark_log_returns.rolling(3).sum())
+        )
+        time_series_beta = (
+            correlation
+            * asset_volatility
+            / benchmark_volatility.where(benchmark_volatility > 0)
+        )
+        beta[column] = shrinkage * time_series_beta + (1 - shrinkage) * prior_beta
+
+    return beta
+
+
 def get_capital_asset_pricing_model(
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,

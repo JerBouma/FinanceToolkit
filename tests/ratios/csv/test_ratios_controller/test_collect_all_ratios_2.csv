@@ -77,6 +77,15 @@ AAPL,Asset Growth,Lag 3,,,,
 AAPL,Net Operating Assets,Lag 1,,,-0.0974,-0.0924
 AAPL,Net Operating Assets,Lag 2,,,,-0.1808
 AAPL,Net Operating Assets,Lag 3,,,,
+AAPL,Abnormal Capital Investment,Lag 1,,,,
+AAPL,Abnormal Capital Investment,Lag 2,,,,
+AAPL,Abnormal Capital Investment,Lag 3,,,,
+AAPL,Investment to Assets,Lag 1,,,-0.8112,1.3386
+AAPL,Investment to Assets,Lag 2,,,,-0.5584
+AAPL,Investment to Assets,Lag 3,,,,
+AAPL,Operating Leverage,Lag 1,,0.1442,0.053,-0.038
+AAPL,Operating Leverage,Lag 2,,,0.2049,0.013
+AAPL,Operating Leverage,Lag 3,,,,0.1591
 AAPL,Current Ratio,Lag 1,,-0.212,-0.1817,0.1236
 AAPL,Current Ratio,Lag 2,,,-0.3551,-0.0805
 AAPL,Current Ratio,Lag 3,,,,-0.2754
@@ -464,6 +473,15 @@ MSFT,Asset Growth,Lag 3,,,,
 MSFT,Net Operating Assets,Lag 1,,,0.4414,0.166
 MSFT,Net Operating Assets,Lag 2,,,,0.6807
 MSFT,Net Operating Assets,Lag 3,,,,
+MSFT,Abnormal Capital Investment,Lag 1,,,,
+MSFT,Abnormal Capital Investment,Lag 2,,,,
+MSFT,Abnormal Capital Investment,Lag 3,,,,
+MSFT,Investment to Assets,Lag 1,,,-0.1356,0.0866
+MSFT,Investment to Assets,Lag 2,,,,-0.0607
+MSFT,Investment to Assets,Lag 3,,,,
+MSFT,Operating Leverage,Lag 1,,-0.0122,0.0675,-0.0574
+MSFT,Operating Leverage,Lag 2,,,0.0544,0.0062
+MSFT,Operating Leverage,Lag 3,,,,-0.0061
 MSFT,Current Ratio,Lag 1,,-0.1732,-0.142,-0.0087
 MSFT,Current Ratio,Lag 2,,,-0.2906,-0.1494
 MSFT,Current Ratio,Lag 3,,,,-0.2968

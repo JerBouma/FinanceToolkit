@@ -1,6 +1,6 @@
 """
 The model functions of the Ratios module, importable from the package itself, e.g.
-`from financetoolkit.ratios import get_accounts_payables_turnover_ratio`. A model module is imported when one of its
+`from financetoolkit.ratios import get_abnormal_capital_investment`. A model module is imported when one of its
 functions is first used.
 """
 
@@ -13,6 +13,7 @@ from financetoolkit.helpers import import_functions_when_used
 
 _MODULES = {
     "financetoolkit.ratios.efficiency_model": [
+        "get_abnormal_capital_investment",
         "get_accounts_payables_turnover_ratio",
         "get_amount_per_employee",
         "get_asset_growth",
@@ -30,9 +31,11 @@ _MODULES = {
         "get_general_and_administrative_ratio",
         "get_intangibles_to_total_assets_ratio",
         "get_inventory_turnover_ratio",
+        "get_investment_to_assets",
         "get_net_capital_expenditure",
         "get_net_operating_assets",
         "get_operating_cycle",
+        "get_operating_leverage",
         "get_operating_ratio",
         "get_receivables_turnover",
         "get_research_and_development_ratio",
@@ -162,6 +165,7 @@ _MODULES = {
 }
 
 __all__ = [
+    "get_abnormal_capital_investment",
     "get_accounts_payables_turnover_ratio",
     "get_amount_per_employee",
     "get_asset_coverage_ratio",
@@ -242,6 +246,7 @@ __all__ = [
     "get_interest_debt_per_share",
     "get_interest_paid_to_expense_ratio",
     "get_inventory_turnover_ratio",
+    "get_investment_to_assets",
     "get_long_term_debt_to_capitalization_ratio",
     "get_market_cap",
     "get_market_cap_to_gdp",
@@ -261,6 +266,7 @@ __all__ = [
     "get_operating_cash_flow_ratio",
     "get_operating_cash_flow_sales_ratio",
     "get_operating_cycle",
+    "get_operating_leverage",
     "get_operating_margin",
     "get_operating_profitability",
     "get_operating_ratio",
@@ -303,6 +309,7 @@ __all__ = [
 
 if TYPE_CHECKING:
     from financetoolkit.ratios.efficiency_model import (
+        get_abnormal_capital_investment,
         get_accounts_payables_turnover_ratio,
         get_amount_per_employee,
         get_asset_growth,
@@ -320,9 +327,11 @@ if TYPE_CHECKING:
         get_general_and_administrative_ratio,
         get_intangibles_to_total_assets_ratio,
         get_inventory_turnover_ratio,
+        get_investment_to_assets,
         get_net_capital_expenditure,
         get_net_operating_assets,
         get_operating_cycle,
+        get_operating_leverage,
         get_operating_ratio,
         get_receivables_turnover,
         get_research_and_development_ratio,

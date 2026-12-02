@@ -1191,6 +1191,73 @@ def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
     )
 
 
+def consensus_estimates(
+    analyst_estimates: pd.DataFrame,
+    min_analysts: int | None,
+    row: str = "Estimated EPS Average",
+) -> pd.DataFrame:
+    """
+    Returns an analyst consensus estimate per ticker and estimate period, leaving out the
+    periods whose EPS consensus rests on fewer than `min_analysts` analysts.
+
+    Far-out years are often covered by a handful of analysts (or one), which makes their
+    consensus, and every forward ratio or model built on it, a single opinion rather than a
+    consensus. A period without a reported count is left out too, as its depth is unknown.
+
+    Args:
+        analyst_estimates (pd.DataFrame): The analyst estimates, with the estimate rows and the
+            "Number of Analysts EPS" row per ticker (index) and the periods as columns.
+        min_analysts (int | None): The minimum number of analysts behind the EPS consensus, or
+            None to keep every period.
+        row (str, optional): The estimate row to return. Defaults to "Estimated EPS Average".
+
+    Returns:
+        pd.DataFrame: The estimate per ticker (rows) and period (columns), NaN where too few
+            analysts cover it.
+    """
+    estimates = analyst_estimates.loc[:, row, :]
+
+    if min_analysts is None:
+        return estimates
+
+    analyst_count = (
+        analyst_estimates.loc[:, "Number of Analysts EPS", :]
+        if "Number of Analysts EPS" in analyst_estimates.index.get_level_values(1)
+        else pd.DataFrame(np.nan, index=estimates.index, columns=estimates.columns)
+    )
+
+    return estimates.where(analyst_count.reindex_like(estimates) >= min_analysts)
+
+
+def leading_sum(frame: pd.DataFrame, window: int) -> pd.DataFrame:
+    """
+    Sums each period with the `window - 1` calendar periods after it, e.g. the next twelve
+    months of quarterly estimates from each quarter with `window=4`.
+
+    The columns are put on every calendar period first, so a period that is missing leaves
+    the sums that include it NaN rather than pulling a later period into the window.
+
+    Args:
+        frame (pd.DataFrame): The data, with the tickers as index and the periods as columns.
+        window (int): The number of periods in each sum.
+
+    Returns:
+        pd.DataFrame: The sums on every calendar period from the first to the last column,
+        NaN where the window is not complete.
+    """
+    if not isinstance(frame.columns, pd.PeriodIndex):
+        frame = frame.set_axis(pd.PeriodIndex(frame.columns), axis=1)
+    full = calendar_periods(frame).astype(float)
+
+    if window <= 1:
+        return full
+
+    # A rolling sum over the reversed columns sums each period with the ones after it.
+    return (
+        full.iloc[:, ::-1].T.rolling(window, min_periods=window).sum().T.iloc[:, ::-1]
+    )
+
+
 def trailing_mean(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
     """
     Averages a balance (a balance sheet item) over the trailing calendar period ends, e.g.

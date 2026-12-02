@@ -1006,6 +1006,11 @@ class ValuationModels:
 
         Which returns:
 
+        |      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|-------:|-------:|-------:|-------:|-------:|
+        | KO   | 0.0569 | 0.059  | 0.0681 | 0.078  | 0.0705 |
+        | MDLZ | 0.0584 | 0.0584 | 0.0538 | 0.0658 | 0.0777 |
+        | PEP  | 0.0576 | 0.0594 | 0.0679 | 0.0705 | 0.0637 |
         """
         check_option(
             "method",
@@ -1230,6 +1235,11 @@ class ValuationModels:
 
         Which returns:
 
+        |      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|-------:|-------:|-------:|-------:|-------:|
+        | AAPL | 0.53   | 0.484  | 0.4978 | 0.4228 | 0.3534 |
+        | KO   | 1.238  | 0.8926 | 0.9629 | 1.247  | 1.1627 |
+        | MSFT | 0.6172 | 0.5295 | 0.4738 | 0.4084 | 0.5206 |
         """
         if self._analyst_estimates.empty:
             logger.error(
@@ -1375,6 +1385,12 @@ class ValuationModels:
 
         Which returns:
 
+        |      |    2021 |    2022 |    2023 |    2024 |    2025 |
+        |:-----|--------:|--------:|--------:|--------:|--------:|
+        | AAPL | 18.5402 | 18.637  | 18.4158 | 18.8083 | 18.5437 |
+        | KO   | 18.163  | 18.3327 | 18.0971 | 18.2586 | 17.8533 |
+        | MSFT | 18.4179 | 18.2008 | 18.3622 | 18.4005 | 18.3437 |
+        | XOM  | 16.2457 | 15.6105 | 15.2809 | 15.3117 | 16.2173 |
         """
         validate_window("forecast_years", forecast_years, 1)
         trailing, periods_per_year = self._annual_trailing(None)
@@ -1479,6 +1495,9 @@ class ValuationModels:
         - FinancialModelingPrep keeps the latest estimates for every fiscal year: a fiscal year
         that has been reported mostly shows the dispersion analysts had left at its end, which is
         small.
+        - For some fiscal years FinancialModelingPrep gives a high and low estimate that lie a fixed
+        12.4% around the mean (AAPL's 2022, 2024, 2030 and 2031), which is not a spread of actual
+        forecasts: such years show a dispersion of exactly 0.2481.
 
         As an example:
 
@@ -1497,6 +1516,12 @@ class ValuationModels:
 
         Which returns:
 
+        |         |   2026 |   2027 |   2028 |   2029 |   2030 |     2031 |
+        |:--------|-------:|-------:|-------:|-------:|-------:|---------:|
+        | AAPL    | 0.0056 | 0.2286 | 0.2373 | 0.269  | 0.2481 |   0.2481 |
+        | ASML.AS | 0.1607 | 0.4644 | 0.6083 | 0.3654 | 0.3654 | nan      |
+        | KO      | 0.0119 | 0.0283 | 0.1181 | 0.0561 | 0.0561 | nan      |
+        | MSFT    | 0.011  | 0.0231 | 0.1092 | 0.1887 | 0.1482 |   0.1482 |
         """
         analyst_estimates = self._analyst_estimates
 

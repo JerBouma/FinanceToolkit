@@ -61,6 +61,10 @@ SOURCE_NAMES = {
     policy_model.DAMODARAN: "Aswath Damodaran (NYU Stern)",
     policy_model.FINRA: "FINRA",
     policy_model.FEDERAL_HOUSING_FINANCE_AGENCY: "Federal Housing Finance Agency (FHFA)",
+    policy_model.OFFICE_OF_FINANCIAL_RESEARCH: "Office of Financial Research",
+    policy_model.ECONOMIC_POLICY_UNCERTAINTY: "Economic Policy Uncertainty (Baker, Bloom and Davis)",
+    policy_model.GEOPOLITICAL_RISK: "Geopolitical Risk Index (Caldara and Iacoviello)",
+    policy_model.CHICAGO_FED: "Federal Reserve Bank of Chicago",
 }
 
 # The publisher behind each host the Finance Toolkit requests data from, matched on the end
@@ -119,6 +123,9 @@ HOST_SOURCES = {
     "stern.nyu.edu": policy_model.DAMODARAN,
     "finra.org": policy_model.FINRA,
     "fhfa.gov": policy_model.FEDERAL_HOUSING_FINANCE_AGENCY,
+    "financialresearch.gov": policy_model.OFFICE_OF_FINANCIAL_RESEARCH,
+    "policyuncertainty.com": policy_model.ECONOMIC_POLICY_UNCERTAINTY,
+    "matteoiacoviello.com": policy_model.GEOPOLITICAL_RISK,
 }
 
 TrackedClass = TypeVar("TrackedClass", bound=type)

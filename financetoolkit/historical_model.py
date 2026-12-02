@@ -324,6 +324,12 @@ def get_historical_data(
         # The dividend limit depends on the plan, so a Free frame is not a Premium one.
         "user_subscription": user_subscription,
     }
+    # yfinance before 1.6 returned the repaired prices of a listing quoted in pence (GBp, ZAc,
+    # ILA) in pounds, rand or shekels, so Yahoo Finance frames stored before it are not used.
+    cache_parameters_by_source = {
+        policy_model.FINANCIAL_MODELING_PREP: cache_parameters,
+        policy_model.YAHOO_FINANCE: {**cache_parameters, "prices": "quote currency"},
+    }
     cache_dataset = (
         "intraday" if interval not in ("1d", "1wk", "1mo", "1y") else "historical"
     )
@@ -628,7 +634,7 @@ def get_historical_data(
                 data=historical_data,
                 start=fetch_start,
                 end=fetch_end,
-                parameters=cache_parameters,
+                parameters=cache_parameters_by_source[cache_source],
             )
 
         # Merge only when one provider served both halves; adjustments differ.
@@ -676,7 +682,7 @@ def get_historical_data(
                 entities=ticker_list,
                 start=start,
                 end=end,
-                parameters=cache_parameters,
+                parameters=cache_parameters_by_source[source],
             )
             for source in cache_sources
         }

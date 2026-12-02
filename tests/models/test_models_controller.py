@@ -3037,6 +3037,144 @@ def test_intrinsic_valuation_present_values_add_up_to_the_enterprise_value():
     ]
 
 
+def test_intrinsic_valuation_of_the_free_cash_flow_to_equity(models_module):
+    result = models_module.get_intrinsic_valuation(
+        cash_flow_type="Free Cash Flow to Equity",
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        rounding=10,
+    ).loc["AAPL"]
+    cash_flow = (
+        models_module.get_free_cash_flow_to_equity(rounding=15)
+        .xs("Free Cash Flow to Equity", level=1)
+        .loc["AAPL"]
+        .dropna()
+        .iloc[-1]
+    )
+    cost_of_equity = models_module._latest_cost_of_equity()["AAPL"]
+
+    present_value = sum(
+        cash_flow * 1.05**t / (1 + cost_of_equity) ** t for t in range(1, 6)
+    )
+    terminal = cash_flow * 1.05**5 * 1.02 / (cost_of_equity - 0.02)
+    equity_value = present_value + terminal / (1 + cost_of_equity) ** 5
+
+    # Discounted at the cost of equity into the equity value, without a bridge from the enterprise value.  # noqa: E501
+    assert result.loc["Equity Value"].iloc[0] == pytest.approx(equity_value)
+    assert result.loc["Enterprise Value"].iloc[0] == pytest.approx(equity_value)
+    historical = models_module.get_intrinsic_valuation(
+        cash_flow_type="Free Cash Flow to Equity",
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        historical=True,
+    )
+    assert historical.notna().all().all()
+
+
+def test_get_adjusted_present_value(models_module):
+    result = (
+        models_module.get_adjusted_present_value(
+            growth_rate=0.05,
+            perpetual_growth_rate=0.02,
+            unlevered_cost_of_capital=0.09,
+            rounding=10,
+        )
+        .loc["AAPL"]
+        .iloc[:, 0]
+    )
+
+    assert result["Adjusted Present Value"] == pytest.approx(
+        result["Unlevered Firm Value"] + result["Present Value of Tax Shields"]
+    )
+    assert result["Unlevered Cost of Capital"] == 0.09
+    assert result["Present Value of Tax Shields"] > 0
+    unlevered = models_module.get_intrinsic_valuation(
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        weighted_average_cost_of_capital=0.09,
+        rounding=10,
+    ).loc["AAPL"]
+    assert result["Unlevered Firm Value"] == pytest.approx(
+        unlevered.loc["Enterprise Value"].iloc[0]
+    )
+    # The default unlevered cost of capital is the CAPM with the unlevered beta.
+    default = models_module.get_adjusted_present_value(rounding=10)
+    assert (
+        default.xs("Unlevered Cost of Capital", level=1)
+        .iloc[:, 0]
+        .between(0, 0.3)
+        .all()
+    )
+
+
+def test_get_fama_french_cost_of_equity(models_module, monkeypatch):
+    from financetoolkit.performance import performance_model  # noqa: PLC0415
+
+    days = pd.period_range("2015-01-01", "2023-06-30", freq="D")
+    rng = np.random.default_rng(0)
+    factors = pd.DataFrame(
+        rng.normal(0.0003, 0.01, (len(days), 3)),
+        index=days,
+        columns=["Mkt-RF", "SMB", "HML"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        performance_model,
+        "obtain_fama_and_french_dataset",
+        lambda region="United States": factors,
+    )
+
+    result = models_module.get_fama_french_cost_of_equity(window=24, rounding=10)
+    aapl = result.loc["AAPL"]
+    period = aapl.columns[-2]
+    expected = aapl.loc["Risk Free Rate", period] + sum(
+        aapl.loc[f"{factor} Beta", period] * aapl.loc[f"{factor} Premium", period]
+        for factor in ["Mkt-RF", "SMB", "HML"]
+    )
+    assert aapl.loc["Cost of Equity", period] == pytest.approx(expected)
+    # The premiums are the yearly averages of the monthly factors up to the period end.
+    assert aapl.loc["Mkt-RF Premium"].notna().all()
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_fama_french_cost_of_equity(window=12)
+
+
+def test_get_bottom_up_beta(models_module, monkeypatch, caplog):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    companies = pd.DataFrame(
+        {
+            "Company Name": ["apple"],
+            "Industry": ["Computers/Peripherals"],
+            "Country": ["United States"],
+            "Region": ["United States"],
+        },
+        index=["NasdaqGS:AAPL"],
+    )
+    monkeypatch.setattr(damodaran_model, "get_company_industries", lambda: companies)
+    monkeypatch.setattr(
+        damodaran_model,
+        "get_industry_statistics",
+        lambda dataset, region: pd.DataFrame(
+            {"Unlevered beta corrected for cash": [1.1]},
+            index=["Computers/Peripherals"],
+        ),
+    )
+
+    result = models_module.get_bottom_up_beta(rounding=10)
+    aapl = result.loc["AAPL"]
+
+    assert aapl.loc["Industry Unlevered Beta"].eq(1.1).all()
+    relevered = 1.1 * (1 + (1 - aapl.loc["Tax Rate"]) * aapl.loc["Debt to Equity"])
+    assert aapl.loc["Bottom-Up Beta"].dropna().to_numpy() == pytest.approx(
+        relevered.dropna().to_numpy()
+    )
+    # Microsoft is not in the list given, so it has no bottom-up beta.
+    assert result.loc["MSFT"].loc["Bottom-Up Beta"].isna().all()
+    assert "MSFT could not be found" in caplog.text
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_bottom_up_beta(region="Mars")
+
+
 def _synthetic_estimates():
     """Consensus EPS growing 10% a year from 2015, with a range of 20% around it."""
     years = pd.period_range("2015", "2027", freq="Y")

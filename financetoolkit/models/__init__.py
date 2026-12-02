@@ -1,6 +1,6 @@
 """
 The model functions of the Models module, importable from the package itself, e.g.
-`from financetoolkit.models import get_accrual_quality`. A model module is imported when one of its
+`from financetoolkit.models import find_company`. A model module is imported when one of its
 functions is first used.
 """
 
@@ -164,9 +164,14 @@ _MODULES = {
         "get_cash_flow_return_on_investment",
     ],
     "financetoolkit.models.valuation.damodaran_model": [
+        "find_company",
+        "get_company_industries",
+        "get_company_listing_codes",
         "get_industry_file_name",
         "get_industry_statistics",
         "get_synthetic_rating_table",
+        "normalize_company_name",
+        "parse_company_list",
         "parse_industry_sheet",
     ],
     "financetoolkit.models.valuation.easton_model": [
@@ -192,6 +197,7 @@ _MODULES = {
         "get_return_on_incremental_invested_capital",
     ],
     "financetoolkit.models.valuation.intrinsic_model": [
+        "get_adjusted_present_value",
         "get_earnings_power_value",
         "get_equity_duration",
         "get_frankel_lee_value",
@@ -208,6 +214,7 @@ _MODULES = {
         "get_justified_price_to_earnings",
         "get_monte_carlo_intrinsic_value",
         "get_owner_earnings",
+        "get_present_value_of_tax_shields",
         "get_residual_income",
         "get_two_stage_dividend_discount_model",
     ],
@@ -220,6 +227,7 @@ _MODULES = {
         "get_corporate_tax_rate",
         "get_cost_of_debt",
         "get_cost_of_equity",
+        "get_fama_french_cost_of_equity",
         "get_relevered_beta",
         "get_unlevered_beta",
         "get_weighted_average_cost_of_capital",
@@ -227,10 +235,12 @@ _MODULES = {
 }
 
 __all__ = [
+    "find_company",
     "get_accrual_quality",
     "get_accruals_criteria",
     "get_accruals_ratios",
     "get_adjusted_book_equity",
+    "get_adjusted_present_value",
     "get_altman_z_score",
     "get_asset_quality_index",
     "get_asset_turnover_ratio_criteria",
@@ -249,6 +259,8 @@ __all__ = [
     "get_chs_failure_probability",
     "get_chs_score",
     "get_claus_thomas_cost_of_capital",
+    "get_company_industries",
+    "get_company_listing_codes",
     "get_corporate_tax_rate",
     "get_cost_of_debt",
     "get_cost_of_equity",
@@ -276,6 +288,7 @@ __all__ = [
     "get_equity_duration",
     "get_excess_return",
     "get_extended_dupont_analysis",
+    "get_fama_french_cost_of_equity",
     "get_forecast_dispersion",
     "get_forecast_payout_ratio",
     "get_frankel_lee_value",
@@ -344,6 +357,7 @@ __all__ = [
     "get_peer_comparison",
     "get_piotroski_score",
     "get_present_value_of_growth_opportunities",
+    "get_present_value_of_tax_shields",
     "get_profit_before_tax_to_current_liabilities_ratio",
     "get_quality_minus_junk",
     "get_rank_z_score",
@@ -390,6 +404,8 @@ __all__ = [
     "get_working_capital_to_total_liabilities_ratio",
     "get_zmijewski_bankruptcy_probability",
     "get_zmijewski_score",
+    "normalize_company_name",
+    "parse_company_list",
     "parse_industry_sheet",
 ]
 
@@ -546,9 +562,14 @@ if TYPE_CHECKING:
         get_cash_flow_return_on_investment,
     )
     from financetoolkit.models.valuation.damodaran_model import (
+        find_company,
+        get_company_industries,
+        get_company_listing_codes,
         get_industry_file_name,
         get_industry_statistics,
         get_synthetic_rating_table,
+        normalize_company_name,
+        parse_company_list,
         parse_industry_sheet,
     )
     from financetoolkit.models.valuation.easton_model import (
@@ -574,6 +595,7 @@ if TYPE_CHECKING:
         get_return_on_incremental_invested_capital,
     )
     from financetoolkit.models.valuation.intrinsic_model import (
+        get_adjusted_present_value,
         get_earnings_power_value,
         get_equity_duration,
         get_frankel_lee_value,
@@ -590,6 +612,7 @@ if TYPE_CHECKING:
         get_justified_price_to_earnings,
         get_monte_carlo_intrinsic_value,
         get_owner_earnings,
+        get_present_value_of_tax_shields,
         get_residual_income,
         get_two_stage_dividend_discount_model,
     )
@@ -602,6 +625,7 @@ if TYPE_CHECKING:
         get_corporate_tax_rate,
         get_cost_of_debt,
         get_cost_of_equity,
+        get_fama_french_cost_of_equity,
         get_relevered_beta,
         get_unlevered_beta,
         get_weighted_average_cost_of_capital,

@@ -778,3 +778,162 @@ def test_the_clark_west_test_needs_observations():
     )
     assert np.isnan(result["Clark-West Statistic"])
     assert result["Observations"] == 2
+
+
+def _strategy_returns(edges, n=600, seed=3):
+    """Returns of strategies with the given edges over a benchmark, sharing a common factor."""
+    rng = np.random.default_rng(seed)
+    benchmark = rng.standard_normal(n) * 0.01
+    strategies = (
+        benchmark[:, None] + rng.standard_normal((n, len(edges))) * 0.004 + edges
+    )
+    return benchmark, pd.DataFrame(
+        strategies, columns=[f"S{i}" for i in range(len(edges))]
+    )
+
+
+def _arch_bootstrap_indices(bootstrap, n, block_size, reps, seed):
+    """The periods arch's SPA resamples: its stationary bootstrap draws the same periods for any data."""
+    return np.array(
+        [
+            data[0]
+            for data, _ in bootstrap.StationaryBootstrap(
+                block_size, np.arange(n), seed=seed
+            ).bootstrap(reps)
+        ]
+    )
+
+
+def test_get_data_snooping_test_matches_the_arch_package(monkeypatch):
+    bootstrap = pytest.importorskip("arch.bootstrap")
+    from financetoolkit.portfolio.construction.optimization import (  # noqa: PLC0415
+        estimation_model,
+    )
+
+    benchmark, strategies = _strategy_returns(np.linspace(-0.0015, 0.0006, 8), seed=5)
+    differences = strategies.sub(benchmark, axis=0)
+    # arch's SPA takes losses, lower being better: the negative returns.
+    reference = bootstrap.SPA(
+        -benchmark, -strategies.to_numpy(), block_size=9, reps=2000, seed=5
+    )
+    reference.compute()
+
+    indices = _arch_bootstrap_indices(bootstrap, 600, 9, 2000, 5)
+    monkeypatch.setattr(
+        estimation_model, "get_bootstrap_indices", lambda *args, **kwargs: indices
+    )
+
+    # arch's SPA does not divide by the standard deviations, so it is the unstudentized test.
+    result = forecast_evaluation_model.get_data_snooping_test(
+        differences, "spa", n_bootstrap=2000, block_size=9, studentize=False
+    )["SPA"]
+    np.testing.assert_allclose(
+        result[["Lower P-Value", "Consistent P-Value", "Upper P-Value"]].astype(float),
+        reference.pvalues.to_numpy(),
+        atol=1e-12,
+    )
+    # White's Reality Check is the upper p-value of the unstudentized test.
+    reality_check = forecast_evaluation_model.get_data_snooping_test(
+        differences, "reality_check", n_bootstrap=2000, block_size=9
+    )["Reality Check"]
+    assert reality_check["P-Value"] == pytest.approx(reference.pvalues["upper"])
+    assert reality_check["Best Strategy"] == "S7"
+    np.testing.assert_allclose(
+        forecast_evaluation_model.get_stationary_bootstrap_variance(
+            differences.to_numpy(), 9
+        ),
+        reference._loss_diff_var,
+        rtol=1e-10,
+    )
+
+
+def test_get_data_snooping_test_stepm_matches_the_arch_package(monkeypatch):
+    bootstrap = pytest.importorskip("arch.bootstrap")
+    from financetoolkit.portfolio.construction.optimization import (  # noqa: PLC0415
+        estimation_model,
+    )
+
+    benchmark, strategies = _strategy_returns(
+        np.array([0.0012, 0.0008, 0.0005, 0.0002, 0.0, 0.0001]), n=500, seed=11
+    )
+    reference = bootstrap.StepM(
+        -benchmark, -strategies.to_numpy(), size=0.05, block_size=7, reps=1000, seed=2
+    )
+    reference.compute()
+
+    indices = _arch_bootstrap_indices(bootstrap, 500, 7, 1000, 2)
+    monkeypatch.setattr(
+        estimation_model, "get_bootstrap_indices", lambda *args, **kwargs: indices
+    )
+
+    # No strategy is far below the benchmark, so arch's consistent recentering is Romano and Wolf's.
+    result = forecast_evaluation_model.get_data_snooping_test(
+        strategies.sub(benchmark, axis=0),
+        "stepm",
+        n_bootstrap=1000,
+        block_size=7,
+        studentize=False,
+    )
+    assert set(result.index[result["Outperforms"]]) == {
+        strategies.columns[i] for i in reference.superior_models
+    }
+    # The fourth strategy is only found in the second step, once the three best are left out.
+    assert result["Step"].tolist()[:4] == [1, 1, 1, 2]
+
+
+def test_get_data_snooping_test_studentized(recorder):
+    benchmark, strategies = _strategy_returns(
+        np.array([0.001, 0.0004, 0.0, -0.0005, -0.002])
+    )
+    differences = strategies.sub(benchmark, axis=0)
+
+    spa = forecast_evaluation_model.get_data_snooping_test(differences)["SPA"]
+    assert spa["Best Strategy"] == "S0"
+    assert spa["Statistic"] == pytest.approx(
+        np.sqrt(600)
+        * differences["S0"].mean()
+        / np.sqrt(
+            forecast_evaluation_model.get_stationary_bootstrap_variance(
+                differences[["S0"]].to_numpy(), 8
+            )[0]
+        )
+    )
+    assert spa["Lower P-Value"] <= spa["Consistent P-Value"] <= spa["Upper P-Value"]
+    assert spa["Consistent P-Value"] < 0.05  # noqa: PLR2004
+
+    stepm = forecast_evaluation_model.get_data_snooping_test(differences, "stepm")
+    assert stepm.index[0] == "S0"
+    assert stepm.loc["S0", "Outperforms"]
+    assert not stepm.loc[["S2", "S3", "S4"], "Outperforms"].any()
+    recorder.capture(stepm.round(4))
+
+    # Strategies without an edge: the best of them is not significant after the search.
+    _, no_edge = _strategy_returns(np.zeros(20), seed=8)
+    assert (
+        forecast_evaluation_model.get_data_snooping_test(
+            no_edge.sub(_strategy_returns(np.zeros(20), seed=8)[0], axis=0)
+        ).loc["Consistent P-Value", "SPA"]
+        > 0.1  # noqa: PLR2004
+    )
+
+    with pytest.raises(ValueError, match="at least one strategy and 10 periods"):
+        forecast_evaluation_model.get_data_snooping_test(differences.iloc[:5])
+    with pytest.raises(ValueError, match="'spa', 'reality_check' or 'stepm'"):
+        forecast_evaluation_model.get_data_snooping_test(differences, "white")
+
+
+def test_get_stationary_bootstrap_variance_weighs_the_autocovariances():
+    rng = np.random.default_rng(1)
+    values = rng.standard_normal((50, 2)).cumsum(axis=0) * 0.1
+    n, q = 50, 1 / 4
+    demeaned = values - values.mean(axis=0)
+    expected = (demeaned**2).sum(axis=0) / n
+    for lag in range(1, n):
+        kappa = (1 - lag / n) * (1 - q) ** lag + (lag / n) * (1 - q) ** (n - lag)
+        expected += 2 * kappa * (demeaned[:-lag] * demeaned[lag:]).sum(axis=0) / n
+
+    np.testing.assert_allclose(
+        forecast_evaluation_model.get_stationary_bootstrap_variance(values, 4),
+        expected,
+        rtol=1e-12,
+    )

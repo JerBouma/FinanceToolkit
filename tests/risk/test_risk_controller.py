@@ -1756,6 +1756,19 @@ def test_get_conditional_value_at_risk_garch(recorder, risk_module):
     )
 
 
+def test_get_value_at_risk_filtered_historic(recorder, risk_module):
+    var = risk_module.get_value_at_risk(method="filtered_historic")
+    cvar = risk_module.get_conditional_value_at_risk(method="filtered_historic")
+    assert (cvar < var).all()
+    recorder.capture(var)
+    recorder.capture(cvar)
+    recorder.capture(
+        risk_module.get_value_at_risk(
+            method="filtered_historic", alpha=0.01, rolling=200, refit_every=63
+        ).iloc[::21]
+    )
+
+
 def test_get_acerbi_szekely_test_garch(recorder, risk_module):
     recorder.capture(
         risk_module.get_acerbi_szekely_test(method="garch", refit_every=63)

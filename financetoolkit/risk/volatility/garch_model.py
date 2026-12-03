@@ -4738,6 +4738,7 @@ def get_garch_family_rolling_forecast(
     method: str = "garch",
     distribution: str = "normal",
     mean: str = "constant",
+    filtered_alpha: float | None = None,
 ) -> pd.DataFrame:
     """
     Calculate a rolling GARCH forecast: the conditional mean and volatility each return was expected to
@@ -4763,6 +4764,14 @@ def get_garch_family_rolling_forecast(
     Without `window_size`, the model is fitted once on every return and the result is the
     forecast for the period after the last return.
 
+    With `filtered_alpha`, every forecast also carries the tail of the standardized residuals
+    zₛ = (rₛ - Mean) / sigmaₛ of the `window_size` returns up to t, filtered with the weights
+    of the same fit, for the filtered historical simulation of Barone-Adesi, Giannopoulos and
+    Vosper (1999):
+
+    - Filtered Quantile = Quantile(z, filtered_alpha), interpolated linearly
+    - Filtered Shortfall = Mean(z | z <= Filtered Quantile)
+
     Shares similar logic:
     - rugarch (R), ugarchroll: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L1141
 
@@ -4779,11 +4788,14 @@ def get_garch_family_rolling_forecast(
             (Hansen's skewed Student-t), "skewt_fernandez_steel" (Fernández and Steel's skewed Student-t), "ged"
             (generalized error distribution), "johnson_su" (Johnson SU). Defaults to "normal".
         mean (str, optional): The mean model. Options are: "zero", "constant". Defaults to "constant".
+        filtered_alpha (float | None, optional): The tail probability of the Filtered Quantile
+            and Filtered Shortfall of the standardized residuals. Defaults to None, which leaves
+            them out.
 
     Returns:
         pd.DataFrame: The Mean and Volatility of the next return and the parameters of the
-        innovation distribution (Shape, Skew), indexed by the date of the last return each
-        forecast uses.
+        innovation distribution (Shape, Skew), and with `filtered_alpha` the Filtered Quantile
+        and Filtered Shortfall, indexed by the date of the last return each forecast uses.
 
     Notes:
     - rugarch's ugarchroll refits every number of periods on a moving or expanding window and starts
@@ -4824,6 +4836,7 @@ def get_garch_family_rolling_forecast(
         method,
         distribution,
         mean,
+        filtered_alpha,
     )
     with ROLLING_FORECAST_CACHE_LOCK:
         cached = ROLLING_FORECAST_CACHE.get(key)
@@ -4833,7 +4846,13 @@ def get_garch_family_rolling_forecast(
 
     variance_end = len(GARCH_FAMILY_VARIANCE_PARAMETERS[method])
     distribution_names = GARCH_FAMILY_DISTRIBUTION_PARAMETERS[distribution]
-    forecasts = np.full((n - window + 1, 2 + len(distribution_names)), np.nan)
+    tail_names = (
+        ["Filtered Quantile", "Filtered Shortfall"]
+        if filtered_alpha is not None
+        else []
+    )
+    parameter_end = 2 + len(distribution_names)
+    forecasts = np.full((n - window + 1, parameter_end + len(tail_names)), np.nan)
     previous_weights = None
 
     for fit_end in range(window, n + 1, refit_every):
@@ -4849,21 +4868,31 @@ def get_garch_family_rolling_forecast(
         if np.all(np.isfinite(weights)):
             previous_weights = weights
             backcast = get_backcast(_starting_residuals(fit_returns, mean))
-            _, sigma2, _, _ = _garch_family_filter(
+            residuals, sigma2, _, _ = _garch_family_filter(
                 values[fit_end - window : block_end], weights, method, mean, backcast
             )
             forecasts[first:last, 0] = (
                 weights[variance_end] if mean == "constant" else 0.0
             )
             forecasts[first:last, 1] = np.sqrt(sigma2[window:])
-            forecasts[first:last, 2:] = weights[
+            forecasts[first:last, 2:parameter_end] = weights[
                 len(weights) - len(distribution_names) :
             ]
+            if filtered_alpha is not None:
+                # The standardized residuals of the window up to every forecast date of the block.  # noqa: E501
+                windows = np.lib.stride_tricks.sliding_window_view(
+                    residuals / np.sqrt(sigma2[: len(residuals)]), window
+                )
+                quantile = np.quantile(windows, filtered_alpha, axis=1)
+                forecasts[first:last, parameter_end] = quantile
+                forecasts[first:last, parameter_end + 1] = np.mean(
+                    windows, axis=1, where=windows <= quantile[:, None]
+                )
 
     result = pd.DataFrame(
         forecasts,
         index=returns.index[window - 1 :],
-        columns=["Mean", "Volatility", *distribution_names],
+        columns=["Mean", "Volatility", *distribution_names, *tail_names],
     )
 
     with ROLLING_FORECAST_CACHE_LOCK:

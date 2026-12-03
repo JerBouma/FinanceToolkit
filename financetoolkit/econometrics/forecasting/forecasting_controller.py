@@ -54,7 +54,7 @@ def _garch_window_size(period: str) -> int:
 @track_sources
 class ForecastingEconometrics:
     """
-    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests and the model confidence set.
+    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests, the model confidence set and the data-snooping tests (Reality Check, SPA, StepM).
     """
 
     @handle_portfolio
@@ -2492,6 +2492,176 @@ class ForecastingEconometrics:
             )
 
         result = pd.concat(results, names=["Ticker", "Model"])
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_data_snooping_test(
+        self,
+        period: str | None = None,
+        method: Literal["spa", "reality_check", "stepm"] = "spa",
+        alpha: float = 0.05,
+        n_bootstrap: int = 1000,
+        block_size: int | None = None,
+        studentize: bool = True,
+        seed: int = 0,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate a data-snooping test of the tickers against the benchmark: whether the best of them beats the
+        benchmark once the search for the best is taken into account, with White's Reality Check, Hansen's test for
+        Superior Predictive Ability (SPA) or the stepwise test (StepM) of Romano and Wolf.
+
+        Picking the best of many strategies, funds or trading rules and testing it on its own overstates its
+        significance: among enough of them without any edge, one beats the benchmark by chance. These tests treat
+        the tickers as the strategies searched and judge the best one against the bootstrapped distribution of the
+        best of all of them. The null hypothesis is that no ticker beats the benchmark on average, so a small p-value
+        says that the best one still does after the search. The StepM test names every ticker that beats the
+        benchmark, holding the probability of naming one that does not at alpha.
+
+        The formula is as follows (with the default SPA test):
+
+        - dₖ,ₜ = Returnₖ,ₜ - Benchmark Returnₜ, with d̄ₖ its average over the n periods
+        - T = max(maxₖ √n·d̄ₖ / ω̂ₖ, 0), with ω̂ₖ² the stationary bootstrap variance of √n·d̄ₖ
+        - T*_b = max(maxₖ √n·(d̄*ₖ,b - μ̂ₖ) / ω̂ₖ, 0), with d̄*ₖ,b the average of the b-th bootstrap resample
+        - P-Value = (1 / B) Σ_b 1{T*_b > T}
+        - Lower: μ̂ₖ = max(d̄ₖ, 0); Consistent: μ̂ₖ = d̄ₖ when d̄ₖ >= -√(ω̂ₖ² / n · 2·ln(ln(n))), else 0;
+          Upper: μ̂ₖ = d̄ₖ
+
+        The formula for the Reality Check is as follows:
+
+        - V = maxₖ √n·d̄ₖ and V*_b = maxₖ √n·(d̄*ₖ,b - d̄ₖ), with P-Value = (1 / B) Σ_b 1{V*_b > V}
+
+        The formula for the StepM test is as follows:
+
+        - c = the 1 - alpha quantile of maxₖ √n·(d̄*ₖ,b - d̄ₖ) / ω̂ₖ over the tickers not yet found
+        - every ticker not yet found with √n·d̄ₖ / ω̂ₖ > c outperforms the benchmark; the step is repeated until
+          it finds no further ticker
+
+        The B resamples of the periods are drawn with the stationary bootstrap of Politis and Romano (1994), blocks
+        of a random length with an average of `block_size` periods, which keeps the dependence of the returns over
+        time. ω̂ₖ² = γ₀ + 2 Σᵢ κ(n, i)·γᵢ weighs the autocovariances γᵢ of dₖ as that bootstrap does (Hansen 2005),
+        with κ(n, i) = (1 - i / n)·(1 - q)^i + (i / n)·(1 - q)^(n - i) and q = 1 / `block_size` (see
+        `forecast_evaluation_model.get_stationary_bootstrap_variance`).
+
+        The Reality Check recenters every ticker at its average, as if each were as good as the benchmark, so one
+        far worse than the benchmark still widens the distribution of the best one and makes the test conservative.
+        The SPA test divides every average by its standard deviation, so a volatile ticker does not dominate the
+        maximum, and leaves out the tickers that are clearly worse: the consistent p-value is the one to use, and
+        the lower and upper p-values bound it.
+
+        For more information, see the following papers:
+
+        - White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
+        - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business & Economic
+        Statistics, 23(4), 365-380.
+        - Romano, J.P. and Wolf, M. (2005). "Stepwise Multiple Testing as Formalized Data Snooping."
+        Econometrica, 73(4), 1237-1282.
+        - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the American Statistical
+        Association, 89(428), 1303-1313.
+
+        Also known as: data snooping, Reality Check, White's Reality Check, Superior Predictive Ability, SPA test,
+        Hansen's SPA, StepM, Romano-Wolf, multiple testing of strategies, best strategy test.
+
+        Referenced against:
+        - arch, SPA: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
+        - arch, StepM: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.StepM.html
+
+        Args:
+            period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
+            "quarterly", "yearly". Defaults to "daily".
+            method (str, optional): The test. Options are: "spa" (Hansen's Superior Predictive Ability),
+            "reality_check" (White's Reality Check), "stepm" (Romano and Wolf's StepM). Defaults to "spa".
+            alpha (float, optional): The familywise error rate of the StepM test: the probability of naming a
+            ticker that does not beat the benchmark. Defaults to 0.05.
+            n_bootstrap (int, optional): The number of bootstrap resamples B. Defaults to 1000.
+            block_size (int | None, optional): The average block length of the stationary bootstrap, in periods.
+            Defaults to None, which uses the cube root of the number of periods, rounded.
+            studentize (bool, optional): Whether the SPA and StepM tests divide every average by ω̂ₖ, as Hansen
+            and Romano and Wolf recommend. The Reality Check is never studentized. Defaults to True.
+            seed (int, optional): The seed of the bootstrap. Defaults to 0.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+            which uses the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: For the SPA test and the Reality Check one column with the Best Strategy (the ticker with the
+            largest statistic), its Average Excess Return and Statistic, the P-Value (the Lower, Consistent and
+            Upper P-Value of the SPA test), the number of Strategies and Observations. For the StepM test a row per
+            ticker, the largest statistic first, with its Average Excess Return, Statistic, whether it Outperforms
+            the benchmark and the Step at which it was found.
+
+        Notes:
+        - The tickers are compared on the periods all of them and the benchmark have a return, so a ticker with
+        a short history shortens the sample of every ticker; a ticker without any return in the range is left out.
+        - The Average Excess Return is per period (per day with daily returns), not annualized.
+        - The upper p-value of the unstudentized SPA test is the Reality Check. arch's SPA and StepM do not divide
+        by ω̂ₖ, so they match `studentize=False`; arch's StepM also recenters the consistent way where Romano and
+        Wolf recenter every ticker at its average, which gives the same tickers when no ticker is clearly worse
+        than the benchmark.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_data_snooping_test()
+        ```
+
+        Which returns:
+
+        |                       | SPA    |
+        |:----------------------|:-------|
+        | Best Strategy         | XLK    |
+        | Average Excess Return | 0.0003 |
+        | Statistic             | 2.8281 |
+        | Lower P-Value         | 0.003  |
+        | Consistent P-Value    | 0.015  |
+        | Upper P-Value         | 0.015  |
+        | Strategies            | 9      |
+        | Observations          | 2513   |
+        """
+        validate_alpha(alpha)
+        validate_window("n_bootstrap", n_bootstrap, 1)
+        period = period if period else "daily"
+
+        check_period(period, PERIODS)
+        check_option("method", method, ("spa", "reality_check", "stepm"))
+
+        returns = (
+            self._historical_data[period]["Return"]
+            .loc[self._start_date : self._end_date]
+            .dropna(how="all", axis=1)
+        )
+        if BENCHMARK_TICKER not in returns.columns:
+            raise ValueError(
+                "The data-snooping test compares the tickers against the benchmark, which has no returns in this "
+                "range. Set benchmark_ticker or pass a benchmark with the data."
+            )
+
+        differences = (
+            self._filter_benchmark(returns, include_benchmark=False)
+            .sub(returns[BENCHMARK_TICKER], axis=0)
+            .dropna()
+        )
+
+        result = forecast_evaluation_model.get_data_snooping_test(
+            differences, method, alpha, n_bootstrap, block_size, studentize, seed
+        )
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding

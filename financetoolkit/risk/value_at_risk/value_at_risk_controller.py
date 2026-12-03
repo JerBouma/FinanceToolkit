@@ -304,6 +304,7 @@ class ValueAtRiskRisk:
         - EVT VaR = -(u + (Scale_GPD / xi) * ((alpha / p)^(-xi) - 1))
         - Kernel VaR solves mean(Φ((VaR - Return_i) / h)) = alpha, with h = Std * (4 / (3 * n))^(1/5)
         - GARCH VaR = Mu + Volatility_(t+1) * F^-1(alpha)
+        - Filtered historical VaR = Mu + Volatility_(t+1) * Quantile(z, alpha), with z_s = (Return_s - Mu) / Volatility_s
         - Expectile VaR = e, such that alpha * E[max(Return - e, 0)] = (1 - alpha) * E[max(e - Return, 0)]
 
         Where z is the standard normal quantile at alpha, Std the sample standard deviation (with n - 1 in the
@@ -321,15 +322,22 @@ class ValueAtRiskRisk:
         their fitted Shape and Skew. It responds to the latest volatility, where the other distributions weigh every
         return of the period equally. With `rolling`, the model is refitted every `refit_every` returns on the
         `rolling` returns before it, and the value at each date is the VaR of the next period given the returns up
-        to that date (McNeil and Frey 2000).
+        to that date (McNeil and Frey 2000). The filtered historical simulation takes the empirical quantile of the
+        standardized residuals z of that fit instead of a distribution's quantile (Barone-Adesi, Giannopoulos and
+        Vosper 1999; Hull and White 1998): the tail is that of the history, with its skewness and fat tails, scaled
+        to today's volatility, and `garch_distribution` only serves the fit.
 
-        For more information about the kernel and GARCH VaR, see the following sources:
+        For more information about the kernel, GARCH and filtered historical VaR, see the following sources:
 
         - Gourieroux, C., Laurent, J.P. and Scaillet, O. (2000). "Sensitivity Analysis of Values at Risk."
         Journal of Empirical Finance, 7(3-4), 225-245.
         - Silverman, B.W. (1986). "Density Estimation for Statistics and Data Analysis." Chapman and Hall.
         - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for Heteroscedastic
         Financial Time Series: An Extreme Value Approach." Journal of Empirical Finance, 7(3-4), 271-300.
+        - Barone-Adesi, G., Giannopoulos, K. and Vosper, L. (1999). "VaR without Correlations for Portfolios of
+        Derivative Securities." Journal of Futures Markets, 19(5), 583-602.
+        - Hull, J. and White, A. (1998). "Incorporating Volatility Updating into the Historical Simulation Method
+        for Value-at-Risk." Journal of Risk, 1(1), 5-19.
 
         The expectile VaR weighs how large the losses below it are, not only how often they occur, and is the only
         risk measure that is both coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014). It lies
@@ -341,7 +349,8 @@ class ValueAtRiskRisk:
         - Bellini, F., Klar, B., Müller, A. and Rosazza Gianin, E. (2014). "Generalized Quantiles as Risk
         Measures." Insurance: Mathematics and Economics, 54, 41-48.
 
-        Also known as: VaR, maximum expected loss, portfolio loss risk, expectile VaR, expectile.
+        Also known as: VaR, maximum expected loss, portfolio loss risk, expectile VaR, expectile, filtered historical
+        simulation, FHS.
 
         Referenced against:
         - scipy, gaussian_kde (kernel): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
@@ -367,8 +376,8 @@ class ValueAtRiskRisk:
             single day only nests observations when intraday data was fetched.
             rolling (int, optional): The rolling window size to use for the calculation. If set, VaR is
             calculated over a rolling window of this many periods across the full return history instead
-            of per `period` (e.g. a rolling 60-day VaR). Only available for the historic and GARCH
-            methods (the number of returns of every fit, at least 100); see `get_var_backtest` for a rolling, out-of-sample VaR path under the other
+            of per `period` (e.g. a rolling 60-day VaR). Only available for the historic, GARCH and filtered
+            historic methods (the number of returns of every fit, at least 100); see `get_var_backtest` for a rolling, out-of-sample VaR path under the other
             parametric distributions. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -380,28 +389,30 @@ class ValueAtRiskRisk:
             method (str, optional): The estimator of the VaR, a distribution or a model. Options are: "historic"
             (the empirical quantile), "gaussian" (normal distribution), "cornish-fisher" (Cornish-Fisher
             expansion), "studentt" (Student-T distribution), "evt" (Extreme Value Theory), "kernel" (Gaussian
-            kernel density), "garch" (GARCH-family model), "expectile" (the alpha expectile). Defaults to
-            "historic". The parametric distributions use
+            kernel density), "garch" (GARCH-family model), "filtered_historic" (filtered historical simulation),
+            "expectile" (the alpha expectile). Defaults to "historic". The parametric distributions use
             the sample standard deviation; "cornish-fisher" adjusts the gaussian quantile for the skewness and
             excess kurtosis of the returns (see `var_model.get_var_cornish_fisher`), "studentt" uses the
             quantile of a Student-T distribution fitted by maximum likelihood and "kernel" the quantile of a
             Gaussian kernel density of the returns. "garch" fits a GARCH-family model per ticker (and per period with
             `within_period`), which takes one to five seconds per fit and needs at least 100 returns; a ticker
-            or period with fewer is NaN.
+            or period with fewer is NaN. "filtered_historic" fits the same model.
             threshold_percentile (float, optional): Only used with the "evt" method. The percentile
             of losses above which the Generalized Pareto Distribution is fitted; `alpha` can be at most
             1 - `threshold_percentile`, and a larger `alpha` gives an empty result (with a logged error).
             The fit needs at least 10 losses above the threshold (about 200 returns at 0.95); a period
             with fewer is NaN, with a logged warning. Defaults to 0.95.
-            refit_every (int, optional): Only used with the "garch" method and `rolling`. The number of
-            returns between two fits; the fitted model filters the returns in between. Every refit after the
+            refit_every (int, optional): Only used with the GARCH and filtered historic methods and `rolling`.
+            The number of returns between two fits; the fitted model filters the returns in between. Every refit after the
             first starts from the previous fit and takes a fraction of a second. Defaults to 21.
-            garch_method (str, optional): Only used with the GARCH method. The variance model of `get_garch`.
+            garch_method (str, optional): Only used with the GARCH and filtered historic methods. The variance
+            model of `get_garch`.
             Options are: "garch" (GARCH), "gjr" (GJR-GARCH), "egarch"
             (EGARCH), "igarch" (IGARCH), "aparch" (APARCH), "tgarch" (threshold GARCH), "ngarch" (nonlinear GARCH),
             "avgarch" (absolute value GARCH), "nagarch" (nonlinear asymmetric GARCH), "component" (component GARCH),
             "figarch" (FIGARCH). Defaults to "garch".
-            garch_distribution (str, optional): Only used with the GARCH method. The innovation distribution.
+            garch_distribution (str, optional): Only used with the GARCH and filtered historic methods. The
+            innovation distribution.
             Options are: "normal" (normal), "t" (Student-t), "skewt" (Hansen's skewed
             Student-t), "skewt_fernandez_steel" (Fernández and Steel's skewed Student-t), "ged" (generalized error
             distribution), "johnson_su" (Johnson's SU). Defaults to "normal".
@@ -482,19 +493,20 @@ class ValueAtRiskRisk:
                 "evt",
                 "kernel",
                 "garch",
+                "filtered_historic",
                 "expectile",
             ],
         )
         _check_garch_options(garch_method, garch_distribution)
         validate_alpha(alpha)
-        if rolling and method not in ("historic", "garch"):
+        if rolling and method not in ("historic", "garch", "filtered_historic"):
             raise InvalidArgumentError(
-                "The rolling parameter is only available for method='historic' and "
-                "method='garch'. Use get_var_backtest to obtain a rolling, out-of-sample "
+                "The rolling parameter is only available for method='historic', method='garch' "
+                "and method='filtered_historic'. Use get_var_backtest to obtain a rolling, out-of-sample "
                 "VaR path under one of the other parametric distributions instead."
             )
 
-        if method == "garch":
+        if method in ("garch", "filtered_historic"):
             value_at_risk = var_model.get_var_garch(
                 (
                     self._historical_data[period]["Return"]
@@ -506,6 +518,7 @@ class ValueAtRiskRisk:
                 refit_every,
                 garch_method,
                 garch_distribution,
+                filtered=method == "filtered_historic",
             )
         elif rolling:
             returns = self._historical_data[period]["Return"]
@@ -604,6 +617,7 @@ class ValueAtRiskRisk:
         - EVT CVaR = -(VaR_loss + Scale_GPD - xi * u) / (1 - xi)
         - Kernel CVaR = mean(Return_i * Φ(u_i) - h * φ(u_i)) / alpha, with u_i = (VaR_kernel - Return_i) / h
         - GARCH CVaR = Mu + Volatility_(t+1) * E[z | z <= F^-1(alpha)]
+        - Filtered historical CVaR = Mu + Volatility_(t+1) * Mean(z_s | z_s <= Quantile(z, alpha))
 
         Where the Student-T v, Location and Scale are fitted by maximum likelihood (NaN for v <= 1), z_cf is the
         Cornish-Fisher quantile of `get_value_at_risk`, and u, xi, Scale_GPD and VaR_loss are the loss threshold,
@@ -612,7 +626,10 @@ class ValueAtRiskRisk:
         density of the returns with Silverman's bandwidth h = Std * (4 / (3 * n))^(1/5) (Scaillet 2004), with Φ
         and φ the standard normal distribution and density. The GARCH CVaR is the conditional CVaR of the next
         period, with Mu, Volatility_(t+1) and the standardized innovations z with distribution function F of the
-        GARCH VaR of `get_value_at_risk` (McNeil and Frey 2000).
+        GARCH VaR of `get_value_at_risk` (McNeil and Frey 2000). The filtered historical CVaR averages the
+        standardized residuals z_s = (Return_s - Mu) / Volatility_s of the fit at or below their empirical alpha
+        quantile instead (Barone-Adesi, Giannopoulos and Vosper 1999), see the filtered historical VaR of
+        `get_value_at_risk`.
 
         With a list of tail probabilities in `alpha`, the result is the Weighted Conditional Value at Risk,
         the weighted sum of the CVaR at each of them:
@@ -627,6 +644,8 @@ class ValueAtRiskRisk:
 
         - Acerbi, C. (2002). "Spectral Measures of Risk: A Coherent Representation of Subjective Risk
         Aversion." Journal of Banking & Finance, 26(7), 1505-1518.
+        - Barone-Adesi, G., Giannopoulos, K. and Vosper, L. (1999). "VaR without Correlations for Portfolios of
+        Derivative Securities." Journal of Futures Markets, 19(5), 583-602.
         - Cajas, D. (2021). "OWA Portfolio Optimization: A Disciplined Convex Programming Framework."
         SSRN Electronic Journal.
         - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for Heteroscedastic
@@ -659,8 +678,8 @@ class ValueAtRiskRisk:
             single day only nests observations when intraday data was fetched.
             rolling (int, optional): The rolling window size to use for the calculation. If set, CVaR is
             calculated over a rolling window of this many periods across the full return history instead
-            of per `period` (e.g. a rolling 60-day CVaR). Only available for the historic and GARCH
-            methods (the number of returns of every fit, at least 100); see `get_acerbi_szekely_test` for a rolling, out-of-sample CVaR path under the
+            of per `period` (e.g. a rolling 60-day CVaR). Only available for the historic, GARCH and filtered
+            historic methods (the number of returns of every fit, at least 100); see `get_acerbi_szekely_test` for a rolling, out-of-sample CVaR path under the
             other parametric distributions. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -673,8 +692,9 @@ class ValueAtRiskRisk:
             (the empirical tail average), "gaussian" (normal distribution), "studentt" (Student-T distribution),
             "laplace" (Laplace distribution), "logistic" (logistic distribution), "cornish-fisher" (Cornish-Fisher
             expansion), "evt" (Extreme Value Theory), "kernel" (Gaussian kernel density), "garch" (GARCH-family
-            model). Defaults to "historic". "garch" fits a GARCH-family
-            model per ticker (and per period with `within_period`), see `get_value_at_risk`.
+            model), "filtered_historic" (filtered historical simulation). Defaults to "historic". "garch" and
+            "filtered_historic" fit a GARCH-family model per ticker (and per period with `within_period`), see
+            `get_value_at_risk`.
             threshold_percentile (float, optional): Only used with the "evt" method. The percentile
             of losses above which the Generalized Pareto Distribution is fitted; `alpha` can be at most
             1 - `threshold_percentile`, and a larger `alpha` gives an empty result (with a logged error).
@@ -682,14 +702,16 @@ class ValueAtRiskRisk:
             with fewer is NaN, with a logged warning. Defaults to 0.95.
             alpha_weights (list[float] | None, optional): The weight of the CVaR at each tail probability in `alpha`,
             non-negative and summing to 1. Defaults to None, which weighs every tail probability equally.
-            refit_every (int, optional): Only used with the "garch" method and `rolling`. The number of
-            returns between two fits. Defaults to 21.
-            garch_method (str, optional): Only used with the GARCH method. The variance model of `get_garch`.
+            refit_every (int, optional): Only used with the GARCH and filtered historic methods and `rolling`.
+            The number of returns between two fits. Defaults to 21.
+            garch_method (str, optional): Only used with the GARCH and filtered historic methods. The variance
+            model of `get_garch`.
             Options are: "garch" (GARCH), "gjr" (GJR-GARCH), "egarch"
             (EGARCH), "igarch" (IGARCH), "aparch" (APARCH), "tgarch" (threshold GARCH), "ngarch" (nonlinear GARCH),
             "avgarch" (absolute value GARCH), "nagarch" (nonlinear asymmetric GARCH), "component" (component GARCH),
             "figarch" (FIGARCH). Defaults to "garch".
-            garch_distribution (str, optional): Only used with the GARCH method. The innovation distribution.
+            garch_distribution (str, optional): Only used with the GARCH and filtered historic methods. The
+            innovation distribution.
             Options are: "normal" (normal), "t" (Student-t), "skewt" (Hansen's skewed
             Student-t), "skewt_fernandez_steel" (Fernández and Steel's skewed Student-t), "ged" (generalized error
             distribution), "johnson_su" (Johnson's SU). Defaults to "normal".
@@ -763,10 +785,10 @@ class ValueAtRiskRisk:
                 "Set within_period=True to calculate growth."
             )
 
-        if rolling and method not in ("historic", "garch"):
+        if rolling and method not in ("historic", "garch", "filtered_historic"):
             raise InvalidArgumentError(
-                "The rolling parameter is only available for method='historic' and "
-                "method='garch'. Use get_acerbi_szekely_test to obtain a rolling, "
+                "The rolling parameter is only available for method='historic', method='garch' "
+                "and method='filtered_historic'. Use get_acerbi_szekely_test to obtain a rolling, "
                 "out-of-sample CVaR path under one of the other parametric distributions instead."
             )
 
@@ -788,6 +810,14 @@ class ValueAtRiskRisk:
                 method=garch_method,
                 distribution=garch_distribution,
             ),
+            "filtered_historic": functools.partial(
+                cvar_model.get_cvar_garch,
+                window_size=rolling,
+                refit_every=refit_every,
+                method=garch_method,
+                distribution=garch_distribution,
+                filtered=True,
+            ),
         }
 
         check_option("method", method, list(estimators))
@@ -801,8 +831,8 @@ class ValueAtRiskRisk:
             returns = self._historical_data[period]["Return"]
             conditional_values_at_risk = [
                 (
-                    estimators["garch"](returns, tail)
-                    if method == "garch"
+                    estimators[method](returns, tail)
+                    if method in ("garch", "filtered_historic")
                     else cvar_model.get_cvar_historic(returns, tail, window=rolling)
                 )
                 for tail in alphas

@@ -3735,3 +3735,69 @@ def test_get_relative_valuation(recorder, models_module):
     assert valuation.loc[("AAPL", "Predicted Price-to-Earnings")].isna().all()
     with pytest.raises(InvalidArgumentError, match="method must be one of"):
         models_module.get_relative_valuation(method="ev_to_ebitda")
+
+
+def _synthetic_rating_table():
+    import pandas as pd  # noqa: PLC0415
+
+    bounds = [-100000, 0.8, 1.5, 2.5, 4.25, 8.5]
+    return pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "Firm Type": firm_type,
+                    "Lower": [bound * scale for bound in bounds],
+                    "Upper": [bound * scale for bound in bounds[1:]] + [100000],
+                    "Rating": ["D", "CCC", "B", "BBB", "A", "AAA"],
+                    "Default Spread": [0.19, 0.09, 0.03, 0.011, 0.008, 0.004],
+                }
+            )
+            for firm_type, scale in (("Large", 1), ("Small", 1.5), ("Financial", 0.3))
+        ]
+    )
+
+
+def test_get_weighted_average_cost_of_capital_market_debt(
+    recorder, models_module, monkeypatch
+):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        damodaran_model, "get_synthetic_rating_table", _synthetic_rating_table
+    )
+    wacc = models_module.get_weighted_average_cost_of_capital(
+        debt_value="market", debt_maturity=7, rounding=15
+    )
+    recorder.capture(wacc.round(4))
+
+    rating = models_module.get_synthetic_credit_rating(rounding=15)
+    msft = wacc.loc["MSFT"]
+    cost = rating.loc[("MSFT", "Pre-tax Cost of Debt"), "2021"]
+    interest = models_module._income_statement.loc[("MSFT", "Interest Expense"), "2021"]
+    debt = models_module._balance_sheet_statement.loc[("MSFT", "Total Debt"), "2021"]
+    assert msft.loc["Cost of Debt", "2021"] == pytest.approx(cost)
+    assert msft.loc["Market Value Debt", "2021"] == pytest.approx(
+        abs(interest) * (1 - (1 + cost) ** -7) / cost + debt / (1 + cost) ** 7
+    )
+    with pytest.raises(InvalidArgumentError, match="debt_value must be one of"):
+        models_module.get_weighted_average_cost_of_capital(debt_value="face")
+
+
+def test_get_optimal_capital_structure(recorder, models_module, monkeypatch):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        damodaran_model, "get_synthetic_rating_table", _synthetic_rating_table
+    )
+    structure = models_module.get_optimal_capital_structure(market_risk_premium=0.05)
+    recorder.capture(structure)
+
+    for ticker in ("AAPL", "MSFT"):
+        wacc = structure.loc[ticker, "Weighted Average Cost of Capital"]
+        assert structure.loc[ticker, "Optimal"].sum() == 1
+        assert structure.loc[ticker, "Optimal"].idxmax() == wacc.idxmin()
+    assert structure.loc[("AAPL", 0.0), "Cost of Equity"] == pytest.approx(
+        structure.loc[("AAPL", 0.0), "Weighted Average Cost of Capital"]
+    )
+    with pytest.raises(InvalidArgumentError, match="firm_type must be one of"):
+        models_module.get_optimal_capital_structure(firm_type="tiny")

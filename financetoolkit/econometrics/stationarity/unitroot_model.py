@@ -749,12 +749,19 @@ def get_gls_detrended(
 
     The formula is as follows:
 
-    - zₜ = 1 (constant) or zₜ = (1, t) (constant and trend), t = 1..T
-    - ᾱ = 1 + c̄ / T, with c̄ = -7 (constant) or -13.5 (constant and trend)
-    - y_ᾱ = (y₁, y₂ - ᾱ·y₁, ..., y_T - ᾱ·y_T₋₁) and z_ᾱ alike
-    - δ̂ = the OLS coefficients of y_ᾱ on z_ᾱ, with S(ᾱ) its residual sum of squares
-    - ỹₜ = yₜ - zₜ'δ̂
-    - S(1) = the residual sum of squares of the same regression at ᾱ = 1
+    - bar(alpha) = 1 + bar(c) / T
+    - y_{alpha,1} = y_1
+    - y_{alpha,t} = y_t - bar(alpha) * y(t-1)
+    - hat(delta) = (Z_alpha' * Z_alpha)^(-1) * Z_alpha' * Y_alpha
+    - S(bar(alpha)) = U' * U
+    - where U = Y_alpha - Z_alpha * hat(delta)
+    - y_{d,t} = y_t - z_t' * hat(delta)
+
+    with z_t = 1 (constant) or z_t = (1, t) (constant and trend), t = 1, ..., T, and
+    bar(c) = -7 (constant) or -13.5 (constant and trend). Y_alpha stacks the quasi-differences
+    y_{alpha,t} for t = 1, ..., T, and Z_alpha the quasi-differences of z_t alike. S(bar(alpha))
+    is the residual sum of squares, y_{d,t} the detrended series and S(1) the residual sum of
+    squares of the same regression at bar(alpha) = 1.
 
     For more information about the method, see the following paper:
 
@@ -802,9 +809,12 @@ def get_autoregressive_fit(
 
     The formula is as follows:
 
-    - Δyₜ = [constant] + [trend] + b₀·yₜ₋₁ + Σ(j=1..k) bⱼ·Δyₜ₋ⱼ + eₜ, t = `start` + 1..T, with
-      k = `lags` and `start` = k by default (the first observation with every lag)
-    - σ̂² = Σêₜ² / (n - m), with n the observations and m the coefficients
+    - Delta y_t = c + beta * t + b_0 * y(t-1) + sum(j=1..k, b_j * Delta y(t-j)) + e_t
+    - hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
+
+    for t = `start` + 1, ..., T, with the constant c and the trend beta * t only when the
+    `regression` includes them, k = `lags` and `start` = k by default (the first observation
+    with every lag), n the observations and m the coefficients.
 
     Args:
         values (np.ndarray): The series, without missing values.
@@ -851,8 +861,13 @@ def get_dickey_fuller_statistic(values: np.ndarray, lags: int) -> float:
 
     The formula is as follows:
 
-    - Δyₜ = γ·yₜ₋₁ + Σ(i=1..p) δᵢ·Δyₜ₋ᵢ + εₜ, t = p + 2..T, by OLS
-    - ADF = γ̂ / SE(γ̂), with SE(γ̂)² = σ̂²·[(X'X)⁻¹]₁₁ and σ̂² = Σε̂ₜ² / (n - p - 1)
+    - Delta y_t = gamma * y(t-1) + sum(i=1..p, delta_i * Delta y(t-i)) + epsilon_t
+    - ADF = hat(gamma) / SE(hat(gamma))
+    - SE(hat(gamma))^2 = hat(sigma)^2 * V_{1,1}
+    - where V = (X' * X)^(-1)
+    - where hat(sigma)^2 = sum(hat(epsilon_t)^2) / (n - p - 1)
+
+    fitted by OLS for t = p + 2, ..., T.
 
     Args:
         values (np.ndarray): The series, without missing values.
@@ -889,12 +904,14 @@ def get_dfgls_test(
 
     The formula is as follows:
 
-    - ỹ = the GLS-detrended series at ᾱ = 1 + c̄ / T, with c̄ = -7 (constant) or -13.5 (constant
-      and trend), see `get_gls_detrended`
-    - Δỹₜ = γ·ỹₜ₋₁ + Σ(i=1..p) δᵢ·Δỹₜ₋ᵢ + εₜ, without deterministic terms
-    - DF-GLS = γ̂ / SE(γ̂)
-    - p = `lags`, or the number of lags that minimises the AIC up to `max_lag`, as in the
-      Augmented Dickey-Fuller test
+    - bar(alpha) = 1 + bar(c) / T
+    - Delta y_{d,t} = gamma * y_d(t-1) + sum(i=1..p, delta_i * Delta y_d(t-i)) + epsilon_t
+    - DF GLS = hat(gamma) / SE(hat(gamma))
+
+    with y_d the GLS-detrended series at bar(alpha) (see `get_gls_detrended`),
+    bar(c) = -7 (constant) or -13.5 (constant and trend), the regression without
+    deterministic terms and p = `lags`, or the number of lags that minimises the AIC up to
+    `max_lag`, as in the Augmented Dickey-Fuller test.
 
     With a constant the statistic has the Dickey-Fuller distribution without deterministic
     terms, so its p-value and critical values are MacKinnon's (1994, 2010); with a trend the
@@ -996,14 +1013,18 @@ def get_ers_point_optimal_test(
 
     The formula is as follows:
 
-    - S(ᾱ) and S(1) = the residual sums of squares of the quasi-differenced series on its
-      quasi-differenced deterministic terms at ᾱ = 1 + c̄ / T and at 1, with c̄ = -7 (constant)
-      or -13.5 (constant and trend), see `get_gls_detrended`
-    - Δyₜ = μ + [β·t] + b₀·yₜ₋₁ + Σ(j=1..k) bⱼ·Δyₜ₋ⱼ + eₜ by OLS, with k = `lags` or the number of
-      lags that minimises the AIC up to `max_lag`
-    - ω̂² = σ̂² / (1 - Σ(j=1..k) b̂ⱼ)², the autoregressive estimate of the spectral density at
-      frequency zero, with σ̂² = Σêₜ² / (n - m)
-    - P_T = (S(ᾱ) - ᾱ·S(1)) / ω̂²
+    - bar(alpha) = 1 + bar(c) / T
+    - Delta y_t = mu + beta * t + b_0 * y(t-1) + sum(j=1..k, b_j * Delta y(t-j)) + e_t
+    - hat(omega)^2 = hat(sigma)^2 / (1 - sum(j=1..k, hat(b_j)))^2
+    - where hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
+    - P_T = (S(bar(alpha)) - bar(alpha) * S(1)) / hat(omega)^2
+
+    with S(bar(alpha)) and S(1) the residual sums of squares of the quasi-differenced series
+    on its quasi-differenced deterministic terms at bar(alpha) and at 1, bar(c) = -7
+    (constant) or -13.5 (constant and trend), see `get_gls_detrended`. The autoregression is
+    fitted by OLS, with the trend beta * t only with a trend and k = `lags` or the number of
+    lags that minimises the AIC up to `max_lag`. hat(omega)^2 is the autoregressive estimate
+    of the spectral density at frequency zero.
 
     Small values reject the unit root. The critical values are those of Table I of Elliott,
     Rothenberg and Stock (1996), interpolated in 1 / T; the paper gives no p-values.
@@ -1086,18 +1107,23 @@ def get_ng_perron_test(
 
     The formula is as follows:
 
-    - ỹ = the GLS-detrended series at ᾱ = 1 + c̄ / T, with c̄ = -7 (constant) or -13.5 (constant
-      and trend), see `get_gls_detrended`
-    - κ = Σ(t=2..T) ỹₜ₋₁² / T²
-    - s²_AR = σ̂ₖ² / (1 - Σ(j=1..k) b̂ⱼ)², from Δỹₜ = b₀·ỹₜ₋₁ + Σ(j=1..k) bⱼ·Δỹₜ₋ⱼ + eₜ
-    - MZα = (ỹ_T² / T - s²_AR) / (2·κ)
-    - MSB = √(κ / s²_AR)
-    - MZt = MZα·MSB
-    - MPT = (c̄²·κ - c̄·ỹ_T² / T) / s²_AR with a constant, (c̄²·κ + (1 - c̄)·ỹ_T² / T) / s²_AR with a
-      trend
-    - k minimises the modified AIC, MAIC(k) = ln(σ̂ₖ²) + 2·(τ(k) + k) / (T - k_max), with
-      τ(k) = b̂₀²·Σỹₜ₋₁² / σ̂ₖ², every k from 0 to k_max = `max_lag` fitted on the same sample
-      (the observations after k_max) with σ̂ₖ² = Σêₜ² / (T - k_max)
+    - bar(alpha) = 1 + bar(c) / T
+    - kappa = sum(t=2..T, y_d(t-1)^2) / T^2
+    - Delta y_{d,t} = b_0 * y_d(t-1) + sum(j=1..k, b_j * Delta y_d(t-j)) + e_t
+    - s_AR^2 = hat(sigma_k)^2 / (1 - sum(j=1..k, hat(b_j)))^2
+    - MZ_alpha = (y_{d,T}^2 / T - s_AR^2) / (2 * kappa)
+    - MSB = sqrt(kappa / s_AR^2)
+    - MZ_t = MZ_alpha * MSB
+    - MP_T = (bar(c)^2 * kappa - bar(c) * y_{d,T}^2 / T) / s_AR^2
+    - MP_T = (bar(c)^2 * kappa + (1 - bar(c)) * y_{d,T}^2 / T) / s_AR^2
+    - MAIC(k) = ln(hat(sigma_k)^2) + 2 * (tau(k) + k) / (T - k_max)
+    - tau(k) = hat(b_0)^2 * sum(y_d(t-1)^2) / hat(sigma_k)^2
+    - hat(sigma_k)^2 = sum(hat(e_t)^2) / (T - k_max)
+
+    with y_d the GLS-detrended series at bar(alpha) (see `get_gls_detrended`) and bar(c) = -7
+    (constant) or -13.5 (constant and trend). The first MP_T is with a constant, the second
+    with a trend. k minimises the modified AIC, every k from 0 to k_max = `max_lag` fitted on
+    the same sample (the observations after k_max).
 
     All four statistics reject the unit root when they are below their critical value; the
     critical values are the asymptotic ones of Table 1 of Ng and Perron (2001), which gives no

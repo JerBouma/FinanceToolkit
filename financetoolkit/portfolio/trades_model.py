@@ -50,15 +50,16 @@ def get_trades(
     transaction are spread over its units, so a trade carries the share of the costs of its
     entry and of its exit that belongs to its units.
 
-    The formula is as follows:
+    The formula is as follows, with Direction 1 for a long and -1 for a short trade:
 
-    - Gross PnL = Size × (Exit Price − Entry Price) × Direction, with Direction 1 for a long
-      and −1 for a short trade
-    - Costs = |Entry Costs| × Size / |Entry Volume| + |Exit Costs| × Size / |Exit Volume|
-    - PnL = Gross PnL − Costs
-    - Return = PnL / (Size × Entry Price)
-    - Duration (Days) = Exit Date − Entry Date in calendar days, Duration (Periods) the number
-      of trading dates from the entry to the exit
+    - Gross PnL = Size * (Exit Price - Entry Price) * Direction
+    - Costs = abs(Entry Costs) * Size / abs(Entry Volume) + abs(Exit Costs) * Size / abs(Exit Volume)
+    - PnL = Gross PnL - Costs
+    - Return = PnL / (Size * Entry Price)
+    - Duration Days = Exit Date - Entry Date
+
+    Duration Days is the column Duration (Days), in calendar days, and Duration (Periods) is
+    the number of trading dates from the entry to the exit.
 
     Shares similar logic:
     - vectorbt, Trades: https://vectorbt.dev/api/portfolio/trades/#vectorbt.portfolio.trades.Trades
@@ -377,21 +378,26 @@ def get_trade_statistics(
     they lasted and how they followed each other. Every statistic but the counts, the Open
     PnL and the coverage is calculated on the closed trades, in the order they closed.
 
-    The formula is as follows:
+    The formula is as follows, with PnL_i the PnL of each of the N closed trades, of which
+    N_Win made a profit and N_Loss a loss:
 
-    - Win Rate = W = number of trades with PnL > 0 / number of closed trades (a trade without
-      a profit or loss counts as neither a win nor a loss)
-    - Payoff Ratio = R = mean(PnL⁺) / |mean(PnL⁻)|
-    - Profit Factor = Σ PnL⁺ / |Σ PnL⁻|
-    - Expectancy = W × mean(PnL⁺) − L × |mean(PnL⁻)|, with L the share of losing trades, which
-      equals the mean PnL per trade
-    - Expectancy Ratio = Expectancy / |mean(PnL⁻)|, the expectancy in multiples of the
-      average loss
-    - SQN = √n × mean(PnL) / std(PnL), with n closed trades and ddof=1
-    - Kelly Criterion = W − (1 − W) / R
-    - Coverage = share of trading dates with at least one trade held, Overlap Coverage =
-      share of those dates with more than one, as vectorbt defines them for its ranges
-      (Ranges.coverage)
+    - Win Rate = N_Win / N
+    - Average Win = sum(i=1..N, max(PnL_i, 0)) / N_Win
+    - Average Loss = sum(i=1..N, min(PnL_i, 0)) / N_Loss
+    - Payoff Ratio = Average Win / abs(Average Loss)
+    - Profit Factor = sum(i=1..N, max(PnL_i, 0)) / abs(sum(i=1..N, min(PnL_i, 0)))
+    - Expectancy = Win Rate * Average Win - N_Loss / N * abs(Average Loss)
+    - Expectancy Ratio = Expectancy / abs(Average Loss)
+    - SQN = sqrt(N) * mean(PnL_i) / std(PnL_i)
+    - Kelly Criterion = Win Rate - (1 - Win Rate) / Payoff Ratio
+    - Coverage = N_Held / N_Dates
+    - Overlap Coverage = N_Overlap / N_Held
+
+    A trade without a profit or loss counts as neither a win nor a loss, the Expectancy
+    equals the mean PnL per trade (in multiples of the average loss for the Expectancy
+    Ratio) and the standard deviation takes ddof=1. Of the N_Dates trading dates, N_Held
+    have at least one trade held and N_Overlap more than one, as vectorbt defines the
+    coverage for its ranges (Ranges.coverage).
 
     Tharp defines the expectancy and the System Quality Number on R-multiples, the PnL of
     every trade divided by the risk taken on it (the distance to its initial stop). A trade
@@ -408,8 +414,9 @@ def get_trade_statistics(
     currency. The expectancy here is vectorbt's, in currency per trade; backtesting.py's
     "Expectancy [%]" is the mean trade return, here the "Average Trade". backtesting.py takes
     the profit factor from the trade returns rather than the PnL and averages the trade
-    returns geometrically. The Kelly fraction is Kelly's f* = W − (1 − W)/R for a bet that wins
-    R times what it loses, as backtesting.py calculates it from the PnL of the trades.
+    returns geometrically. The Kelly fraction is Kelly's f* = W − (1 − W)/R for a bet won with
+    probability W (the win rate) that wins R times what it loses (the payoff ratio), as
+    backtesting.py calculates it from the PnL of the trades.
 
     For more information, see the following sources:
 
@@ -503,11 +510,18 @@ def get_average_holding_period(positions: pd.Series) -> float:
     date of the flip. Units still held at the end are not counted, as their holding period
     has not ended.
 
-    The formula is as follows:
+    The formula is as follows, with p_t the position on date t, t the calendar days since the
+    first date and Closed_t the units closed on date t:
 
-    - Average Entry Time_t = (Average Entry Time_t-1 × |p_t-1| + t × |Δp_t|) / |p_t| when the
-      position grows
-    - Holding Period = Σ (t − Average Entry Time) × |units closed at t| / Σ |units closed|
+    - Average Entry Time_t = (Average Entry Time_{t-1} * abs(p_{t-1}) + t * abs(p_t - p_{t-1})) / abs(p_t) if
+      (p_t - p_{t-1}) * p_{t-1} >= 0
+    - Average Entry Time_t = t if p_t * p_{t-1} < 0
+    - Closed_t = min(abs(p_t - p_{t-1}), abs(p_{t-1})) if (p_t - p_{t-1}) * p_{t-1} < 0
+    - Closed_t = 0 if (p_t - p_{t-1}) * p_{t-1} >= 0
+    - Holding Period = sum(t=1..T, (t - Average Entry Time_{t-1}) * Closed_t) / sum(t=1..T, Closed_t)
+
+    The first line applies when the position grows or opens from flat (and not when it ends
+    flat), the second when it flips; a position that shrinks keeps its average entry time.
 
     Over a position that ends flat, this equals the average duration of its FIFO trades
     weighted by their size, as both add up the same entry and exit times of every unit.

@@ -87,18 +87,32 @@ def get_shapiro_wilk_test(values: np.ndarray) -> pd.Series:
 
     The formula is as follows:
 
-    - W = (Σ aᵢ·x₍ᵢ₎)² / Σ(xᵢ - mean(x))², with x₍ᵢ₎ the i-th smallest value
-    - mᵢ = Φ⁻¹((i - 3/8) / (n + 1/4)), cᵢ = mᵢ / ‖m‖ and u = 1 / √n
-    - aₙ = cₙ + 0.221157u - 0.147981u² - 2.071190u³ + 4.434685u⁴ - 2.706056u⁵ and, from
-      6 observations, aₙ₋₁ = cₙ₋₁ + 0.042981u - 0.293762u² - 1.752461u³ + 5.682633u⁴ - 3.582633u⁵
-    - aᵢ = mᵢ / √φ for the other i, with φ = (‖m‖² - 2mₙ² - 2mₙ₋₁²) / (1 - 2aₙ² - 2aₙ₋₁²) (only
-      the largest term below 6 observations), and a₁ = -aₙ, a₂ = -aₙ₋₁
-    - From 12 observations: z = (ln(1 - W) - μ) / σ, with μ = -1.5861 - 0.31082·L - 0.083751·L²
-      + 0.0038915·L³, ln σ = -0.4803 - 0.082676·L + 0.0030302·L² and L = ln(n)
-    - From 4 to 11 observations: z = (-ln(γ - ln(1 - W)) - μ) / σ, with γ = -2.273 + 0.459n,
-      μ = 0.5440 - 0.39978n + 0.025054n² - 0.0006714n³ and
-      ln σ = 1.3822 - 0.77857n + 0.062767n² - 0.0020322n³
-    - P-Value = 1 - Φ(z), and for 3 observations exactly (6 / π)·(arcsin(√W) - arcsin(√(3/4)))
+    - W = sum(i=1..n, a_i * y_i)^2 / sum(i=1..n, (x_i - mean(x))^2)
+    - m_i = Phi_inv((i - 3 / 8) / (n + 1 / 4))
+    - c_i = m_i / sqrt(sum(j=1..n, m_j^2))
+    - u = 1 / sqrt(n)
+    - a_n = c_n + 0.221157 * u - 0.147981 * u^2 - 2.071190 * u^3 + 4.434685 * u^4 - 2.706056 * u^5
+    - a_{n-1} = c_{n-1} + 0.042981 * u - 0.293762 * u^2 - 1.752461 * u^3 + 5.682633 * u^4 - 3.582633 * u^5
+    - a_i = m_i / sqrt(phi)
+    - where phi = (sum(j=1..n, m_j^2) - 2 * m_n^2 - 2 * m_{n-1}^2) / (1 - 2 * a_n^2 - 2 * a_{n-1}^2)
+    - a_1 = -a_n
+    - a_2 = -a_{n-1}
+    - z = (ln(1 - W) - mu) / sigma if n >= 12
+    - mu = -1.5861 - 0.31082 * L - 0.083751 * L^2 + 0.0038915 * L^3 if n >= 12
+    - ln(sigma) = -0.4803 - 0.082676 * L + 0.0030302 * L^2 if n >= 12
+    - L = ln(n)
+    - z = (-ln(gamma - ln(1 - W)) - mu) / sigma if n <= 11
+    - gamma = -2.273 + 0.459 * n
+    - mu = 0.5440 - 0.39978 * n + 0.025054 * n^2 - 0.0006714 * n^3 if n <= 11
+    - ln(sigma) = 1.3822 - 0.77857 * n + 0.062767 * n^2 - 0.0020322 * n^3 if n <= 11
+    - P Value = 1 - Phi(z) if n >= 4
+    - P Value = (6 / pi) * (arctan(sqrt(W / (1 - W))) - pi / 3) if n = 3
+
+    with y_i the i-th smallest value, Phi the standard normal distribution function and
+    Phi_inv its quantile function. a_{n-1} applies from 6 observations; a_i = m_i / sqrt(phi)
+    holds for the other i, with phi taking only the largest term (a_n, m_n) below 6
+    observations. The 3-observation p-value is the exact (6 / pi) * (arcsin(sqrt(W)) -
+    arcsin(sqrt(3 / 4))).
 
     For more information, see the following papers:
 
@@ -196,14 +210,18 @@ def get_anderson_darling_test(values: np.ndarray) -> pd.Series:
 
     The formula is as follows:
 
-    - zᵢ = (x₍ᵢ₎ - mean(x)) / s, the ordered sample standardised with the standard deviation s
-      (ddof = 1)
-    - A² = -n - (1 / n)·Σ(i=1..n) (2i - 1)·(ln Φ(zᵢ) + ln(1 - Φ(zₙ₊₁₋ᵢ)))
-    - A* = A²·(1 + 0.75 / n + 2.25 / n²)
-    - P-Value = 1 - exp(-13.436 + 101.14A* - 223.73A*²) for A* < 0.2,
-      1 - exp(-8.318 + 42.796A* - 59.938A*²) for A* < 0.34, exp(0.9177 - 4.279A* - 1.38A*²) for
-      A* < 0.6 and exp(1.2937 - 5.709A* + 0.0186A*²) above, which falls until A* = 153.467 (the
-      bottom of the parabola) and is 0 beyond it
+    - z_i = (y_i - mean(x)) / s
+    - A^2 = -n - sum(i=1..n, (2 * i - 1) * (ln(Phi(z_i)) + ln(1 - Phi(z_{n+1-i})))) / n
+    - A_adj = A^2 * (1 + 0.75 / n + 2.25 / n^2)
+    - P Value = 1 - exp(-13.436 + 101.14 * A_adj - 223.73 * A_adj^2) if A_adj < 0.2
+    - P Value = 1 - exp(-8.318 + 42.796 * A_adj - 59.938 * A_adj^2) if A_adj < 0.34
+    - P Value = exp(0.9177 - 4.279 * A_adj - 1.38 * A_adj^2) if A_adj < 0.6
+    - P Value = exp(1.2937 - 5.709 * A_adj + 0.0186 * A_adj^2) if A_adj <= 153.467
+    - P Value = 0 if A_adj > 153.467
+
+    with y_i the i-th smallest value, s the standard deviation (ddof = 1) and Phi the standard
+    normal distribution function. The p-value lines apply in order, the first whose condition
+    holds; the last parabola falls until A_adj = 153.467, its bottom.
 
     For more information, see the following papers:
 
@@ -291,12 +309,15 @@ def get_lilliefors_test(values: np.ndarray) -> pd.Series:
 
     The formula is as follows:
 
-    - zᵢ = (x₍ᵢ₎ - mean(x)) / s, the ordered sample standardised with the standard deviation s
-      (ddof = 1)
-    - D = max(max(i / n - Φ(zᵢ)), max(Φ(zᵢ) - (i - 1) / n))
-    - P-Value = exp(-7.01256·D'²·(n' + 2.78019) + 2.99587·D'·√(n' + 2.78019) - 0.122119
-      + 0.974598 / √n' + 1.67997 / n'), with D' = D and n' = n up to 100 observations and
-      D' = D·(n / 100)^0.49 and n' = 100 above, when that is at most 0.10
+    - z_i = (y_i - mean(x)) / s
+    - D = max(max(i / n - Phi(z_i)), max(Phi(z_i) - (i - 1) / n))
+    - n_a = min(n, 100)
+    - D_a = D * (n / n_a)^0.49
+    - P Value = exp(-7.01256 * D_a^2 * (n_a + 2.78019) + 2.99587 * D_a * sqrt(n_a + 2.78019) + C)
+    - where C = -0.122119 + 0.974598 / sqrt(n_a) + 1.67997 / n_a
+
+    with y_i the i-th smallest value, s the standard deviation (ddof = 1) and Phi the standard
+    normal distribution function. The P Value above is used when it is at most 0.10.
 
     For more information, see the following papers:
 
@@ -373,15 +394,23 @@ def get_dagostino_pearson_test(values: np.ndarray) -> pd.Series:
 
     The formula is as follows:
 
-    - √b₁ = m₃ / m₂^(3/2) and b₂ = m₄ / m₂², with mₖ = (1 / n)·Σ(xᵢ - mean(x))ᵏ
-    - Skewness: Y = √b₁·√((n + 1)(n + 3) / (6(n - 2))),
-      β₂ = 3(n² + 27n - 70)(n + 1)(n + 3) / ((n - 2)(n + 5)(n + 7)(n + 9)), W² = -1 + √(2(β₂ - 1)),
-      δ = 1 / √(ln W), α = √(2 / (W² - 1)) and Z₁ = δ·ln(Y / α + √((Y / α)² + 1))
-    - Kurtosis: x = (b₂ - 3(n - 1) / (n + 1)) / √(24n(n - 2)(n - 3) / ((n + 1)²(n + 3)(n + 5))),
-      √β₁ = 6(n² - 5n + 2) / ((n + 7)(n + 9))·√(6(n + 3)(n + 5) / (n(n - 2)(n - 3))),
-      A = 6 + (8 / √β₁)·(2 / √β₁ + √(1 + 4 / β₁)) and
-      Z₂ = (1 - 2 / (9A) - ∛((1 - 2 / A) / (1 + x·√(2 / (A - 4))))) / √(2 / (9A))
-    - K² = Z₁² + Z₂², chi-squared with 2 degrees of freedom
+    - sqrt(b_1) = m_3 / m_2^(3 / 2)
+    - b_2 = m_4 / m_2^2
+    - where m_k = sum(i=1..n, (x_i - mean(x))^k) / n
+    - Y = sqrt(b_1) * sqrt((n + 1) * (n + 3) / (6 * (n - 2)))
+    - beta_2 = 3 * (n^2 + 27 * n - 70) * (n + 1) * (n + 3) / ((n - 2) * (n + 5) * (n + 7) * (n + 9))
+    - W^2 = -1 + sqrt(2 * (beta_2 - 1))
+    - delta = 1 / sqrt(ln(W))
+    - alpha = sqrt(2 / (W^2 - 1))
+    - Z_1 = delta * ln(Y / alpha + sqrt((Y / alpha)^2 + 1))
+    - X = (b_2 - 3 * (n - 1) / (n + 1)) / sqrt(24 * n * (n - 2) * (n - 3) / ((n + 1)^2 * (n + 3) * (n + 5)))
+    - sqrt(beta_1) = 6 * (n^2 - 5 * n + 2) / ((n + 7) * (n + 9)) * sqrt(6 * (n + 3) * (n + 5) / (n * (n - 2) * (n - 3)))
+    - A = 6 + (8 / sqrt(beta_1)) * (2 / sqrt(beta_1) + sqrt(1 + 4 / beta_1))
+    - Z_2 = (1 - 2 / (9 * A) - ((1 - 2 / A) / (1 + X * sqrt(2 / (A - 4))))^(1 / 3)) / sqrt(2 / (9 * A))
+    - K^2 = Z_1^2 + Z_2^2
+
+    with Z_1 the transformed skewness, Z_2 the transformed kurtosis and K^2 chi-squared with 2
+    degrees of freedom.
 
     For more information, see the following papers:
 

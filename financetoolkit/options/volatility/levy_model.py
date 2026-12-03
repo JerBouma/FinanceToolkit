@@ -36,10 +36,11 @@ def get_merton_characteristic_function(
     Brownian motion with lognormal jumps arriving as a Poisson process, compensated so that
     the forward F is the expected price.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - φ(u) = exp(—σ² * T / 2 * (iu + u²) + λT * (e^(iuμ — δ²u² / 2) — 1 — iu * k))
-    - k = e^(μ + δ² / 2) — 1
+    - phi(u) = exp(-sigma^2 * T / 2 * (i * u + u^2) +
+      lambda * T * (exp(i * u * mu - delta^2 * u^2 / 2) - 1 - i * u * k))
+    - k = exp(mu + delta^2 / 2) - 1
 
     Where σ is the volatility of the diffusion, λ is the jump intensity (the expected number
     of jumps a year), μ and δ are the mean and standard deviation of the log of a jump's size
@@ -118,12 +119,15 @@ def get_merton_jump_diffusion_price(
     the characteristic function (see get_merton_characteristic_function) with the Fourier
     pricer of the Toolkit (see fourier_model.get_fourier_price).
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - Price = Σ_n e^(—λ'T) * (λ'T)^n / n! * BS(S, K, r_n, σ_n, T, q)
-    - λ' = λ * (1 + k), k = e^(μ + δ² / 2) — 1
-    - σ_n² = σ² + n * δ² / T
-    - r_n = r — λk + n * ln(1 + k) / T
+    - Price = sum(n=0..Infinity, exp(-lambda_k * T) * (lambda_k * T)^n / prod(j=1..n, j) * BS(S, K, r_n, sigma_n, T, q))
+    - lambda_k = lambda * (1 + k)
+    - k = exp(mu + delta^2 / 2) - 1
+    - sigma_n^2 = sigma^2 + n * delta^2 / T
+    - r_n = r - lambda * k + n * ln(1 + k) / T
+
+    Where λ_k is the jump intensity under the measure of the stock (λ' in the paper).
 
     Where S is the stock price, K is the strike price, r is the continuously compounded
     risk-free rate, q is the continuous dividend yield, σ is the volatility of the diffusion,
@@ -263,10 +267,10 @@ def get_variance_gamma_characteristic_function(
     a Brownian motion with drift θ and volatility σ run on a gamma-distributed clock whose
     variance per year is ν.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - φ(u) = e^(iuωT) * (1 — iuθν + σ²νu² / 2)^(—T / ν)
-    - ω = ln(1 — θν — σ²ν / 2) / ν
+    - phi(u) = exp(i * u * omega * T) * (1 - i * u * theta * nu + sigma^2 * nu * u^2 / 2)^(-T / nu)
+    - omega = ln(1 - theta * nu - sigma^2 * nu / 2) / nu
 
     Where σ is the volatility, θ the drift (the skew: negative for a heavier left tail),
     ν the variance rate (the kurtosis) and ω the compensator that makes the forward the
@@ -348,10 +352,15 @@ def get_variance_gamma_price(
     fourier_model.get_fourier_price); the fast Fourier transform is that of Carr and
     Madan (1999), the method they introduced with this model.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - φ(u) = e^(iuωT) * (1 — iuθν + σ²νu² / 2)^(—T / ν), ω = ln(1 — θν — σ²ν / 2) / ν
-    - Call = S * e^(—qT) — √(F * K) * e^(—rT) / π * ∫_0^∞ Re[e^(iu * ln(F / K)) * φ(u — i/2)] / (u² + 1/4) du
+    - phi(u) = exp(i * u * omega * T) * (1 - i * u * theta * nu + sigma^2 * nu * u^2 / 2)^(-T / nu)
+    - omega = ln(1 - theta * nu - sigma^2 * nu / 2) / nu
+    - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
+      Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi(u - i / 2)) / (u^2 + 1 / 4))
+
+    Where Re is the real part, i the imaginary unit and Integral(0, Infinity, f) the integral of f over u from
+    0 to infinity.
 
     Where S is the stock price, K is the strike price, F = S * e^((r — q)T) the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is

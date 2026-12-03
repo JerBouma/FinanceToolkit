@@ -485,13 +485,13 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - Call Option Delta = e^(—q * t) * N(d1)
-        - Put Option Delta = —e^(—q * t) * N(—d1)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - Call Option Delta = exp(-q * t) * N(d_1)
+        - Put Option Delta = -exp(-q * t) * N(-d_1)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The Delta can be interpreted as follows:
 
@@ -689,14 +689,14 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Dual Delta = —e^(—r * t) * N(d2)
-        - Put Dual Delta = e^(—r * t) * N(—d2)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Dual Delta = -exp(-r * t) * N(d_2)
+        - Put Dual Delta = exp(-r * t) * N(-d_2)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The Dual Delta is the sensitivity of the option value to the strike price rather than to the underlying price.
         Up to the discount factor and a sign it is the risk-neutral probability that the option finishes in the money:
@@ -884,12 +884,12 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - Vega = S * e^(—q * t) * N'(d1) * sqrt(t) / 100
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - Vega = S * exp(-q * t) * phi(d_1) * sqrt(t) / 100
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N'(d1) is the standard normal probability density at d1 and N(d2) is
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The division by 100 expresses Vega per 1 percentage point change in volatility, the usual market quote. The
         higher order volatility Greeks (Vanna, Vomma, Zomma, Vera, Ultima) are reported unscaled, per 1.00 of
@@ -1084,16 +1084,16 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Theta = [—e^(—q * t) * (S * N'(d1) * σ) / (2 * sqrt(t)) — r * K * e^(—r * t) * N(d2) +
-          q * S * e^(—q * t) * N(d1)] / 365
-        - Put Theta = [—e^(—q * t) * (S * N'(d1) * σ) / (2 * sqrt(t)) + r * K * e^(—r * t) * N(—d2) —
-          q * S * e^(—q * t) * N(—d1)] / 365
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Theta = (-exp(-q * t) * (S * phi(d_1) * sigma) / (2 * sqrt(t)) - r * K * exp(-r * t) * N(d_2) +
+          q * S * exp(-q * t) * N(d_1)) / 365
+        - Put Theta = (-exp(-q * t) * (S * phi(d_1) * sigma) / (2 * sqrt(t)) + r * K * exp(-r * t) * N(-d_2) -
+          q * S * exp(-q * t) * N(-d_1)) / 365
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N'(d1) is the standard normal probability density at d1 and N(d2) is
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         Theta is the derivative with respect to calendar time elapsed, not with respect to the remaining time to
         maturity, and the division by 365 expresses it per calendar day rather than per year. Charm, Veta and Color
@@ -1285,14 +1285,14 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Rho = K * t * e^(—r * t) * N(d2)
-        - Put Rho = —K * t * e^(—r * t) * N(—d2)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Rho = K * t * exp(-r * t) * N(d_2)
+        - Put Rho = -K * t * exp(-r * t) * N(-d_2)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The Rho can be interpreted as follows:
 
@@ -1478,13 +1478,13 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - Call Epsilon = —S * t * e^(—q * t) * N(d1)
-        - Put Epsilon = S * t * e^(—q * t) * N(—d1)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - Call Epsilon = -S * t * exp(-q * t) * N(d_1)
+        - Put Epsilon = S * t * exp(-q * t) * N(-d_1)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         Epsilon is reported unscaled, per 1.00 change in the dividend yield, matching Rho and Vera.
 
@@ -1669,16 +1669,18 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Delta = e^(—q * t) * N(d1), Put Delta = —e^(—q * t) * N(—d1)
-        - Call Option Price = S * e^(—q * t) * N(d1) — K * e^(—r * t) * N(d2)
-        - Put Option Price = K * e^(—r * t) * N(—d2) — S * e^(—q * t) * N(—d1)
-        - Lambda = Delta * (Stock Price / Call Option Price or Put Option Price)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Delta = exp(-q * t) * N(d_1)
+        - Put Delta = -exp(-q * t) * N(-d_1)
+        - Call Option Price = S * exp(-q * t) * N(d_1) - K * exp(-r * t) * N(d_2)
+        - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-q * t) * N(-d_1)
+        - Call Lambda = Call Delta * Stock Price / Call Option Price
+        - Put Lambda = Put Delta * Stock Price / Put Option Price
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The Lambda can be interpreted as follows:
 
@@ -2091,12 +2093,12 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - Gamma = e^(—q * t) * N'(d1) / (S * σ * sqrt(t))
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - Gamma = exp(-q * t) * phi(d_1) / (S * sigma * sqrt(t))
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N'(d1) is the standard normal probability density at d1 and N(d2) is
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The Gamma can be interpreted as follows:
 
@@ -2283,14 +2285,15 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Dual Gamma = e^(—r * t) * N'(d2) / (K * σ * sqrt(t))
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Dual Gamma = exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t))
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N'(d2) is the standard normal probability density at d2 and N(d1) is
-        the cumulative normal distribution of d1. Note that Dual Gamma is a second derivative with respect to the
-        strike price, so it is the strike and not the stock price that appears in the denominator.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution. Note that Dual Gamma is a second
+        derivative with respect to the strike price, so it is the strike and not the stock price that appears in the
+        denominator.
 
         Note that the dual gamma of a call option and put option are equal to each other.
 
@@ -2462,13 +2465,13 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Vanna = —e^(—q * t) * N'(d1) * (d2 / σ)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Vanna = -exp(-q * t) * phi(d_1) * (d_2 / sigma)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The Vanna can be interpreted as follows:
 
@@ -2655,14 +2658,16 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Charm = q * e^(—q * t) * N(d1) — e^(—q * t) * N'(d1) * (2 * (r — q) * t — d2 * σ * sqrt(t)) / (2 * t * σ * sqrt(t))
-        - Put Charm = —q * e^(—q * t) * N(—d1) — e^(—q * t) * N'(d1) * (2 * (r — q) * t — d2 * σ * sqrt(t)) / (2 * t * σ * sqrt(t))
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Charm = q * exp(-q * t) * N(d_1) - exp(-q * t) * phi(d_1) * (2 * (r - q) * t - d_2 * sigma * sqrt(t)) /
+          (2 * t * sigma * sqrt(t))
+        - Put Charm = -q * exp(-q * t) * N(-d_1) - exp(-q * t) * phi(d_1) * (2 * (r - q) * t - d_2 * sigma * sqrt(t)) /
+          (2 * t * sigma * sqrt(t))
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N'(d1) is the standard normal probability density at d1 and N(d1) is
-        the cumulative normal distribution of d1.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         Charm is the derivative with respect to calendar time elapsed, in the same direction as Theta, but it is
         reported per year rather than per day. Divide by 365 for delta decay per calendar day. Color follows the same
@@ -2857,13 +2862,13 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Vomma = S * e^(—q * t) * N'(d1) * sqrt(t) * (d1 * d2) / σ
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Vomma = S * exp(-q * t) * phi(d_1) * sqrt(t) * (d_1 * d_2) / sigma
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         The vomma can be interpreted as follows:
 
@@ -3051,13 +3056,13 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Vera = —K * t * e^(—r * t) * N'(d2) * (d1 / σ)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Vera = -K * t * exp(-r * t) * phi(d_2) * (d_1 / sigma)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N'(d2) is the standard normal probability density at d2 and N(d1) is
-        the cumulative normal distribution of d1.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         Vera is reported unscaled, per 1.00 of volatility and per 1.00 of the risk free rate, matching Rho.
 
@@ -3243,13 +3248,14 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Veta = S * e^(—q * t) * N'(d1) * sqrt(t) * (q + ((r — q) * d1) / (σ * sqrt(t)) — (1 + d1 * d2) / (2 * t)) / (100 * 365)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Veta = S * exp(-q * t) * phi(d_1) * sqrt(t) *
+          (q + ((r - q) * d_1) / (sigma * sqrt(t)) - (1 + d_1 * d_2) / (2 * t)) / (100 * 365)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N'(d1) is the standard normal probability density at d1 and N(d2) is
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and N the cumulative standard normal distribution.
 
         This expression equals dVega/dt, the change in Vega as calendar time passes (the negative of the derivative
         with respect to the remaining time to maturity t), and is used as is, without a change of sign. Veta thus,
@@ -3443,13 +3449,13 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - Partial Derivative (PD) = e^(—r * t) * (1 / K) * (1 / sqrt(2 * pi * σ ** 2 * t)) *
-        e^(—(1 / (2 * σ ** 2 * t)) * (ln(K / S) — ((r — q) — (0.5 * σ ** 2)) * t) ** 2)
+        - Partial Derivative = exp(-r * t) * (1 / K) * (1 / sqrt(2 * pi * sigma^2 * t)) *
+          exp(-(1 / (2 * sigma^2 * t)) * (ln(K / S) - ((r - q) - (0.5 * sigma^2)) * t)^2)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility and t is the time to expiration. This expression is algebraically identical to
-        e^(—r * t) * N'(d2) / (K * σ * sqrt(t)), i.e. to the Dual Gamma, since both are the second derivative of the
-        option price with respect to the strike price.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility and t is the time to expiration. This expression is algebraically
+        identical to exp(-r * t) * phi(d_2) / (K * σ * sqrt(t)), i.e. to the Dual Gamma, since both are the second
+        derivative of the option price with respect to the strike price.
 
         Also known as: second strike derivative, lognormal risk-neutral density.
 
@@ -3814,11 +3820,12 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - Speed = —e^(—q * t) * ((N'(d1) / (S ** 2 * σ * sqrt(t)))) * ((d1 / (σ * sqrt(t))) + 1)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - Speed = -exp(-q * t) * ((phi(d_1) / (S ^2 * sigma * sqrt(t)))) * ((d_1 / (sigma * sqrt(t))) + 1)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration and N'(d1) is the standard normal probability density at d1.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
+        probability density.
 
         The Speed can be interpreted as follows:
 
@@ -3994,13 +4001,14 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Zomma = e^(—q * t) * (N'(d1) * (d1 * d2 — 1)) / (S * σ **2 * sqrt(t))
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Zomma = exp(-q * t) * (phi(d_1) * (d_1 * d_2 - 1)) / (S * sigma^2 * sqrt(t))
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration and N'(d1) is the standard normal probability density at d1. This is
-        equivalently Gamma * (d1 * d2 — 1) / σ, and it is reported unscaled, per 1.00 of volatility.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
+        probability density. This is equivalently Gamma * (d_1 * d_2 - 1) / σ, and it is reported unscaled, per 1.00 of
+        volatility.
 
         The Zomma can be interpreted as follows:
 
@@ -4181,12 +4189,14 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Color = e^(—q * t) * (N'(d1) / (2 * S * t * σ * sqrt(t))) * (2 * q * t + 1 + ((2 * (r — q) * t — d2 * σ * sqrt(t)) / (σ * sqrt(t))) * d1)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Color = exp(-q * t) * (phi(d_1) / (2 * S * t * sigma * sqrt(t))) *
+          (2 * q * t + 1 + ((2 * (r - q) * t - d_2 * sigma * sqrt(t)) / (sigma * sqrt(t))) * d_1)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration and N'(d1) is the standard normal probability density at d1.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
+        probability density.
 
         This expression equals dGamma/dt, the change in Gamma as calendar time passes (the negative of the derivative
         with respect to the remaining time to maturity t), so Color, like Theta, Charm and Veta, measures the change
@@ -4370,14 +4380,14 @@ class GreeksOptions:
 
         The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Ultima = (—vega / σ ** 2) * (d1 * d2 * (1 — d1 * d2) + d1 ** 2 + d2 ** 2)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Ultima = (-Vega / sigma^2) * (d_1 * d_2 * (1 - d_1 * d_2) + d_1^2 + d_2^2)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration and vega is the unscaled S * e^(—q * t) * N'(d1) * sqrt(t), i.e. the
-        Vega before the division by 100 that `get_vega` applies. Ultima itself is likewise reported unscaled, per
-        1.00 of volatility.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
+        probability density and Vega is the unscaled S * exp(-q * t) * phi(d_1) * sqrt(t), i.e. the Vega before the
+        division by 100 that `get_vega` applies. Ultima itself is likewise reported unscaled, per 1.00 of volatility.
 
         The Ultima can be interpreted as follows:
 

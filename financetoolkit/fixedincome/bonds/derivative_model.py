@@ -495,14 +495,15 @@ def get_black_price(
 
     The formula is as follows:
 
-    - Payer = Notional * Annuity * [(F + s) N(d_1) - (K + s) N(d_2)]
-    - Receiver = Notional * Annuity * [(K + s) N(-d_2) - (F + s) N(-d_1)]
-    - d_1 = (ln((F + s) / (K + s)) + σ² T / 2) / (σ √T), d_2 = d_1 - σ √T
+    - Payer = Notional * Annuity * ((F + s) * N(d_1) - (K + s) * N(d_2))
+    - Receiver = Notional * Annuity * ((K + s) * N(-d_2) - (F + s) * N(-d_1))
+    - d_1 = (ln((F + s) / (K + s)) + sigma^2 * T / 2) / (sigma * sqrt(T))
+    - d_2 = d_1 - sigma * sqrt(T)
 
     where F is the forward swap rate, K the strike rate, s the shift (0 for Black's model),
-    T the years to expiry and the annuity that of `_get_annuity_factor`: on the curve for a
-    physically settled swaption, or the cash annuity at the forward swap rate for a
-    cash-settled one.
+    sigma the volatility, N the standard normal distribution function, T the years to expiry and the annuity that of
+    `_get_annuity_factor`: on the curve for a physically settled swaption, or the cash annuity at the forward swap
+    rate for a cash-settled one.
 
     For more information, see the following sources:
 
@@ -648,13 +649,14 @@ def get_bachelier_price(
 
     The formula is as follows:
 
-    - Payer = Notional * Annuity * [(F - K) N(d) + σ √T φ(d)]
-    - Receiver = Notional * Annuity * [(K - F) N(-d) + σ √T φ(d)]
-    - d = (F - K) / (σ √T)
+    - Payer = Notional * Annuity * ((F - K) * N(d) + sigma * sqrt(T) * phi(d))
+    - Receiver = Notional * Annuity * ((K - F) * N(-d) + sigma * sqrt(T) * phi(d))
+    - d = (F - K) / (sigma * sqrt(T))
 
-    where F is the forward swap rate, K the strike rate, σ the normal volatility, T the years
-    to expiry and the annuity that of `_get_annuity_factor`: on the curve for a physically
-    settled swaption, or the cash annuity at the forward swap rate for a cash-settled one.
+    where F is the forward swap rate, K the strike rate, sigma the normal volatility, N and phi
+    the standard normal distribution and density functions, T the years to expiry and the annuity that of
+    `_get_annuity_factor`: on the curve for a physically settled swaption, or the cash annuity at the forward swap
+    rate for a cash-settled one.
 
     For more information, see the following sources:
 
@@ -765,14 +767,20 @@ def get_swaption_greeks(
     the value by about 0.0001 times either. The volatility is on the model's own basis:
     lognormal (of the shifted rate) for Black, normal for Bachelier.
 
-    The formula is as follows:
+    The formula is as follows, the first four lines for Black's model and the last four for the
+    Bachelier model:
 
-    - Black: Delta = N A N(d_1) (payer), -N A N(-d_1) (receiver); Vega = N A (F + s) φ(d_1) √T
-    - d_1 = (ln((F + s) / (K + s)) + σ² T / 2) / (σ √T)
-    - Bachelier: Delta = N A N(d) (payer), -N A N(-d) (receiver); Vega = N A φ(d) √T
-    - d = (F - K) / (σ √T)
+    - Black Payer Delta = Notional * A * N(d_1)
+    - Black Receiver Delta = -Notional * A * N(-d_1)
+    - Black Vega = Notional * A * (F + s) * phi(d_1) * sqrt(T)
+    - d_1 = (ln((F + s) / (K + s)) + sigma^2 * T / 2) / (sigma * sqrt(T))
+    - Bachelier Payer Delta = Notional * A * N(d)
+    - Bachelier Receiver Delta = -Notional * A * N(-d)
+    - Bachelier Vega = Notional * A * phi(d) * sqrt(T)
+    - d = (F - K) / (sigma * sqrt(T))
 
-    where N is the notional, A the annuity of `_get_annuity_factor` (the cash annuity for a
+    where N and phi are the standard normal distribution and density functions, sigma the
+    volatility, A the annuity of `_get_annuity_factor` (the cash annuity for a
     cash-settled swaption), F the forward swap rate, K the strike rate, s the shift and T the
     years to expiry. The vega is the same for a payer and a receiver swaption.
 
@@ -1186,15 +1194,24 @@ def get_cap_floor(
 
     The formula is as follows:
 
-    - F_i = (P(t_(i-1)) / P(t_i) - 1) / τ_i, the simple forward rate of period i
-    - Caplet_i = N τ_i P(t_i) * Black(F_i, K, σ_i, t_(i-1)) or Bachelier(F_i, K, σ_i, t_(i-1))
-    - Black call = (F + s) N(d_1) - (K + s) N(d_2), d_1 = (ln((F + s) / (K + s)) + σ² t / 2) / (σ √t)
-    - Bachelier call = (F - K) N(d) + σ √t φ(d), d = (F - K) / (σ √t)
-    - Cap = SUM(Caplet_i), Floor = SUM(Floorlet_i), Collar = Cap(K) - Floor(K_floor)
+    - F_i = (P(t_{i-1}) / P(t_i) - 1) / tau_i
+    - Caplet_i = Notional * tau_i * P(t_i) * Black(F_i, K, sigma_i, t_{i-1})
+    - Caplet_i = Notional * tau_i * P(t_i) * Bachelier(F_i, K, sigma_i, t_{i-1})
+    - where Black(F, K, sigma, t) = (F + s) * N(d_1) - (K + s) * N(d_2)
+    - where d_1 = (ln((F + s) / (K + s)) + sigma^2 * t / 2) / (sigma * sqrt(t))
+    - where d_2 = d_1 - sigma * sqrt(t)
+    - where Bachelier(F, K, sigma, t) = (F - K) * N(d) + sigma * sqrt(t) * phi(d)
+    - where d = (F - K) / (sigma * sqrt(t))
+    - Cap = sum(Caplet_i)
+    - Floor = sum(Floorlet_i)
+    - Collar = Cap(K) - Floor(K_floor)
 
-    where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate
-    r(t), τ_i = t_i - t_(i-1) the accrual of the period in years, t_(i-1) its fixing time and
-    s the shift (0 for Black). The forward rates are simple on that accrual, from a single
+    where F_i is the simple forward rate of period i, the two Caplet_i lines are the caplet in
+    Black's and in the Bachelier model (a floorlet is the matching put), N and phi are the
+    standard normal distribution and density functions, sigma_i the volatility of the caplet,
+    P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate r(t),
+    tau_i = t_i - t_{i-1} the accrual of the period in years, t_{i-1} its fixing time and s the
+    shift (0 for Black). The forward rates are simple on that accrual, from a single
     curve that both projects and discounts. The periods are counted back from the maturity
     in steps of 1 / frequency years; the first period, whose rate is fixed today, is left
     out, as the market does.
@@ -1310,9 +1327,9 @@ def get_cap_floor_implied_volatility(
     with a single volatility. The price increases strictly with the volatility, so it is
     solved with Brent's method on a bracket that is widened until it holds the root.
 
-    The formula is as follows:
+    The formula is as follows, solved for the volatility sigma:
 
-    - Solve σ: SUM(Caplet_i(σ)) = Price
+    - sum(Caplet_i(sigma)) = Price
 
     where Caplet_i is the caplet (or floorlet) of `get_cap_floor`. The price lies between the
     value at zero volatility, the sum of the discounted intrinsic values, and, in the Black
@@ -1453,13 +1470,21 @@ def get_year_on_year_inflation_cap_floor(
 
     The formula is as follows:
 
-    - f_i = (1 + z(i))^i / (1 + z(i - 1))^(i - 1) - 1, the forward year-on-year rate
-    - Caplet_i = N P(i) * Black(f_i, K, σ_i, i) or Bachelier(f_i, K, σ_i, i)
-    - Black call = (f + s) N(d_1) - (K + s) N(d_2), d_1 = (ln((f + s) / (K + s)) + σ² t / 2) / (σ √t)
-    - Bachelier call = (f - K) N(d) + σ √t φ(d), d = (f - K) / (σ √t)
-    - Cap = SUM(Caplet_i), Collar = Cap(K) - Floor(K_floor)
+    - f_i = (1 + z(i))^i / (1 + z(i - 1))^(i - 1) - 1
+    - Caplet_i = Notional * P(i) * Black(f_i, K, sigma_i, i)
+    - Caplet_i = Notional * P(i) * Bachelier(f_i, K, sigma_i, i)
+    - where Black(f, K, sigma, t) = (f + s) * N(d_1) - (K + s) * N(d_2)
+    - where d_1 = (ln((f + s) / (K + s)) + sigma^2 * t / 2) / (sigma * sqrt(t))
+    - where d_2 = d_1 - sigma * sqrt(t)
+    - where Bachelier(f, K, sigma, t) = (f - K) * N(d) + sigma * sqrt(t) * phi(d)
+    - where d = (f - K) / (sigma * sqrt(t))
+    - Cap = sum(Caplet_i)
+    - Collar = Cap(K) - Floor(K_floor)
 
-    where P(i) = (1 + r(i))^(-i) is the discount factor of the annually compounded nominal
+    where f_i is the forward year-on-year rate of year i, the two Caplet_i lines are the caplet
+    in Black's and in the Bachelier model (a floorlet is the matching put), N and phi are the
+    standard normal distribution and density functions, sigma_i the volatility of the caplet,
+    P(i) = (1 + r(i))^(-i) is the discount factor of the annually compounded nominal
     zero rate, z(i) the annually compounded zero-coupon inflation swap rate and s the shift.
     Every period accrues a full year. The forward rates are the ratios of the forward
     indices, without the convexity adjustment of a rate fixed and paid at the end of its

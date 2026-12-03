@@ -33,8 +33,8 @@ def get_taylor_rule(
 
     The formula is as follows:
 
-    - Taylor Rule Rate = Neutral Rate + Inflation Rate + Inflation Gap Weight x (Inflation Rate - Inflation Target)
-      + Output Gap Weight x Output Gap
+    - Taylor Rule Rate = `neutral_rate` + Inflation Rate + `inflation_gap_weight` * (Inflation Rate - `inflation_target`)
+      + `output_gap_weight` * Output Gap
 
     Args:
         inflation_rate (pd.Series | pd.DataFrame): The inflation rate as a decimal (0.03 for 3%).
@@ -70,9 +70,9 @@ def get_inertial_taylor_rule(
     - Board of Governors of the Federal Reserve System. "Policy Rules and How Policymakers Use Them."
       https://www.federalreserve.gov/monetarypolicy/policy-rules-and-how-policymakers-use-them.htm
 
-    The formula is as follows:
+    The formula is as follows, with Policy Rate(t-1) the policy rate of the previous period:
 
-    - Inertial Taylor Rule Rate (t) = Smoothing x Policy Rate (t - 1) + (1 - Smoothing) x Taylor Rule Rate (t)
+    - Inertial Taylor Rule Rate = `smoothing` * Policy Rate(t-1) + (1 - `smoothing`) * Taylor Rule Rate
 
     Args:
         taylor_rule_rate (pd.Series | pd.DataFrame): The Taylor rule rate as a decimal (see `get_taylor_rule`).
@@ -107,10 +107,10 @@ def get_yield_curve_recession_probability(
     - Estrella, A. and Trubin, M. R. (2006). "The Yield Curve as a Leading Indicator: Some Practical Issues."
       Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York.
 
-    The formula is as follows:
+    The term spread is a decimal and the coefficients are those of the spread in percentage points, hence the 100.
+    N is the standard normal cumulative distribution function. The formula is as follows:
 
-    - Recession Probability (t + 12) = N(Intercept + Slope x Term Spread (t)), with N the standard normal
-      cumulative distribution function and the Term Spread in percentage points (1.0 for 1%)
+    - Recession Probability(t+12) = N(`intercept` + `slope` * 100 * Term Spread)
 
     Args:
         term_spread (pd.Series | pd.DataFrame): The monthly average 10-year Treasury yield minus the 3-month Treasury
@@ -235,7 +235,7 @@ def get_excess_money_growth(
 
     The formula is as follows:
 
-    - Excess Money Growth (t) = Money Supply (t) / Money Supply (t - 1) - Nominal GDP (t) / Nominal GDP (t - 1)
+    - Excess Money Growth = Money Supply / Money Supply(t-1) - Nominal GDP / Nominal GDP(t-1)
 
     It is the negative of the growth of velocity, to first order.
 

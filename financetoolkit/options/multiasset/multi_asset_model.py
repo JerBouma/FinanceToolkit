@@ -93,11 +93,13 @@ def get_exchange_option(
     with the formula of Margrabe (1978).
 
     Measured in units of the second asset, the payoff is a call on the ratio S1 / S2 with a
-    strike of 1, so the risk-free rate drops out and the volatility is that of the ratio:
+    strike of 1, so the risk-free rate drops out and the volatility is that of the ratio. The formula is as
+    follows:
 
-    - Exchange = S1 * e^(-q1 * T) * N(d1) - S2 * e^(-q2 * T) * N(d2)
-    - σ = √(σ1² + σ2² - 2ρσ1σ2)
-    - d1 = (ln(S1 / S2) + (q2 - q1 + σ² / 2) * T) / (σ√T), d2 = d1 - σ√T
+    - Exchange = S_1 * exp(-q_1 * T) * N(d_1) - S_2 * exp(-q_2 * T) * N(d_2)
+    - sigma = sqrt(sigma_1^2 + sigma_2^2 - 2 * rho * sigma_1 * sigma_2)
+    - d_1 = (ln(S_1 / S_2) + (q_2 - q_1 + sigma^2 / 2) * T) / (sigma * sqrt(T))
+    - d_2 = d_1 - sigma * sqrt(T)
 
     An American exchange option may be exercised at any time. In units of the second asset it
     is an American call on S1 with strike S2, a risk-free rate of q2 and a dividend yield of
@@ -263,21 +265,26 @@ def get_spread_option(
     The spread of two lognormal prices has no closed-form distribution; both approximations
     work on the forward prices F1 = S1 * e^((r - q1) * T) and F2 = S2 * e^((r - q2) * T).
 
-    Kirk (1995) treats F2 + K as one lognormal price and prices an exchange option on it:
+    Kirk (1995) treats F2 + K as one lognormal price and prices an exchange option on it. The formula for
+    Kirk is as follows:
 
-    - Call = e^(-rT) * (F1 * N(d1) - (F2 + K) * N(d2))
-    - σK² = σ1² - 2ρσ1σ2 * F2 / (F2 + K) + σ2² * (F2 / (F2 + K))²
-    - d1 = (ln(F1 / (F2 + K)) + σK² * T / 2) / (σK√T), d2 = d1 - σK√T
+    - Call = exp(-r * T) * (F_1 * N(d_1) - (F_2 + K) * N(d_2))
+    - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * F_2 / (F_2 + K) + sigma_2^2 * (F_2 / (F_2 + K))^2
+    - d_1 = (ln(F_1 / (F_2 + K)) + sigma_K^2 * T / 2) / (sigma_K * sqrt(T))
+    - d_2 = d_1 - sigma_K * sqrt(T)
 
     Bjerksund and Stensland (2011) exercise where F1(T) exceeds a boundary fitted to the
-    exercise region, which gives a lower bound that is closer to the exact price than Kirk's,
-    with b = F2 / (F2 + K):
+    exercise region, which gives a lower bound that is closer to the exact price than Kirk's. The formula for
+    Bjerksund and Stensland is as follows:
 
-    - Call = e^(-rT) * (F1 * N(d1) - F2 * N(d2) - K * N(d3))
-    - σ² = σ1² - 2bρσ1σ2 + b²σ2²
-    - d1 = (ln(F1 / (F2 + K)) + (σ1² / 2 - bρσ1σ2 + b²σ2² / 2) * T) / (σ√T)
-    - d2 = (ln(F1 / (F2 + K)) + (-σ1² / 2 + ρσ1σ2 + b²σ2² / 2 - bσ2²) * T) / (σ√T)
-    - d3 = (ln(F1 / (F2 + K)) + (-σ1² / 2 + b²σ2² / 2) * T) / (σ√T)
+    - Call = exp(-r * T) * (F_1 * N(d_1) - F_2 * N(d_2) - K * N(d_3))
+    - b = F_2 / (F_2 + K)
+    - sigma^2 = sigma_1^2 - 2 * b * rho * sigma_1 * sigma_2 + b^2 * sigma_2^2
+    - d_1 = (ln(F_1 / (F_2 + K)) + (sigma_1^2 / 2 - b * rho * sigma_1 * sigma_2 + b^2 * sigma_2^2 / 2) * T) /
+      (sigma * sqrt(T))
+    - d_2 = (ln(F_1 / (F_2 + K)) + (-sigma_1^2 / 2 + rho * sigma_1 * sigma_2 + b^2 * sigma_2^2 / 2 -
+      b * sigma_2^2) * T) / (sigma * sqrt(T))
+    - d_3 = (ln(F_1 / (F_2 + K)) + (-sigma_1^2 / 2 + b^2 * sigma_2^2 / 2) * T) / (sigma * sqrt(T))
 
     The put follows from put-call parity, Put = Call - e^(-rT) * (F1 - F2 - K). Where S1 and
     S2 are the prices of the two assets, K the strike price (negative for a strike below a
@@ -481,18 +488,22 @@ def get_two_asset_correlation_option(
     Calculate the price of a two-asset correlation option (Zhang, 1995): what the second
     asset's call payoff S2 - K2 is worth when it is only paid where the first asset ends
     above its own strike K1 as well, and the put payoff K2 - S2 only where both end below
-    their strikes:
+    their strikes.
 
-    - Call = S2 * e^(-q2 * T) * M(y2 + σ2√T, y1 + ρσ2√T; ρ) - K2 * e^(-rT) * M(y2, y1; ρ)
-    - Put = K2 * e^(-rT) * M(-y2, -y1; ρ) - S2 * e^(-q2 * T) * M(-y2 - σ2√T, -y1 - ρσ2√T; ρ)
-    - y1 = (ln(S1 / K1) + (r - q1 - σ1² / 2) * T) / (σ1√T)
-    - y2 = (ln(S2 / K2) + (r - q2 - σ2² / 2) * T) / (σ2√T)
+    The formula is as follows:
+
+    - Call = S_2 * exp(-q_2 * T) * M(y_2 + sigma_2 * sqrt(T), y_1 + rho * sigma_2 * sqrt(T), rho) -
+      K_2 * exp(-r * T) * M(y_2, y_1, rho)
+    - Put = K_2 * exp(-r * T) * M(-y_2, -y_1, rho) - S_2 * exp(-q_2 * T) *
+      M(-y_2 - sigma_2 * sqrt(T), -y_1 - rho * sigma_2 * sqrt(T), rho)
+    - y_1 = (ln(S_1 / K_1) + (r - q_1 - sigma_1^2 / 2) * T) / (sigma_1 * sqrt(T))
+    - y_2 = (ln(S_2 / K_2) + (r - q_2 - sigma_2^2 / 2) * T) / (sigma_2 * sqrt(T))
 
     Where S1 and S2 are the prices of the two assets, K1 and K2 their strike prices, r the
     continuously compounded risk-free rate, q1 and q2 the continuous dividend yields, σ1 and
     σ2 the volatilities, ρ the correlation of the returns, T the time to expiration in years
-    and M the bivariate standard normal distribution function. y1 and y2 are the d2 terms of
-    Black-Scholes, so N(y) is the risk-neutral probability that an asset ends beyond its
+    and M(a, b, ρ) the bivariate standard normal distribution function with correlation ρ. y1 and y2 are the
+    d2 terms of Black-Scholes, so N(y) is the risk-neutral probability that an asset ends beyond its
     strike, and the option is a vanilla option on S2 that is also knocked out by S1.
 
     Referenced against:
@@ -643,26 +654,34 @@ def get_rainbow_option(
     (1987).
 
     A call on the maximum (best-of call) pays max(max(S1, S2) - K, 0), a call on the minimum
-    (worst-of call) max(min(S1, S2) - K, 0), and the puts max(K - max(S1, S2), 0) and max(K
-    - min(S1, S2), 0):
+    (worst-of call) max(min(S1, S2) - K, 0), and the puts max(K - max(S1, S2), 0) and
+    max(K - min(S1, S2), 0). The formula is as follows:
 
-    - Call on Max = S1' * M(y1, d; ρ1) + S2' * M(y2, -d + σ√T; ρ2) - K' * (1 - M(-y1 + σ1√T, -y2 + σ2√T; ρ))
-    - Call on Min = S1' * M(y1, -d; -ρ1) + S2' * M(y2, d - σ√T; -ρ2) - K' * M(y1 - σ1√T, y2 - σ2√T; ρ)
-    - S1' = S1 * e^(-q1 * T), S2' = S2 * e^(-q2 * T), K' = K * e^(-rT)
-    - σ = √(σ1² + σ2² - 2ρσ1σ2), ρ1 = (σ1 - ρσ2) / σ, ρ2 = (σ2 - ρσ1) / σ
-    - d = (ln(S1 / S2) + (q2 - q1 + σ² / 2) * T) / (σ√T)
-    - y1 = (ln(S1 / K) + (r - q1 + σ1² / 2) * T) / (σ1√T), y2 = (ln(S2 / K) + (r - q2 + σ2² / 2) * T) / (σ2√T)
+    - Call on Max = S_{1,D} * M(y_1, d, rho_1) + S_{2,D} * M(y_2, -d + sigma * sqrt(T), rho_2) -
+      K_D * (1 - M(-y_1 + sigma_1 * sqrt(T), -y_2 + sigma_2 * sqrt(T), rho))
+    - Call on Min = S_{1,D} * M(y_1, -d, -rho_1) + S_{2,D} * M(y_2, d - sigma * sqrt(T), -rho_2) -
+      K_D * M(y_1 - sigma_1 * sqrt(T), y_2 - sigma_2 * sqrt(T), rho)
+    - S_{1,D} = S_1 * exp(-q_1 * T)
+    - S_{2,D} = S_2 * exp(-q_2 * T)
+    - K_D = K * exp(-r * T)
+    - sigma = sqrt(sigma_1^2 + sigma_2^2 - 2 * rho * sigma_1 * sigma_2)
+    - rho_1 = (sigma_1 - rho * sigma_2) / sigma
+    - rho_2 = (sigma_2 - rho * sigma_1) / sigma
+    - d = (ln(S_1 / S_2) + (q_2 - q_1 + sigma^2 / 2) * T) / (sigma * sqrt(T))
+    - y_1 = (ln(S_1 / K) + (r - q_1 + sigma_1^2 / 2) * T) / (sigma_1 * sqrt(T))
+    - y_2 = (ln(S_2 / K) + (r - q_2 + sigma_2^2 / 2) * T) / (sigma_2 * sqrt(T))
 
     The puts follow from parity with the value of the better and the worse asset itself,
-    which Margrabe's exchange option E(S1, S2) gives:
+    which Margrabe's exchange option E(S1, S2) gives. The formula for the puts is as follows:
 
-    - Put on Max = K' - S2' - E(S1, S2) + Call on Max
-    - Put on Min = K' - S1' + E(S1, S2) + Call on Min
+    - Put on Max = K_D - S_{2,D} - E(S_1, S_2) + Call on Max
+    - Put on Min = K_D - S_{1,D} + E(S_1, S_2) + Call on Min
 
     Where S1 and S2 are the prices of the two assets, K the strike price, r the continuously
     compounded risk-free rate, q1 and q2 the continuous dividend yields, σ1 and σ2 the
-    volatilities, ρ the correlation of the returns, T the time to expiration in years and M
-    the bivariate standard normal distribution function.
+    volatilities, ρ the correlation of the returns, T the time to expiration in years, S_{1,D}, S_{2,D} and K_D the
+    discounted prices and strike and M(a, b, ρ) the bivariate standard normal distribution function with
+    correlation ρ.
 
     Referenced against:
     - QuantLib, StulzEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_stulz_engine.html
@@ -953,10 +972,11 @@ def _geometric_basket(
 ) -> tuple[np.ndarray, float, float]:
     """
     The value shares a_i = w_i * F_i / Σ w_j * F_j of the basket and the mean and the standard
-    deviation of ln G, with G = Π (S_i(T) / F_i)^a_i the geometric basket of Gentle (1993):
+    deviation of ln G, with G = Π (S_i(T) / F_i)^a_i the geometric basket of Gentle (1993). The formula is as
+    follows:
 
-    - E[ln G] = -Σ a_i * σ_i² * T / 2
-    - Var[ln G] = Σ_i Σ_j a_i * a_j * ρ_ij * σ_i * σ_j * T
+    - E(ln G) = -sum(i=1..n, a_i * sigma_i^2 * T / 2)
+    - var(ln G) = sum(i=1..n, sum(j=1..n, a_i * a_j * rho_{i,j} * sigma_i * sigma_j * T))
     """
     shares = weights * forwards / np.sum(weights * forwards)
     covariance = (
@@ -988,19 +1008,25 @@ def get_basket_option(
     The sum of lognormal prices has no closed-form distribution, so it is approximated by a
     lognormal one.
 
-    Levy (1992) matches the first two moments of the basket at expiration:
+    Levy (1992) matches the first two moments of the basket at expiration. The formula for Levy is as
+    follows:
 
-    - M1 = Σ w_i * F_i, M2 = Σ_i Σ_j w_i * w_j * F_i * F_j * e^(ρ_ij * σ_i * σ_j * T)
-    - v² = ln(M2 / M1²)
-    - Call = e^(-rT) * (M1 * N(d1) - K * N(d1 - v)), d1 = (ln(M1 / K) + v² / 2) / v
+    - M_1 = sum(i=1..n, w_i * F_i)
+    - M_2 = sum(i=1..n, sum(j=1..n, w_i * w_j * F_i * F_j * exp(rho_{i,j} * sigma_i * sigma_j * T)))
+    - v^2 = ln(M_2 / M_1^2)
+    - Call = exp(-r * T) * (M_1 * N(d_1) - K * N(d_1 - v))
+    - d_1 = (ln(M_1 / K) + v^2 / 2) / v
 
     Gentle (1993) replaces the arithmetic basket by the geometric one, G = Π (S_i(T) / F_i)^a_i
     with the value shares a_i = w_i * F_i / M1, which is lognormal, and moves the strike by the
-    difference of their means:
+    difference of their means. The formula for Gentle is as follows:
 
-    - E[ln G] = -Σ a_i * σ_i² * T / 2, vG² = Σ_i Σ_j a_i * a_j * ρ_ij * σ_i * σ_j * T
-    - K* = K - M1 * (1 - E[G]), with E[G] = e^(E[ln G] + vG² / 2)
-    - Call = e^(-rT) * (M1 * E[G] * N(d1) - K* * N(d1 - vG)), d1 = (ln(M1 * E[G] / K*) + vG² / 2) / vG
+    - E(ln G) = -sum(i=1..n, a_i * sigma_i^2 * T / 2)
+    - v_G^2 = sum(i=1..n, sum(j=1..n, a_i * a_j * rho_{i,j} * sigma_i * sigma_j * T))
+    - E(G) = exp(E(ln G) + v_G^2 / 2)
+    - K_star = K - M_1 * (1 - E(G))
+    - Call = exp(-r * T) * (M_1 * E(G) * N(d_1) - K_star * N(d_1 - v_G))
+    - d_1 = (ln(M_1 * E(G) / K_star) + v_G^2 / 2) / v_G
 
     The put follows from put-call parity, Put = Call - e^(-rT) * (M1 - K), for both. Where
     S_i, w_i, σ_i and q_i are the price, weight, volatility and continuous dividend yield of
@@ -1172,15 +1198,19 @@ def get_monte_carlo_basket_option(
     geometric basket of Gentle (1993) as control variate.
 
     The prices at expiration are drawn in one step, correlated through the Cholesky factor L
-    of the correlation matrix (L * Lᵀ = ρ). The geometric basket option on the same draws has
-    a closed-form price and moves closely with the basket option, so its simulation error is
-    subtracted:
+    of the correlation matrix (L * Lᵀ = ρ), with X = L * Z and Z independent standard normal draws. The
+    geometric basket option on the same draws has a closed-form price and moves closely with the basket option,
+    so its simulation error is subtracted. The formula is as follows:
 
-    - S_i(T) = F_i * e^(-σ_i² * T / 2 + σ_i√T * X_i), X = L * Z with Z independent standard normal draws
-    - Y = e^(-rT) * max(φ * (B - K), 0), X_G = e^(-rT) * max(φ * (M1 * G - K), 0)
-    - G = Π (S_i(T) / F_i)^a_i, a_i = w_i * F_i / M1, M1 = Σ w_i * F_i
-    - Price = MEAN(Y) - β * (MEAN(X_G) - E[X_G]), β = Cov(Y, X_G) / Var(X_G)
-    - Standard Error = √(Var(Y - β * X_G) / Simulations)
+    - S_i(T) = F_i * exp(-sigma_i^2 * T / 2 + sigma_i * sqrt(T) * X_i)
+    - Y = exp(-r * T) * max(phi * (B - K), 0)
+    - X_G = exp(-r * T) * max(phi * (M_1 * G - K), 0)
+    - G = prod(i=1..n, (S_i(T) / F_i)^a_i)
+    - a_i = w_i * F_i / M_1
+    - M_1 = sum(i=1..n, w_i * F_i)
+    - Price = mean(Y) - beta * (mean(X_G) - E(X_G))
+    - beta = cov(Y, X_G) / var(X_G)
+    - Standard Error = sqrt(var(Y - beta * X_G) / `simulations`)
 
     Where F_i = S_i * e^((r - q_i) * T) is the forward price of asset i, σ_i its volatility,
     q_i its continuous dividend yield, w_i its weight, K the strike price, r the continuously

@@ -44,8 +44,8 @@ def get_quick_ratio(
 
     The formula is as follows:
 
-        Quick Ratio = (Cash and Cash Equivalents + Marketable Securities +
-            Accounts Receivable) / Current Liabilities
+    - Quick Ratio = (Cash and Cash Equivalents + Marketable Securities +
+      Accounts Receivable) / Current Liabilities
 
     Also known as: acid-test ratio.
 
@@ -101,8 +101,8 @@ def get_defensive_interval_ratio(
 
     The formula is as follows:
 
-        Defensive Interval Ratio = (Cash and Cash Equivalents + Marketable Securities +
-            Accounts Receivable) / Daily Operating Expenses
+    - Defensive Interval Ratio = (Cash and Cash Equivalents + Marketable Securities +
+      Accounts Receivable) / Daily Operating Expenses
 
     Where Daily Operating Expenses is calculated as (Cost of Goods Sold + Operating
     Expenses - Non-Cash Charges) / Days, i.e. the average cash expenditures incurred
@@ -188,7 +188,7 @@ def get_short_term_coverage_ratio(
 
     The formula is as follows:
 
-        Short Term Coverage Ratio = Cash Flow from Operations / Short Term Debt
+    - Short Term Coverage Ratio = Cash Flow from Operations / Short Term Debt
 
     Also known as: short-term debt coverage.
 
@@ -215,7 +215,7 @@ def get_cash_to_assets_ratio(
 
     The formula is as follows:
 
-        Cash to Assets = Cash and Short Term Investments / Total Assets
+    - Cash to Assets = Cash and Short Term Investments / Total Assets
 
     Total assets of zero or less give NaN.
 
@@ -248,17 +248,17 @@ def get_asset_liquidity(
 
     The formula for the asset tangibility is as follows:
 
-        Tangibility = (Cash and Short Term Investments + 0.715 * Receivables + 0.547 *
-            Inventory + 0.535 * Property, Plant and Equipment) / Scale
+    - Tangibility = (Cash and Short Term Investments + 0.715 * Receivables + 0.547 *
+      Inventory + 0.535 * PPE) / Scale
 
     The formula for the asset liquidity is as follows:
 
-        Asset Liquidity = (Cash and Short Term Investments + 0.75 * (Total Current Assets -
-            Cash and Short Term Investments) + 0.5 * (Total Assets - Total Current Assets -
-            Goodwill and Intangible Assets)) / Scale
+    - Asset Liquidity = (Cash and Short Term Investments + 0.75 * (Total Current Assets -
+      Cash and Short Term Investments) + 0.5 * (Total Assets - Total Current Assets -
+      Goodwill and Intangible Assets)) / Scale
 
-    The weights are the cents a dollar of each asset fetches in a liquidation. A scale of
-    zero or less gives NaN.
+    PPE is the property, plant and equipment. The weights are the cents a dollar of each asset
+    fetches in a liquidation. A scale of zero or less gives NaN.
 
     Also known as: tangibility, liquidation value, asset redeployability.
 

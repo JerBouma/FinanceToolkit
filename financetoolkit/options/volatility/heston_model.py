@@ -76,12 +76,14 @@ def get_heston_characteristic_function(
     This form keeps the complex logarithm on its principal branch for every expiration, so
     no count of branch crossings is needed.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - ξ = κ — ρσiu, d = √(ξ² + σ²(iu + u²)), g = (ξ — d) / (ξ + d)
-    - C = κθ / σ² * ((ξ — d)T — 2 * ln((1 — g * e^(—dT)) / (1 — g)))
-    - D = (ξ — d) / σ² * (1 — e^(—dT)) / (1 — g * e^(—dT))
-    - φ(u) = e^(C + D * v0)
+    - xi = kappa - rho * sigma * i * u
+    - d = sqrt(xi^2 + sigma^2 * (i * u + u^2))
+    - g = (xi - d) / (xi + d)
+    - C = kappa * theta / sigma^2 * ((xi - d) * T - 2 * ln((1 - g * exp(-d * T)) / (1 - g)))
+    - D = (xi - d) / sigma^2 * (1 - exp(-d * T)) / (1 - g * exp(-d * T))
+    - phi(u) = exp(C + D * v_0)
 
     Where v0 is the variance today, κ the speed of mean reversion of the variance, θ its
     long-run level, σ the volatility of the variance, ρ the correlation between the stock and
@@ -156,16 +158,18 @@ def get_heston_moment_explosion_time(
     dB / dt = σ²B² / 2 + (ρσp — κ)B + p(p — 1) / 2 from B(0) = 0, and the moment explodes when B
     does. The time follows from integrating that equation from 0 to infinity.
 
-    The formulas are as follows:
+    The explosion time T_star is infinite when p(p - 1) ≤ 0, or when D ≥ 0 and b < 0. Otherwise the
+    formula is as follows:
 
-    - b = ρσp — κ, D = b² — σ²p(p — 1)
-    - T* = ∞ if p(p — 1) ≤ 0, or if D ≥ 0 and b < 0
-    - T* = 1 / √D * ln((b + √D) / (b — √D)) if D > 0 and b ≥ 0
-    - T* = 2 / √(—D) * (π / 2 — arctan(b / √(—D))) if D < 0
+    - b = rho * sigma * p - kappa
+    - D = b^2 - sigma^2 * p * (p - 1)
+    - T_star = 1 / sqrt(D) * ln((b + sqrt(D)) / (b - sqrt(D))) if D > 0
+    - T_star = 2 / sqrt(-D) * (pi / 2 - arctan(b / sqrt(-D))) if D < 0
 
-    Where p is the order of the moment, κ is the speed of mean reversion of the variance, σ the
-    volatility of the variance and ρ the correlation between the stock and its variance. The
-    jumps of the Bates model have finite moments of every order, so the same time holds there.
+    Where the first T_star line holds for D > 0 and b ≥ 0, p is the order of the moment, κ is the speed of
+    mean reversion of the variance, σ the volatility of the variance and ρ the correlation between the stock
+    and its variance. The jumps of the Bates model have finite moments of every order, so the same time holds
+    there.
 
     Args:
         order (float): The order p of the moment E[S_T^p].
@@ -249,11 +253,15 @@ def get_heston_price(
     of the Toolkit (see fourier_model.get_fourier_price): Lewis' integral by default, or the
     COS method or the Carr-Madan fast Fourier transform.
 
-    The formulas are as follows:
+    The formula is as follows, with C and D of get_heston_characteristic_function:
 
-    - φ(u) = e^(C + D * v0), with C and D of get_heston_characteristic_function
-    - Call = S * e^(—qT) — √(F * K) * e^(—rT) / π * ∫_0^∞ Re[e^(iu * ln(F / K)) * φ(u — i/2)] / (u² + 1/4) du
-    - Put = Call — S * e^(—qT) + K * e^(—rT)
+    - phi(u) = exp(C + D * v_0)
+    - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
+      Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi(u - i / 2)) / (u^2 + 1 / 4))
+    - Put = Call - S * exp(-q * T) + K * exp(-r * T)
+
+    Where Re is the real part, i the imaginary unit and Integral(0, Infinity, f) the integral of f over u from
+    0 to infinity.
 
     Where S is the stock price, K is the strike price, F = S * e^((r — q)T) the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is
@@ -402,11 +410,16 @@ def get_bates_price(
     (see get_heston_characteristic_function and get_merton_characteristic_function), priced
     with the Fourier pricer of the Toolkit (see fourier_model.get_fourier_price).
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - φ(u) = φ_Heston(u) * exp(λT * (e^(iuμ — δ²u² / 2) — 1 — iu * k)), k = e^(μ + δ² / 2) — 1
-    - Call = S * e^(—qT) — √(F * K) * e^(—rT) / π * ∫_0^∞ Re[e^(iu * ln(F / K)) * φ(u — i/2)] / (u² + 1/4) du
-    - Put = Call — S * e^(—qT) + K * e^(—rT)
+    - phi(u) = phi_Heston(u) * exp(lambda * T * (exp(i * u * mu - delta^2 * u^2 / 2) - 1 - i * u * k))
+    - k = exp(mu + delta^2 / 2) - 1
+    - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
+      Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi(u - i / 2)) / (u^2 + 1 / 4))
+    - Put = Call - S * exp(-q * T) + K * exp(-r * T)
+
+    Where Re is the real part, i the imaginary unit and Integral(0, Infinity, f) the integral of f over u from
+    0 to infinity.
 
     Where S is the stock price, K is the strike price, F = S * e^((r — q)T) the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is
@@ -559,11 +572,14 @@ def get_heston_parameters(
     at-the-money vega of their expiration (far from the money, where the price hardly moves
     with the volatility) are left out.
 
-    The formulas are as follows:
+    The parameters minimize the Loss. The formula is as follows:
 
-    - minimize Σ_i ρ_soft-l1([C_Heston(K_i, T_i; v0, κ, θ, σ, ρ) — C_BS(K_i, T_i, σ_i)] / Vega_BS(K_i, T_i, σ_i))
-    - ρ_soft-l1(z) = 2s² * (√(1 + (z / s)²) — 1), s = 0.01
-    - Feller ratio = 2κθ / σ²
+    - Loss = sum(i=1..n, Soft Loss((C_Heston(K_i, T_i) - C_BS(K_i, T_i, sigma_i)) / Vega_BS(K_i, T_i, sigma_i)))
+    - Soft Loss(z) = 2 * s^2 * (sqrt(1 + (z / s)^2) - 1)
+    - s = 0.01
+    - Feller Ratio = 2 * kappa * theta / sigma^2
+
+    With Soft Loss the soft-l1 loss and C_Heston evaluated at the parameters v0, κ, θ, σ and ρ.
 
     Where K_i, T_i and σ_i are the strike price, time to expiration and market implied
     volatility of quote i, C_Heston is the Heston call price (see get_heston_price) and C_BS

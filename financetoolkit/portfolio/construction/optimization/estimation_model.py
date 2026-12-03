@@ -99,11 +99,14 @@ def get_bodnar_okhrin_parolya_expected_returns(
     average returns; since α and β scale with b, any multiple of a vector of ones gives the
     same estimate.
 
-    With S the sample covariance matrix (ddof=1), T periods and N assets, u = μ̂'S⁻¹μ̂,
-    v = μ̂'S⁻¹b and w = b'S⁻¹b:
+    The formula is as follows, with S the sample covariance matrix (ddof=1), T periods and N
+    assets:
 
-    - α = ((u - N / (T - N)) w - v²) / (u w - v²)
-    - β = (1 - α) v / w
+    - alpha = ((u - N / (T - N)) * w - v^2) / (u * w - v^2)
+    - beta = (1 - alpha) * v / w
+    - where u = hat(mu)' * S^(-1) * hat(mu)
+    - where v = hat(mu)' * S^(-1) * b
+    - where w = b' * S^(-1) * b
 
     See Bodnar, T., Okhrin, O. and Parolya, N. (2019), "Optimal Shrinkage Estimator for
     High-Dimensional Mean Vector", Journal of Multivariate Analysis, 170, 63-79.
@@ -232,13 +235,19 @@ def get_gerber_covariance(
 
     Per pair of assets, n_c counts the periods in which both moved beyond the threshold in
     the same direction (concordant), n_d those in opposite directions (discordant) and n_n
-    those in which neither did. With U and D the T × N indicators of up and down moves:
+    those in which neither did. The formula is as follows, with U and D the T by N
+    indicators of up and down moves:
 
-    - Statistic 0: g_ij = (n_c - n_d) / (n_c + n_d), the original pairwise statistic, which
-      need not give a positive semidefinite matrix.
-    - Statistic 1: g_ij = (n_c - n_d) / (T - n_n).
-    - Statistic 2: G = H / √(diag(H) diag(H)'), with H = U'U + D'D - U'D - D'U, the matrix
-      form that is positive semidefinite by construction.
+    - g_{i,j} = (n_c - n_d) / (n_c + n_d)
+    - g_{i,j} = (n_c - n_d) / (T - n_n)
+    - G = H / sqrt(h * h')
+    - where H = U' * U + D' * D - U' * D - D' * U
+    - where h = Diag(H)
+
+    The first line is statistic 0, the original pairwise statistic, which need not give a
+    positive semidefinite matrix; the second is statistic 1; the third is statistic 2, the
+    matrix form that is positive semidefinite by construction, with Diag(H) the diagonal of
+    H as a column and the division element by element.
 
     A matrix that is not positive definite is replaced by the nearest one by clipping the
     eigenvalues of G (see get_nearest_correlation). The thresholds apply to the returns
@@ -653,11 +662,14 @@ def get_logo_covariance(returns: pd.DataFrame) -> pd.DataFrame:
     The TMFG is a tree of 4-cliques joined by separators, and for such a graph the
     precision matrix of a Gaussian follows from the local covariances alone. With S the
     sample covariance (ddof=1) and the TMFG of the similarities (1 + ρ_ij) / 2 (see
-    get_triangulated_maximally_filtered_graph):
+    get_triangulated_maximally_filtered_graph), the formula is as follows:
 
-    - J = Σ_C [S_CC]⁻¹ - Σ_S [S_SS]⁻¹, each local inverse added to the rows and columns of
-      its vertices, over the 4-cliques C and the separators S.
-    - Σ = J⁻¹.
+    - J = sum(c=1..N_C, P_c) - sum(s=1..N_S, Q_s)
+    - Sigma = J^(-1)
+
+    P_c is the inverse of the covariance S_CC of 4-clique c and Q_s the inverse of the
+    covariance S_SS of separator s, each added to the rows and columns of its vertices, over
+    the N_C 4-cliques and N_S separators.
 
     The similarity (1 + ρ_ij) / 2 = 1 - d²_ij, with d_ij = √((1 - ρ_ij) / 2) the correlation
     distance, is the choice of Riskfolio-Lib's j-LoGo covariance. With four or fewer assets
@@ -703,15 +715,17 @@ def get_geodesic_shrinkage_covariance(
     The covariance matrix shrunk towards a target along the geodesic of the positive
     definite matrices rather than along a straight line.
 
-    With S the sample covariance (ddof=1), T the target and α the shrinkage intensity:
+    The formula is as follows, with S the sample covariance (ddof=1), T the target and α the
+    shrinkage intensity:
 
-    - Σ(α) = S^(1/2) (S^(-1/2) T S^(-1/2))^α S^(1/2), so Σ(0) = S and Σ(1) = T.
-    - For the scaled identity T = (tr(S) / N) I, the eigenvectors of S are kept and its
-      eigenvalues interpolated geometrically, λ_i^(1 - α) (tr(S) / N)^α, where linear
-      shrinkage (see get_shrunk_covariance) gives (1 - α) λ_i + α tr(S) / N. The condition
-      number becomes κ(S)^(1 - α), and the estimate stays positive definite for every α.
-    - For the diagonal target T = diag(S), the correlations shrink towards zero, and Σ(α)
-      = B Λ^(1 - α) B' with S V = T V Λ, V' T V = I and B = T V.
+    - Sigma(alpha) = S^(1 / 2) * (S^(-1 / 2) * T * S^(-1 / 2))^alpha * S^(1 / 2)
+
+    So Σ(0) = S and Σ(1) = T. For the scaled identity T = (tr(S) / N) I, the eigenvectors of
+    S are kept and its eigenvalues interpolated geometrically, λ_i^(1 - α) (tr(S) / N)^α,
+    where linear shrinkage (see get_shrunk_covariance) gives (1 - α) λ_i + α tr(S) / N. The
+    condition number becomes κ(S)^(1 - α), and the estimate stays positive definite for
+    every α. For the diagonal target T = diag(S), the correlations shrink towards zero, and
+    Σ(α) = B Λ^(1 - α) B' with S V = T V Λ, V' T V = I and B = T V.
 
     Unlike linear shrinkage, the trace is not kept at intermediate α. A sample covariance
     that is not positive definite is first replaced by the nearest one (see
@@ -869,10 +883,13 @@ def get_distance_correlation_matrix(returns: pd.DataFrame) -> pd.DataFrame:
 
     With a_st = |x_s - x_t| the distances between the returns of one asset in periods s
     and t, A the doubly centred distances (A_st = a_st - ā_s. - ā_.t + ā_..), and B the
-    same for the other asset:
+    same for the other asset, the formula is as follows:
 
-    - dCov²(x, y) = (1 / T²) Σ A_st B_st
-    - dCor(x, y) = √(dCov²(x, y) / √(dCov²(x, x) dCov²(y, y)))
+    - V_{x,y} = sum(s=1..T, sum(t=1..T, A_{s,t} * B_{s,t})) / T^2
+    - R_{x,y} = sqrt(V_{x,y} / sqrt(V_{x,x} * V_{y,y}))
+
+    V_{x,y} is the squared distance covariance dCov²(x, y) and R_{x,y} the distance
+    correlation dCor(x, y).
 
     It builds a T × T matrix per asset, so it grows with the
     square of the number of periods.
@@ -992,13 +1009,16 @@ def get_mutual_information_matrix(
     H(X) + H(Y) - 2 I(X, Y) is the information they do not share, a metric distance between
     the assets.
 
-    With p_ab the share of the periods in bin a of X and bin b of Y of the joint
-    histogram, and p_a, p_b its margins (natural logarithms):
+    The formula is as follows, with p_{a,b} the share of the periods in bin a of X and bin b
+    of Y of the joint histogram of A by B bins, and p_a, p_b its margins:
 
-    - H(X) = -Σ p_a ln p_a, H(Y) likewise
-    - I(X, Y) = Σ p_ab ln(p_ab / (p_a p_b))
-    - normalized: I(X, Y) / min(H(X), H(Y)) between 0 and 1, and VI(X, Y) / H(X, Y)
-      between 0 (identical) and 1 (independent)
+    - H(X) = -sum(a=1..A, p_a * ln(p_a))
+    - I(X, Y) = sum(a=1..A, sum(b=1..B, p_{a,b} * ln(p_{a,b} / (p_a * p_b))))
+    - Normalized I(X, Y) = I(X, Y) / min(H(X), H(Y))
+    - Normalized VI(X, Y) = VI(X, Y) / H(X, Y)
+
+    H(Y) follows in the same way. The normalized mutual information lies between 0 and 1,
+    and the normalized variation of information between 0 (identical) and 1 (independent).
 
     See Meilă, M. (2007), "Comparing Clusterings - An Information Based Distance",
     Journal of Multivariate Analysis, 98(5), 873-895, and López de Prado, M. (2020),
@@ -1806,12 +1826,12 @@ def get_factor_model(
     The expected returns and covariance matrix a time series factor model implies (Connor,
     1995).
 
-    With B the loadings, α the intercepts, μ_f and Σ_f the mean and sample covariance
-    (ddof=1) of the factor returns and D the diagonal matrix of the variances (ddof=1) of
-    the residuals ε = r - α - F B',
+    The formula is as follows, with B the loadings, α the intercepts, μ_f and Σ_f the mean
+    and sample covariance (ddof=1) of the factor returns and D the diagonal matrix of the
+    variances (ddof=1) of the residuals ε = r - α - F B':
 
-    - μ = α + B μ_f
-    - Σ = B Σ_f B' + D
+    - mu = alpha + B * mu_f
+    - Sigma = B * Sigma_f * B' + D
 
     The factors explain the co-movement of the assets and the residuals are taken to be
     uncorrelated, which leaves N K + N parameters to estimate instead of N (N + 1) / 2:
@@ -2453,12 +2473,16 @@ def get_gnpr_distance_matrix(
     It is a mix of how differently two assets move (their copula) and how differently their
     returns are distributed (their marginals), weighted by θ.
 
-    - d_θ² = θ d_1² + (1 - θ) d_0²
-    - d_1² = 3 / (T (T² - 1)) Σ_t (R_i,t - R_j,t)², with R the ranks of the returns (ties
-      averaged), which is (1 - ρ_S) / 2 without ties for the Spearman correlation ρ_S
-    - d_0² = ½ Σ_b (√g_i,b - √g_j,b)², the squared Hellinger distance between the
-      histograms g of the two assets' returns, with bins of width `bandwidth` from the lowest
-      to the highest return of the pair
+    The formula is as follows, with R_{i,t} the ranks of the returns of asset i over the T
+    periods (ties averaged) and g_{i,b} the histogram of its returns over the K bins of width
+    `bandwidth` from the lowest to the highest return of the pair:
+
+    - d_theta^2 = theta * d_1^2 + (1 - theta) * d_0^2
+    - d_1^2 = 3 / (T * (T^2 - 1)) * sum(t=1..T, (R_{i,t} - R_{j,t})^2)
+    - d_0^2 = 1 / 2 * sum(b=1..K, (sqrt(g_{i,b}) - sqrt(g_{j,b}))^2)
+
+    Without ties d_1² is (1 - ρ_S) / 2 for the Spearman correlation ρ_S, and d_0² is the
+    squared Hellinger distance between the histograms of the two assets' returns.
 
     θ = 1 compares only the co-movement, θ = 0 only the distributions; between them two assets
     that move together but have different volatilities or fat tails stay apart. With θ
@@ -2623,11 +2647,17 @@ def get_ccc_garch_covariance(
     Every asset has its own GARCH(1, 1) volatility and the correlations between the
     standardized residuals are constant.
 
-    - ε_t = r_t - r̄, the returns around their average
-    - σ²_i,t = ω_i + α_i ε²_i,t-1 + β_i σ²_i,t-1 per asset, fitted by Gaussian (quasi-)
-      maximum likelihood from the backcast (see risk.volatility.garch_model.get_garch_weights)
-    - R = the correlation matrix of the standardized residuals z_t = ε_t / σ_t
-    - Σ_T+1 = D_T+1 R D_T+1 with D_T+1 = diag(σ_i,T+1), σ²_i,T+1 = ω_i + α_i ε²_i,T + β_i σ²_i,T
+    The formula is as follows, for every asset i over the T periods:
+
+    - epsilon_{i,t} = r_{i,t} - bar(r_i)
+    - sigma_{i,t}^2 = omega_i + alpha_i * epsilon_{i,t-1}^2 + beta_i * sigma_{i,t-1}^2
+    - z_{i,t} = epsilon_{i,t} / sigma_{i,t}
+    - Sigma_{T+1} = D_{T+1} * R * D_{T+1}
+
+    The second line is fitted per asset by Gaussian (quasi-) maximum likelihood from the
+    backcast (see risk.volatility.garch_model.get_garch_weights), R is the correlation matrix
+    of the standardized residuals z and D_{T+1} the diagonal matrix of the next-period
+    volatilities σ_i,T+1, from the second line at t = T + 1.
 
     With constant correlations the likelihood splits into a part per asset and the
     correlations, so the two-step estimate is the maximum likelihood one for R given the

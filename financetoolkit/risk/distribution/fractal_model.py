@@ -41,11 +41,13 @@ def get_generalized_hurst_exponent(
     log of the lag, divided by q. A process whose H(q) changes with q is multifractal: for
     returns with fat tails H(1) usually exceeds H(2).
 
-    The formula is as follows:
+    The formula is as follows, with d_t every overlapping difference over tau periods:
 
-    - d(tau) = X_(t+tau) - X_t, every overlapping difference over tau periods
-    - K_q(tau) = Mean(abs(d(tau) - Mean(d(tau)))^q)
-    - ln K_q(tau) = c + q * H(q) * ln tau, fitted by least squares over tau = 2, ..., max_lag
+    - d_t = X(t+tau) - X_t
+    - K_q(tau) = mean(abs(d_t - mean(d_t))^q)
+    - ln(K_q(tau)) = c + q * H(q) * ln(tau)
+
+    The last line is fitted by least squares over tau = 2, ..., `max_lag`.
 
     With q = 2, K_2 is the population variance (with n in the denominator) of the differences, so H(2) is the
     slope of the log standard deviation on the log lag.
@@ -151,10 +153,10 @@ def get_expected_rescaled_range(window_sizes: np.ndarray) -> np.ndarray:
 
     The formula is as follows:
 
-    - E[R/S](n) = ((n - 0.5) / n) * Gamma((n - 1) / 2) / (Sqrt(pi) * Gamma(n / 2)) * Sum(Sqrt((n - i) / i))
+    - Expected RS(n) = ((n - 0.5) / n) * Gamma((n - 1) / 2) / (sqrt(pi) * Gamma(n / 2)) * sum(i=1..n-1, sqrt((n - i) / i))
 
-    with the sum over i = 1, ..., n - 1 and, for n above 340, where the gamma functions are
-    large, 1 / Sqrt(n * pi / 2) in place of the ratio of gamma functions.
+    Where Expected RS(n) is the expected R/S, Gamma the gamma function and, for n above 340, where the gamma
+    functions are large, 1 / sqrt(n * pi / 2) takes the place of the ratio of gamma functions.
 
     Shares similar logic:
     - nolds, expected_rs: https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L969
@@ -198,15 +200,17 @@ def get_rescaled_range_hurst_exponent(
     exponent measures the growth in excess of the R/S that independent observations are
     expected to have, plus 0.5.
 
-    The formula is as follows:
+    The formula is as follows, with Y_k for k = 1, ..., n within each window:
 
-    - Y_k = Sum(x_i - Mean(x), i = 1, ..., k), k = 1, ..., n, within each window
-    - R/S = (Max(Y) - Min(Y)) / Std(x), the population standard deviation (with n in the denominator)
-    - (R/S)(n) = the average R/S over the floor(N / n) windows of n observations
-    - H = slope of ln (R/S)(n) on ln n
-    - Corrected H = 0.5 + slope of (ln (R/S)(n) - ln E[R/S](n)) on ln n
+    - Y_k = sum(i=1..k, x_i - mean(x))
+    - RS = (max(Y) - min(Y)) / S
+    - H = Slope(ln(Average RS(n)), ln(n))
+    - Corrected H = 0.5 + Slope(ln(Average RS(n)) - ln(Expected RS(n)), ln(n))
 
-    with E[R/S](n) the expected rescaled range of `get_expected_rescaled_range`.
+    Where RS is the rescaled range R/S of a window, S the population standard deviation of x in the window
+    (with n in the denominator), Average RS(n) the average RS over the floor(N / n) windows of n observations,
+    Slope(y, x) the least squares slope of y on x and Expected RS(n) the expected rescaled range of
+    `get_expected_rescaled_range`.
 
     Also known as: R/S analysis, rescaled range, Hurst-Mandelbrot exponent.
 
@@ -301,10 +305,13 @@ def get_detrended_fluctuation(
 
     The formula is as follows:
 
-    - Y_k = Sum(x_i - Mean(x), i = 1, ..., k), the profile
-    - Y_n(k) = the least squares polynomial of degree `order` through Y in the window of k
-    - F(n) = Sqrt(Mean((Y_k - Y_n(k))^2)) over the floor(N / n) windows of n observations
-    - alpha = slope of ln F(n) on ln n
+    - Y_k = sum(i=1..k, x_i - mean(x))
+    - F(n) = sqrt(mean((Y_k - Y_n(k))^2))
+    - alpha = Slope(ln(F(n)), ln(n))
+
+    Where Y_k is the profile, Y_n(k) the least squares polynomial of degree `order` through Y in the window of
+    k, the mean runs over the floor(N / n) windows of n observations and Slope(y, x) is the least squares slope
+    of y on x.
 
     Also known as: DFA, detrended fluctuation analysis exponent.
 
@@ -378,11 +385,12 @@ def get_higuchi_fractal_dimension(
 
     The formula is as follows:
 
-    - L_m(k) = Sum(abs(x_(m + i*k) - x_(m + (i - 1)*k))) * (N - 1) / (floor((N - m) / k) * k) / k
-    - L(k) = Mean(L_m(k)) over m = 1, ..., k
-    - FD = -slope of ln L(k) on ln k, k = 1, ..., kmax
+    - L_m(k) = sum(i=1..floor((N - m) / k), abs(x_{m+ik} - x_{m+ik-k})) * (N - 1) / (floor((N - m) / k) * k) / k
+    - L(k) = mean(L_m(k))
+    - FD = -Slope(ln(L(k)), ln(k))
 
-    with the sum over i = 1, ..., floor((N - m) / k).
+    Where x_{m+ik} is the observation m + i * k, the mean runs over m = 1, ..., k and Slope(y, x) is the least
+    squares slope of y on x over k = 1, ..., kmax.
 
     For more information, see the following sources:
 
@@ -436,10 +444,13 @@ def get_katz_fractal_dimension(data: pd.Series | np.ndarray) -> float:
 
     The formula is as follows:
 
-    - L = Sum(abs(x_(i+1) - x_i)), the length of the curve
-    - d = Max(abs(x_i - x_1)), the largest distance from the first point
-    - n = N - 1, the number of steps
-    - FD = log10(n) / (log10(n) + log10(d / L))
+    - L = sum(i=1..N-1, abs(x_{i+1} - x_i))
+    - d = max(abs(x_i - x_1))
+    - n = N - 1
+    - FD = log(n) / (log(n) + log(d / L))
+
+    Where L is the length of the curve, d the largest distance from the first point and n the number of steps.
+    The logarithms have base 10 in the source, which cancels out in the ratio.
 
     For more information, see the following sources:
 
@@ -480,10 +491,11 @@ def get_petrosian_fractal_dimension(data: pd.Series | np.ndarray) -> float:
 
     The formula is as follows:
 
-    - N_delta = the number of sign changes of the differences x_(i+1) - x_i
-    - FD = log10(N) / (log10(N) + log10(N / (N + 0.4 * N_delta)))
+    - FD = log(N) / (log(N) + log(N / (N + 0.4 * N_delta)))
 
-    with N the number of observations. A difference of exactly 0 interrupts a sign change.
+    With N the number of observations and N_delta the number of sign changes of the differences
+    x_{i+1} - x_i. A difference of exactly 0 interrupts a sign change. The logarithms have base 10 in the
+    source, which cancels out in the ratio.
 
     For more information, see the following sources:
 
@@ -531,13 +543,14 @@ def get_correlation_dimension(
     deterministic (chaotic) process fills a set of a low dimension; for noise the dimension
     keeps growing with the embedding dimension.
 
-    The formula is as follows:
+    The formula is as follows, with X_i = (x_i, x_{i+tau}, ..., x_{i+(m-1)tau}) the delay embedding of M
+    vectors and N_r the number of pairs i < j with Norm(X_i - X_j) < r:
 
-    - X_i = [x_i, x_(i + tau), ..., x_(i + (m - 1) * tau)], the delay embedding
-    - C(r) = 2 / (M * (M - 1)) * Sum(1[||X_i - X_j|| < r], i < j), M vectors
-    - D2 = slope of ln C(r) on ln r
+    - C(r) = 2 * N_r / (M * (M - 1))
+    - D_2 = Slope(ln(C(r)), ln(r))
 
-    with ||.|| the Euclidean norm. The radii are multiples of the sample standard deviation
+    With Norm the Euclidean norm and Slope(y, x) the least squares slope of y on x. The radii are multiples of
+    the sample standard deviation
     (with n - 1 in the denominator) of the series when given; by default they are the radii, 3% apart, at which
     between 0.01% and 1% of the pairs are closer than r, which places the fit at the small
     distances a long enough series still has pairs for, whatever the embedding dimension.
@@ -669,14 +682,14 @@ def get_largest_lyapunov_exponent(
     exponent. A positive exponent points to chaos (sensitive dependence on the starting
     point), a value around 0 or below to a regular or noisy process.
 
-    The formula is as follows:
+    The formula is as follows, with X_i = (x_i, x_{i+tau}, ..., x_{i+(m-1)tau}) the delay embedding and J the
+    nearest neighbour of X_i, the j with abs(i - j) > `min_separation` that minimizes Norm(X_i - X_j):
 
-    - X_i = [x_i, x_(i + tau), ..., x_(i + (m - 1) * tau)], the delay embedding
-    - j(i) = argmin ||X_i - X_j|| over abs(i - j) > min_separation, the nearest neighbour
-    - y(k) = Mean(ln ||X_(i+k) - X_(j(i)+k)||) over i, k = 0, ..., trajectory_length - 1
-    - lambda_1 = slope of y(k) on k
+    - y(k) = mean(ln(Norm(X_{i+k} - X_{J+k})))
+    - lambda_1 = Slope(y(k), k)
 
-    with ||.|| the Euclidean norm. A distance of 0 is left out of the mean.
+    With Norm the Euclidean norm, the mean over every i, k = 0, ..., `trajectory_length` - 1 and Slope(y, x)
+    the least squares slope of y on x. A distance of 0 is left out of the mean.
 
     For more information, see the following sources:
 
@@ -809,16 +822,18 @@ def get_lyapunov_spectrum(
     trajectory, with a QR decomposition at every step, gives the exponents as the average
     log growth along each direction. A positive largest exponent points to chaos.
 
-    The formula is as follows:
+    The step m sets the d = `matrix_dimension` coordinates of X_i = (x_i, x_{i+m}, ..., x_{i+(d-1)m}). The
+    neighbours of i are the vectors j with abs(i - j) > `min_separation` within the distance of the
+    `min_neighbors`-th nearest one (Chebyshev norm over the full embedding). The vector a_i is the least squares
+    solution of x_{j+dm} - x_{i+dm} = a_i . (X_j - X_i) over those neighbours, and T_i the companion matrix that
+    shifts X_i to X_{i+m}, with a_i as its last row. The formula is as follows:
 
-    - m = (embedding - 1) / (matrix_dimension - 1), the step between the d = matrix_dimension
-      coordinates of X_i = [x_i, x_(i + m), ..., x_(i + (d - 1) * m)]
-    - Neighbours of i: the vectors j with abs(i - j) > min_separation within the distance of
-      the min_neighbors-th nearest one (Chebyshev norm over the full embedding)
-    - a_i = the least squares solution of x_(j + d*m) - x_(i + d*m) = a_i . (X_j - X_i)
-    - T_i = the companion matrix that shifts X_i to X_(i+m), with a_i as its last row
-    - T_i Q_(i-m) = Q_i R_i, the QR decomposition, along every chain i, i + m, i + 2m, ...
-    - lambda_k = Mean(ln abs(R_i,kk)) / m
+    - m = (`embedding` - 1) / (`matrix_dimension` - 1)
+    - T_i * Q_{i-m} = Q_i * R_i
+    - lambda_k = mean(ln(abs(R_{i,kk}))) / m
+
+    Where the second line is the QR decomposition along every chain i, i + m, i + 2m, ... and R_{i,kk} the k-th
+    diagonal element of R_i.
 
     For more information, see the following sources:
 

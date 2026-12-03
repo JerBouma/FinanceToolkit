@@ -144,10 +144,10 @@ def get_barrier_option(
     implementation) is in-out parity: for identical parameters and no rebate, a knock-in
     option plus its corresponding knock-out option (same direction) equals the price of the
     equivalent vanilla European option, since the underlying either does or does not
-    touch the barrier:
+    touch the barrier. The formula is as follows:
 
-    - down-and-in + down-and-out = vanilla option
-    - up-and-in + up-and-out = vanilla option
+    - Down and In + Down and Out = Vanilla Option
+    - Up and In + Up and Out = Vanilla Option
 
     This holds only when the rebate is zero. A rebate is an extra cash payment attached
     to whichever leg does not survive, so it is added to both legs rather than split
@@ -346,19 +346,18 @@ def get_asian_option(
     arithmetic-average put. Since the geometric average
     of a Geometric Brownian Motion is itself lognormally distributed, the Asian option
     can be priced with a Black-Scholes-style formula using an adjusted volatility and
-    an adjusted cost of carry:
+    an adjusted cost of carry, with b = r - q the cost of carry. The formula is as follows:
 
-    - σ_A = σ / √3
-    - b_A = 0.5 * (b — σ²/6), where b = r — q is the cost of carry
-    - d1 = (ln(S / K) + (b_A + σ_A²/2) * t) / (σ_A * √t)
-    - d2 = d1 — σ_A * √t
-    - Call Price = S * e^((b_A — r) * t) * N(d1) — K * e^(—r * t) * N(d2)
-    - Put Price = K * e^(—r * t) * N(—d2) — S * e^((b_A — r) * t) * N(—d1)
+    - sigma_A = sigma / sqrt(3)
+    - b_A = 0.5 * (b - sigma^2 / 6)
+    - d_1 = (ln(S / K) + (b_A + sigma_A^2 / 2) * t) / (sigma_A * sqrt(t))
+    - d_2 = d_1 - sigma_A * sqrt(t)
+    - Call Price = S * exp((b_A - r) * t) * N(d_1) - K * exp(-r * t) * N(d_2)
+    - Put Price = K * exp(-r * t) * N(-d_2) - S * exp((b_A - r) * t) * N(-d_1)
 
-    Where S is the stock price, K is the strike price, r is the risk-free rate, q is
-    the dividend yield, σ is the volatility, t is the time to expiration, N(d1) is the
-    cumulative normal distribution of d1 and N(d2) is the cumulative normal
-    distribution of d2.
+    Where S is the stock price, K is the strike price, r is the continuously compounded risk-free rate, q is
+    the continuous dividend yield, σ is the volatility, t is the time to expiration and N is the cumulative
+    standard normal distribution.
 
     Shares similar logic:
     - QuantLib, AnalyticContinuousGeometricAveragePriceAsianEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_continuous_geometric_average_price_asian_engine.html

@@ -115,7 +115,11 @@ def get_fitted_curve(
     The formula is as follows:
 
     - Zero Rate = d(t)^(-1 / t) - 1
-    - Instantaneous Forward Rate = -d ln d(t) / dt, by a central difference over 0.0001 years
+    - Instantaneous Forward Rate = (ln(d(t - h)) - ln(d(t + h))) / (2 * h)
+    - where h = min(0.0001, t / 2)
+
+    where d(t) is the discount function, so the forward rate is -d ln d(t) / dt by a central
+    difference.
 
     Args:
         parameters (pd.Series): The parameters `fit_bond_curve` returns.
@@ -357,12 +361,14 @@ def fit_bond_curve(
     long bond more weight than one of a short bond (equal weight in yield would need 1 /
     D²).
 
-    The formula is as follows:
+    The formula is as follows, with the parameters of d(t) chosen to minimise the Objective:
 
-    - min Σ_i w_i (P_i^model - P_i)², with P_i^model = Σ_k CF_ik d(t_ik) and w_i = 1 / D_i
+    - Objective = sum(i=1..N, w_i * (Model Price_i - P_i)^2)
+    - Model Price_i = sum(CF_{i,k} * d(t_{i,k}))
+    - w_i = 1 / D_i
 
-    where P_i is the price of bond i with accrued interest, CF_ik its cash flows at times
-    t_ik, D_i its duration and d(t) the discount function of the method:
+    where P_i is the price of bond i with accrued interest, CF_{i,k} its cash flows at times
+    t_{i,k}, D_i its duration and d(t) the discount function of the method:
 
     - Nelson-Siegel: d(t) = e^(-y(t) t) with y(t) the Nelson-Siegel (1987) zero rate,
       β0 + β1 (1 - e^(-t/τ1)) / (t/τ1) + β2 [(1 - e^(-t/τ1)) / (t/τ1) - e^(-t/τ1)]

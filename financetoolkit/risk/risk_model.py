@@ -551,8 +551,10 @@ def get_pain_index(
 
     The formula is as follows:
 
-        - Pain Index = (1/N) * sum( |Drawdown_t| )
-        - Drawdown_t = Wealth_t / Highest Wealth up to t - 1
+    - Pain Index = sum(t=1..N, abs(Drawdown_t)) / N
+    - Drawdown_t = Wealth_t / Peak_t - 1
+
+    Where Peak_t is the highest Wealth up to t.
 
     Where N is the number of observations, those at a new peak counting as a drawdown of 0,
     and the wealth starts from 1 before the first return (see `get_wealth_and_peak`). Like
@@ -756,8 +758,11 @@ def get_variance(
 
     The formula is as follows:
 
-        - Variance = Var(Daily Return) × Daily Returns per Period
-        - Rolling Variance = Var(Period Return) over the last window of periods
+    - Variance = var(Daily Return) * Daily Returns per Period
+    - Rolling Variance = var(Period Return)
+
+    Where var is the sample variance, of the daily returns within the period or, for the Rolling Variance,
+    of the period returns over the last window of periods.
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns, or with a
@@ -820,8 +825,11 @@ def get_volatility(
 
     The formula is as follows:
 
-        - Volatility = Standard Deviation(Daily Return) × SQRT(Daily Returns per Period)
-        - Rolling Volatility = Standard Deviation(Period Return) over the last window of periods
+    - Volatility = std(Daily Return) * sqrt(Daily Returns per Period)
+    - Rolling Volatility = std(Period Return)
+
+    Where std is the sample standard deviation, of the daily returns within the period or, for the Rolling
+    Volatility, of the period returns over the last window of periods.
 
     Shares similar logic:
     - PerformanceAnalytics (R), StdDev.annualized: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/StdDev.annualized.R#L50
@@ -876,12 +884,12 @@ def get_compounded_volatility(
 
     The formula is as follows:
 
-    - Volatility = SQRT((Var(r) + (1 + g)²)^P - (1 + g)^(2P))
-    - g = PRODUCT(1 + r)^(1 / n) - 1, the geometric mean of the n daily returns r
+    - Volatility = sqrt((var(r) + (1 + g)^2)^P - (1 + g)^(2 * P))
+    - g = prod(i=1..n, 1 + r_i)^(1 / n) - 1
 
-    Where Var is the sample variance (with n - 1 in the denominator) and P the number of daily returns in the period
-    (see `helpers.get_days_per_period`). It is the exact standard deviation of the product of P
-    independent returns with a mean of g and a variance of Var(r), and exceeds the square-root of
+    Where g is the geometric mean of the n daily returns r, var the sample variance (with n - 1 in the denominator) and
+    P the number of daily returns in the period (see `helpers.get_days_per_period`). It is the exact standard deviation
+    of the product of P independent returns with a mean of g and a variance of var(r), and exceeds the square-root of
     time scaling when the returns are large.
 
     Shares similar logic:
@@ -936,8 +944,13 @@ def get_conditional_drawdown_at_risk(
 
     The formula is as follows:
 
-        - Drawdown = Wealth / Running Peak of Wealth - 1
-        - CDaR = Mean(Drawdown | Drawdown <= DaR), with DaR the alpha-quantile of the drawdowns
+    - Drawdown_t = Wealth_t / Peak_t - 1
+    - CDaR = sum(t=1..n, I_t * Drawdown_t) / sum(t=1..n, I_t)
+    - I_t = 1 if Drawdown_t <= DaR
+    - I_t = 0 if Drawdown_t > DaR
+
+    Where Peak_t is the running peak of the Wealth and DaR the alpha-quantile of the n drawdowns, so the CDaR
+    is the average of the drawdowns at or below it.
 
     With a window, the cumulative return path is rebuilt from scratch within each window
     (rebased to 1 at the start of the window) so that the CDaR reflects only the drawdowns that
@@ -1059,7 +1072,7 @@ def get_tail_ratio(
 
     The formula is as follows:
 
-        - Tail Ratio = |Quantile(Return, 1 - alpha)| / |Quantile(Return, alpha)|
+    - Tail Ratio = abs(Quantile(Return, 1 - alpha)) / abs(Quantile(Return, alpha))
 
     Shares similar logic:
     - empyrical, tail_ratio: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1501
@@ -1378,8 +1391,10 @@ def get_drawdown_series(returns: pd.DataFrame, recovery: bool = False) -> pd.Dat
 
     The formula is as follows:
 
-    - Drawdown(t) = Wealth(t) / Peak(t) - 1
-    - Recovery Needed(t) = Peak(t) / Wealth(t) - 1 = -Drawdown(t) / (1 + Drawdown(t))
+    - Drawdown_t = Wealth_t / Peak_t - 1
+    - Recovery Needed_t = Peak_t / Wealth_t - 1
+
+    Where the Recovery Needed equals -Drawdown_t / (1 + Drawdown_t).
 
     Shares similar logic:
     - PerformanceAnalytics (R), Drawdowns: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Drawdowns.R#L3
@@ -1416,9 +1431,7 @@ def get_deepest_since(drawdowns: pd.DataFrame) -> pd.DataFrame:
     least as deep: since when the drawdown is the deepest, the "deepest since" date, as `get_move_significance`
     gives the "largest since" date of a return.
 
-    The formula is as follows:
-
-    - Deepest Since(t) = the last date s < t with Drawdown(s) <= Drawdown(t), for Drawdown(t) < 0
+    Deepest Since(t) is, for Drawdown_t < 0, the last date s < t with Drawdown_s <= Drawdown_t.
 
     Args:
         drawdowns (pd.DataFrame): The drawdowns, one column per asset (see
@@ -1601,13 +1614,13 @@ def get_downside_deviation(
 
     The formula is as follows:
 
-        Downside Deviation = sqrt((1 / N) * sum(min(Return - MAR, 0)^2))
+    - Downside Deviation = sqrt(sum(t=1..N, min(Return_t - MAR, 0)^2) / N)
 
     Below each sample's (or window's) own mean it is the semi-deviation (Markowitz 1959),
     divided by N - 1 as the sample variance is, since the mean is estimated from the same
-    returns:
+    returns. The formula for it is as follows:
 
-        Semi-Deviation = sqrt((1 / (N - 1)) * sum(min(Return - Mean, 0)^2))
+    - Semi Deviation = sqrt(sum(t=1..N, min(Return_t - Mean, 0)^2) / (N - 1))
 
     Also known as: semi-deviation, downside risk, second order lower partial moment.
 
@@ -1724,8 +1737,8 @@ def get_partial_moment(
 
     The formula is as follows:
 
-        Lower Partial Moment = (1 / N) * sum(max(MAR - Return, 0)^order)
-        Upper Partial Moment = (1 / N) * sum(max(Return - MAR, 0)^order)
+    - Lower Partial Moment = sum(t=1..N, max(MAR - Return_t, 0)^`order`) / N
+    - Upper Partial Moment = sum(t=1..N, max(Return_t - MAR, 0)^`order`) / N
 
     Where N counts every return, so the returns on the other side of the MAR count as a
     deviation of zero. An order of 0 counts the returns strictly below (or above) the MAR,
@@ -1804,8 +1817,10 @@ def get_volatility_skewness(
 
     The formula is as follows:
 
-        Volatility Skewness = sum(max(Return - MAR, 0)^2) / sum(max(MAR - Return, 0)^2)
-        Variability Skewness = sqrt(Volatility Skewness)
+    - Volatility Skewness = sum(t=1..N, max(Return_t - MAR, 0)^2) / sum(t=1..N, max(MAR - Return_t, 0)^2)
+    - Variability Skewness = sqrt(Volatility Skewness)
+
+    Where N is the number of returns.
 
     Shares similar logic:
     - PerformanceAnalytics (R), VolatilitySkewness: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/VolatilitySkewness.R#L41
@@ -2018,7 +2033,7 @@ def get_ewma_volatility(
 
     The formula is as follows:
 
-    - EWMA Variance(t) = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1) ** 2
+    - EWMA Variance = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1)^2
 
     Note that, per RiskMetrics' original methodology, this recursion assumes a zero
     mean return (i.e. it is built directly from squared, non-demeaned returns) and
@@ -2316,14 +2331,15 @@ def get_move_significance(
 
     The formula is as follows:
 
-    - Volatility Multiple(t) = Return(t) / σ(Return(t - window), ..., Return(t - 1)), with n - 1 in
-      the denominator
-    - VaR Multiple(t) = Return(t) / |VaR(t)|, with VaR(t) the historic VaR: the alpha quantile
-      (linear interpolation) of Return(t - window), ..., Return(t - 1)
-    - Percentile(t) = (Count(|Return(s)| < |Return(t)|) + 0.5 * Count(|Return(s)| = |Return(t)|))
-      / Count(s), over s < t
-    - Largest Since(t) = the last date s < t with Return(s) <= Return(t) for a fall, or
-      Return(s) >= Return(t) for a rise
+    - Volatility Multiple_t = Return_t / StdDev(Return(t-1), `window`)
+    - VaR Multiple_t = Return_t / abs(VaR_t)
+    - Percentile_t = (N_S + 0.5 * N_E) / N_t
+
+    Where StdDev is the sample standard deviation (with n - 1 in the denominator) of the last `window` returns
+    before t, VaR_t the historic VaR, the alpha quantile (linear interpolation) of those returns, N_t the number
+    of returns before t and N_S and N_E the number of them with abs(Return_s) smaller than and equal to
+    abs(Return_t). Largest Since(t) is the last date s < t with Return_s <= Return_t for a fall, or
+    Return_s >= Return_t for a rise.
 
     Every measure only uses the returns before the day itself, so a day is never compared
     with the move it is measuring. The volatility and the percentile need `window` earlier

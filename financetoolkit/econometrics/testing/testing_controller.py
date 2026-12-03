@@ -102,13 +102,16 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - Welch (the default): t = (mean_a - mean_b) / sqrt(s_a^2 / n_a + s_b^2 / n_b)
-        - Welch-Satterthwaite: df = (s_a^2 / n_a + s_b^2 / n_b)^2 / ((s_a^2 / n_a)^2 / (n_a - 1) +
-          (s_b^2 / n_b)^2 / (n_b - 1))
-        - Student (equal variances): t = (mean_a - mean_b) / (s_p·sqrt(1 / n_a + 1 / n_b)), with
-          s_p^2 = ((n_a - 1)·s_a^2 + (n_b - 1)·s_b^2) / (n_a + n_b - 2) and df = n_a + n_b - 2
-        - s_a^2 and s_b^2 are sample variances (ddof=1) of the two tickers' `column` (Return by
-          default), with a two-sided p-value
+        - t = (bar(x_a) - bar(x_b)) / sqrt(s_a^2 / n_a + s_b^2 / n_b)
+        - DF = (s_a^2 / n_a + s_b^2 / n_b)^2 / ((s_a^2 / n_a)^2 / (n_a - 1) + (s_b^2 / n_b)^2 / (n_b - 1))
+        - t = (bar(x_a) - bar(x_b)) / (s_p * sqrt(1 / n_a + 1 / n_b))
+        - s_p^2 = ((n_a - 1) * s_a^2 + (n_b - 1) * s_b^2) / (n_a + n_b - 2)
+        - DF = n_a + n_b - 2
+
+        The first two lines are the Welch test (the default) with the Welch-Satterthwaite
+        degrees of freedom, the last three the Student test (equal variances). s_a^2 and s_b^2
+        are the sample variances (ddof=1) of the two tickers' `column` (Return by default),
+        with a two-sided p-value.
 
         The nonparametric tests drop the assumption of normal returns, which matters for fat
         tails:
@@ -288,10 +291,10 @@ class TestingEconometrics:
         The formula is as follows:
 
         - F = ((RSS_restricted - RSS_unrestricted) / q) / (RSS_unrestricted / (n - k_unrestricted))
-        - Both models are OLS regressions of the dependent ticker's `column` (Return by default),
-          with a constant when one is added
+        - q = k_unrestricted - k_restricted
 
-        Where `q = k_unrestricted - k_restricted` is the number of added regressors, `n` the
+        Both models are OLS regressions of the dependent ticker's `column` (Return by default),
+        with a constant when one is added. Where q is the number of added regressors, `n` the
         number of observations and `k_unrestricted` the number of parameters of the larger
         model. Under the null, `F` follows an F(q, n - k_unrestricted) distribution. A low
         p-value means the extra tickers meaningfully improve the fit as a group, even when
@@ -412,9 +415,11 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - LR = -2·(ln L_restricted - ln L_unrestricted) = n * ln(RSS_restricted / RSS_unrestricted)
-        - Both models are OLS regressions of the dependent ticker's `column` (Return by default),
-          with a constant when one is added
+        - LR = -2 * (ln(L_restricted) - ln(L_unrestricted))
+        - LR = n * ln(RSS_restricted / RSS_unrestricted)
+
+        Both models are OLS regressions of the dependent ticker's `column` (Return by default),
+        with a constant when one is added, so the two lines are equal.
 
         Under the null this is asymptotically chi-squared distributed with `q` degrees of
         freedom. Where the F-test is exact in small samples under the classical assumptions,
@@ -542,10 +547,14 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - W = (R @ beta_hat - r)' @ (R @ Cov(beta_hat) @ R')^-1 @ (R @ beta_hat - r)
-        - F = W / q, F-distributed with (q, n - k) degrees of freedom
-        - beta_hat and the classical Cov(beta_hat) = σ̂²·(X'X)⁻¹ come from the OLS regression of the
-          dependent ticker's `column` (Return by default), with a constant when one is added
+        - W = D' * (R * cov(hat(beta)) * R')^(-1) * D
+        - where D = R * hat(beta) - r
+        - F = W / q
+        - cov(hat(beta)) = hat(sigma)^2 * (X' * X)^(-1)
+
+        F is F-distributed with q and n - k degrees of freedom. hat(beta) and its classical
+        covariance come from the OLS regression of the dependent ticker's `column` (Return by
+        default), with a constant when one is added.
 
         Which is asymptotically chi-squared distributed with `q` degrees of freedom. `W / q`
         is reported alongside it as an F-statistic for small samples; for a single
@@ -695,12 +704,16 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - Stage 1: Xₜ = π₀ + π'Zₜ + δ'Wₜ + vₜ, the OLS regression of `suspect_ticker` (X) on a constant,
-          the instruments (Z) and `other_independent_tickers` (W), keeping the residuals v̂ₜ
-        - Stage 2: yₜ = β₀ + β₁·Xₜ + ρ·v̂ₜ + γ'Wₜ + εₜ, the OLS regression of `dependent_ticker` (y)
-        - t = ρ̂ / SE(ρ̂), with the classical OLS standard error and a Student-t distribution with n - k
-          degrees of freedom; endogeneity is flagged when the p-value is below 0.05
-        - All variables are the tickers' `column` (Return by default)
+        - X_t = pi_0 + pi' * Z_t + delta' * W_t + v_t
+        - y_t = beta_0 + beta_1 * X_t + rho * hat(v_t) + gamma' * W_t + epsilon_t
+        - t = hat(rho) / SE(hat(rho))
+
+        The first stage is the OLS regression of `suspect_ticker` (X) on a constant, the
+        instruments (Z) and `other_independent_tickers` (W), keeping the residuals hat(v_t); the
+        second the OLS regression of `dependent_ticker` (y). t uses the classical OLS standard
+        error and a Student-t distribution with n - k degrees of freedom; endogeneity is
+        flagged when the p-value is below 0.05. All variables are the tickers' `column` (Return
+        by default).
 
         For more information about the method, see the following papers:
 
@@ -863,16 +876,22 @@ class TestingEconometrics:
 
         The formula for the Breusch-Pagan test is as follows:
 
-        - Auxiliary regression: e_t^2 = a_0 + a' * x_t + v_t, with e_t the OLS residuals and x_t the
-          independent tickers' `column` (Return by default)
-        - LM = n * R^2_auxiliary (Koenker's studentized form, the statsmodels default)
+        - e_t^2 = a_0 + a' * x_t + v_t
+        - LM = n * R_aux^2
+
+        with the auxiliary regression of e_t, the OLS residuals, on x_t, the independent
+        tickers' `column` (Return by default), and R_aux^2 its R-squared (Koenker's studentized
+        form, the statsmodels default).
 
         The formula for White's test is as follows:
 
-        - e_t^2 = a_0 + SUM_i(a_i * x_it) + SUM_i(b_i * x_it^2) + SUM_{i<j}(c_ij * x_it * x_jt) + v_t
-        - LM = n * R^2_auxiliary, chi-squared with as many degrees of freedom as the auxiliary
-          regression has terms besides a_0
-        - e_t are the OLS residuals and x_it the independent tickers' `column` (Return by default)
+        - e_t^2 = a_0 + sum(a_i * x_{i,t}) + sum(b_i * x_{i,t}^2) + sum(c_{i,j} * x_{i,t} * x_{j,t}) + v_t
+        - LM = n * R_aux^2
+
+        with e_t the OLS residuals, x_{i,t} the independent tickers' `column` (Return by
+        default), the cross products over i < j and R_aux^2 the R-squared of the auxiliary
+        regression. LM is chi-squared with as many degrees of freedom as the auxiliary
+        regression has terms besides a_0.
 
         The Goldfeld-Quandt test instead splits the sample in time: it fits the regression again on
         the first and on the second half and compares their residual variances, so it detects a
@@ -880,9 +899,13 @@ class TestingEconometrics:
 
         The formula for the Goldfeld-Quandt test is as follows:
 
-        - The regression is fitted on the first n₁ = n // 2 and on the last n₂ = n - n₁ observations
-        - F = (SSR₂ / (n₂ - k)) / (SSR₁ / (n₁ - k)), F-distributed with (n₂ - k, n₁ - k) degrees of freedom
-        - The p-value is two-sided, twice the smaller tail probability
+        - n_1 = floor(n / 2)
+        - n_2 = n - n_1
+        - F = (SSR_2 / (n_2 - k)) / (SSR_1 / (n_1 - k))
+
+        with the regression fitted on the first n_1 and on the last n_2 observations. F is
+        F-distributed with n_2 - k and n_1 - k degrees of freedom; the p-value is two-sided,
+        twice the smaller tail probability.
 
         The Breusch-Pagan statistic is the studentized statistic of Koenker (1981), which does not
         assume normally distributed errors. It is asymptotically chi-squared distributed with `k - 1`
@@ -1016,11 +1039,12 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - DW = SUM_{t=2}^{n}((e_t - e_(t-1))^2) / SUM_{t=1}^{n}(e_t^2)
-        - e_t are the residuals of the OLS regression of the dependent ticker's `column` (Return by
-          default) on the independent tickers' `column`
-        - Interpretation: DW < 1.5 positive autocorrelation likely, DW > 2.5 negative autocorrelation
-          likely, otherwise no strong evidence
+        - DW = sum(t=2..n, (e_t - e(t-1))^2) / sum(t=1..n, e_t^2)
+
+        with e_t the residuals of the OLS regression of the dependent ticker's `column` (Return
+        by default) on the independent tickers' `column`. A DW below 1.5 makes positive
+        autocorrelation likely, above 2.5 negative autocorrelation; in between there is no
+        strong evidence.
 
         The Durbin-Watson statistic only looks at the first lag, has no exact p-value and is
         invalid when the regressors include lagged values of the dependent series. The
@@ -1171,19 +1195,31 @@ class TestingEconometrics:
 
         The formula for the J test is as follows:
 
-        - y = X_A·a + δ·ŷ_B + u by OLS, with ŷ_B the fitted values of model B, and t = δ̂ / SE(δ̂):
-          model A is rejected when model B's fit adds to it
+        - y = X_A * a + delta * hat(y_B) + u
+        - t = hat(delta) / SE(hat(delta))
+
+        fitted by OLS, with hat(y_B) the fitted values of model B: model A is rejected when
+        model B's fit adds to it.
 
         The formula for the encompassing test is as follows:
 
-        - y = X_A·a + Z_B·b + u by OLS, with Z_B the regressors of model B that model A does not
-          have, and F = ((SSR_A - SSR) / q) / (SSR / (n - k)), with q the columns of Z_B
+        - y = X_A * a + Z_B * b + u
+        - F = ((SSR_A - SSR) / q) / (SSR / (n - k))
+
+        fitted by OLS, with Z_B the regressors of model B that model A does not have and q the
+        columns of Z_B.
 
         The formula for the Cox test is as follows:
 
-        - σ̂²_A, σ̂²_B = SSR / n of each model and M_B = I - X_B(X'_B X_B)⁻¹X'_B
-        - σ̂²_BA = σ̂²_A + β̂'_A X'_A M_B X_A β̂_A / n and c = (n / 2)·ln(σ̂²_B / σ̂²_BA)
-        - v = (σ̂²_A / σ̂⁴_BA)·β̂'_A X'_A M_B M_A M_B X_A β̂_A and q = c / √v, standard normal
+        - hat(sigma_A)^2 = SSR_A / n
+        - hat(sigma_B)^2 = SSR_B / n
+        - M_B = I - X_B * (X_B' * X_B)^(-1) * X_B'
+        - hat(sigma_BA)^2 = hat(sigma_A)^2 + hat(beta_A)' * X_A' * M_B * X_A * hat(beta_A) / n
+        - c = (n / 2) * ln(hat(sigma_B)^2 / hat(sigma_BA)^2)
+        - v = (hat(sigma_A)^2 / hat(sigma_BA)^4) * hat(beta_A)' * X_A' * M_B * M_A * M_B * X_A * hat(beta_A)
+        - q = c / sqrt(v)
+
+        with q standard normal.
 
         y is the dependent ticker's `column` (Return by default); every model has a constant.
 
@@ -1335,11 +1371,10 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - VIF_i = 1 / (1 - R^2_i)
-        - R^2_i is the R-squared of the OLS regression of ticker i's `column` (Return by default) on a
-          constant and every other ticker's `column`
+        - VIF_i = 1 / (1 - R_i^2)
 
-        Where `R^2_i` is the R-squared of regressing ticker `i` on all other tickers. A VIF of
+        Where R_i^2 is the R-squared of the OLS regression of ticker i's `column` (Return by
+        default) on a constant and every other ticker's `column`. A VIF of
         1 means the ticker is uncorrelated with the others; a VIF of `V` means the variance of
         its coefficient is `V` times larger than it would be without multicollinearity. As a
         rule of thumb, a VIF above 10 (or above 5 for a stricter cutoff) signals problematic
@@ -1434,9 +1469,11 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - Augmented model: y_t = x_t' * beta + SUM_{j=2}^{power}(gamma_j * yhat_t^j) + u_t, with yhat_t
-          the fitted values of the original OLS regression and `power` = 3 by default
+        - y_t = x_t' * beta + sum(j=2..`power`, gamma_j * hat(y_t)^j) + u_t
         - F = ((RSS_r - RSS_u) / q) / (RSS_u / (n - k_u))
+
+        with the augmented model first, hat(y_t) the fitted values of the original OLS
+        regression and `power` = 3 by default.
 
         Where `RSS_r` and `RSS_u` are the residual sums of squares of both models, `q` is the
         number of added terms (`power - 1`), `n` the number of observations and `k_u` the
@@ -1454,14 +1491,22 @@ class TestingEconometrics:
 
         The formula for the Rainbow test is as follows:
 
-        - The central fit: the observations from ceil(n / 4) to that plus floor(n / 2), n_c of them
-        - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k)), F(n - n_c, n_c - k) distributed
+        - Start = ceil(n / 4)
+        - n_c = floor(n / 2)
+        - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k))
+
+        with the central fit on the n_c observations from Start on, and F F(n - n_c, n_c - k)
+        distributed.
 
         The formula for the Harvey-Collier test is as follows:
 
-        - wₜ = (yₜ - x'ₜ·b̂ₜ₋₁) / √(1 + x'ₜ·(X'ₜ₋₁Xₜ₋₁)⁻¹·xₜ), t = k + 1..n, the recursive residuals
-        - t = √m·w̄ / s_w with m = n - k and s_w the standard deviation of wₜ, Student-t with m - 1
-          degrees of freedom
+        - w_t = (y_t - x_t' * hat(b(t-1))) / sqrt(1 + x_t' * (X(t-1)' * X(t-1))^(-1) * x_t)
+        - t = sqrt(m) * bar(w) / s_w
+        - m = n - k
+
+        with w_t the recursive residuals for t = k + 1, ..., n, hat(b(t-1)) the OLS fit on the
+        first t - 1 observations X(t-1) and s_w the standard deviation of w_t; t is Student-t
+        with m - 1 degrees of freedom.
 
         For more information about the method, see the following paper:
 
@@ -1587,10 +1632,11 @@ class TestingEconometrics:
 
         The formula is as follows:
 
-        - F = ((RSS_pooled - (RSS_1 + RSS_2)) / k) / ((RSS_1 + RSS_2) / (n - 2k))
-        - The second sub-period starts at the first period that ends on or after `break_date` (the
-          date itself with daily data, the month that contains it with monthly data), and `k`
-          includes the constant when one is added
+        - F = ((RSS_pooled - (RSS_1 + RSS_2)) / k) / ((RSS_1 + RSS_2) / (n - 2 * k))
+
+        The second sub-period starts at the first period that ends on or after `break_date` (the
+        date itself with daily data, the month that contains it with monthly data), and k
+        includes the constant when one is added.
 
         Where `RSS_pooled` is the residual sum of squares of the full-sample regression,
         `RSS_1` and `RSS_2` those of the two sub-periods, `k` the number of parameters and `n`
@@ -1609,11 +1655,16 @@ class TestingEconometrics:
 
         The formula for the Quandt-Andrews test is as follows:
 
-        - Sup-F = max over τ of F(τ), the Chow F-statistic with the break at τ, for every τ / n in
-          [`trim`, 1 - `trim`] (15% by default), with the date of the maximum the estimated break
-        - λ = (1 - π₀)² / π₀² with π₀ = `trim`, and c = k·Sup-F, the sup-Wald statistic
-        - p ≈ c^(k/2)·e^(-c/2) / (2^(k/2)·Γ(k/2))·((1 - k / c)·ln(λ) + 2 / c), the tail of the
-          supremum of a squared Bessel process of order k (Andrews, 1993), capped at 1
+        - Sup F = max(F(tau))
+        - lambda = (1 - pi_0)^2 / pi_0^2
+        - pi_0 = `trim`
+        - c = k * Sup F
+        - P Value = min(1, c^(k / 2) * exp(-c / 2) / (2^(k / 2) * Gamma(k / 2)) * ((1 - k / c) * ln(lambda) + 2 / c))
+
+        with F(tau) the Chow F-statistic with the break at tau, for every tau / n from `trim` to
+        1 - `trim` (0.15 by default), and the date of the maximum the estimated break. c is the
+        sup-Wald statistic and the P Value approximates the tail of the supremum of a squared
+        Bessel process of order k (Andrews, 1993), with Gamma the gamma function.
 
         For more information about the methods, see the following papers:
 

@@ -31,7 +31,9 @@ def get_owa_gmd_weights(observations: int) -> np.ndarray:
 
     The formula is as follows:
 
-        Weight_i = 2 * (2i - 1 - N) / (N * (N - 1)) for i = 1, ..., N
+    - Weight_i = 2 * (2 * i - 1 - N) / (N * (N - 1))
+
+    Where i = 1, ..., N.
 
     Shares similar logic:
     - Riskfolio-Lib, owa_gmd: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_gmd
@@ -58,9 +60,10 @@ def get_owa_cvar_weights(observations: int, alpha: float) -> np.ndarray:
 
     The formula is as follows:
 
-        Weight_i = 1 / (N * alpha) for i < k, Weight_k = 1 - (k - 1) / (N * alpha), else 0
-
-    Where k = ceil(N * alpha).
+    - Weight_i = 1 / (N * alpha) if i < k
+    - Weight_k = 1 - (k - 1) / (N * alpha)
+    - Weight_i = 0 if i > k
+    - k = ceil(N * alpha)
 
     Shares similar logic:
     - Riskfolio-Lib, owa_cvar: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_cvar
@@ -94,12 +97,13 @@ def get_owa_tail_gini_weights(
 
     The formula is as follows:
 
-        Weights = Σ c_j * CVaR Weights(alpha_j)
-        c_1 = alpha_2 * alpha_1 / alpha^2
-        c_j = (alpha_(j+1) - alpha_(j-1)) * alpha_j / alpha^2 for 1 < j < m
-        c_m = (alpha_m - alpha_(m-1)) / alpha
+    - Weights = sum(j=1..m, c_j * CVaR Weights(alpha_j))
+    - c_1 = alpha_2 * alpha_1 / alpha^2
+    - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
+    - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-    Where alpha_1 < ... < alpha_m = alpha are evenly spaced from 0.0001 to alpha.
+    Where the third line holds for 1 < j < m and alpha_1 < ... < alpha_m = alpha are evenly spaced from 0.0001
+    to alpha.
 
     Shares similar logic:
     - Riskfolio-Lib, owa_tg: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_tg
@@ -137,9 +141,9 @@ def get_owa_l_moment_weights(observations: int, order: int) -> np.ndarray:
 
     The formula is as follows:
 
-        Weight_i = Σ_j (-1)^j * C(k - 1, j) * C(i - 1, k - 1 - j) * C(N - i, j) / (k * C(N, k))
+    - Weight_i = sum(j=0..k-1, (-1)^j * C(k - 1, j) * C(i - 1, k - 1 - j) * C(N - i, j)) / (k * C(N, k))
 
-    Where C is the binomial coefficient, k the order and j runs from 0 to k - 1.
+    Where C is the binomial coefficient and k the order.
 
     Shares similar logic:
     - Riskfolio-Lib, owa_l_moment: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_l_moment
@@ -295,7 +299,7 @@ def get_central_moment(
 
     The formula is as follows:
 
-        Central Moment = (1 / N) * Σ (Return - Mean)^order
+    - Central Moment = sum(t=1..N, (Return_t - Mean)^`order`) / N
 
     Referenced against:
     - skfolio, third_central_moment: https://skfolio.org/generated/skfolio.measures.third_central_moment.html
@@ -364,7 +368,7 @@ def get_gini_mean_difference(
 
     The formula is as follows:
 
-        Gini Mean Difference = Σ_i Σ_j |Return_i - Return_j| / (N * (N - 1))
+    - Gini Mean Difference = sum(i=1..N, sum(j=1..N, abs(Return_i - Return_j))) / (N * (N - 1))
 
     It is calculated as the ordered weighted average of the sorted returns with the weights
     of `get_owa_gmd_weights`, and equals twice the second L-moment.
@@ -441,11 +445,12 @@ def get_l_moment(
 
     The formula is as follows:
 
-        L-moment λ_k = Σ_i Weight_i * Return_(i)
-        L-moment ratio τ_k = λ_k / λ_2 for k >= 3, τ_2 = λ_2 / λ_1 (the L-CV)
+    - lambda_k = sum(i=1..N, Weight_i * Return_i)
+    - tau_k = lambda_k / lambda_2 if k >= 3
+    - tau_2 = lambda_2 / lambda_1
 
-    Where Return_(i) are the returns sorted from low to high and the weights are those of
-    `get_owa_l_moment_weights`.
+    Where lambda_k is the L-moment, tau_k the L-moment ratio (tau_2 the L-CV), Return_i are the returns sorted
+    from low to high and the weights are those of `get_owa_l_moment_weights`.
 
     Referenced against:
     - Riskfolio-Lib, L_Moment: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.L_Moment
@@ -559,11 +564,11 @@ def get_risk_range(
 
     The formula is as follows:
 
-        Range = max(Return) - min(Return)
-        VaR Range = Quantile(Return, 1 - beta) - Quantile(Return, alpha)
-        CVaR Range = mean(Return >= Quantile(Return, 1 - beta)) - mean(Return <= Quantile(Return, alpha))
-        Tail Gini Range = -Tail Gini(-Return, beta) - Tail Gini(Return, alpha)
-        EVaR Range = -EVaR(-Return, beta) - EVaR(Return, alpha)
+    - Range = max(Return) - min(Return)
+    - VaR Range = Quantile(Return, 1 - beta) - Quantile(Return, alpha)
+    - CVaR Range = -CVaR(-Return, beta) - CVaR(Return, alpha)
+    - Tail Gini Range = -Tail Gini(-Return, beta) - Tail Gini(Return, alpha)
+    - EVaR Range = -EVaR(-Return, beta) - EVaR(Return, alpha)
 
     The quantiles are interpolated linearly and the CVaR is the average of the returns
     beyond the quantile, as in the historic Value at Risk and Conditional Value at Risk of
@@ -649,7 +654,7 @@ def get_skewness_kurtosis_ratio(
 
     The formula is as follows:
 
-        Skewness-Kurtosis Ratio = Skewness / Kurtosis
+    - Skewness Kurtosis Ratio = Skewness / Kurtosis
 
     Shares similar logic:
     - PerformanceAnalytics (R), SkewnessKurtosisRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/SkewnessKurtosisRatio.R#L31

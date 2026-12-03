@@ -7,6 +7,7 @@ import pandas as pd
 
 from financetoolkit.econometrics.diagnostics import diagnostics_model
 from financetoolkit.econometrics.helpers import get_observations_per_year
+from financetoolkit.helpers import split_values
 from financetoolkit.risk import risk_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -74,6 +75,7 @@ class SignificanceEconometrics:
         ratio: bool = False,
         include_benchmark: bool = False,
         level: float | None = None,
+        bins: list[float] | str | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -175,6 +177,12 @@ class SignificanceEconometrics:
                 Level and Observations At Or Below Level (how many observations of the range,
                 the latest included, are on either side of it: "6 weeks at or below 203,000
                 between 1970 and 2020"). Defaults to None, which leaves them out.
+            bins (list[float] | str | None, optional): The edges of ranges to count the
+                observations in, a list or comma-separated text such as "0,0.5,1", which adds
+                the Observations At Or Below 0, Above 0 To 0.5, Above 0.5 To 1 and Above 1: the
+                distribution of the series over the ranges, the latest observation included, so
+                the counts add up to the Observations. A value at an edge counts in the range
+                below it. Defaults to None, which leaves them out.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the class (4 unless set otherwise).
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -194,7 +202,8 @@ class SignificanceEconometrics:
             trough), Drawdown Trough Date and Recovery Date (NaN while it has not recovered),
             and with a level the Level, First Above
             Level, Above Level Since, Last Above Level, Last At Or Below Level, Observations
-            Above Level and Observations At Or Below Level. The dates are text: the dates of the observations, e.g.
+            Above Level and Observations At Or Below Level, and with bins the observations per
+            range between them. The dates are text: the dates of the observations, e.g.
             2002-05-31 for a monthly series, or the periods, e.g. 2002-05 with period="monthly".
 
         Notes:
@@ -272,6 +281,11 @@ class SignificanceEconometrics:
                     levels[series],
                     level=level,
                     difference=self._changes == "difference",
+                    bins=(
+                        [float(edge) for edge in split_values(bins)]
+                        if bins is not None
+                        else None
+                    ),
                 )
                 for series in levels.columns
             }

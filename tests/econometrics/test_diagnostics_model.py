@@ -445,6 +445,35 @@ def test_window_change_by_year_ranks_the_same_months_of_every_year():
         diagnostics_model.get_window_change_by_year(values, 0, 10)
 
 
+def test_level_significance_counts_the_observations_per_bin():
+    # A value at an edge, also within a rounding error of it, counts in the range below it.
+    series = pd.Series(
+        [-0.2, 0, 0.3, 0.5, 0.7, 1.0, 1.4, 0.5000000000001],
+        index=pd.date_range("2024-01-01", periods=8),
+    )
+
+    significance = diagnostics_model.get_level_significance(
+        series, bins=[1, 0, 0.5, 0.5]
+    )
+
+    assert significance["Observations At Or Below 0"] == 2
+    assert significance["Observations Above 0 To 0.5"] == 3
+    assert significance["Observations Above 0.5 To 1"] == 2
+    assert significance["Observations Above 1"] == 1
+    assert (
+        sum(
+            significance[name]
+            for name in significance.index
+            if name.startswith("Observations ")
+        )
+        == significance["Observations"]
+    )
+    assert not any(
+        name.startswith("Observations Above") or name.startswith("Observations At")
+        for name in diagnostics_model.get_level_significance(series).index
+    )
+
+
 def test_level_significance_gives_the_annualised_change_and_the_largest_drawdown():
     months = pd.period_range("2000-01", "2010-01", freq="M")
     values = pd.Series(100.0, index=months)

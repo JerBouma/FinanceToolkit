@@ -1837,11 +1837,11 @@ class StatisticsEconometrics:
 
         |   Frequency |   Coherence |   Phase |
         |------------:|------------:|--------:|
-        |   0         |      0.5546 |  0      |
+        |   0         |      0.5547 |  0      |
         |   0.0192308 |      0.5225 |  0.2078 |
         |   0.0384615 |      0.4737 |  0.2658 |
-        |   0.0576923 |      0.6196 |  0.0297 |
-        |   0.0769231 |      0.583  | -0.0915 |
+        |   0.0576923 |      0.6197 |  0.0298 |
+        |   0.0769231 |      0.5831 | -0.0916 |
         """
         period = period if period else "daily"
         data = self._get_series_column(period, column)

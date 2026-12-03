@@ -2299,11 +2299,11 @@ class StationarityEconometrics:
 
         |                |      AAPL |      MSFT |
         |:---------------|----------:|----------:|
-        | d              |   -0.068  |   -0.0522 |
+        | d              |   -0.0679 |   -0.0522 |
         | Standard Error |    0.0907 |    0.0907 |
-        | Statistic      |   -0.7498 |   -0.5753 |
-        | P-Value        |    0.4534 |    0.5651 |
-        | Hurst Exponent |    0.432  |    0.4478 |
+        | Statistic      |   -0.7491 |   -0.5753 |
+        | P-Value        |    0.4538 |    0.5651 |
+        | Hurst Exponent |    0.4321 |    0.4478 |
         | Frequencies    |   50      |   50      |
         | Observations   | 2513      | 2513      |
         """

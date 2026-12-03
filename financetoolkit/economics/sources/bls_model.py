@@ -35,6 +35,9 @@ SERIES = {
     # The job openings rate of total nonfarm, seasonally adjusted (Job Openings and Labor
     # Turnover Survey), the source of FRED's JTSJOR series.
     "job_openings_rate": "JTS000000000000000JOR",
+    # Average hourly earnings of all employees on private nonfarm payrolls in dollars,
+    # seasonally adjusted (Current Employment Statistics), the source of FRED's CES0500000003.
+    "average_hourly_earnings": "CES0500000003",
 }
 
 # The Consumer Price Index for All Urban Consumers (CPI-U), U.S. city average, not
@@ -48,6 +51,13 @@ CONSUMER_PRICE_SERIES = {
     "goods": "CUUR0000SAC",
     "services": "CUUR0000SAS",
     "shelter": "CUUR0000SAH1",
+}
+
+# The seasonally adjusted CPI-U of all items and less food and energy, the series of the
+# monthly changes the BLS reports.
+SEASONALLY_ADJUSTED_CONSUMER_PRICE_SERIES = {
+    "all": "CUSR0000SA0",
+    "core": "CUSR0000SA0L1E",
 }
 
 COUNTRY = "United States"
@@ -225,6 +235,22 @@ def get_job_openings_rate() -> pd.DataFrame:
     )
 
 
+def get_average_hourly_earnings() -> pd.DataFrame:
+    """
+    Retrieve the latest months of the average hourly earnings of all employees on private nonfarm payrolls, in
+    dollars and seasonally adjusted (series CES0500000003), from the monthly Employment Situation report.
+
+    The BLS API returns about the last three years, so the full history, from March
+    2006, requires a FRED API key.
+
+    Returns:
+        pd.DataFrame: A single "United States" column indexed by month.
+    """
+    return collect_recent_bls_series(
+        SERIES["average_hourly_earnings"], "US average hourly earnings"
+    )
+
+
 def get_price_index(measure: str) -> pd.DataFrame:
     """
     Retrieves the latest months of a US price index, not seasonally adjusted: the Producer Price Index for final
@@ -266,5 +292,27 @@ def get_consumer_price_index() -> pd.DataFrame:
         "US consumer price index",
         fallback="the US series ends with the months the other sources have",
         columns={series: measure for measure, series in CONSUMER_PRICE_SERIES.items()},
+        dataset="consumer_prices",
+    )
+
+
+def get_seasonally_adjusted_consumer_price_index() -> pd.DataFrame:
+    """
+    Retrieve the latest months of the seasonally adjusted US Consumer Price Index for All Urban Consumers (CPI-U) of
+    all items and less food and energy, 1982-84 = 100 (series CUSR0000SA0 and CUSR0000SA0L1E).
+
+    The BLS API returns about the last three years, so the full history requires
+    a FRED API key.
+
+    Returns:
+        pd.DataFrame: An "all" and a "core" column, indexed by month.
+    """
+    return collect_recent_bls_series(
+        SEASONALLY_ADJUSTED_CONSUMER_PRICE_SERIES["all"],
+        "US seasonally adjusted consumer price index",
+        columns={
+            series: measure
+            for measure, series in SEASONALLY_ADJUSTED_CONSUMER_PRICE_SERIES.items()
+        },
         dataset="consumer_prices",
     )

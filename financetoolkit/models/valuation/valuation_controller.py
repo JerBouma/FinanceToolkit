@@ -1454,15 +1454,160 @@ class ValuationModels:
         )
 
     @handle_errors
+    def get_analyst_growth_forecast(
+        self,
+        min_analysts: int | None = 3,
+        diluted: bool = True,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the EPS growth the analysts' consensus implies: for the next fiscal year, per
+        year over the furthest years they cover, and the disparity between the two.
+
+        The long-term growth forecast is among the most watched analyst numbers and among the
+        most biased: La Porta (1996) finds that the companies analysts expect to grow fastest
+        underperform, as the forecasts are too optimistic and the market believes them, and Da
+        and Warachka (2011) that a long-term forecast far above the short-term one predicts
+        lower returns. FinancialModelingPrep gives the consensus EPS per fiscal year rather than
+        a long-term growth figure, so the growth is the compound growth between the consensus of
+        the first and the furthest estimated year.
+
+        The formula is as follows:
+
+            - Short-Term Growth = EPS(FY1) / EPS(FY0) - 1
+            - Long-Term Growth = (EPS(FYn) / EPS(FY1))^(1 / (n - 1)) - 1
+            - Growth Disparity = Long-Term Growth - Short-Term Growth
+
+        Where FY0 is the last fiscal year of the statements (its reported EPS), FY1 the year
+        after it and FYn the furthest year whose consensus at least `min_analysts` analysts
+        cover.
+
+        For more information, see the following papers:
+
+        - La Porta, R. (1996). "Expectations and the Cross-Section of Stock Returns." The
+          Journal of Finance, 51(5), 1715-1742.
+        - Da, Z. and Warachka, M. (2011). "The Disparity between Long-Term and Short-Term
+          Forecasted Earnings Growth." Journal of Financial Economics, 100(2), 424-442.
+
+        The estimates are the analysts' consensus from FinancialModelingPrep (see
+        `Toolkit.get_analyst_estimates`), which requires an `api_key` and a Premium FMP
+        subscription.
+
+        Also known as: long-term growth forecast, LTG, implied EPS growth, consensus growth,
+        earnings forecast disparity, growth disparity.
+
+        Args:
+            min_analysts (int | None, optional): The minimum number of analysts behind the
+                consensus of a year for it to count as FY1 or FYn. Defaults to 3, as the furthest
+                years are often one analyst's forecast; None keeps every year.
+            diluted (bool, optional): Whether the reported EPS is the diluted one (FinancialModelingPrep's
+                consensus is of the diluted EPS). Defaults to True.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Last Reported Period, EPS FY0, EPS FY1, Furthest Period,
+            EPS FYn, Short-Term Growth, Long-Term Growth and Growth Disparity (the growth rates as
+            decimals).
+
+        Notes:
+        - A growth rate is NaN where an EPS it compares is zero or negative, and the long-term
+        growth also when only one year is estimated.
+        - The estimates are today's consensus, so the result describes the expectations now; with
+        point_in_time only an end date within the last week has estimates.
+        - On quarterly data the short-term growth compares the first estimated quarter with the
+        same quarter a year earlier and the long-term growth is annualized.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "NVDA"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2022-01-01",
+            end_date="2026-12-31",
+        )
+
+        toolkit.models.get_analyst_growth_forecast(
+            show_columns=["Furthest Period", "Short-Term Growth", "Long-Term Growth", "Growth Disparity"]
+        )
+        ```
+
+        Which returns:
+
+        |      |   Furthest Period |   Short-Term Growth |   Long-Term Growth |   Growth Disparity |
+        |:-----|------------------:|--------------------:|-------------------:|-------------------:|
+        | AAPL |              2031 |              0.0506 |             0.0759 |             0.0252 |
+        | KO   |              2030 |              0.1004 |             0.0623 |            -0.0381 |
+        | MSFT |              2031 |              0.1189 |             0.2322 |             0.1134 |
+        | NVDA |              2030 |              0.9644 |             0.2942 |            -0.6702 |
+        """
+        analyst_estimates = self._analyst_estimates
+
+        if analyst_estimates.empty:
+            logger.error(
+                "No analyst estimates available. This requires an api_key to be set and a "
+                "Premium FMP subscription, and with point_in_time an end date within the last "
+                "week."
+            )
+            return pd.DataFrame()
+
+        estimated_eps = consensus_estimates(analyst_estimates, min_analysts)
+        income = self._income_statement
+        reported_eps = income.loc[:, "EPS", :]
+        if diluted and "EPS Diluted" in income.index.get_level_values(1):
+            reported_eps = income.loc[:, "EPS Diluted", :].combine_first(reported_eps)
+
+        forecasts = {
+            ticker: growth_model.get_analyst_growth_forecast(
+                (
+                    reported_eps.loc[ticker]
+                    if ticker in reported_eps.index
+                    else pd.Series()
+                ),
+                (
+                    estimated_eps.loc[ticker]
+                    if ticker in estimated_eps.index
+                    else pd.Series()
+                ),
+                4 if self._quarterly else 1,
+            )
+            for ticker in self._tickers
+        }
+        forecasts = pd.DataFrame(forecasts).T
+        numeric = [
+            "EPS FY0",
+            "EPS FY1",
+            "EPS FYn",
+            "Short-Term Growth",
+            "Long-Term Growth",
+            "Growth Disparity",
+        ]
+        forecasts[numeric] = apply_rounding(
+            forecasts[numeric].astype(float),
+            rounding if rounding is not None else self._rounding,
+        )
+
+        return forecasts
+
+    @handle_errors
     def get_analyst_forecast_dispersion(
         self,
+        item: Literal["eps", "revenue", "ebitda"] = "eps",
         min_analysts: int | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate the dispersion of the analysts' EPS forecasts: how far apart the highest and
-        lowest estimate of a fiscal year lie relative to the consensus.
+        Calculate the dispersion of the analysts' forecasts of the EPS, revenue or EBITDA: how far
+        apart the highest and lowest estimate of a fiscal year lie relative to the consensus.
 
         Diether, Malloy and Scherbina (2002) find that shares with a higher dispersion of
         analyst forecasts earn lower returns: with short sales constrained, the price reflects
@@ -1475,6 +1620,10 @@ class ValuationModels:
 
             - Forecast Dispersion = (Estimated EPS High − Estimated EPS Low) / |Estimated EPS Average|
 
+        and the same with the estimates of the revenue or the EBITDA. Disagreement about the
+        revenue separates uncertainty about the business from uncertainty about costs and
+        accounting, which the EPS dispersion mixes.
+
         For more information, see the following paper:
 
         - Diether, K. B., Malloy, C. J. and Scherbina, A. (2002). Differences of Opinion and the
@@ -1485,13 +1634,16 @@ class ValuationModels:
         subscription.
 
         Also known as: analyst disagreement, dispersion in analysts' earnings forecasts, EPS
-        forecast range.
+        forecast range, revenue forecast dispersion, EBITDA forecast dispersion.
 
         Args:
-            min_analysts (int | None, optional): The minimum number of analysts behind the EPS
-                consensus of an estimate period; a period covered by fewer is NaN, as the range of
-                one or two forecasts says little about disagreement. Defaults to None, which keeps
-                every period.
+            item (str, optional): The estimate. Options are: "eps" (the earnings per share),
+                "revenue" (the revenue), "ebitda" (the EBITDA). Defaults to "eps".
+            min_analysts (int | None, optional): The minimum number of analysts behind the
+                consensus of an estimate period (the EPS analysts for "eps", the revenue analysts
+                otherwise, as FinancialModelingPrep reports no separate EBITDA count); a period
+                covered by fewer is NaN, as the range of one or two forecasts says little about
+                disagreement. Defaults to None, which keeps every period.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1553,16 +1705,24 @@ class ValuationModels:
             )
             return pd.DataFrame()
 
+        check_option("item", item, ("eps", "revenue", "ebitda"))
+        name = {"eps": "EPS", "revenue": "Revenue", "ebitda": "EBITDA"}[item]
+        count_row = (
+            "Number of Analysts EPS" if item == "eps" else "Number of Analysts Revenue"
+        )
+        estimates = {
+            bound: consensus_estimates(
+                analyst_estimates,
+                min_analysts,
+                f"Estimated {name} {bound}",
+                count_row,
+            )
+            for bound in ("High", "Low", "Average")
+        }
         dispersion = easton_model.get_forecast_dispersion(
-            high_estimate=consensus_estimates(
-                analyst_estimates, min_analysts, "Estimated EPS High"
-            ),
-            low_estimate=consensus_estimates(
-                analyst_estimates, min_analysts, "Estimated EPS Low"
-            ),
-            average_estimate=consensus_estimates(
-                analyst_estimates, min_analysts, "Estimated EPS Average"
-            ),
+            high_estimate=estimates["High"],
+            low_estimate=estimates["Low"],
+            average_estimate=estimates["Average"],
         ).reindex(self._tickers)
 
         dispersion = apply_rounding(

@@ -837,3 +837,37 @@ def test_the_signal_names_are_the_columns_get_signals_gives():
     )
 
     assert list(signals.columns) == pattern_model.SIGNAL_NAMES
+
+
+def test_get_fair_value_gaps_by_hand():
+    # A down candle, a bullish displacement and a third candle whose low is above the first high.
+    candles = pd.DataFrame(
+        {
+            "Open": [10.0, 10.5, 10.2, 11.0, 13.0, 12.5, 12.0],
+            "High": [10.6, 10.7, 10.3, 13.2, 13.5, 12.6, 12.1],
+            "Low": [9.8, 10.1, 9.9, 10.9, 12.8, 11.9, 9.0],
+            "Close": [10.4, 10.2, 10.1, 13.0, 13.2, 12.0, 9.5],
+        }
+    )
+    result = pattern_model.get_fair_value_gaps(
+        *(candles[c] for c in candles), order_block_window=3
+    )
+
+    assert result["Fair Value Gap"].tolist()[2:] == [0.0, 1.0, 1.0, 0.0, -1.0]
+    assert result["Fair Value Gap"].iloc[:2].isna().all()
+    # Day 4: the low (12.8) above the high two days before (10.3).
+    assert result.loc[
+        4, ["Gap Top", "Gap Bottom", "Gap Size"]
+    ].tolist() == pytest.approx([12.8, 10.3, 2.5])
+    # The last down candle before the displacement (day 3) is day 2.
+    assert result.loc[
+        4, ["Order Block High", "Order Block Low"]
+    ].tolist() == pytest.approx([10.3, 9.9])
+    # Day 6: the high (12.1) below the low two days before (12.8); the last up candle before day 5 is day 4.
+    assert result.loc[6, ["Gap Top", "Gap Bottom"]].tolist() == pytest.approx(
+        [12.8, 12.1]
+    )
+    assert result.loc[
+        6, ["Order Block High", "Order Block Low"]
+    ].tolist() == pytest.approx([13.5, 12.8])
+    assert result.loc[2, ["Gap Top", "Order Block High"]].isna().all()

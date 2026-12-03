@@ -537,3 +537,55 @@ def test_get_price_bands(recorder):
 def test_price_bands_reject_an_unknown_moving_average():
     with pytest.raises(ValueError, match="moving_average must be one of"):
         volatility_model.get_price_bands(random_prices()["Close"], moving_average="x")
+
+
+def test_get_atr_trailing_stop_ratchets_and_flips():
+    prices = sample_prices()
+    result = volatility_model.get_atr_trailing_stop(
+        prices["High"], prices["Low"], prices["Close"], 5, 2.0
+    )
+    average_true_range = volatility_model.get_average_true_range(
+        prices["High"], prices["Low"], prices["Close"], 5
+    )
+    close = prices["Close"]
+    stop, direction = result["ATR Trailing Stop"], result["Trend Direction"]
+
+    first = average_true_range.first_valid_index()
+    assert stop[first] == pytest.approx(close[first] - 2 * average_true_range[first])
+    assert direction[first] == 1
+    assert direction.dropna().isin([1, -1]).all()
+    for i in range(prices.index.get_loc(first) + 1, len(prices)):
+        if direction.iloc[i] == direction.iloc[i - 1] == 1:
+            assert stop.iloc[i] >= stop.iloc[i - 1] and stop.iloc[i] < close.iloc[i]
+        elif direction.iloc[i] == direction.iloc[i - 1] == -1:
+            assert stop.iloc[i] <= stop.iloc[i - 1] and stop.iloc[i] > close.iloc[i]
+        else:
+            # A flip puts the stop a loss away on the other side of the close.
+            loss = 2 * average_true_range.iloc[i]
+            assert stop.iloc[i] == pytest.approx(
+                close.iloc[i] - direction.iloc[i] * loss
+            )
+    assert (direction.diff().abs() == 2).any()
+
+
+def test_get_safezone_stop_by_hand():
+    high = pd.Series([10.0, 11, 10.5, 12, 11.5, 12.5])
+    low = pd.Series([9.0, 9.5, 8.5, 10, 9.0, 10.5])
+    result = volatility_model.get_safezone_stop(high, low, 3, 2.0)
+
+    # Downside penetrations of t = 3..5: 0, 1.0 and 0; their average counts the one penetration.
+    assert result["Long Exit"].iloc[5] == pytest.approx(9.0 - 2 * 1.0)
+    # Upside penetrations of t = 3..5: 1.5, 0 and 1.0, two of them.
+    assert result["Short Exit"].iloc[5] == pytest.approx(11.5 + 2 * 1.25)
+    assert result.iloc[:3].isna().all().all()
+
+
+def test_get_moving_average_envelope():
+    prices = sample_prices()
+    result = volatility_model.get_moving_average_envelope(prices["Close"], 20, 0.025)
+    middle = prices["Close"].rolling(20).mean()
+
+    assert (result["Middle Band"] - middle).abs().max() < 1e-9
+    assert (result["Upper Band"] - middle * 1.025).abs().max() < 1e-9
+    assert (result["Lower Band"] - middle * 0.975).abs().max() < 1e-9
+    assert list(result.columns) == ["Upper Band", "Middle Band", "Lower Band", "Close"]

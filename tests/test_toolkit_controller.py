@@ -2205,3 +2205,45 @@ def test_a_ticker_without_statements_returns_empty_statements(monkeypatch):
     assert toolkit.get_income_statement().empty
     assert toolkit.get_balance_sheet_statement().empty
     assert calls["count"] < 20  # noqa: PLR2004
+
+
+def test_toolkit_currency_gives_the_options_the_prices_as_listed(monkeypatch):
+    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+
+    # The strikes of the option chains are in the listing currency, so are the prices
+    # the Options module calculates on.
+    assert toolkit.get_historical_data(rounding=None)[("Close", "US")].iloc[
+        -1
+    ] == pytest.approx(80.0)
+    assert toolkit._get_listed_historical_data("daily")[("Close", "US")].eq(100.0).all()
+    assert toolkit._get_listed_historical_data("yearly")[("Close", "US")].iloc[
+        -1
+    ] == pytest.approx(100.0)
+    assert toolkit.options._daily_historical[("Close", "US")].eq(100.0).all()
+
+
+def test_toolkit_currency_retrieves_the_rates_from_the_earliest_fiscal_period(
+    monkeypatch,
+):
+    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    statement = pd.DataFrame(
+        [[1.0, 2.0]],
+        index=pd.MultiIndex.from_tuples([("US", "Revenue")]),
+        columns=pd.PeriodIndex(["2021", "2022"], freq="Y"),
+    )
+    monkeypatch.setattr(
+        toolkit,
+        "_get_period_end_dates",
+        lambda statement=None: pd.DataFrame(
+            {
+                "2021": [pd.Timestamp("2021-09-25")],
+                "2022": [pd.Timestamp("2022-09-24")],
+            },
+            index=["US"],
+        ),
+    )
+
+    # A fiscal year that ends before the lookback start date (2021-01-02) has its average
+    # rate from its start, a year before its end.
+    assert toolkit._lookback_start_date == "2021-01-02"
+    assert toolkit._get_exchange_rate_start_date(statement) == "2020-09-10"

@@ -2826,6 +2826,8 @@ def get_schaff_trend_cycle(
     long_window: int,
     cycle_window: int,
     factor: float = 0.5,
+    moving_average: str = "exponential",
+    volumes: pd.Series | None = None,
 ) -> pd.Series:
     """
     Calculate the Schaff Trend Cycle (STC): a stochastic of the MACD, applied twice, from 0 to 100, which shows the
@@ -2849,9 +2851,12 @@ def get_schaff_trend_cycle(
 
     A fraction over a window without a range keeps its previous value, and each smoothing
     starts on its first input, as in Schaff (2008). Schaff uses 23, 50 and 10 with a factor
-    of 0.5.
+    of 0.5. With Fries' Elastic Volume Weighted Moving Average in place of the EMAs, the
+    MACD is the Elastic Volume Weighted MACD and the result the Elastic Volume Weighted
+    Schaff Trend Cycle (EVSTC), which moves faster on heavy volume.
 
-    Also known as: STC, Schaff Trend Cycle indicator.
+    Also known as: STC, Schaff Trend Cycle indicator, EVSTC, elastic volume weighted Schaff
+    Trend Cycle.
 
     Reference: Schaff, D. (2008). "Releasing the Code to the Schaff Trend Cycle."
     FX-Strategy.com; Schaff, D. (2002). "Catching Currency Moves with the Schaff Trend Cycle
@@ -2864,6 +2869,7 @@ def get_schaff_trend_cycle(
     - pandas-ta-classic, stc: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/stc.py#L100
     - ta, STCIndicator: https://github.com/bukosabino/ta/blob/0.11.0/ta/trend.py#L1093
     - finta, STC: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L2121
+    - finta, EVSTC (elastic volume weighted): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L2177
 
     Notes:
         - The EMAs of the MACD are seeded with the Simple Moving Average of their first
@@ -2885,13 +2891,30 @@ def get_schaff_trend_cycle(
         long_window (int): Number of periods of the long EMA of the MACD.
         cycle_window (int): Number of periods of the range of each stochastic.
         factor (float): The smoothing factor of each stochastic. Defaults to 0.5.
+        moving_average (str): The moving averages of the MACD. Options are: "exponential" (Exponential
+            Moving Average, Schaff's), "elastic_volume_weighted" (Fries' Elastic Volume Weighted Moving
+            Average, the EVSTC). Defaults to "exponential".
+        volumes (pd.Series | None): Series of trading volumes, needed by the elastic volume
+            weighted moving average. Defaults to None.
 
     Returns:
         pd.Series: STC values, between 0 and 100.
     """
-    macd_line = get_exponential_moving_average(
-        prices, short_window
-    ) - get_exponential_moving_average(prices, long_window)
+    check_option(
+        "moving_average", moving_average, ["exponential", *VOLUME_MOVING_AVERAGES]
+    )
+    if moving_average == "elastic_volume_weighted":
+        if volumes is None:
+            raise ValueError(
+                "The elastic volume weighted moving average needs the volumes."
+            )
+        macd_line = get_elastic_volume_weighted_moving_average(
+            prices, volumes, short_window
+        ) - get_elastic_volume_weighted_moving_average(prices, volumes, long_window)
+    else:
+        macd_line = get_exponential_moving_average(
+            prices, short_window
+        ) - get_exponential_moving_average(prices, long_window)
 
     # The two stages are the same: a stochastic of the input over the cycle window that
     # keeps its previous value on a window without a range, smoothed with the factor from
@@ -4293,4 +4316,280 @@ def get_dv_intermediate_oscillator(
         [dvi_magnitude, dvi_stretch, dvi],
         axis=1,
         keys=["DVI Magnitude", "DVI Stretch", "DVI"],
+    )
+
+
+def get_relative_momentum_index(
+    prices: pd.Series, window: int = 14, momentum_window: int = 5
+) -> pd.Series:
+    """
+    Calculate Altman's Relative Momentum Index (RMI): a Relative Strength Index of the changes over several
+    periods instead of one, from 0 to 100, which swings more smoothly between overbought and oversold.
+
+    The Relative Momentum Index replaces the one-period change of the RSI with the change
+    over `momentum_window` periods, the momentum. The gains and losses of that momentum are
+    smoothed with Wilder's average over the window and compared as in the RSI. Because each
+    change spans several periods, the RMI holds its overbought or oversold readings longer
+    and is less jagged than the RSI; with a momentum window of 1 it is the RSI.
+
+    The formula is as follows:
+
+    - Momentum = Close(t) - Close(t - momentum_window)
+    - Up = Momentum where positive, else 0; Down = -Momentum where negative, else 0
+    - RS = Wilder Average(Up, window) / Wilder Average(Down, window)
+    - RMI = 100 - 100 / (1 + RS)
+
+    Also known as: RMI, Relative Momentum Index.
+
+    Reference: Altman, R. (1993). "Relative Momentum Index: Modifying RSI." Technical
+    Analysis of Stocks & Commodities, 11(2), 57-60.
+
+    Notes:
+        - With `momentum_window` = 1 it equals `get_relative_strength_index` (TA-Lib's RSI).
+        - The first `momentum_window` periods have no momentum and stay NaN, so the first
+          average covers the first `window` momentums, as Wilder starts the RSI.
+
+    Args:
+        prices (pd.Series): Series of prices.
+        window (int): Number of periods of Wilder's averages. Defaults to 14.
+        momentum_window (int): Number of periods of the momentum. Defaults to 5.
+
+    Returns:
+        pd.Series: RMI values, between 0 and 100.
+    """
+    momentum = prices.diff(momentum_window)
+
+    average_up = get_wilder_moving_average(momentum.clip(lower=0), window)
+    average_down = get_wilder_moving_average((-momentum).clip(lower=0), window)
+
+    return 100 - 100 / (1 + average_up / average_down)
+
+
+def get_polarized_fractal_efficiency(
+    prices: pd.Series, window: int = 10, smooth_window: int = 5
+) -> pd.Series:
+    """
+    Calculate Hannula's Polarized Fractal Efficiency (PFE): how straight the path of the prices was over a window,
+    signed by its direction, from -1 (a straight fall) to 1 (a straight rise).
+
+    The Polarized Fractal Efficiency compares the straight-line distance between the first
+    and last price of the window with the length of the path the prices took, each period
+    one step in time and the price change in height. A price that moves in a straight line
+    has an efficiency of 1; one that zigzags back to where it started is near 0. The sign
+    shows the direction of the move, and an exponential moving average smooths the result.
+
+    The formula is as follows:
+
+    - Distance = √((Close(t) - Close(t - window))² + window²)
+    - Path = Σ √((Close(i) - Close(i - 1))² + 1), for the window periods up to t
+    - Raw PFE = sign(Close(t) - Close(t - window)) * Distance / Path
+    - PFE = EMA(Raw PFE, smooth_window)
+
+    Also known as: PFE, Polarized Fractal Efficiency.
+
+    Reference: Hannula, H. (1994). "Polarized Fractal Efficiency." Technical Analysis of
+    Stocks & Commodities, 12(1), 38-41.
+
+    Notes:
+        - A decimal between -1 and 1, as `get_efficiency_ratio`; Hannula multiplies it by
+          100.
+        - The steps in time and price share one unit, so the efficiency depends on the
+          price level: a high-priced share moves more per period than its time step and
+          reads closer to the Efficiency Ratio, a low-priced one reads closer to 1 in size.
+        - The EMA is seeded with the simple average of its first `smooth_window` values, as
+          every exponential moving average of the Toolkit.
+
+    Args:
+        prices (pd.Series): Series of prices.
+        window (int): Number of periods of the distance and the path. Defaults to 10.
+        smooth_window (int): Number of periods of the EMA. Defaults to 5.
+
+    Returns:
+        pd.Series: PFE values, between -1 and 1.
+    """
+    change = prices - prices.shift(window)
+    distance = np.sqrt(change**2 + window**2)
+    path = np.sqrt(prices.diff() ** 2 + 1).rolling(window=window).sum()
+
+    return get_exponential_moving_average(
+        np.sign(change) * distance / path, smooth_window
+    )
+
+
+def get_random_walk_index(
+    prices_high: pd.Series,
+    prices_low: pd.Series,
+    prices_close: pd.Series,
+    window: int = 14,
+) -> pd.DataFrame:
+    """
+    Calculate Poulos' Random Walk Index (RWI): how much larger the move up (or down) is than a random walk would make
+    over the same number of periods, so above 1 a trend.
+
+    A random walk moves on average by its average range times the square root of the number
+    of periods. The Random Walk Index divides the move from a low (high) k periods ago to
+    the current high (low) by that expected move, and takes the largest ratio over the
+    lookbacks from 2 to the window. A high index above 1 means the prices rose further than
+    chance would carry them, an uptrend; a low index above 1 a downtrend. When both are below
+    1 the market moves at random.
+
+    The formula is as follows:
+
+    - ATR(k) = the average of the True Range over the last k periods
+    - RWI High = max over k from 2 to window of (High(t) - Low(t - k)) / (ATR(k) * √k)
+    - RWI Low = max over k from 2 to window of (High(t - k) - Low(t)) / (ATR(k) * √k)
+
+    Also known as: RWI, Random Walk Index.
+
+    Reference: Poulos, E.M. (1991). "Of Trends and Random Walks." Technical Analysis of Stocks
+    & Commodities, 9(2), 49-52.
+
+    Shares similar logic:
+    - pandas-ta, rwi: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/rwi.py#L12
+
+    Notes:
+        - pandas-ta's rwi uses only the lookback of the window itself and Wilder's ATR,
+          where Poulos takes the largest ratio over every lookback from 2 to the window with
+          the average range of that lookback, so the two differ by design.
+        - The True Range of the first period is its High - Low.
+
+    Args:
+        prices_high (pd.Series): Series of high prices.
+        prices_low (pd.Series): Series of low prices.
+        prices_close (pd.Series): Series of closing prices.
+        window (int): The longest lookback, at least 2. Defaults to 14.
+
+    Returns:
+        pd.DataFrame: The "RWI High" and "RWI Low".
+    """
+    if window < 2:  # noqa: PLR2004
+        raise ValueError("The window must be at least 2 periods.")
+
+    true_range = get_true_range(prices_high, prices_low, prices_close)
+
+    ratios_high, ratios_low = [], []
+    for lookback in range(2, window + 1):
+        expected_move = true_range.rolling(lookback).mean() * math.sqrt(lookback)
+        ratios_high.append((prices_high - prices_low.shift(lookback)) / expected_move)
+        ratios_low.append((prices_high.shift(lookback) - prices_low) / expected_move)
+
+    # The largest ratio once every lookback has a value, so the index starts on period `window`.
+    random_walk_high = pd.concat(ratios_high, axis=1).max(axis=1, skipna=False)
+    random_walk_low = pd.concat(ratios_low, axis=1).max(axis=1, skipna=False)
+
+    return pd.DataFrame({"RWI High": random_walk_high, "RWI Low": random_walk_low})
+
+
+def get_elder_impulse(
+    prices: pd.Series,
+    window: int = 13,
+    short_window: int = 12,
+    long_window: int = 26,
+    signal_window: int = 9,
+) -> pd.Series:
+    """
+    Calculate Elder's Impulse System: whether the trend and the momentum both rise (1, a green bar), both fall (-1, a
+    red bar) or disagree (0, a blue bar).
+
+    The Impulse System combines the slope of an exponential moving average, the inertia of
+    the trend, with the slope of the MACD histogram, the push of the bulls or bears. When
+    both rise the impulse is up and Elder does not sell short; when both fall it is down and
+    he does not buy; otherwise either side is allowed.
+
+    The formula is as follows:
+
+    - EMA = EMA(Close, window)
+    - Histogram = MACD Histogram(Close, short_window, long_window, signal_window)
+    - Impulse = 1 if EMA(t) > EMA(t-1) and Histogram(t) > Histogram(t-1)
+    - Impulse = -1 if EMA(t) < EMA(t-1) and Histogram(t) < Histogram(t-1)
+    - Impulse = 0 otherwise
+
+    Also known as: Elder Impulse System, Impulse System, Elder bars.
+
+    Reference: Elder, A. (2002). "Come Into My Trading Room: A Complete Guide to Trading."
+    John Wiley & Sons. The calculation follows StockCharts ChartSchool, "Elder Impulse
+    System".
+
+    Notes:
+        - A period without both slopes (the warm-up of the MACD signal line) is NaN.
+
+    Args:
+        prices (pd.Series): Series of prices.
+        window (int): Number of periods of the EMA. Defaults to 13.
+        short_window (int): Number of periods of the short EMA of the MACD. Defaults to 12.
+        long_window (int): Number of periods of the long EMA of the MACD. Defaults to 26.
+        signal_window (int): Number of periods of the MACD signal line. Defaults to 9.
+
+    Returns:
+        pd.Series: The impulse: 1 (up), -1 (down) or 0 (neutral).
+    """
+    average_change = get_exponential_moving_average(prices, window).diff()
+    histogram_change = get_moving_average_convergence_divergence(
+        prices, short_window, long_window, signal_window
+    )["Histogram"].diff()
+
+    impulse = pd.Series(0.0, index=prices.index)
+    impulse[(average_change > 0) & (histogram_change > 0)] = 1.0
+    impulse[(average_change < 0) & (histogram_change < 0)] = -1.0
+
+    return impulse.where(average_change.notna() & histogram_change.notna())
+
+
+def get_trend_intensity_index(
+    prices: pd.Series,
+    window: int = 60,
+    deviation_window: int = 30,
+    signal_window: int = 9,
+) -> pd.DataFrame:
+    """
+    Calculate Pee's Trend Intensity Index (TII): the share of the recent deviations from a long moving average that
+    were above it, from 0 to 100, which shows how strong a trend is.
+
+    The Trend Intensity Index looks at the distance of each close to a long simple moving
+    average over the last `deviation_window` periods and divides the sum of the distances
+    above the average by the sum of all distances. Above 80 the prices hold well above their
+    average, a strong uptrend; below 20 a strong downtrend; around 50 there is no trend. The
+    signal line is an exponential moving average of the index.
+
+    The formula is as follows:
+
+    - Deviation = Close - SMA(Close, window)
+    - Positive Sum = Σ Deviation where positive, over deviation_window
+    - Negative Sum = Σ |Deviation| where negative, over deviation_window
+    - TII = 100 * Positive Sum / (Positive Sum + Negative Sum)
+    - Signal Line = EMA(TII, signal_window)
+
+    Also known as: TII, Trend Intensity Index.
+
+    Reference: Pee, M.H. (2002). "Trend Intensity Index." Technical Analysis of Stocks &
+    Commodities, 20(6), 52-56.
+
+    Notes:
+        - Pee uses a 60-period average and the deviations of the last 30 periods (half of
+          it), with a 9-period signal line.
+        - A window whose closes all equal the average is NaN.
+
+    Args:
+        prices (pd.Series): Series of prices.
+        window (int): Number of periods of the moving average. Defaults to 60.
+        deviation_window (int): Number of periods of the deviations. Defaults to 30.
+        signal_window (int): Number of periods of the signal line. Defaults to 9.
+
+    Returns:
+        pd.DataFrame: The "Trend Intensity Index" and its "Signal Line", between 0 and 100.
+    """
+    deviation = prices - get_moving_average(prices, window)
+    positive_sum = deviation.clip(lower=0).rolling(window=deviation_window).sum()
+    negative_sum = (-deviation).clip(lower=0).rolling(window=deviation_window).sum()
+    total = positive_sum + negative_sum
+
+    trend_intensity = 100 * positive_sum / total.where(total != 0)
+
+    return pd.DataFrame(
+        {
+            "Trend Intensity Index": trend_intensity,
+            "Signal Line": get_exponential_moving_average(
+                trend_intensity, signal_window
+            ),
+        }
     )

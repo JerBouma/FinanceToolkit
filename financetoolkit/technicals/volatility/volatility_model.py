@@ -1909,3 +1909,203 @@ def get_price_bands(
         axis=1,
         keys=["Upper Band", "Middle Band", "Lower Band"],
     )
+
+
+def get_atr_trailing_stop(
+    prices_high: pd.Series,
+    prices_low: pd.Series,
+    prices_close: pd.Series,
+    window: int = 10,
+    multiplier: float = 3.0,
+) -> pd.DataFrame:
+    """
+    Calculate the ATR Trailing Stop: a stop a multiple of the Average True Range from the close that only moves in
+    the direction of the trend and flips to the other side when the close crosses it.
+
+    The ATR Trailing Stop follows the close at a distance of a multiple of the Average True
+    Range. While the close stays above the stop (a long position), the stop can only rise;
+    while it stays below (a short position), the stop can only fall. When the close crosses
+    the stop, the stop jumps to the other side of the close and the trend flips. It is
+    Wilder's volatility stop on the close, as Vervoort formulated it.
+
+    The formula is as follows:
+
+    - Loss = multiplier * ATR(window)
+    - Stop(t) = max(Stop(t-1), Close(t) - Loss) while Close(t) and Close(t-1) are above Stop(t-1)
+    - Stop(t) = min(Stop(t-1), Close(t) + Loss) while Close(t) and Close(t-1) are below Stop(t-1)
+    - Stop(t) = Close(t) - Loss when the close crosses above Stop(t-1), and Close(t) + Loss when
+      it crosses below
+
+    Also known as: ATR Trailing Stop, ATRTS, volatility stop, Wilder's volatility system.
+
+    Reference: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend
+    Research (the Volatility System); Vervoort, S. (2009). "Average True Range Trailing
+    Stops." Technical Analysis of Stocks & Commodities, 27(6), 34-40.
+
+    Shares similar logic:
+    - pandas-ta, atrts: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volatility/atrts.py#L49
+
+    Notes:
+        - The stop starts below the close (long) on the first period with an ATR.
+        - Vervoort uses a 5-period ATR and a multiplier of 3.5.
+        - pandas-ta's atrts takes the trend from the close against its moving average
+          instead of from the crossings of the stop, so it differs by design.
+        - A period with a missing price has no stop; the stop carries on from the last
+          period with prices.
+
+    Args:
+        prices_high (pd.Series): Series of high prices.
+        prices_low (pd.Series): Series of low prices.
+        prices_close (pd.Series): Series of closing prices.
+        window (int): Number of periods of the Average True Range. Defaults to 10.
+        multiplier (float): Number of ATRs the stop sits from the close. Defaults to 3.0.
+
+    Returns:
+        pd.DataFrame: The "ATR Trailing Stop" in price units and the "Trend Direction" (1 with
+        the stop below the close, -1 with the stop above).
+    """
+    loss = multiplier * get_average_true_range(
+        prices_high, prices_low, prices_close, window
+    )
+    observed = loss.notna() & prices_close.notna()
+    close = prices_close[observed].to_numpy(dtype="float64").tolist()
+    losses = loss[observed].to_numpy(dtype="float64").tolist()
+
+    stops = [math.nan] * len(close)
+    directions = [math.nan] * len(close)
+    for i, (price, distance) in enumerate(zip(close, losses)):
+        if i == 0:
+            stops[i], directions[i] = price - distance, 1.0
+            continue
+
+        previous_stop, previous_close = stops[i - 1], close[i - 1]
+        if price > previous_stop and previous_close > previous_stop:
+            stops[i], directions[i] = max(previous_stop, price - distance), 1.0
+        elif price < previous_stop and previous_close < previous_stop:
+            stops[i], directions[i] = min(previous_stop, price + distance), -1.0
+        elif price > previous_stop:
+            stops[i], directions[i] = price - distance, 1.0
+        else:
+            stops[i], directions[i] = price + distance, -1.0
+
+    index = prices_close.index[observed.to_numpy()]
+    return pd.DataFrame(
+        {"ATR Trailing Stop": stops, "Trend Direction": directions}, index=index
+    ).reindex(prices_close.index)
+
+
+def get_safezone_stop(
+    prices_high: pd.Series,
+    prices_low: pd.Series,
+    window: int = 10,
+    multiplier: float = 2.0,
+) -> pd.DataFrame:
+    """
+    Calculate Elder's SafeZone stop: a stop placed below the previous low (or above the previous high) by a multiple
+    of the average penetration of the lows (highs) beyond the one before, the noise of the market.
+
+    Elder's SafeZone sets a stop outside the market noise. In an uptrend the noise is the
+    part of a period's low below the previous low: the downside penetration. The long stop
+    lies below the previous low by a multiple of the average downside penetration over the
+    window, counting only the periods with a penetration; the short stop lies above the
+    previous high by a multiple of the average upside penetration.
+
+    The formula is as follows:
+
+    - Downside Penetration = Low(t-1) - Low(t) where Low(t) < Low(t-1)
+    - Upside Penetration = High(t) - High(t-1) where High(t) > High(t-1)
+    - Average Penetration = Σ Penetrations / Number of Penetrations, over the window
+    - Long Stop = Low(t-1) - multiplier * Average Downside Penetration
+    - Short Stop = High(t-1) + multiplier * Average Upside Penetration
+
+    Also known as: SafeZone, Elder SafeZone stop, SafeZone stops.
+
+    Reference: Elder, A. (2002). "Come Into My Trading Room: A Complete Guide to Trading."
+    John Wiley & Sons, chapter 9.
+
+    Notes:
+        - Elder uses a lookback of 10 to 20 periods and a multiplier of 2 to 3, and never
+          lowers the stop of a long position (or raises that of a short one) once a trade is
+          open. The stops here are the levels per period; a trade carries the best one
+          forward from its entry.
+        - A window without any penetration has no average (NaN).
+
+    Args:
+        prices_high (pd.Series): Series of high prices.
+        prices_low (pd.Series): Series of low prices.
+        window (int): Number of periods of the average penetration. Defaults to 10.
+        multiplier (float): Number of average penetrations the stop sits from the previous
+            low or high. Defaults to 2.0.
+
+    Returns:
+        pd.DataFrame: The "Long Exit" and "Short Exit" as columns, in price units.
+    """
+    downside = (prices_low.shift(1) - prices_low).clip(lower=0)
+    upside = (prices_high - prices_high.shift(1)).clip(lower=0)
+
+    stops = {}
+    for name, penetration, previous, sign in (
+        ("Long Exit", downside, prices_low.shift(1), -1),
+        ("Short Exit", upside, prices_high.shift(1), 1),
+    ):
+        count = (penetration > 0).astype(float).where(penetration.notna())
+        total_count = count.rolling(window=window).sum()
+        average = penetration.rolling(window=window).sum() / total_count.where(
+            total_count > 0
+        )
+        stops[name] = previous + sign * multiplier * average
+
+    return pd.DataFrame(stops)
+
+
+def get_moving_average_envelope(
+    prices: pd.Series,
+    window: int = 20,
+    percentage: float = 0.025,
+    moving_average: str = "simple",
+) -> pd.DataFrame:
+    """
+    Calculate the Moving Average Envelope: bands a fixed percentage above and below a moving average, which show how
+    far the price has strayed from its trend.
+
+    The envelope places a band a fixed share above and below a moving average of the price.
+    Unlike the Bollinger Bands, whose width follows the volatility, the envelope keeps the
+    same relative width, so a close outside it marks a move of more than that share away
+    from the trend: overbought or oversold in a range, the start of a trend on a breakout.
+
+    The formula is as follows:
+
+    - Middle Band = SMA(Close, window), or another moving average with `moving_average`
+    - Upper Band = Middle Band * (1 + percentage)
+    - Lower Band = Middle Band * (1 - percentage)
+
+    Also known as: moving average envelope, envelopes, percentage bands, trading bands.
+
+    Reference: StockCharts ChartSchool, "Moving Average Envelopes"; Murphy, J.J. (1999).
+    "Technical Analysis of the Financial Markets." New York Institute of Finance.
+
+    Args:
+        prices (pd.Series): Series of prices.
+        window (int): Number of periods of the moving average. Defaults to 20.
+        percentage (float): The distance of the bands from the average as a decimal (0.025 is
+            2.5%). Defaults to 0.025.
+        moving_average (str): The moving average of the middle band, one of `MOVING_AVERAGES`. Defaults to
+            "simple".
+
+    Returns:
+        pd.DataFrame: The Upper Band, Middle Band, Lower Band and Close in price units.
+    """
+    check_option("moving_average", moving_average, MOVING_AVERAGES)
+
+    middle_band = MOVING_AVERAGES[moving_average](prices, window)
+
+    return pd.concat(
+        [
+            middle_band * (1 + percentage),
+            middle_band,
+            middle_band * (1 - percentage),
+            prices,
+        ],
+        axis=1,
+        keys=["Upper Band", "Middle Band", "Lower Band", "Close"],
+    )

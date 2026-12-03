@@ -42,8 +42,9 @@ def get_earnings_surprise(
 
     Returns:
         pd.DataFrame: Per reported announcement the EPS, Estimated EPS, EPS Surprise, Revenue,
-            Estimated Revenue, Revenue Surprise, SUE and Reaction, plus Benchmark Reaction and
-            Abnormal Reaction when benchmark prices are given.
+            Estimated Revenue, Revenue Surprise, SUE, Reaction, Analyst Optimism, Forecast
+            Error and Surprise Streak, plus Benchmark Reaction and Abnormal Reaction when
+            benchmark prices are given.
     """
     reported = earnings[earnings["EPS"].notna()].sort_index()
 
@@ -93,6 +94,16 @@ def get_earnings_surprise(
     reaction[available] = values[after[available]] / values[before[available]] - 1
     result["Reaction"] = reaction
 
+    # The consensus error over the close before day 0 (Frankel and Lee, 1998): its sign is the
+    # analysts' optimism and its size their accuracy, comparable across share prices.
+    known_price = (day_zero >= 1) & (day_zero - 1 < len(dates))
+    price_before = np.full(len(reported), np.nan)
+    price_before[known_price] = values[day_zero[known_price] - 1]
+    price_before[price_before <= 0] = np.nan
+    result["Analyst Optimism"] = -eps_difference.to_numpy() / price_before
+    result["Forecast Error"] = np.abs(eps_difference.to_numpy()) / price_before
+    result["Surprise Streak"] = get_surprise_streak(eps_difference)
+
     if benchmark_prices is not None:
         benchmark_prices = benchmark_prices.dropna()
         benchmark_prices.index = pd.DatetimeIndex(
@@ -111,3 +122,34 @@ def get_earnings_surprise(
         result["Abnormal Reaction"] = result["Reaction"] - result["Benchmark Reaction"]
 
     return result
+
+
+def get_surprise_streak(eps_difference: pd.Series) -> pd.Series:
+    """
+    The number of announcements in a row up to each one on which the reported EPS beat
+    (positive) or missed (negative) the consensus, as in Loh and Warachka (2012): +3 is the
+    third beat in a row, -2 the second miss. An EPS equal to the consensus, or an unknown one,
+    ends the streak with 0 (NaN when unknown).
+
+    - Loh, R.K. and Warachka, M. (2012). "Streaks in Earnings Surprises and the
+      Cross-Section of Stock Returns." Management Science, 58(7), 1305-1321.
+
+    Args:
+        eps_difference (pd.Series): The reported minus the estimated EPS per announcement, in
+            date order.
+
+    Returns:
+        pd.Series: The signed streak per announcement.
+    """
+    streak = np.full(len(eps_difference), np.nan)
+    count = 0.0
+
+    for position, difference in enumerate(eps_difference.to_numpy(dtype=float)):
+        if np.isnan(difference):
+            count = 0.0
+            continue
+        sign = np.sign(difference)
+        count = count + sign if sign != 0 and np.sign(count) in (0, sign) else sign
+        streak[position] = count
+
+    return pd.Series(streak, index=eps_difference.index)

@@ -814,6 +814,44 @@ def get_house_prices(
     return house_prices
 
 
+# The ratios of the analytical house price indicators: the nominal house price index over the
+# nominal disposable income per head and over the rent price index.
+HOUSE_PRICE_RATIOS = {"price_to_income": "HPI_YDH", "price_to_rent": "HPI_RPI"}
+
+
+def get_house_price_ratio(
+    ratio: str,
+    quarterly: bool | None = False,
+    start_date: str | None = None,
+    end_date: str | None = None,
+):
+    """
+    Get the house price-to-income or price-to-rent ratio of a variety of countries from the OECD's analytical house
+    price indicators: how expensive housing is against what households earn or what renting costs.
+
+    The ratio is the nominal house price index over the nominal disposable income per head (price-to-income) or over
+    the rent price index (price-to-rent), itself expressed as an index with 2015 = 100.
+
+    Args:
+        ratio (str): The ratio. Options are: "price_to_income" (house prices over disposable income per head),
+            "price_to_rent" (house prices over rents).
+        quarterly (bool): Whether to return the quarterly data or the yearly data.
+        start_date (str | None): Restrict the query to this start date (YYYY-MM-DD).
+        end_date (str | None): Restrict the query to this end date (YYYY-MM-DD).
+
+    Returns:
+       pd.DataFrame: The ratio as an index (2015 = 100) for a variety of countries over time.
+    """
+    oecd_data_string = (
+        "OECD.ECO.MPD,DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES,1.0/"
+        f".{'Q' if quarterly else 'A'}.{HOUSE_PRICE_RATIOS[ratio]}.IX"
+    )
+
+    return collect_oecd_data(
+        oecd_data_string, "Q" if quarterly else "Y", start_date, end_date
+    )
+
+
 def get_rent_prices(
     quarterly: bool | None = False,
     start_date: str | None = None,

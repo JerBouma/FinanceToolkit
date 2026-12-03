@@ -127,14 +127,18 @@ class LabelingTechnicals:
           standard deviations from its average over `window` periods, a filter after the
           z-score peak detection of van Brakel (2014).
 
-        The formula is as follows, per method:
+        The CUSUM filter uses h_t = `threshold` * sigma_t, with sigma_t the AFML daily volatility (an EWM standard
+        deviation of the returns with `span`). It gives an event of -1 when the Lower Sum falls below -h_t (the Lower
+        Sum then resets to 0), or else of 1 when the Upper Sum rises above h_t (the Upper Sum resets). The Z-score
+        filter gives an event of 1 when z_t >= `threshold` and of -1 when z_t <= -`threshold`.
 
-        - CUSUM filter: y_t = ln(p_t / p_t-1), S+_t = max(0, S+_t-1 + y_t), S-_t = min(0, S-_t-1 + y_t),
-          h_t = threshold x sigma_t (the AFML daily volatility, an EWM standard deviation of the
-          returns with `span`); an event of -1 when S-_t < -h_t (S-_t resets) or else of 1 when
-          S+_t > h_t (S+_t resets)
-        - Z-score filter: z_t = (p_t - mean(p, window)) / std(p, window); an event of 1 when
-          z_t >= threshold and of -1 when z_t <= -threshold
+        The formula is as follows:
+
+        - y_t = ln(p_t / p(t-1))
+        - Upper Sum = max(0, Upper Sum(t-1) + y_t)
+        - Lower Sum = min(0, Lower Sum(t-1) + y_t)
+        - h_t = `threshold` * sigma_t
+        - z_t = (p_t - mean(p, `window`)) / std(p, `window`)
 
         Each value uses the prices up to its date only.
 
@@ -278,14 +282,16 @@ class LabelingTechnicals:
         made money and 0 when it did not. A second model trained on them learns when to act on
         the first model's signals and how much to bet, rather than which side to take.
 
+        sigma_t is the EWM standard deviation of the returns with `span` up to t, and Side_t is the `side` (1 without a
+        `side`). k_B is the first k from 1 to `horizon` with R_{t,k} > Upper_t or R_{t,k} < Lower_t, else `horizon`. The
+        Label is 1 at the upper barrier, -1 at the lower barrier and sign(R_{t,k_B}) at the vertical barrier; with a
+        `side` it is 1 when R_{t,k_B} > 0, else 0.
+
         The formula is as follows:
 
-        - sigma_t = the EWM standard deviation of the period returns with `span`, up to t
-        - R_t,k = (p_t+k / p_t - 1) x side_t, for k = 1..horizon (side 1 without a side)
-        - upper_t = profit_taking x sigma_t and lower_t = -stop_loss x sigma_t
-        - k* = the first k with R_t,k > upper_t or R_t,k < lower_t, else horizon
-        - Label = 1 (upper), -1 (lower) or sign(R_t,k*) (vertical); with a side 1 when
-          R_t,k* > 0, else 0
+        - R_{t,k} = (p(t+k) / p_t - 1) * Side_t
+        - Upper_t = `profit_taking` * sigma_t
+        - Lower_t = -`stop_loss` * sigma_t
 
         Labels look forward by construction: the label of a date describes the prices after it,
         up to `horizon` periods later, and is only known once a barrier is reached. The volatility
@@ -442,12 +448,14 @@ class LabelingTechnicals:
         The return can be the ticker's own or relative: its excess over the mean or median return of the tickers (a
         cross-sectional label, for which only the ranking matters) or over the Benchmark.
 
+        x_t is r_t, or r_t minus the mean or median r_t of the tickers, or minus the Benchmark's r_t (`relative_to`).
+        The threshold tau_t is `threshold`, or the Scaled Threshold when volatility scaled. The Label is 1 when x_t >
+        tau_t, -1 when x_t < -tau_t and 0 otherwise.
+
         The formula is as follows:
 
-        - r_t = p_t+horizon / p_t - 1
-        - x_t = r_t, or r_t minus the mean or median r_t of the tickers, or minus the Benchmark's r_t
-        - tau_t = threshold, or threshold x sigma_t x sqrt(horizon) when volatility scaled
-        - Label = 1 when x_t > tau_t, -1 when x_t < -tau_t, else 0
+        - r_t = p(t+`horizon`) / p_t - 1
+        - Scaled Threshold = `threshold` * sigma_t * sqrt(`horizon`)
 
         Labels look forward by construction: the label of a date is the return of the `horizon`
         periods after it. The volatility of a scaled threshold uses the returns up to the date
@@ -596,13 +604,14 @@ class LabelingTechnicals:
         decide how long the trend after a date lasts, and labels the dates without a clear trend with a small
         t-value rather than a forced sign.
 
+        For every L from `minimum_window` to `maximum_window` an OLS fits p(t+l) = b_0 + b_1 * l + e over l = 0 to L -
+        1, with SSR its sum of squared residuals. L_B is the L with the largest abs(t(b_1)) (the shortest on a tie).
+        The Label is sign(t(b_1)) at L_B, the t-Value is t(b_1) at L_B and the Holding Period is L_B - 1.
+
         The formula is as follows:
 
-        - for L = minimum_window..maximum_window: OLS of p_t+l = b0 + b1 x l + e, l = 0..L-1
-        - t(b1) = b1 / sqrt(SSR / (L - 2) / SUM((l - mean(l))^2))
-        - L* = the L with the largest |t(b1)|
-        - Label = sign(t(b1) at L*), t-Value = t(b1) at L*, Holding Period = L* - 1 and
-          Return = p_t+L*-1 / p_t - 1
+        - t(b_1) = b_1 / sqrt(SSR / (L - 2) / sum(l=0..L-1, (l - mean(l))^2))
+        - Return = p(t+L_B-1) / p_t - 1
 
         Labels look forward by construction: the label of a date describes the prices of up to
         `maximum_window` periods after it.
@@ -715,12 +724,14 @@ class LabelingTechnicals:
         long-short portfolio asks, without being distracted by the noisy middle. The labels need a universe of
         tickers, such as the constituents of an index.
 
+        sigma_t is the EWM volatility up to t (the Score is the return itself without volatility adjustment), and q is
+        the percentile rank among the N tickers with a score. The Label is 1 when q >= 1 - `quantile`, -1 when q <=
+        `quantile` and 0 otherwise.
+
         The formula is as follows:
 
-        - Score_t = (p_t+horizon / p_t - 1) / sigma_t, sigma_t the EWM volatility up to t (or
-          the return itself without volatility adjustment)
-        - q = (rank - 1) / (N - 1), the percentile rank among the N tickers with a score
-        - Label = 1 when q >= 1 - quantile, -1 when q <= quantile, else 0
+        - Score_t = (p(t+`horizon`) / p_t - 1) / sigma_t
+        - q = (Rank - 1) / (N - 1)
 
         Labels look forward by construction: the score of a date is the return of the `horizon`
         periods after it, divided by the volatility known at the date.
@@ -848,12 +859,12 @@ class LabelingTechnicals:
         whose weights are concentrated in the consolidation. The bear templates are the bull
         templates upside down, the highest decile becoming the lowest.
 
+        D_{d,j} is the share of the prices of part j of the `window` in price decile d of the whole `window`, with the
+        highest decile in the top row, and W is the `template`. The Label is 1 when the Score >= `threshold`, else 0.
+
         The formula is as follows:
 
-        - D[d, j] = the share of the prices of part j of the window in price decile d of the
-          whole window, the highest decile in the top row
-        - Score = SUM(W x D), W the template
-        - Label = 1 when Score >= threshold, else 0
+        - Score = sum(d=1..10, sum(j=1..10, W_{d,j} * D_{d,j}))
 
         Unlike the other labels, the score looks back: it uses the prices of the window up to and
         including the date, so a flag is known at the close of the date.
@@ -962,10 +973,14 @@ class LabelingTechnicals:
         López de Prado uses it to weigh the labels, to bootstrap them in proportion to their uniqueness (sequential
         bootstrap) and to set the number of samples a bagging classifier draws.
 
+        Open_{i,t} is 1 when label i is open on t (Start_i <= t <= End_i, with End_i the date `Holding Period` periods
+        after Start_i) and 0 otherwise, the sum runs over the labels i, and the mean of u_i runs over the dates from
+        Start_i to End_i.
+
         The formula is as follows:
 
-        - c_t = SUM_i 1[t0_i <= t <= t1_i], t1_i the date `Holding Period` periods after t0_i
-        - u_i = mean of 1 / c_t over t0_i <= t <= t1_i
+        - c_t = sum(Open_{i,t})
+        - u_i = mean(1 / c_t)
 
         Both look forward by construction, as the spans of the labels do: the uniqueness of a
         label depends on the labels after it.
@@ -1075,13 +1090,16 @@ class LabelingTechnicals:
           average uniqueness from 1 for the newest label to `decay` for the oldest, so that
           older observations count less, measured in unique information rather than in dates.
 
-        The formula is as follows, per method:
+        The return attribution sums run over the dates t with Start_i < t <= End_i and over the N labels j, with c_t the
+        concurrency. For the time `decay`, x_i is the cumulative average uniqueness up to label i and X the total, and
+        the Slope is (1 - `decay`) / X when `decay` >= 0 and 1 / ((`decay` + 1) * X) otherwise.
 
-        - Return attribution: r_t = ln(p_t / p_t-1), w~_i = |SUM_{t0_i < t <= t1_i} r_t / c_t| and
-          w_i = w~_i x N / SUM_j w~_j, with c_t the concurrency
-        - Time decay: x_i the cumulative average uniqueness up to label i and X the total,
-          slope = (1 - decay) / X when decay >= 0, else 1 / ((decay + 1) x X), and
-          w_i = max(0, 1 - slope x X + slope x x_i)
+        The formula is as follows:
+
+        - r_t = ln(p_t / p(t-1))
+        - Raw Weight_i = abs(sum(r_t / c_t))
+        - Weight_i = Raw Weight_i * N / sum(Raw Weight_j)
+        - Decay Weight_i = max(0, 1 - Slope * X + Slope * x_i)
 
         The weights look forward by construction, as the spans of the labels do.
 
@@ -1211,18 +1229,23 @@ class LabelingTechnicals:
           rate of the bets closed before it was placed (the share whose meta-label is 1), and the
           sizes averaged over the bets still open. A hit rate of 50% or less gives no bet.
 
-        The formula is as follows, per method:
+        Long Bets_t and Short Bets_t are the bets open on t: placed on or before t and closing after t, `Holding Period`
+        periods after they were placed. F is the mixture of two normal distributions that matches the first five moments
+        of c_t on the dates bets are placed, and the reserve bet size uses the first of its two lines for c_t >= 0 and
+        the second otherwise. For the probability bet size, p is the hit rate known when bet i is placed, N the
+        standard normal distribution function, m_i is 0 when p <= 0.5, and m_t averages m_i over the bets open on t (0
+        without an open bet). With a `step_size`, Steps is m_t / `step_size` rounded to the nearest whole number and
+        the Discrete m_t is capped at -1 and 1.
 
-        - Long Bets_t and Short Bets_t, the bets open on t: placed on or before t and closing
-          after t, `Holding Period` periods after they were placed
-        - Budget bet size: m_t = Long Bets_t / max(Long Bets) - Short Bets_t / max(Short Bets)
-        - Reserve bet size: c_t = Long Bets_t - Short Bets_t, F the mixture of two normal distributions
-          that matches the first five moments of c_t on the dates bets are placed, and
-          m_t = (F(c_t) - F(0)) / (1 - F(0)) when c_t >= 0, (F(c_t) - F(0)) / F(0) otherwise
-        - Probability bet size: p = the hit rate known when bet i is placed, z_i = (p - 0.5) /
-          SQRT(p x (1 - p)) and m_i = side_i x (2 x N(z_i) - 1) when p > 0.5, else 0; m_t = the
-          average of m_i over the bets open on t (0 without an open bet)
-        - with a `step_size`: m*_t = round(m_t / step_size) x step_size, capped at -1 and 1
+        The formula is as follows:
+
+        - Budget m_t = Long Bets_t / max(Long Bets) - Short Bets_t / max(Short Bets)
+        - c_t = Long Bets_t - Short Bets_t
+        - Reserve m_t = (F(c_t) - F(0)) / (1 - F(0)) if c_t >= 0
+        - Reserve m_t = (F(c_t) - F(0)) / F(0) if c_t < 0
+        - z_i = (p - 0.5) / sqrt(p * (1 - p))
+        - m_i = Side_i * (2 * N(z_i) - 1) if p > 0.5
+        - Discrete m_t = Steps * `step_size`
 
         Where N is the standard normal distribution function. The bets come from the meta-labels:
         the Side is the side of a bet, the Holding Period the periods until it closes at a

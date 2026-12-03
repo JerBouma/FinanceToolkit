@@ -148,6 +148,8 @@ def get_weighted_average_cost_of_capital(
     benchmark_returns: float | pd.Series | pd.DataFrame,
     income_tax_expense: float | pd.Series,
     income_before_tax: float | pd.Series,
+    market_value_debt: float | pd.Series | pd.DataFrame | None = None,
+    cost_of_debt: float | pd.Series | pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
     The Weighted Average Cost of Capital (WACC) is a financial metric used to estimate the
@@ -175,6 +177,11 @@ def get_weighted_average_cost_of_capital(
         that of a chosen benchmark such as the S&P 500, or one column per company.
         income_tax_expense (float or pd.Series): Income tax expense of the company.
         income_before_tax (float or pd.Series): Income before taxes of the company.
+        market_value_debt (float | pd.Series | pd.DataFrame | None, optional): The market value of the debt
+            (see get_market_value_of_debt). Defaults to None, which is the total debt.
+        cost_of_debt (float | pd.Series | pd.DataFrame | None, optional): The pre-tax cost of debt, such as
+            the risk free rate plus the default spread of the company's rating. Defaults to None, which is
+            the interest expense over the total debt.
 
     Returns:
         pd.DataFrame: A DataFrame containing the Weighted Average Cost of Capital and the components
@@ -183,8 +190,8 @@ def get_weighted_average_cost_of_capital(
 
     Notes:
     - The market value of equity is calculated as the share price multiplied by the total shares outstanding.
-    - The market value of debt is calculated as the total debt. This is a simplification, as the market value of debt
-    should be calculated as the present value of all future cash flows of the debt.
+    - The market value of debt is the total debt unless it is given. This is a simplification, as the market value
+    of debt is the present value of all future cash flows of the debt (see get_market_value_of_debt).
     - The cost of equity is calculated using the Capital Asset Pricing Model (CAPM).
     - The cost of debt is calculated as the interest expense divided by the total debt at the end of
     the period. Debt that is raised or repaid during the period makes this differ from the rate on the
@@ -210,7 +217,11 @@ def get_weighted_average_cost_of_capital(
     if all(np.isscalar(value) for value in inputs):
         # Reuse the labelled path, including its debt-free and tax-rate handling.
         return get_weighted_average_cost_of_capital(
-            *(pd.Series([value]) for value in inputs)
+            *(pd.Series([value]) for value in inputs),
+            market_value_debt=(
+                None if market_value_debt is None else pd.Series([market_value_debt])
+            ),
+            cost_of_debt=None if cost_of_debt is None else pd.Series([cost_of_debt]),
         )
 
     # Calculate the Market Value of Equity
@@ -219,7 +230,7 @@ def get_weighted_average_cost_of_capital(
     )
 
     # Calculate the Market Value of Debt
-    market_value_debt = total_debt
+    market_value_debt = total_debt if market_value_debt is None else market_value_debt
 
     # Calculate the Total Market Value
     market_value_total = market_value_equity + market_value_debt
@@ -232,7 +243,11 @@ def get_weighted_average_cost_of_capital(
     cost_of_equity = get_cost_of_equity(risk_free_rate, beta, benchmark_returns).T
 
     # Calculate the Cost of Debt
-    cost_of_debt = get_cost_of_debt(interest_expense, total_debt)
+    cost_of_debt = (
+        get_cost_of_debt(interest_expense, total_debt)
+        if cost_of_debt is None
+        else cost_of_debt
+    )
 
     # If the cost of debt is infinite, change it to 0; note that a negative infinity is just as possible as a positive one (a net interest income against zero debt) and must be caught too, which a membership test against np.inf alone would miss  # noqa: E501
     if np.isinf(cost_of_debt.to_numpy()).any():
@@ -445,3 +460,161 @@ def get_fama_french_cost_of_equity(
     )
 
     return pd.Series(result, dtype=float)
+
+
+def get_market_value_of_debt(
+    interest_expense: float | pd.Series | pd.DataFrame,
+    total_debt: float | pd.Series | pd.DataFrame,
+    cost_of_debt: float | pd.Series | pd.DataFrame,
+    maturity: float = 5.0,
+) -> float | pd.Series | pd.DataFrame:
+    """
+    The market value of a company's debt, valued as one coupon bond: the interest as its
+    coupon and the book debt as its face value, discounted at today's pre-tax cost of debt.
+
+    Damodaran (2012, chapter 8) converts the book value of debt into a market value this way,
+    as most debt is not traded. Debt taken on when rates were lower is worth less than its
+    book value once rates have risen, which lowers its weight in the WACC.
+
+    The formula is as follows:
+
+        - Market Value of Debt = Interest Expense * (1 - (1 + k_d)^-T) / k_d + Total Debt /
+          (1 + k_d)^T
+
+    with k_d the pre-tax cost of debt (annually compounded) and T the average maturity of the
+    debt in years.
+
+    Args:
+        interest_expense (float | pd.Series | pd.DataFrame): The interest expense of a year.
+        total_debt (float | pd.Series | pd.DataFrame): The book value of the debt.
+        cost_of_debt (float | pd.Series | pd.DataFrame): The pre-tax cost of debt, a yearly rate.
+        maturity (float, optional): The average maturity of the debt in years. Defaults to 5.0.
+
+    Returns:
+        float | pd.Series | pd.DataFrame: The market value of the debt; the book value where
+        the cost of debt is not positive.
+
+    References:
+    - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
+    """
+    rate = (
+        cost_of_debt.where(cost_of_debt > 0)
+        if isinstance(cost_of_debt, pd.Series | pd.DataFrame)
+        else (cost_of_debt if cost_of_debt > 0 else np.nan)
+    )
+    discount = (1 + rate) ** -maturity
+    value = interest_expense * (1 - discount) / rate + total_debt * discount
+
+    if isinstance(value, pd.Series | pd.DataFrame):
+        return value.fillna(total_debt)
+
+    return total_debt if np.isnan(value) else value
+
+
+def get_optimal_capital_structure(
+    ebit: float,
+    market_value_equity: float,
+    market_value_debt: float,
+    levered_beta: float,
+    tax_rate: float,
+    risk_free_rate: float,
+    equity_risk_premium: float,
+    rating_table: pd.DataFrame,
+    debt_ratios: list[float] | np.ndarray | None = None,
+) -> pd.DataFrame:
+    """
+    The cost of capital at each debt ratio, and the debt ratio at which it is lowest: the
+    optimal capital structure of Damodaran's cost of capital approach.
+
+    Borrowing more replaces equity with cheaper, tax-deductible debt, but raises the beta of
+    the equity and, as the interest coverage falls, the rating and the cost of the debt. At
+    each debt ratio the firm value stays that of today and:
+
+        - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * D / E) at today's debt and equity
+        - Beta = Unlevered Beta * (1 + (1 - Tax Rate) * D / E) at the debt ratio
+        - Cost of Equity = Risk Free Rate + Beta * Equity Risk Premium
+        - Interest Expense = Debt * Pre-tax Cost of Debt, with the Pre-tax Cost of Debt the risk
+          free rate plus the default spread of the rating of the Interest Coverage Ratio = EBIT /
+          Interest Expense, found by iterating from the best rating until the rating holds
+        - Tax Rate on the interest = Tax Rate * min(1, EBIT / Interest Expense), as interest above
+          the EBIT has no income to shield
+        - WACC = E / V * Cost of Equity + D / V * Pre-tax Cost of Debt * (1 - Tax Rate on the
+          interest)
+
+    Args:
+        ebit (float): The operating income of a year.
+        market_value_equity (float): The market value of the equity today.
+        market_value_debt (float): The value of the debt today.
+        levered_beta (float): The beta of the equity today.
+        tax_rate (float): The tax rate.
+        risk_free_rate (float): The risk free rate, a yearly rate.
+        equity_risk_premium (float): The equity risk premium, a yearly rate.
+        rating_table (pd.DataFrame): The synthetic rating table of one firm type, with the
+            Lower and Upper bound of the interest coverage ratio, the Rating and the Default
+            Spread per rating (see damodaran_model.get_synthetic_rating_table).
+        debt_ratios (list[float] | np.ndarray | None, optional): The debt ratios, D / (D + E).
+            Defaults to None, which is 0% to 90% in steps of 10%.
+
+    Returns:
+        pd.DataFrame: Per debt ratio (rows) the Beta, Cost of Equity, Interest Expense, Interest
+        Coverage Ratio, Rating, Pre-tax Cost of Debt, Tax Rate, After-tax Cost of Debt and
+        Weighted Average Cost of Capital, and whether it is the Optimal ratio (the lowest WACC).
+
+    References:
+    - Damodaran, A. (2014). "Applied Corporate Finance." Wiley, 4th edition, chapter 8.
+    """
+    ratios = np.round(np.arange(0, 1, 0.1), 2) if debt_ratios is None else debt_ratios
+    table = rating_table.sort_values("Lower")
+    best_spread = float(table["Default Spread"].min())
+    firm_value = market_value_equity + market_value_debt
+    unlevered_beta = levered_beta / (
+        1 + (1 - tax_rate) * market_value_debt / market_value_equity
+    )
+
+    rows = {}
+    for ratio in ratios:
+        debt, equity = ratio * firm_value, (1 - ratio) * firm_value
+        beta = unlevered_beta * (1 + (1 - tax_rate) * debt / equity)
+        rating, spread = "", 0.0
+        coverage = np.inf
+        if debt > 0:
+            spread = best_spread
+            # The rating sets the interest, which sets the coverage and so the rating: from the best rating, until it holds.  # noqa: E501
+            # A rating that flips between two neighbours ends on the last one, with its own spread.
+            for _ in range(len(table)):
+                coverage = ebit / (debt * (risk_free_rate + spread))
+                bounded = float(
+                    np.clip(coverage, table["Lower"].min(), table["Upper"].max())
+                )
+                match = table[table["Lower"] <= bounded].iloc[-1]
+                rating, previous = str(match["Rating"]), spread
+                spread = float(match["Default Spread"])
+                if spread == previous:
+                    break
+            coverage = ebit / (debt * (risk_free_rate + spread))
+        cost_of_debt = risk_free_rate + spread
+        interest = debt * cost_of_debt
+        shielded = (
+            tax_rate * min(1.0, max(ebit, 0) / interest) if interest > 0 else tax_rate
+        )
+        after_tax = cost_of_debt * (1 - shielded)
+        cost_of_equity = risk_free_rate + beta * equity_risk_premium
+        rows[ratio] = {
+            "Beta": beta,
+            "Cost of Equity": cost_of_equity,
+            "Interest Expense": interest,
+            "Interest Coverage Ratio": coverage if debt > 0 else np.nan,
+            "Rating": rating,
+            "Pre-tax Cost of Debt": cost_of_debt if debt > 0 else np.nan,
+            "Tax Rate": shielded,
+            "After-tax Cost of Debt": after_tax if debt > 0 else np.nan,
+            "Weighted Average Cost of Capital": (1 - ratio) * cost_of_equity
+            + ratio * after_tax,
+        }
+
+    result = pd.DataFrame.from_dict(rows, orient="index")
+    result.index.name = "Debt Ratio"
+    wacc = result["Weighted Average Cost of Capital"]
+    result["Optimal"] = wacc.notna() & (wacc == wacc.min())
+
+    return result

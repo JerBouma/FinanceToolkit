@@ -83,23 +83,28 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = μ_Sₜ + σ_Sₜ·εₜ, with yₜ the `column` series (Return by default), εₜ standard normal and
-          Sₜ ∈ {1, ..., K} the regime, K = `regimes` (2 by default); σ_Sₜ = σ for every regime without a
-          switching variance
-        - P(Sₜ = j | Sₜ₋₁ = i) = pᵢⱼ, a first-order Markov chain with constant transition probabilities
-        - μ, σ and pᵢⱼ are fitted by Maximum Likelihood with the Hamilton filter (statsmodels
-          MarkovRegression), keeping the best of the default start and 20 random perturbations
-        - Smoothed probabilities P(Sₜ = j | y₁..y_T) per date; Expected Duration = 1 / (1 - pⱼⱼ) periods;
-          Share = the fraction of dates where regime j has the highest smoothed probability; Current
-          Regime = that regime on the last date, with its smoothed probability
+        - y_t = mu(S_t) + sigma(S_t) * epsilon_t
+        - Expected Duration_j = 1 / (1 - p_{j,j})
+
+        with y_t the `column` series (Return by default), epsilon_t standard normal and S_t the
+        regime of date t, one of 1, ..., K with K = `regimes` (2 by default); sigma(S_t) is the
+        same sigma for every regime without a switching variance. The regime follows a
+        first-order Markov chain with constant transition probabilities p_{i,j}, the
+        probability of regime j after regime i. mu, sigma and p_{i,j} are fitted by Maximum
+        Likelihood with the Hamilton filter (statsmodels MarkovRegression), keeping the best of
+        the default start and 20 random perturbations. The smoothed probabilities are those of
+        each regime per date given the whole sample; the Expected Duration is in periods; the
+        Share is the fraction of dates where regime j has the highest smoothed probability; the
+        Current Regime is that regime on the last date, with its smoothed probability.
 
         The formula for the Markov switching autoregression (`ar_order` p above 0) is as follows:
 
-        - yₜ - μ_Sₜ = φ₁·(yₜ₋₁ - μ_Sₜ₋₁) + ... + φₚ·(yₜ₋ₚ - μ_Sₜ₋ₚ) + σ_Sₜ·εₜ, the deviations from the
-          mean of the regime of each date follow an AR(p) whose coefficients every regime shares,
-          the model of Hamilton (1989) for the growth of GNP (p = 4), fitted with statsmodels'
-          MarkovAutoregression; a shift of the regime moves the mean at once, while a shock fades
-          with the autoregression
+        - y_t - mu(S_t) = sum(i=1..p, phi_i * (y(t-i) - mu(S(t-i)))) + sigma(S_t) * epsilon_t
+
+        The deviations from the mean of the regime of each date follow an AR(p) whose
+        coefficients every regime shares, the model of Hamilton (1989) for the growth of GNP
+        (p = 4), fitted with statsmodels' MarkovAutoregression; a shift of the regime moves the
+        mean at once, while a shock fades with the autoregression.
 
         For more information, see the following paper:
 
@@ -238,16 +243,24 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = μₜ + ψₜ + εₜ, with yₜ the `column` series (Adj Close by default), μₜ the trend, ψₜ the
-          cycle and εₜ ~ N(0, σ²ε) the irregular noise
-        - Local level: μₜ₊₁ = μₜ + ηₜ
-        - Local linear trend: μₜ₊₁ = μₜ + βₜ + ηₜ and βₜ₊₁ = βₜ + ζₜ, a level and a slope that drift
-        - Smooth trend: μₜ₊₁ = μₜ + βₜ and βₜ₊₁ = βₜ + ζₜ, an integrated random walk
-        - Cycle: ψₜ₊₁ = ρ·(cos λ·ψₜ + sin λ·ψ*ₜ) + κₜ and ψ*ₜ₊₁ = ρ·(-sin λ·ψₜ + cos λ·ψ*ₜ) + κ*ₜ, a
-          damped (0 < ρ < 1) stochastic cycle with a period of 2π / λ
-        - The variances, ρ and λ are fitted by Maximum Likelihood with the Kalman filter, and the
-          components are the smoothed estimates given the whole sample; the Trend Standard Error
-          is the square root of the smoothed variance of μₜ, and the Irregular is yₜ - μₜ - ψₜ
+        - y_t = mu_t + psi_t + epsilon_t
+        - mu(t+1) = mu_t + eta_t
+        - mu(t+1) = mu_t + beta_t + eta_t
+        - mu(t+1) = mu_t + beta_t
+        - beta(t+1) = beta_t + zeta_t
+        - psi(t+1) = rho * (cos(lambda) * psi_t + sin(lambda) * psi_{star,t}) + kappa_t
+        - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
+        - Cycle Period = 2 * pi / lambda
+        - Irregular_t = y_t - mu_t - psi_t
+
+        with y_t the `column` series (Adj Close by default), mu_t the trend, psi_t the cycle and
+        epsilon_t the irregular noise, normal with mean 0. The trend is the local level
+        (mu(t+1) = mu_t + eta_t), the local linear trend (mu(t+1) = mu_t + beta_t + eta_t with the
+        slope beta_t, a level and a slope that drift) or the smooth trend (mu(t+1) = mu_t + beta_t
+        with the same slope, an integrated random walk). The cycle is damped (0 < rho < 1) and
+        stochastic. The variances, rho and lambda are fitted by Maximum Likelihood with the
+        Kalman filter, and the components are the smoothed estimates given the whole sample;
+        the Trend Standard Error is the square root of the smoothed variance of mu_t.
 
         For more information, see the following sources:
 
@@ -399,14 +412,18 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = μⱼ + εₜ for the dates of segment j = 1, ..., m + 1, with yₜ the `column` series (Return by
-          default) and m breaks
-        - SSR(m) = min over the break dates of Σⱼ Σ(t in segment j) (yₜ - ȳⱼ)², found exactly by dynamic
-          programming, with every segment at least h = max(⌊`minimum_segment`·T⌋, 2) observations
-          (`minimum_segment` = 0.15 by default)
-        - BIC(m) = T·ln(SSR(m) / T) + (2m + 1)·ln(T), for m = 0, ..., `max_breaks` (5 by default); the m
-          with the lowest BIC is chosen unless `breaks` is given
-        - Per segment: its Start, End, Observations, Mean ȳⱼ and Standard Deviation (ddof=1)
+        - y_t = mu_j + epsilon_t
+        - SSR(m) = min(sum(j=1..m+1, sum((y_t - bar(y_j))^2)))
+        - h = max(floor(`minimum_segment` * T), 2)
+        - BIC(m) = T * ln(SSR(m) / T) + (2 * m + 1) * ln(T)
+
+        with y_t the `column` series (Return by default) on the dates of segment j = 1, ...,
+        m + 1 and m breaks. The inner sum runs over the dates of segment j and the minimum over
+        the break dates, found exactly by dynamic programming, with every segment at least h
+        observations (`minimum_segment` = 0.15 by default). BIC(m) is computed for m = 0, ...,
+        `max_breaks` (5 by default) and the m with the lowest BIC is chosen unless `breaks` is
+        given. Per segment come its Start, End, Observations, Mean bar(y_j) and Standard
+        Deviation (ddof=1).
 
         For more information, see the following papers:
 
@@ -530,15 +547,22 @@ class DynamicsEconometrics:
         The formula is as follows, with yₜ the `column` series (Return by default), n observations
         and a segment s of nₛ observations:
 
-        - Mean and variance cost: C(s) = nₛ·ln(σ̂ₛ²), with σ̂ₛ² = Σ(t in s) (yₜ - ȳₛ)² / nₛ
-        - Variance cost: C(s) = nₛ·ln(Σ(t in s) (yₜ - ȳ)² / nₛ), with ȳ the mean of the whole series
-        - Mean cost: C(s) = Σ(t in s) (yₜ - ȳₛ)² / σ̂², with σ̂ = MAD(Δy) / (0.6745·√2) the robust
-          standard deviation from the changes of the series
-        - The segmentation minimizes Σ C(s) + β·(number of changes), every segment at least
-          `minimum_segment` observations (5 by default)
-        - β = (p + 1)·ln(n), the BIC, with p = 2 parameters per segment for the mean and variance cost and 1
-          for the mean or the variance cost plus 1 for the date of the change, unless `penalty` is given
-        - Per segment: its Start, End, Observations, Mean and Standard Deviation (ddof=1)
+        - C(s) = n_s * ln(hat(sigma_s)^2)
+        - where hat(sigma_s)^2 = sum((y_t - bar(y_s))^2) / n_s
+        - C(s) = n_s * ln(sum((y_t - bar(y))^2) / n_s)
+        - C(s) = sum((y_t - bar(y_s))^2) / hat(sigma)^2
+        - where hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
+        - Objective = sum(C(s)) + beta * N_changes
+        - beta = (p + 1) * ln(n)
+
+        The costs are, in order, the mean and variance cost, the variance cost and the mean
+        cost, with the sums over the dates t of segment s, bar(y) the mean of the whole series
+        and hat(sigma) the robust standard deviation from the changes of the series. The
+        segmentation minimizes the Objective over the N_changes change points, every segment at
+        least `minimum_segment` observations (5 by default). beta is the BIC penalty, with
+        p = 2 parameters per segment for the mean and variance cost and 1 for the mean or the
+        variance cost plus 1 for the date of the change, unless `penalty` is given. Per segment
+        come its Start, End, Observations, Mean and Standard Deviation (ddof=1).
 
         For more information, see the following papers:
 
@@ -687,13 +711,17 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = αₜ + βₜ·xₜ + εₜ, εₜ ~ N(0, σ²_ε), with yₜ the asset's and xₜ the independent asset's `column`
-          series (Return by default), on the dates both have
-        - αₜ = αₜ₋₁ + ηₜ and βₜ = βₜ₋₁ + ζₜ, ηₜ ~ N(0, σ²_α) and ζₜ ~ N(0, σ²_β): random walks
-        - σ²_ε, σ²_α and σ²_β are fitted by Maximum Likelihood with the Kalman filter (diffusely
-          initialized) on the series divided by their standard deviations, and scaled back
-        - Alpha and Beta are the filtered states E[αₜ, βₜ | y₁..yₜ]; the Beta Standard Error is the square
-          root of the filtered variance of βₜ
+        - y_t = alpha_t + beta_t * x_t + epsilon_t
+        - alpha_t = alpha(t-1) + eta_t
+        - beta_t = beta(t-1) + zeta_t
+
+        with y_t the asset's and x_t the independent asset's `column` series (Return by
+        default), on the dates both have, and epsilon_t, eta_t and zeta_t normal with mean 0 and
+        variances sigma_epsilon^2, sigma_alpha^2 and sigma_beta^2: alpha and beta are random
+        walks. The variances are fitted by Maximum Likelihood with the Kalman filter (diffusely
+        initialized) on the series divided by their standard deviations, and scaled back. Alpha
+        and Beta are the filtered states given y_1, ..., y_t; the Beta Standard Error is the
+        square root of the filtered variance of beta_t.
 
         The rolling and expanding regressions fit OLS on the last `window` dates (252 by
         default), or on every date up to t from the `window`-th on:
@@ -874,13 +902,18 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - zᵢ,ₜ = (rᵢ,ₜ - mean(rᵢ)) / σᵢ,ₜ, with rᵢ,ₜ the `column` series (Return by default) on the dates all
-          assets have and σ²ᵢ,ₜ = ω + α·uᵢ,ₜ₋₁² + β·σ²ᵢ,ₜ₋₁ each asset's GARCH(1,1) variance of the demeaned
-          returns u (GARCH Persistence = α + β)
-        - Qₜ = (1 - a - b)·Q̄ + a·zₜ₋₁·zₜ₋₁' + b·Qₜ₋₁, with Q̄ the sample correlation of z and Q₀ = Q̄
-        - Rₜ = diag(Qₜ)^(-1/2)·Qₜ·diag(Qₜ)^(-1/2), the conditional correlations
-        - a and b maximize the correlation log-likelihood -½·Σₜ (ln|Rₜ| + zₜ'·Rₜ⁻¹·zₜ), with a, b ≥ 0 and
-          a + b < 1
+        - z_{i,t} = (r_{i,t} - mean(r_i)) / sigma_{i,t}
+        - sigma_{i,t}^2 = omega + alpha * u_{i,t-1}^2 + beta * sigma_{i,t-1}^2
+        - GARCH Persistence = alpha + beta
+        - Q_t = (1 - a - b) * bar(Q) + a * z(t-1) * z(t-1)' + b * Q(t-1)
+        - R_{i,j,t} = Q_{i,j,t} / sqrt(Q_{i,i,t} * Q_{j,j,t})
+        - Log Likelihood = -0.5 * sum(t=1..T, ln(Det(R_t)) + z_t' * R_t^(-1) * z_t)
+
+        with r_{i,t} the `column` series (Return by default) on the dates all assets have and
+        sigma_{i,t}^2 each asset's GARCH(1,1) variance of the demeaned returns u. bar(Q) is the
+        sample correlation of z and Q_0 = bar(Q). R_t holds the conditional correlations and
+        Det is the determinant. a and b maximize the correlation log-likelihood, with a >= 0,
+        b >= 0 and a + b < 1.
 
         For more information, see the following paper:
 
@@ -1007,15 +1040,20 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = c + h·xₜ + sₜ, fitted by OLS on the dates both have, with yₜ and xₜ the (log, by
-          default) `column` levels (Adj Close by default): h the Hedge Ratio, c the Intercept and
-          sₜ the Spread
-        - Z-Scoreₜ = (sₜ - mean(s)) / std(s) (ddof=1), over the full sample or a rolling window
-        - Signal: -1 from Z > `entry_z_score` until Z < `exit_z_score`, +1 from Z < -`entry_z_score`
-          until Z > -`exit_z_score`, 0 otherwise (2.0 and 0.5 by default)
-        - Half-Life = -ln(2) / ln(1 + λ), with λ from Δsₜ = a + λ·sₜ₋₁ + εₜ (infinite when λ is (nearly)
-          zero or positive)
-        - Cointegration P-Value: the Engle-Granger test of yₜ on xₜ
+        - y_t = c + h * x_t + s_t
+        - Z_t = (s_t - mean(s)) / std(s)
+        - Signal_t = -1 if Z_t > `entry_z_score`
+        - Signal_t = 1 if Z_t < -`entry_z_score`
+        - Delta s_t = a + lambda * s(t-1) + epsilon_t
+        - Half Life = -ln(2) / ln(1 + lambda)
+
+        with y_t and x_t the (log, by default) `column` levels (Adj Close by default) on the
+        dates both have, fitted by OLS: h is the Hedge Ratio, c the Intercept and s_t the
+        Spread. The Z-Score Z_t uses the standard deviation with ddof=1, over the full sample or
+        a rolling window. A short signal (-1) holds until Z_t < `exit_z_score` and a long signal
+        (+1) until Z_t > -`exit_z_score`, with 0 otherwise (2.0 and 0.5 by default). The
+        Half-Life is infinite when lambda is (nearly) zero or positive. The Cointegration
+        P-Value is that of the Engle-Granger test of y_t on x_t.
 
         For more information, see the following papers:
 
@@ -1153,18 +1191,26 @@ class DynamicsEconometrics:
         price that hardly reverts (Phi close to 1, a long Half-Life) the Sharpe ratios are
         close to zero and the rule matters little.
 
-        The formula is as follows, with pₜ the log of the `column` (Adj Close by default):
+        The formula is as follows, with p_t the log of the `column` (Adj Close by default):
 
-        - pₜ = c + φ·pₜ₋₁ + σ·εₜ by OLS, with σ the standard deviation of the residuals (n - 2 degrees of
-          freedom), Long-Run Mean = c / (1 - φ), Half-Life = -ln(2) / ln(φ) and
-          Forecast = (Long-Run Mean - p₀) / σ, with p₀ the last log price
-        - yₜ = (pₜ - p₀) / σ = (1 - φ)·Forecast + φ·yₜ₋₁ + εₜ, y₀ = 0, εₜ ~ N(0, 1), for `simulations` paths
-          (10,000 by default) of at most `maximum_holding_period` steps (100 by default)
-        - For every profit-taking π̄ and stop-loss π̲ in {h, 2h, ..., `maximum_threshold`},
-          h = `maximum_threshold` / `grid_size` (0.5 to 10 by default): the gain of a path is yₜ at the
-          first t with yₜ > π̄ or yₜ < -π̲, or at the maximum holding period
-        - Sharpe Ratio = mean / standard deviation (ddof=1) of the gains; the rule with the highest
-          is reported with its Mean and Standard Deviation (in σ) and Average Holding Period
+        - p_t = c + phi * p(t-1) + sigma * epsilon_t
+        - Long Run Mean = c / (1 - phi)
+        - Half Life = -ln(2) / ln(phi)
+        - Forecast = (Long Run Mean - p_0) / sigma
+        - y_t = (p_t - p_0) / sigma
+        - y_t = (1 - phi) * Forecast + phi * y(t-1) + epsilon_t
+        - h = `maximum_threshold` / `grid_size`
+        - Sharpe Ratio = mean(Gain) / std(Gain)
+
+        The first line is fitted by OLS, with sigma the standard deviation of the residuals
+        (n - 2 degrees of freedom) and p_0 the last log price. The paths of y_t start at y_0 = 0
+        with standard normal epsilon_t, for `simulations` paths (10,000 by default) of at most
+        `maximum_holding_period` steps (100 by default). For every profit-taking and stop-loss
+        threshold in h, 2h, ..., `maximum_threshold` (0.5 to 10 by default), the Gain of a path
+        is y_t at the first t where it is above the profit-taking threshold or below minus the
+        stop-loss, or at the maximum holding period. The standard deviation uses ddof=1; the rule
+        with the highest Sharpe Ratio is reported with its Mean and Standard Deviation (in sigma)
+        and Average Holding Period.
 
         For more information, see the following book:
 

@@ -580,7 +580,7 @@ def test_the_tool_listing_stays_small():
     }
 
     assert max(sizes.values()) <= MAXIMUM_TOOL_CHARACTERS, sizes
-    assert sum(sizes.values()) <= 240_000  # noqa: PLR2004
+    assert sum(sizes.values()) <= 250_000  # noqa: PLR2004
 
 
 def test_docstring_arguments_are_read_without_their_defaults():
@@ -865,6 +865,7 @@ def test_a_ranking_takes_labels_in_order_or_scores():
             "financetoolkit.econometrics.econometrics_controller.Econometrics",
         ),
         ("risk", "financetoolkit.risk.risk_controller.Risk"),
+        ("models", "financetoolkit.models.models_controller.Models"),
     ],
 )
 def test_every_method_of_a_split_module_is_in_one_tool(module_name, class_path):

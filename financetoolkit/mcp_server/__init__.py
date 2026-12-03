@@ -1,1 +1,1 @@
-"""Finance Toolkit MCP Server — 1300+ method financial analyst."""
+"""Finance Toolkit MCP Server — 1400+ method financial analyst."""

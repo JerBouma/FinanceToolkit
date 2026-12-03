@@ -2053,3 +2053,119 @@ def test_get_johansen_restriction_test(recorder, econometrics_module):
     recorder.capture(
         econometrics_module.get_johansen_restriction_test(period="weekly", rank=1)
     )
+
+
+def test_get_durbin_watson_test_breusch_godfrey(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_durbin_watson_test(
+            independent_tickers=["MSFT", "Benchmark"],
+            period="weekly",
+            method="breusch_godfrey",
+        )
+    )
+    recorder.capture(
+        econometrics_module.get_durbin_watson_test(
+            independent_tickers="Benchmark", method="breusch_godfrey", lags=5
+        )
+    )
+
+
+def test_get_non_nested_test(recorder, econometrics_module):
+    for method in ("j_test", "encompassing", "cox"):
+        result = econometrics_module.get_non_nested_test(
+            independent_tickers="MSFT", period="weekly", method=method
+        )
+        assert list(result.index) == [
+            "Model A against Model B",
+            "Model B against Model A",
+        ]
+        recorder.capture(result)
+
+
+def test_get_specification_test_variants(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_heteroskedasticity_test(
+            independent_tickers=["MSFT", "Benchmark"],
+            period="weekly",
+            method="goldfeld_quandt",
+        )
+    )
+    for method in ("rainbow", "harvey_collier"):
+        recorder.capture(
+            econometrics_module.get_ramsey_reset_test(
+                independent_tickers=["MSFT", "Benchmark"],
+                period="weekly",
+                method=method,
+            )
+        )
+    quandt_andrews = econometrics_module.get_chow_test(
+        independent_tickers="Benchmark", period="weekly", method="quandt_andrews"
+    )
+    assert "Break Date" in quandt_andrews.index
+    recorder.capture(quandt_andrews)
+
+
+def test_get_chow_test_needs_break_date(econometrics_module):
+    # The Chow test without a break date has nothing to test.
+    with pytest.raises(InvalidArgumentError, match="break_date"):
+        econometrics_module.get_chow_test(independent_tickers="Benchmark")
+
+
+def test_get_diagnostic_variants(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_ljung_box_test(method="box_pierce"))
+    recorder.capture(
+        econometrics_module.get_ljung_box_test(method="box_pierce", weighted=True)
+    )
+    for method in ("chow_denning", "wright_rank", "wright_rank_score", "wright_sign"):
+        recorder.capture(econometrics_module.get_variance_ratio_test(method=method))
+    recorder.capture(econometrics_module.get_cusum_test(method="cusum_of_squares"))
+    hansen = econometrics_module.get_nyblom_test(method="ols")
+    assert "Beta Statistic" in hansen.index
+    recorder.capture(hansen)
+
+
+def test_get_two_sample_test_variants(recorder, econometrics_module):
+    for method in (
+        "mann_whitney",
+        "wilcoxon_signed_rank",
+        "kolmogorov_smirnov",
+        "levene",
+        "brown_forsythe",
+        "bartlett",
+    ):
+        recorder.capture(econometrics_module.get_two_sample_t_test(method=method))
+
+
+def test_get_ols_robust_and_rolling(recorder, econometrics_module):
+    for method in ("huber", "bisquare"):
+        recorder.capture(
+            econometrics_module.get_ols(independent_tickers="Benchmark", method=method)
+        )
+    with pytest.raises(InvalidArgumentError, match="cov_type"):
+        econometrics_module.get_ols(
+            independent_tickers="Benchmark", method="huber", cov_type="HC1"
+        )
+    for method in ("rolling", "expanding"):
+        result = econometrics_module.get_time_varying_beta(
+            method=method, window=60, period="weekly"
+        )
+        assert result.iloc[:59].isna().all().all()
+        recorder.capture(result.dropna().iloc[::20])
+
+
+def test_get_correlation_lags(recorder, econometrics_module):
+    result = econometrics_module.get_correlation(lags=5)
+    assert list(result.index) == list(range(-5, 6))
+    recorder.capture(result)
+
+
+def test_get_var_lag_order_and_diagnostics(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_var_lag_order(max_lag=4))
+    recorder.capture(econometrics_module.get_var_diagnostics(lags="bic"))
+    recorder.capture(econometrics_module.get_var_forecast(lags="aic"))
+
+
+def test_get_arima_forecast_select_order(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_arima_forecast(period="monthly", select_order=True)
+    )

@@ -1,0 +1,2 @@
+Ticker A,Ticker B,Kolmogorov-Smirnov Statistic,P-Value,Median A,Median B
+AAPL,MSFT,0.0436,0.4563,0.0006,0.0007

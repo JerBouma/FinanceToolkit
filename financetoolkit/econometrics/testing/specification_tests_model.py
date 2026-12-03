@@ -5,6 +5,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 from scipy import stats
+from scipy.special import gammaln
 
 from financetoolkit.econometrics.least_squares_model import (
     fit_least_squares,
@@ -619,5 +620,506 @@ def get_chow_test(
             "Chow F-Statistic": f_statistic,
             "P-Value": p_value,
             "Reject No Structural Break (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
+        }
+    )
+
+
+def get_breusch_godfrey_test(result: dict, lags: int = 1) -> pd.Series:
+    """
+    Calculate the Breusch-Godfrey test: whether the residuals of a fitted OLS regression are
+    correlated with their own past values up to a number of lags, which stays valid when the
+    regressors include lagged dependent values (where the Durbin-Watson statistic does not).
+
+    The formula is as follows:
+
+    - eₜ = x'ₜ·a + Σ(j=1..p) ρⱼ·eₜ₋ⱼ + vₜ, the auxiliary regression of the OLS residuals on the
+      regressors and p = `lags` lagged residuals, with the residuals before the sample set to 0
+    - LM = n·R², with R² = 1 - SSR / Σ(eₜ - ē)² of the auxiliary regression (with a constant), χ² with
+      p degrees of freedom
+    - F = ((SSR₀ - SSR) / p) / (SSR / (n - k - p)), with SSR₀ the fit without the lags (Σeₜ² when the
+      regression has a constant) and k the number of regressors, F(p, n - k - p) distributed
+
+    For more information about the method, see the following papers:
+
+    - Breusch, T.S. (1978). "Testing for Autocorrelation in Dynamic Linear Models."
+    Australian Economic Papers, 17(31), 334-355.
+    - Godfrey, L.G. (1978). "Testing Against General Autoregressive and Moving Average Error
+    Models when the Regressors Include Lagged Dependent Variables." Econometrica, 46(6),
+    1293-1301.
+
+    Also known as: Breusch-Godfrey test, BG test, serial correlation LM test, Godfrey test.
+
+    Referenced against:
+    - statsmodels, acorr_breusch_godfrey: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_breusch_godfrey.html
+
+    Args:
+        result (dict): A fitted OLS regression, from `regression_model.get_ols`.
+        lags (int, optional): The number of lagged residuals p. Defaults to 1.
+
+    Returns:
+        pd.Series: The LM statistic and its p-value, the F-statistic and its p-value, and
+        whether no serial correlation is rejected at the 5% level (by the LM test).
+    """
+    if lags < 1:
+        raise ValueError(f"lags must be at least 1, received {lags}.")
+
+    residuals = np.asarray(result["residuals"], dtype=float)
+    design = np.asarray(result["design_matrix"], dtype=float)
+    observations = len(residuals)
+    lagged = np.column_stack(
+        [
+            np.concatenate([np.zeros(lag), residuals[:-lag]])
+            for lag in range(1, lags + 1)
+        ]
+    )
+    auxiliary = fit_least_squares(
+        residuals, _with_constant(np.column_stack([design, lagged]))
+    )
+    residual_sum = float(auxiliary["sum_of_squared_residuals"])
+    # The R² of the auxiliary regression is centred, and the F-test compares it with the fit
+    # without the lags; both equal the plain e'e versions when the regression has a constant.
+    centred = residuals - residuals.mean()
+    restricted = float(
+        fit_least_squares(residuals, _with_constant(design))["sum_of_squared_residuals"]
+    )
+
+    lm_statistic = observations * (1 - residual_sum / float(centred @ centred))
+    freedom = observations - auxiliary["rank"]
+    f_statistic = ((restricted - residual_sum) / lags) / (residual_sum / freedom)
+    lm_p_value = float(stats.chi2.sf(lm_statistic, lags))
+
+    return pd.Series(
+        {
+            "Breusch-Godfrey LM Statistic": lm_statistic,
+            "LM P-Value": lm_p_value,
+            "F-Statistic": f_statistic,
+            "F P-Value": float(stats.f.sf(f_statistic, lags, freedom)),
+            "Reject No Serial Correlation (5%)": bool(lm_p_value < SIGNIFICANCE_LEVEL),
+        }
+    )
+
+
+def get_goldfeld_quandt_test(result: dict) -> pd.Series:
+    """
+    Calculate the Goldfeld-Quandt test: whether the residual variance of a regression differs
+    between the first and the second half of the sample.
+
+    The formula is as follows:
+
+    - The regression is fitted again on the first n₁ = n // 2 and on the last n₂ = n - n₁
+      observations, in time order
+    - F = (SSR₂ / (n₂ - k)) / (SSR₁ / (n₁ - k)), F-distributed with (n₂ - k, n₁ - k) degrees of freedom
+    - The p-value is two-sided: twice the smaller tail probability, as a variance can rise or fall
+
+    For more information about the method, see the following paper:
+
+    - Goldfeld, S.M. and Quandt, R.E. (1965). "Some Tests for Homoscedasticity." Journal of
+    the American Statistical Association, 60(310), 539-547.
+
+    Also known as: Goldfeld-Quandt test, GQ test, variance break test.
+
+    Referenced against:
+    - statsmodels, het_goldfeldquandt: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.het_goldfeldquandt.html
+
+    Args:
+        result (dict): A fitted OLS regression, from `regression_model.get_ols`.
+
+    Returns:
+        pd.Series: The F-statistic, its two-sided p-value and whether homoskedasticity is
+        rejected at the 5% level.
+    """
+    design = np.asarray(result["design_matrix"], dtype=float)
+    target = np.asarray(result["fitted_values"] + result["residuals"], dtype=float)
+    observations, parameters = design.shape
+    split = observations // 2
+    if split <= parameters or observations - split <= parameters:
+        raise ValueError(
+            "The Goldfeld-Quandt test needs more observations than parameters in each half."
+        )
+
+    first = fit_least_squares(target[:split], design[:split])
+    second = fit_least_squares(target[split:], design[split:])
+    first_freedom = split - first["rank"]
+    second_freedom = observations - split - second["rank"]
+    f_statistic = (second["sum_of_squared_residuals"] / second_freedom) / (
+        first["sum_of_squared_residuals"] / first_freedom
+    )
+    p_value = float(
+        2
+        * min(
+            stats.f.sf(f_statistic, second_freedom, first_freedom),
+            stats.f.cdf(f_statistic, second_freedom, first_freedom),
+        )
+    )
+
+    return pd.Series(
+        {
+            "Goldfeld-Quandt F-Statistic": float(f_statistic),
+            "P-Value": p_value,
+            "Reject Homoskedasticity (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
+        }
+    )
+
+
+def get_rainbow_test(result: dict, fraction: float = 0.5) -> pd.Series:
+    """
+    Calculate the Rainbow test of Utts (1982): whether a regression fitted on the central part
+    of the sample fits the whole sample as well, which fails when the relation is not linear
+    or changes over the sample.
+
+    The formula is as follows:
+
+    - The central subsample: the observations from ceil(n·(1 - f) / 2) to that plus floor(n·f),
+      in time order, with f = `fraction`, n_c of them
+    - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k)), F-distributed with (n - n_c, n_c - k)
+      degrees of freedom, with SSR_c the residual sum of squares of the central fit
+
+    For more information about the method, see the following paper:
+
+    - Utts, J.M. (1982). "The Rainbow Test for Lack of Fit in Regression." Communications in
+    Statistics - Theory and Methods, 11(24), 2801-2815.
+
+    Also known as: Rainbow test, Utts test, linearity test.
+
+    Referenced against:
+    - statsmodels, linear_rainbow: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.linear_rainbow.html
+
+    Args:
+        result (dict): A fitted OLS regression, from `regression_model.get_ols`.
+        fraction (float, optional): The share of the observations in the central fit.
+            Defaults to 0.5.
+
+    Returns:
+        pd.Series: The F-statistic, its p-value and whether linearity is rejected at the 5%
+        level.
+    """
+    design = np.asarray(result["design_matrix"], dtype=float)
+    target = np.asarray(result["fitted_values"] + result["residuals"], dtype=float)
+    observations = len(target)
+    first = int(np.ceil(0.5 * (1 - fraction) * observations))
+    last = int(np.floor(first + fraction * observations))
+    central = fit_least_squares(target[first:last], design[first:last])
+    central_observations = last - first
+    numerator_freedom = observations - central_observations
+    denominator_freedom = central_observations - central["rank"]
+    f_statistic = (
+        (
+            float(result["sum_of_squared_residuals"])
+            - central["sum_of_squared_residuals"]
+        )
+        / numerator_freedom
+    ) / (central["sum_of_squared_residuals"] / denominator_freedom)
+    p_value = float(stats.f.sf(f_statistic, numerator_freedom, denominator_freedom))
+
+    return pd.Series(
+        {
+            "Rainbow F-Statistic": float(f_statistic),
+            "P-Value": p_value,
+            "Reject Correct Specification (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
+        }
+    )
+
+
+def get_recursive_residuals(target: np.ndarray, design: np.ndarray) -> np.ndarray:
+    """
+    Calculate the recursive residuals of a regression: the standardized one-step-ahead
+    forecast errors of the regression fitted on the observations before each one.
+
+    The formula is as follows:
+
+    - wₜ = (yₜ - x'ₜ·b̂ₜ₋₁) / √(1 + x'ₜ·(X'ₜ₋₁Xₜ₋₁)⁻¹·xₜ), t = k + 1..n, with b̂ₜ₋₁ the OLS fit on the
+      first t - 1 observations
+
+    Args:
+        target (np.ndarray): The dependent variable, shape `(n,)`.
+        design (np.ndarray): The regressors, shape `(n, k)`.
+
+    Returns:
+        np.ndarray: The n - k recursive residuals.
+    """
+    parameters = design.shape[1]
+    residuals = []
+    for position in range(parameters, len(target)):
+        earlier = design[:position]
+        inverse = np.linalg.pinv(earlier.T @ earlier)
+        coefficients = inverse @ (earlier.T @ target[:position])
+        row = design[position]
+        residuals.append(
+            (target[position] - row @ coefficients) / np.sqrt(1 + row @ inverse @ row)
+        )
+
+    return np.array(residuals)
+
+
+def get_harvey_collier_test(result: dict) -> pd.Series:
+    """
+    Calculate the Harvey-Collier test: whether the recursive residuals of a regression have a
+    mean of zero, which fails when the relation is not linear in the order of the sample.
+
+    The formula is as follows:
+
+    - wₜ = the recursive residuals, see `get_recursive_residuals`, m = n - k of them
+    - t = √m·w̄ / s_w, with s_w their standard deviation (ddof = 1), Student-t with m - 1 degrees
+      of freedom
+
+    For more information about the method, see the following paper:
+
+    - Harvey, A.C. and Collier, P. (1977). "Testing for Functional Misspecification in
+    Regression Analysis." Journal of Econometrics, 6(1), 103-119.
+
+    Also known as: Harvey-Collier test, psi test, recursive residual linearity test.
+
+    Referenced against:
+    - statsmodels, linear_harvey_collier: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.linear_harvey_collier.html
+
+    Args:
+        result (dict): A fitted OLS regression, from `regression_model.get_ols`.
+
+    Returns:
+        pd.Series: The t-statistic, its two-sided p-value and whether linearity is rejected
+        at the 5% level.
+    """
+    design = np.asarray(result["design_matrix"], dtype=float)
+    target = np.asarray(result["fitted_values"] + result["residuals"], dtype=float)
+    recursive = get_recursive_residuals(target, design)
+    count = len(recursive)
+    t_statistic = np.sqrt(count) * recursive.mean() / recursive.std(ddof=1)
+    p_value = float(2 * stats.t.sf(abs(t_statistic), count - 1))
+
+    return pd.Series(
+        {
+            "Harvey-Collier t-Statistic": float(t_statistic),
+            "P-Value": p_value,
+            "Reject Correct Specification (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
+        }
+    )
+
+
+def get_quandt_andrews_p_value(
+    statistic: float, parameters: int, trim: float = 0.15
+) -> float:
+    """
+    Calculate the asymptotic p-value of the Quandt-Andrews sup-Wald statistic: the tail
+    probability of the supremum of a squared Bessel process of order `parameters` over the
+    trimmed break fractions [π₀, 1 - π₀].
+
+    The formula is as follows:
+
+    - λ = (1 - π₀)² / π₀²
+    - p ≈ c^(k/2)·e^(-c/2) / (2^(k/2)·Γ(k/2))·((1 - k / c)·ln(λ) + 2 / c), with c the statistic and
+      k = `parameters`, capped at 1
+
+    The approximation is accurate in the upper tail that matters for the test (it gives 5.1%
+    at Andrews' 5% critical value 8.68 for one parameter and 15% trimming) and overstates
+    large p-values.
+
+    Args:
+        statistic (float): The sup-Wald statistic c.
+        parameters (int): The number of coefficients allowed to break k.
+        trim (float, optional): The trimming π₀. Defaults to 0.15.
+
+    Returns:
+        float: The p-value.
+    """
+    ratio = (1 - trim) ** 2 / trim**2
+    half = parameters / 2
+    density = np.exp(
+        half * np.log(statistic) - statistic / 2 - half * np.log(2) - gammaln(half)
+    )
+    tail = density * ((1 - parameters / statistic) * np.log(ratio) + 2 / statistic)
+
+    return float(min(max(tail, 0.0), 1.0))
+
+
+def get_quandt_andrews_test(
+    target: np.ndarray, design: np.ndarray, trim: float = 0.15
+) -> pd.Series:
+    """
+    Calculate the Quandt-Andrews test: whether the coefficients of a regression break at some
+    unknown date, with the largest Chow statistic over all candidate dates.
+
+    The formula is as follows:
+
+    - F(τ) = the Chow F-statistic with the break at τ, see `get_chow_test`, for every τ with
+      τ / n in [`trim`, 1 - `trim`]
+    - Sup-F = max over τ of F(τ), with the date of the maximum the estimated break
+    - The p-value is the asymptotic one of the sup-Wald statistic k·Sup-F (Andrews, 1993), see
+      `get_quandt_andrews_p_value`, with k the number of coefficients
+
+    For more information about the method, see the following papers:
+
+    - Quandt, R.E. (1960). "Tests of the Hypothesis that a Linear Regression System Obeys
+    Two Separate Regimes." Journal of the American Statistical Association, 55(290),
+    324-330.
+    - Andrews, D.W.K. (1993). "Tests for Parameter Instability and Structural Change with
+    Unknown Change Point." Econometrica, 61(4), 821-856.
+
+    Also known as: Quandt-Andrews test, sup-F test, Quandt likelihood ratio test, QLR test,
+    unknown break date test.
+
+    Args:
+        target (np.ndarray): The dependent variable, shape `(n,)`.
+        design (np.ndarray): The regressors with the constant, shape `(n, k)`.
+        trim (float, optional): The share of observations left out of the break search at each
+            end. Defaults to 0.15.
+
+    Returns:
+        pd.Series: The Sup-F statistic, its p-value, the position of the break (the first
+        observation after it) and whether no structural break is rejected at the 5% level.
+    """
+    if not 0 < trim < 0.5:  # noqa: PLR2004
+        raise ValueError("trim must be between 0 and 0.5, such as 0.15.")
+
+    observations, parameters = design.shape
+    pooled = fit_least_squares(target, design)["sum_of_squared_residuals"]
+    first = max(int(np.floor(trim * observations)), parameters + 1)
+    last = min(int(np.ceil((1 - trim) * observations)), observations - parameters - 1)
+    if first > last:
+        raise ValueError("Too few observations for the break search.")
+
+    statistics = []
+    for position in range(first, last + 1):
+        split = (
+            fit_least_squares(target[:position], design[:position])[
+                "sum_of_squared_residuals"
+            ]
+            + fit_least_squares(target[position:], design[position:])[
+                "sum_of_squared_residuals"
+            ]
+        )
+        statistics.append(
+            ((pooled - split) / parameters) / (split / (observations - 2 * parameters))
+        )
+
+    best = int(np.argmax(statistics))
+    statistic = float(statistics[best])
+    p_value = get_quandt_andrews_p_value(parameters * statistic, parameters, trim)
+
+    return pd.Series(
+        {
+            "Sup-F Statistic": statistic,
+            "P-Value": p_value,
+            "Break Index": float(first + best),
+            "Reject No Structural Break (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
+        }
+    )
+
+
+def get_non_nested_test(
+    target: np.ndarray,
+    design_a: np.ndarray,
+    design_b: np.ndarray,
+    method: str = "j_test",
+) -> pd.Series:
+    """
+    Calculate a test between two non-nested regressions of the same dependent variable:
+    whether model A holds up against the information in model B.
+
+    The formula for the J test is as follows:
+
+    - ŷ_B = the fitted values of model B
+    - y = X_A·a + δ·ŷ_B + u by OLS, with t = δ̂ / SE(δ̂); model A is rejected when ŷ_B adds to it
+
+    The formula for the encompassing test is as follows:
+
+    - y = X_A·a + Z_B·b + u by OLS, with Z_B the columns of model B not in model A
+    - F = ((SSR_A - SSR) / q) / (SSR / (n - k)), with q the columns of Z_B; model A is rejected
+      when model B's own regressors add to it
+
+    The formula for the Cox test is as follows:
+
+    - σ̂²_A and σ̂²_B = the residual variances SSR / n, and M_B = I - X_B(X'_B X_B)⁻¹X'_B
+    - σ̂²_BA = σ̂²_A + β̂'_A X'_A M_B X_A β̂_A / n
+    - c = (n / 2)·ln(σ̂²_B / σ̂²_BA)
+    - v = (σ̂²_A / σ̂⁴_BA)·β̂'_A X'_A M_B M_A M_B X_A β̂_A
+    - q = c / √v, standard normal; model A is rejected when q is far from zero
+
+    For more information about the methods, see the following papers:
+
+    - Davidson, R. and MacKinnon, J.G. (1981). "Several Tests for Model Specification in the
+    Presence of Alternative Hypotheses." Econometrica, 49(3), 781-793.
+    - Cox, D.R. (1961). "Tests of Separate Families of Hypotheses." Proceedings of the
+    Fourth Berkeley Symposium on Mathematical Statistics and Probability, 1, 105-123.
+    - Pesaran, M.H. (1974). "On the General Problem of Model Selection." Review of Economic
+    Studies, 41(2), 153-171.
+    - Mizon, G.E. and Richard, J.-F. (1986). "The Encompassing Principle and its Application
+    to Testing Non-Nested Hypotheses." Econometrica, 54(3), 657-678.
+
+    Also known as: J test, Davidson-MacKinnon J test, Cox test, Cox-Pesaran test,
+    encompassing test, non-nested model test.
+
+    Referenced against:
+    - statsmodels, compare_j: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.compare_j.html
+    - statsmodels, compare_encompassing: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.compare_encompassing.html
+    - statsmodels, compare_cox: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.compare_cox.html
+
+    Args:
+        target (np.ndarray): The dependent variable, shape `(n,)`.
+        design_a (np.ndarray): The regressors of model A, with the constant.
+        design_b (np.ndarray): The regressors of model B, with the constant.
+        method (str, optional): The test. Options are: "j_test" (J test), "encompassing"
+            (encompassing test), "cox" (Cox test). Defaults to "j_test".
+
+    Returns:
+        pd.Series: The statistic, its p-value and whether model A is rejected at the 5% level.
+    """
+    if method not in ("j_test", "encompassing", "cox"):
+        raise ValueError("method must be 'j_test', 'encompassing' or 'cox'.")
+
+    observations = len(target)
+    fit_a = fit_least_squares(target, design_a)
+    fit_b = fit_least_squares(target, design_b)
+
+    if method == "j_test":
+        augmented = fit_least_squares(
+            target, np.column_stack([design_a, fit_b["fitted_values"]])
+        )
+        statistic = float(augmented["t_statistics"][-1])
+        p_value = float(2 * stats.t.sf(abs(statistic), augmented["degrees_of_freedom"]))
+        name = "J t-Statistic"
+    elif method == "encompassing":
+        # Model B's columns that model A already spans add nothing and are left out.
+        extra = [
+            column
+            for column in design_b.T
+            if fit_least_squares(column, design_a)["sum_of_squared_residuals"]
+            > 1e-12 * float(column @ column)
+        ]
+        combined = fit_least_squares(target, np.column_stack([design_a, *extra]))
+        restrictions = len(extra)
+        freedom = combined["degrees_of_freedom"]
+        statistic = float(
+            (
+                (
+                    fit_a["sum_of_squared_residuals"]
+                    - combined["sum_of_squared_residuals"]
+                )
+                / restrictions
+            )
+            / (combined["sum_of_squared_residuals"] / freedom)
+        )
+        p_value = float(stats.f.sf(statistic, restrictions, freedom))
+        name = "Encompassing F-Statistic"
+    else:
+        variance_a = fit_a["sum_of_squared_residuals"] / observations
+        variance_b = fit_b["sum_of_squared_residuals"] / observations
+        fitted_a = fit_a["fitted_values"]
+        # M_B·X_A·β̂_A: the part of model A's fit that model B does not explain.
+        unexplained = fitted_a - fit_least_squares(fitted_a, design_b)["fitted_values"]
+        cross_variance = variance_a + float(unexplained @ unexplained) / observations
+        statistic_c = observations / 2 * np.log(variance_b / cross_variance)
+        projected = (
+            unexplained - fit_least_squares(unexplained, design_a)["fitted_values"]
+        )
+        variance = variance_a / cross_variance**2 * float(projected @ projected)
+        statistic = float(statistic_c / np.sqrt(variance))
+        p_value = float(2 * stats.norm.sf(abs(statistic)))
+        name = "Cox Statistic"
+
+    return pd.Series(
+        {
+            name: statistic,
+            "P-Value": p_value,
+            "Reject Model A (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
         }
     )

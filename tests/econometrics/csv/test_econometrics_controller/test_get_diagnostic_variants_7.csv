@@ -1,0 +1,12 @@
+,AAPL,MSFT
+Joint Statistic,2.7453,1.9599
+Joint P-Value,0.0,0.0006
+Joint Critical Value (5%),1.0002,1.0002
+Alpha Statistic,0.245,0.1958
+Alpha P-Value,0.1949,0.2758
+Beta Statistic,0.8349,0.4333
+Beta P-Value,0.006,0.0591
+Variance Statistic,1.661,1.1256
+Variance P-Value,0.0001,0.0013
+Individual Critical Value (5%),0.4614,0.4614
+Observations,757.0,757.0

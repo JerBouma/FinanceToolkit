@@ -173,6 +173,39 @@ def get_correlation(
     )
 
 
+def get_cross_correlation(
+    prices: pd.Series, other_prices: pd.Series, lags: int = 10
+) -> pd.Series:
+    """
+    Calculate the cross-correlation of two series: the correlation of one with the other
+    shifted forward or back, which shows whether one leads the other and by how many periods.
+
+    The formula is as follows, for every lag k from -`lags` to `lags`:
+
+    - ρ(k) = Corr(Xₜ, Yₜ₊ₖ), the Pearson correlation over the dates where both Xₜ and Yₜ₊ₖ exist
+
+    A large ρ(k) at a positive k means X moves first and Y follows k periods later; at a
+    negative k, Y leads X.
+
+    For more information, see the following book:
+
+    - Box, G.E.P. and Jenkins, G.M. (1970). "Time Series Analysis: Forecasting and Control."
+    Holden-Day, chapter 11.
+
+    Args:
+        prices (pd.Series): The series X.
+        other_prices (pd.Series): The series Y, on the same dates.
+        lags (int, optional): The largest lag k in both directions. Defaults to 10.
+
+    Returns:
+        pd.Series: The correlation per lag from -`lags` to `lags`.
+    """
+    return pd.Series(
+        {lag: prices.corr(other_prices.shift(-lag)) for lag in range(-lags, lags + 1)},
+        dtype=float,
+    ).rename_axis("Lag")
+
+
 def get_percentile(
     prices: pd.Series,
     window: int | None = None,

@@ -2,6 +2,8 @@
 
 __docformat__ = "google"
 
+from typing import Literal
+
 import numpy as np
 import pandas as pd
 
@@ -11,9 +13,11 @@ from financetoolkit.econometrics.dynamics import (
     state_space_model,
 )
 from financetoolkit.econometrics.helpers import BENCHMARK_TICKER
+from financetoolkit.econometrics.regression import regression_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
+    check_option,
     handle_errors,
     validate_window,
 )
@@ -482,10 +486,12 @@ class DynamicsEconometrics:
         rounding: int | None = None,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        method: Literal["kalman", "rolling", "expanding"] = "kalman",
+        window: int = 252,
     ) -> pd.DataFrame:
         """
-        Estimate a time-varying regression of every asset with the Kalman filter: its alpha and
-        beta as they change over time.
+        Estimate a time-varying regression of every asset with the Kalman filter, or by OLS on a
+        rolling or expanding window: its alpha and beta as they change over time.
 
         The model is a statsmodels MLEModel state space model. The regression
         y_t = α_t + β_t x_t + ε_t lets both coefficients take a random step every period; how large
@@ -514,13 +520,30 @@ class DynamicsEconometrics:
         - Alpha and Beta are the filtered states E[αₜ, βₜ | y₁..yₜ]; the Beta Standard Error is the square
           root of the filtered variance of βₜ
 
+        The rolling and expanding regressions fit OLS on the last `window` dates (252 by
+        default), or on every date up to t from the `window`-th on:
+
+        - (α̂ₜ, β̂ₜ)' = (Σₛ xₛxₛ')⁻¹·Σₛ xₛyₛ over the dates s in the window, with xₛ = (1, xₛ)'
+        - SE(β̂ₜ) = √(σ̂ₜ²·[(Σₛ xₛxₛ')⁻¹]₂₂), with σ̂ₜ² the sum of squared residuals in the window over m - 2
+          and m its number of dates
+
+        A rolling window forgets the past at a fixed pace and an expanding one never does,
+        while the Kalman filter estimates how fast the coefficients move. Every rolling and
+        expanding estimate only uses the dates up to it.
+
         For more information, see the following book:
 
         - Durbin, J. and Koopman, S.J. (2012). "Time Series Analysis by State Space
           Methods." Oxford University Press, 2nd edition.
+        - Zivot, E. and Wang, J. (2006). "Modeling Financial Time Series with S-PLUS."
+          Springer, 2nd edition, chapter 9.
 
         Also known as: Kalman filter beta, rolling beta, dynamic beta, state space
+        regression, rolling regression, rolling OLS, recursive regression, expanding window
         regression.
+
+        Referenced against:
+        - statsmodels, RollingOLS (rolling and expanding regressions): https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
 
         Args:
             dependent_tickers (str | list[str] | None, optional): The assets whose beta is
@@ -541,10 +564,16 @@ class DynamicsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            method (str, optional): The estimator. Options are: "kalman" (Kalman filter),
+                "rolling" (OLS on a rolling window), "expanding" (OLS on an expanding window).
+                Defaults to "kalman".
+            window (int, optional): The dates in every rolling window, or in the first expanding
+                one; not used by the Kalman filter. Defaults to 252.
 
         Returns:
             pd.DataFrame: Per date and asset the Alpha, the Beta and the standard error of
-            the beta, NaN on the first date(s) where they are not yet identified.
+            the beta, NaN on the first date(s) where they are not yet identified (before the
+            first full window for the rolling and expanding regressions).
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -576,6 +605,8 @@ class DynamicsEconometrics:
         | 2022-02 | 1.2496 | 0.9853 |
         | 2024-02 | 1.2526 | 0.9525 |
         """
+        check_option("method", method, ("kalman", "rolling", "expanding"))
+
         period = period if period else "daily"
         # Every pair is aligned on its own common dates by the model.
         data = self._get_series_column(period, column)
@@ -607,9 +638,26 @@ class DynamicsEconometrics:
         betas = {}
         for ticker in dependent:
             try:
-                betas[ticker] = state_space_model.get_time_varying_beta(
-                    data[ticker], data[independent_ticker]
-                )[0]
+                if method == "kalman":
+                    betas[ticker] = state_space_model.get_time_varying_beta(
+                        data[ticker], data[independent_ticker]
+                    )[0]
+                else:
+                    fit = regression_model.get_rolling_ols(
+                        data[ticker],
+                        data[[independent_ticker]],
+                        window=window,
+                        expanding=method == "expanding",
+                    )
+                    betas[ticker] = pd.DataFrame(
+                        {
+                            "Alpha": fit["Intercept"],
+                            "Beta": fit[independent_ticker],
+                            "Beta Standard Error": fit[
+                                f"{independent_ticker} Standard Error"
+                            ],
+                        }
+                    )
             except InvalidArgumentError:
                 # A mistake in the call is not a reason to skip a ticker.
                 raise

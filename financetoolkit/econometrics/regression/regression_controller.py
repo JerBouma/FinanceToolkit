@@ -46,10 +46,12 @@ class RegressionEconometrics:
         lags: int | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        method: str = "ols",
     ) -> pd.DataFrame:
         """
         Fit an Ordinary Least Squares (OLS) regression: how the dependent ticker moves with the
-        independent tickers, such as a beta against an index, on the returns by default.
+        independent tickers, such as a beta against an index, on the returns by default, or a
+        robust (M-estimation) regression that outliers do not dominate.
 
         OLS estimates the coefficients that minimise the sum of squared residuals, i.e. the
         line (or plane) that best explains the dependent ticker from the independent tickers.
@@ -68,6 +70,17 @@ class RegressionEconometrics:
           for the non-robust covariance and from the standard normal distribution for the robust
           estimators (HC0 to HC3, cluster-robust and HAC), which are asymptotic results
         - R² = 1 - e'e / Σ(yₜ - mean(y))²
+
+        The robust regressions weight each date down once its residual is large, so that a
+        few extreme returns (such as a crash) do not set the coefficients. Huber's weights fall
+        off gradually; Tukey's bisquare ignores residuals beyond about 4.7 standard deviations:
+
+        - s = median(|eₜ|) / 0.6745, wₜ = ψ(eₜ / s) / (eₜ / s), β̂ = (X'WX)⁻¹X'Wy, iterated from the OLS fit
+          until Σρ(eₜ / s) changes by less than 10⁻⁸
+        - Huber: ψ(u) = u for |u| ≤ 1.345 and 1.345·sign(u) otherwise; Tukey bisquare:
+          ψ(u) = u·(1 - (u / 4.685)²)² for |u| ≤ 4.685 and 0 otherwise (both 95% efficient for normal errors)
+        - Cov(β̂) = K²·s²·(Σψ(uₜ)² / (n - k)) / (Σψ'(uₜ) / n)²·(X'X)⁻¹, with uₜ = eₜ / s and
+          K = 1 + (k / n)·Var(ψ'(u)) / mean(ψ'(u))², with p-values from the standard normal distribution
 
         The HAC covariance is the Newey-West (Bartlett) estimator without a small-sample
         degrees-of-freedom correction (statsmodels' default), so its standard errors are
@@ -91,10 +104,20 @@ class RegressionEconometrics:
         Heteroskedasticity and Autocorrelation Consistent Covariance Matrix." Econometrica,
         55(3), 703-708.
 
-        Also known as: linear regression, least squares regression.
+        For more information about the robust regressions, see the following papers:
+
+        - Huber, P.J. (1964). "Robust Estimation of a Location Parameter." Annals of
+        Mathematical Statistics, 35(1), 73-101.
+        - Beaton, A.E. and Tukey, J.W. (1974). "The Fitting of Power Series, Meaning
+        Polynomials, Illustrated on Band-Spectroscopic Data." Technometrics, 16(2), 147-185.
+        - Huber, P.J. (1981). "Robust Statistics." Wiley, section 7.6.
+
+        Also known as: linear regression, least squares regression, robust regression,
+        M-estimation, Huber regression, Tukey bisquare regression, robust beta.
 
         Referenced against:
         - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+        - statsmodels, RLM (robust regressions): https://www.statsmodels.org/stable/generated/statsmodels.robust.robust_linear_model.RLM.html
 
         Args:
             dependent_ticker (str | None, optional): The dependent (predicted) asset.
@@ -132,6 +155,10 @@ class RegressionEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            method (str, optional): The estimator. Options are: "ols" (ordinary least squares),
+            "huber" (robust regression with Huber's weights), "bisquare" (robust regression with
+            Tukey's bisquare weights). The robust regressions take the default cov_type only.
+            Defaults to "ols".
 
         Returns:
             pd.DataFrame: A coefficient table (Coefficient, Standard Error, t-Statistic, P-Value),
@@ -163,6 +190,13 @@ class RegressionEconometrics:
         | USO       |        0.4877 |           0.0172 |       28.4182 |     0     |
         | Benchmark |        0.3659 |           0.0333 |       10.9953 |     0     |
         """
+        check_option("method", method, ("ols", "huber", "bisquare"))
+        if method != "ols" and (cov_type != "nonrobust" or clusters is not None):
+            raise InvalidArgumentError(
+                "The robust regressions have their own covariance; leave cov_type at "
+                "'nonrobust' and clusters at None."
+            )
+
         period = period if period else "daily"
         dependent_ticker, independent_tickers = self._resolve_dependent_independent(
             dependent_ticker=dependent_ticker,
@@ -177,6 +211,19 @@ class RegressionEconometrics:
         aligned_clusters = (
             clusters.reindex(returns.index) if clusters is not None else None
         )
+
+        if method != "ols":
+            return apply_rounding(
+                regression_model.regression_summary_table(
+                    regression_model.get_robust_regression(
+                        returns[dependent_ticker],
+                        returns[independent_tickers],
+                        add_constant=add_constant,
+                        method=method,
+                    )
+                ),
+                rounding if rounding is not None else self._rounding,
+            )
 
         result = regression_model.get_ols(
             returns[dependent_ticker],

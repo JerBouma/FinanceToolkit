@@ -276,6 +276,7 @@ class StatisticsEconometrics:
         rounding: int | None = None,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        lags: int | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
         Calculate the Pearson Correlation of every series with another: how closely they move
@@ -296,16 +297,25 @@ class StatisticsEconometrics:
         with X the `column` series of each asset and Y that of `against`, over the whole sample
         or over every rolling window.
 
+        With `lags`, it is the cross-correlation, the correlation with `against` shifted
+        forward or back, which shows which of the two leads:
+
+        - ρ(k) = Corr(Xₜ, Yₜ₊ₖ) for k = -`lags`..`lags`, over the dates where both exist; a large ρ(k)
+          at a positive k means the asset moves first and `against` follows k periods later
+
         For more information, see the following sources:
 
         - Pearson, K. (1895). "Notes on Regression and Inheritance in the Case of Two Parents."
           Proceedings of the Royal Society of London, 58, 240-242.
+        - Box, G.E.P. and Jenkins, G.M. (1970). "Time Series Analysis: Forecasting and
+          Control." Holden-Day, chapter 11.
 
         Referenced against:
         - TA-Lib, CORREL: https://ta-lib.org/functions/correl.html
         - pandas-ta-classic, correl: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/correl.py#L11
 
-        Also known as: CORREL, Pearson correlation coefficient, rolling correlation, correlation with the benchmark.
+        Also known as: CORREL, Pearson correlation coefficient, rolling correlation, correlation with the benchmark,
+        cross-correlation, CCF, lead-lag correlation.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -333,11 +343,13 @@ class StatisticsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            lags (int | None, optional): The largest lag of the cross-correlation, in both
+                directions. Defaults to None, which correlates the series on the same dates.
 
         Returns:
             pd.Series | pd.DataFrame:
-            The correlation between -1 and 1 per asset, or with `rolling` per date (a column per
-            asset). The series it is correlated with is left out, as its correlation with itself
+            The correlation between -1 and 1 per asset, with `rolling` per date (a column per
+            asset) or with `lags` per lag (a column per asset). The series it is correlated with is left out, as its correlation with itself
             is 1.
 
         Notes:
@@ -404,6 +416,25 @@ class StatisticsEconometrics:
 
         if not include_benchmark:
             others.pop(BENCHMARK_TICKER, None)
+
+        if lags is not None:
+            if rolling is not None or lags < 1:
+                raise InvalidArgumentError(
+                    "lags takes a positive number of periods and no rolling window."
+                )
+
+            cross_correlation = {}
+            for name, other in others.items():
+                # Shifted along the dates both have, so a lag is a period of both.
+                pair = pd.concat([data[name], other], axis=1).dropna()
+                cross_correlation[name] = statistics_model.get_cross_correlation(
+                    pair.iloc[:, 0], pair.iloc[:, 1], lags
+                )
+
+            return apply_rounding(
+                pd.DataFrame(cross_correlation),
+                rounding if rounding is not None else self._rounding,
+            )
 
         correlation = {}
         for name, other in others.items():

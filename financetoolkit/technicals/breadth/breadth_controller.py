@@ -59,6 +59,16 @@ class BreadthTechnicals:
         Collect the breadth and volume indicators of every ticker in one table: how much volume and how many tickers
         take part in the moves of the prices.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
@@ -454,6 +464,10 @@ class BreadthTechnicals:
         - Signal = +1 if Close(t) > Close(t-1), -1 if Close(t) < Close(t-1), else 0
 
         Also known as: advance decline ratio, market breadth.
+
+        For more information, see the following book:
+
+        - Colby, R.W. (2003). "The Encyclopedia of Technical Market Indicators." 2nd ed. McGraw-Hill.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:

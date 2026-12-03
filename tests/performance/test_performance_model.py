@@ -3097,3 +3097,42 @@ def test_the_average_largest_drawdown_of_windows_counts_each_episode_once():
     assert performance_model.average_largest_drawdown_of_windows(returns, 1)[
         0
     ] == pytest.approx(-0.1)
+
+
+# Twenty returns of three assets; the reference values come from PyPortfolioOpt 1.6.0
+# risk_models.sample_cov(returns_data=True, frequency=1) and risk_models.cov_to_corr.
+REFERENCE_RETURNS = np.array(
+    [0.012, -0.023, 0.004, 0.031, -0.008, -0.041, 0.017, 0.009, -0.002, 0.026]
+    + [-0.015, 0.006, -0.033, 0.021, 0.001, -0.012, 0.038, -0.005, 0.014, -0.019]
+)
+REFERENCE_FRAME = pd.DataFrame(
+    {
+        "A": REFERENCE_RETURNS,
+        "B": np.roll(REFERENCE_RETURNS, 3) * 0.8 + 0.001,
+        "C": REFERENCE_RETURNS[::-1],
+    }
+)
+
+
+def test_covariance_matrix_matches_pyportfolioopt():
+    expected = [
+        [0.0004413131578947368, -5.223157894736817e-06, 3.262894736842105e-05],
+        [-5.223157894736817e-06, 0.0002824404210526316, 0.00013204000000000004],
+        [3.262894736842105e-05, 0.00013204000000000004, 0.00044131315789473676],
+    ]
+
+    result = performance_model.get_covariance_matrix(REFERENCE_FRAME)
+
+    np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)
+
+
+def test_correlation_matrix_matches_pyportfolioopt():
+    expected = [
+        [1.0, -0.014794363711172924, 0.07393604016720434],
+        [-0.014794363711172924, 1.0, 0.3739974597344053],
+        [0.07393604016720434, 0.3739974597344053, 1.0],
+    ]
+
+    result = performance_model.get_correlation_matrix(REFERENCE_FRAME)
+
+    np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)

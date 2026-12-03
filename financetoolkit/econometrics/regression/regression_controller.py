@@ -1173,6 +1173,14 @@ class RegressionEconometrics:
         - Entity Effect: αᵢ = mean_t(yᵢₜ - xᵢₜ'β̂_FE); Time Effect: λₜ = mean_i(yᵢₜ - xᵢₜ'β̂_FE)
         - yᵢₜ is each dependent ticker's `column` (Return by default)
 
+        For more information, see the following book:
+
+        - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
+          2nd edition, chapter 10.
+
+        Referenced against:
+        - linearmodels, PanelOLS: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.PanelOLS.html
+
         Args:
             independent_tickers (str | list[str] | None, optional): The factor
             ticker(s), whose `column` values are broadcast identically to every
@@ -1314,6 +1322,16 @@ class RegressionEconometrics:
         - β̂_RE = OLS of y* on x* (linearmodels RandomEffects), with yᵢₜ each dependent ticker's `column`
           (Return by default)
 
+        For more information, see the following sources:
+
+        - Swamy, P.A.V.B. and Arora, S.S. (1972). "The Exact Finite Sample Properties of the Estimators
+          of Coefficients in the Error Components Regression Models." Econometrica, 40(2), 261-275.
+        - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
+          2nd edition, chapter 10.
+
+        Referenced against:
+        - linearmodels, RandomEffects: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.RandomEffects.html
+
         Args:
             independent_tickers (str | list[str] | None, optional): The factor
                 ticker(s), whose `column` values are broadcast identically to every
@@ -1436,6 +1454,14 @@ class RegressionEconometrics:
           P-Value and the preference are then NaN, and the efficient or consistent variance gives a
           statistic
         - β̂_FE comes from `get_fixed_effects` with entity effects only and β̂_RE from `get_random_effects`
+
+        For more information, see the following paper:
+
+        - Hausman, J.A. (1978). "Specification Tests in Econometrics." Econometrica, 46(6), 1251-1271.
+
+        Referenced against:
+        - linearmodels, PanelOLS: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.PanelOLS.html
+        - linearmodels, RandomEffects: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.RandomEffects.html
 
         Args:
             independent_tickers (str | list[str] | None, optional): The factor

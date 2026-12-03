@@ -662,6 +662,16 @@ class Performance:
         Calculate all performance metrics in one table: the Alpha, Beta, CAPM and the risk-adjusted
         return ratios of every ticker, to compare the tickers on each of them side by side.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
@@ -1212,6 +1222,11 @@ class Performance:
 
         Also known as: beta-adjusted return, market-implied move, idiosyncratic return, abnormal return.
 
+        For more information, see the following paper:
+
+        - Sharpe, W.F. (1963). "A Simplified Model for Portfolio Analysis." Management Science, 9(2),
+          277-293.
+
         Args:
             period (str, optional): The period whose returns are explained. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "daily".
@@ -1594,6 +1609,17 @@ class Performance:
 
         Also known as: factor exposure, asset correlations.
 
+        For more information, see the following paper:
+
+        - Fama, E.F. and French, K.R. (2015). "A Five-Factor Asset Pricing Model." Journal of
+          Financial Economics, 116(1), 1-22.
+
+        Data source:
+        - Kenneth R. French Data Library, Fama/French 5 Factors (2x3) [Daily] (F-F_Research_Data_5_Factors_2x3_daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/f-f_5_factors_2x3.html
+        - Kenneth R. French Data Library, Developed and regional 5 Factors [Daily] (Developed_5_Factors_Daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
+
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
@@ -1748,6 +1774,17 @@ class Performance:
           daily Fama and French 5 Factor returns within each period (e.g. each year)
 
         Also known as: factor model correlations.
+
+        For more information, see the following paper:
+
+        - Fama, E.F. and French, K.R. (2015). "A Five-Factor Asset Pricing Model." Journal of
+          Financial Economics, 116(1), 1-22.
+
+        Data source:
+        - Kenneth R. French Data Library, Fama/French 5 Factors (2x3) [Daily] (F-F_Research_Data_5_Factors_2x3_daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/f-f_5_factors_2x3.html
+        - Kenneth R. French Data Library, Developed and regional 5 Factors [Daily] (Developed_5_Factors_Daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
@@ -9357,6 +9394,13 @@ class Performance:
           the Pearson correlation of the period returns (e.g. monthly) within the Toolkit's date range, using
           the overlapping (pairwise complete) observations of each pair
 
+        For more information, see the following paper:
+
+        - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
+
+        Referenced against:
+        - PyPortfolioOpt, cov_to_corr: https://pyportfolioopt.readthedocs.io/en/latest/RiskModels.html#pypfopt.risk_models.cov_to_corr
+
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True,
@@ -9429,6 +9473,13 @@ class Performance:
         - Covariance (A, B) = SUM((Return A - Mean Return A) * (Return B - Mean Return B)) / (N - 1), the sample
           covariance (with n - 1 in the denominator) of the period returns (e.g. monthly) within the Toolkit's date
           range, per period and not annualized, using the overlapping (pairwise complete) observations of each pair
+
+        For more information, see the following paper:
+
+        - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
+
+        Referenced against:
+        - PyPortfolioOpt, sample_cov (frequency=1): https://pyportfolioopt.readthedocs.io/en/latest/RiskModels.html#pypfopt.risk_models.sample_cov
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",

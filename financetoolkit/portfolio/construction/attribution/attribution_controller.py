@@ -83,6 +83,16 @@ class AttributionConstruction:
 
         Also known as: historical scenario analysis, crisis replay, what-if analysis.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
                 free rate, and weights above one borrow the difference at it
@@ -305,6 +315,18 @@ class AttributionConstruction:
         (the active exposure) are shown next to it when the benchmark is a fund.
 
         Also known as: look-through analysis, underlying exposure, X-ray.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - FinancialModelingPrep, ETF Sector Weighting (etf/sector-weightings):
+          https://site.financialmodelingprep.com/developer/docs/stable/sector-weighting
+        - FinancialModelingPrep, ETF & Fund Country Allocation (etf/country-weightings):
+          https://site.financialmodelingprep.com/developer/docs/stable/country-weighting
+        - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
+          https://site.financialmodelingprep.com/developer/docs/stable/information
+        - FinancialModelingPrep, Company Profile Data (profile):
+          https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
 
         Args:
             weights (dict[str, float] | None, optional): The weight per asset; weights that

@@ -1991,6 +1991,10 @@ class VolatilityRisk:
 
         Also known as: standard deviation of excess returns.
 
+        For more information, see the following paper:
+
+        - Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
+
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
                 "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
@@ -2574,6 +2578,13 @@ class VolatilityRisk:
 
         Also known as: RiskMetrics volatility, exponentially weighted volatility.
 
+        For more information, see the following source:
+
+        - J.P. Morgan/Reuters (1996). "RiskMetrics -- Technical Document." 4th edition.
+
+        Shares similar logic:
+        - arch, EWMAVariance: https://bashtage.github.io/arch/univariate/generated/arch.univariate.EWMAVariance.html
+
         Args:
             lambda_ (float, optional): The decay factor. Higher values weight the past
             more heavily (slower to react), lower values weight recent returns more
@@ -2604,6 +2615,9 @@ class VolatilityRisk:
         each asset in the Toolkit instance.
         - With growth, the method calculates the growth of the EWMA Volatility values using
         the specified `lag`.
+        - arch's EWMAVariance runs the same recursion but starts it from a backcast of the first
+        returns, while this one starts from the first squared return, so the two differ by
+        lambda^t times the difference of their starting values and agree once that has decayed.
 
         As an example:
 

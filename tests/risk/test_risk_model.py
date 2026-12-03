@@ -1317,3 +1317,18 @@ def test_the_pickands_and_moment_estimators_recover_a_pareto_tail():
             "Pickands Shape (xi)"
         ]
     )
+
+
+def test_move_percentile_matches_scipy_percentileofscore():
+    # scipy 1.16.3 stats.percentileofscore(|earlier changes|, |latest change|, kind="mean").
+    changes = pd.Series(
+        [0.012, -0.023, 0.004, 0.031, -0.008, -0.041, 0.017, 0.009, -0.002, 0.026]
+        + [-0.015, 0.006, -0.033, 0.021, 0.001, -0.012, 0.038, -0.005, 0.014, -0.019],
+        index=pd.date_range("2024-01-01", periods=20, freq="D"),
+    )
+
+    result = risk_model.get_move_significance(changes, window=5)
+
+    assert result["Percentile"].iloc[-1] == pytest.approx(
+        63.15789473684211 / 100, rel=1e-12
+    )

@@ -1956,6 +1956,16 @@ class ForecastingEconometrics:
           (statsmodels VECM with an unrestricted constant), fitted by Maximum Likelihood
         - Forecast: the fitted recursion run forward `forecast_steps` periods, in levels
 
+        For more information, see the following papers:
+
+        - Engle, R.F. and Granger, C.W.J. (1987). "Co-integration and Error Correction: Representation,
+          Estimation, and Testing." Econometrica, 55(2), 251-276.
+        - Johansen, S. (1991). "Estimation and Hypothesis Testing of Cointegration Vectors in Gaussian
+          Vector Autoregressive Models." Econometrica, 59(6), 1551-1580.
+
+        Referenced against:
+        - statsmodels, VECM: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.vecm.VECM.html
+
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
                 "daily".
@@ -2209,6 +2219,18 @@ class ForecastingEconometrics:
         - Ŷₜ: the H-step forecast of the model fitted on the training sample only, an ARIMA(p, d, q)
           (ARIMA(1, 1, 1) by default) or a VAR(`lags`) on the ticker and `other_tickers`
         - RMSE = √((1 / H)·Σ(Yₜ - Ŷₜ)²) and MAE = (1 / H)·Σ|Yₜ - Ŷₜ|, over the holdout
+
+        For more information, see the following papers:
+
+        - Tashman, L.J. (2000). "Out-of-Sample Tests of Forecasting Accuracy: An Analysis and Review."
+          International Journal of Forecasting, 16(4), 437-450.
+        - Hyndman, R.J. and Koehler, A.B. (2006). "Another Look at Measures of Forecast Accuracy."
+          International Journal of Forecasting, 22(4), 679-688.
+
+        Referenced against:
+        - statsmodels, VAR: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.html
+        - statsmodels, rmse: https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.rmse.html
+        - statsmodels, meanabs: https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.meanabs.html
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to

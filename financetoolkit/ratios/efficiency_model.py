@@ -769,3 +769,138 @@ def get_operating_leverage(
     operating_costs = cost_of_goods_sold + selling_general_and_administrative_expenses
 
     return operating_costs / total_assets.where(total_assets > 0)
+
+
+def get_inventory_investment(
+    inventory: pd.DataFrame, total_assets: pd.DataFrame, year: int = 1
+) -> pd.DataFrame:
+    """
+    Calculate the inventory investment of Thomas and Zhang (2002): the change in inventory over a year relative to
+    the average total assets.
+
+    Thomas and Zhang find that the inventory changes drive most of the accrual anomaly:
+    companies that build up inventory earn lower returns afterwards.
+
+    The formula is as follows:
+
+        - Inventory Investment = ΔInventory / Average Total Assets
+
+    The average total assets are those at the start and the end of the year.
+
+    Also known as: inventory changes, ChInv, ΔInventory to assets.
+
+    Args:
+        inventory (pd.DataFrame): The inventory at the period end, per ticker (rows) and
+            period (columns); a company without inventory has 0.
+        total_assets (pd.DataFrame): The total assets at the period end.
+        year (int, optional): The number of periods in a year (4 for quarterly data), so the
+            change is year over year. Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The inventory investment as a decimal, NaN where the average total
+            assets are zero or less.
+    """
+    average_total_assets = (total_assets + shift_periods(total_assets, year)) / 2
+
+    return (inventory - shift_periods(inventory, year)) / average_total_assets.where(
+        average_total_assets > 0
+    )
+
+
+def get_capital_allocation(
+    capital_expenditure: pd.DataFrame,
+    research_and_development: pd.DataFrame,
+    acquisitions: pd.DataFrame,
+    change_in_working_capital: pd.DataFrame,
+    dividends: pd.DataFrame,
+    repurchase_of_common_stock: pd.DataFrame,
+    relative: bool = True,
+) -> pd.DataFrame:
+    """
+    Calculate the capital allocation of Mauboussin and Callahan: where a company puts its capital, split into
+    capital expenditure, research and development, acquisitions, working capital, dividends and share
+    repurchases.
+
+    The formula is as follows:
+
+        - Capital Expenditure = |Capital Expenditure|
+        - Research and Development = Research and Development Expenses
+        - Acquisitions = max(-Acquisitions, 0)
+        - Working Capital = max(-Change in Working Capital, 0)
+        - Dividends = |Dividends Paid|
+        - Share Repurchases = |Common Stock Repurchased|
+        - Share of a Use = Use / Sum of the Uses
+
+    The cash flow statement reports the outflows as negatives. A net inflow from
+    acquisitions (a divestiture) or a release of working capital is a source of capital
+    rather than a use, so it counts as zero, as does an item the company does not
+    report. A period without capital expenditure (no cash flow statement) is NaN.
+
+    Args:
+        capital_expenditure (pd.DataFrame): Capital expenditure as reported, per ticker
+            (rows) and period (columns).
+        research_and_development (pd.DataFrame): Research and development expenses.
+        acquisitions (pd.DataFrame): Acquisitions net of disposals as reported.
+        change_in_working_capital (pd.DataFrame): Change in working capital as reported (a
+            negative value is an increase in working capital).
+        dividends (pd.DataFrame): Dividends paid as reported.
+        repurchase_of_common_stock (pd.DataFrame): Common stock repurchased as reported.
+        relative (bool, optional): Whether to return each use as a share of the sum of
+            the uses instead of the amounts. Defaults to True.
+
+    Returns:
+        pd.DataFrame: The uses per ticker and use (rows) and period (columns), as shares
+            (decimals) or amounts. A sum of the uses of zero gives NaN shares.
+    """
+    uses = {
+        "Capital Expenditure": abs(capital_expenditure),
+        "Research and Development": research_and_development,
+        "Acquisitions": (-acquisitions).clip(lower=0),
+        "Working Capital": (-change_in_working_capital).clip(lower=0),
+        "Dividends": abs(dividends),
+        "Share Repurchases": abs(repurchase_of_common_stock),
+    }
+
+    reported = capital_expenditure.notna()
+    uses = {name: use.fillna(0).where(reported) for name, use in uses.items()}
+
+    if relative:
+        total = sum(uses.values())
+        total = total.where(total > 0)
+        uses = {name: use / total for name, use in uses.items()}
+
+    return (
+        pd.concat(uses)
+        .swaplevel(0, 1)
+        .sort_index(level=0, sort_remaining=False)
+        .reindex(list(uses), level=1)
+    )
+
+
+def get_cash_turnover_ratio(
+    sales: pd.Series | pd.DataFrame,
+    average_cash_and_short_term_investments: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the cash turnover ratio of Ou and Penman (1989): the revenue per unit of cash and short-term
+    investments.
+
+    The formula is as follows:
+
+        Cash Turnover Ratio = Revenue / Average Cash and Short Term Investments
+
+    An average of zero or less gives NaN.
+
+    Also known as: sales to cash, revenue to cash.
+
+    Args:
+        sales (float or pd.Series): Revenue of the company.
+        average_cash_and_short_term_investments (float or pd.Series): Average cash and
+            short-term investments over the period.
+
+    Returns:
+        float | pd.Series: The cash turnover ratio.
+    """
+    return sales / average_cash_and_short_term_investments.where(
+        average_cash_and_short_term_investments > 0
+    )

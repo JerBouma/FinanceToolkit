@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.models.distress import credit_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The GNP implicit price deflator of the U.S. Bureau of Economic Analysis (NIPA table 1.7.9,
@@ -1890,7 +1891,6 @@ def test_merton_measures_volatility_and_rates_at_the_fiscal_period_end(
     # The model is solved with the rate of the fiscal period end, converted from its
     # semi-annual quote to continuous compounding: the same inputs give the same distance to
     # default.
-    from financetoolkit.models.distress import credit_model  # noqa: PLC0415
     from financetoolkit.options.options_model import (  # noqa: PLC0415
         get_continuously_compounded_rate,
     )
@@ -3439,6 +3439,55 @@ def test_get_analyst_forecast_dispersion(models_module, monkeypatch):
     assert pd.isna(thin.loc["AAPL", pd.Period("2027", "Y")])
 
 
+def test_get_analyst_forecast_dispersion_of_revenue_and_ebitda(
+    models_module, monkeypatch
+):
+    estimates = _synthetic_estimates()
+    for ticker in ("AAPL", "MSFT"):
+        average = estimates.loc[(ticker, "Estimated EPS Average")] * 100
+        for name, spread in {"Revenue": 0.05, "EBITDA": 0.15}.items():
+            estimates.loc[(ticker, f"Estimated {name} Average"), :] = average
+            estimates.loc[(ticker, f"Estimated {name} High"), :] = average * (
+                1 + spread
+            )
+            estimates.loc[(ticker, f"Estimated {name} Low"), :] = average * (1 - spread)
+        estimates.loc[(ticker, "Number of Analysts Revenue"), :] = 10.0
+    # Revenue and EBITDA count the revenue analysts, the EPS its own.
+    estimates.loc[("AAPL", "Number of Analysts Revenue"), pd.Period("2027", "Y")] = 2
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    revenue = models_module.get_analyst_forecast_dispersion(item="revenue")
+    ebitda = models_module.get_analyst_forecast_dispersion(
+        item="ebitda", min_analysts=3
+    )
+    eps = models_module.get_analyst_forecast_dispersion(min_analysts=3)
+
+    assert revenue.loc[:, "2020":].stack().to_numpy() == pytest.approx(0.1)
+    assert ebitda.loc["MSFT", "2020":].to_numpy() == pytest.approx(0.3)
+    assert pd.isna(ebitda.loc["AAPL", pd.Period("2027", "Y")])
+    assert eps.loc["AAPL", pd.Period("2027", "Y")] == pytest.approx(0.2)
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_analyst_forecast_dispersion(item="ebit")
+
+
+def test_get_analyst_growth_forecast(models_module, monkeypatch):
+    estimates = _synthetic_estimates()
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    forecast = models_module.get_analyst_growth_forecast(rounding=10)
+
+    # The estimates after the last reported year (2023) grow 10% a year; the short-term
+    # growth runs from the reported EPS to the first of them.
+    eps_2024 = estimates.loc[("AAPL", "Estimated EPS Average"), pd.Period("2024", "Y")]
+    reported = models_module._income_statement.loc[("AAPL", "EPS"), "2023"]
+    assert forecast.loc["AAPL", "Last Reported Period"] == "2023"
+    assert forecast.loc["AAPL", "Furthest Period"] == "2027"
+    assert forecast.loc["AAPL", "Short-Term Growth"] == pytest.approx(
+        eps_2024 / reported - 1
+    )
+    assert forecast["Long-Term Growth"].to_numpy() == pytest.approx(0.1)
+
+
 def test_get_value_score_ranks_the_cheapest_highest():
     items = growing_company()
     items = {
@@ -3469,3 +3518,91 @@ def test_get_value_score_ranks_the_cheapest_highest():
     assert (value_score.loc["A"] > value_score.loc["B"]).all()
     assert (value_score.loc["B"] > value_score.loc["C"]).all()
     assert "Shareholder Yield" in scores.index.get_level_values(1)
+
+
+def test_get_accrual_components(recorder, models_module):
+    recorder.capture(models_module.get_accrual_components())
+
+
+def test_accrual_components_add_up_to_the_total_accruals(models_module):
+    components = models_module.get_accrual_components(rounding=10)
+    for ticker in ("AAPL", "MSFT"):
+        rows = components.loc[ticker]
+        assert (
+            rows.loc["Change in Working Capital"]
+            + rows.loc["Change in Net Non-Current Operating Assets"]
+            + rows.loc["Change in Net Financial Assets"]
+        ).to_numpy() == pytest.approx(rows.loc["Total Accruals"].to_numpy())
+
+
+def test_get_accounting_conservatism(recorder, models_module):
+    recorder.capture(models_module.get_accounting_conservatism())
+    recorder.capture(models_module.get_accounting_conservatism(years=1))
+
+
+def test_get_benford_score(recorder, models_module):
+    recorder.capture(models_module.get_benford_score())
+
+
+def test_get_earnings_consistency(recorder, models_module):
+    recorder.capture(models_module.get_earnings_consistency())
+    recorder.capture(models_module.get_earnings_consistency(window=2, diluted=False))
+
+
+def test_get_earnings_attributes_leuz(recorder, models_module):
+    recorder.capture(models_module.get_earnings_attributes(method="leuz", window=3))
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_earnings_attributes(method="dechow")
+
+
+def test_get_merton_distance_to_default_methods(recorder, models_module):
+    for method in ("iterative", "naive", "black_cox", "creditgrades"):
+        recorder.capture(models_module.get_merton_distance_to_default(method=method))
+
+
+def test_merton_methods_follow_their_models(models_module):
+    merton = models_module.get_merton_distance_to_default(rounding=10)
+    black_cox = models_module.get_merton_distance_to_default(
+        method="black_cox", rounding=10
+    )
+    naive = models_module.get_merton_distance_to_default(method="naive", rounding=10)
+    period = merton.columns[-2]
+    rows = merton.loc["AAPL", period]
+
+    # Default at the first passage is at least as likely as default at the horizon.
+    assert (
+        black_cox.loc[("AAPL", "Probability of Default"), period]
+        >= rows["Probability of Default"]
+    )
+    assert black_cox.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Asset Value"]
+    )
+    assert rows["Expected Loss"] == pytest.approx(
+        rows["Probability of Default"] * (1 - rows["Recovery Rate"]), abs=1e-9
+    )
+    # Bharath and Shumway's asset value is the equity plus the default point.
+    assert naive.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Equity Value"] + rows["Default Point"]
+    )
+
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_merton_distance_to_default(method="kmv")
+
+
+def test_altman_rating_equivalents(models_module):
+    emerging = models_module.get_altman_z_score(method="emerging", rating=True)
+    scores = emerging.xs("Altman Z-Score", level=1).iloc[:, -1].astype(float)
+    ratings = emerging.xs("Rating Equivalent", level=1).iloc[:, -1]
+
+    for ticker, score in scores.dropna().items():
+        assert ratings[ticker] == credit_model.get_altman_rating_equivalent(score)
+
+    non_manufacturing = models_module.get_altman_z_score(
+        method="non-manufacturing", rating=True
+    )
+    assert (
+        non_manufacturing.xs("Rating Equivalent", level=1).iloc[:, -1].tolist()
+        == ratings.tolist()
+    )
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_altman_z_score(rating=True)

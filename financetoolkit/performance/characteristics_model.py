@@ -305,3 +305,88 @@ def get_residual_momentum(
         if isinstance(excess_returns, pd.Series)
         else residual_momentum
     )
+
+
+# The months of each momentum window: (the number of months, the most recent months skipped), counted back from
+# the last month in the data.
+MOMENTUM_WINDOWS = {
+    "twelve_minus_one": (11, 1),
+    "six_minus_one": (5, 1),
+    "intermediate": (6, 6),
+    "short_term_reversal": (1, 0),
+    "medium_term_reversal": (6, 12),
+    "long_term_reversal": (48, 12),
+}
+
+
+def get_momentum(
+    returns: pd.Series | pd.DataFrame,
+    method: str = "twelve_minus_one",
+    years: tuple[int, int] = (2, 5),
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the price momentum and reversal signals of the asset pricing literature from monthly returns: the
+    compound return over a window of past months, or the average return in the same calendar month of earlier
+    years (seasonality).
+
+    With month t the month after the last one in the data (the month the signal predicts), the windows are:
+
+        - twelve_minus_one: the return of months t-12 to t-2 (Jegadeesh and Titman, 1993)
+        - six_minus_one: the return of months t-6 to t-2 (Jegadeesh and Titman, 1993)
+        - intermediate: the return of months t-12 to t-7 (Novy-Marx, 2012)
+        - short_term_reversal: the return of month t-1 (Jegadeesh, 1990)
+        - medium_term_reversal: the return of months t-18 to t-13 (De Bondt and Thaler, 1985)
+        - long_term_reversal: the return of months t-60 to t-13 (De Bondt and Thaler, 1985)
+        - seasonal: the average return of months t-12k for the years k in `years` (Heston and Sadka, 2008)
+        - off_season: the average return of the other months of those years
+
+    The return of a window is PRODUCT(1 + Return) - 1 over its months.
+
+    - Jegadeesh, N. and Titman, S. (1993). "Returns to Buying Winners and Selling Losers: Implications for Stock
+    Market Efficiency." The Journal of Finance, 48(1), 65-91.
+    - Jegadeesh, N. (1990). "Evidence of Predictable Behavior of Security Returns." The Journal of Finance, 45(3),
+    881-898.
+    - Novy-Marx, R. (2012). "Is Momentum Really Momentum?" Journal of Financial Economics, 103(3), 429-453.
+    - De Bondt, W.F.M. and Thaler, R. (1985). "Does the Stock Market Overreact?" The Journal of Finance, 40(3),
+    793-805.
+    - Heston, S.L. and Sadka, R. (2008). "Seasonality in the Cross-Section of Stock Returns." Journal of
+    Financial Economics, 87(2), 418-445.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The monthly returns, one column per asset.
+        method (str, optional): The signal. Options are: "twelve_minus_one", "six_minus_one", "intermediate",
+            "short_term_reversal", "medium_term_reversal", "long_term_reversal", "seasonal", "off_season".
+            Defaults to "twelve_minus_one".
+        years (tuple[int, int], optional): The first and last year back of the seasonal and off-season averages.
+            Defaults to (2, 5), the years 2 to 5 of Heston and Sadka.
+
+    Returns:
+        pd.Series | pd.DataFrame: The signal per month (the last month of the data it uses), NaN until every month
+        of the window has a return.
+
+    Raises:
+        ValueError: When the years do not run from 1 up.
+    """
+    if method in MOMENTUM_WINDOWS:
+        months, skip = MOMENTUM_WINDOWS[method]
+        return np.expm1(np.log1p(returns).shift(skip).rolling(months).sum())
+
+    first_year, last_year = years
+    if not 1 <= first_year <= last_year:
+        raise ValueError(
+            f"The years run from a first year of at least 1 to a last year at or after it, not {years}."
+        )
+
+    # Month t - 12k is the month 12k - 1 months before the last month in the data.
+    season = [12 * year - 1 for year in range(first_year, last_year + 1)]
+    lags = (
+        season
+        if method == "seasonal"
+        else [
+            lag
+            for lag in range(12 * (first_year - 1), 12 * last_year)
+            if lag not in season
+        ]
+    )
+
+    return sum(returns.shift(lag) for lag in lags) / len(lags)

@@ -1732,7 +1732,8 @@ class QualityModels:
     @transform_result
     def get_earnings_attributes(
         self,
-        window: int = 10,
+        method: Literal["francis", "leuz"] = "francis",
+        window: int | None = None,
         rounding: int | None = None,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
@@ -1760,17 +1761,44 @@ class QualityModels:
         shocks last; larger predictability and smoothness values mean less predictable and less
         smooth earnings (as in the paper, larger values are less desirable).
 
+        The earnings management measures of Leuz, Nanda and Wysocki (2003) show how much
+        management smooths the earnings with accruals instead. The formula for them is as
+        follows, each over the `window` years up to the period:
+
+            - Operating Earnings Smoothness = σ(Operating Income (t) / Total Assets (t - 1)) /
+              σ(Cash Flow from Operations (t) / Total Assets (t - 1)): below 1 when the reported
+              earnings vary less than the cash flows they come from
+            - Accruals and Cash Flow Correlation = the Spearman rank correlation of the change
+              in accruals and the change in cash flow from operations (both over Total Assets
+              (t - 1)): strongly negative when accruals absorb the cash flow shocks
+            - Accruals Magnitude = the median of |Accruals| / |Cash Flow from Operations|: how
+              large the accruals are next to the cash earnings
+
+        with the accruals those of the balance sheet, (ΔCurrent Assets - ΔCash) - (ΔCurrent
+        Liabilities - ΔShort Term Debt - ΔTaxes Payable) - Depreciation, as in the paper. Lower
+        smoothness, a more negative correlation and a larger magnitude point at more earnings
+        management. The paper measures them per country over its companies; here they are per
+        company over the years of the window.
+
         For more information, see the following sources:
 
         - Francis, J., LaFond, R., Olsson, P. M. and Schipper, K. (2004). "Costs of Equity and
           Earnings Attributes." The Accounting Review, 79(4), 967-1010.
+        - Leuz, C., Nanda, D. and Wysocki, P.D. (2003). "Earnings Management and Investor
+          Protection: An International Comparison." Journal of Financial Economics, 69(3),
+          505-527.
 
         Also known as: earnings persistence, earnings predictability, earnings smoothness, earnings
-        quality attributes, Francis LaFond Olsson Schipper.
+        quality attributes, Francis LaFond Olsson Schipper, earnings management, income
+        smoothing, Leuz earnings management.
 
         Args:
-            window (int, optional): The number of years of every window, at least 3 for the
-                regression; the paper uses 10. Defaults to 10.
+            method (str, optional): The set of attributes. Options are: "francis" (the
+                persistence, predictability and smoothness of Francis et al., 2004) and "leuz"
+                (the earnings management measures of Leuz, Nanda and Wysocki, 2003). Defaults to
+                "francis".
+            window (int | None, optional): The number of years of every window, at least 3.
+                Defaults to None, which is 10 for "francis" (as in the paper) and 5 for "leuz".
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the Toolkit's rounding.
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
@@ -1784,7 +1812,9 @@ class QualityModels:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: Per ticker and period the Persistence, Predictability and Smoothness.
+            pd.DataFrame: Per ticker and period the Persistence, Predictability and Smoothness
+            ("francis"), or the Operating Earnings Smoothness, Accruals and Cash Flow Correlation
+            and Accruals Magnitude ("leuz").
 
         Notes:
         - The windows only use the years up to the period (no look-ahead) and need every one of
@@ -1821,6 +1851,9 @@ class QualityModels:
         | ('MSFT', 'Predictability') |  0.5798 |  1.0244 | 1.2588 | 1.4298 | 1.3595 | 1.4282 | 1.4569 | 1.2686 |
         | ('MSFT', 'Smoothness')     |  1.2413 |  1.2008 | 1.2202 | 1.1846 | 1.5726 | 1.616  | 1.4189 | 1.3102 |
         """
+        check_option("method", method, ("francis", "leuz"))
+        if window is None:
+            window = 10 if method == "francis" else 5
         validate_window("window", window, 3)
         year = 4 if self._quarterly else 1
         trailing = year if self._quarterly else None
@@ -1836,6 +1869,29 @@ class QualityModels:
             self._balance_sheet_statement, "Total Assets"
         ).shift(year, axis=1)
         beginning_assets = beginning_assets.where(beginning_assets > 0)
+
+        if method == "leuz":
+            inputs = self._score_inputs(trailing)
+            accruals = quality_model.get_balance_sheet_accruals(
+                current_assets=inputs["Total Current Assets"],
+                cash_and_cash_equivalents=inputs["Cash and Cash Equivalents"],
+                current_liabilities=inputs["Total Current Liabilities"],
+                short_term_debt=inputs["Short Term Debt"],
+                tax_payables=inputs["Tax Payables"],
+                depreciation_and_amortization=inputs["Depreciation and Amortization"],
+                lag=year,
+            )
+            results = quality_model.get_earnings_management_measures(
+                operating_income_to_assets=inputs["Operating Income"]
+                / beginning_assets,
+                cash_flow_to_assets=inputs["Operating Cash Flow"] / beginning_assets,
+                accruals_to_assets=accruals / beginning_assets,
+                window=window,
+                lag=year,
+            )
+            return self._finish_score(
+                results, rounding, first_columns=0, name="The earnings attributes"
+            )
 
         results = quality_model.get_earnings_attributes(
             earnings_per_share=earnings / shares.where(shares > 0),
@@ -2126,6 +2182,7 @@ class QualityModels:
             - Non-Discretionary Accruals = a1 × 1 / A(t-1) +
               a2 × (ΔRevenue - ΔReceivables) / A(t-1) + a3 × PPE / A(t-1)
             - Discretionary Accruals = Total Accruals - Non-Discretionary Accruals
+            - Discretionary Accruals to Net Income = Discretionary Accruals × A(t-1) / |Net Income|
 
         Here A(t-1) is the total assets at the start of the year, ΔRevenue and
         ΔReceivables the changes over the year and PPE the property, plant and equipment
@@ -2143,9 +2200,11 @@ class QualityModels:
         - Kothari, S.P., Leone, A.J. and Wasley, C.E. (2005). "Performance Matched
           Discretionary Accrual Measures." Journal of Accounting and Economics, 39(1),
           163-197.
+        - Hafzalla, N., Lundholm, R. and Van Winkle, E.M. (2011). "Percent Accruals." The
+          Accounting Review, 86(1), 209-236.
 
         Also known as: modified Jones model, abnormal accruals, Jones model, earnings
-        management.
+        management, percent discretionary accruals.
 
         Referenced against:
         - statsmodels, OLS (time series): https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
@@ -2190,8 +2249,10 @@ class QualityModels:
         Returns:
             pd.DataFrame: Per ticker and period the Total Accruals, Non-Discretionary
             Accruals and Discretionary Accruals, as a share of the total assets at the start
-            of the period. The last two are NaN where fewer than `min_observations`
-            observations are available.
+            of the period, and the Discretionary Accruals to Net Income, the discretionary
+            accruals as a share of the absolute net income (Hafzalla, Lundholm and Van Winkle,
+            2011). The last three are NaN where fewer than `min_observations` observations are
+            available.
 
         Notes:
         - Total accruals are Net Income minus Cash Flow from Operations, the cash flow form
@@ -2245,14 +2306,16 @@ class QualityModels:
 
         Which returns:
 
-        |                                        |    2021 |    2022 |    2023 |    2024 |    2025 |
-        |:---------------------------------------|--------:|--------:|--------:|--------:|--------:|
-        | ('AAPL', 'Total Accruals')             | -0.0289 | -0.0637 | -0.0384 | -0.0695 |  0.0014 |
-        | ('AAPL', 'Non-Discretionary Accruals') | -0.1208 | -0.084  | -0.0696 | -0.0707 | -0.0794 |
-        | ('AAPL', 'Discretionary Accruals')     |  0.0919 |  0.0203 |  0.0312 |  0.0012 |  0.0808 |
-        | ('MSFT', 'Total Accruals')             | -0.0513 | -0.0488 | -0.0417 | -0.0738 | -0.067  |
-        | ('MSFT', 'Non-Discretionary Accruals') | -0.1076 | -0.0973 | -0.1047 | -0.0961 | -0.1061 |
-        | ('MSFT', 'Discretionary Accruals')     |  0.0563 |  0.0485 |  0.063  |  0.0223 |  0.039  |
+        |                                                  |    2021 |    2022 |    2023 |    2024 |    2025 |
+        |:-------------------------------------------------|--------:|--------:|--------:|--------:|--------:|
+        | ('AAPL', 'Total Accruals')                       | -0.0289 | -0.0637 | -0.0384 | -0.0695 |  0.0014 |
+        | ('AAPL', 'Non-Discretionary Accruals')           | -0.1208 | -0.084  | -0.0696 | -0.0707 | -0.0794 |
+        | ('AAPL', 'Discretionary Accruals')               |  0.0919 |  0.0203 |  0.0312 |  0.0012 |  0.0808 |
+        | ('AAPL', 'Discretionary Accruals to Net Income') |  0.3142 |  0.0714 |  0.1135 |  0.0044 |  0.2634 |
+        | ('MSFT', 'Total Accruals')                       | -0.0513 | -0.0488 | -0.0417 | -0.0738 | -0.067  |
+        | ('MSFT', 'Non-Discretionary Accruals')           | -0.1076 | -0.0973 | -0.1047 | -0.0961 | -0.1061 |
+        | ('MSFT', 'Discretionary Accruals')               |  0.0563 |  0.0485 |  0.063  |  0.0223 |  0.039  |
+        | ('MSFT', 'Discretionary Accruals to Net Income') |  0.2769 |  0.2224 |  0.3175 |  0.104  |  0.1964 |
         """
         validate_window("min_observations", min_observations, 4 if intercept else 3)
 
@@ -2281,7 +2344,523 @@ class QualityModels:
             min_observations=min_observations,
             intercept=intercept,
         )
+        # Hafzalla, Lundholm and Van Winkle (2011) scale the discretionary accruals by the
+        # size of the earnings instead, which separates the companies whose earnings are
+        # mostly accruals.
+        net_income = inputs["Net Income"].abs()
+        results["Discretionary Accruals to Net Income"] = (
+            results["Discretionary Accruals"]
+            * inputs["Total Assets"].shift(lag, axis=1)
+            / net_income.where(net_income > 0)
+        )
         # The accruals are scaled by the assets a year back.
         return self._finish_score(
             results, rounding, first_columns=lag, name="The modified Jones model"
+        )
+
+    @handle_errors
+    @transform_result
+    def get_accrual_components(
+        self,
+        trailing: int | None = None,
+        rounding: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the accrual components of Richardson, Sloan, Soliman and Tuna (2005): which
+        changes in the balance sheet make up a company's total accruals, each over the average
+        total assets.
+
+        Sloan (1996) measured the accruals as the change in working capital. Richardson et al.
+        widen them to every part of the balance sheet that is not cash, split into operating
+        and financial assets and liabilities, and rank the parts by how reliably they can be
+        measured: the working capital and non-current operating parts are the least reliable,
+        are the least persistent in earnings and predict the lowest future returns when high.
+        The components are the asset growth signals of many anomaly studies (Fairfield,
+        Whisenant and Yohn, 2003, find that the growth in net operating assets predicts lower
+        returns as well as the accruals do).
+
+        The formula is as follows:
+
+            - Current Operating Assets (COA) = Current Assets - Cash and Short Term Investments
+            - Current Operating Liabilities (COL) = Current Liabilities - Short Term Debt
+            - Non-Current Operating Assets (NCOA) = Total Assets - Current Assets - Long Term
+              Investments
+            - Non-Current Operating Liabilities (NCOL) = Total Liabilities - Current Liabilities -
+              Long Term Debt
+            - Financial Liabilities (FINL) = Short Term Debt + Long Term Debt + Preferred Stock
+            - Change in Working Capital = ΔCOA - ΔCOL
+            - Change in Net Non-Current Operating Assets = ΔNCOA - ΔNCOL
+            - Change in Net Financial Assets = ΔShort Term Investments + ΔLong Term Investments -
+              ΔFINL
+            - Total Accruals = Change in Working Capital + Change in Net Non-Current Operating
+              Assets + Change in Net Financial Assets
+
+        Every change is over the average of the total assets at the start and the end of the
+        year. The total accruals are the change in the common equity other than the cash:
+        Δ(Total Assets - Total Liabilities - Preferred Stock - Cash), with the short term
+        investments counted as financial assets.
+
+        For more information, see the following papers:
+
+        - Richardson, S.A., Sloan, R.G., Soliman, M.T. and Tuna, I. (2005). "Accrual
+          Reliability, Earnings Persistence and Stock Prices." Journal of Accounting and
+          Economics, 39(3), 437-485.
+        - Fairfield, P.M., Whisenant, J.S. and Yohn, T.L. (2003). "Accrued Earnings and
+          Growth: Implications for Future Profitability and Market Mispricing." The Accounting
+          Review, 78(1), 353-371.
+
+        Also known as: Richardson accruals, total accruals, change in net operating assets,
+        change in working capital, change in net financial assets, balance sheet accruals.
+
+        Args:
+            trailing (int | None, optional): The number of periods back the changes are taken
+                over. Defaults to None, which is 4 for quarterly data (a year) and 1 otherwise;
+                pass 1 for quarterly data to compare quarter over quarter.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and period the changes in the Current Operating Assets,
+            Current Operating Liabilities, Working Capital, Non-Current Operating Assets,
+            Non-Current Operating Liabilities, Net Non-Current Operating Assets, Short Term
+            Investments, Long Term Investments, Financial Liabilities and Net Financial Assets,
+            and the Total Accruals, each a decimal of the average total assets.
+
+        Notes:
+        - A short or long term investment, debt or preferred stock that is not reported counts
+          as none.
+        - Richardson et al. measure the components from Compustat items; the statements here
+          put leases in the debt where the company does, which makes them financial liabilities.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_accrual_components()
+        ```
+
+        Which returns:
+
+        |                                                         |    2021 |    2022 |    2023 |    2024 |    2025 |
+        |:--------------------------------------------------------|--------:|--------:|--------:|--------:|--------:|
+        | ('AAPL', 'Change in Current Operating Assets')          |  0.0576 |  0.0424 | -0.0144 |  0.0162 |  0.015  |
+        | ('AAPL', 'Change in Current Operating Liabilities')     |  0.0541 |  0.0654 | -0.0096 |  0.0725 | -0.0282 |
+        | ('AAPL', 'Change in Working Capital')                   |  0.0035 | -0.023  | -0.0049 | -0.0563 |  0.0432 |
+        | ('AAPL', 'Change in Non-Current Operating Assets')      |  0.0267 |  0.0235 |  0.0338 |  0.0336 |  0.036  |
+        | ('AAPL', 'Change in Non-Current Operating Liabilities') | -0.0035 | -0.0119 |  0.002  | -0.011  | -0.012  |
+        | ('AAPL', 'Change in Net Non-Current Operating Assets')  |  0.0301 |  0.0354 |  0.0318 |  0.0446 |  0.048  |
+        | ('AAPL', 'Change in Short Term Investments')            | -0.0748 | -0.0086 |  0.0197 |  0.0101 | -0.0455 |
+        | ('AAPL', 'Change in Long Term Investments')             |  0.08   | -0.0201 | -0.0575 | -0.0253 | -0.038  |
+        | ('AAPL', 'Change in Financial Liabilities')             |  0.0364 | -0.0132 | -0.0255 | -0.0124 | -0.022  |
+        | ('AAPL', 'Change in Net Financial Assets')              | -0.0312 | -0.0155 | -0.0123 | -0.0027 | -0.0614 |
+        | ('AAPL', 'Total Accruals')                              |  0.0025 | -0.0032 |  0.0146 | -0.0144 |  0.0298 |
+        | ('MSFT', 'Change in Current Operating Assets')          |  0.0276 |  0.0309 |  0.0208 |  0.0242 |  0.0219 |
+        | ('MSFT', 'Change in Current Operating Liabilities')     |  0.0379 |  0.0336 |  0.0169 |  0.0377 |  0.0387 |
+        | ('MSFT', 'Change in Working Capital')                   | -0.0103 | -0.0028 |  0.0039 | -0.0135 | -0.0168 |
+        | ('MSFT', 'Change in Non-Current Operating Assets')      |  0.0849 |  0.1285 |  0.0761 |  0.2597 |  0.1324 |
+        | ('MSFT', 'Change in Non-Current Operating Liabilities') |  0.0061 |  0.0089 |  0.0088 |  0.0348 |  0.0326 |
+        | ('MSFT', 'Change in Net Non-Current Operating Assets')  |  0.0788 |  0.1195 |  0.0673 |  0.2248 |  0.0998 |
+        | ('MSFT', 'Change in Short Term Investments')            | -0.0218 | -0.0722 | -0.0367 | -0.0418 |  0.0125 |
+        | ('MSFT', 'Change in Long Term Investments')             |  0.0095 |  0.0026 |  0.0077 |  0.0102 |  0.0009 |
+        | ('MSFT', 'Change in Financial Liabilities')             | -0.0163 | -0.0239 | -0.0065 |  0.0095 | -0.015  |
+        | ('MSFT', 'Change in Net Financial Assets')              |  0.004  | -0.0456 | -0.0225 | -0.0411 |  0.0285 |
+        | ('MSFT', 'Total Accruals')                              |  0.0725 |  0.0711 |  0.0487 |  0.1702 |  0.1115 |
+        """
+        if trailing is None and self._quarterly:
+            trailing = 4
+        lag = trailing or 1
+        inputs = self._score_inputs(None)
+        results = quality_model.get_accrual_components(
+            total_assets=inputs["Total Assets"],
+            current_assets=inputs["Total Current Assets"],
+            current_liabilities=inputs["Total Current Liabilities"],
+            total_liabilities=inputs["Total Liabilities"],
+            cash_and_short_term_investments=inputs["Cash and Short Term Investments"],
+            short_term_investments=inputs["Short Term Investments"],
+            long_term_investments=inputs["Long Term Investments"],
+            short_term_debt=inputs["Short Term Debt"],
+            long_term_debt=inputs["Long Term Debt"],
+            preferred_stock=inputs["Preferred Stock"],
+            lag=lag,
+        )
+
+        return self._finish_score(
+            results, rounding, first_columns=lag, name="The accrual components"
+        )
+
+    @handle_errors
+    @transform_result
+    def get_accounting_conservatism(
+        self,
+        years: int = 3,
+        rounding: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the accounting conservatism of Givoly and Hayn (2000): how much of a
+        company's losses and write-downs it recognizes before its gains, measured by its
+        accumulated negative non-operating accruals.
+
+        Conservative accounting recognizes bad news early (impairments, provisions,
+        restructuring charges) and good news only when realized. Those charges are accruals
+        outside the working capital, so a company that is conservative keeps negative
+        non-operating accruals for years, while the operating accruals reverse with its
+        working capital. Givoly and Hayn found that the accumulated non-operating accruals of
+        US companies turned increasingly negative from the 1980s, a sign of more conservative
+        reporting.
+
+        The formula is as follows:
+
+            - Total Accruals = Net Income + Depreciation and Amortization - Cash Flow from
+              Operations
+            - Operating Accruals = ΔAccounts Receivable + ΔInventory + ΔPrepaids - ΔAccounts
+              Payable - ΔTaxes Payable
+            - Non-Operating Accruals = Total Accruals - Operating Accruals
+            - Conservatism = -(Non-Operating Accruals summed over the years) / the average of
+              the Total Assets of those years
+
+        A higher value means more conservative accounting; a negative value means the
+        company booked more non-operating gains than charges over the years.
+
+        For more information, see the following paper:
+
+        - Givoly, D. and Hayn, C. (2000). "The Changing Time-Series Properties of Earnings,
+          Cash Flows and Accruals: Has Financial Reporting Become More Conservative?" Journal
+          of Accounting and Economics, 29(3), 287-320.
+
+        Also known as: Givoly-Hayn conservatism, negative accruals, non-operating accruals,
+        conditional conservatism.
+
+        Args:
+            years (int, optional): The number of years the non-operating accruals are
+                accumulated over; Givoly and Hayn use 3. Defaults to 3.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Accounting Conservatism per period, a decimal of the
+            average total assets.
+
+        Notes:
+        - The window needs `years` years of flows and the year before the first for the
+          changes in working capital: set a start_date at least `years` + 1 years back.
+        - A working capital item that is not reported counts as none.
+        - On quarterly data the flows are summed over the trailing twelve months and the years
+          of the window are four quarters apart.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2017-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_accounting_conservatism().loc[:, "2021":]
+        ```
+
+        Which returns:
+
+        |                                     |   2021 |   2022 |   2023 |    2024 |   2025 |
+        |:------------------------------------|-------:|-------:|-------:|--------:|-------:|
+        | ('AAPL', 'Accounting Conservatism') | 0.0554 | 0.0093 | -0.006 | -0.0185 | 0.0447 |
+        | ('MSFT', 'Accounting Conservatism') | 0.0442 | 0.0528 |  0.045 |  0.0445 | 0.0541 |
+        """
+        validate_window("years", years, 1)
+        lag = 4 if self._quarterly else 1
+        trailing = lag if self._quarterly else None
+        inputs = self._score_inputs(trailing)
+        balance = self._balance_sheet_statement
+
+        conservatism = quality_model.get_conservatism(
+            net_income=inputs["Net Income"],
+            depreciation_and_amortization=inputs["Depreciation and Amortization"],
+            operating_cash_flow=inputs["Operating Cash Flow"],
+            accounts_receivable=inputs["Accounts Receivable"],
+            inventory=inputs["Inventory"],
+            prepaids=self._rows(balance, "Prepaids"),
+            accounts_payable=self._rows(balance, "Accounts Payable"),
+            tax_payables=inputs["Tax Payables"],
+            total_assets=inputs["Total Assets"],
+            years=years,
+            lag=lag,
+        )
+
+        return self._finish_score(
+            {"Accounting Conservatism": conservatism},
+            rounding,
+            first_columns=lag * years,
+            name="The accounting conservatism",
+        )
+
+    @handle_errors
+    def get_benford_score(
+        self,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate how closely the first digits of a company's reported numbers follow
+        Benford's law, a test of whether its financial statements look manipulated or in error.
+
+        In many sets of naturally occurring numbers, such as the items of financial
+        statements, the first digit is far more often small than large: a 1 in 30.1% of the
+        numbers and a 9 in only 4.6%, a share of log10(1 + 1/d) for digit d (Benford, 1938).
+        Numbers that were made up, rounded to targets or misstated tend to be spread more
+        evenly. Amiram, Bozanic and Rouen (2015) call the mean absolute deviation of the first
+        digits of all of a company's statement items in a year its Financial Statement
+        Divergence (FSD) score, and find it higher before restatements and for companies with
+        lower-quality earnings, and Nigrini (2012) gives the ranges of the deviation that
+        conform to the law.
+
+        The formula is as follows:
+
+            - Expected Share (d) = log10(1 + 1/d), d = 1, ..., 9
+            - Mean Absolute Deviation (FSD Score) = Σ |Actual Share (d) - Expected Share (d)| / 9
+            - Kolmogorov-Smirnov Statistic = max over d of |Σ Actual Share (1..d) - Σ Expected
+              Share (1..d)|
+            - Critical Value = 1.36 / √N, with N the number of items: the Kolmogorov-Smirnov
+              statistic above which the digits depart from Benford's law at the 5% level
+
+        For more information, see the following papers and book:
+
+        - Benford, F. (1938). "The Law of Anomalous Numbers." Proceedings of the American
+          Philosophical Society, 78(4), 551-572.
+        - Nigrini, M.J. (2012). Benford's Law: Applications for Forensic Accounting, Auditing,
+          and Fraud Detection. Wiley.
+        - Amiram, D., Bozanic, Z. and Rouen, E. (2015). "Financial Statement Errors: Evidence
+          from the Distributional Properties of Financial Statement Numbers." Review of
+          Accounting Studies, 20(4), 1540-1593.
+
+        Also known as: Benford's law, first digit test, FSD score, financial statement
+        divergence, digit analysis.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and period the number of Items, the Mean Absolute Deviation
+            (FSD Score), the Kolmogorov-Smirnov Statistic and its Critical Value.
+
+        Notes:
+        - Every item of the balance sheet, income statement and cash flow statement of the
+          period counts, as in Amiram et al., with the absolute value of negative items. Items
+          below 1 (per-share amounts in cents, ratios) and zeros are left out.
+        - A year of statements holds about a hundred numbers, too few for Nigrini's (2012)
+          conformity ranges of the mean absolute deviation (0.006, 0.012 and 0.015 for first
+          digits), which were set for large sets of numbers and which nearly every company
+          exceeds at this size. The Kolmogorov-Smirnov test, which Amiram et al. use as well,
+          takes the number of items into account; the FSD score is meant to be compared across
+          companies and years.
+        - The subtotals of the statements are sums of their items; Amiram et al. use all of
+          the items in the same way.
+        - Translating the statements into another currency (`convert_currency`) multiplies
+          every number by one rate, to which Benford's law is invariant on the whole, but it
+          changes the digits of each number.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_benford_score()
+        ```
+
+        Which returns:
+
+        |                                          |     2021 |     2022 |     2023 |     2024 |     2025 |
+        |:-----------------------------------------|---------:|---------:|---------:|---------:|---------:|
+        | ('AAPL', 'Items')                        |  97      |  99      |  97      |  95      |  95      |
+        | ('AAPL', 'Mean Absolute Deviation')      |   0.0313 |   0.0315 |   0.0361 |   0.0264 |   0.032  |
+        | ('AAPL', 'Kolmogorov-Smirnov Statistic') |   0.1217 |   0.0828 |   0.0701 |   0.0806 |   0.0767 |
+        | ('AAPL', 'Critical Value')               |   0.1381 |   0.1367 |   0.1381 |   0.1395 |   0.1395 |
+        | ('MSFT', 'Items')                        | 103      | 103      | 103      | 104      | 103      |
+        | ('MSFT', 'Mean Absolute Deviation')      |   0.0318 |   0.0279 |   0.0393 |   0.028  |   0.0305 |
+        | ('MSFT', 'Kolmogorov-Smirnov Statistic') |   0.0888 |   0.0878 |   0.0684 |   0.0613 |   0.0403 |
+        | ('MSFT', 'Critical Value')               |   0.134  |   0.134  |   0.134  |   0.1334 |   0.134  |
+        """
+        statements = pd.concat(
+            [
+                self._balance_sheet_statement,
+                self._income_statement,
+                self._cash_flow_statement,
+            ]
+        )
+        results: dict[str, pd.DataFrame] = {}
+        for ticker in self._tickers:
+            if ticker not in statements.index.get_level_values(0):
+                continue
+            items = statements.loc[ticker]
+            for period in items.columns:
+                statistics = quality_model.get_benford_statistics(items[period])
+                for metric, value in statistics.items():
+                    results.setdefault(
+                        metric,
+                        pd.DataFrame(
+                            index=self._tickers, columns=items.columns, dtype=float
+                        ),
+                    ).loc[ticker, period] = value
+
+        # A period without any reported item has no score.
+        results = {metric: frame.astype(float) for metric, frame in results.items()}
+        results["Items"] = results["Items"].where(
+            results["Mean Absolute Deviation"].notna()
+        )
+
+        return self._finish_score(results, rounding, first_columns=0)
+
+    @handle_errors
+    @transform_result
+    def get_earnings_consistency(
+        self,
+        window: int = 4,
+        diluted: bool = True,
+        rounding: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate how steadily a company's earnings per share grow: the number of periods in
+        a row they rose against a year earlier, and how consistent their changes were.
+
+        Loh and Warachka (2012) find that investors underreact to a streak of good earnings
+        news, so that companies whose earnings rose for several quarters in a row keep earning
+        higher returns, and Alwathainani (2009) that companies whose earnings grew
+        consistently over the past years outperform those whose growth was erratic. Both are
+        momentum signals of the earnings rather than the price.
+
+        The formula is as follows:
+
+            - ΔEPS (t) = EPS (t) - EPS (t - one year)
+            - Earnings Increase Streak = the number of consecutive periods up to t with
+              ΔEPS > 0, counted up to 8
+            - Earnings Consistency = mean(ΔEPS) / mean(|ΔEPS|) over the window of years up to
+              t, from -1 (every change a decline) to 1 (every change an increase)
+
+        With quarterly statements every quarter is compared with the same quarter a year
+        earlier, as in the papers.
+
+        For more information, see the following papers:
+
+        - Loh, R.K. and Warachka, M. (2012). "Streaks in Earnings Surprises and the
+          Cross-Section of Stock Returns." Management Science, 58(7), 1305-1321.
+        - Alwathainani, A.M. (2009). "Consistency of Firms' Past Financial Performance
+          Measures and Future Returns." The British Accounting Review, 41(3), 184-196.
+
+        Also known as: earnings streak, number of earnings increases, earnings consistency,
+        consecutive earnings increases.
+
+        Args:
+            window (int, optional): The number of years of changes in the consistency.
+                Defaults to 4 (48 months, as Alwathainani).
+            diluted (bool, optional): Whether to use the diluted earnings per share, which
+                falls back on the basic earnings per share where the statements do not report
+                it. Defaults to True.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            transform (str | list[str] | None, optional): Time series steps applied to the result in order,
+                such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), along the dates of each series. A window needs that many
+                periods of the result, so its first periods are empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and period the Earnings Increase Streak and the Earnings
+            Consistency.
+
+        Notes:
+        - The streak counts from the first change the statements allow, so it reaches its
+          true length only when the start_date lies before the streak began; it is at most 8,
+          as in Loh and Warachka.
+        - The consistency needs `window` years of changes, the start_date `window` + 1 years
+          back.
+        - A period whose earnings did not change neither extends the streak nor counts as a
+          decline in the consistency's numerator.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_earnings_consistency().loc[:, "2021":]
+        ```
+
+        Which returns:
+
+        |                                      |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-------------------------------------|-------:|-------:|-------:|-------:|-------:|
+        | ('AAPL', 'Earnings Increase Streak') | 2      | 3      |      4 | 0      | 1      |
+        | ('AAPL', 'Earnings Consistency')     | 0.994  | 0.9937 |      1 | 0.9655 | 0.9487 |
+        | ('MSFT', 'Earnings Increase Streak') | 3      | 4      |      5 | 6      | 7      |
+        | ('MSFT', 'Earnings Consistency')     | 0.6818 | 1      |      1 | 1      | 1      |
+        """
+        validate_window("window", window, 1)
+        lag = 4 if self._quarterly else 1
+        earnings_per_share = self._rows(self._income_statement, "EPS")
+        if diluted:
+            earnings_per_share = self._rows(
+                self._income_statement, "EPS Diluted"
+            ).combine_first(earnings_per_share)
+        results = quality_model.get_earnings_consistency(
+            earnings_per_share, window=window, lag=lag
+        )
+
+        return self._finish_score(
+            results, rounding, first_columns=lag, name="The earnings consistency"
         )

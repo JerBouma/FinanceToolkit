@@ -2,6 +2,9 @@
 
 __docformat__ = "google"
 
+from typing import Literal
+
+import numpy as np
 import pandas as pd
 
 from financetoolkit.economics.sources import bea_model
@@ -29,7 +32,11 @@ from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.options import options_model
 from financetoolkit.ratios import liquidity_model, valuation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
@@ -40,6 +47,49 @@ from financetoolkit.utilities.transform_model import transform_result
 # ruff: noqa: E501
 
 logger = get_logger()
+
+# The rows of get_merton_distance_to_default per method after the equity value, equity
+# volatility and default point, the probability of default last: the score the factor
+# analysis ranks the companies on.
+MERTON_METHOD_METRICS = {
+    "merton": [
+        "Asset Value",
+        "Asset Volatility",
+        "Debt Value",
+        "Credit Spread",
+        "Recovery Rate",
+        "Expected Loss",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "iterative": [
+        "Asset Value",
+        "Asset Volatility",
+        "Asset Drift",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "naive": [
+        "Past Return",
+        "Asset Value",
+        "Asset Volatility",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "black_cox": [
+        "Asset Value",
+        "Asset Volatility",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "creditgrades": [
+        "Debt Per Share",
+        "Asset Volatility",
+        "Survival Probability",
+        "Credit Spread",
+        "Probability of Default",
+    ],
+}
 
 
 @check_trailing
@@ -65,6 +115,7 @@ class DistressModels:
         standardize: bool = False,
         trailing: int | None = None,
         zone: bool = False,
+        rating: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -134,6 +185,11 @@ class DistressModels:
             zone (bool, optional): Whether to add a "Zone" row per ticker: "Distress" below the lower cut-off of
                 the chosen model, "Grey" up to the upper one and "Safe" from it (see above). Not with growth or
                 standardize. Defaults to False.
+            rating (bool, optional): Whether to add a "Rating Equivalent" row per ticker: the S&P rating
+                whose median score is nearest, from Altman's bond rating equivalents of the Z''-EM score
+                (the Z''-Score plus 3.25), the US medians per rating of 2013 (AAA/AA+ 8.80, A 6.94,
+                BBB 5.75, BB 5.52, B 4.03, CCC 2.57, CC/D 0.05). Only with the "non-manufacturing" and
+                "emerging" methods, and not with growth or standardize. Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -198,6 +254,12 @@ class DistressModels:
         if trailing is None and self._quarterly:
             trailing = 4
         check_option("method", method, altman_model.ALTMAN_COEFFICIENTS)
+        if rating and method not in ("non-manufacturing", "emerging"):
+            raise InvalidArgumentError(
+                "The rating equivalents are those of the Z''-EM score, so rating=True needs "
+                'method="emerging" or method="non-manufacturing", not method="'
+                f'{method}".'
+            )
 
         altman_z_score = {}
 
@@ -327,6 +389,26 @@ class DistressModels:
                 "Altman Z-Score",
                 list(altman_model.ALTMAN_CUT_OFFS[method]),
                 ["Distress", "Grey", "Safe"],
+            )
+
+        if rating and not growth and not standardize:
+            # The medians are of the Z''-EM score, the Z''-Score plus its constant of 3.25.
+            offset = (
+                0.0
+                if method == "emerging"
+                else altman_model.ALTMAN_COEFFICIENTS["emerging"][-1]
+            )
+            ratings = list(reversed(credit_model.ALTMAN_RATING_MEDIANS))
+            medians = list(reversed(credit_model.ALTMAN_RATING_MEDIANS.values()))
+            altman_results = add_score_zone(
+                altman_results,
+                "Altman Z-Score",
+                [
+                    (lower + upper) / 2 - offset
+                    for lower, upper in zip(medians, medians[1:], strict=False)
+                ],
+                ratings,
+                name="Rating Equivalent",
             )
 
         return altman_results
@@ -1545,6 +1627,9 @@ class DistressModels:
     @transform_result
     def get_merton_distance_to_default(
         self,
+        method: Literal[
+            "merton", "iterative", "naive", "black_cox", "creditgrades"
+        ] = "merton",
         time_horizon: float = 1.0,
         rounding: int | None = None,
         transform: str | list[str] | None = None,
@@ -1575,6 +1660,39 @@ class DistressModels:
         is what the assets are worth beyond the equity, and the credit spread is the yield it
         pays over the risk free rate, both continuously compounded.
 
+        With the default method, the Recovery Rate is the average asset value below the default
+        point at the horizon as a share of it, and the Expected Loss the probability of default
+        times the share of the default point lost:
+
+            - Recovery Rate = V e^(rT) N(-d1) / (D N(-d2))
+            - Expected Loss = Probability of Default × (1 - Recovery Rate)
+
+        The other methods are variants of the model:
+
+        - Iterative (Crosbie and Bohn, 2003; Vassalou and Xing, 2004): the asset value of every
+          day of the year before follows from that day's market capitalization, and the asset
+          volatility from those asset values, repeated until the volatility changes by less
+          than 0.0001. The distance to default uses the assets' own drift μ (the annualized mean
+          log return of the asset values plus σ_V²/2), so its probability is an actual rather
+          than a risk-neutral one: Distance to Default = (ln(V/D) + (μ - σ_V²/2) T) / (σ_V √T).
+        - Naive (Bharath and Shumway, 2008): no equations are solved. With F the default point,
+          Asset Value = E + F, Asset Volatility = E/(E + F) σ_E + F/(E + F) (0.05 + 0.25 σ_E) and
+          Distance to Default = (ln((E + F)/F) + (μ - σ_V²/2) T) / (σ_V √T), with μ the stock's
+          return over the past year. In the paper it forecasts default as well as the solved model.
+        - Black-Cox (Black and Cox, 1976): the assets of the Merton solution default when they
+          first reach the default point at any time before the horizon, not only at it. With
+          x = ln(V/D) and ν = r - σ_V²/2, Probability of Default = N((-x - νT)/(σ_V √T)) +
+          (D/V)^(2ν/σ_V²) N((-x + νT)/(σ_V √T)), at least the Merton probability. The Distance to
+          Default stays Merton's.
+        - CreditGrades (Finger et al., 2002): a first passage model whose default barrier, the
+          share L of the debt per share D recovered, is uncertain (λ = 0.3, L = 0.5), so short
+          horizons have a spread as well. With S the share price and σ_S its volatility, the asset
+          volatility is σ = σ_S S / (S + L D), d = (S + L D)/(L D) e^(λ²) and A(t)² = σ² t + λ²:
+          Survival(t) = N(-A(t)/2 + ln(d)/A(t)) - d N(-A(t)/2 - ln(d)/A(t)), and the Credit Spread is
+          the premium of a credit default swap to the horizon with a recovery of 0.5,
+          r (1 - R)(1 - Survival(0) + H(t)) / (Survival(0) - Survival(t) e^(-rt) - H(t)), with H(t) as
+          in the technical document. The debt is all of the short- and long-term debt.
+
         The market capitalization, the equity volatility and the risk free rate are measured
         on the last trading day of each fiscal period (the filing day with point_in_time), the
         date of the balance sheet the default point comes from.
@@ -1594,8 +1712,13 @@ class DistressModels:
           Finance, 59(2), 831-868.
         - Bharath, S.T. and Shumway, T. (2008). "Forecasting Default with the Merton Distance
           to Default Model." The Review of Financial Studies, 21(3), 1339-1369.
+        - Black, F. and Cox, J.C. (1976). "Valuing Corporate Securities: Some Effects of Bond
+          Indenture Provisions." The Journal of Finance, 31(2), 351-367.
+        - Finger, C.C., Finkelstein, V., Lardy, J.-P., Pan, G., Ta, T. and Tierney, J. (2002).
+          "CreditGrades Technical Document." RiskMetrics Group.
 
-        Also known as: KMV model, structural credit model, expected default frequency, Merton
+        Also known as: KMV model, naive distance to default, first passage model, CreditGrades,
+        equity-implied credit spread, structural credit model, expected default frequency, Merton
         credit spread.
 
         Referenced against:
@@ -1603,8 +1726,14 @@ class DistressModels:
         - FinancePy, MertonFirm.debt_value: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/merton_firm.py#L109
 
         Args:
+            method (str, optional): The variant of the model. Options are: "merton" (Merton's
+                two equations on the last day of the period, with the recovery rate and expected
+                loss), "iterative" (the KMV procedure on a year of daily market values), "naive"
+                (Bharath and Shumway's closed form), "black_cox" (default at the first passage of
+                the default point) and "creditgrades" (an uncertain default barrier, with a credit
+                default swap spread). Defaults to "merton".
             time_horizon (float, optional): The horizon in years over which default is
-                measured. Defaults to 1.
+                measured, and the maturity of the CreditGrades spread. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the Toolkit's rounding.
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
@@ -1618,15 +1747,24 @@ class DistressModels:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: Per ticker and period the Equity Value, Equity Volatility, Default
-            Point, Asset Value, Asset Volatility, Debt Value, Credit Spread (a decimal),
-            Distance to Default and Probability of Default (a decimal).
+            pd.DataFrame: Per ticker and period the Equity Value, Equity Volatility and Default
+            Point, then per method: the Asset Value, Asset Volatility, Debt Value, Credit Spread
+            (a decimal), Recovery Rate and Expected Loss ("merton"); the Asset Value, Asset
+            Volatility and Asset Drift ("iterative"); the Past Return, Asset Value and Asset
+            Volatility ("naive"); the Asset Value and Asset Volatility ("black_cox"); the Debt Per
+            Share, Asset Volatility, Survival Probability and Credit Spread ("creditgrades"); and
+            for every method but CreditGrades the Distance to Default, with the Probability of
+            Default (a decimal) as the last row.
 
         Notes:
         - The probability is the model's risk-neutral probability; it ranks companies by
           credit risk well but tends to understate the actual default rate of safe ones.
         - Financial companies, whose debt is their raw material, are outside the model's
-          intended use.
+          intended use, and so is the debt of a captive finance arm (a carmaker's lending
+          business), which raises the default point and the CreditGrades spread.
+        - The iterative and naive methods use the past year's return of the assets or the
+          shares as the expected return, so their probabilities rise after a year of losses
+          and fall after a year of gains, as in the papers; the other methods are risk-neutral.
         - The credit spread of a one-year horizon is close to zero for all but the riskiest
           companies, well below the spreads their bonds trade at, a known shortfall of the
           model (Jones, Mason and Rosenfeld, 1984, The Journal of Finance, 39(3)).
@@ -1657,17 +1795,24 @@ class DistressModels:
         | Asset Volatility       | 0.1979      | 0.1675      | 0.1207      | 0.1007      | 0.1088      |
         | Debt Value             | 9.24864e+10 | 9.09604e+10 | 9.57091e+10 | 1.02551e+11 | 1.06838e+11 |
         | Credit Spread          | 0           | 0.0005      | 0           | 0           | 0           |
+        | Recovery Rate          | 0.9487      | 0.947       | 0.9697      | 0.9736      | 0.974       |
+        | Expected Loss          | 0           | 0.0005      | 0           | 0           | 0           |
         | Distance to Default    | 3.1593      | 2.387       | 3.3801      | 3.2055      | 3.6038      |
         | Probability of Default | 0.0008      | 0.0085      | 0.0004      | 0.0007      | 0.0002      |
         """
+        check_option(
+            "method",
+            method,
+            ("merton", "iterative", "naive", "black_cox", "creditgrades"),
+        )
         balance = self._balance_sheet_statement
         shares = self._rows(self._income_statement, "Weighted Average Shares Diluted")
         equity_value = (self._period_prices() * shares).reindex(
             index=self._tickers, columns=balance.columns
         )
-        default_point = self._rows(balance, "Short Term Debt").fillna(
-            0
-        ) + 0.5 * self._rows(balance, "Long Term Debt").fillna(0)
+        short_term_debt = self._rows(balance, "Short Term Debt").fillna(0)
+        long_term_debt = self._rows(balance, "Long Term Debt").fillna(0)
+        default_point = short_term_debt + 0.5 * long_term_debt
 
         # The volatility of the daily returns over the 252 trading days (at least 60) up to
         # the day the period's market value is taken on (the fiscal period end, or the filing
@@ -1681,26 +1826,17 @@ class DistressModels:
         # The risk free rate on that same day, and the period's rate where the daily rates do
         # not reach it. The Treasury yield is quoted semi-annually (bond-equivalent) and the
         # model discounts with e^(-rT), so it is converted to its continuous equivalent.
+        daily_risk_free = self._risk_free_rate_data["daily"]["Adj Close"]
         period_risk_free = self._period_risk_free_rate(balance.columns)
         risk_free = options_model.get_continuously_compounded_rate(
-            self._values_at_market_dates(
-                self._risk_free_rate_data["daily"]["Adj Close"]
-            ).fillna(period_risk_free)
+            self._values_at_market_dates(daily_risk_free).fillna(period_risk_free)
         )
 
-        model_metrics = [
-            "Default Point",
-            "Asset Value",
-            "Asset Volatility",
-            "Debt Value",
-            "Credit Spread",
-            "Distance to Default",
-            # The last row, the score the factor analysis ranks the companies on.
-            "Probability of Default",
-        ]
+        model_metrics = MERTON_METHOD_METRICS[method]
         results = {
             "Equity Value": equity_value,
             "Equity Volatility": equity_volatility,
+            "Default Point": default_point,
             **{
                 metric: pd.DataFrame(
                     index=self._tickers, columns=balance.columns, dtype=float
@@ -1708,20 +1844,152 @@ class DistressModels:
                 for metric in model_metrics
             },
         }
+        inputs = {
+            "past_return": (
+                self._values_at_market_dates(
+                    (1 + daily_returns)
+                    .rolling(252, min_periods=200)
+                    .apply(np.prod, raw=True)
+                    - 1
+                )
+                if method == "naive"
+                else None
+            ),
+            "debt_per_share": (short_term_debt + long_term_debt) / shares,
+            "share_price": self._period_prices(),
+            "market_dates": self._market_dates(),
+        }
 
         for ticker in self._tickers:
             for period in balance.columns:
-                model = credit_model.get_merton_model(
-                    equity_value=float(equity_value.loc[ticker, period]),
-                    equity_volatility=float(equity_volatility.loc[ticker, period]),
-                    default_point=float(default_point.loc[ticker, period]),
-                    risk_free_rate=float(risk_free.loc[ticker, period]),
-                    time_horizon=time_horizon,
+                model = self._merton_variant(
+                    method,
+                    ticker,
+                    period,
+                    equity_value,
+                    equity_volatility,
+                    default_point,
+                    risk_free,
+                    daily_risk_free,
+                    shares,
+                    inputs,
+                    time_horizon,
                 )
                 for metric in model_metrics:
-                    results[metric].loc[ticker, period] = model[metric]
+                    results[metric].loc[ticker, period] = model.get(metric, np.nan)
 
         return self._finish_score(results, rounding, first_columns=0)
+
+    def _merton_variant(
+        self,
+        method: str,
+        ticker: str,
+        period: pd.Period,
+        equity_value: pd.DataFrame,
+        equity_volatility: pd.DataFrame,
+        default_point: pd.DataFrame,
+        risk_free: pd.DataFrame,
+        daily_risk_free: pd.Series,
+        shares: pd.DataFrame,
+        inputs: dict,
+        time_horizon: float,
+    ) -> pd.Series:
+        """
+        One ticker and period of get_merton_distance_to_default with the chosen method.
+
+        Args:
+            method (str): The method, see get_merton_distance_to_default.
+            ticker (str): The ticker.
+            period (pd.Period): The statement period.
+            equity_value (pd.DataFrame): The market capitalization per ticker and period.
+            equity_volatility (pd.DataFrame): The annualized equity volatility.
+            default_point (pd.DataFrame): The default point.
+            risk_free (pd.DataFrame): The continuously compounded risk free rate on the
+                market date of each period.
+            daily_risk_free (pd.Series): The daily risk free rate as quoted.
+            shares (pd.DataFrame): The diluted shares of every period.
+            inputs (dict): The past return, debt per share, share price and market date per
+                ticker and period.
+            time_horizon (float): The horizon in years.
+
+        Returns:
+            pd.Series: The model's values.
+        """
+        equity = float(equity_value.loc[ticker, period])
+        sigma_e = float(equity_volatility.loc[ticker, period])
+        point = float(default_point.loc[ticker, period])
+        rate = float(risk_free.loc[ticker, period])
+
+        if method == "naive":
+            model = credit_model.get_naive_distance_to_default(
+                equity,
+                sigma_e,
+                point,
+                float(inputs["past_return"].loc[ticker, period]),
+                time_horizon,
+            )
+            model["Past Return"] = float(inputs["past_return"].loc[ticker, period])
+            return model
+
+        if method == "creditgrades":
+            model = credit_model.get_creditgrades_model(
+                float(inputs["share_price"].loc[ticker, period]),
+                sigma_e,
+                float(inputs["debt_per_share"].loc[ticker, period]),
+                rate,
+                time_horizon,
+            )
+            model["Debt Per Share"] = float(
+                inputs["debt_per_share"].loc[ticker, period]
+            )
+            return model
+
+        if method == "iterative":
+            market_date = inputs["market_dates"].loc[ticker, period]
+            close = self._historical_data["daily"]["Close"][ticker].copy()
+            rates = daily_risk_free.copy()
+            for daily in (close, rates):
+                if isinstance(daily.index, pd.PeriodIndex):
+                    daily.index = daily.index.to_timestamp()
+            year = close.loc[:market_date].dropna().iloc[-credit_model.TRADING_DAYS :]
+            # As for the other methods, a period whose market date the prices do not reach
+            # (within 10 days) has no market value rather than an older one.
+            if year.empty or (market_date - year.index[-1]).days > 10:  # noqa: PLR2004
+                return pd.Series(dtype=float)
+            rates = options_model.get_continuously_compounded_rate(
+                rates.reindex(year.index).ffill().fillna(rate)
+            )
+            return credit_model.get_iterative_merton_model(
+                year * float(shares.loc[ticker, period]), point, rates, time_horizon
+            )
+
+        model = credit_model.get_merton_model(
+            equity_value=equity,
+            equity_volatility=sigma_e,
+            default_point=point,
+            risk_free_rate=rate,
+            time_horizon=time_horizon,
+        )
+        if method == "black_cox":
+            model["Probability of Default"] = (
+                credit_model.get_black_cox_default_probability(
+                    model["Asset Value"],
+                    model["Asset Volatility"],
+                    point,
+                    rate,
+                    time_horizon,
+                )
+                if point > 0
+                else 0.0
+            )
+            return model
+
+        recovery = credit_model.get_merton_recovery_rate(
+            model["Asset Value"], model["Asset Volatility"], point, rate, time_horizon
+        )
+        model["Recovery Rate"] = recovery
+        model["Expected Loss"] = model["Probability of Default"] * (1 - recovery)
+        return model
 
     def _sp500_market_data(
         self, close: pd.DataFrame, consequence: str

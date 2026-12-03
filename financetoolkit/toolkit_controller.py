@@ -326,7 +326,8 @@ class Toolkit:
               estimates (from the currency the company reports in) at the rate of the end date, that of
               the last price they are compared with (the forward P/E).
             - So the ratios, the models (DCF, WACC, intrinsic values), the technical indicators and the
-              Performance, Risk, Portfolio, ETF and Econometrics modules all calculate in euros. Other
+              Performance, Risk, Portfolio, ETF (apart from the market values of the holdings, as the fund
+              publishes them) and Econometrics modules all calculate in euros. Other
               tickers these modules retrieve, such as style indices, sector funds and the prices of
               earlier crises in a stress test, are converted as well. A ratio of a price and a flow,
               such as the P/E, divides a price at the rate of its day by earnings at the average rate
@@ -335,9 +336,10 @@ class Toolkit:
 
             Not converted: rates and yields (the risk free rate is a US Treasury yield and the Treasury
             yields stay rates), factor returns such as those of Fama and French, the Economics and Fixed
-            Income modules, the Options module (strikes and option prices stay in the listing currency),
+            Income modules, the Options module (it calculates on the prices as listed, so its strikes, option
+            prices and Greeks are those of the contracts in its option chains),
             intraday data (named in a warning), the exchange rates themselves and the other datasets of
-            the Toolkit that hold amounts as published (price targets, the dividend and earnings
+            the Toolkit that hold amounts as published (the price target history, the dividend and earnings
             calendars, earnings surprises, insider and institutional figures, executive compensation,
             segment revenues). A ticker whose listing currency is unknown is taken to be listed in the
             currency, and one without an exchange rate has no prices in it; both are named in a warning.
@@ -781,6 +783,8 @@ class Toolkit:
 
         # Initialization of the Exchange Rate Variables
         self._daily_exchange_rate_data: pd.DataFrame = pd.DataFrame()
+        # The date the exchange rates were retrieved from, earlier when a statement period starts before it.
+        self._exchange_rate_start_date: str = ""
         self._weekly_exchange_rate_data: pd.DataFrame = pd.DataFrame()
         self._monthly_exchange_rate_data: pd.DataFrame = pd.DataFrame()
         self._quarterly_exchange_rate_data: pd.DataFrame = pd.DataFrame()
@@ -1085,8 +1089,8 @@ class Toolkit:
 
         return Options(
             tickers=self._tickers,
-            daily_historical=lambda: self._get_module_historical_data("daily"),
-            annual_historical=lambda: self._get_module_historical_data("yearly"),
+            daily_historical=lambda: self._get_listed_historical_data("daily"),
+            annual_historical=lambda: self._get_listed_historical_data("yearly"),
             risk_free_rate=lambda: self._get_module_risk_free_rate("daily"),
             quarterly=self._quarterly,
             rounding=self._rounding,
@@ -6610,7 +6614,19 @@ class Toolkit:
             == currencies_model.get_major_currency(currency[3:6])
         ]
 
-        if self._daily_exchange_rate_data.empty or overwrite:
+        # The statements keep fiscal periods that end shortly after the lookback start date, and
+        # the average rate of such a period starts a fiscal period earlier.
+        exchange_rate_start_date = min(
+            self._get_exchange_rate_start_date(),
+            self._exchange_rate_start_date or self._lookback_start_date,
+        )
+
+        if (
+            self._daily_exchange_rate_data.empty
+            or overwrite
+            or exchange_rate_start_date < self._exchange_rate_start_date
+        ):
+            self._exchange_rate_start_date = exchange_rate_start_date
             if currencies_to_collect_data_for:
                 # A handful of pairs need a different ticker than the generic BASE+QUOTE+"=X" (see currencies_model.NATIVE_MINOR_UNIT_TICKERS).
                 fx_ticker_map = {
@@ -6624,7 +6640,7 @@ class Toolkit:
                     tickers=list(fx_ticker_map.values()),
                     api_key=self._api_key,
                     enforce_source=self._enforce_source,
-                    start=self._lookback_start_date,
+                    start=exchange_rate_start_date,
                     end=self._end_date,
                     interval="1d",
                     return_column=return_column,
@@ -6647,7 +6663,7 @@ class Toolkit:
                         data=float("nan"),
                         index=pd.PeriodIndex(
                             pd.date_range(
-                                start=self._lookback_start_date,
+                                start=exchange_rate_start_date,
                                 end=self._end_date,
                                 freq="D",
                             )
@@ -6681,7 +6697,7 @@ class Toolkit:
                     data=1,
                     index=pd.PeriodIndex(
                         pd.date_range(
-                            start=self._lookback_start_date,
+                            start=exchange_rate_start_date,
                             end=self._end_date,
                             freq="D",
                         )
@@ -7851,6 +7867,39 @@ class Toolkit:
 
         return historical_data
 
+    def _get_listed_historical_data(self, period: str) -> pd.DataFrame:
+        """
+        Returns the daily or yearly historical data in each ticker's listing currency, also when
+        the Toolkit has a currency. The Options module calculates on these prices, so its strikes,
+        option prices and Greeks are those of the contracts its option chains list.
+
+        Args:
+            period (str): "daily" or "yearly".
+
+        Returns:
+            pd.DataFrame: The historical data of the period as listed, from the start to the end
+            date of the Toolkit.
+        """
+        if not self._currency:
+            return self._get_module_historical_data(period)
+
+        self._get_module_historical_data("daily")
+        listed = self._listed_daily_historical_data
+
+        if listed.empty or period == "daily":
+            return listed.loc[self._start_date : self._end_date]
+
+        return _convert_daily_to_other_period(
+            period=period,
+            daily_historical_data=listed,
+            start=self._start_date,
+            end=self._end_date,
+            rounding=None,
+            return_column=(self._daily_historical_data_params or (None, "Adj Close"))[
+                1
+            ],
+        ).loc[self._start_date : self._end_date]
+
     def _get_price_currencies(self, tickers: list[str]) -> dict[str, str]:
         """
         Returns the currency the prices of each ticker of the historical data are listed in,
@@ -8575,6 +8624,39 @@ class Toolkit:
 
         return statement.where(filed).loc[:, filed.any(axis=0)]
 
+    def _get_exchange_rate_start_date(
+        self, statement: pd.DataFrame | None = None
+    ) -> str:
+        """
+        Returns the date the exchange rates of the statements start: the lookback start date, or
+        the start of the earliest fiscal period of the statements when that is earlier. A fiscal
+        year labelled with the lookback year can end months before the lookback start date (Apple's
+        ends in September), and its average rate covers the whole fiscal year.
+
+        Args:
+            statement (pd.DataFrame | None, optional): The statement whose periods to cover.
+                Defaults to None, which uses the balance sheet statement.
+
+        Returns:
+            str: The start date as YYYY-MM-DD.
+        """
+        period_end_dates = self._get_period_end_dates(statement)
+
+        if period_end_dates.empty:
+            return self._lookback_start_date
+
+        earliest_end = pd.to_datetime(period_end_dates.stack()).min()
+
+        if pd.isna(earliest_end):
+            return self._lookback_start_date
+
+        # A fiscal period is a quarter or a year; a few days more cover a 53-week year.
+        earliest_start = earliest_end - pd.Timedelta(
+            days=100 if self._quarterly else 380
+        )
+
+        return min(self._lookback_start_date, earliest_start.strftime("%Y-%m-%d"))
+
     def _get_statement_exchange_rates(
         self, statement: pd.DataFrame, rate: str
     ) -> pd.DataFrame:
@@ -8596,6 +8678,13 @@ class Toolkit:
         Returns:
             pd.DataFrame: The rate per period (index) and ticker (columns).
         """
+        # The rates can be retrieved before the statements are, from the lookback start date;
+        # a fiscal period that starts before it has them retrieved from its start.
+        start_date = self._get_exchange_rate_start_date(statement)
+        if start_date < self._exchange_rate_start_date:
+            self._exchange_rate_start_date = start_date
+            self.get_exchange_rates(overwrite=True)
+
         # Not rounded: a rate such as JPYUSD needs more decimals than the Toolkit's rounding.
         return currencies_model.get_statement_exchange_rates(
             daily_exchange_rates=self._daily_exchange_rate_data["Adj Close"],

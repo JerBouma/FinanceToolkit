@@ -110,6 +110,12 @@ class QualityModels:
         issued) are summed over the trailing periods, while the balance sheet items (total assets, long term debt,
         current assets and current liabilities) are taken at the end of each period.
 
+        With a currency on the Toolkit, the income and cash flow statement are converted at the average rate of each
+        fiscal period and the balance sheet at its closing rate, so a criterion that divides a flow by assets (the
+        return on assets, the accruals and the asset turnover) moves with the exchange rate as well and can differ
+        from the score in the reporting currency. The score compares a company with itself, so the Toolkit without
+        a currency and with convert_currency=False gives it on the statements as reported.
+
         Please see Piotroski, Joseph D. "Value Investing: The Use of Historical Financial Statement
         Information to Separate Winners from Losers." Journal of Accounting Research, Vol. 38,
         Supplement, 2000, pp. 1-41.

@@ -504,6 +504,30 @@ _TOOLKIT_CURRENCY_DESCRIPTION = (
     "are not. Empty keeps each ticker's own currency."
 )
 
+# The indicators of the tools with a currency whose amounts stay as they are published: the
+# calendars, the history of price targets, figures of filings and the market values of a
+# fund's holdings. Their answers say so instead of that the amounts are converted.
+UNCONVERTED_METHODS = frozenset(
+    {
+        "get_dividend_calendar",
+        "get_earnings_calendar",
+        "get_earnings_surprise",
+        "get_price_target_history",
+        "get_revenue_geographic_segmentation",
+        "get_revenue_product_segmentation",
+        "get_executives",
+        "get_executive_compensation",
+        "get_insider_trade_statistics",
+        "get_institutional_ownership",
+        "get_beneficial_ownership",
+        "get_mutual_fund_holders",
+        "get_congressional_trades",
+        "get_mergers_acquisitions",
+        "get_holdings",
+        "get_holders",
+    }
+)
+
 # The inputs that describe the portfolio of the portfolio_performance tool. They replace the
 # shared descriptions there: its start_date only applies to holdings, weights and presets,
 # and its weights are a portfolio rather than the weights of the portfolio tool.
@@ -3883,6 +3907,15 @@ class ToolRegistry:
                 # The Toolkit of a request is shared by its calls, so its fiscal years can
                 # be relabelled by an earlier call on financial statements; that only
                 # concerns an answer with years or quarters (not daily prices).
+                if toolkit_currency and method_name in UNCONVERTED_METHODS:
+                    notes = [
+                        (
+                            f"The amounts are as published, not converted to {toolkit_currency}."
+                            if note.startswith("Amounts of money are converted")
+                            else note
+                        )
+                        for note in notes
+                    ]
                 if not _has_fiscal_periods(result):
                     notes = [
                         note
@@ -4032,7 +4065,11 @@ class ToolRegistry:
                         + ", the listing Yahoo Finance's search finds first; an ISIN can "
                         "have several listings, so pass the ticker of another to use it."
                     )
-                if method_name in ("get_quote", "get_historical_data"):
+                # With a currency the prices are in it, which the note on the conversion says.
+                if (
+                    method_name in ("get_quote", "get_historical_data")
+                    and not toolkit_currency
+                ):
                     currencies = {
                         ticker: listings[ticker]["Currency"]
                         for ticker in tickers or []

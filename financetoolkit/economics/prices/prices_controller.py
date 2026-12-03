@@ -231,6 +231,26 @@ class PricesEconomics:
         Also known as: CPI, cost of living index, core CPI, CPI components, energy prices,
         food prices, shelter costs.
 
+        Data source:
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - OECD, Key economic indicators, consumer price index (DSD_KEI@DF_KEI, CP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_KEI%40DF_KEI&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -483,12 +503,15 @@ class PricesEconomics:
         Countries that publish their consumer prices quarterly, such as Australia and New
         Zealand, have a value in the last month of each quarter only.
 
-        The formula is as follows:
+        The monthly rate is the annual rate of change for every month, the yearly rate the Global Macro Database's annual
+        figure and the annualized rate the change over a horizon of h months. The formula is as follows:
 
-        - Monthly Inflation Rate (t) = CPI (t) / CPI (t-12 months) - 1, the annual rate of change for every month
-        - Yearly Inflation Rate (t) = CPI (t) / CPI (t-1 year) - 1, the Global Macro Database's annual figure
-        - Annualized Inflation Rate (t) = (Price Index (t) / Price Index (t - horizon)) ^ (12 / horizon) - 1, with
-          the horizon in months
+        - Monthly Inflation Rate = CPI / CPI(t-12) - 1
+        - Yearly Inflation Rate = CPI / CPI(t-1) - 1
+        - Annualized Inflation Rate = (Price Index / Price Index(t-h))^(12 / h) - 1
+
+        Where CPI(t-12) is the index 12 months earlier, CPI(t-1) the index a year earlier on yearly data and
+        Price Index(t-h) the index h months earlier.
 
         Headline inflation is what most central banks target, usually at 2% a year, but they
         read it together with core inflation, which excludes energy and food, to see past
@@ -500,6 +523,32 @@ class PricesEconomics:
         Also known as: CPI-based inflation, price increases, consumer prices, core
         inflation, energy inflation, food inflation, services inflation, shelter inflation, PCE
         inflation, core PCE, PCE deflator, three-month annualized inflation, inflation momentum.
+
+        Data source:
+        - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI annual rate 00: all items (D7G7):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - International Monetary Fund, Consumer Price Index, year-over-year change (CPI, YOY_PCH_PA_PT):
+          https://data.imf.org/en/datasets/IMF.STA:CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and core, seasonally adjusted (CPIAUCSL, CPILFESL):
+          https://fred.stlouisfed.org/series/CPIAUCSL
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and core, seasonally adjusted (CUSR0000SA0, CUSR0000SA0L1E):
+          https://data.bls.gov/timeseries/CUSR0000SA0
+        - U.S. Bureau of Economic Analysis, PCE and core PCE price indices (DPCERG, DPCCRG):
+          https://apps.bea.gov/national/Release/TXT/NipaDataM.txt
+        - Global Macro Database, Inflation rate (infl):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -663,6 +712,14 @@ class PricesEconomics:
 
         Also known as: median CPI, trimmed-mean CPI, Cleveland Fed median CPI, underlying inflation, trend inflation.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Median Consumer Price Index (Federal Reserve Bank of Cleveland)
+          (MEDCPIM094SFRBCLE):
+          https://fred.stlouisfed.org/series/MEDCPIM094SFRBCLE
+        - FRED (Federal Reserve Bank of St. Louis), 16% Trimmed-Mean Consumer Price Index (Federal Reserve Bank of
+          Cleveland) (TRMMEANCPIM094SFRBCLE):
+          https://fred.stlouisfed.org/series/TRMMEANCPIM094SFRBCLE
+
         Args:
             change (str, optional): The change of the index. Options are: "year_over_year" (the change on the same
                 month a year earlier), "monthly" (the change on the month before, the figure the Cleveland Fed leads
@@ -776,10 +833,10 @@ class PricesEconomics:
         Countries without an overnight rate are left out with a note. A euro member earns
         €STR over the whole range, also before it adopted the euro.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Start the index in the first period of the date range:
 
-        - Purchasing Power (t) = 100 × CPI (start) / CPI (t)
-        - Purchasing Power of Cash (t) = 100 × Overnight Rate Growth (t) × CPI (start) / CPI (t)
+        - Purchasing Power = 100 * CPI_Start / CPI
+        - Purchasing Power of Cash = 100 * Overnight Rate Growth * CPI_Start / CPI
 
         CPI (start) is each country's index in the first period of the date range (its own
         first period when it starts later). The cash growth starts at 1 on the first day of
@@ -790,6 +847,32 @@ class PricesEconomics:
 
         Also known as: real value of money, value of money, real value of cash, real return
         on cash, inflation erosion.
+
+        Data source:
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
+        - European Central Bank, Euro short-term rate (€STR) (EST/B.EU000A2X2A25.WT):
+          https://data.ecb.europa.eu/data/datasets/EST
+        - Bank of England, Sterling Overnight Index Average (SONIA) (IUDSOIA):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Bank of Japan, Uncollateralized overnight call rate (TONA) (FM01, STRDCLUCON):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Federal Reserve Bank of New York, Secured Overnight Financing Rate (SOFR):
+          https://www.newyorkfed.org/markets/reference-rates/sofr
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data.
@@ -931,12 +1014,12 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 35 European countries:
           the industrial producer prices on the domestic market (industry except
-          construction, sewerage and waste management), 2021 = 100.
+          construction, sewerage and waste management), indexed to 100 in 2021.
         - The Bureau of Labor Statistics for the United States: the PPI for final demand,
-          November 2009 = 100. The BLS API returns about the last three years; with a FRED
+          indexed to 100 in November 2009. The BLS API returns about the last three years; with a FRED
           API key the full history comes from FRED, which republishes it.
-        - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), 2020 =
-          100, from 1960.
+        - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), indexed
+          to 100 in 2020, from 1960.
 
         China is not included: the National Bureau of Statistics of China publishes its
         producer prices as changes rather than as an index, and its database refuses
@@ -950,6 +1033,16 @@ class PricesEconomics:
         See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: PPI, wholesale prices, factory gate prices, upstream inflation.
+
+        Data source:
+        - Eurostat, Producer prices in industry, domestic market, monthly data (sts_inppd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Producer price index, United States (PPIFID):
+          https://fred.stlouisfed.org/series/PPIFID
+        - U.S. Bureau of Labor Statistics, Producer price index, United States (WPUFD4):
+          https://data.bls.gov/timeseries/WPUFD4
+        - Bank of Japan, Corporate Goods Price Index, producer price index (PR01, PRCG20_2200000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1068,12 +1161,12 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 35 European countries:
           the industrial producer prices on the non-domestic market (industry except
-          construction, sewerage and waste management), 2021 = 100. For the euro area these
+          construction, sewerage and waste management), indexed to 100 in 2021. For the euro area these
           include sales to other members.
         - The Bureau of Labor Statistics for the United States: the export price index of
-          all commodities, 2000 = 100. The BLS API returns about the last three years; with
+          all commodities, indexed to 100 in 2000. The BLS API returns about the last three years; with
           a FRED API key the full history comes from FRED.
-        - The Bank of Japan for Japan: the export price index in yen, 2020 = 100, from 1960.
+        - The Bank of Japan for Japan: the export price index in yen, indexed to 100 in 2020, from 1960.
 
         All indices are not seasonally adjusted, so changes are best taken year over year
         (the growth over a lag of 12 on monthly data), which returns them as decimals (0.057 for
@@ -1083,6 +1176,16 @@ class PricesEconomics:
         See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: export prices, XPI, trade prices.
+
+        Data source:
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
+          https://fred.stlouisfed.org/series/IQ
+        - U.S. Bureau of Labor Statistics, Export price index, United States (EIUIQ):
+          https://data.bls.gov/timeseries/EIUIQ
+        - Bank of Japan, Corporate Goods Price Index, export price index (PR01, PRCG20_2400000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1201,11 +1304,11 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 20 European countries:
           the import prices of industrial products (mining, manufacturing and energy
-          supply), 2021 = 100. For the euro area these include imports from other members.
+          supply), indexed to 100 in 2021. For the euro area these include imports from other members.
         - The Bureau of Labor Statistics for the United States: the import price index of
-          all commodities, 2000 = 100. The BLS API returns about the last three years; with
+          all commodities, indexed to 100 in 2000. The BLS API returns about the last three years; with
           a FRED API key the full history comes from FRED.
-        - The Bank of Japan for Japan: the import price index in yen, 2020 = 100, from 1960.
+        - The Bank of Japan for Japan: the import price index in yen, indexed to 100 in 2020, from 1960.
 
         All indices are not seasonally adjusted, so changes are best taken year over year
         (the growth over a lag of 12 on monthly data), which returns them as decimals (0.057 for
@@ -1215,6 +1318,16 @@ class PricesEconomics:
         See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: import prices, MPI, trade prices.
+
+        Data source:
+        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
+          https://fred.stlouisfed.org/series/IR
+        - U.S. Bureau of Labor Statistics, Import price index, United States (EIUIR):
+          https://data.bls.gov/timeseries/EIUIR
+        - Bank of Japan, Corporate Goods Price Index, import price index (PR01, PRCG20_2600000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1376,12 +1489,14 @@ class PricesEconomics:
         gains when oil prices rise, an energy importer such as the euro area loses, as in 2022. They move the current
         account and, for commodity exporters, the exchange rate.
 
+        For more information, see the following source:
+
         - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
           "Terms of Trade and Real Gross Domestic Income".
 
         The formula is as follows:
 
-        - Terms of Trade = Export Price Index / Import Price Index × 100
+        - Terms of Trade = Export Price Index / Import Price Index * 100
 
         The export and import price indices are those of get_export_price_index and get_import_price_index, monthly
         from each country's official publisher: Eurostat for the euro area, the European Union and around 35
@@ -1396,6 +1511,24 @@ class PricesEconomics:
         See definition: https://www.imf.org/external/np/sta/tegeipi/
 
         Also known as: terms of trade index, TOT, export to import price ratio, net barter terms of trade.
+
+        Data source:
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
+          https://fred.stlouisfed.org/series/IQ
+        - U.S. Bureau of Labor Statistics, Export price index, United States (EIUIQ):
+          https://data.bls.gov/timeseries/EIUIQ
+        - Bank of Japan, Corporate Goods Price Index, export price index (PR01, PRCG20_2400000000):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
+          https://fred.stlouisfed.org/series/IR
+        - U.S. Bureau of Labor Statistics, Import price index, United States (EIUIR):
+          https://data.bls.gov/timeseries/EIUIR
+        - Bank of Japan, Corporate Goods Price Index, import price index (PR01, PRCG20_2600000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1536,15 +1669,25 @@ class PricesEconomics:
         analytical house price indicators (dataflow DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, quarterly or annual), for
         its members and some partner countries, not from the GMDB or the BIS.
 
-        The formula for each ratio is as follows:
+        The formula for each ratio is as follows, with Income Index the nominal disposable income per head index and the
+        names the columns Price-to-Income Ratio and Price-to-Rent Ratio:
 
-        - Price-to-Income Ratio = Nominal House Price Index / Nominal Disposable Income per Head Index × 100
-        - Price-to-Rent Ratio = Nominal House Price Index / Rent Price Index × 100
+        - Price to Income Ratio = Nominal House Price Index / Income Index * 100
+        - Price to Rent Ratio = Nominal House Price Index / Rent Price Index * 100
 
         See definition: https://data.oecd.org/price/housing-prices.htm
 
         Also known as: real estate prices, property prices, housing index, price to income ratio, price to rent
         ratio, housing affordability, housing valuation.
+
+        Data source:
+        - OECD, Analytical house prices indicators, nominal and real house prices and the price-to-income and
+          price-to-rent ratios (DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, HPI, RHP, HPI_YDH, HPI_RPI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_AN_HOUSE_PRICES%40DF_HOUSE_PRICES&df[ag]=OECD.ECO.MPD
+        - Bank for International Settlements, Selected residential property prices, China (WS_SPP):
+          https://data.bis.org/topics/RPP
+        - Global Macro Database, House price index, nominal and real (HPI, rHPI):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1715,6 +1858,10 @@ class PricesEconomics:
 
         Also known as: rental prices, housing costs, rent index.
 
+        Data source:
+        - OECD, Analytical house prices indicators, rent prices (DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, RPI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_AN_HOUSE_PRICES%40DF_HOUSE_PRICES&df[ag]=OECD.ECO.MPD
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             quarterly (bool | None, optional): Whether to return the quarterly data (True) or the
@@ -1833,6 +1980,12 @@ class PricesEconomics:
         https://fred.stlouisfed.org/series/COMREPUSQ159N
 
         Also known as: commercial property price index, CRE price index.
+
+        Data source:
+        - Bank for International Settlements, Commercial property prices (WS_CPP):
+          https://data.bis.org/topics/CPP
+        - FRED (Federal Reserve Bank of St. Louis), Commercial Real Estate Prices for United States (COMREPUSQ159N):
+          https://fred.stlouisfed.org/series/COMREPUSQ159N
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1967,13 +2120,13 @@ class PricesEconomics:
         country whose money the currency is, e.g. euros deflated with the Euro
         Area for prices in euros of the latest month of the euro area consumer price index.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Latest the index of the latest month:
 
-        - Price in Currency (t) = Price in US Dollars (t) * Exchange Rate (t)
-        - Real Price (t) = Price (t) * CPI (latest month) / CPI (t)
+        - Price in Currency = Price in US Dollars * Exchange Rate
+        - Real Price = Price * CPI_Latest / CPI
 
-        Where the Exchange Rate (t) is the average of month t in units of the currency per US
-        dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price (t) is
+        Where the Exchange Rate is the average of the month in units of the currency per US
+        dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price is
         the price in US dollars, or in the currency when one is given.
 
         The units are those of the World Bank: US dollars per barrel ($/bbl) for crude oil,
@@ -1988,6 +2141,26 @@ class PricesEconomics:
         Also known as: Pink Sheet, commodity price history, long-run gold price, real gold
         price, real oil price, inflation-adjusted commodity prices, oil price in euros, gold
         price in local currency.
+
+        Data source:
+        - World Bank, Commodity Price Data (The Pink Sheet), monthly prices (CMO-Historical-Data-Monthly):
+          https://www.worldbank.org/en/research/commodity-markets
+        - Bank for International Settlements, US dollar exchange rates, monthly averages (WS_XRU):
+          https://data.bis.org/topics/XRU
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
 
         Args:
             commodity (str | list[str] | None, optional): The commodities, e.g. "Gold" or

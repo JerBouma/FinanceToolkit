@@ -1195,11 +1195,11 @@ def compound_overnight_rate(
     rate grows to.
 
     Compounds daily overnight rates into the growth of 1 deposited on the first day, the method of the compounded
-    indices the European Central Bank and the New York Fed publish for €STR and SOFR:
+    indices the European Central Bank and the New York Fed publish for €STR and SOFR. The formula is as follows:
 
-    - Growth (t) = Growth (t-1) × (1 + Rate (t-1) × Days (t-1) / Day Count)
+    - Growth = Growth(t-1) * (1 + Rate(t-1) * Days(t-1) / Day Count)
 
-    where Days (t-1) is the number of calendar days the rate of the previous publication
+    Where Days(t-1) is the number of calendar days the rate of the previous publication
     day applies to, three over a weekend, and the Day Count is 360 or 365. The value on a
     day includes the interest up to that day, so the first day is 1. Each country is
     compounded over its own publication days.

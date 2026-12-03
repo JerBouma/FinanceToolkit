@@ -277,13 +277,14 @@ def get_put_call_parity(
     Also known as: Put-Call Parity, PCP, the no-arbitrage relationship between calls and puts.
 
     Put-Call Parity states that, for European options sharing the same strike price and
-    time to expiration, the following relationship must hold in order to prevent arbitrage:
+    time to expiration, the following relationship must hold in order to prevent arbitrage.
+    The formula is as follows:
 
-    - C - P = S * e^(-q * t) - K * e^(-r * t)
+    - C - P = S * exp(-q * t) - K * exp(-r * t)
 
     Where C is the call option price, P is the put option price, S is the stock price,
-    K is the strike price, r is the risk-free rate, q is the dividend yield and t is the
-    time to expiration.
+    K is the strike price, r is the continuously compounded risk-free rate, q is the continuous dividend
+    yield and t is the time to expiration.
 
     This function is deliberately flexible so it can serve two related purposes:
 
@@ -429,15 +430,14 @@ def get_garman_kohlhagen(
 
     The formulas are as follows:
 
-    - d1 = (ln(S / K) + (r — r_f + (σ^2) / 2) * t) / (σ * sqrt(t))
-    - d2 = d1 — σ * sqrt(t)
-    - Call Option Price = S * e^(—r_f * t) * N(d1) — K * e^(—r * t) * N(d2)
-    - Put Option Price = K * e^(—r * t) * N(—d2) — S * e^(—r_f * t) * N(—d1)
+    - d_1 = (ln(S / K) + (r - r_f + sigma^2 / 2) * t) / (sigma * sqrt(t))
+    - d_2 = d_1 - sigma * sqrt(t)
+    - Call Option Price = S * exp(-r_f * t) * N(d_1) - K * exp(-r * t) * N(d_2)
+    - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-r_f * t) * N(-d_1)
 
-    Where S is the spot exchange rate, K is the strike price, r is the domestic risk-free
-    rate, r_f is the foreign risk-free rate, σ is the volatility, t is the time to
-    expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-    cumulative normal distribution of d2.
+    Where S is the spot exchange rate, K is the strike price, r is the continuously compounded domestic
+    risk-free rate, r_f is the continuously compounded foreign risk-free rate, σ is the volatility, t is the
+    time to expiration and N is the cumulative standard normal distribution.
 
     Args:
         stock_price (float or pd.Series): The current spot exchange rate (domestic currency
@@ -511,20 +511,20 @@ def get_black_76(
     A futures or forward price F already contains the cost of carry of the underlying
     (interest, storage, dividends or convenience yield), so it grows at no rate under the
     risk-neutral measure and the option only discounts its payoff at the risk-free rate.
-    That is the Black-Scholes model with S * e^(—qT) replaced by F * e^(—rT), which is how
+    That is the Black-Scholes model with S * e^(-qT) replaced by F * e^(-rT), which is how
     it is calculated here (a dividend yield equal to the risk-free rate).
 
     The formulas are as follows:
 
-    - d1 = (ln(F / K) + (σ^2 / 2) * t) / (σ * sqrt(t))
-    - d2 = d1 — σ * sqrt(t)
-    - Call Option Price = e^(—r * t) * (F * N(d1) — K * N(d2))
-    - Put Option Price = e^(—r * t) * (K * N(—d2) — F * N(—d1))
+    - d_1 = (ln(F / K) + (sigma^2 / 2) * t) / (sigma * sqrt(t))
+    - d_2 = d_1 - sigma * sqrt(t)
+    - Call Option Price = exp(-r * t) * (F * N(d_1) - K * N(d_2))
+    - Put Option Price = exp(-r * t) * (K * N(-d_2) - F * N(-d_1))
 
     Where F is the futures or forward price for the option's expiration, K is the strike
     price, r is the continuously compounded risk-free rate, σ is the volatility of the
     futures price, t is the time to expiration in years and N is the standard normal
-    distribution. At expiration the option is worth max(F — K, 0) or max(K — F, 0).
+    distribution. At expiration the option is worth max(F - K, 0) or max(K - F, 0).
 
     Referenced against:
     - QuantLib, blackFormula: https://www.quantlib.org/reference/namespace_quant_lib.html#adfe71f9b0b157cae6e4bd53faaa676af
@@ -697,22 +697,19 @@ def get_binary_option(
     asset-or-nothing option.
 
     A binary option pays out a fixed amount if the option expires in-the-money and
-    nothing otherwise. Two variants are supported:
+    nothing otherwise. Two variants are supported: the cash-or-nothing option pays a fixed cash amount
+    and the asset-or-nothing option pays the value of the underlying asset if the option expires
+    in-the-money. The formula is as follows:
 
-    - Cash-or-nothing: pays a fixed cash amount if the option expires in-the-money.
+    - Cash Call = Cash Payout * exp(-r * t) * N(d_2)
+    - Cash Put = Cash Payout * exp(-r * t) * N(-d_2)
+    - Asset Call = S * exp(-q * t) * N(d_1)
+    - Asset Put = S * exp(-q * t) * N(-d_1)
 
-        - Call = cash_payout * e^(—r * t) * N(d2)
-        - Put = cash_payout * e^(—r * t) * N(—d2)
-
-    - Asset-or-nothing: pays the value of the underlying asset if the option expires
-      in-the-money.
-
-        - Call = S * e^(—q * t) * N(d1)
-        - Put = S * e^(—q * t) * N(—d1)
-
-    Where S is the stock price, r is the risk-free rate, q is the dividend yield, t is the
-    time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-    cumulative normal distribution of d2.
+    Where Cash Call and Cash Put are the cash-or-nothing options, Asset Call and Asset Put the
+    asset-or-nothing options, Cash Payout is `cash_payout`, S is the stock price, r is the continuously
+    compounded risk-free rate, q is the continuous dividend yield, t is the time to expiration and N is the
+    cumulative standard normal distribution.
 
     Args:
         stock_price (float or pd.Series): The current stock price.
@@ -951,12 +948,12 @@ def _phi(
     """
     Helper function, the "phi" function of the Bjerksund-Stensland approximation: the
     value of a claim paying S^gamma at time t that is knocked out when the stock price
-    reaches the boundary I before t, and only pays when S_t is below H.
+    reaches the boundary I before t, and only pays when S_t is below H. The formula is as follows:
 
-    - φ(S, t, γ, H, I) = e^λ * S^γ * [N(d) — (I / S)^κ * N(d — 2 ln(I / S) / (σ√t))]
-    - d = —[ln(S / H) + (b + (γ — 0.5)σ²) * t] / (σ√t)
-    - λ = (—r + γb + 0.5γ(γ — 1)σ²) * t
-    - κ = 2b / σ² + (2γ — 1)
+    - Phi(S, t, gamma, H, I) = exp(lambda) * S^gamma * (N(d) - (I / S)^kappa * N(d - 2 * ln(I / S) / (sigma * sqrt(t))))
+    - d = -(ln(S / H) + (b + (gamma - 0.5) * sigma^2) * t) / (sigma * sqrt(t))
+    - lambda = (-r + gamma * b + 0.5 * gamma * (gamma - 1) * sigma^2) * t
+    - kappa = 2 * b / sigma^2 + (2 * gamma - 1)
 
     Args:
         stock_price (float): The current stock price.
@@ -1024,18 +1021,21 @@ def _psi(
     knocked out when the stock price reaches the boundary I2 = I(T) before t1 or the
     boundary I1 = I(t1) between t1 and T, and only pays when S_T is below H. The boundary
     before t1 is the higher one, since the early-exercise boundary of a call falls towards
-    the strike as expiration approaches.
+    the strike as expiration approaches. With M the cumulative bivariate normal distribution and λ and κ
+    as in phi, the formula is as follows:
 
-    - ψ = e^(λT) * S^γ * [M(—e1, —f1, ρ) — (I2 / S)^κ * M(—e2, —f2, ρ) —
-      (I1 / S)^κ * M(—e3, —f3, —ρ) + (I1 / I2)^κ * M(—e4, —f4, —ρ)]
-
-    With M the cumulative bivariate normal distribution, ρ = sqrt(t1 / T), μ = b + (γ —
-    0.5)σ², λ and κ as in phi and:
-
-    - e1 = [ln(S / I1) + μ * t1] / (σ√t1),  e2 = [ln(I2² / (S * I1)) + μ * t1] / (σ√t1)
-    - e3 = [ln(S / I1) — μ * t1] / (σ√t1),  e4 = [ln(I2² / (S * I1)) — μ * t1] / (σ√t1)
-    - f1 = [ln(S / H) + μ * T] / (σ√T),  f2 = [ln(I2² / (S * H)) + μ * T] / (σ√T)
-    - f3 = [ln(I1² / (S * H)) + μ * T] / (σ√T),  f4 = [ln(S * I1² / (H * I2²)) + μ * T] / (σ√T)
+    - Psi = exp(lambda * T) * S^gamma * (M(-e_1, -f_1, rho) - (I_2 / S)^kappa * M(-e_2, -f_2, rho) -
+      (I_1 / S)^kappa * M(-e_3, -f_3, -rho) + (I_1 / I_2)^kappa * M(-e_4, -f_4, -rho))
+    - rho = sqrt(t_1 / T)
+    - mu = b + (gamma - 0.5) * sigma^2
+    - e_1 = (ln(S / I_1) + mu * t_1) / (sigma * sqrt(t_1))
+    - e_2 = (ln(I_2^2 / (S * I_1)) + mu * t_1) / (sigma * sqrt(t_1))
+    - e_3 = (ln(S / I_1) - mu * t_1) / (sigma * sqrt(t_1))
+    - e_4 = (ln(I_2^2 / (S * I_1)) - mu * t_1) / (sigma * sqrt(t_1))
+    - f_1 = (ln(S / H) + mu * T) / (sigma * sqrt(T))
+    - f_2 = (ln(I_2^2 / (S * H)) + mu * T) / (sigma * sqrt(T))
+    - f_3 = (ln(I_1^2 / (S * H)) + mu * T) / (sigma * sqrt(T))
+    - f_4 = (ln(S * I_1^2 / (H * I_2^2)) + mu * T) / (sigma * sqrt(T))
 
     Args:
         stock_price (float): The current stock price.
@@ -1521,37 +1521,40 @@ def get_bjerksund_stensland(
     1993 version.
 
     For a call option with cost of carry b = r - q smaller than the risk-free rate r,
-    the boundaries are:
+    the boundaries are I_1 = I(t_1) and I_2 = I(T). If S ≥ I_2 the option is exercised immediately and is
+    worth S - K. Otherwise the formula is as follows:
 
-    - β = (0.5 — b / σ²) + sqrt((b / σ² — 0.5)² + 2r / σ²)
-    - B∞ = β / (β — 1) * K
-    - B0 = max(K, r / (r — b) * K)
-    - h(t) = —(b * t + 2σ√t) * K² / ((B∞ — B0) * B0)
-    - I(t) = B0 + (B∞ — B0) * (1 — e^h(t)),  with I1 = I(t1) and I2 = I(T)
-    - α1 = (I1 — K) * I1^(—β),  α2 = (I2 — K) * I2^(—β)
+    - t_1 = 0.5 * (sqrt(5) - 1) * T
+    - beta = (0.5 - b / sigma^2) + sqrt((b / sigma^2 - 0.5)^2 + 2 * r / sigma^2)
+    - B_Infinity = beta / (beta - 1) * K
+    - B_0 = max(K, r / (r - b) * K)
+    - h(t) = -(b * t + 2 * sigma * sqrt(t)) * K^2 / ((B_Infinity - B_0) * B_0)
+    - I(t) = B_0 + (B_Infinity - B_0) * (1 - exp(h(t)))
+    - alpha_1 = (I_1 - K) * I_1^(-beta)
+    - alpha_2 = (I_2 - K) * I_2^(-beta)
+    - C = alpha_2 * S^beta - alpha_2 * Phi(S, t_1, beta, I_2, I_2) + Phi(S, t_1, 1, I_2, I_2) -
+      Phi(S, t_1, 1, I_1, I_2) - K * Phi(S, t_1, 0, I_2, I_2) + K * Phi(S, t_1, 0, I_1, I_2) +
+      alpha_1 * Phi(S, t_1, beta, I_1, I_2) - alpha_1 * Psi(S, T, beta, I_1, I_2, I_1, t_1) +
+      Psi(S, T, 1, I_1, I_2, I_1, t_1) - Psi(S, T, 1, K, I_2, I_1, t_1) -
+      K * Psi(S, T, 0, I_1, I_2, I_1, t_1) + K * Psi(S, T, 0, K, I_2, I_1, t_1)
 
-    If S ≥ I2 the option is exercised immediately and is worth S — K. Otherwise:
-
-    - C = α2 * S^β — α2 * φ(S, t1, β, I2, I2) + φ(S, t1, 1, I2, I2) — φ(S, t1, 1, I1, I2) —
-      K * φ(S, t1, 0, I2, I2) + K * φ(S, t1, 0, I1, I2) + α1 * φ(S, t1, β, I1, I2) —
-      α1 * ψ(S, T, β, I1, I2, I1, t1) + ψ(S, T, 1, I1, I2, I1, t1) — ψ(S, T, 1, K, I2, I1, t1) —
-      K * ψ(S, T, 0, I1, I2, I1, t1) + K * ψ(S, T, 0, K, I2, I1, t1)
-
-    Where φ is a knock-out claim over one period (a univariate normal expression) and ψ
+    Where Phi is a knock-out claim over one period (a univariate normal expression) and Psi
     its two-period counterpart (a bivariate normal expression), see ``_phi`` and ``_psi``.
 
-    The 1993 version keeps one flat boundary over the whole life of the option:
+    The 1993 version keeps one flat boundary over the whole life of the option. The formula for the 1993
+    version is as follows:
 
-    - h(T) = —(b * T + 2σ√T) * B0 / (B∞ — B0)
-    - I = B0 + (B∞ — B0) * (1 — e^h(T)),  α = (I — K) * I^(—β)
-    - C = α * S^β — α * φ(S, T, β, I, I) + φ(S, T, 1, I, I) — φ(S, T, 1, K, I) —
-      K * φ(S, T, 0, I, I) + K * φ(S, T, 0, K, I)
+    - h(T) = -(b * T + 2 * sigma * sqrt(T)) * B_0 / (B_Infinity - B_0)
+    - I = B_0 + (B_Infinity - B_0) * (1 - exp(h(T)))
+    - alpha = (I - K) * I^(-beta)
+    - C = alpha * S^beta - alpha * Phi(S, T, beta, I, I) + Phi(S, T, 1, I, I) - Phi(S, T, 1, K, I) -
+      K * Phi(S, T, 0, I, I) + K * Phi(S, T, 0, K, I)
 
     When b ≥ r it is never optimal to exercise an American call early, so the value
     collapses to the standard European Black-Scholes price. American puts are priced
-    through the put-call transformation:
+    through the put-call transformation. The formula for the American put is as follows:
 
-    - AmericanPut(S, K, T, r, b, σ) = AmericanCall(K, S, T, r — b, —b, σ)
+    - American Put(S, K, T, r, b, sigma) = American Call(K, S, T, r - b, -b, sigma)
 
     An American option is worth at least its European counterpart and its exercise value,
     while the flat-boundary approximation can fall below the European price at high
@@ -1821,28 +1824,34 @@ def get_black_scholes_cash_dividends(
     its ex-dividend date, instead of a continuous dividend yield.
 
     A cash dividend lowers the stock price by its amount on the ex-dividend date, which a
-    dividend yield only spreads over the year. Two methods are available:
+    dividend yield only spreads over the year. Two methods are available.
 
-    - The escrowed dividend model (Hull, 2022, chapter 17): the stock price net of the present value of
-      the dividends up to expiration follows the lognormal process, so the Black-Scholes
-      formula applies to S* = S — Σ D_i * e^(—r * t_i) with no dividend yield. It is the
-      market convention and exact for that process, but the volatility then applies to
-      S* rather than S, which lowers the volatility of the stock itself.
-    - The Haug-Haug-Lewis model (Haug, Haug and Lewis, 2003): the stock price itself follows the
-      lognormal process and drops by D_i at t_i (to 0 when the dividend exceeds it). After
-      the last dividend the option is a Black-Scholes option; before it, its value at each
-      dividend date is the discounted expectation of the value just after the next one:
+    The escrowed dividend model (Hull, 2022, chapter 17) lets the stock price net of the present value of
+    the dividends up to expiration follow the lognormal process, so the Black-Scholes formula applies to
+    S_star with no dividend yield. It is the market convention and exact for that process, but the
+    volatility then applies to S_star rather than S, which lowers the volatility of the stock itself. The
+    formula for the escrowed dividend model is as follows:
 
-      - V_i(x) = e^(—r * (t_(i+1) — t_i)) * E[V_(i+1)(S_(t_(i+1)) — D_(i+1)) | S_(t_i) = x]
-      - V = e^(—r * t_1) * E[V_1(S_(t_1) — D_1)]
+    - S_star = S - sum(i=1..n, D_i * exp(-r * t_i))
 
-      The expectations are one-dimensional integrals over the lognormal distribution, taken
-      with a 96 point Gauss-Hermite rule, with the value between dividends kept on a grid of
-      401 log prices.
+    The Haug-Haug-Lewis model (Haug, Haug and Lewis, 2003) lets the stock price itself follow the
+    lognormal process and drop by D_i at t_i (to 0 when the dividend exceeds it). After the last dividend
+    the option is a Black-Scholes option; before it, its value at each dividend date is the discounted
+    expectation of the value just after the next one. The formula for the Haug-Haug-Lewis model is as
+    follows:
+
+    - V_i(x) = exp(-r * (t_{i+1} - t_i)) * E_x(V_{i+1}(S(t_{i+1}) - D_{i+1}))
+    - V = exp(-r * t_1) * E(V_1(S(t_1) - D_1))
+
+    Where E_x is the expectation given S(t_i) = x.
+
+    The expectations are one-dimensional integrals over the lognormal distribution, taken
+    with a 96 point Gauss-Hermite rule, with the value between dividends kept on a grid of
+    401 log prices.
 
     Where S is the stock price, K the strike price, r the continuously compounded risk-free
-    rate, σ the volatility, D_i the cash dividend with ex-date t_i years from now and T the
-    time to expiration. Dividends after T or not after today are left out.
+    rate, σ the volatility, D_i the cash dividend with ex-date t_i years from now, n the number of
+    dividends and T the time to expiration. Dividends after T or not after today are left out.
 
     Referenced against:
     - QuantLib, AnalyticDividendEuropeanEngine (escrowed): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_dividend_european_engine.html

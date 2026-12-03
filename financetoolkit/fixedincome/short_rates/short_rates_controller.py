@@ -469,18 +469,23 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - c_i = K τ_i, plus 1 on the last date T_n
-        - x* solves SUM(c_i P(T, T_i; x*)) = 1, X_i = P(T, T_i; x*)
-        - Payer Swaption = SUM(c_i ZBP(T, T_i, X_i))
-        - Receiver Swaption = SUM(c_i ZBC(T, T_i, X_i))
-        - Bermudan: Option = max(E[Option next date] · e^(-r Δt), ±(1 - B(T_k))) at
-          T_0 = T, T_1, ..., T_{n-1}, with B(T_k) the coupon bond's payments after T_k on
-          the tree (+ for a payer, - for a receiver)
+        - c_i = K * tau_i
+        - sum(i=1..n, c_i * P(T, T_i, x_star)) = 1
+        - X_i = P(T, T_i, x_star)
+        - Payer Swaption = sum(c_i * ZBP(T, T_i, X_i))
+        - Receiver Swaption = sum(c_i * ZBC(T, T_i, X_i))
+        - Option = max(E(Option Next) * exp(-r * Delta t), Exercise Value)
+        - Payer Exercise Value = 1 - B(T_k)
+        - Receiver Exercise Value = B(T_k) - 1
 
-        with T the expiry, T_i the fixed payment dates every 1 / fixed_frequency years after
-        it, τ_i = 1 / fixed_frequency, K the strike, P(T, T_i; x) the bond price at expiry
-        in state x of the model and ZBP and ZBC the zero-coupon bond puts and calls of the
-        model. The price is per 1 of notional (0.01 is 1% of the notional).
+        where 1 is added to the last coupon c_n on the date T_n and x_star is the state x*
+        that solves the second line. The last three lines are the Bermudan swaption on the
+        tree: Option Next is the option's value on the next date of the tree, the exercise
+        value counts on the exercise dates T_0 = T, T_1 to T_{n-1}, and B(T_k) is the value on
+        the tree of the coupon bond's payments after T_k. Here T is the expiry, T_i the fixed
+        payment dates every 1 / fixed_frequency years after it, tau_i = 1 / fixed_frequency, K
+        the strike, P(T, T_i, x) the bond price at expiry in state x of the model and ZBP and ZBC the zero-coupon bond
+        puts and calls of the model. The price is per 1 of notional (0.01 is 1% of the notional).
 
         The short rate and the model parameters are continuously compounded (the yield is
         converted from its quote convention, as in `get_short_rate_model`). The zero-coupon

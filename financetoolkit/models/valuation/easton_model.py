@@ -44,17 +44,19 @@ def get_implied_cost_of_capital(
 
     The formula is as follows:
 
-        - PEG: r = √((EPS₂ − EPS₁) / P₀)
-        - MPEG: r = A + √(A² + (EPS₂ − EPS₁) / P₀), with A = DPS₁ / (2 × P₀)
+        - r_PEG = sqrt((EPS_2 - EPS_1) / P_0)
+        - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
+        - where A = DPS_1 / (2 * P_0)
 
-    Where EPS₁ and EPS₂ are the expected earnings per share of the next two years, P₀ the
-    share price today and DPS₁ the expected dividends per share of the next year. The MPEG
-    rate is the positive root of Easton's valuation equation
+    Where r_PEG is the PEG rate, r_MPEG the MPEG rate, EPS_1 and EPS_2 are the expected
+    earnings per share of the next two years, P_0 the share price today and DPS_1 the expected
+    dividends per share of the next year. The MPEG rate is the positive root of Easton's
+    valuation equation, whose formula is as follows (the second line is the first simplified):
 
-        - P₀ = EPS₁ / r + (EPS₂ + r × DPS₁ − (1 + r) × EPS₁) / r²
-        - P₀ = (EPS₂ + r × DPS₁ − EPS₁) / r²
+        - P_0 = EPS_1 / r + (EPS_2 + r * DPS_1 - (1 + r) * EPS_1) / r^2
+        - P_0 = (EPS_2 + r * DPS_1 - EPS_1) / r^2
 
-    the capitalized next-year earnings plus the capitalized abnormal growth in earnings, which
+    It is the capitalized next-year earnings plus the capitalized abnormal growth in earnings, which
     assumes the abnormal growth in earnings stays constant after the second year. The
     PEG rate leaves out the dividends (DPS₁ = 0), so it ignores the earnings on reinvested
     dividends; the MPEG rate is the one Easton prefers. The rate is a yearly rate, annually
@@ -118,10 +120,13 @@ def get_forecast_payout_ratio(
     Calculate the payout ratio the residual income models of the implied cost of capital
     assume for every forecast year (Gebhardt, Lee and Swaminathan, 2001).
 
+    The dividends count by their size. The first line applies to a positive Net Income, the
+    second to a Net Income of zero or less (a normal return on assets of 6%).
+
     The formula is as follows:
 
-        - Payout Ratio = Dividends / Net Income, for a positive Net Income
-        - Payout Ratio = Dividends / (0.06 × Total Assets), for a Net Income of zero or less
+        - Payout Ratio = abs(Dividends) / Net Income if Net Income > 0
+        - Payout Ratio = abs(Dividends) / (0.06 * Total Assets) if Net Income <= 0
 
     The ratio is kept within 0 and 1: a company paying out more than it earns cannot keep
     doing so in a forecast built on clean surplus accounting.
@@ -244,13 +249,14 @@ def get_gebhardt_lee_swaminathan_cost_of_capital(
 
     The formula is as follows:
 
-        - P₀ = B₀ + Σ (FROEₜ − r) × Bₜ₋₁ / (1 + r)ᵗ for t = 1 to 11 + (FROE₁₂ − r) × B₁₁ / (r × (1 + r)¹¹)
-        - FROEₜ = EPSₜ / Bₜ₋₁ for t = 1 to 3
-        - FROEₜ = FROE₃ + (t − 3) / 9 × (Target ROE − FROE₃) for t = 4 to 12
-        - Bₜ = Bₜ₋₁ + FROEₜ × Bₜ₋₁ × (1 − Payout Ratio)
+        - P_0 = B_0 + sum(t=1..11, (FROE_t - r) * B(t-1) / (1 + r)^t) + (FROE_12 - r) * B_11 / (r * (1 + r)^11)
+        - FROE_t = EPS_t / B(t-1) if t <= 3
+        - FROE_t = FROE_3 + (t - 3) / 9 * (Target ROE - FROE_3) if t >= 4
+        - B_t = B(t-1) + FROE_t * B(t-1) * (1 - Payout Ratio)
 
-    Where B₀ is the book value per share today, EPSₜ the expected earnings per share of year t
-    and r the implied cost of equity, a yearly rate, annually compounded.
+    Where B_0 is the book value per share today, EPS_t the expected earnings per share of year t,
+    FROE_t the forecast return on equity of year t (t up to 12) and r the implied cost of equity,
+    a yearly rate, annually compounded.
 
     See: Gebhardt, W. R., Lee, C. M. C. and Swaminathan, B. (2001). Toward an Implied Cost of
     Capital. Journal of Accounting Research, 39(1), 135-176.
@@ -359,9 +365,9 @@ def get_claus_thomas_cost_of_capital(
 
     The formula is as follows:
 
-        - P₀ = B₀ + Σ AEₜ / (1 + r)ᵗ for t = 1 to 5 + AE₅ × (1 + g) / ((r − g) × (1 + r)⁵)
-        - AEₜ = EPSₜ − r × Bₜ₋₁
-        - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+        - P_0 = B_0 + sum(t=1..5, AE_t / (1 + r)^t) + AE_5 * (1 + g) / ((r - g) * (1 + r)^5)
+        - AE_t = EPS_t - r * B(t-1)
+        - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
 
     Where B₀ is the book value per share today, EPSₜ the expected earnings per share of year t,
     g the growth of the abnormal earnings after year five (Claus and Thomas take the expected
@@ -420,9 +426,9 @@ def get_ohlson_juettner_nauroth_cost_of_capital(
 
     The formula is as follows:
 
-        - r = A + √(A² + EPS₁ / P₀ × (g₂ − (γ − 1)))
-        - A = ½ × ((γ − 1) + DPS₁ / P₀)
-        - g₂ = (EPS₂ − EPS₁) / EPS₁
+        - r = A + sqrt(A^2 + EPS_1 / P_0 * (g_2 - (gamma - 1)))
+        - where A = 0.5 * ((gamma - 1) + DPS_1 / P_0)
+        - where g_2 = (EPS_2 - EPS_1) / EPS_1
 
     Where EPS₁ and EPS₂ are the expected earnings per share of the next two years, DPS₁ the
     dividends per share of the next year, P₀ the share price today and γ − 1 the perpetual
@@ -486,7 +492,7 @@ def get_gordon_cost_of_capital(
 
     The formula is as follows:
 
-        - r = EPS₁ / P₀
+        - r = EPS_1 / P_0
 
     Where EPS₁ is the expected earnings per share of the next year and P₀ the share price
     today. The rate is a yearly rate, annually compounded.
@@ -526,7 +532,7 @@ def get_forecast_dispersion(
 
     The formula is as follows:
 
-        - Forecast Dispersion = (High Estimate − Low Estimate) / |Average Estimate|
+        - Forecast Dispersion = (High Estimate - Low Estimate) / abs(Average Estimate)
 
     See: Diether, K. B., Malloy, C. J. and Scherbina, A. (2002). Differences of Opinion and the
     Cross Section of Stock Returns. The Journal of Finance, 57(5), 2113-2141.

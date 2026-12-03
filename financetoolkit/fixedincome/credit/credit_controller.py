@@ -661,10 +661,10 @@ class CreditFixedIncome:
         of which FRED only carries the last three years, this spread covers decades, long
         enough to calibrate how credit spreads behave through several business cycles.
 
-        The formula is as follows:
+        The formula is as follows, for the maturities T of 2, 5, 10 and 30 years, with both
+        yields monthly averages:
 
-        - HQM Spread (maturity) = HQM Corporate Par Yield (maturity) - Treasury Constant Maturity Yield (maturity),
-          both monthly averages, for 2, 5, 10 and 30 years
+        - HQM Spread(T) = HQM Corporate Par Yield(T) - Treasury Constant Maturity Yield(T)
 
         Without a FRED API key both legs come from the Treasury, the HQM
         par yields from its HQM files and the Treasury yields as the monthly averages of its
@@ -979,8 +979,10 @@ class CreditFixedIncome:
 
         The formula of the probabilities is as follows:
 
-        - Transition Probability (from, to) = Count (from, to) / SUM(Count (from, every end category)), with
-          the end categories the ratings and default, plus "Withdrawals" only when they are kept
+        - Transition Probability_{i,j} = Count_{i,j} / sum(Count_{i,k})
+
+        where i is the rating at the start, j the category at the end and the sum runs over every
+        end category k: the ratings and default, plus "Withdrawals" only when they are kept.
 
         A single year's matrix rests on few observations in the top and bottom rows: an AAA
         row with few issuers is often 100% stable one year and shows a downgrade the next.
@@ -1473,18 +1475,20 @@ class CreditFixedIncome:
 
         The formula is as follows:
 
-        - D_s(t) = P(t) * (1 + s_i / 2)^(-2t), c_i = 2 * (1 - D_s(T_i)) / SUM(D_s(t_k))
-        - Solve λ_i: c_i / 2 * SUM(P(t_k) Q(t_k)) + P(T_i) Q(T_i) + R ∫_0^T_i P(t) (-dQ(t)) = 1
-        - Q(t) = exp(-SUM(λ_j * (min(t, T_j) - T_(j-1))^+))
+        - D_s(t) = P(t) * (1 + s_i / 2)^(-2 * t)
+        - c_i = 2 * (1 - D_s(T_i)) / sum(D_s(t_k))
+        - c_i / 2 * sum(P(t_k) * Q(t_k)) + P(T_i) * Q(T_i) + R * Integral(0, T_i, P(t) * lambda(t) * Q(t)) = 1
+        - Q(t) = exp(-sum(j=1..i, lambda_j * max(min(t, T_j) - T_{j-1}, 0)))
 
-        where s_i is the option-adjusted spread of maturity T_i, compounded twice a year as ICE
-        adds it to the semi-annual Treasury rates (an option-adjusted spread is a Z-spread
-        once the call options are taken out), P(t) = (1 + r(t))^(-t) the discount factor of
-        the annually compounded US Treasury zero-coupon curve (see `get_zero_coupon_curve`),
-        t_k the semi-annual coupon dates and R the recovery rate. The default integral is
-        exact on the grid of the curve, hazard rate and coupon dates (ISDA CDS Standard Model).
-        The credit triangle λ ≈ s / (1 - R) of `get_implied_default_probability` is its
-        first-order version.
+        where the third line is solved for the hazard rate lambda_i up to T_i with the earlier ones
+        fixed, D_s is the discount factor of the spread curve, c_i the par coupon, Integral(a, b, f)
+        the integral of f over t from a to b (lambda(t) * Q(t) * dt = -dQ(t)), s_i is the option-adjusted spread of
+        maturity T_i, compounded twice a year as ICE adds it to the semi-annual Treasury rates (an option-adjusted
+        spread is a Z-spread once the call options are taken out), P(t) = (1 + r(t))^(-t) the discount factor of the
+        annually compounded US Treasury zero-coupon curve (see `get_zero_coupon_curve`), t_k the semi-annual coupon
+        dates and R the recovery rate. The default integral is exact on the grid of the curve, hazard rate and coupon
+        dates (ISDA CDS Standard Model). The credit triangle λ ≈ s / (1 - R) of `get_implied_default_probability` is
+        its first-order version.
 
         By maturity, the curve is bootstrapped from the six maturity buckets of the ICE BofA
         US Corporate Index (investment grade), each taken at its middle: 2, 4, 6, 8.5 and 12.5
@@ -1619,11 +1623,14 @@ class CreditFixedIncome:
 
         The formula is as follows:
 
-        - RPV01 = SUM(τ_k P(t_k) Q(t_k)) + 365 / 360 * SUM(∫_t_(k-1)^t_k (t - t_(k-1)) P(t) (-dQ(t)))
-        - Protection Leg = (1 - R) * ∫_0^T P(t) (-dQ(t))
-        - CDS Spread = Protection Leg / RPV01
+        - RPV_01 = sum(tau_k * P(t_k) * Q(t_k)) + 365 / 360 * sum(Integral(t_{k-1}, t_k, (t - t_{k-1}) * P(t) *
+          lambda(t) * Q(t)))
+        - Protection Leg = (1 - R) * Integral(0, T, P(t) * lambda(t) * Q(t))
+        - CDS Spread = Protection Leg / RPV_01
 
-        where τ_k is the ACT/360 accrual of the k-th quarter, P(t) = (1 + r(t))^(-t) the
+        where RPV_01 is the risky annuity (RPV01), Integral(a, b, f) the integral of f over t from a
+        to b, lambda(t) the hazard rate (lambda(t) * Q(t) * dt = -dQ(t)), tau_k the ACT/360 accrual
+        of the k-th quarter, P(t) = (1 + r(t))^(-t) the
         discount factor of the annually compounded US Treasury zero-coupon curve, Q(t) the
         survival probability of the piecewise flat hazard rate curve and R the recovery rate.
         The integrals are exact on the grid of the curve, hazard rate and premium dates, as in
@@ -1759,8 +1766,12 @@ class CreditFixedIncome:
 
         The formula of the spreads is as follows:
 
-        - Aaa = Aaa Yield - 10-Year Treasury Yield, and Baa likewise
+        - Aaa = Aaa Yield - Treasury Yield_10
+        - Baa = Baa Yield - Treasury Yield_10
         - Baa - Aaa = Baa Yield - Aaa Yield
+
+        where Treasury Yield_10 is the 10-year Treasury yield and the last line is the "Baa - Aaa"
+        column.
 
         Monthly spreads subtract the monthly average 10-year Treasury constant maturity yield; daily
         spreads are the ones FRED publishes against the daily 10-year yield.

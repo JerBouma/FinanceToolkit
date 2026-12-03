@@ -32,9 +32,9 @@ def fill_unreported_months(consumer_price_index: pd.Series) -> pd.Series:
 
     The formula is as follows:
 
-    - CPI_M = CPI_(M-N) * (CPI_(M-N) / CPI_(M-N-12))^(N / 12)
+    - CPI_M = CPI_{M-N} * (CPI_{M-N} / CPI_{M-N-12})^(N / 12)
 
-    where CPI_(M-N) is the last CPI reported, N months before the month M without one,
+    where CPI_{M-N} is the last CPI reported, N months before the month M without one,
     rounded to three decimals as the CPI is published. The
     Treasury keeps the announced number for that month even when the CPI is reported later,
     so a month without a CPI between reported months (October 2025) takes it as well.
@@ -77,9 +77,9 @@ def get_reference_cpi(consumer_price_index: pd.Series, day: date) -> float:
 
     The formula is as follows:
 
-    - Ref CPI = Ref CPI_M + (t - 1) / D * (Ref CPI_(M+1) - Ref CPI_M)
+    - Ref CPI = Ref CPI_M + (t - 1) / D * (Ref CPI_{M+1} - Ref CPI_M)
 
-    where Ref CPI_M is the CPI of the third month before the day's month M, Ref CPI_(M+1) that
+    where Ref CPI_M is the CPI of the third month before the day's month M, Ref CPI_{M+1} that
     of the second month before, t the day of the month and D the days in the month. The
     result is truncated to six decimal places and rounded to five. The Treasury's example:
     the reference CPI of 15 April 1996, from the CPI of January (154.40) and February 1996
@@ -118,7 +118,7 @@ def get_index_ratio(reference_cpi: float, reference_cpi_dated_date: float) -> fl
 
     The formula is as follows:
 
-    - Index Ratio = Ref CPI (Date) / Ref CPI (Dated Date)
+    - Index Ratio = Ref CPI(Date) / Ref CPI(Dated Date)
 
     The Treasury's example: 154.65000 / 154.63333 = 1.000107803, which is an index ratio of
     1.00011.

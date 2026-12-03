@@ -28,17 +28,18 @@ def get_local_volatility(
 
     The formula is as follows:
 
-    - σ_loc²(k, T) = (∂w / ∂T) / g(k)
-    - g(k) = 1 - k / w * ∂w/∂k + 1/4 * (-1/4 - 1/w + k² / w²) * (∂w/∂k)² + 1/2 * ∂²w/∂k²
+    - sigma_Loc(k, T)^2 = w_T(k, T) / g(k)
+    - g(k) = 1 - k / w * w_k + 1 / 4 * (-1 / 4 - 1 / w + k^2 / w^2) * w_k^2 + 1 / 2 * w_kk
 
-    Where the derivatives in k come analytically from each SVI slice and ∂w/∂T, taken at fixed
+    Where w_k and w_kk are the first and second derivative of w in k, which come analytically from each SVI
+    slice, and w_T the derivative in T, taken at fixed
     k, by finite differences between the slices: the three-point formula for unequal spacing
     at the inner expiries, which is exact for a total variance quadratic in T, and the
     one-sided difference with the neighbouring expiry at the first and the last. The
     denominator g(k) is the butterfly function of Gatheral and Jacquier (2014) (see
     `svi_model.get_svi_butterfly_function`), so the local volatility exists exactly where the
     surface is free of butterfly arbitrage (g > 0) and of calendar-spread arbitrage
-    (∂w/∂T >= 0); elsewhere it is NaN.
+    (w_T >= 0); elsewhere it is NaN.
 
     The interest rate and the dividend yield enter only through the forward F_T in k, so the
     surface needs no separate rates.

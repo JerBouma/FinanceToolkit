@@ -149,17 +149,23 @@ def get_two_sample_location_test(
 
     The formula is as follows, with n_a and n_b the sizes of the two samples:
 
-    - Mann-Whitney: U = R_a - n_a(n_a + 1) / 2, with R_a the sum of the ranks of sample A in the
-      pooled sample (ties get their average rank), and z = (U - n_a n_b / 2 ± 0.5) / σ_U with
-      σ_U² = n_a n_b / 12 · ((n + 1) - Σ(t³ - t) / (n(n - 1))), n = n_a + n_b and t the size of every
-      group of ties; the ±0.5 continuity correction pulls U towards its mean
-    - Wilcoxon signed-rank: dₜ = aₜ - bₜ on the dates both have, zeros dropped, W⁺ the sum of the
-      ranks of |dₜ| over the positive dₜ, and z = (W⁺ - m(m + 1) / 4) / σ_W with
-      σ_W² = m(m + 1)(2m + 1) / 24 - Σ(t³ - t) / 48 and m the non-zero differences
-    - Kolmogorov-Smirnov: D = max over x of |F_a(x) - F_b(x)|, the largest gap between the two
-      empirical distribution functions, with the p-value of the Kolmogorov distribution of the
-      one-sample statistic for n_a n_b / (n_a + n_b) observations (rounded)
-    - P-values are two-sided, from the normal distribution for the Mann-Whitney and Wilcoxon tests
+    - U = R_a - n_a * (n_a + 1) / 2
+    - z_U = (U - n_a * n_b / 2 - 0.5 * sign(U - n_a * n_b / 2)) / sigma_U
+    - sigma_U^2 = n_a * n_b / 12 * ((n + 1) - sum(t^3 - t) / (n * (n - 1)))
+    - d_t = a_t - b_t
+    - z_W = (W_pos - m * (m + 1) / 4) / sigma_W
+    - sigma_W^2 = m * (m + 1) * (2 * m + 1) / 24 - sum(t^3 - t) / 48
+    - D = max(abs(F_a(x) - F_b(x)))
+
+    The Mann-Whitney test (U, z_U) uses R_a, the sum of the ranks of sample A in the pooled
+    sample (ties get their average rank), n = n_a + n_b and t the size of every group of
+    ties; the 0.5 continuity correction pulls U towards its mean. The Wilcoxon signed-rank
+    test (z_W) takes the differences d_t on the dates both have, zeros dropped, with W_pos
+    the sum of the ranks of abs(d_t) over the positive d_t and m the non-zero differences.
+    The Kolmogorov-Smirnov D is the largest gap over x between the two empirical distribution
+    functions, with the p-value of the Kolmogorov distribution of the one-sample statistic
+    for n_a * n_b / (n_a + n_b) observations (rounded). The p-values are two-sided, from the
+    normal distribution for the Mann-Whitney and Wilcoxon tests.
 
     For more information about the methods, see the following papers:
 
@@ -264,13 +270,17 @@ def get_two_sample_dispersion_test(
 
     The formula is as follows, with n_a and n_b the sizes of the two samples and n = n_a + n_b:
 
-    - Levene: zᵢⱼ = |xᵢⱼ - mean of sample i|, and W = (n - 2)·Σᵢ nᵢ(z̄ᵢ - z̄)² / Σᵢⱼ (zᵢⱼ - z̄ᵢ)², F(1, n - 2)
-      distributed, with z̄ᵢ the mean of sample i and z̄ the overall mean of zᵢⱼ
-    - Brown-Forsythe: the same with zᵢⱼ = |xᵢⱼ - median of sample i|, which keeps the test valid
-      for fat-tailed returns
-    - Bartlett: T = ((n - 2)·ln s_p² - Σᵢ (nᵢ - 1)·ln sᵢ²) / (1 + (Σᵢ 1 / (nᵢ - 1) - 1 / (n - 2)) / 3),
-      chi-squared with 1 degree of freedom, with sᵢ² the sample variances and s_p² the pooled
-      variance; it assumes normal samples and rejects too often for fat-tailed returns
+    - z_{i,j} = abs(x_{i,j} - bar(x_i))
+    - W = (n - 2) * sum(i=1..2, n_i * (bar(z_i) - bar(z))^2) / sum((z_{i,j} - bar(z_i))^2)
+    - T = ((n - 2) * ln(s_p^2) - sum(i=1..2, (n_i - 1) * ln(s_i^2))) / C
+    - where C = 1 + (sum(i=1..2, 1 / (n_i - 1)) - 1 / (n - 2)) / 3
+
+    W is the Levene statistic, F(1, n - 2) distributed, with bar(x_i) the mean of sample i,
+    bar(z_i) the mean of z_{i,j} in sample i and bar(z) its overall mean. The Brown-Forsythe
+    test is the same with bar(x_i) replaced by the median of sample i, which keeps the test
+    valid for fat-tailed returns. T is the Bartlett statistic, chi-squared with 1 degree of
+    freedom, with s_i^2 the sample variances and s_p^2 the pooled variance; it assumes normal
+    samples and rejects too often for fat-tailed returns.
 
     For more information about the methods, see the following papers:
 
@@ -366,13 +376,17 @@ def get_multiple_testing_adjustment(
     The formula is as follows, with p₍₁₎ ≤ ... ≤ p₍ₘ₎ the m p-values sorted from small to large and
     every adjusted p-value capped at 1:
 
-    - Bonferroni: m·pᵢ
-    - Holm: max over j ≤ i of (m - j + 1)·p₍ⱼ₎, step-down
-    - Hochberg: min over j ≥ i of (m - j + 1)·p₍ⱼ₎, step-up (valid for independent or positively
-      dependent tests)
-    - Benjamini-Hochberg: min over j ≥ i of m·p₍ⱼ₎ / j
-    - Benjamini-Yekutieli: min over j ≥ i of c(m)·m·p₍ⱼ₎ / j, with c(m) = Σ(k=1..m) 1 / k, valid
-      for any dependence between the tests
+    - Bonferroni_i = m * p_i
+    - Holm_i = max((m - j + 1) * p_j)
+    - Hochberg_i = min((m - j + 1) * p_j)
+    - BH_i = min(m * p_j / j)
+    - BY_i = min(c(m) * m * p_j / j)
+    - where c(m) = sum(k=1..m, 1 / k)
+
+    with p_i the i-th smallest p-value. Holm (step-down) takes the maximum over j <= i;
+    Hochberg (step-up, valid for independent or positively dependent tests),
+    Benjamini-Hochberg (BH) and Benjamini-Yekutieli (BY, valid for any dependence between
+    the tests) take the minimum over j >= i.
 
     For more information about the methods, see the following papers:
 
@@ -889,14 +903,19 @@ def get_grs_test(excess_returns: pd.DataFrame, factors: pd.DataFrame) -> pd.Seri
 
     The formula is as follows:
 
-    - rᵢ,ₜ = αᵢ + βᵢ'fₜ + εᵢ,ₜ for each asset i, fitted by least squares on the T dates all
-      assets and factors have
-    - Σ̂ = ε̂'ε̂ / T, the covariance of the residuals, and Ω̂ = (1 / T)·Σ(fₜ - f̄)(fₜ - f̄)', the
-      covariance of the factors, both maximum likelihood estimates
-    - GRS = ((T - N - L) / N)·α̂'Σ̂⁻¹α̂ / (1 + f̄'Ω̂⁻¹f̄), F-distributed with N and T - N - L degrees
-      of freedom, for N assets and L factors
-    - Squared Sharpe ratios: θ̂ₚ² = f̄'Ω̂⁻¹f̄ (the factors) and θ̂² = θ̂ₚ² + α̂'Σ̂⁻¹α̂ (factors and
-      assets)
+    - r_{i,t} = alpha_i + beta_i' * f_t + epsilon_{i,t}
+    - hat(Sigma) = hat(epsilon)' * hat(epsilon) / T
+    - hat(Omega) = sum(t=1..T, g_t * g_t') / T
+    - where g_t = f_t - bar(f)
+    - GRS = ((T - N - L) / N) * hat(alpha)' * hat(Sigma)^(-1) * hat(alpha) / (1 + bar(f)' * hat(Omega)^(-1) * bar(f))
+    - hat(theta_p)^2 = bar(f)' * hat(Omega)^(-1) * bar(f)
+    - hat(theta)^2 = hat(theta_p)^2 + hat(alpha)' * hat(Sigma)^(-1) * hat(alpha)
+
+    with the regression for each asset i fitted by least squares on the T dates all assets
+    and factors have. hat(Sigma) is the covariance of the residuals and hat(Omega) that of
+    the factors, both maximum likelihood estimates. GRS is F-distributed with N and
+    T - N - L degrees of freedom, for N assets and L factors. hat(theta_p)^2 and
+    hat(theta)^2 are the squared Sharpe ratios of the factors and of the factors and assets.
 
     For more information, see the following paper:
 

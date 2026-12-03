@@ -1150,11 +1150,12 @@ def get_heikin_ashi(
     Calculate the Heikin-Ashi candles: candles built from two-period averages, which smooth the noise so the trend
     stands out.
 
+    The HA Open starts from (Open + Close) / 2 on the first candle.
+
     The formula is as follows:
 
     - HA Close = (Open + High + Low + Close) / 4
-    - HA Open = (previous HA Open + previous HA Close) / 2, starting from (Open + Close) / 2
-      on the first candle
+    - HA Open = (HA Open(t-1) + HA Close(t-1)) / 2
     - HA High = max(High, HA Open, HA Close)
     - HA Low = min(Low, HA Open, HA Close)
 
@@ -1215,12 +1216,13 @@ def get_williams_fractal(
     later. It is therefore marked on the bar that confirms it, not on the bar of the high or
     low itself: the value on a date only uses the prices up to that date.
 
+    Other High and Other Low are the highest high and the lowest low of the other periods from t - `left_bars` -
+    `right_bars` to t, besides t - `right_bars`. Each fractal is 1 when its condition holds, else 0.
+
     The formula is as follows:
 
-    - Up Fractal (t) = 1 if High (t - right_bars) > every other High from t - left_bars -
-      right_bars to t, else 0
-    - Down Fractal (t) = 1 if Low (t - right_bars) < every other Low from t - left_bars -
-      right_bars to t, else 0
+    - Up Fractal = 1 if High(t-`right_bars`) > Other High
+    - Down Fractal = 1 if Low(t-`right_bars`) < Other Low
 
     Reference: Williams, B.M. (1995). "Trading Chaos: Applying Expert Techniques to Maximize
     Your Profits." Wiley.
@@ -1416,13 +1418,17 @@ def get_liquidity_sweep(
     Mark a liquidity sweep: a candle that trades through the lowest low (or highest high) of the previous bars,
     where stop orders tend to rest, and closes back inside with a long wick.
 
+    The swings cover the `window` bars before the candle. A Bullish Sweep (1) needs Low < Swing Low, Close > Swing
+    Low, Close > Open and a Lower Shadow above `wick_multiple` times the Real Body; a Bearish Sweep (-1) needs High >
+    Swing High, Close < Swing High, Close < Open and an Upper Shadow above `wick_multiple` times the Real Body.
+
     The formula is as follows:
 
-    - Swing Low (t) = lowest Low of the `window` bars before t, Swing High (t) = highest High
-    - Bullish Sweep (1): Low < Swing Low, Close > Swing Low, Close > Open and lower shadow >
-      wick_multiple x real body
-    - Bearish Sweep (-1): High > Swing High, Close < Swing High, Close < Open and upper shadow >
-      wick_multiple x real body
+    - Swing Low = Min(Low(t-1), `window`)
+    - Swing High = Max(High(t-1), `window`)
+    - Real Body = abs(Close - Open)
+    - Lower Shadow = min(Open, Close) - Low
+    - Upper Shadow = High - max(Open, Close)
 
     The liquidity sweep (or stop hunt) is a pattern defined by the ICT (Inner Circle Trader) and
     Smart Money Concepts community; it has no primary publication. The measurable form with a
@@ -1796,13 +1802,17 @@ def get_fair_value_gaps(
     last up candle before a bearish one, where the large orders behind the move are taken to
     rest.
 
+    A Bullish Gap (1) has Low > High(t-2) and a Bearish Gap (-1) High < Low(t-2). The Order Block is the High and Low
+    of the last candle with Close < Open (bullish gap) or Close > Open (bearish gap) among the `order_block_window`
+    candles before t-1.
+
     The formula is as follows:
 
-    - Bullish Gap (1): Low(t) > High(t-2), with Gap Top = Low(t) and Gap Bottom = High(t-2)
-    - Bearish Gap (-1): High(t) < Low(t-2), with Gap Top = Low(t-2) and Gap Bottom = High(t)
+    - Gap Top = Low if Low > High(t-2)
+    - Gap Bottom = High(t-2) if Low > High(t-2)
+    - Gap Top = Low(t-2) if High < Low(t-2)
+    - Gap Bottom = High if High < Low(t-2)
     - Gap Size = Gap Top - Gap Bottom
-    - Order Block = the High and Low of the last candle with Close < Open (bullish gap) or
-      Close > Open (bearish gap) among the `order_block_window` candles before t-1
 
     Fair value gaps and order blocks come from the ICT (Inner Circle Trader) and Smart Money
     Concepts community and have no primary publication; the three-candle definition is the

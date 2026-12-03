@@ -1131,14 +1131,17 @@ def get_sign_bias_test(
 
     The formula is as follows:
 
-    - z_t^2 = c_0 + c_1 * S_(t-1)^- + c_2 * S_(t-1)^- * e_(t-1) + c_3 * S_(t-1)^+ * e_(t-1) + u_t, by OLS
-    - S_(t-1)^- = 1 when e_(t-1) < 0 and 0 otherwise, S_(t-1)^+ = 1 - S_(t-1)^-
-    - Sign Bias, Negative Size Bias and Positive Size Bias: the t-statistics of c_1, c_2 and
-      c_3, with two-sided p-values from the t-distribution with n - 4 degrees of freedom
-    - Joint Statistic = n * R^2 of the regression, chi-squared with 3 degrees of freedom
+    - z_t^2 = c_0 + c_1 * S_neg(t-1) + c_2 * S_neg(t-1) * e(t-1) + c_3 * S_pos(t-1) * e(t-1) + u_t
+    - S_neg(t-1) = 1 if e(t-1) < 0
+    - S_neg(t-1) = 0 if e(t-1) >= 0
+    - S_pos(t-1) = 1 - S_neg(t-1)
+    - Joint Statistic = n * R^2
 
     Where e_t are the residuals of the mean model, z_t = e_t / sigma_t the standardized
-    residuals and n the number of observations of the regression.
+    residuals and n the number of observations of the regression, fitted by OLS. The Sign
+    Bias, Negative Size Bias and Positive Size Bias are the t-statistics of c_1, c_2 and c_3,
+    with two-sided p-values from the t-distribution with n - 4 degrees of freedom. The Joint
+    Statistic uses the R^2 of the regression and is chi-squared with 3 degrees of freedom.
 
     For more information about the method, see the following paper:
 
@@ -1230,12 +1233,13 @@ def get_pearson_goodness_of_fit_test(
 
     The formula is as follows:
 
-    - u_t = F(z_t), with F the distribution function of the standardized innovation
-      distribution (normal by default) and z_t the standardized residuals
-    - n_i = the number of u_t in [(i - 1) / g, i / g), the last bin including 1, for i = 1, ..., g
-      with g = `bins` (20 by default)
-    - Pearson Statistic = SUM_{i=1}^{g}((n_i - n / g)^2 / (n / g)), chi-squared with g - 1
-      degrees of freedom
+    - u_t = F(z_t)
+    - Pearson Statistic = sum(i=1..g, (n_i - n / g)^2 / (n / g))
+
+    with F the distribution function of the standardized innovation distribution (normal by
+    default), z_t the standardized residuals, n_i the number of u_t from (i - 1) / g
+    (included) to i / g (excluded), the last bin including 1, for i = 1, ..., g, and
+    g = `bins` (20 by default). The statistic is chi-squared with g - 1 degrees of freedom.
 
     Classifying the residuals by their probability rather than by their value makes the
     test independent of the scale and keeps every bin's expected count the same, which
@@ -1356,10 +1360,17 @@ def get_nyblom_p_value(statistic: float, parameters: int = 1) -> float:
     probability that Σ_(j=1..k) ∫ B_j(r)^2 dr over k independent Brownian bridges, one per
     parameter, exceeds the statistic.
 
-    The formula is as follows (Imhof, 1961), with λ_n = 1 / (n^2 π^2), each with multiplicity k:
+    The formula is as follows (Imhof, 1961):
 
-    - P(L > x) = 1 / 2 + (1 / π) ∫_0^∞ sin θ(u) / (u ρ(u)) du
-    - θ(u) = (k / 2) Σ_n arctan(λ_n u) - x u / 2 and ρ(u) = Π_n (1 + λ_n^2 u^2)^(k / 4)
+    - P Value = 1 / 2 + Integral / pi
+    - where Integrand(u) = sin(theta(u)) / (u * rho(u))
+    - theta(u) = (k / 2) * sum(arctan(lambda_n * u)) - x * u / 2
+    - rho(u) = prod((1 + lambda_n^2 * u^2)^(k / 4))
+    - lambda_n = 1 / (n^2 * pi^2)
+
+    with the P Value the probability P(L > x), Integral the integral of the Integrand over u
+    from 0 to infinity, the sum and product over n = 1, 2, ... and each lambda_n with
+    multiplicity k.
 
     For one parameter this is the limiting distribution of the Cramér-von Mises statistic
     (5% critical value 0.461); Hansen (1992) tabulates its quantiles by simulation (0.470 for
@@ -1415,13 +1426,15 @@ def get_nyblom_test(
     observation t with respect to the parameters, a row per observation) and T the number of
     observations:
 
-    - S_t = Σ_(i=1..t) s_i, the running sum of the scores
-    - V = Σ_t s_t s_t', the outer product of the scores
-    - Individual Statistic of parameter j = Σ_t S_t,j^2 / (T V_jj)
-    - Joint Statistic = Σ_t S_t' V^-1 S_t / T
-    - P-values from the limiting distribution, the sum of k squared Brownian bridges integrated over
-      the sample with k = 1 for an individual and the number of parameters for the joint statistic
-      (see `get_nyblom_p_value`)
+    - S_t = sum(i=1..t, s_i)
+    - V = sum(t=1..T, s_t * s_t')
+    - Individual Statistic_j = sum(t=1..T, S_{t,j}^2) / (T * V_{j,j})
+    - Joint Statistic = sum(t=1..T, S_t' * V^(-1) * S_t) / T
+
+    with S_t the running sum of the scores, V their outer product and j the parameter. The
+    p-values come from the limiting distribution, the sum of k squared Brownian bridges
+    integrated over the sample with k = 1 for an individual and the number of parameters for
+    the joint statistic (see `get_nyblom_p_value`).
 
     The statistics are large, and the p-values small, when a parameter changes during the
     sample. A parameter that sits on a bound of its search at the maximum (such as a Beta of
@@ -1501,10 +1514,12 @@ def get_linear_model_scores(target: np.ndarray, design: np.ndarray) -> np.ndarra
     Calculate the scores of a linear regression fitted by OLS, the input of the parameter
     stability test of Hansen (1992) on a linear model.
 
-    The formula is as follows, with eₜ the OLS residuals and xₜ the regressors of observation t:
+    The formula is as follows:
 
-    - Coefficient scores: xₜ·eₜ
-    - Variance score: eₜ² - Σeₜ² / T, with T the observations
+    - Coefficient Score_t = x_t * e_t
+    - Variance Score_t = e_t^2 - sum(t=1..T, e_t^2) / T
+
+    with e_t the OLS residuals, x_t the regressors of observation t and T the observations.
 
     Args:
         target (np.ndarray): The dependent variable.
@@ -1536,21 +1551,29 @@ def get_gmm_moment_test(
     moments of the innovation distribution, s = m_3 and κ = m_4 its skewness and kurtosis (not
     excess) and j = 1, ..., p the lags:
 
-    - Mean: E[z_t] = 0; Variance: E[z_t^2 - 1] = 0; Skewness: E[z_t^3 - s] = 0; Kurtosis: E[z_t^4 - κ] = 0
-    - Q2: E[(z_t^2 - 1)(z_(t-j)^2 - 1)] = 0; Q3: E[(z_t^3 - s)(z_(t-j)^3 - s)] = 0;
-      Q4: E[(z_t^4 - κ)(z_(t-j)^4 - κ)] = 0
-    - g_t the moment conditions of observation t, over the T observations t = p + 1, ..., n, and ḡ
-      their average
-    - S their covariance under the null of independent innovations: Cov(z^a - m_a, z^b - m_b) =
-      m_(a+b) - m_a m_b between the four moments, from the innovation distribution (the sample
-      covariance when it lacks one of these moments);
-      Cov(a_t b_(t-j), c_t d_(t-k)) = E[a c] E[b d] for j = k and 0 otherwise between the lagged
-      products, with E[a c] the average of the products of the centred moments; and 0 between the
-      moments and the lagged products
-    - t-Statistic of a moment = ḡ_i / √(S_ii / T), two-sided p-values from the normal distribution
-    - Q2, Q3 and Q4 Statistic = T ḡ' S^-1 ḡ over their p conditions, chi-squared with p degrees of freedom
-    - Joint Statistic = T ḡ' S^-1 ḡ over all 4 + 3 p conditions, chi-squared with 4 + 3 p degrees of
-      freedom
+    - g_{Mean,t} = z_t
+    - g_{Variance,t} = z_t^2 - 1
+    - g_{Skewness,t} = z_t^3 - s
+    - g_{Kurtosis,t} = z_t^4 - kappa
+    - g_{Q2,j,t} = (z_t^2 - 1) * (z(t-j)^2 - 1)
+    - g_{Q3,j,t} = (z_t^3 - s) * (z(t-j)^3 - s)
+    - g_{Q4,j,t} = (z_t^4 - kappa) * (z(t-j)^4 - kappa)
+    - bar(g) = sum(t=p+1..n, g_t) / T
+    - cov(z^a - m_a, z^b - m_b) = m_{a+b} - m_a * m_b
+    - cov(a_t * b(t-j), c_t * d(t-j)) = E(a * c) * E(b * d)
+    - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
+    - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
+
+    Each condition has expectation 0 under the null. g_t holds the moment conditions of
+    observation t over the T observations t = p + 1, ..., n, and S is their covariance under
+    the null of independent innovations: the first covariance line between the four moments,
+    from the innovation distribution (the sample covariance when it lacks one of these
+    moments); the second between lagged products at the same lag (0 between different lags),
+    with E(a * c) the average of the products of the centred moments; and 0 between the
+    moments and the lagged products. The t Statistic of a moment has two-sided p-values from
+    the normal distribution. The Q2, Q3 and Q4 Statistics take their p conditions and are
+    chi-squared with p degrees of freedom; the Joint Statistic takes all 4 + 3p conditions
+    and is chi-squared with 4 + 3p degrees of freedom.
 
     The parameters of the model are estimated, which the test leaves out of the covariance
     of the moments, as rugarch's GMMTest does; read the p-values as a guide. The moments are
@@ -1744,24 +1767,32 @@ def get_level_significance(
 
     The formula is as follows:
 
-    - Percentile = (Count(x(s) < x(T)) + 0.5 * Count(x(s) = x(T))) / Count(s), over s < T
-    - Rank = 1 + Count(x(s) > x(T)), over s < T: 1 for the highest of the history
-    - Highest Since = the last date s < T with x(s) >= x(T)
-    - Lowest Since = the last date s < T with x(s) <= x(T)
-    - Change Since Start = (x(T) - x(0)) / |x(0)|
-    - Change From Highest = (x(T) - max(x)) / |max(x)|
-    - Change From Lowest = (x(T) - min(x)) / |min(x)|
+    - Percentile = (N_below + 0.5 * N_equal) / N
+    - Rank = 1 + N_above
+    - Change Since Start = (x(T) - x(0)) / abs(x(0))
+    - Change From Highest = (x(T) - max(x)) / abs(max(x))
+    - Change From Lowest = (x(T) - min(x)) / abs(min(x))
     - Multiple Since Start = x(T) / x(0)
-    - Annualised Change = (x(T) / x(0)) ^ (1 / years) - 1, years between the two dates
-    - Largest Drawdown = min over t of (x(t) - max(x(s), s <= t)) / |max(x(s), s <= t)|
-    - Recovery Date = the first date after the trough with x >= the peak before it
-    - First Above Level = the first date s with x(s) > level
-    - Above Level Since = the first date of the run of observations above the level that
-      the latest one belongs to
-    - Last Above Level = the last date s < T with x(s) > level
-    - Last At Or Below Level = the last date s < T with x(s) <= level
-    - Observations Above Level = Count(x(s) > level), over s <= T
-    - Observations At Or Below Level = Count(x(s) <= level), over s <= T
+    - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
+    - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
+    - where Peak(t) = max(x(s))
+
+    with N the number of earlier observations s < T, N_below, N_equal and N_above those
+    below, equal to and above x(T) (Rank is 1 for the highest of the history), Years the
+    years between the first and the latest date, Peak(t) the highest value up to t (s <= t)
+    and the Largest Drawdown the lowest over every t. The dates and counts are defined as
+    follows:
+
+    - Highest Since: the last date s < T with x(s) >= x(T).
+    - Lowest Since: the last date s < T with x(s) <= x(T).
+    - Recovery Date: the first date after the trough with x >= the peak before it.
+    - First Above Level: the first date s with x(s) > level.
+    - Above Level Since: the first date of the run of observations above the level that
+      the latest one belongs to.
+    - Last Above Level: the last date s < T with x(s) > level.
+    - Last At Or Below Level: the last date s < T with x(s) <= level.
+    - Observations Above Level: the number of s <= T with x(s) > level.
+    - Observations At Or Below Level: the number of s <= T with x(s) <= level.
 
     As differences, the changes are in the unit of the series
     (percentage points for a rate): Change Since Start = x(T) - x(0), Change From Highest =
@@ -1951,11 +1982,11 @@ def get_window_change_by_year(
 
     The formula is as follows:
 
-    - Change (y) = (x(to_month, y) - x(from_month, y)) / |x(from_month, y)|
-    - Rank (y) = the position of Change (y) among the changes of every year, 1 for the largest
-    - Largest Since (y) = the last year s < y with Change (s) >= Change (y)
+    - Change(y) = (x(`to_month`, y) - x(`from_month`, y)) / abs(x(`from_month`, y))
 
-    Where x(m, y) is the value of month m in year y. A window that ends in an earlier month
+    Where x(m, y) is the value of month m in year y. Rank (y) is the position of Change(y)
+    among the changes of every year, 1 for the largest, and Largest Since (y) the last year
+    s < y with Change(s) >= Change(y). A window that ends in an earlier month
     than it starts (November to February) runs into the next year and is labelled by the
     year it ends; the same month for both is the change over twelve months. A year without
     the value of either month has no change, so the current year is empty until its last
@@ -2043,13 +2074,17 @@ def get_runs(levels: pd.Series, level: float | None = None) -> pd.DataFrame:
 
     The formula is as follows:
 
-    - Sign(t) = +1 if x(t) - level > tolerance, -1 if x(t) - level < -tolerance, else 0,
-      with tolerance = 1e-9 * max(1, |level|) and level = 0 without one
-    - A run = a maximal stretch of consecutive t with the same Sign(t)
-    - Length = End - Start + 1, in observations
-    - Peak = max(x(t)) over the run for a positive or above-level run, min(x(t)) for a
-      negative or below-level run, and the level (0 without one) for a run at it
-    - Peak Date = the first date of the run the Peak was reached
+    - Sign(t) = 1 if x(t) - Level > Tolerance
+    - Sign(t) = -1 if x(t) - Level < -Tolerance
+    - Sign(t) = 0 if abs(x(t) - Level) <= Tolerance
+    - Tolerance = 1e-9 * max(1, abs(Level))
+    - Length = End - Start + 1
+
+    with Level the `level`, 0 without one. A run is a maximal stretch of consecutive t with
+    the same Sign(t) and its Length is in observations. The Peak is the highest x(t) over the
+    run for a positive or above-level run, the lowest for a negative or below-level run and
+    the level (0 without one) for a run at it; the Peak Date is the first date of the run
+    the Peak was reached.
 
     Args:
         levels (pd.Series): The values of a single series by date; missing values are left out.
@@ -2117,11 +2152,14 @@ def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
 
     The formula is as follows:
 
-    - Sign(t) = +1 if x(t) - level > tolerance, -1 if x(t) - level < -tolerance, else 0,
-      with tolerance = 1e-9 * max(1, |level|) and level = 0 without one
-    - Run Length = the number of consecutive observations up to T with Sign(t) = Sign(T)
-    - Longest Earlier Run = the longest run with Sign = Sign(T) that ended before the current
-      one started
+    - Sign(t) = 1 if x(t) - Level > Tolerance
+    - Sign(t) = -1 if x(t) - Level < -Tolerance
+    - Sign(t) = 0 if abs(x(t) - Level) <= Tolerance
+    - Tolerance = 1e-9 * max(1, abs(Level))
+
+    with Level the `level`, 0 without one. The Run Length is the number of consecutive
+    observations up to T with Sign(t) = Sign(T), and the Longest Earlier Run the longest run
+    with the sign of T that ended before the current one started.
 
     Args:
         levels (pd.Series): The values of a single series by date; missing values are left out.

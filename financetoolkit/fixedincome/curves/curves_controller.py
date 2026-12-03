@@ -227,14 +227,14 @@ class CurvesFixedIncome:
 
         The formula is as follows:
 
-        - Forward Rate = ((1 + r2)^t2 / (1 + r1)^t1)^(1 / (t2 - t1)) - 1
+        - Forward Rate = ((1 + r_2)^t_2 / (1 + r_1)^t_1)^(1 / (t_2 - t_1)) - 1
 
         where:
 
-        - r1 = Zero-coupon rate at the near maturity, read from the curve with the interpolation
-        - t1 = Near maturity, in years
-        - r2 = Zero-coupon rate at the far maturity, read from the curve with the interpolation
-        - t2 = Far maturity, in years
+        - r_1 = Zero-coupon rate at the near maturity, read from the curve with the interpolation
+        - t_1 = Near maturity, in years
+        - r_2 = Zero-coupon rate at the far maturity, read from the curve with the interpolation
+        - t_2 = Far maturity, in years
 
         The curve is the zero-coupon curve of `get_zero_coupon_curve`, bootstrapped from the
         country's government bond par yields and annually compounded, so the forward rate is
@@ -389,21 +389,20 @@ class CurvesFixedIncome:
         on a coupon date reprices the par yield the bootstrap assumed there and a maturity
         between coupon dates is interpolated on the zero-coupon rates.
 
-        The formula is as follows:
+        The formula is as follows, over the remaining coupons i = 1 to n:
 
-        - DF(t) = 1 / (1 + Spot Rate(t / Frequency) / Frequency)^t, the discount factor of a cash flow after t
-          coupon periods
-        - Par Yield = Frequency * (1 - DF(t_n)) / (SUM(DF(t_i)) - a), over the remaining coupons i = 1, ..., n
+        - DF(t) = 1 / (1 + Spot Rate(t / Frequency) / Frequency)^t
+        - Par Yield = Frequency * (1 - DF(t_n)) / (sum(i=1..n, DF(t_i)) - a)
 
-        where Spot Rate(τ) is the zero-coupon rate of `get_zero_coupon_curve` at τ years, restated from annual
-        compounding to the country's coupon frequency (twice a year, once for Sweden and Norway) and interpolated
-        linearly between the bills and the coupon dates of the bootstrap (or read with another interpolation, see
-        below), a is the elapsed fraction of the current coupon period (0 on a coupon date) and t_i = i - a is
-        the time of the i-th coupon in periods. With an interpolation other than linear par the zero-coupon
-        curve is bootstrapped with that interpolation (see `get_zero_coupon_curve`), so every quoted par yield
-        reprices exactly and the maturities in between follow the interpolation. The par yield is a nominal annual coupon rate paid at the coupon
-        frequency, like the government bond yield curve. For a curve of your own, use
-        `yieldcurve_model.get_par_yield`.
+        where DF(t) is the discount factor of a cash flow after t coupon periods, Spot Rate(τ) is the zero-coupon rate
+        of `get_zero_coupon_curve` at τ years, restated from annual compounding to the country's coupon frequency
+        (twice a year, once for Sweden and Norway) and interpolated linearly between the bills and the coupon dates of
+        the bootstrap (or read with another interpolation, see below), a is the elapsed fraction of the current coupon
+        period (0 on a coupon date) and t_i = i - a is the time of the i-th coupon in periods. With an interpolation
+        other than linear par the zero-coupon curve is bootstrapped with that interpolation (see
+        `get_zero_coupon_curve`), so every quoted par yield reprices exactly and the maturities in between follow the
+        interpolation. The par yield is a nominal annual coupon rate paid at the coupon frequency, like the government
+        bond yield curve. For a curve of your own, use `yieldcurve_model.get_par_yield`.
 
         Also known as: par rate, par coupon rate.
 
@@ -527,21 +526,20 @@ class CurvesFixedIncome:
 
         The formula is as follows:
 
-        - f(t) = -d ln P(t) / dt = r(t) + t × dr(t) / dt
-        - r(t) = (1 / t) × ∫ f(s) ds, from 0 to t
+        - f(t) = -P_d(t) / P(t)
+        - f(t) = r(t) + t * r_d(t)
+        - r(t) = Integral(0, t, f(s)) / t
 
-        where P(t) is the discount factor and r(t) the continuously compounded zero rate of
-        maturity t, read from the zero-coupon curve of `get_zero_coupon_curve` (bootstrapped
-        from the par yields) with the interpolation. As the forward rate is the slope of
-        r(t) t, it shows every kink of the interpolation: it jumps at every maturity of
-        the linear zero and linear par interpolations and is flat between those of the
-        log-linear one. The
-        default, Hagan and West's (2006) monotone convex method, gives a continuous forward
-        curve that keeps the discrete forwards between the maturities and does not
-        oscillate, which is why it is the default here (the other curve methods default to
-        linear par, the curve of `get_zero_coupon_curve`). At a maturity of the curve
-        itself the forward is that of the interval that starts there; beyond the last
-        maturity the zero rate, and so the forward, is held at the last zero rate.
+        where P_d(t) and r_d(t) are the derivatives of P(t) and r(t) in t, Integral(0, t, f(s))
+        the integral of f(s) over s from 0 to t, P(t) is the discount factor and r(t) the continuously compounded zero
+        rate of maturity t, read from the zero-coupon curve of `get_zero_coupon_curve` (bootstrapped from the par
+        yields) with the interpolation. As the forward rate is the slope of r(t) t, it shows every kink of the
+        interpolation: it jumps at every maturity of the linear zero and linear par interpolations and is flat between
+        those of the log-linear one. The default, Hagan and West's (2006) monotone convex method, gives a continuous
+        forward curve that keeps the discrete forwards between the maturities and does not oscillate, which is why it
+        is the default here (the other curve methods default to linear par, the curve of `get_zero_coupon_curve`). At
+        a maturity of the curve itself the forward is that of the interval that starts there; beyond the last maturity
+        the zero rate, and so the forward, is held at the last zero rate.
 
         The instantaneous forward rate is continuously compounded, as it is defined.
 
@@ -656,18 +654,20 @@ class CurvesFixedIncome:
 
         The formula is as follows:
 
-        - P(t) = e^(-ω t) + Σ_j ζ_j W(t, u_j)
-        - W(t, u) = e^(-ω (t + u)) [α min(t, u) - ½ e^(-α max(t, u)) (e^(α min(t, u)) - e^(-α min(t, u)))]
-        - ζ = Cᵀ (C W Cᵀ)⁻¹ (m - C μ), with μ_j = e^(-ω u_j)
-        - ω = ln(1 + UFR)
+        - P(t) = exp(-omega * t) + sum(j=1..N, zeta_j * W(t, u_j))
+        - W(t, u) = exp(-omega * (t + u)) * (alpha * min(t, u) - 0.5 * exp(-alpha * max(t, u)) *
+          (exp(alpha * min(t, u)) - exp(-alpha * min(t, u))))
+        - zeta = C' * (C * W * C')^(-1) * (m - C * mu)
+        - where mu_j = exp(-omega * u_j)
+        - omega = ln(1 + UFR)
 
-        where u_j are the cash flow times of the instruments, C their cash flows and m their
-        prices. The instruments are the curve's quotes of the day up to the last liquid point:
-        the bills (a year or less) as zero-coupon bonds whose price follows from their yield
-        in the country's quote convention, and the longer maturities as par bonds paying their
-        par yield in coupons twice a year (once for Sweden and Norway) at a price of par. The
-        Euro Area and German curves are zero-coupon curves, so every maturity is a
-        zero-coupon bond.
+        where zeta is the vector of the N coefficients zeta_j, W the matrix of W(u_j, u_k), C' the
+        transpose of C, alpha the convergence speed, u_j are the cash flow times of the instruments, C their cash
+        flows and m their prices. The instruments are the curve's quotes of the day up to the last liquid point: the
+        bills (a year or less) as zero-coupon bonds whose price follows from their yield in the country's quote
+        convention, and the longer maturities as par bonds paying their par yield in coupons twice a year (once for
+        Sweden and Norway) at a price of par. The Euro Area and German curves are zero-coupon curves, so every
+        maturity is a zero-coupon bond.
 
         The convergence speed α, EIOPA's alpha, sets how fast the forward rate converges to
         the UFR. By default it is set as EIOPA does: the smallest alpha of at least 0.05 for which the instantaneous forward
@@ -2336,10 +2336,11 @@ class CurvesFixedIncome:
         The formula is as follows:
 
         - Carry = (1 + z(T))^h - (1 + r)^h
-        - Roll-Down = (1 + z(T))^T / (1 + z(T - h))^(T - h) - (1 + z(T))^h
-        - Total = Carry + Roll-Down = P(T - h) / P(T) - (1 + r)^h
+        - Roll Down = (1 + z(T))^T / (1 + z(T - h))^(T - h) - (1 + z(T))^h
+        - Total = Carry + Roll Down
+        - Total = P(T - h) / P(T) - (1 + r)^h
 
-        where:
+        where Roll Down is the Roll-Down and:
 
         - z(m) = The zero-coupon rate of maturity m, annually compounded
         - P(m) = (1 + z(m))^(-m), the price of a zero-coupon bond paying 1 at m
@@ -2366,8 +2367,8 @@ class CurvesFixedIncome:
         To first order, with D = (T - h) / (1 + z(T)) the modified duration (annual
         compounding) of the bond at the horizon, as Koijen et al. (2018) approximate it:
 
-        - Carry ≈ (z(T) - r) × h
-        - Roll-Down ≈ -D × (z(T - h) - z(T))
+        - Carry Approximation = (z(T) - r) * h
+        - Roll Down Approximation = -D * (z(T - h) - z(T))
 
         For more information, see the following sources:
 
@@ -2956,8 +2957,10 @@ class CurvesFixedIncome:
 
         The formula for the continuously compounded zero-coupon yield y at a maturity of m years is as follows:
 
-        - y(m) = β0 + β1 × (1 - e^(-m/τ1)) / (m/τ1) + β2 × [(1 - e^(-m/τ1)) / (m/τ1) - e^(-m/τ1)]
-          + β3 × [(1 - e^(-m/τ2)) / (m/τ2) - e^(-m/τ2)]
+        - y(m) = beta_0 + beta_1 * (1 - exp(-m / tau_1)) / (m / tau_1) + beta_2 * ((1 - exp(-m / tau_1)) /
+          (m / tau_1) - exp(-m / tau_1)) + beta_3 * ((1 - exp(-m / tau_2)) / (m / tau_2) - exp(-m / tau_2))
+
+        where beta_0 to beta_3 are Beta 0 to Beta 3 and tau_1 and tau_2 are Tau 1 and Tau 2.
 
         When Tau 1 and Tau 2 are close, the two curvature loadings nearly coincide, so the fit can give Beta 2 and
         Beta 3 large values of opposite sign (with the level moving into Beta 1): the curve they describe, and the
@@ -3221,8 +3224,11 @@ class CurvesFixedIncome:
 
         The formula is as follows:
 
-        - Type 1 Equity Charge = 0.39 + Symmetric Adjustment, for equities listed in the EEA or OECD
-        - Type 2 Equity Charge = 0.49 + Symmetric Adjustment, for other equities
+        - Equity Charge_1 = 0.39 + Symmetric Adjustment
+        - Equity Charge_2 = 0.49 + Symmetric Adjustment
+
+        where Equity Charge_1 is the charge of type 1 equities, listed in the EEA or OECD, and Equity
+        Charge_2 that of type 2, the other equities.
 
         Every value is a decimal fraction (0.0771 for 7.71%). Weekly and monthly periods take the value on
         the last day of each period, which is the value insurers apply at that reporting date.

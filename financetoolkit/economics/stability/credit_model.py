@@ -21,10 +21,10 @@ def get_credit_impulse(
     - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
       No. 218.
 
-    The formula is as follows:
+    The formula is as follows, with X(t-periods) the value `periods` periods earlier:
 
-    - New Credit (t) = Credit (t) - Credit (t - periods)
-    - Credit Impulse (t) = New Credit (t) / GDP (t) - New Credit (t - periods) / GDP (t - periods)
+    - New Credit = Credit - Credit(t-periods)
+    - Credit Impulse = New Credit / GDP - New Credit(t-periods) / GDP(t-periods)
 
     With quarterly data and four periods the new credit is that of the last year, against the GDP of that year (the
     sum of its four quarters), and the impulse compares it with the year before, Biggs' year-over-year impulse, the

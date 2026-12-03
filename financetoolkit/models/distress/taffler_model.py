@@ -84,7 +84,7 @@ def get_no_credit_interval(
     The formula is as follows:
 
         - Daily Operating Expenses = (Sales - Profit Before Tax - Depreciation) / Days
-        - No-Credit Interval = (Quick Assets - Current Liabilities) / Daily Operating Expenses
+        - No Credit Interval = (Quick Assets - Current Liabilities) / Daily Operating Expenses
 
     Args:
         quick_assets (float | pd.Series | pd.DataFrame): The current assets less inventories.
@@ -123,10 +123,10 @@ def get_taffler_z_score(
 
     The formula is as follows:
 
-        - z = 3.20 + 12.18 X1 + 2.50 X2 - 10.68 X3 + 0.029 X4
+        - z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
 
-    With X1 the Profit Before Tax to Current Liabilities Ratio, X2 the Current Assets to Total Liabilities
-    Ratio, X3 the Current Liabilities to Total Assets Ratio and X4 the No-Credit Interval in days.
+    With X_1 the Profit Before Tax to Current Liabilities Ratio, X_2 the Current Assets to Total Liabilities
+    Ratio, X_3 the Current Liabilities to Total Assets Ratio and X_4 the No-Credit Interval in days.
 
     Args:
         profit_before_tax_to_current_liabilities_ratio (float | pd.Series | pd.DataFrame): X1, the Profit

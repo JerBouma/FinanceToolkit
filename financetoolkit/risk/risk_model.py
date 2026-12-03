@@ -2101,6 +2101,7 @@ def get_hill_estimator(
     returns: pd.Series | pd.DataFrame,
     k: int | float = 0.1,
     tail: str = "left",
+    method: str = "hill",
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Hill Estimator of the tail index of returns: how heavy the tail of the
@@ -2127,6 +2128,20 @@ def get_hill_estimator(
     the right tail the raw (positive) returns are used instead, so only days with a
     positive return contribute.
 
+    Two other estimators of the shape xi use the same order statistics. Pickands' (1975)
+    estimator also holds for tails that are not heavy (xi of 0 or below) and needs 4k
+    observations; the moment estimator of Dekkers, Einmahl and de Haan (1989) extends the
+    Hill estimator with its second moment and is valid for every sign of xi:
+
+    - xi_pickands = (1 / ln 2) * ln[(X_(k) - X_(2k)) / (X_(2k) - X_(4k))]
+    - M_j = (1 / k) * SUM_{i=1}^{k} [ln(X_(i)) - ln(X_(k+1))]^j
+    - xi_moment = M_1 + 1 - 0.5 / (1 - M_1^2 / M_2)
+
+    Their tail index is 1 / xi for a positive xi. The large-sample Standard Errors are
+    xi * SQRT(2^(2 xi + 1) + 1) / (2 (2^xi - 1) ln 2) / SQRT(k) for Pickands and
+    SQRT(1 + xi^2) / SQRT(k) for the moment estimator (with a positive xi), and the Standard
+    Error reported is that of xi for these two.
+
     The choice of `k` trades off bias against variance: too large a `k` pulls in
     observations from the center of the distribution (biasing `alpha` upward, i.e.
     understating tail heaviness), while too small a `k` leaves too few observations
@@ -2139,6 +2154,12 @@ def get_hill_estimator(
 
     - Hill, B.M. (1975). "A Simple General Approach to Inference About the Tail of a
     Distribution." The Annals of Statistics, 3(5), 1163-1174.
+    - Pickands, J. (1975). "Statistical Inference Using Extreme Order Statistics." The Annals
+    of Statistics, 3(1), 119-131.
+    - Dekkers, A.L.M., Einmahl, J.H.J. and de Haan, L. (1989). "A Moment Estimator for the
+    Index of an Extreme-Value Distribution." The Annals of Statistics, 17(4), 1833-1855.
+    - de Haan, L. and Ferreira, A. (2006). "Extreme Value Theory: An Introduction." Springer,
+    chapter 3.
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
@@ -2150,17 +2171,21 @@ def get_hill_estimator(
         tail (str, optional): Which tail to estimate. Options are: "left" (the loss tail,
         i.e. the negated returns), "right" (the gain tail, i.e. the raw returns).
         Defaults to "left".
+        method (str, optional): The estimator. Options are: "hill" (Hill), "pickands"
+        (Pickands), "moment" (Dekkers, Einmahl and de Haan). Defaults to "hill".
 
     Returns:
-        pd.Series | pd.DataFrame: The Hill tail index (alpha), the Hill shape
-        parameter (xi, its reciprocal), its Standard Error and the number of order
-        statistics `k` actually used, as a pd.Series if returns is a pd.Series,
+        pd.Series | pd.DataFrame: The tail index (alpha), the shape parameter (xi, its
+        reciprocal), its Standard Error and the number of order statistics `k` actually
+        used, with the rows named after the estimator ("Hill Tail Index", "Pickands Tail
+        Index", "Moment Tail Index"), as a pd.Series if returns is a pd.Series,
         otherwise as a pd.DataFrame with one column per asset.
 
     Raises:
-        ValueError: If `tail` is not one of "left" or "right".
+        ValueError: If `tail` is not one of "left" or "right", or the method is unknown.
     """
     check_option("tail", tail, ("left", "right"))
+    check_option("method", method, ("hill", "pickands", "moment"))
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -2170,7 +2195,7 @@ def get_hill_estimator(
 
             for sub_period in periods:
                 period_data = returns.loc[sub_period].aggregate(
-                    get_hill_estimator, k=k, tail=tail
+                    get_hill_estimator, k=k, tail=tail, method=method
                 )
 
                 if not period_data.empty:
@@ -2182,7 +2207,9 @@ def get_hill_estimator(
 
         return pd.DataFrame(
             {
-                column: get_hill_estimator(returns[column], k=k, tail=tail)
+                column: get_hill_estimator(
+                    returns[column], k=k, tail=tail, method=method
+                )
                 for column in returns.columns
             }
         )
@@ -2194,6 +2221,11 @@ def get_hill_estimator(
         number_of_order_statistics = int(k * n) if isinstance(k, float) else k
         # At least one order statistic when there is data, and none when there is not (a period before a ticker listed, or without a single loss or gain), so the count reports what was actually used.  # noqa: E501
         number_of_order_statistics = max(number_of_order_statistics, 1) if n else 0
+
+        if method != "hill":
+            return tail_shape_estimate(
+                tail_values.to_numpy(), number_of_order_statistics, method
+            )
 
         if number_of_order_statistics < n:
             order_statistics = tail_values.to_numpy()[:number_of_order_statistics]
@@ -2225,6 +2257,51 @@ def get_hill_estimator(
         )
 
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+
+def tail_shape_estimate(tail_values: np.ndarray, k: int, method: str) -> pd.Series:
+    """
+    The Pickands or moment (Dekkers, Einmahl and de Haan) estimate of the tail shape from the
+    tail values sorted in descending order, for get_hill_estimator.
+
+    Args:
+        tail_values (np.ndarray): The strictly positive tail values, largest first.
+        k (int): The number of order statistics.
+        method (str): "pickands" or "moment".
+
+    Returns:
+        pd.Series: The Tail Index, Shape (xi), Standard Error of xi and Observations Used
+        (k), with the estimator's name in the first two rows; NaN without enough values.
+    """
+    name = "Pickands" if method == "pickands" else "Moment"
+    xi = standard_error = np.nan
+
+    if method == "pickands" and 0 < 4 * k <= len(tail_values):
+        # X_(k), X_(2k) and X_(4k) are the k-th, 2k-th and 4k-th largest values.
+        first, second, fourth = tail_values[[k - 1, 2 * k - 1, 4 * k - 1]]
+        if first > second > fourth:
+            xi = np.log((first - second) / (second - fourth)) / np.log(2)
+            standard_error = (
+                abs(xi)
+                * np.sqrt(2 ** (2 * xi + 1) + 1)
+                / (2 * abs(2**xi - 1) * np.log(2))
+                / np.sqrt(k)
+            )
+    elif method == "moment" and 0 < k < len(tail_values):
+        logs = np.log(tail_values[:k]) - np.log(tail_values[k])
+        first_moment, second_moment = logs.mean(), (logs**2).mean()
+        if second_moment > 0 and first_moment**2 < second_moment:
+            xi = first_moment + 1 - 0.5 / (1 - first_moment**2 / second_moment)
+            standard_error = np.sqrt(1 + xi**2) / np.sqrt(k) if xi > 0 else np.nan
+
+    return pd.Series(
+        {
+            f"{name} Tail Index": 1 / xi if xi > 0 else np.nan,
+            f"{name} Shape (xi)": xi,
+            "Standard Error": standard_error,
+            "Observations Used (k)": k,
+        }
+    )
 
 
 @by_own_trading_days

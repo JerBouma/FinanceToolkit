@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import integrate, stats
+from scipy.optimize import brentq
 
 from financetoolkit.risk.value_at_risk import var_model
 
@@ -832,3 +833,41 @@ def test_get_mean_excess_function(recorder):
     assert default.index[0] == 0.8 and default.index[-1] == 0.99
 
     recorder.capture(result.round(6))
+
+
+def test_the_expectile_var_matches_the_normal_expectile():
+    returns = np.random.default_rng(2).normal(0, 1, 400_000)
+
+    # The expectile of the standard normal solves alpha * (φ(e) - e(1 - Φ(e))) = (1 - alpha) * (φ(e) + e Φ(e)).
+    theoretical = brentq(
+        lambda level: 0.05
+        * (stats.norm.pdf(level) - level * (1 - stats.norm.cdf(level)))
+        - 0.95 * (stats.norm.pdf(level) + level * stats.norm.cdf(level)),
+        -5,
+        5,
+    )
+
+    assert var_model.get_var_expectile(pd.Series(returns), 0.05) == pytest.approx(
+        theoretical, abs=0.01
+    )
+    # The 0.15% expectile of a normal distribution is about its 1% quantile.
+    assert var_model.get_expectile(returns, 0.00145) == pytest.approx(
+        stats.norm.ppf(0.01), abs=0.02
+    )
+
+
+def test_the_expectile_var_balances_the_weighted_gains_and_losses():
+    returns = pd.DataFrame(
+        {"A": [-0.05, -0.02, 0.01, 0.03, 0.04], "B": [0.01] * 5},
+        index=pd.MultiIndex.from_product([["2024"], range(5)]),
+    )
+
+    result = var_model.get_var_expectile(returns, 0.1)
+    level = result.loc["2024", "A"]
+    values = returns["A"].to_numpy()
+
+    assert 0.1 * np.clip(values - level, 0, None).sum() == pytest.approx(
+        0.9 * np.clip(level - values, 0, None).sum()
+    )
+    # Constant returns have no expectile to solve for.
+    assert np.isnan(result.loc["2024", "B"])

@@ -959,6 +959,7 @@ class Performance:
             "upside",
             "downside",
             "frazzini_pedersen",
+            "fama",
         ] = "ols",
         lags: int = 1,
         rounding: int | None = None,
@@ -996,7 +997,7 @@ class Performance:
 
         See definition: https://en.wikipedia.org/wiki/Beta_(finance)
 
-        Also known as: market sensitivity, systematic risk.
+        Also known as: market sensitivity, systematic risk, Fama beta, total risk beta.
 
         Shares similar logic:
         - empyrical, roll_alpha_beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1058
@@ -1019,6 +1020,7 @@ class Performance:
                 - "scholes_williams": the lagged, same and leading slopes over the benchmark's
                   autocorrelation (Scholes and Williams, 1977).
                 - "upside" or "downside": the OLS Beta on the days the benchmark rose or fell.
+                - "fama": Fama's total risk beta, the standard deviation of the asset over that of the benchmark.
                 - "frazzini_pedersen": the correlation of overlapping three-day log returns over five years
                   times the ratio of the daily volatilities over one year, shrunk 0.6 / 0.4 towards 1, at the
                   end of each period (Frazzini and Pedersen, 2014).
@@ -1071,6 +1073,13 @@ class Performance:
         it, so each period shows the Beta of its last day, `rolling` does not apply, and the first values
         need three years of daily returns from the start date (Frazzini, A. and Pedersen, L.H. (2014).
         "Betting Against Beta." Journal of Financial Economics, 111(1), 1-25).
+
+        - Fama's (1972) beta, σ_asset / σ_benchmark, is the Beta the asset would have if it moved perfectly with
+        the benchmark: its total risk in units of market risk. Fama's decomposition of a portfolio's return uses
+        it to split the return for selectivity into net selectivity and the return the portfolio needs for
+        being undiversified (Fama, E.F. (1972). "Components of Investment Performance." The Journal of Finance,
+        27(3), 551-567; Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
+        Wiley, 2nd edition).
 
         As an example:
 
@@ -4091,6 +4100,8 @@ class Performance:
         self,
         period: str | None = None,
         rolling: int | None = None,
+        upside_order: float = 1.0,
+        downside_order: float = 2.0,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -4128,12 +4139,22 @@ class Performance:
         As with the Sortino Ratio, the result is a ratio of the observations within the period
         and is not annualized.
 
-        For more information, see the following paper:
+        Farinelli and Tibiletti (2008) generalize the ratio with free orders for the gains (p) and
+        the losses (q), of which the Upside Potential Ratio is the case p = 1 and q = 2. A higher p
+        rewards large gains more and a higher q penalizes large losses more, so investors who fear
+        crashes rank assets with a high q:
+
+        - Farinelli-Tibiletti Ratio = ((1 / N) * SUM( MAX(Excess Return, 0)^p ))^(1/p) /
+          ((1 / N) * SUM( MAX(-Excess Return, 0)^q ))^(1/q)
+
+        For more information, see the following papers:
 
         - Sortino, F.A., van der Meer, R., & Plantinga, A. (1999). "The Dutch Triangle."
         Journal of Portfolio Management, 26(1), 50-57.
+        - Farinelli, S. and Tibiletti, L. (2008). "Sharpe Thinking in Asset Ranking with One-Sided
+        Measures." European Journal of Operational Research, 185(3), 1542-1547.
 
-        Also known as: UPR.
+        Also known as: UPR, Farinelli-Tibiletti ratio, one-sided variability ratio.
 
         Shares similar logic:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
@@ -4146,6 +4167,10 @@ class Performance:
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 ratio is calculated over a rolling window of this many periods across the full return history
                 instead of per `period`. At least 2. Defaults to None.
+            upside_order (float, optional): The order p of the gains, above 0. Defaults to 1, the Upside
+                Potential Ratio.
+            downside_order (float, optional): The order q of the losses, above 0. Defaults to 2, the Upside
+                Potential Ratio.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -4211,14 +4236,19 @@ class Performance:
                 self._risk_free_rate_data[period][period_returns.columns],
             )
             upside_potential_ratio = performance_model.get_upside_potential_ratio(
-                excess_return, window=rolling
+                excess_return,
+                window=rolling,
+                upside_order=upside_order,
+                downside_order=downside_order,
             )
         else:
             excess_return = self._get_column(
                 period, "Excess Return", within_period=True
             )
             upside_potential_ratio = performance_model.get_upside_potential_ratio(
-                excess_return
+                excess_return,
+                upside_order=upside_order,
+                downside_order=downside_order,
             )
 
         return finalize_dataset(

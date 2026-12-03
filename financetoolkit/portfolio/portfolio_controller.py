@@ -841,6 +841,25 @@ class Portfolio:
         three-fund portfolio, Warren Buffett's 90/10, Nassim Taleb's barbell, a target-date
         glide path and more.
 
+        For more information, see the following sources:
+
+        - Vanguard (2026). "Vanguard Balanced Index Fund Summary Prospectus." 28 April 2026, p. 1 (60/40):
+          https://personal1.vanguard.com/pub/Pdf/sp502.pdf
+        - Vanguard (2026). "Vanguard Target Retirement Funds Prospectus." 28 January 2026, p. 111
+          (target-date glide path): https://personal1.vanguard.com/pub/Pdf/p308.pdf
+        - Bogleheads wiki, "Three-fund portfolio" (three-fund portfolio):
+          https://web.archive.org/web/20250806074811/https://www.bogleheads.org/wiki/Three-fund_portfolio
+        - Portfolio Charts, "Golden Butterfly" (Golden Butterfly):
+          https://portfoliocharts.com/portfolios/golden-butterfly-portfolio/
+        - Robbins, A. (2014). "MONEY: Master the Game." Simon & Schuster (All Weather).
+        - Browne, H. (1999). "Fail-Safe Investing." St. Martin's Press (Permanent Portfolio).
+        - Buffett, W.E. (2014). "Berkshire Hathaway Inc. 2013 Shareholder Letter." p. 20 (90/10):
+          https://www.berkshirehathaway.com/letters/2013ltr.pdf
+        - Taleb, N.N. (2007). "The Black Swan: The Impact of the Highly Improbable." Random House
+          (barbell).
+        - Fama, E.F. and French, K.R. (1992). "The Cross-Section of Expected Stock Returns." The Journal
+          of Finance, 47(2), 427-465 (small-cap value tilt).
+
         Returns:
             pd.DataFrame: Per preset (by identifier) its Name, Description, Holdings,
             Rebalancing and Aliases.
@@ -1384,6 +1403,16 @@ class Portfolio:
         The method can retrieve data for a single benchmark ticker or for multiple benchmarks depending
         on the portfolio tickers. The resulting benchmark data is returned in a structured DataFrame.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             benchmark_ticker (str | None): The benchmark ticker symbol. Another ticker than the current
                 benchmark replaces it for every later method of the Portfolio, such as the Benchmark Return,
@@ -1756,6 +1785,16 @@ class Portfolio:
         handle currency conversions if the portfolio’s transaction currency does not match the historical
         data's currency.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             rounding (int | None, optional): An optional integer specifying the number of decimal places to round the
                 historical price data. If None, the default rounding value is used. Defaults to None.
@@ -2122,6 +2161,16 @@ class Portfolio:
         The resulting overview includes information about the positions, such as the value, performance, and other
         key metrics. The data is rounded to the specified precision before being returned.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             rounding (int | None, optional): An optional integer specifying the number of decimal places to round the data.
                 If None, the default rounding precision is used. Defaults to None.
@@ -2292,6 +2341,16 @@ class Portfolio:
         generated based on the portfolio dataset and benchmark data, and is rounded to the specified precision
         before being returned.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             include_portfolio (bool): A boolean flag indicating whether the portfolio itself should be included
                 in the overview. Defaults to `True`.
@@ -2451,6 +2510,16 @@ class Portfolio:
         If the necessary data has not been collected, it triggers the collection of historical
         and benchmark data.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str | None): The time period for which portfolio performance metrics should be calculated.
                 Options are: "daily", "weekly", "monthly", "quarterly", "yearly". Defaults to None, which is
@@ -2571,6 +2640,16 @@ class Portfolio:
         to use different methods for calculating PnL (FIFO, LIFO, or AVERAGE). The method
         ensures that necessary historical and benchmark data is available before performing
         calculations.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             rounding (int | None): The number of decimal places to round the output to.
@@ -2739,6 +2818,16 @@ class Portfolio:
         Sales are reported but left out of the return: the units sold in a period were usually bought
         in an earlier one, and their proceeds would credit this period's purchases with the gains of
         earlier ones. Units are valued at the traded closing price and receive their dividends as cash.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             period (str | None, optional): The time period for which transaction performance metrics should be

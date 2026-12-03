@@ -83,6 +83,13 @@ class ProfitabilityModels:
         Also known as: DuPont, ROE decomposition, three-factor DuPont, extended DuPont, five-factor DuPont,
         ROE breakdown.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Soliman, M.T. (2008). "The Use of DuPont Analysis by Market Participants." The Accounting
+          Review, 83(3), 823-853.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -299,6 +306,13 @@ class ProfitabilityModels:
 
         Also known as: Nissim-Penman decomposition, ROCE decomposition, advanced DuPont analysis.
 
+        For more information, see the following papers:
+
+        - Nissim, D. and Penman, S.H. (2001). "Ratio Analysis and Equity Valuation: From Research to
+          Practice." Review of Accounting Studies, 6(1), 109-154.
+        - Soliman, M.T. (2008). "The Use of DuPont Analysis by Market Participants." The Accounting
+          Review, 83(3), 823-853.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -330,10 +344,6 @@ class ProfitabilityModels:
                 Equity per ticker and period.
 
         Notes:
-            - Nissim, D. and S. H. Penman, "Ratio Analysis and Equity Valuation: From Research to
-            Practice," Review of Accounting Studies 6, 2001, pp. 109-154.
-            - Soliman, M.T., "The Use of DuPont Analysis by Market Participants," The Accounting
-            Review 83(3), 2008, pp. 823-853.
             - The Return on Common Equity equals Net Income / Average Common Equity exactly, as the
             net operating assets are the net financial obligations plus the common equity and the
             operating income the net income plus the net financial expense. It differs from the
@@ -519,6 +529,11 @@ class ProfitabilityModels:
         Also known as: earnings and multiple decomposition, P/E expansion and contraction,
         multiple expansion, return attribution by earnings growth and re-rating.
 
+        For more information, see the following book:
+
+        - Bogle, J.C. (1999). "Common Sense on Mutual Funds: New Imperatives for the Intelligent
+          Investor." Wiley.
+
         Args:
             lag (int | None, optional): The number of periods the window spans. Defaults to None,
                 which compares each period with the same period a year earlier: 1 with annual
@@ -692,6 +707,10 @@ class ProfitabilityModels:
 
         Also known as: SGR, self-sustainable growth rate.
 
+        For more information, see the following paper:
+
+        - Higgins, R.C. (1977). "How Much Growth Can a Firm Afford?" Financial Management, 6(3), 7-16.
+
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
             growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
@@ -799,6 +818,11 @@ class ProfitabilityModels:
             - IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
 
         Also known as: IGR.
+
+        For more information, see the following book:
+
+        - Ross, S.A., Westerfield, R.W. and Jordan, B.D. (2022). "Fundamentals of Corporate Finance."
+          McGraw-Hill, 13th edition, chapter 4 (Long-Term Financial Planning and Growth).
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.

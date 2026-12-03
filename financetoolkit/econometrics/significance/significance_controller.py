@@ -148,6 +148,9 @@ class SignificanceEconometrics:
         growth rate (CAGR), annualised change, peak to trough, time to recover the peak,
         change in percentage points, how often at or below a level, the last time above a level.
 
+        Referenced against:
+        - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
+
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
                 yearly); the weekly to yearly periods take the last value of each period. Defaults to
@@ -335,6 +338,9 @@ class SignificanceEconometrics:
 
         Also known as: sigma move, largest move since, biggest daily rise since, standardized
         change, yield move significance.
+
+        Referenced against:
+        - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly

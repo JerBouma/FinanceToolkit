@@ -1191,3 +1191,18 @@ def test_hansen_linear_model_stability_matches_statsmodels():
     # Hansen (1992), Table 1: the 5% critical value of three parameters is 1.01.
     assert ours["Joint Critical Value (5%)"] == pytest.approx(1.01, abs=0.02)
     assert ours["Beta P-Value"] < 0.01
+
+
+# Twenty values; the percentiles below come from scipy 1.16.3 stats.percentileofscore with
+# kind="mean" (ties count half) of the latest value against the earlier ones.
+PERCENTILE_VALUES = pd.Series(
+    [0.012, -0.023, 0.004, 0.031, -0.008, -0.041, 0.017, 0.009, -0.002, 0.026]
+    + [-0.015, 0.006, -0.033, 0.021, 0.001, -0.012, 0.038, -0.005, 0.014, -0.019],
+    index=pd.date_range("2024-01-01", periods=20, freq="D"),
+)
+
+
+def test_level_percentile_matches_scipy_percentileofscore():
+    result = diagnostics_model.get_level_significance(PERCENTILE_VALUES)
+
+    assert result["Percentile"] == pytest.approx(15.789473684210527 / 100, rel=1e-12)

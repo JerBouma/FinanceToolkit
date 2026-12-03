@@ -1913,9 +1913,11 @@ def get_mean_absolute_deviation(
     Variance and Volatility, it does not square the deviations, making it less sensitive to
     outliers.
 
+    Referenced against:
+    - Riskfolio-Lib, MAD: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.MAD
+
     Shares similar logic:
     - PerformanceAnalytics (R), MeanAbsoluteDeviation: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MeanAbsoluteDeviation.R#L29
-    - Riskfolio-Lib, MAD: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.MAD
     - skfolio, mean_absolute_deviation: https://skfolio.org/generated/skfolio.measures.mean_absolute_deviation.html
 
     Args:
@@ -1975,6 +1977,9 @@ def get_coefficient_of_variation(
     which a raw standard deviation cannot do.
 
     Also known as: relative standard deviation.
+
+    Referenced against:
+    - scipy, variation (ddof=1): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.variation.html
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns.

@@ -61,6 +61,16 @@ class CycleTechnicals:
         Collect the cycle indicators of every ticker in one table: the length, phase and turning points of the
         cycles in the prices.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),

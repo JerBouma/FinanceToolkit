@@ -122,11 +122,12 @@ class QualityModels:
         from the score in the reporting currency. The score compares a company with itself, so the Toolkit without
         a currency and with convert_currency=False gives it on the statements as reported.
 
-        Please see Piotroski, Joseph D. "Value Investing: The Use of Historical Financial Statement
-        Information to Separate Winners from Losers." Journal of Accounting Research, Vol. 38,
-        Supplement, 2000, pp. 1-41.
-
         Also known as: Piotroski F-score, financial strength, quality score.
+
+        For more information, see the following paper:
+
+        - Piotroski, J.D. (2000). "Value Investing: The Use of Historical Financial Statement Information
+          to Separate Winners from Losers." Journal of Accounting Research, 38(Supplement), 1-41.
 
         Args:
             trailing (int | None, optional): The trailing period to use for the calculation. The window
@@ -1251,6 +1252,13 @@ class QualityModels:
 
         Also known as: QMJ, Quality Minus Junk, quality factor, quality composite.
 
+        For more information, see the following papers:
+
+        - Asness, C.S., Frazzini, A. and Pedersen, L.H. (2019). "Quality Minus Junk." Review of
+          Accounting Studies, 24(1), 34-112.
+        - Novy-Marx, R. (2013). "The Other Side of Value: The Gross Profitability Premium." Journal of
+          Financial Economics, 108(1), 1-28.
+
         Args:
             growth_years (int, optional): The number of years over which the growth and the
                 earnings volatility are measured. Defaults to 5, as in the paper.
@@ -1285,9 +1293,6 @@ class QualityModels:
         of five years earlier; this takes the change in the profitability ratios themselves,
         and it leaves out the idiosyncratic volatility of the safety component.
         - A ticker without one of the components has no Quality Score.
-        - Asness, C. S., A. Frazzini and L. H. Pedersen, "Quality Minus Junk," Review of
-        Accounting Studies 24, 2019, pp. 34-112. Novy-Marx, R., "The Other Side of Value: The
-        Gross Profitability Premium," Journal of Financial Economics 108(1), 2013, pp. 1-28.
 
         As an example:
 

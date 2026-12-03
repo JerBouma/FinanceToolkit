@@ -75,6 +75,16 @@ class OverlapTechnicals:
         Collect the overlap indicators of every ticker in one table: the moving averages, bands and levels drawn on
         the same scale as the prices.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
@@ -2681,6 +2691,10 @@ class OverlapTechnicals:
         - Downtrend Level = Low + Ratio * (High - Low)
 
         Also known as: Fibonacci retracement, Fib levels, retracement levels.
+
+        For more information, see the following book:
+
+        - Murphy, J.J. (1999). "Technical Analysis of the Financial Markets." New York Institute of Finance.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:

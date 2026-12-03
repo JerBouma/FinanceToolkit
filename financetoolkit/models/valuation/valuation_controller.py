@@ -127,6 +127,12 @@ class ValuationModels:
 
         Also known as: EV breakdown, enterprise value components, EV bridge.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 18 (earnings multiples).
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -5152,6 +5158,10 @@ class ValuationModels:
 
         Also known as: FCFF, unlevered free cash flow.
 
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 15.
+
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
             growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
@@ -5287,6 +5297,10 @@ class ValuationModels:
             Change in Net Working Capital + Net Borrowing
 
         Also known as: FCFE, levered free cash flow.
+
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 14.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -5772,6 +5786,12 @@ class ValuationModels:
         Also known as: two-stage DDM, two-stage dividend discount model, three-stage DDM,
         three-stage dividend discount model.
 
+        For more information, see the following sources:
+
+        - Gordon, M. J. (1959). "Dividends, Earnings, and Stock Prices." The Review of Economics and
+          Statistics, 41(2), 99-105.
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 13.
+
         Args:
             rate_of_return (float, list or dict, optional): The required rate of return
             (discount rate) used to discount both phases. Can be one number to use for all
@@ -5932,6 +5952,12 @@ class ValuationModels:
 
         Also known as: H-Model, Fuller-Hsia model, H model dividend discount model.
 
+        For more information, see the following sources:
+
+        - Fuller, R.J. and Hsia, C.-C. (1984). "A Simplified Common Stock Valuation Model." Financial
+          Analysts Journal, 40(5), 49-56.
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 13.
+
         Args:
             rate_of_return (float, list or dict, optional): The required rate of return, which
                 must be greater than the stable growth rate; one number, or a list or dict with a
@@ -5976,8 +6002,6 @@ class ValuationModels:
         Share of each year, or with quarterly data the sum of the trailing four complete
         quarters. The first year of the window often covers only part of the year's
         dividends, so start the window a year before the first period you intend to read.
-        - Fuller, R. J. and C.-C. Hsia, "A Simplified Common Stock Valuation Model,"
-        Financial Analysts Journal 40(5), 1984, pp. 49-56.
 
         As an example:
 
@@ -6101,6 +6125,10 @@ class ValuationModels:
 
         Also known as: justified P/E, justified P/B, justified P/S, fundamental P/E, warranted
         multiples, justified price-to-sales.
+
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapters 18 to 20.
 
         Args:
             rate_of_return (float, list or dict, optional): The required rate of return on
@@ -6426,6 +6454,11 @@ class ValuationModels:
 
         Also known as: PVGO, growth value.
 
+        For more information, see the following book:
+
+        - Brealey, R.A., Myers, S.C. and Allen, F. (2020). "Principles of Corporate Finance." McGraw-Hill,
+          13th edition, chapter 4 (The Value of Common Stocks).
+
         Args:
             calculate_daily (bool, optional): Whether to calculate the PVGO using daily historical data.
             Defaults to False.
@@ -6613,6 +6646,11 @@ class ValuationModels:
 
         Also known as: Graham fair value.
 
+        For more information, see the following book:
+
+        - Graham, B. (1973). "The Intelligent Investor." Harper & Row, 4th revised edition,
+          chapter 14 (Stock Selection for the Defensive Investor).
+
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
             trailing (int | None, optional): The trailing period to use for the calculation. The window counts
@@ -6755,6 +6793,13 @@ class ValuationModels:
 
         Also known as: Graham formula, Graham growth formula, Benjamin Graham intrinsic value,
         revised Graham formula.
+
+        For more information, see the following sources:
+
+        - Graham, B. (1973). "The Intelligent Investor." Harper & Row, 4th revised edition,
+          chapter 11 (Security Analysis for the Lay Investor: General Approach).
+        - Graham, B. (1974). "The Decade 1965-1974: Its Significance for Financial Analysts." In
+          "The Renaissance of Value." Financial Analysts Research Foundation (the 4.4 / Y adjustment).
 
         Args:
             growth_rate (float, list or dict, optional): The expected annual growth rate of the

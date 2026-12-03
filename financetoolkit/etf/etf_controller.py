@@ -495,6 +495,10 @@ class ETF:
 
         Also known as: fund holdings, ETF constituents, fund portfolio.
 
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+
         Args:
             overwrite (bool, optional): Whether to retrieve the holdings again. Defaults to False.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -644,6 +648,15 @@ class ETF:
 
         Also known as: ETF holders, ETF exposure, ETF ownership, which ETFs hold a stock, reverse ETF lookup.
 
+        For more information, see the following paper:
+
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2018). "Do ETFs Increase Volatility?" The Journal
+          of Finance, 73(6), 2471-2535.
+
+        Data source:
+        - FinancialModelingPrep, ETF Asset Exposure (etf/asset-exposure):
+          https://site.financialmodelingprep.com/developer/docs/stable/etf-asset-exposure
+
         Args:
             overwrite (bool, optional): Whether to retrieve the holders again. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the shares, weights and market values
@@ -713,6 +726,10 @@ class ETF:
 
         Also known as: fund profile, ETF profile, fund information.
 
+        Data source:
+        - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
+          https://site.financialmodelingprep.com/developer/docs/stable/information
+
         Args:
             overwrite (bool, optional): Whether to retrieve the information again. Defaults to
                 False.
@@ -776,6 +793,10 @@ class ETF:
 
         Also known as: country allocation, geographic exposure, country exposure.
 
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Country Allocation (etf/country-weightings):
+          https://site.financialmodelingprep.com/developer/docs/stable/country-weighting
+
         Args:
             overwrite (bool, optional): Whether to retrieve the weightings again. Defaults to
                 False.
@@ -828,6 +849,10 @@ class ETF:
         from the Toolkit instance.
 
         Also known as: sector allocation, sector exposure, sector breakdown.
+
+        Data source:
+        - FinancialModelingPrep, ETF Sector Weighting (etf/sector-weightings):
+          https://site.financialmodelingprep.com/developer/docs/stable/sector-weighting
 
         Args:
             overwrite (bool, optional): Whether to retrieve the weightings again. Defaults to
@@ -901,6 +926,18 @@ class ETF:
         moved since, not what the fund trades at.
 
         Also known as: ETF profile, expense ratio, assets under management, premium discount.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
+          https://site.financialmodelingprep.com/developer/docs/stable/information
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             stale_nav (bool, optional): Whether to give the premium for a NAV that is not
@@ -1140,6 +1177,21 @@ class ETF:
 
         Also known as: tracking difference, tracking error, index tracking.
 
+        For more information, see the following paper:
+
+        - Roll, R. (1992). "A Mean/Variance Analysis of Tracking Error." The Journal of
+          Portfolio Management, 18(4), 13-22.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The return frequency. Options are: "daily" (daily returns), "weekly"
                 (weekly returns), "monthly" (monthly returns), "quarterly" (quarterly returns), "yearly" (yearly
@@ -1279,6 +1331,16 @@ class ETF:
         - Herfindahl Hirschman Index = sum(i=1..N, (w_i / sum(j=1..N, w_j))^2)
         - Effective Number of Holdings = 1 / Herfindahl Hirschman Index
 
+        For more information, see the following papers:
+
+        - Hirschman, A.O. (1964). "The Paternity of an Index." The American Economic Review, 54(5), 761.
+        - Laakso, M. and Taagepera, R. (1979). "'Effective' Number of Parties: A Measure with
+          Application to West Europe." Comparative Political Studies, 12(1), 3-27.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+
         Args:
             merge_share_classes (bool, optional): Whether to merge the share classes of one issuer
                 (e.g. GOOGL and GOOG) into one holding before measuring, by the issuer code of their
@@ -1369,6 +1431,15 @@ class ETF:
         can be compared on positions some weeks apart.
 
         Also known as: ETF overlap, portfolio overlap, holdings overlap.
+
+        For more information, see the following paper:
+
+        - Cremers, K.J.M., & Petajisto, A. (2009). "How Active Is Your Fund Manager? A New
+          Measure That Predicts Performance." Review of Financial Studies, 22(9), 3329-3365.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -1498,6 +1569,17 @@ class ETF:
 
         Also known as: look-through valuation, fund P/E, weighted average P/E, portfolio
         valuation.
+
+        For more information, see the following paper:
+
+        - Baker, M. and Ruback, R.S. (1999). "Estimating Industry Multiples." Working paper,
+          Harvard University.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - FinancialModelingPrep, Financial Ratios TTM (ratios-ttm):
+          https://site.financialmodelingprep.com/developer/docs/stable/metrics-ratios-ttm
 
         Args:
             holdings (int, optional): The number of largest holdings to value per fund.
@@ -1902,6 +1984,23 @@ class ETF:
         Also known as: contribution to return, index contribution, attribution of an index
         move, points contribution, sector contribution.
 
+        For more information, see the following book:
+
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
+          2nd edition, John Wiley & Sons.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             group_by (str, optional): What the contribution is given for. Options are: "holding" (every
                 holding), "sector" (every sector, from the holdings' company profiles). Defaults to "holding".
@@ -2037,6 +2136,23 @@ class ETF:
 
         Also known as: index ex technology, equal footing return, return without the largest
         holdings, ex-sector return.
+
+        For more information, see the following book:
+
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
+          2nd edition, John Wiley & Sons.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             exclude (str | list[str] | None, optional): The holdings (tickers, e.g. "NVDA") and

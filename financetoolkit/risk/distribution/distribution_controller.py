@@ -663,6 +663,9 @@ class DistributionRisk:
 
         Also known as: return histogram, frequency distribution of returns.
 
+        Referenced against:
+        - scipy, binned_statistic (statistic="count"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binned_statistic.html
+
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "daily".
@@ -754,6 +757,10 @@ class DistributionRisk:
         without scaling.
 
         Also known as: dispersion, spread.
+
+        For more information, see the following paper:
+
+        - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
@@ -871,6 +878,19 @@ class DistributionRisk:
         For a rolling period, `period` instead sets the frequency of the returns themselves and the measure is
         computed over a rolling window of `rolling` such returns, rather than from the daily returns within
         each period.
+
+        For more information, see the following paper:
+
+        - Konno, H. and Yamazaki, H. (1991). "Mean-Absolute Deviation Portfolio
+          Optimization Model and Its Applications to Tokyo Stock Market." Management
+          Science, 37(5), 519-531.
+
+        Referenced against:
+        - Riskfolio-Lib, MAD: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.MAD
+
+        Shares similar logic:
+        - PerformanceAnalytics (R), MeanAbsoluteDeviation: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MeanAbsoluteDeviation.R#L29
+        - skfolio, mean_absolute_deviation: https://skfolio.org/generated/skfolio.measures.mean_absolute_deviation.html
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
@@ -1003,6 +1023,15 @@ class DistributionRisk:
         each period.
 
         Also known as: relative standard deviation.
+
+        For more information, see the following paper:
+
+        - Pearson, K. (1896). "Mathematical Contributions to the Theory of Evolution. III. Regression,
+          Heredity, and Panmixia." Philosophical Transactions of the Royal Society of London. Series A,
+          187, 253-318.
+
+        Referenced against:
+        - scipy, variation (ddof=1): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.variation.html
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",

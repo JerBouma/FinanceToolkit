@@ -70,6 +70,14 @@ class CausalEconometrics:
         y on the fitted values. The covariance is the unadjusted one with the small-sample
         correction (linearmodels IV2SLS), with n observations and k coefficients.
 
+        For more information, see the following book:
+
+        - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
+          2nd edition, chapter 5.
+
+        Referenced against:
+        - linearmodels, IV2SLS: https://bashtage.github.io/linearmodels/iv/iv/linearmodels.iv.model.IV2SLS.html
+
         Args:
             dependent_ticker (str): The dependent (predicted) asset.
             endogenous_ticker (str | list[str]): The endogenous regressor asset(s) --
@@ -215,6 +223,16 @@ class CausalEconometrics:
         The regression is fitted by OLS with classical standard errors on the stacked (ticker,
         date) panel of `column` (Return by default). Treated_i is 1 for `treated_tickers` and 0
         for the control tickers, and Post_t is 1 on or after `treatment_date` and 0 before it.
+
+        For more information, see the following sources:
+
+        - Card, D. and Krueger, A.B. (1994). "Minimum Wages and Employment: A Case Study of the
+          Fast-Food Industry in New Jersey and Pennsylvania." The American Economic Review, 84(4), 772-793.
+        - Angrist, J.D. and Pischke, J.-S. (2009). "Mostly Harmless Econometrics: An Empiricist's
+          Companion." Princeton University Press, chapter 5.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
 
         Args:
             treated_tickers (str | list[str]): The asset(s) subject to the event/treatment.
@@ -388,6 +406,16 @@ class CausalEconometrics:
         kernel. The t-statistic follows a Student-t distribution with the two sides' residual
         degrees of freedom combined.
 
+        For more information, see the following papers:
+
+        - Imbens, G.W. and Lemieux, T. (2008). "Regression Discontinuity Designs: A Guide to Practice."
+          Journal of Econometrics, 142(2), 615-635.
+        - Lee, D.S. and Lemieux, T. (2010). "Regression Discontinuity Designs in Economics." Journal of
+          Economic Literature, 48(2), 281-355.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
         Args:
             dependent_ticker (str): The outcome asset.
             running_variable_ticker (str): The asset (or column) whose value determines
@@ -518,6 +546,17 @@ class CausalEconometrics:
         above (standard deviation with ddof=1). The m matched pairs give the ATT; its standard
         error uses ddof=1 and the t-statistic a Student-t distribution with m - 1 degrees of
         freedom.
+
+        For more information, see the following papers:
+
+        - Rosenbaum, P.R. and Rubin, D.B. (1983). "The Central Role of the Propensity Score in
+          Observational Studies for Causal Effects." Biometrika, 70(1), 41-55.
+        - Austin, P.C. (2011). "Optimal Caliper Widths for Propensity-Score Matching When Estimating
+          Differences in Means and Differences in Proportions in Observational Studies." Pharmaceutical
+          Statistics, 10(2), 150-161.
+
+        Referenced against:
+        - statsmodels, Logit: https://www.statsmodels.org/stable/generated/statsmodels.discrete.discrete_model.Logit.html
 
         Args:
             dependent_ticker (str): The outcome asset.
@@ -812,6 +851,14 @@ class CausalEconometrics:
 
         Also known as: CAR analysis, abnormal returns analysis, market model event
         study.
+
+        For more information, see the following paper:
+
+        - MacKinlay, A.C. (1997). "Event Studies in Economics and Finance." Journal of Economic
+          Literature, 35(1), 13-39.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
 
         Args:
             event_date (str): The date of the event (e.g. "2023-05-04"). Must fall

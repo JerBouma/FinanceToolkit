@@ -47,6 +47,7 @@ from financetoolkit.economics.sources import (
     boj_model,
     cboe_model,
     census_model,
+    damodaran_model as damodaran_premium_model,
     dnb_model,
     dol_model,
     ecb_model,
@@ -155,6 +156,13 @@ YAHOO_TICKER = "AAPL"
 # range its latest value must fall in. Without a range, rates must be decimals between
 # -5% and 50%, indices levels between 20 and 1000 and exchange rates positive.
 SOURCES = {
+    # Aswath Damodaran's implied equity risk premium of the S&P 500, at the start of every month.
+    "Damodaran monthly implied equity risk premium": (
+        lambda: damodaran_premium_model.get_implied_equity_risk_premium("monthly"),
+        "Implied Equity Risk Premium",
+        "monthly",
+        (0.01, 0.1),
+    ),
     # Eurostat, ONS, BLS, IBGE and the Statistics Bureau of Japan
     "Eurostat inflation rate": (
         lambda: eurostat_model.get_inflation_rate(START, END),
@@ -903,6 +911,12 @@ STATIC_SOURCES = {
         lambda: damodaran_model.get_industry_betas("United States", 2025),
         damodaran_model.UNLEVERED_BETA_COLUMN,
         (0.3, 2.0),
+    ),
+    # The implied equity risk premium of the S&P 500, of every year since 1960.
+    "Damodaran yearly implied equity risk premium": (
+        lambda: damodaran_premium_model.get_implied_equity_risk_premium("yearly"),
+        "Implied Equity Risk Premium",
+        (0.01, 0.1),
     ),
     "Damodaran synthetic rating table": (
         damodaran_model.get_synthetic_rating_table,

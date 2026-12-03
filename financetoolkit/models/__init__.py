@@ -193,6 +193,10 @@ _MODULES = {
         "parse_industry_betas",
         "parse_industry_sheet",
     ],
+    "financetoolkit.models.valuation.earnings_model": [
+        "get_lintner_dividend_model",
+        "get_normalized_earnings",
+    ],
     "financetoolkit.models.valuation.easton_model": [
         "get_claus_thomas_cost_of_capital",
         "get_forecast_dispersion",
@@ -208,6 +212,7 @@ _MODULES = {
     ],
     "financetoolkit.models.valuation.eva_model": [
         "get_economic_value_added",
+        "get_economic_value_added_momentum",
         "get_economic_value_added_spread",
         "get_invested_capital",
         "get_market_value_added",
@@ -218,7 +223,9 @@ _MODULES = {
     ],
     "financetoolkit.models.valuation.intrinsic_model": [
         "get_adjusted_present_value",
+        "get_competitive_advantage_period",
         "get_earnings_power_value",
+        "get_economic_profit_value",
         "get_equity_duration",
         "get_frankel_lee_value",
         "get_free_cash_flow_to_equity",
@@ -244,6 +251,7 @@ _MODULES = {
         "get_harmonic_mean",
         "get_latest_values",
         "get_peer_comparison",
+        "get_relative_valuation_regression",
     ],
     "financetoolkit.models.valuation.wacc_model": [
         "get_corporate_tax_rate",
@@ -289,6 +297,7 @@ __all__ = [
     "get_claus_thomas_cost_of_capital",
     "get_company_industries",
     "get_company_listing_codes",
+    "get_competitive_advantage_period",
     "get_conservatism",
     "get_corporate_tax_rate",
     "get_cost_of_debt",
@@ -316,7 +325,9 @@ __all__ = [
     "get_ebit_to_total_assets_ratio",
     "get_ebt_to_current_liabilities_ratio",
     "get_ebt_to_equity_ratio",
+    "get_economic_profit_value",
     "get_economic_value_added",
+    "get_economic_value_added_momentum",
     "get_economic_value_added_spread",
     "get_enterprise_value_breakdown",
     "get_equity_duration",
@@ -361,6 +372,7 @@ __all__ = [
     "get_kaplan_zingales_q",
     "get_latest_values",
     "get_leverage_index",
+    "get_lintner_dividend_model",
     "get_log_of_ebit_to_interest_expense_ratio",
     "get_log_of_tangible_total_assets",
     "get_log_of_total_assets",
@@ -388,6 +400,7 @@ __all__ = [
     "get_net_operating_profit_after_taxes",
     "get_nissim_penman_decomposition",
     "get_no_credit_interval",
+    "get_normalized_earnings",
     "get_number_of_shares_criteria",
     "get_ohlson_bankruptcy_probability",
     "get_ohlson_juettner_nauroth_cost_of_capital",
@@ -404,6 +417,7 @@ __all__ = [
     "get_rank_z_score",
     "get_reinvestment_rate",
     "get_relative_size",
+    "get_relative_valuation_regression",
     "get_relevered_beta",
     "get_reported_mask",
     "get_research_and_development_asset",
@@ -635,6 +649,10 @@ if TYPE_CHECKING:
         parse_industry_betas,
         parse_industry_sheet,
     )
+    from financetoolkit.models.valuation.earnings_model import (
+        get_lintner_dividend_model,
+        get_normalized_earnings,
+    )
     from financetoolkit.models.valuation.easton_model import (
         get_claus_thomas_cost_of_capital,
         get_forecast_dispersion,
@@ -650,6 +668,7 @@ if TYPE_CHECKING:
     )
     from financetoolkit.models.valuation.eva_model import (
         get_economic_value_added,
+        get_economic_value_added_momentum,
         get_economic_value_added_spread,
         get_invested_capital,
         get_market_value_added,
@@ -660,7 +679,9 @@ if TYPE_CHECKING:
     )
     from financetoolkit.models.valuation.intrinsic_model import (
         get_adjusted_present_value,
+        get_competitive_advantage_period,
         get_earnings_power_value,
+        get_economic_profit_value,
         get_equity_duration,
         get_frankel_lee_value,
         get_free_cash_flow_to_equity,
@@ -686,6 +707,7 @@ if TYPE_CHECKING:
         get_harmonic_mean,
         get_latest_values,
         get_peer_comparison,
+        get_relative_valuation_regression,
     )
     from financetoolkit.models.valuation.wacc_model import (
         get_corporate_tax_rate,

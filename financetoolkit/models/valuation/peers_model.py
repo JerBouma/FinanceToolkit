@@ -118,3 +118,63 @@ def get_peer_comparison(
         }
 
     return pd.DataFrame(rows).T
+
+
+def get_relative_valuation_regression(
+    multiple: pd.Series,
+    fundamentals: pd.DataFrame,
+) -> tuple[pd.Series, pd.Series]:
+    """
+    The multiple each company would trade at given its fundamentals, from a cross-sectional
+    regression of a valuation multiple on those fundamentals across the companies.
+
+    Damodaran (2012, chapters 18 to 20) regresses the multiple of every company in a market or
+    sector on the fundamentals that drive it in the discounted cash flow model (growth, payout,
+    risk and, for book and sales multiples, the return on equity or the margin). The fitted
+    multiple is what the market pays for those fundamentals on average, so a company trading
+    below it is cheap relative to the others:
+
+        - Multiple_i = a + b_1 * Fundamental_1,i + ... + b_k * Fundamental_k,i + e_i
+        - Predicted Multiple_i = a + b_1 * Fundamental_1,i + ... + b_k * Fundamental_k,i
+        - Mispricing_i = (Multiple_i - Predicted Multiple_i) / Predicted Multiple_i
+
+    Args:
+        multiple (pd.Series): The multiple per company.
+        fundamentals (pd.DataFrame): The fundamentals per company (rows), one per column.
+
+    Returns:
+        tuple[pd.Series, pd.Series]: The predicted multiple per company (NaN for a company
+        without every value), and the Intercept, a coefficient per fundamental, the R Squared and
+        the Observations. With no more companies than coefficients plus one, every value but the
+        Observations is NaN.
+
+    References:
+    - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapters 18 to 20.
+    """
+    data = pd.concat([multiple.rename("_multiple"), fundamentals], axis=1).dropna()
+    names = ["Intercept", *fundamentals.columns, "R Squared", "Observations"]
+    predicted = pd.Series(np.nan, index=multiple.index, dtype=float)
+
+    # A fit needs a residual degree of freedom beyond the coefficients.
+    if len(data) <= fundamentals.shape[1] + 1:
+        return predicted, pd.Series(
+            [np.nan] * (len(names) - 1) + [len(data)], index=names, dtype=float
+        )
+
+    design = np.column_stack([np.ones(len(data)), data[fundamentals.columns]])
+    target = data["_multiple"].to_numpy()
+    coefficients, *_ = np.linalg.lstsq(design, target, rcond=None)
+    residuals = target - design @ coefficients
+    total = target - target.mean()
+    r_squared = (
+        1 - (residuals @ residuals) / (total @ total) if total @ total > 0 else np.nan
+    )
+
+    complete = fundamentals.dropna().index
+    predicted.loc[complete] = coefficients[0] + fundamentals.loc[
+        complete
+    ].to_numpy() @ (coefficients[1:])
+
+    return predicted, pd.Series(
+        [*coefficients, r_squared, len(data)], index=names, dtype=float
+    )

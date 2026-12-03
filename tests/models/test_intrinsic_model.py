@@ -665,3 +665,80 @@ def test_the_walter_value_by_hand():
         pd.DataFrame({"A": [-0.1]}),
     )
     assert frame["A"].isna().all()
+
+
+def test_economic_profit_value_equals_the_dcf_with_the_same_assumptions():
+    nopat, capital, growth, perpetual, wacc, ronic, periods = (
+        100.0,
+        800.0,
+        0.06,
+        0.02,
+        0.09,
+        0.15,
+        5,
+    )
+    value = intrinsic_model.get_economic_profit_value(
+        net_operating_profit_after_taxes=nopat,
+        invested_capital=capital,
+        growth_rate=growth,
+        perpetual_growth_rate=perpetual,
+        weighted_average_cost_of_capital=wacc,
+        return_on_new_invested_capital=ronic,
+        cash_and_cash_equivalents=50.0,
+        total_debt=200.0,
+        shares_outstanding=10.0,
+        periods=periods,
+    )["Periods = 5"]
+
+    # The free cash flow is the NOPAT minus the growth in invested capital, and the terminal
+    # value McKinsey's value driver formula with the same RONIC.
+    years = np.arange(1, periods + 1)
+    projected = nopat * (1 + growth) ** years
+    free_cash_flow = projected - capital * (
+        (1 + growth) ** years - (1 + growth) ** (years - 1)
+    )
+    terminal = (
+        projected[-1] * (1 + perpetual) * (1 - perpetual / ronic) / (wacc - perpetual)
+    )
+    enterprise_value = (free_cash_flow / (1 + wacc) ** years).sum() + terminal / (
+        1 + wacc
+    ) ** periods
+
+    assert value["Enterprise Value"] == pytest.approx(enterprise_value)
+    assert value["Intrinsic Value"] == pytest.approx((enterprise_value + 50 - 200) / 10)
+    assert value["Invested Capital"] == capital
+    with pytest.raises(ValueError, match="must be greater"):
+        intrinsic_model.get_economic_profit_value(
+            100, 800, 0.05, 0.1, 0.09, 0.15, 0, 0, 1
+        )
+
+
+def test_competitive_advantage_period_counts_the_years_the_price_pays_for():
+    # A steady-state value of 100 a share and 4.55 of value created by every year's investment
+    # (50 * (0.2 - 0.1) / (0.1 * 1.1), growing and discounted at 10%).
+    steady_state, period = intrinsic_model.get_competitive_advantage_period(
+        share_price=105,
+        net_operating_profit_after_taxes=100,
+        growth_rate=0.1,
+        return_on_new_invested_capital=0.2,
+        weighted_average_cost_of_capital=0.1,
+        cash_and_cash_equivalents=0,
+        total_debt=0,
+        shares_outstanding=10,
+    )
+
+    assert steady_state == pytest.approx(100)
+    assert period == pytest.approx(1.1)
+    # A price below the steady-state value needs no advantage, and growth at a return below
+    # the cost of capital never reaches a higher price.
+    assert (
+        intrinsic_model.get_competitive_advantage_period(
+            90, 100, 0.1, 0.2, 0.1, 0, 0, 10
+        )[1]
+        == 0
+    )
+    assert np.isnan(
+        intrinsic_model.get_competitive_advantage_period(
+            105, 100, 0.1, 0.08, 0.1, 0, 0, 10
+        )[1]
+    )

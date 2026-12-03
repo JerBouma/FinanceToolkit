@@ -12,13 +12,16 @@ from financetoolkit.economics.helpers import (
     change_over_periods,
     check_period_type,
     compound_overnight_rate,
+    normalize_requested_countries,
     rebase_to_first,
     resample_to_period,
     validate_consumer_price_measure,
     validate_period,
     warn_about_long_run_prices,
 )
+from financetoolkit.economics.prices import inflation_model
 from financetoolkit.economics.sources import (
+    bea_model,
     bis_model,
     bls_model,
     boj_model,
@@ -45,12 +48,15 @@ from financetoolkit.utilities.statistics_model import (
 
 logger = get_logger()
 
+# The price indices of personal consumption expenditures, published by the Bureau of Economic Analysis.
+PERSONAL_CONSUMPTION_MEASURES = ("pce", "core_pce")
+
 
 @filter_shown_columns
 @track_sources
 class PricesEconomics:
     """
-    Prices: consumer prices and inflation, purchasing power, producer, export and import prices, house, rent and commercial real estate prices, and commodity prices.
+    Prices: consumer prices and inflation (including PCE), purchasing power, the terms of trade, producer, export and import prices, house, rent and commercial real estate prices, and commodity prices.
     """
 
     def _get_monthly_industrial_prices(
@@ -346,12 +352,63 @@ class PricesEconomics:
             and period.lower() == "monthly",
         )
 
+    def _get_seasonally_adjusted_price_index(
+        self, measure: str, countries: list[str] | str | None
+    ) -> pd.DataFrame:
+        """
+        The seasonally adjusted US price index of a measure: the PCE price index of the Bureau of Economic Analysis
+        or the seasonally adjusted CPI-U (from FRED with a FRED API key, the last three years from the BLS
+        otherwise). The other requested countries are named in a warning, as their indices are not seasonally
+        adjusted.
+
+        Args:
+            measure (str): "all", "core", "pce" or "core_pce".
+            countries (list[str] | str | None): The requested countries.
+
+        Returns:
+            pd.DataFrame: A single "United States" column indexed by month.
+        """
+        requested = normalize_requested_countries(countries, ["United States"])
+        if requested and (
+            other := [country for country in requested if country != "United States"]
+        ):
+            logger.warning(
+                "The %s is published seasonally adjusted for the United States only, so %s left out.",
+                (
+                    "PCE price index"
+                    if measure in PERSONAL_CONSUMPTION_MEASURES
+                    else "consumer price index a horizon below 12 months needs"
+                ),
+                (
+                    "the other countries are"
+                    if requested is None
+                    else f"{', '.join(other)} is"
+                ),
+            )
+        if requested is not None and "United States" not in requested:
+            return pd.DataFrame()
+
+        if measure in PERSONAL_CONSUMPTION_MEASURES:
+            index = bea_model.get_personal_consumption_price_index()[[measure]]
+        elif self._fred_api_key:
+            index = fred_model.get_price_index(
+                f"consumer_adjusted_{measure}",
+                buffered_start_date(self._start_date, "monthly"),
+                self._end_date,
+                self._fred_api_key,
+            )
+        else:
+            index = bls_model.get_seasonally_adjusted_consumer_price_index()[[measure]]
+
+        return index.set_axis(["United States"], axis="columns")
+
     @handle_errors
     def get_inflation_rate(
         self,
         countries: list[str] | str | None = None,
         period: str | None = None,
         measure: str = "all",
+        horizon: int = 12,
         rolling: int | None = None,
         trailing: int | None = None,
         transform: str | list[str] | None = None,
@@ -397,6 +454,20 @@ class PricesEconomics:
         seasonally adjusted, 1982-84 = 100; the full history through FRED when a FRED API
         key is set, the last three years otherwise). Other countries have all items only.
 
+        The measure also selects the inflation of the price index of personal consumption expenditures (PCE) and
+        of PCE excluding food and energy (core PCE), the measures the Federal Reserve's 2% target refers to, from the
+        Bureau of Economic Analysis (NIPA table 2.8.4, chain-type, seasonally adjusted, 2017 = 100, monthly from
+        1959), for the United States only. PCE covers what households and the non-profits serving them buy and what
+        is bought on their behalf (such as medical care paid by insurers and the government), with weights that
+        follow spending each month, so it usually runs a few tenths of a percentage point below CPI inflation (U.S.
+        Bureau of Economic Analysis, NIPA Handbook, chapter 5, "Personal Consumption Expenditures").
+
+        The horizon annualizes the inflation over fewer months, the inflation momentum the Federal Reserve and markets
+        follow (the three and six-month annualized rates), from seasonally adjusted indices only: the PCE indices and,
+        for all items and the core index, the US CPI-U, seasonally adjusted (BLS, the last three years; the full
+        history through FRED when a FRED API key is set). Other countries publish indices that are not seasonally
+        adjusted, whose seasonal pattern the annualization would compound, so they are left out with a warning.
+
         The US index of the BIS is the BLS's CPI-U rebased to 2010 = 100, which the BIS
         publishes a few days after the BLS. The months the BLS has published since are
         added to it, so a release appears the same day.
@@ -416,6 +487,8 @@ class PricesEconomics:
 
         - Monthly Inflation Rate (t) = CPI (t) / CPI (t-12 months) - 1, the annual rate of change for every month
         - Yearly Inflation Rate (t) = CPI (t) / CPI (t-1 year) - 1, the Global Macro Database's annual figure
+        - Annualized Inflation Rate (t) = (Price Index (t) / Price Index (t - horizon)) ^ (12 / horizon) - 1, with
+          the horizon in months
 
         Headline inflation is what most central banks target, usually at 2% a year, but they
         read it together with core inflation, which excludes energy and food, to see past
@@ -425,7 +498,8 @@ class PricesEconomics:
         example in leaving out the costs of owner-occupied housing.
 
         Also known as: CPI-based inflation, price increases, consumer prices, core
-        inflation, energy inflation, food inflation, services inflation, shelter inflation.
+        inflation, energy inflation, food inflation, services inflation, shelter inflation, PCE
+        inflation, core PCE, PCE deflator, three-month annualized inflation, inflation momentum.
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -433,7 +507,12 @@ class PricesEconomics:
                 (yearly data). Defaults to None, which is the monthly data.
             measure (str, optional): The basket of the index. Options are: "all" (all items), "core" (all items less
                 food and energy), "energy" (energy), "food" (food), "goods" (goods), "services" (services), "shelter"
-                (shelter, United States only). Other measures than "all" are monthly. Defaults to "all".
+                (shelter, United States only), "pce" (the PCE price index, United States only), "core_pce" (the PCE
+                price index excluding food and energy, United States only). Other measures than "all" are monthly.
+                Defaults to "all".
+            horizon (int, optional): The number of months the inflation is measured over and annualized, from 1 to
+                12. A horizon below 12 is monthly and for the United States (the measures "all", "core", "pce" and
+                "core_pce"), as it needs a seasonally adjusted index. Defaults to 12, the year-over-year rate.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
             trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
@@ -491,9 +570,26 @@ class PricesEconomics:
             ["monthly", "yearly"],
             "inflation rate",
         )
-        measure = validate_consumer_price_measure(measure, period)
+        measure = validate_consumer_price_measure(
+            measure, period, extra_measures=PERSONAL_CONSUMPTION_MEASURES
+        )
+        if not 1 <= horizon <= 12 or (  # noqa: PLR2004
+            horizon != 12  # noqa: PLR2004
+            and (
+                period != "monthly" or measure not in ("all", "core", "pce", "core_pce")
+            )
+        ):
+            raise InvalidArgumentError(
+                f"The horizon of the inflation rate is a number of months from 1 to 12, not {horizon}; a horizon "
+                "below 12 is monthly, for the measures 'all', 'core', 'pce' and 'core_pce'."
+            )
 
-        if period == "monthly":
+        if measure in PERSONAL_CONSUMPTION_MEASURES or horizon != 12:  # noqa: PLR2004
+            inflation_rate = inflation_model.get_annualized_inflation_rate(
+                self._get_seasonally_adjusted_price_index(measure, countries),
+                horizon,
+            )
+        elif period == "monthly":
             inflation_rate = self._get_monthly_price_data(
                 "inflation_rate", countries, measure
             )
@@ -1259,11 +1355,147 @@ class PricesEconomics:
         return house_prices.join(china.rename("China"), how="outer")
 
     @handle_errors
+    def get_terms_of_trade(
+        self,
+        countries: list[str] | str | None = None,
+        period: str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the terms of trade of a variety of countries: the prices a country receives for its exports relative to
+        the prices it pays for its imports, how many imports a unit of exports buys.
+
+        Rising terms of trade raise a country's real income without any change in what it produces: an oil exporter
+        gains when oil prices rise, an energy importer such as the euro area loses, as in 2022. They move the current
+        account and, for commodity exporters, the exchange rate.
+
+        - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
+          "Terms of Trade and Real Gross Domestic Income".
+
+        The formula is as follows:
+
+        - Terms of Trade = Export Price Index / Import Price Index × 100
+
+        The export and import price indices are those of get_export_price_index and get_import_price_index, monthly
+        from each country's official publisher: Eurostat for the euro area, the European Union and around 35
+        European countries (industrial producer prices on the non-domestic market over the import prices of
+        industrial products, both 2021 = 100), the Bureau of Labor Statistics for the United States (the export and
+        import price indices of all commodities, 2000 = 100; the last three years without a FRED API key) and the
+        Bank of Japan for Japan (in yen, 2020 = 100). Both indices of a country have the same base year, so the terms
+        of trade are 100 in that year; they cover goods (for Eurostat industrial goods), not services. The indices
+        are not seasonally adjusted, which matters little for their ratio. Quarterly and yearly values are the ratio
+        of the averages of the months, for complete periods only.
+
+        See definition: https://www.imf.org/external/np/sta/tegeipi/
+
+        Also known as: terms of trade index, TOT, export to import price ratio, net barter terms of trade.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
+                "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is quarterly when the
+                Economics class was initialized with quarterly=True and monthly otherwise.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods.
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least two years of monthly and three years of quarterly
+                data before the start date, so a longer window needs an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The terms of trade as an index (100 in the base year of the price indices), a column per
+            country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2021-01-01', end_date='2025-12-31')
+
+        economics.get_terms_of_trade(
+            countries=['Euro Area', 'Germany', 'Spain', 'Japan'], period='yearly'
+        )
+        ```
+
+        Which returns:
+
+        |      |   Euro Area |   Germany |    Spain |   Japan |
+        |:-----|------------:|----------:|---------:|--------:|
+        | 2021 |     99.9833 |  100      | 100.008  | 89.0671 |
+        | 2022 |     93.6775 |   92.9962 |  93.4469 | 74.4419 |
+        | 2023 |     99.769  |  100.381  |  96.8774 | 81.2096 |
+        | 2024 |    101.58   |  102.155  |  97.3472 | 84.6061 |
+        | 2025 |    102.809  |  103.835  |  98.9871 | 87.777  |
+        """
+        check_period_type(period)
+        period = validate_period(
+            self._default_period(period, "monthly"),
+            ["monthly", "quarterly", "yearly"],
+            "terms of trade",
+        )
+
+        export_prices = average_monthly_index(
+            self._get_monthly_industrial_prices("export", countries), period
+        )
+        import_prices = average_monthly_index(
+            self._get_monthly_industrial_prices("import", countries), period
+        )
+        shared_countries = export_prices.columns.intersection(import_prices.columns)
+        terms_of_trade = (
+            export_prices[shared_countries]
+            / import_prices[shared_countries].reindex(export_prices.index)
+            * 100
+        )
+
+        return finalize_dataset(
+            dataset=terms_of_trade,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Terms of Trade",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_house_prices(
         self,
         countries: list[str] | str | None = None,
         quarterly: bool | None = None,
         inflation_adjusted: bool = False,
+        measure: str = "index",
         gmdb_source: bool | None = None,
         rolling: int | None = None,
         trailing: int | None = None,
@@ -1296,9 +1528,23 @@ class PricesEconomics:
 
         Both are an index based on 2015 = 100.
 
+        The measure also selects two of the OECD's analytical house price indicators that value housing against
+        fundamentals: the price-to-income ratio, house prices over the nominal disposable income per head, and the
+        price-to-rent ratio, house prices over rents, the housing counterpart of a price-earnings ratio. Both are
+        indices with 2015 = 100, so a value of 120 means housing is 20% more expensive relative to incomes or rents
+        than in 2015; a ratio far above its long-term average points to overvaluation. They come from the OECD's
+        analytical house price indicators (dataflow DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, quarterly or annual), for
+        its members and some partner countries, not from the GMDB or the BIS.
+
+        The formula for each ratio is as follows:
+
+        - Price-to-Income Ratio = Nominal House Price Index / Nominal Disposable Income per Head Index × 100
+        - Price-to-Rent Ratio = Nominal House Price Index / Rent Price Index × 100
+
         See definition: https://data.oecd.org/price/housing-prices.htm
 
-        Also known as: real estate prices, property prices, housing index.
+        Also known as: real estate prices, property prices, housing index, price to income ratio, price to rent
+        ratio, housing affordability, housing valuation.
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1307,6 +1553,9 @@ class PricesEconomics:
                 highest frequency the OECD publishes.
             inflation_adjusted (bool, optional): Whether to return the inflation adjusted data or the nominal data.
                 Defaults to False.
+            measure (str, optional): The measure. Options are: "index" (the house price index), "price_to_income"
+                (the price-to-income ratio), "price_to_rent" (the price-to-rent ratio). The ratios come from the
+                OECD and are the same in real terms, so they do not take inflation_adjusted. Defaults to "index".
             gmdb_source (bool | None, optional): Whether to get the data from the Global Macro Database (GMDB),
                 which is annual. Defaults to None, which uses the OECD for quarterly data and the GMDB for
                 annual data; asking for the GMDB together with quarterly data logs a warning.
@@ -1366,6 +1615,12 @@ class PricesEconomics:
         | 2022 | 121.069 |       150.691 |   145.71  |
         | 2023 | 119.632 |       145.341 |   141.362 |
         """
+        check_option("measure", measure, ("index", *oecd_model.HOUSE_PRICE_RATIOS))
+        if measure != "index" and inflation_adjusted:
+            raise InvalidArgumentError(
+                "The price-to-income and price-to-rent ratios divide two nominal indices, so they are the same in "
+                "real terms: leave inflation_adjusted at False."
+            )
         # Quarterly is the highest frequency these indicators are published at.
         quarterly = True if quarterly is None else quarterly
         source_chosen = gmdb_source is not None
@@ -1382,7 +1637,18 @@ class PricesEconomics:
             else:
                 gmdb_source = False
 
-        if gmdb_source:
+        if measure != "index":
+            if gmdb_source and source_chosen:
+                logger.warning(
+                    "The price-to-income and price-to-rent ratios come from the OECD, not the Global Macro Database."
+                )
+            house_prices = oecd_model.get_house_price_ratio(
+                measure,
+                quarterly=quarterly,
+                start_date=self._start_date,
+                end_date=self._end_date,
+            )
+        elif gmdb_source:
             # The real index is the nominal one deflated by consumer prices.
             house_prices = (
                 self._get_gmdb_series("rHPI", gmdb_forecasts=gmdb_forecasts)
@@ -1407,7 +1673,9 @@ class PricesEconomics:
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
-            indicator_name="House Prices",
+            indicator_name=(
+                "House Prices" if measure == "index" else "House Price Ratio"
+            ),
             countries=countries,
             rolling=rolling,
             transform=transform,

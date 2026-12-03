@@ -2,8 +2,13 @@
 
 __docformat__ = "google"
 
-from financetoolkit.economics.helpers import buffered_start_date, validate_period
+from financetoolkit.economics.helpers import (
+    buffered_start_date,
+    check_period_type,
+    validate_period,
+)
 from financetoolkit.economics.sources import (
+    bea_model,
     eurostat_model,
     gmdb_model,
     imf_model,
@@ -30,7 +35,7 @@ logger = get_logger()
 @track_sources
 class OutputEconomics:
     """
-    National accounts and trade: GDP, its growth and deflator, real GDP per capita, the output gap, consumption, investment, exports, imports, the trade balance, the current account, the net international investment position and foreign exchange reserves.
+    National accounts and trade: GDP, its growth and deflator, real GDP per capita, the output gap, corporate profits, consumption, investment, exports, imports, the trade balance, the current account, the net international investment position and foreign exchange reserves.
     """
 
     @staticmethod
@@ -1822,6 +1827,138 @@ class OutputEconomics:
             standardize=standardize,
             axis="rows",
             row_slice=True,
+        )
+
+    @handle_errors
+    def get_corporate_profits(
+        self,
+        period: str | None = None,
+        share_of_income: bool = False,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the US corporate profits of the national accounts: what all US corporations earn from current production,
+        before and after tax, in billions of dollars or as a share of national income, the profit cycle.
+
+        Corporate profits with inventory valuation and capital consumption adjustments are the national accounts'
+        measure of profits from current production: the inventory valuation adjustment takes out the gains and losses
+        from holding inventories at changing prices, and the capital consumption adjustment replaces the depreciation
+        the tax code allows with depreciation at current cost over the assets' economic lives. Profits before tax
+        leave both adjustments out, so they follow company accounts and the S&P 500's earnings more closely. Profits
+        as a share of gross domestic income, the profit share, rise in recoveries and peak before recessions, when
+        labour costs and interest squeeze margins.
+
+        - U.S. Bureau of Economic Analysis. NIPA Handbook: Concepts and Methods of the U.S. National Income and
+          Product Accounts, chapter 13, "Corporate Profits".
+
+        The formula is as follows:
+
+        - Corporate Profits = Profits Before Tax + Inventory Valuation Adjustment + Capital Consumption Adjustment
+        - Profits After Tax = Corporate Profits - Taxes on Corporate Income
+        - Profit Share = Profits / Gross Domestic Income
+
+        The data is the Bureau of Economic Analysis's (NIPA table 1.12, lines 13, 15 and 43, and table 1.10, line 1),
+        quarterly from 1947, seasonally adjusted at annual rates (a quarter's profits times four); a year is the
+        average of its quarters, for complete years only. Profits include those the rest of the world pays US
+        corporations and exclude those US subsidiaries of foreign companies send abroad.
+
+        See definition: https://www.bea.gov/data/income-saving/corporate-profits
+
+        Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
+        profit share, profit margin of the economy.
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "quarterly" (quarterly data),
+                "yearly" (yearly data). Defaults to None, which is quarterly.
+            share_of_income (bool, optional): Whether to return the profits as a share of gross domestic income
+                instead of in billions of dollars. Defaults to False.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods.
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                full history from 1947, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Corporate Profits, Profits Before Tax and Profits After Tax, in billions of dollars at
+            an annual rate or as decimals of gross domestic income, indexed by quarter or year.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2025-01-01', end_date='2026-09-30')
+
+        economics.get_corporate_profits(share_of_income=True)
+        ```
+
+        Which returns:
+
+        |        |   Corporate Profits |   Profits Before Tax |   Profits After Tax |
+        |:-------|--------------------:|---------------------:|--------------------:|
+        | 2025Q1 |              0.1286 |               0.1313 |              0.1085 |
+        | 2025Q2 |              0.1272 |               0.1305 |              0.1071 |
+        | 2025Q3 |              0.13   |               0.1361 |              0.1092 |
+        | 2025Q4 |              0.1348 |               0.1412 |              0.1133 |
+        | 2026Q1 |              0.1349 |               0.1458 |              0.1123 |
+        | 2026Q2 |              0.1439 |               0.1562 |              0.1185 |
+        | 2026Q3 |              0.1479 |               0.1598 |              0.1212 |
+        """
+        check_period_type(period)
+        period = validate_period(
+            self._default_period(period, "quarterly"),
+            ["quarterly", "yearly"],
+            "corporate profits",
+        )
+
+        profits = bea_model.get_corporate_profits()
+
+        if period == "yearly":
+            quarters = profits.groupby(profits.index.asfreq("Y"))
+            profits = quarters.mean().where(quarters.count() == 4)  # noqa: PLR2004
+
+        income = profits.pop("Gross Domestic Income")
+        if share_of_income:
+            profits = profits.div(income, axis="index")
+
+        return finalize_dataset(
+            dataset=profits,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Corporate Profits",
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )
 
     @handle_errors

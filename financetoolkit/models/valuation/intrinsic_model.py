@@ -214,6 +214,128 @@ def get_gordon_growth_model(
     return (dividends_per_share * (1 + growth_rate)) / (rate_of_return - growth_rate)
 
 
+def get_economic_profit_value(
+    net_operating_profit_after_taxes: float,
+    invested_capital: float,
+    growth_rate: float,
+    perpetual_growth_rate: float,
+    weighted_average_cost_of_capital: float,
+    return_on_new_invested_capital: float,
+    cash_and_cash_equivalents: float,
+    total_debt: float,
+    shares_outstanding: float,
+    periods: int = 5,
+    short_term_investments: float = 0.0,
+    minority_interest: float = 0.0,
+    preferred_stock: float = 0.0,
+) -> pd.DataFrame:
+    """
+    The economic profit valuation shows a company's value as the capital invested in it plus
+    the present value of the economic profits it will earn on that capital above its cost.
+
+    It is the valuation of Koller, Goedhart and Wessels (2020, chapter 10), equal to a DCF with
+    the same assumptions, but it shows where the value comes from: a company that earns its cost
+    of capital is worth the capital invested in it, and everything above that is the value of its
+    economic profits. The NOPAT and the invested capital grow at the growth rate during the
+    projection, so the return on the capital at the start of each year stays that of the latest
+    year:
+
+        - NOPAT_t = NOPAT * (1 + Growth Rate)^t and Invested Capital_t = Invested Capital * (1 +
+          Growth Rate)^t
+        - Economic Profit_t = NOPAT_t - WACC * Invested Capital_t-1
+        - Continuing Value = Economic Profit_T+1 / WACC + NOPAT_T+1 * (g / RONIC) * (RONIC - WACC) /
+          (WACC * (WACC - g)), with g the Perpetual Growth Rate, NOPAT_T+1 = NOPAT_T * (1 + g) and
+          Economic Profit_T+1 = NOPAT_T+1 - WACC * Invested Capital_T
+        - Enterprise Value = Invested Capital + Sum of Economic Profit_t / (1 + WACC)^t for t = 1 to
+          T + Continuing Value / (1 + WACC)^T
+        - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments -
+          Total Debt - Minority Interest - Preferred Stock
+
+    - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the
+      Value of Companies." Wiley, 7th edition, chapters 10 and 14.
+
+    Args:
+        net_operating_profit_after_taxes (float): The NOPAT of the latest year.
+        invested_capital (float): The invested capital at the end of the latest year.
+        growth_rate (float): The yearly growth during the projection.
+        perpetual_growth_rate (float): The growth after the projection.
+        weighted_average_cost_of_capital (float): The discount rate.
+        return_on_new_invested_capital (float): The return on the new investments after the
+            projection (RONIC).
+        cash_and_cash_equivalents (float): The cash and cash equivalents.
+        total_debt (float): The total debt.
+        shares_outstanding (float): The number of shares outstanding.
+        periods (int, optional): The number of projection years. Defaults to 5.
+        short_term_investments (float, optional): Added with the cash. Defaults to 0.0.
+        minority_interest (float, optional): Deducted with the debt. Defaults to 0.0.
+        preferred_stock (float, optional): Deducted with the debt. Defaults to 0.0.
+
+    Returns:
+        pd.DataFrame: The Invested Capital, the Economic Profit of the last projected year, the
+        Present Value of Economic Profits, the Continuing Value, the Present Value of Continuing
+        Value, the Enterprise Value, the Equity Value and the Intrinsic Value per share, in one
+        column named after the periods.
+
+    Raises:
+        ValueError: When the WACC is not above the perpetual growth rate or the RONIC is not
+            positive.
+    """
+    wacc = weighted_average_cost_of_capital
+    if wacc <= perpetual_growth_rate:
+        raise ValueError(
+            f"The Weighted Average Cost of Capital ({wacc}) must be greater than the Perpetual "
+            f"Growth Rate ({perpetual_growth_rate}): the continuing value is infinite otherwise."
+        )
+    if not return_on_new_invested_capital > 0:
+        raise ValueError(
+            f"The return on new invested capital ({return_on_new_invested_capital}) must be positive."
+        )
+
+    years = np.arange(1, periods + 1)
+    nopat = net_operating_profit_after_taxes * (1 + growth_rate) ** years
+    opening_capital = invested_capital * (1 + growth_rate) ** (years - 1)
+    economic_profits = nopat - wacc * opening_capital
+    present_value = fsum(economic_profits / (1 + wacc) ** years)
+
+    next_nopat = nopat[-1] * (1 + perpetual_growth_rate)
+    next_economic_profit = (
+        next_nopat - wacc * invested_capital * (1 + growth_rate) ** periods
+    )
+    continuing_value = next_economic_profit / wacc + next_nopat * (
+        perpetual_growth_rate / return_on_new_invested_capital
+    ) * (return_on_new_invested_capital - wacc) / (
+        wacc * (wacc - perpetual_growth_rate)
+    )
+    continuing_present_value = continuing_value / (1 + wacc) ** periods
+
+    enterprise_value = invested_capital + present_value + continuing_present_value
+    equity_value = (
+        enterprise_value
+        + cash_and_cash_equivalents
+        + short_term_investments
+        - total_debt
+        - minority_interest
+        - preferred_stock
+    )
+
+    components = {
+        "Invested Capital": invested_capital,
+        "Economic Profit Projection": economic_profits[-1],
+        "Present Value of Economic Profits": present_value,
+        "Continuing Value": continuing_value,
+        "Present Value of Continuing Value": continuing_present_value,
+        "Enterprise Value": enterprise_value,
+        "Equity Value": equity_value,
+        "Intrinsic Value": (
+            equity_value / shares_outstanding if shares_outstanding > 0 else np.nan
+        ),
+    }
+
+    return pd.DataFrame.from_dict(
+        components, orient="index", columns=[f"Periods = {periods}"]
+    )
+
+
 def get_graham_number(
     earnings_per_share: pd.Series | pd.DataFrame,
     book_value_per_share: pd.Series | pd.DataFrame,
@@ -881,6 +1003,110 @@ def get_implied_growth_rate(
         return np.nan
 
     return float(brentq(difference, lower, upper, maxiter=500))
+
+
+def get_competitive_advantage_period(
+    share_price: float,
+    net_operating_profit_after_taxes: float,
+    growth_rate: float,
+    return_on_new_invested_capital: float,
+    weighted_average_cost_of_capital: float,
+    cash_and_cash_equivalents: float,
+    total_debt: float,
+    shares_outstanding: float,
+    short_term_investments: float = 0.0,
+    minority_interest: float = 0.0,
+    preferred_stock: float = 0.0,
+    maximum_years: int = 100,
+) -> tuple[float, float]:
+    """
+    The market-implied competitive advantage period: the number of years of value-creating
+    growth the share price implies.
+
+    Mauboussin and Johnson (1997) split a company's value into the value of its current
+    operations, its NOPAT as a perpetuity without growth, and the value its future investments
+    create while it earns more than its cost of capital on them. The competitive advantage
+    period is how many years of such investments the share price pays for:
+
+        - Steady-State Value = NOPAT / WACC
+        - Investment_t = NOPAT * (1 + g)^(t-1) * g / RONIC
+        - Value Created_t = Investment_t * (RONIC - WACC) / (WACC * (1 + WACC)^t)
+        - Value(T) = (Steady-State Value + Sum of Value Created_t for t = 1 to T + Cash + Short Term
+          Investments - Total Debt - Minority Interest - Preferred Stock) / Shares Outstanding
+        - Competitive Advantage Period = the T at which Value(T) equals the share price
+
+    The period is interpolated within the year in which the value reaches the share price.
+
+    - Mauboussin, M. J. and Johnson, P. (1997). "Competitive Advantage Period: The Neglected
+      Value Driver." Financial Management, 26(2), 67-74.
+    - Rappaport, A. and Mauboussin, M. J. (2001). "Expectations Investing." Harvard Business
+      School Press, chapter 5.
+
+    Args:
+        share_price (float): The current share price.
+        net_operating_profit_after_taxes (float): The NOPAT of the latest year.
+        growth_rate (float): The yearly growth of the NOPAT during the period.
+        return_on_new_invested_capital (float): The return on the new investments (RONIC).
+        weighted_average_cost_of_capital (float): The discount rate.
+        cash_and_cash_equivalents (float): The cash and cash equivalents.
+        total_debt (float): The total debt.
+        shares_outstanding (float): The number of shares outstanding.
+        short_term_investments (float, optional): Added with the cash. Defaults to 0.0.
+        minority_interest (float, optional): Deducted with the debt. Defaults to 0.0.
+        preferred_stock (float, optional): Deducted with the debt. Defaults to 0.0.
+        maximum_years (int, optional): The longest period searched. Defaults to 100.
+
+    Returns:
+        tuple[float, float]: The steady-state value per share and the competitive advantage
+        period in years: 0 when the steady-state value alone reaches the share price, NaN when
+        the growth creates no value (a RONIC at or below the WACC, or no growth) or the share
+        price is not reached within the maximum years.
+    """
+    if not (
+        shares_outstanding > 0
+        and weighted_average_cost_of_capital > 0
+        and return_on_new_invested_capital > 0
+    ):
+        return np.nan, np.nan
+
+    net_cash = (
+        cash_and_cash_equivalents
+        + short_term_investments
+        - total_debt
+        - minority_interest
+        - preferred_stock
+    )
+    wacc = weighted_average_cost_of_capital
+    steady_state = (
+        net_operating_profit_after_taxes / wacc + net_cash
+    ) / shares_outstanding
+
+    if steady_state >= share_price:
+        return steady_state, 0.0
+
+    years = np.arange(1, maximum_years + 1)
+    investment = (
+        net_operating_profit_after_taxes
+        * (1 + growth_rate) ** (years - 1)
+        * growth_rate
+        / return_on_new_invested_capital
+    )
+    created = (
+        investment
+        * (return_on_new_invested_capital - wacc)
+        / (wacc * (1 + wacc) ** years)
+        / shares_outstanding
+    )
+    values = steady_state + np.cumsum(created)
+    reached = np.flatnonzero(values >= share_price)
+
+    if reached.size == 0 or created[reached[0]] <= 0:
+        return steady_state, np.nan
+
+    year = int(reached[0])
+    before = steady_state if year == 0 else values[year - 1]
+
+    return steady_state, float(year + (share_price - before) / created[year])
 
 
 def get_earnings_power_value(

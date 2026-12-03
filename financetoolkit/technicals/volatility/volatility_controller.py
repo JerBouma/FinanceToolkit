@@ -343,7 +343,8 @@ class VolatilityTechnicals:
         num_std_dev: float = 2,
         moving_average: str = "simple",
         short_window: int = 2,
-        method: Literal["standard", "price_bands"] = "standard",
+        method: Literal["standard", "price_bands", "envelope"] = "standard",
+        percentage: float = 0.025,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -352,8 +353,9 @@ class VolatilityTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Bollinger Bands or the Price Bands: bands around a moving average, a number of standard
-        deviations wide, which show how high or low the price is relative to its recent volatility.
+        Calculate the Bollinger Bands, the Price Bands or the Moving Average Envelope: bands around a moving average,
+        a number of standard deviations or a fixed percentage wide, which show how high or low the price is
+        relative to its trend.
 
         Bollinger Bands are a volatility indicator that consists of three lines: an upper band,
         a middle band (simple moving average), and a lower band. The upper and lower bands are
@@ -365,6 +367,10 @@ class VolatilityTechnicals:
         distance between the price and the moving average. The fast average filters out the noise
         of single periods, so a spike widens the bands less than it widens the Bollinger Bands,
         and the bands react to sustained moves away from the average instead.
+
+        The Moving Average Envelope places the bands a fixed percentage above and below the moving average. Its
+        relative width does not follow the volatility, so a close outside it marks a move of more than that share
+        away from the trend.
 
         The formula for the Bollinger Bands is as follows:
 
@@ -379,6 +385,12 @@ class VolatilityTechnicals:
         - Width = Population Standard Deviation(Deviation, window)
         - Upper Band = Middle Band + num_std_dev * Width
         - Lower Band = Middle Band — num_std_dev * Width
+
+        The formula for the Moving Average Envelope is as follows:
+
+        - Middle Band = SMA(Close, window), or another moving average with `moving_average`
+        - Upper Band = Middle Band * (1 + percentage)
+        - Lower Band = Middle Band * (1 — percentage)
 
         The standard deviation is the *population* standard deviation (dividing by n), as
         Bollinger himself specifies and as TA-Lib and StockCharts both define it, not
@@ -397,6 +409,8 @@ class VolatilityTechnicals:
         - Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
         - The Price Bands are defined by Brian G. Peterson in TTR's PBands, after the bands of
           Bollinger (2001), and referenced against TTR's PBands (https://cran.r-project.org/package=TTR).
+        - StockCharts ChartSchool, "Moving Average Envelopes"; Murphy, J.J. (1999). "Technical Analysis of the
+          Financial Markets." New York Institute of Finance.
 
         Referenced against:
         - TA-Lib, BBANDS: https://ta-lib.org/functions/bbands.html
@@ -406,7 +420,7 @@ class VolatilityTechnicals:
         - pandas-ta-classic, bbands: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
 
         Also known as: Bollinger Bands, BB, volatility bands, price channels, PBands, price bands,
-        smoothed Bollinger Bands.
+        smoothed Bollinger Bands, moving average envelope, envelopes, percentage bands.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -432,8 +446,11 @@ class VolatilityTechnicals:
             short_window (int, optional): The number of periods of the fast moving average, with
                 method="price_bands" only. Defaults to 2.
             method (str, optional): The variant of the bands. Options are: "standard" (the Bollinger Bands),
-                "price_bands" (the Price Bands, whose width comes from the fast moving average). Defaults to
-                "standard".
+                "price_bands" (the Price Bands, whose width comes from the fast moving average), "envelope" (the
+                Moving Average Envelope, a fixed percentage wide). Defaults to "standard".
+            percentage (float, optional): The distance of the bands of the Moving Average Envelope from the
+                average, as a decimal (0.025 is 2.5%). Only used when method="envelope". Defaults to 0.025, as on
+                StockCharts.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the bands.
@@ -455,7 +472,8 @@ class VolatilityTechnicals:
 
         Returns:
             pd.Series or pd.DataFrame:
-            The Close and the Bollinger Bands or Price Bands (upper, middle, lower), in price units.
+            The Close and the Bollinger Bands, Price Bands or Moving Average Envelope (upper, middle, lower), in
+            price units.
 
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates the
@@ -501,7 +519,7 @@ class VolatilityTechnicals:
         self._check_arguments(
             period, close_column, window=window, short_window=short_window
         )
-        check_option("method", method, ("standard", "price_bands"))
+        check_option("method", method, ("standard", "price_bands", "envelope"))
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -525,6 +543,15 @@ class VolatilityTechnicals:
                 window,
                 num_std_dev,
                 short_window,
+                moving_average,
+            )
+        elif method == "envelope":
+            bollinger_bands = calculate_per_ticker(
+                historical_data,
+                [close_column],
+                volatility_model.get_moving_average_envelope,
+                window,
+                percentage,
                 moving_average,
             )
         else:
@@ -1172,17 +1199,19 @@ class VolatilityTechnicals:
         growth: bool = False,
         lag: int | list[int] = 1,
         standardize: bool = False,
-        method: Literal["standard", "profit_maximizer"] = "standard",
+        method: Literal[
+            "standard", "profit_maximizer", "atr_trailing_stop"
+        ] = "standard",
         atr_window: int = 10,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Supertrend or the Profit Maximizer: a trailing stop that shows the direction of the trend and
-        flips when it is crossed.
+        Calculate the Supertrend, the Profit Maximizer or the ATR Trailing Stop: a trailing stop that shows the
+        direction of the trend and flips when it is crossed.
 
-        The stop is a multiple of the Average True Range away from the price, or for the Profit Maximizer from its
-        moving average.
+        The stop is a multiple of the Average True Range away from the price (the median price for the Supertrend,
+        the close for the ATR Trailing Stop), or for the Profit Maximizer from its moving average.
 
         The Supertrend indicator plots a single trailing line that flips between sitting
         below price (in an uptrend) and above price (in a downtrend). The line is built from
@@ -1199,6 +1228,10 @@ class VolatilityTechnicals:
         while the average stays on its side. The trend turns down when the average falls below the
         long stop and up when it rises above the short stop, and PMax is the active stop. Because
         the average is smoother than the price, PMax flips less often than the Supertrend.
+
+        The ATR Trailing Stop follows the close itself at a multiple of the Average True Range: it only rises while
+        the close stays above it and only falls while the close stays below it, and jumps to the other side of the
+        close when the close crosses it. It is Wilder's volatility stop on the close, as Vervoort formulated it.
 
         The formula is as follows, per method:
 
@@ -1223,17 +1256,30 @@ class VolatilityTechnicals:
           below the previous Short Stop
         - PMax = Long Stop in an uptrend and Short Stop in a downtrend
 
+        "atr_trailing_stop":
+
+        - Loss = multiplier × ATR(window)
+        - Stop(t) = max(Stop(t-1), Close(t) — Loss) while Close(t) and Close(t-1) are above Stop(t-1)
+        - Stop(t) = min(Stop(t-1), Close(t) + Loss) while Close(t) and Close(t-1) are below Stop(t-1)
+        - Stop(t) = Close(t) — Loss when the close crosses above Stop(t-1), and Close(t) + Loss when it crosses
+          below
+
         For more information, see the following sources:
 
         - Ozbilgic, K. (2020). "Profit Maximizer - PMax." TradingView script.
+        - Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research (the Volatility
+          System).
+        - Vervoort, S. (2009). "Average True Range Trailing Stops." Technical Analysis of Stocks & Commodities,
+          27(6), 34-40.
 
         Referenced against:
         - TA-Lib, SUPERTREND: https://ta-lib.org/functions/supertrend.html
 
         Shares similar logic:
         - pandas-ta-classic, pmax (Profit Maximizer): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/pmax.py#L51
+        - pandas-ta, atrts (ATR Trailing Stop): https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volatility/atrts.py#L49
 
-        Also known as: Supertrend, SuperTrend, PMax, Profit Maximizer.
+        Also known as: Supertrend, SuperTrend, PMax, Profit Maximizer, ATR Trailing Stop, ATRTS, volatility stop.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1259,7 +1305,7 @@ class VolatilityTechnicals:
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
             method (str, optional): Options are: "standard" (the Supertrend), "profit_maximizer" (the Profit
-                Maximizer, PMax). Defaults to "standard".
+                Maximizer, PMax), "atr_trailing_stop" (the ATR Trailing Stop). Defaults to "standard".
             atr_window (int, optional): The number of periods of the Average True Range of the
                 Profit Maximizer. Only used when method="profit_maximizer". Defaults to 10, as
                 defined by Ozbilgic.
@@ -1277,7 +1323,7 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame:
             Supertrend (the trailing indicator line) and Trend Direction (1 for an uptrend
             and -1 for a downtrend) values, or for the Profit Maximizer PMax (the active
-            stop, in price units) and Trend Direction.
+            stop, in price units) and Trend Direction, or for the ATR Trailing Stop the stop and Trend Direction.
 
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
@@ -1294,6 +1340,9 @@ class VolatilityTechnicals:
         - Profit Maximizer: this follows Ozbilgic's script (EMA of the median price, Wilder's ATR,
           starting in an uptrend). pandas-ta-classic's pmax averages the close and turns the trend on
           the close instead of the average, so it differs by design.
+        - ATR Trailing Stop: the stop starts below the close on the first period with an ATR. Vervoort uses a
+          5-period ATR and a multiplier of 3.5. pandas-ta's atrts takes the trend from the close against its moving
+          average instead of from the crossings of the stop, so it differs by design.
         - When growth is requested, the method calculates the growth of the Supertrend and
           Trend Direction values over the given lag.
 
@@ -1325,7 +1374,7 @@ class VolatilityTechnicals:
         self._check_arguments(
             period, close_column, window=window, atr_window=atr_window
         )
-        methods = ("standard", "profit_maximizer")
+        methods = ("standard", "profit_maximizer", "atr_trailing_stop")
         check_option("method", method, methods)
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
@@ -1342,11 +1391,20 @@ class VolatilityTechnicals:
         supertrend = calculate_per_ticker(
             historical_data,
             ["High", "Low", close_column],
-            *(
-                (volatility_model.get_profit_maximizer, window, atr_window, multiplier)
-                if method == "profit_maximizer"
-                else (volatility_model.get_supertrend, window, multiplier)
-            ),
+            *{
+                "standard": (volatility_model.get_supertrend, window, multiplier),
+                "profit_maximizer": (
+                    volatility_model.get_profit_maximizer,
+                    window,
+                    atr_window,
+                    multiplier,
+                ),
+                "atr_trailing_stop": (
+                    volatility_model.get_atr_trailing_stop,
+                    window,
+                    multiplier,
+                ),
+            }[method],
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -1369,8 +1427,9 @@ class VolatilityTechnicals:
         self,
         period: str = "daily",
         close_column: str = "Adj Close",
-        window: int = 22,
-        multiplier: float = 3.0,
+        window: int | None = None,
+        multiplier: float | None = None,
+        method: Literal["standard", "safezone"] = "standard",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -1379,8 +1438,9 @@ class VolatilityTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Chandelier Exit: a trailing stop a multiple of the Average True Range below the highest high
-        (or above the lowest low), which keeps a trade open while the trend lasts.
+        Calculate the Chandelier Exit or Elder's SafeZone stop: a stop below the highest high or the previous low
+        (or above the lowest low or the previous high) by a multiple of the volatility, which keeps a trade open
+        while the trend lasts.
 
         The Chandelier Exit, developed by Chuck Le Beau, is a trailing stop set a multiple of the
         Average True Range away from the most extreme price of the last `window` periods: the long
@@ -1398,13 +1458,28 @@ class VolatilityTechnicals:
         the ATR, so it can fall while the high holds when volatility rises. The exits are in price
         units, so they are compared with the stock's own price rather than across stocks.
 
-        Also known as: Chandelier Exit, Chandelier Stop, CE.
+        Elder's SafeZone stop (2002) places the stop outside the market noise instead. In an uptrend the noise is
+        the part of a period's low below the previous low, the downside penetration: the long stop lies below the
+        previous low by a multiple of the average downside penetration over the window, counting only the periods
+        with a penetration, and the short stop above the previous high by a multiple of the average upside
+        penetration.
+
+        The formula for the SafeZone stop is as follows:
+
+        - Downside Penetration = Low(t-1) — Low(t) where Low(t) < Low(t-1)
+        - Upside Penetration = High(t) — High(t-1) where High(t) > High(t-1)
+        - Average Penetration = Sum(Penetrations, window) / Number of Penetrations in the window
+        - Long Exit = Low(t-1) — multiplier × Average Downside Penetration
+        - Short Exit = High(t-1) + multiplier × Average Upside Penetration
+
+        Also known as: Chandelier Exit, Chandelier Stop, CE, SafeZone, Elder SafeZone stop.
 
         For more information, see the following sources:
 
         - Le Beau, C. & Lucas, D.W. (1992). "Technical Traders Guide to Computer Analysis of the Futures
           Market." Business One Irwin.
-        - Elder, A. (2002). "Come Into My Trading Room." John Wiley & Sons, which popularised the exit.
+        - Elder, A. (2002). "Come Into My Trading Room." John Wiley & Sons, which popularised the exit and
+          defines the SafeZone stop (chapter 9).
 
         Shares similar logic:
         - TA-Lib, CE: https://ta-lib.org/functions/ce.html
@@ -1417,10 +1492,16 @@ class VolatilityTechnicals:
             close_column (str, optional): The column name for closing prices in the historical data.
                 Defaults to "Adj Close", in which case the open, high and low prices are adjusted
                 for dividends in the same way.
-            window (int, optional): The number of periods of the highest high, the lowest low and the
-                Average True Range. Defaults to 22, about a month of trading days, as defined by Le Beau.
-            multiplier (float, optional): The number of Average True Ranges the exits sit from the
-                highest high and the lowest low. Defaults to 3.0, as defined by Le Beau.
+            window (int | None, optional): The number of periods of the highest high, the lowest low and the
+                Average True Range, or of the average penetration of the SafeZone stop. Defaults to None, which
+                uses 22, about a month of trading days, as defined by Le Beau, and 10 for the SafeZone stop, as
+                Elder uses.
+            multiplier (float | None, optional): The number of Average True Ranges the exits sit from the
+                highest high and the lowest low, or of average penetrations from the previous low and high.
+                Defaults to None, which uses 3.0, as defined by Le Beau, and 2.0 for the SafeZone stop, as Elder
+                uses.
+            method (str, optional): The stop. Options are: "standard" (the Chandelier Exit), "safezone" (Elder's
+                SafeZone stop). Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Long Exit and Short Exit.
@@ -1444,6 +1525,9 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame: The Long Exit and Short Exit, in price units.
 
         Notes:
+        - SafeZone: Elder never lowers the stop of a long position (or raises that of a short one) once a trade is
+          open. The exits here are the levels per period; a trade carries the best one forward from its entry. A
+          window without any penetration has no average (NaN).
         - The Average True Range is that of `get_average_true_range`: Wilder's smoothing of the True
           Range, with the first True Range High — Low and the first ATR the average of the first
           `window` True Ranges (the StockCharts convention), so the exits start on the `window`-th
@@ -1480,6 +1564,11 @@ class VolatilityTechnicals:
         | 2025-12-31 |     447.641 |      473.309 |
         """
         self._check_arguments(period, close_column, window=window)
+        check_option("method", method, ("standard", "safezone"))
+        if window is None:
+            window = 10 if method == "safezone" else 22
+        if multiplier is None:
+            multiplier = 2.0 if method == "safezone" else 3.0
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -1492,12 +1581,22 @@ class VolatilityTechnicals:
 
         historical_data = self._get_historical_data(period, close_column)
 
-        chandelier_exit = calculate_per_ticker(
-            historical_data,
-            ["High", "Low", close_column],
-            volatility_model.get_chandelier_exit,
-            window,
-            multiplier,
+        chandelier_exit = (
+            calculate_per_ticker(
+                historical_data,
+                ["High", "Low"],
+                volatility_model.get_safezone_stop,
+                window,
+                multiplier,
+            )
+            if method == "safezone"
+            else calculate_per_ticker(
+                historical_data,
+                ["High", "Low", close_column],
+                volatility_model.get_chandelier_exit,
+                window,
+                multiplier,
+            )
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(

@@ -1163,9 +1163,10 @@ class CycleTechnicals:
         period: str = "daily",
         close_column: str = "Adj Close",
         median_price: bool = True,
-        window: int = 20,
+        window: int | None = None,
         method: str = "band_pass",
         delta: float = 0.1,
+        smooth_window: int = 10,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -1174,14 +1175,19 @@ class CycleTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate Ehlers' Swiss Army Knife filter: a family of filters that remove the trend (high-pass), the noise
-        (low-pass) or both (band-pass) from the prices.
+        Calculate Ehlers' Swiss Army Knife filter, decycler or roofing filter: filters that remove the trend
+        (high-pass), the noise (low-pass, decycler) or both (band-pass, roofing filter) from the prices.
 
         The Swiss Army Knife indicator of Ehlers (2006) is one second-order recursive filter whose coefficients
         select its response. The high-pass filters remove the trend and keep the cycles shorter than the window,
         the two-pole one with a steeper cut than the one-pole one. The band-pass filter keeps only the cycles around
         the window, which shows how strongly that cycle is present and where it turns. The Butterworth and Gaussian
         filters are low-pass filters that smooth away the cycles shorter than the window with little lag.
+
+        Ehlers' decycler (2013) is the price minus the one-pole high-pass filter: the trend that is left when the
+        cycles shorter than the window are taken out, with almost no lag. His roofing filter (2013) is a two-pole
+        high-pass filter followed by a SuperSmoother, which keeps only the cycles between `smooth_window` and
+        `window` and is the input of most of his later cycle indicators.
 
         The formula is as follows:
 
@@ -1195,11 +1201,16 @@ class CycleTechnicals:
         - Gaussian: c0 = alpha², a1 = 2 * (1 - alpha) and a2 = -(1 - alpha)²
         - Band-pass: Beta = cos(360 / Window), Gamma = 1 / cos(720 * Delta / Window), alpha = Gamma - √(Gamma² - 1),
           c0 = (1 - alpha) / 2, b2 = -1, a1 = Beta * (1 + alpha) and a2 = -alpha
+        - Decycler = Price - High-pass, the one-pole high-pass filter above
+        - Roofing filter: the two-pole high-pass filter with alpha = (cos(0.707 * 360 / Window) + sin(0.707 * 360 /
+          Window) - 1) / cos(0.707 * 360 / Window), smoothed by the two-pole SuperSmoother of Smoothing Window
 
         For more information, see the following sources:
 
         - Ehlers, J.F. (2006). "Swiss Army Knife Indicator." Technical Analysis of Stocks & Commodities, 24(1),
           28-31, 50-53.
+        - Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading Concepts." John Wiley &
+          Sons, chapters 4 (the decycler) and 7 (the roofing filter).
 
         Referenced against:
         - TA-Lib, SWAK_HP: https://ta-lib.org/functions/swak_hp.html
@@ -1218,14 +1229,19 @@ class CycleTechnicals:
                 for dividends in the same way.
             median_price (bool, optional): Whether to filter the median price (High + Low) / 2, as Ehlers does,
                 or the close of `close_column`, as TA-Lib's SWAK functions do. Defaults to True.
-            window (int, optional): The cutoff period of the high-pass and low-pass filters and the centre period of
-                the band-pass filter, at least 5. Defaults to 20.
+            window (int | None, optional): The cutoff period of the high-pass and low-pass filters, the decycler
+                and the roofing filter (the longest cycle it keeps) and the centre period of the band-pass filter,
+                at least 5. Defaults to None, which uses 48 for the roofing filter, 60 for the decycler and 20 for
+                the others, as in Ehlers' listings.
             method (str, optional): The filter. Options are: "high_pass" (one-pole high-pass filter),
                 "two_pole_high_pass" (two-pole high-pass filter), "band_pass" (band-pass filter),
-                "butterworth" (two-pole Butterworth low-pass filter), "gaussian" (Gaussian low-pass filter).
-                Defaults to "band_pass", the default of Ehlers' listing.
+                "butterworth" (two-pole Butterworth low-pass filter), "gaussian" (Gaussian low-pass filter),
+                "decycler" (Ehlers' decycler), "roofing" (Ehlers' roofing filter). Defaults to "band_pass", the
+                default of Ehlers' listing.
             delta (float, optional): The half bandwidth of the band-pass filter as a fraction of its centre
                 frequency, above 0 and at most 0.5. Defaults to 0.1.
+            smooth_window (int, optional): The critical period of the SuperSmoother of the roofing filter, the
+                shortest cycle it keeps. Only used when method="roofing". Defaults to 10.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Swiss Army Knife filter.
@@ -1247,7 +1263,7 @@ class CycleTechnicals:
 
         Returns:
             pd.DataFrame or pd.Series: The filtered prices, in price units for the Butterworth and Gaussian filters
-            and centred on zero for the high-pass and band-pass filters.
+            and the decycler and centred on zero for the high-pass, band-pass and roofing filters.
 
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
@@ -1256,7 +1272,7 @@ class CycleTechnicals:
         - The filter starts in the steady state of a constant price equal to the first price of each ticker's own
           history: the low-pass filters on that price, the high-pass and band-pass filters on zero, as in TA-Lib.
           Ehlers' listing starts every filter from zero, which keeps the low-pass filters far below the price for
-          many periods.
+          many periods. The SuperSmoother of the roofing filter starts on its first two values.
         - When growth is requested, the method calculates the growth of the Swiss Army Knife filter over the
           given lag.
 
@@ -1285,7 +1301,11 @@ class CycleTechnicals:
         | 2025-12-30 | 2.1545 | 2.5467 |      3.9497 |
         | 2025-12-31 | 2.3417 | 2.4341 |      4.4016 |
         """
-        self._check_arguments(period, close_column, window=window)
+        self._check_arguments(
+            period, close_column, window=window, smooth_window=smooth_window
+        )
+        if window is None:
+            window = {"roofing": 48, "decycler": 60}.get(method, 20)
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -1305,7 +1325,7 @@ class CycleTechnicals:
             historical_data,
             price_columns,
             lambda *prices: cycle_model.get_swiss_army_knife_filter(
-                sum(prices) / len(prices), window, method, delta
+                sum(prices) / len(prices), window, method, delta, smooth_window
             ),
         ).loc[self._start_date : self._end_date]
 
@@ -1734,6 +1754,304 @@ class CycleTechnicals:
 
         return finalize_dataset(
             dataset=center_of_gravity,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_reflex_oscillator(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 20,
+        method: Literal["reflex", "trendflex"] = "reflex",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Ehlers' Reflex or Trendflex: zero-lag oscillators that show the cycle (Reflex) or the trend
+        (Trendflex) of the prices in units of their own recent size.
+
+        Both of Ehlers' (2020) oscillators smooth the prices with a SuperSmoother over half the window and sum the
+        differences between the latest smoothed price and each smoothed price over the window. Trendflex keeps those
+        differences as they are, so it measures how far the price has moved away from its recent path: the trend.
+        Reflex first takes out the straight line from the smoothed price a window ago to the latest one, which leaves
+        only the curvature of the path: the cycle, without the lag of a moving average. Each sum is divided by the
+        root of its exponentially weighted mean square, so both swing around zero in standard units; a turn of the
+        Reflex marks a turn of the cycle and a Trendflex above (below) zero an uptrend (downtrend).
+
+        The formula is as follows:
+
+        - Filter = SuperSmoother(Price, Window / 2)
+        - Slope = (Filter(t - Window) - Filter) / Window
+        - Reflex Sum = Σ (Filter + k * Slope - Filter(t - k)) / Window, for k from 1 to Window
+        - Trendflex Sum = Σ (Filter - Filter(t - k)) / Window, for k from 1 to Window
+        - Mean Square = 0.04 * Sum² + 0.96 * Mean Square(t-1)
+        - Reflex (Trendflex) = Sum / √Mean Square
+
+        For more information, see the following sources:
+
+        - Ehlers, J.F. (2020). "Reflex: A New Zero-Lag Indicator." Technical Analysis of Stocks & Commodities,
+          38(2), 12-17.
+
+        Referenced against:
+        - pandas-ta, reflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/cycle/reflex.py#L13
+
+        Shares similar logic:
+        - pandas-ta, trendflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/trendflex.py#L13
+
+        Also known as: Reflex, Trendflex, Ehlers Reflex, Ehlers Trendflex, zero-lag indicator.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the sum, twice the critical period of the SuperSmoother.
+                Defaults to 20, as in Ehlers' listing.
+            method (str, optional): The oscillator. Options are: "reflex" (Reflex, the cycle), "trendflex"
+                (Trendflex, the trend). Defaults to "reflex".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Reflex or Trendflex.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Reflex or Trendflex in standard units, around zero.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Reflex or
+          Trendflex for each asset in the Toolkit instance.
+        - The SuperSmoother starts on the first prices of each ticker's own history and the mean square from zero
+          on the first sum. Ehlers' listing and pandas-ta start the SuperSmoother from zero, which the mean square
+          remembers for a few hundred periods; after that the Reflex equals pandas-ta's reflex within 1e-6.
+        - pandas-ta takes the cosine of its SuperSmoother in radians where Ehlers' listing takes it in degrees; the
+          comparison passes pandas-ta pi=180 and sqrt2=√2 * π / 180, which gives Ehlers' coefficients.
+        - pandas-ta's trendflex sums k from 1 to Window - 1, where Ehlers' listing includes k = Window, so the two
+          differ by design.
+        - When growth is requested, the method calculates the growth of the oscillator over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_reflex_oscillator().tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |    AAPL |    MSFT |   Benchmark |
+        |:-----------|--------:|--------:|------------:|
+        | 2025-12-24 | -1.2806 | -0.2552 |     -1.0548 |
+        | 2025-12-26 | -0.9533 | -0.2594 |     -0.579  |
+        | 2025-12-29 | -0.6465 |  0.0101 |     -0.1284 |
+        | 2025-12-30 | -0.3233 |  0.351  |      0.1589 |
+        | 2025-12-31 |  0.047  |  0.5758 |      0.2086 |
+        """
+        self._check_arguments(period, close_column, window=window)
+        check_option("method", method, ("reflex", "trendflex"))
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        reflex_oscillator = calculate_per_ticker(
+            historical_data,
+            [close_column],
+            cycle_model.get_reflex_oscillator,
+            window,
+            method,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=reflex_oscillator,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_cyber_cycle(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        median_price: bool = True,
+        alpha: float = 0.07,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Ehlers' Cyber Cycle: the cycle of the prices with the trend taken out by a two-pole high-pass
+        filter, and its trigger line, whose crossings mark the turns of the cycle.
+
+        The Cyber Cycle of Ehlers (2004) first smooths the prices with a four-period triangular filter, which removes
+        the two- and three-period cycles, and then takes out the trend with a two-pole high-pass filter. What is left
+        is the cycle component, centred on zero, which turns with little lag. The trigger is the cycle one period
+        before: the cycle crossing above its trigger is a turn up, crossing below a turn down.
+
+        The formula is as follows:
+
+        - Smooth = (Price + 2 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 6
+        - Cycle = (1 - Alpha / 2)² * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha) * Cycle(t-1)
+          - (1 - Alpha)² * Cycle(t-2)
+        - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 on the first seven periods
+        - Trigger = Cycle(t-1)
+
+        For more information, see the following sources:
+
+        - Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons, chapter 4, "Trading
+          the Cycle."
+
+        Also known as: Cyber Cycle, Ehlers Cyber Cycle, cybernetic cycle.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close", in which case the high and low prices are adjusted for dividends in the
+                same way.
+            median_price (bool, optional): Whether to filter the median price (High + Low) / 2, as Ehlers does, or
+                the close of `close_column`. Defaults to True.
+            alpha (float, optional): The smoothing factor of the high-pass filter, above 0 and below 1: a lower
+                value keeps longer cycles. Defaults to 0.07, as in Ehlers' listing.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Cyber Cycle.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Cyber Cycle and its Trigger, centred on zero in price units.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Cyber Cycle for
+          each asset in the Toolkit instance.
+        - The first two periods of each ticker's own history have no second difference and are NaN; Ehlers'
+          listing starts the cycle from zero there.
+        - When growth is requested, the method calculates the growth of the Cyber Cycle over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_cyber_cycle().xs("AAPL", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   Cyber Cycle |   Trigger |
+        |:-----------|--------------:|----------:|
+        | 2025-12-24 |       -6.4233 |   -7.4555 |
+        | 2025-12-26 |       -5.3165 |   -6.4233 |
+        | 2025-12-29 |       -4.2157 |   -5.3165 |
+        | 2025-12-30 |       -3.6382 |   -4.2157 |
+        | 2025-12-31 |       -3.6969 |   -3.6382 |
+        """
+        self._check_arguments(period, close_column)
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._get_historical_data(period, close_column)
+
+        # The median price (High + Low) / 2, or the close: the average of the price columns.
+        price_columns = ["High", "Low"] if median_price else [close_column]
+
+        cyber_cycle = calculate_per_ticker(
+            historical_data,
+            price_columns,
+            lambda *prices: cycle_model.get_cyber_cycle(
+                sum(prices) / len(prices), alpha
+            ),
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=cyber_cycle,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

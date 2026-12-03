@@ -988,7 +988,7 @@ def _offer_indicator_list(mcp: Any, tool_name: str) -> None:
 
 # The most characters of one tool in the tool listing (its name, description and input
 # schema as JSON), which a client that loads tools on demand reads in full.
-MAXIMUM_TOOL_CHARACTERS = 12_000
+MAXIMUM_TOOL_CHARACTERS = 13_000
 
 
 def _fit_tool_listing(mcp: Any, tool_name: str, parameters: set[str]) -> None:

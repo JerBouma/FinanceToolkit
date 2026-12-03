@@ -7,6 +7,7 @@ AAPL,Cash Conversion Cycle,,-52.8985,-62.435,-70.9225
 AAPL,Cash Conversion Efficiency,0.2939,0.2844,0.3098,0.2884
 AAPL,Receivables Turnover,,17.2563,14.4808,13.2873
 AAPL,Inventory Turnover Ratio,,40.0303,38.7899,37.9777
+AAPL,Cash Turnover Ratio,,4.7638,7.1087,6.9778
 AAPL,Accounts Payable Turnover Ratio,,4.3887,3.7609,3.3795
 AAPL,SGA-to-Revenue Ratio,0.0725,0.0601,0.0636,0.065
 AAPL,Fixed Asset Turnover,,7.7125,7.7273,7.1702
@@ -48,6 +49,7 @@ AAPL,Effective Tax Rate,0.1443,0.133,0.162,0.1472
 AAPL,Return on Assets,,0.2806,0.2836,0.275
 AAPL,Operating Return on Assets,,0.3229,0.3394,0.3241
 AAPL,Cash Return on Assets,,0.3083,0.3471,0.3134
+AAPL,Cash Return on Equity,,1.6202,2.1475,1.9597
 AAPL,Return on Equity,,1.4744,1.7546,1.7195
 AAPL,Return on Invested Capital,,0.4879,0.5229,0.547
 AAPL,Return on Net Operating Assets,,38.7091,8.6341,7.7171
@@ -89,6 +91,9 @@ AAPL,(EBITDA - CapEx) Interest Coverage,24.377,41.2658,40.8847,29.2044
 AAPL,Cash Interest Coverage,31.0383,49.1664,50.4674,34.979
 AAPL,FFO to Debt,0.5861,0.733,0.8842,1.0278
 AAPL,DCF to Debt,-0.1069,-0.0548,0.0543,0.0631
+AAPL,FOCF to Debt,0.6,0.6809,0.8412,0.8964
+AAPL,Short-Term Debt Ratio,0.1126,0.1144,0.1593,0.1423
+AAPL,Debt to Enterprise Value,0.0519,0.0445,0.0601,
 AAPL,Degree of Operating Leverage,,1.935,1.2352,1.5355
 AAPL,Degree of Financial Leverage,,1.0087,0.5621,0.6543
 AAPL,Degree of Total Leverage,,1.9518,0.6943,1.0047
@@ -109,6 +114,7 @@ AAPL,Earnings Yield,0.0247,0.0316,0.047,
 AAPL,Dividend Payout Ratio,0.2453,0.1528,0.1487,0.1549
 AAPL,Dividend Yield,0.0197,0.0049,0.007,
 AAPL,Weighted Dividend Yield,0.0061,0.0048,0.007,
+AAPL,Dividend Growth,,-0.6692,0.052,
 AAPL,Price-to-Cash-Flow,28.8298,28.7847,17.3655,
 AAPL,Price-to-Free-Cash-Flow,31.702,32.2174,19.0341,
 AAPL,Price-to-Sales,8.4725,8.1863,5.3793,
@@ -130,6 +136,7 @@ AAPL,EV-to-Invested-Capital,24.3825,22.4029,16.3546,
 AAPL,Price-to-Tangible-Book,35.5962,47.4672,41.8617,
 AAPL,Net Share Issuance,,-0.0382,-0.0295,-0.0295
 AAPL,Composite Equity Issuance,,,,
+AAPL,Composite Debt Issuance,,,,
 AAPL,Net External Financing,,-0.2763,-0.2966,-0.2906
 MSFT,Days of Inventory Outstanding,,15.8314,18.5792,17.296
 MSFT,Days of Sales Outstanding,,76.0605,75.7577,80.0472
@@ -139,6 +146,7 @@ MSFT,Cash Conversion Cycle,,-4.8682,-5.1802,-5.4435
 MSFT,Cash Conversion Efficiency,0.4243,0.4565,0.4491,0.4133
 MSFT,Receivables Turnover,,4.7988,4.818,4.5598
 MSFT,Inventory Turnover Ratio,,23.0554,19.6457,21.1032
+MSFT,Cash Turnover Ratio,,1.2601,1.6874,1.9621
 MSFT,Accounts Payable Turnover Ratio,,3.7722,3.6677,3.551
 MSFT,SGA-to-Revenue Ratio,0.1728,0.1501,0.1398,0.1431
 MSFT,Fixed Asset Turnover,,2.7175,2.5042,2.1456
@@ -180,6 +188,7 @@ MSFT,Effective Tax Rate,0.1651,0.1383,0.1311,0.1898
 MSFT,Return on Assets,,0.193,0.2082,0.1863
 MSFT,Operating Return on Assets,,0.2202,0.2387,0.2279
 MSFT,Cash Return on Assets,,0.2417,0.2549,0.2255
+MSFT,Cash Return on Equity,,0.5896,0.5772,0.4699
 MSFT,Return on Equity,,0.4708,0.4715,0.3882
 MSFT,Return on Invested Capital,,0.302,0.3311,0.2904
 MSFT,Return on Net Operating Assets,,0.9966,0.7666,0.5476
@@ -221,6 +230,9 @@ MSFT,(EBITDA - CapEx) Interest Coverage,19.4188,25.9932,35.8492,37.7424
 MSFT,Cash Interest Coverage,,,,
 MSFT,FFO to Debt,,,,
 MSFT,DCF to Debt,0.1004,0.1802,0.2337,0.2907
+MSFT,FOCF to Debt,0.6371,0.828,1.0633,0.9918
+MSFT,Short-Term Debt Ratio,0.0528,0.1191,0.0449,0.0875
+MSFT,Debt to Enterprise Value,0.0432,0.0272,0.0347,
 MSFT,Degree of Operating Leverage,,1.8264,1.0727,0.8957
 MSFT,Degree of Financial Leverage,,1.1983,0.9716,-0.0841
 MSFT,Degree of Total Leverage,,2.1885,1.0423,-0.0753
@@ -241,6 +253,7 @@ MSFT,Earnings Yield,0.0259,0.0239,0.0402,
 MSFT,Dividend Payout Ratio,0.3418,0.2696,0.2493,0.2736
 MSFT,Dividend Yield,0.0094,0.0068,0.0106,
 MSFT,Weighted Dividend Yield,0.0089,0.0065,0.01,
+MSFT,Dividend Growth,,0.1005,0.1043,
 MSFT,Price-to-Cash-Flow,28.164,33.3427,20.3093,
 MSFT,Price-to-Free-Cash-Flow,37.7781,45.5954,27.7555,
 MSFT,Price-to-Sales,11.9488,15.2225,9.1201,
@@ -262,4 +275,5 @@ MSFT,EV-to-Invested-Capital,31.1383,31.3965,14.3403,
 MSFT,Price-to-Tangible-Book,25.1616,30.289,20.6138,
 MSFT,Net Share Issuance,,-0.0083,-0.0068,-0.0067
 MSFT,Composite Equity Issuance,,,,
+MSFT,Composite Debt Issuance,,,,
 MSFT,Net External Financing,,-0.1447,-0.1661,-0.1105

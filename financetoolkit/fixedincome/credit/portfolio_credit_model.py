@@ -84,12 +84,14 @@ def get_vasicek_loss_distribution(
 
     The formula is as follows:
 
-    - P(L ≤ x) = Φ((√(1 - ρ) Φ⁻¹(x / (1 - R)) - Φ⁻¹(p)) / √ρ) for 0 < x < 1 - R
-    - P(L ≤ x) = 1 for x ≥ 1 - R, 0 for x < 0
+    - F(x) = Phi((sqrt(1 - rho) * Phi_inv(x / (1 - R)) - Phi_inv(p)) / sqrt(rho))
+    - F(x) = 1 if x >= 1 - R
+    - F(x) = 0 if x < 0
 
-    where L is the portfolio loss as a share of its notional, R the recovery rate (so a share
-    θ of defaults loses (1 - R) θ), Φ the standard normal distribution and Φ⁻¹ its inverse.
-    The mean loss is (1 - R) p whatever the correlation; the correlation spreads it out.
+    where F(x) = P(L ≤ x) is the probability that the loss is at most x, the first line holding
+    for 0 ≤ x < 1 - R, Phi_inv the inverse of Phi, L is the portfolio loss as a share of its notional, R the recovery
+    rate (so a share θ of defaults loses (1 - R) θ), Φ the standard normal distribution and Φ⁻¹ its inverse. The mean
+    loss is (1 - R) p whatever the correlation; the correlation spreads it out.
 
     For more information, see the following sources:
 
@@ -157,10 +159,12 @@ def get_vasicek_loss_density(
 
     The formula is as follows:
 
-    - f(x) = 1 / (1 - R) · √((1 - ρ) / ρ) · exp(½ Φ⁻¹(θ)² - (Φ⁻¹(p) - √(1 - ρ) Φ⁻¹(θ))² / (2ρ))
-    - θ = x / (1 - R), for 0 < x < 1 - R, and 0 elsewhere
+    - f(x) = 1 / (1 - R) * sqrt((1 - rho) / rho) * exp(0.5 * Phi_inv(theta)^2 - (Phi_inv(p) - sqrt(1 - rho) *
+      Phi_inv(theta))^2 / (2 * rho))
+    - where theta = x / (1 - R)
 
-    with p the default probability, ρ the asset correlation and R the recovery rate.
+    for 0 < x < 1 - R, and f(x) = 0 elsewhere, with Phi_inv the inverse standard normal
+    distribution function, p the default probability, ρ the asset correlation and R the recovery rate.
 
     For more information, see the following sources:
 
@@ -236,13 +240,15 @@ def get_vasicek_tranche_loss(
 
     The formula is as follows:
 
-    - Tranche Loss = (E[min(L, K_2)] - E[min(L, K_1)]) / (K_2 - K_1)
-    - E[min(L, K)] = K Φ(A) + (1 - R) ∫_A^∞ Φ((Φ⁻¹(p) - √ρ z) / √(1 - ρ)) φ(z) dz
-    - A = (Φ⁻¹(p) - √(1 - ρ) Φ⁻¹(K / (1 - R))) / √ρ, for K < 1 - R
-    - E[min(L, K)] = (1 - R) p, for K ≥ 1 - R
+    - Tranche Loss = (E(min(L, K_2)) - E(min(L, K_1))) / (K_2 - K_1)
+    - E(min(L, K)) = K * Phi(A) + (1 - R) * Integral(A, Infinity, Phi((Phi_inv(p) - sqrt(rho) * z) / sqrt(1 - rho)) *
+      phi(z)) if K < 1 - R
+    - E(min(L, K)) = (1 - R) * p if K >= 1 - R
+    - where A = (Phi_inv(p) - sqrt(1 - rho) * Phi_inv(K / (1 - R))) / sqrt(rho)
 
     where L = (1 - R) p(Z) is the conditional loss, which exceeds K when the factor Z falls
-    below A, φ and Φ the standard normal density and distribution, p the default
+    below A, Integral(a, b, f) the integral of f over z from a to b, phi and Phi the standard
+    normal density and distribution, Phi_inv the inverse of Phi, p the default
     probability, ρ the asset correlation and R the recovery rate. The integral is evaluated
     with adaptive quadrature. Over the whole capital structure (K_1 = 0, K_2 = 1) the
     tranche losses add up to the portfolio's expected loss (1 - R) p.
@@ -431,14 +437,21 @@ def get_portfolio_loss_distribution(
 
     The formula is as follows:
 
-    - Gaussian: p_i(z) = Φ((Φ⁻¹(p_i) - √ρ_i z) / √(1 - ρ_i))
-    - Student-t: p_i(z, w) = Φ((t_ν⁻¹(p_i) √(w / ν) - √ρ_i z) / √(1 - ρ_i)), w ~ χ²_ν
-    - P^(k)(l | z) = P^(k-1)(l | z) (1 - p_k(z)) + P^(k-1)(l - u_k | z) p_k(z),
-      P^(0)(l | z) = 1 for l = 0
-    - P(L = l) = ∫ P^(N)(l | z) φ(z) dz (and over w for the Student-t copula)
+    - p_i(z) = Phi((Phi_inv(p_i) - sqrt(rho_i) * z) / sqrt(1 - rho_i))
+    - p_i(z, w) = Phi((t_inv(p_i) * sqrt(w / nu) - sqrt(rho_i) * z) / sqrt(1 - rho_i))
+    - P_k(l) = P_{k-1}(l) * (1 - p_k(z)) + P_{k-1}(l - u_k) * p_k(z)
+    - P_0(l) = 1 if l = 0
+    - P_0(l) = 0 if l != 0
+    - Loss Probability(l) = Integral(-Infinity, Infinity, P_N(l) * phi(z))
 
-    where p_i is the default probability of name i, ρ_i its correlation with the factor,
-    t_ν⁻¹ the inverse Student-t distribution with ν degrees of freedom and u_k the loss of
+    where the first line is the conditional default probability of the Gaussian copula and the
+    second that of the Student-t copula, with w a chi-squared variable with nu degrees of freedom.
+    P_k(l) is the probability of a loss of l units on the first k names given the factor z,
+    Loss Probability(l) = P(L = l) and Integral(a, b, f) the integral of f over z from a to b
+    (and over w for the Student-t copula). Here p_i is the default probability of name i, rho_i
+    its correlation with the factor, Phi and phi the standard normal distribution and density,
+    Phi_inv the inverse of Phi, t_inv the inverse Student-t distribution with nu degrees of
+    freedom and u_k the loss of
     name k in loss units: its loss given default N_k (1 - R_k) divided by the loss unit and
     rounded to a whole number. The integrals use Gauss-Hermite nodes for the factor and
     generalised Gauss-Laguerre nodes for the chi-squared scale.
@@ -568,10 +581,11 @@ def get_tranche_expected_loss(
 
     The formula is as follows:
 
-    - Tranche Loss = SUM_l P(L = l) min(max(l - K_1, 0), K_2 - K_1) / (K_2 - K_1)
+    - Tranche Loss = sum(Loss Probability(l) * min(max(l - K_1, 0), K_2 - K_1)) / (K_2 - K_1)
     - Tranche Survival Probability = 1 - Tranche Loss
 
-    where l are the portfolio losses as shares of the portfolio notional.
+    where the sum runs over the portfolio losses l as shares of the portfolio notional and Loss
+    Probability(l) = P(L = l) is their probability.
 
     For more information, see the following sources:
 
@@ -640,9 +654,10 @@ def get_nth_to_default_probability(
 
     The formula is as follows:
 
-    - P(N ≥ n) = 1 - SUM_(k=0)^(n-1) P(N = k)
+    - P_n = 1 - sum(k=0..n-1, Pr(k))
 
-    with N the number of defaults to the horizon in the one-factor copula. Without
+    with P_n = P(N ≥ n) the probability of at least n defaults, Pr(k) = P(N = k) that of
+    exactly k defaults, N the number of defaults to the horizon in the one-factor copula. Without
     correlation the first-to-default probability is 1 - PROD(1 - p_i).
 
     For more information, see the following sources:
@@ -733,11 +748,13 @@ def get_nth_to_default_swap(
 
     The formula is as follows:
 
-    - Q_n(t) = 1 - P(N(t) ≥ n), p_i(t) = 1 - Q_i(t)
-    - λ_n,k = -ln(Q_n(t_k) / Q_n(t_(k-1))) / (t_k - t_(k-1)) on the premium dates t_k
-    - Par Spread, RPV01, legs and upfront as for a single-name CDS on λ_n
+    - Q_n(t) = 1 - P_n(t)
+    - p_i(t) = 1 - Q_i(t)
+    - lambda_{n,k} = -ln(Q_n(t_k) / Q_n(t_{k-1})) / (t_k - t_{k-1})
 
-    where Q_i is the survival curve of name i (piecewise flat hazard rates, see
+    on the premium dates t_k, with P_n(t) = P(N(t) ≥ n) the probability of at least n defaults
+    by t. The par spread, RPV01, legs and upfront follow as for a single-name CDS on the hazard
+    rates lambda_n. Here Q_i is the survival curve of name i (piecewise flat hazard rates, see
     `credit_curve_model.get_survival_probability`) and N(t) the number of defaults by t. All
     names share one recovery rate and the same notional, so the payout does not depend on
     which name defaults nth. The zero curve is annually compounded; the hazard rates are

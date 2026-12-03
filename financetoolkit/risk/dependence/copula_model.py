@@ -183,9 +183,9 @@ def get_pseudo_observations(series: pd.Series) -> pd.Series:
 
     The formula is as follows:
 
-    - u_i = rank(x_i) / (n + 1)
+    - u_i = Rank(x_i) / (n + 1)
 
-    Where rank(x_i) is the ascending rank of observation i among the n
+    Where Rank(x_i) is the ascending rank of observation i among the n
     observations in the series. Dividing by (n + 1) rather than n keeps every
     pseudo-observation strictly inside (0, 1), which every copula function in
     this module requires (several are undefined at exactly 0 or 1).
@@ -272,10 +272,12 @@ def get_gaussian_copula_density(
 
     The formula is as follows:
 
-    - c(u, v; rho) = (1 / sqrt(1 - rho^2)) * exp((2 * rho * z_u * z_v - rho^2 *
-    (z_u^2 + z_v^2)) / (2 * (1 - rho^2)))
+    - c(u, v) = (1 / sqrt(1 - rho^2)) * exp((2 * rho * z_u * z_v - rho^2 *
+      (z_u^2 + z_v^2)) / (2 * (1 - rho^2)))
+    - z_u = Phi_inv(u)
+    - z_v = Phi_inv(v)
 
-    Where z_u = Phi^-1(u) and z_v = Phi^-1(v) are the standard normal quantiles
+    Where z_u and z_v are the standard normal quantiles (Phi_inv)
     of the pseudo-observations, and rho is the (linear) correlation parameter.
     Note that a gaussian copula has zero tail dependence for any rho strictly
     below 1 -- see `get_tail_dependence_coefficient`.
@@ -392,14 +394,16 @@ def get_student_t_copula_density(
 
     The formula is as follows:
 
-    - c(u, v; rho, dof) = [Gamma((dof + 2) / 2) * Gamma(dof / 2) / Gamma((dof +
-    1) / 2)^2] * (1 / sqrt(1 - rho^2)) * (1 + (x^2 + y^2 - 2 * rho * x * y) /
-    (dof * (1 - rho^2)))^(-(dof + 2) / 2) / [(1 + x^2 / dof)^(-(dof + 1) / 2) *
-    (1 + y^2 / dof)^(-(dof + 1) / 2)]
+    - c(u, v) = K * (1 / sqrt(1 - rho^2)) * (1 + (x^2 + y^2 - 2 * rho * x * y) /
+      (nu * (1 - rho^2)))^(-(nu + 2) / 2) / ((1 + x^2 / nu)^(-(nu + 1) / 2) *
+      (1 + y^2 / nu)^(-(nu + 1) / 2))
+    - K = Gamma((nu + 2) / 2) * Gamma(nu / 2) / Gamma((nu + 1) / 2)^2
+    - x = T_inv(u)
+    - y = T_inv(v)
 
-    Where x = t_dof^-1(u) and y = t_dof^-1(v) are the Student-T quantiles of the
-    pseudo-observations, rho is the correlation parameter and dof the degrees of
-    freedom. Unlike the gaussian copula, the Student-T copula has symmetric,
+    Where x and y are the Student-T quantiles (T_inv, with nu degrees of freedom) of the
+    pseudo-observations, rho is the correlation parameter, nu = `dof` the degrees of
+    freedom and Gamma the gamma function. Unlike the gaussian copula, the Student-T copula has symmetric,
     nonzero tail dependence -- see `get_tail_dependence_coefficient`.
 
     Shares similar logic:
@@ -607,7 +611,7 @@ def get_clayton_copula_density(
 
     The formula is as follows:
 
-    - c(u, v; theta) = (1 + theta) * (u * v)^(-1 - theta) * (u^-theta + v^-theta - 1)^(-1 / theta - 2)
+    - c(u, v) = (1 + theta) * (u * v)^(-1 - theta) * (u^(-theta) + v^(-theta) - 1)^(-1 / theta - 2)
 
     Where theta > 0 controls the strength of dependence (theta -> 0 is
     independence, theta -> infinity is perfect dependence). The Clayton copula
@@ -742,9 +746,11 @@ def get_gumbel_copula_density(
 
     The formula is as follows:
 
-    - Let a = (-ln u)^theta + (-ln v)^theta, s = a^(1 / theta), C = exp(-s)
-    - c(u, v; theta) = C * (u * v)^-1 * a^(1 / theta - 2) * (ln(u) * ln(v))^
-    (theta - 1) * (s + theta - 1)
+    - c(u, v) = C * (u * v)^(-1) * a^(1 / theta - 2) * (ln(u) * ln(v))^
+      (theta - 1) * (s + theta - 1)
+    - a = (-ln(u))^theta + (-ln(v))^theta
+    - s = a^(1 / theta)
+    - C = exp(-s)
 
     Where theta >= 1 controls the strength of dependence (theta = 1 is
     independence, theta -> infinity is perfect dependence). The Gumbel copula
@@ -890,8 +896,8 @@ def get_frank_copula_density(
 
     The formula is as follows:
 
-    - c(u, v; theta) = [theta * (1 - e^-theta) * e^(-theta * (u + v))] / [(1 -
-    e^-theta) - (1 - e^(-theta * u)) * (1 - e^(-theta * v))]^2
+    - c(u, v) = theta * (1 - exp(-theta)) * exp(-theta * (u + v)) / ((1 -
+      exp(-theta)) - (1 - exp(-theta * u)) * (1 - exp(-theta * v)))^2
 
     Where theta (any nonzero real number) controls both the strength and sign
     of dependence -- unlike Clayton and Gumbel, Frank can represent negative

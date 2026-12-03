@@ -632,12 +632,16 @@ def get_breusch_godfrey_test(result: dict, lags: int = 1) -> pd.Series:
 
     The formula is as follows:
 
-    - eₜ = x'ₜ·a + Σ(j=1..p) ρⱼ·eₜ₋ⱼ + vₜ, the auxiliary regression of the OLS residuals on the
-      regressors and p = `lags` lagged residuals, with the residuals before the sample set to 0
-    - LM = n·R², with R² = 1 - SSR / Σ(eₜ - ē)² of the auxiliary regression (with a constant), χ² with
-      p degrees of freedom
-    - F = ((SSR₀ - SSR) / p) / (SSR / (n - k - p)), with SSR₀ the fit without the lags (Σeₜ² when the
-      regression has a constant) and k the number of regressors, F(p, n - k - p) distributed
+    - e_t = x_t' * a + sum(j=1..p, rho_j * e(t-j)) + v_t
+    - LM = n * R^2
+    - R^2 = 1 - SSR / sum((e_t - bar(e))^2)
+    - F = ((SSR_0 - SSR) / p) / (SSR / (n - k - p))
+
+    The first line is the auxiliary regression of the OLS residuals on the regressors and
+    p = `lags` lagged residuals, with the residuals before the sample set to 0; R^2 is that
+    of the auxiliary regression (with a constant) and LM is chi-squared with p degrees of
+    freedom. SSR_0 is the fit without the lags (the sum of e_t^2 when the regression has a
+    constant) and k the number of regressors; F is F(p, n - k - p) distributed.
 
     For more information about the method, see the following papers:
 
@@ -706,10 +710,13 @@ def get_goldfeld_quandt_test(result: dict) -> pd.Series:
 
     The formula is as follows:
 
-    - The regression is fitted again on the first n₁ = n // 2 and on the last n₂ = n - n₁
-      observations, in time order
-    - F = (SSR₂ / (n₂ - k)) / (SSR₁ / (n₁ - k)), F-distributed with (n₂ - k, n₁ - k) degrees of freedom
-    - The p-value is two-sided: twice the smaller tail probability, as a variance can rise or fall
+    - n_1 = floor(n / 2)
+    - n_2 = n - n_1
+    - F = (SSR_2 / (n_2 - k)) / (SSR_1 / (n_1 - k))
+
+    The regression is fitted again on the first n_1 and on the last n_2 observations, in
+    time order. F is F-distributed with n_2 - k and n_1 - k degrees of freedom. The p-value is
+    two-sided: twice the smaller tail probability, as a variance can rise or fall.
 
     For more information about the method, see the following paper:
 
@@ -769,10 +776,13 @@ def get_rainbow_test(result: dict, fraction: float = 0.5) -> pd.Series:
 
     The formula is as follows:
 
-    - The central subsample: the observations from ceil(n·(1 - f) / 2) to that plus floor(n·f),
-      in time order, with f = `fraction`, n_c of them
-    - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k)), F-distributed with (n - n_c, n_c - k)
-      degrees of freedom, with SSR_c the residual sum of squares of the central fit
+    - Start = ceil(n * (1 - `fraction`) / 2)
+    - n_c = floor(n * `fraction`)
+    - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k))
+
+    with the central subsample the n_c observations from Start on, in time order, and SSR_c
+    the residual sum of squares of the central fit. F is F-distributed with n - n_c and
+    n_c - k degrees of freedom.
 
     For more information about the method, see the following paper:
 
@@ -827,8 +837,9 @@ def get_recursive_residuals(target: np.ndarray, design: np.ndarray) -> np.ndarra
 
     The formula is as follows:
 
-    - wₜ = (yₜ - x'ₜ·b̂ₜ₋₁) / √(1 + x'ₜ·(X'ₜ₋₁Xₜ₋₁)⁻¹·xₜ), t = k + 1..n, with b̂ₜ₋₁ the OLS fit on the
-      first t - 1 observations
+    - w_t = (y_t - x_t' * hat(b(t-1))) / sqrt(1 + x_t' * (X(t-1)' * X(t-1))^(-1) * x_t)
+
+    for t = k + 1, ..., n, with hat(b(t-1)) the OLS fit on the first t - 1 observations X(t-1).
 
     Args:
         target (np.ndarray): The dependent variable, shape `(n,)`.
@@ -858,9 +869,11 @@ def get_harvey_collier_test(result: dict) -> pd.Series:
 
     The formula is as follows:
 
-    - wₜ = the recursive residuals, see `get_recursive_residuals`, m = n - k of them
-    - t = √m·w̄ / s_w, with s_w their standard deviation (ddof = 1), Student-t with m - 1 degrees
-      of freedom
+    - t = sqrt(m) * bar(w) / s_w
+    - m = n - k
+
+    with w_t the m recursive residuals (see `get_recursive_residuals`) and s_w their standard
+    deviation (ddof = 1); t is Student-t with m - 1 degrees of freedom.
 
     For more information about the method, see the following paper:
 
@@ -905,9 +918,11 @@ def get_quandt_andrews_p_value(
 
     The formula is as follows:
 
-    - λ = (1 - π₀)² / π₀²
-    - p ≈ c^(k/2)·e^(-c/2) / (2^(k/2)·Γ(k/2))·((1 - k / c)·ln(λ) + 2 / c), with c the statistic and
-      k = `parameters`, capped at 1
+    - lambda = (1 - pi_0)^2 / pi_0^2
+    - P Value = min(1, c^(k / 2) * exp(-c / 2) / (2^(k / 2) * Gamma(k / 2)) * ((1 - k / c) * ln(lambda) + 2 / c))
+
+    with c the statistic, k = `parameters` and Gamma the gamma function; the p-value is an
+    approximation.
 
     The approximation is accurate in the upper tail that matters for the test (it gives 5.1%
     at Andrews' 5% critical value 8.68 for one parameter and 15% trimming) and overstates
@@ -940,11 +955,13 @@ def get_quandt_andrews_test(
 
     The formula is as follows:
 
-    - F(τ) = the Chow F-statistic with the break at τ, see `get_chow_test`, for every τ with
-      τ / n in [`trim`, 1 - `trim`]
-    - Sup-F = max over τ of F(τ), with the date of the maximum the estimated break
-    - The p-value is the asymptotic one of the sup-Wald statistic k·Sup-F (Andrews, 1993), see
-      `get_quandt_andrews_p_value`, with k the number of coefficients
+    - Sup F = max(F(tau))
+    - c = k * Sup F
+
+    with F(tau) the Chow F-statistic with the break at tau (see `get_chow_test`), for every tau
+    with tau / n from `trim` to 1 - `trim`, and the date of the maximum the estimated break. The
+    p-value is the asymptotic one of the sup-Wald statistic c (Andrews, 1993), see
+    `get_quandt_andrews_p_value`, with k the number of coefficients.
 
     For more information about the method, see the following papers:
 
@@ -1017,22 +1034,31 @@ def get_non_nested_test(
 
     The formula for the J test is as follows:
 
-    - ŷ_B = the fitted values of model B
-    - y = X_A·a + δ·ŷ_B + u by OLS, with t = δ̂ / SE(δ̂); model A is rejected when ŷ_B adds to it
+    - y = X_A * a + delta * hat(y_B) + u
+    - t = hat(delta) / SE(hat(delta))
+
+    fitted by OLS, with hat(y_B) the fitted values of model B; model A is rejected when
+    hat(y_B) adds to it.
 
     The formula for the encompassing test is as follows:
 
-    - y = X_A·a + Z_B·b + u by OLS, with Z_B the columns of model B not in model A
-    - F = ((SSR_A - SSR) / q) / (SSR / (n - k)), with q the columns of Z_B; model A is rejected
-      when model B's own regressors add to it
+    - y = X_A * a + Z_B * b + u
+    - F = ((SSR_A - SSR) / q) / (SSR / (n - k))
+
+    fitted by OLS, with Z_B the columns of model B not in model A and q the columns of Z_B;
+    model A is rejected when model B's own regressors add to it.
 
     The formula for the Cox test is as follows:
 
-    - σ̂²_A and σ̂²_B = the residual variances SSR / n, and M_B = I - X_B(X'_B X_B)⁻¹X'_B
-    - σ̂²_BA = σ̂²_A + β̂'_A X'_A M_B X_A β̂_A / n
-    - c = (n / 2)·ln(σ̂²_B / σ̂²_BA)
-    - v = (σ̂²_A / σ̂⁴_BA)·β̂'_A X'_A M_B M_A M_B X_A β̂_A
-    - q = c / √v, standard normal; model A is rejected when q is far from zero
+    - hat(sigma_A)^2 = SSR_A / n
+    - hat(sigma_B)^2 = SSR_B / n
+    - M_B = I - X_B * (X_B' * X_B)^(-1) * X_B'
+    - hat(sigma_BA)^2 = hat(sigma_A)^2 + hat(beta_A)' * X_A' * M_B * X_A * hat(beta_A) / n
+    - c = (n / 2) * ln(hat(sigma_B)^2 / hat(sigma_BA)^2)
+    - v = (hat(sigma_A)^2 / hat(sigma_BA)^4) * hat(beta_A)' * X_A' * M_B * M_A * M_B * X_A * hat(beta_A)
+    - q = c / sqrt(v)
+
+    with q standard normal; model A is rejected when q is far from zero.
 
     For more information about the methods, see the following papers:
 

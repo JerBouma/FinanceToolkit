@@ -297,18 +297,17 @@ def get_parallel_shift_ladder(
 
     The formula is as follows:
 
-    - PV(Δ) = SUM(CF_k * (1 + z(t_k) + Δ)^(-t_k))
-    - P&L(Δ) = PV(Δ) - PV(0)
-    - Delta(Δ) = (PV(Δ + h) - PV(Δ - h)) / (2h)
-    - Gamma(Δ) = (PV(Δ + h) - 2 * PV(Δ) + PV(Δ - h)) / h^2
-    - Delta-Gamma P&L(Δ) = Delta(0) * Δ + 0.5 * Gamma(0) * Δ^2
+    - PV(Shift) = sum(CF_k * (1 + z(t_k) + Shift)^(-t_k))
+    - PL(Shift) = PV(Shift) - PV(0)
+    - Delta(Shift) = (PV(Shift + h) - PV(Shift - h)) / (2 * h)
+    - Gamma(Shift) = (PV(Shift + h) - 2 * PV(Shift) + PV(Shift - h)) / h^2
+    - Delta Gamma PL(Shift) = Delta(0) * Shift + 0.5 * Gamma(0) * Shift^2
 
-    where z(t) is the annually compounded zero rate of the curve at the payment time t (so Δ
-    shifts annually compounded rates), and h = bump. Delta and gamma are per unit of rate (a
-    shift of 1.0, i.e. 10,000 basis points), so a shift Δ given as a decimal multiplies them
-    directly: a delta of -700 loses 0.07 for a 1 basis point rise. On a flat curve they are
-    minus the price times the modified duration and the price times the convexity of an
-    annual-pay bond at that yield.
+    where PL is the profit and loss (P&L), z(t) is the annually compounded zero rate of the
+    curve at the payment time t (so Shift moves annually compounded rates), and h = bump. Delta and gamma are per unit
+    of rate (a shift of 1.0, i.e. 10,000 basis points), so a shift Δ given as a decimal multiplies them directly: a
+    delta of -700 loses 0.07 for a 1 basis point rise. On a flat curve they are minus the price times the modified
+    duration and the price times the convexity of an annual-pay bond at that yield.
 
     For more information, see Tuckman and Serrat (2022), Fixed Income Securities, 4th edition,
     chapters 4 to 6.

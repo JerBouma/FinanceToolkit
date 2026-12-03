@@ -21,20 +21,23 @@ from financetoolkit.helpers import (
     trailing_sum,
 )
 from financetoolkit.models import helpers
+from financetoolkit.models.distress import credit_model
 from financetoolkit.models.profitability import growth_model
 from financetoolkit.models.valuation import (
     cfroi_model,
     damodaran_model,
+    earnings_model,
     easton_model,
     enterprise_model,
     eva_model,
     intrinsic_model,
+    peers_model,
     wacc_model,
 )
 from financetoolkit.performance import performance_model
 from financetoolkit.performance.performance_model import get_beta
 from financetoolkit.ratios import valuation_model
-from financetoolkit.utilities.dataframe_model import filter_shown_columns
+from financetoolkit.utilities.dataframe_model import concat_frames, filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_option,
@@ -111,13 +114,14 @@ class ValuationModels:
         Cash and marketable securities are deducted together (Damodaran), the same Enterprise Value
         as toolkit.ratios.get_enterprise_value returns.
 
+        The share price is the traded close at the end of each quarter or year, and the shares
+        are the Weighted Average Shares without dilution when `diluted` is False.
+
         The formula is as follows:
 
-        - Market Capitalization = Share Price * Weighted Average Shares Diluted (Weighted
-          Average Shares without dilution), with the share price the traded close at the end of
-          each quarter or year
-        - Enterprise Value = Market Capitalization + Total Debt + Preferred Equity + Minority Interest -
-          Cash and Cash Equivalents - Short Term Investments
+            - Market Capitalization = Share Price * Weighted Average Shares Diluted
+            - Enterprise Value = Market Capitalization + Total Debt + Preferred Equity + Minority Interest -
+              Cash and Cash Equivalents - Short Term Investments
 
         This breakdown is displayed in a DataFrame for each company and includes the option to show growth values as well.
 
@@ -262,7 +266,7 @@ class ValuationModels:
         The formula is as follows:
 
             - Market Value of Equity = Share Price * Total Shares Outstanding
-            - Tobin's Q Ratio = (Market Value of Equity + Total Liabilities) / Total Assets
+            - Tobin Q Ratio = (Market Value of Equity + Total Liabilities) / Total Assets
 
         Tobin's Q Ratio can be interpreted as follows:
 
@@ -460,6 +464,8 @@ class ValuationModels:
         diluted: bool = True,
         trailing: int | None = None,
         market_risk_premium: float | None = None,
+        debt_value: str = "book",
+        debt_maturity: float = 5.0,
     ) -> pd.DataFrame:
         """
         The full results of get_weighted_average_cost_of_capital per ticker and line item,
@@ -473,6 +479,10 @@ class ValuationModels:
                 periods, so a period without a report makes it NaN. Defaults to None.
             market_risk_premium (float | None, optional): The annual equity risk premium.
                 Defaults to None, see get_weighted_average_cost_of_capital.
+            debt_value (str, optional): "book" or "market", see
+                get_weighted_average_cost_of_capital. Defaults to "book".
+            debt_maturity (float, optional): The average maturity of the debt in years, for
+                the market value of the debt. Defaults to 5.0.
 
         Returns:
             pd.DataFrame: The WACC and its components per ticker (rows) and period (columns).
@@ -502,13 +512,21 @@ class ValuationModels:
             risk_free_rate, benchmark_returns, market_risk_premium, trailing
         )
 
+        interest_expense = trailing_sum(
+            self._income_statement.loc[:, "Interest Expense", :], trailing
+        )
+        total_debt = self._balance_sheet_statement.loc[:, "Total Debt", :]
+        market_value_debt = cost_of_debt = None
+        if debt_value == "market":
+            market_value_debt, cost_of_debt = self._market_value_of_debt(
+                interest_expense, total_debt, trailing, debt_maturity
+            )
+
         return wacc_model.get_weighted_average_cost_of_capital(
             share_price=share_prices,
             total_shares_outstanding=average_shares,
-            interest_expense=trailing_sum(
-                self._income_statement.loc[:, "Interest Expense", :], trailing
-            ),
-            total_debt=self._balance_sheet_statement.loc[:, "Total Debt", :],
+            interest_expense=interest_expense,
+            total_debt=total_debt,
             risk_free_rate=risk_free_rate,
             beta=beta,
             benchmark_returns=benchmark_returns,
@@ -518,7 +536,45 @@ class ValuationModels:
             income_before_tax=trailing_sum(
                 self._income_statement.loc[:, "Income Before Tax", :], trailing
             ),
+            market_value_debt=market_value_debt,
+            cost_of_debt=cost_of_debt,
         )
+
+    def _market_value_of_debt(
+        self,
+        interest_expense: pd.DataFrame,
+        total_debt: pd.DataFrame,
+        trailing: int | None,
+        maturity: float,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        The market value of the debt and the pre-tax cost of debt over the span of the flows,
+        from the cost of debt of each period's synthetic credit rating (the risk free rate plus
+        the default spread of the interest coverage ratio's rating, get_synthetic_credit_rating).
+        The debt is valued as one bond with a yearly coupon of the interest expense of a year.
+        """
+        periods_per_year = 4 if self._quarterly else 1
+        span = trailing or 1
+
+        rating = self.get_synthetic_credit_rating(rounding=15)
+        if rating.empty:
+            raise ValueError(
+                "The synthetic credit rating, which sets the cost of debt the market value of "
+                "the debt is discounted at, is not available."
+            )
+        pre_tax_cost_of_debt = (
+            rating.xs("Pre-tax Cost of Debt", level=1)
+            .astype(float)
+            .reindex(index=total_debt.index, columns=total_debt.columns)
+        )
+        market_value_debt = wacc_model.get_market_value_of_debt(
+            interest_expense.abs() * periods_per_year / span,
+            total_debt,
+            pre_tax_cost_of_debt,
+            maturity,
+        )
+
+        return market_value_debt, pre_tax_cost_of_debt / periods_per_year * span
 
     @handle_errors
     def get_weighted_average_cost_of_capital(
@@ -531,6 +587,8 @@ class ValuationModels:
         standardize: bool = False,
         trailing: int | None = None,
         market_risk_premium: float | None = None,
+        debt_value: Literal["book", "market"] = "book",
+        debt_maturity: float = 5.0,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -550,7 +608,7 @@ class ValuationModels:
             - Cost of Equity = Risk Free Rate + Beta * Market Risk Premium
             - Cost of Debt = Interest Expense / Total Debt
             - WACC = (Market Value of Equity / Total Market Value) * Cost of Equity +
-            (Market Value of Debt / Total Market Value) * Cost of Debt * (1 — Corporate Tax Rate)
+              (Market Value of Debt / Total Market Value) * Cost of Debt * (1 - Corporate Tax Rate)
 
         Cost of Equity (Re): The cost of equity represents the return required by the company's shareholders or
         equity investors. It is the cost of raising funds by selling equity (such as common stock). The cost
@@ -583,6 +641,19 @@ class ValuationModels:
         the company's debt. Small changes matter: in a DCF with 2.5% perpetual growth, moving the WACC from
         8% to 9% lowers the terminal value by about 15%.
 
+        Most debt is not traded, so the book value of the debt stands in for its market value. Damodaran
+        (2012, chapter 8) values the debt instead as one coupon bond, with the interest expense as its coupon,
+        the book debt as its face value and the average maturity of the debt as its life, discounted at the
+        pre-tax cost of debt of the company's synthetic rating. Debt taken on when rates were lower is then
+        worth less than its book value, and the Cost of Debt is the rate the company would pay today:
+
+            - Market Value of Debt = Interest Expense * (1 - (1 + k_d)^-T) / k_d + Total Debt / (1 + k_d)^T
+            - Cost of Debt = k_d = Risk Free Rate + Default Spread of the synthetic rating
+
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
+
         Also known as: WACC, blended cost of capital, discount rate.
 
         Args:
@@ -602,6 +673,12 @@ class ValuationModels:
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the data.
+            debt_value (str, optional): The value of the debt in the weights. Options are: "book" (the Total Debt,
+                with the Interest Expense over it as the Cost of Debt), "market" (the debt valued as a coupon bond
+                at the pre-tax cost of debt of the synthetic credit rating, which is then the Cost of Debt).
+                Defaults to "book".
+            debt_maturity (float, optional): The average maturity of the debt in years, for the market value
+                of the debt. Defaults to 5.0.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -629,7 +706,10 @@ class ValuationModels:
           are the per-period rates times `trailing` and the Beta is estimated from the daily
           returns of the trailing periods. With quarterly data and four trailing quarters, every
           rate is an annual rate on a year of daily returns.
-        - The Market Value of Debt is approximated as the Total Debt.
+        - The Market Value of Debt is approximated as the Total Debt, unless the debt is valued at market
+        value. Its synthetic rating (see get_synthetic_credit_rating) uses Damodaran's table of this year
+        for every period and the risk free rate of each period, and a period without a rating keeps the
+        book value of its debt with a Cost of Debt and WACC of NaN.
         - The capital weights are taken at the end of the fiscal period, also with `trailing` set: the
         Market Value of Equity is the closing share price on that day times the period's weighted
         average shares, and the debt is the Total Debt on the balance sheet of that day.
@@ -668,10 +748,14 @@ class ValuationModels:
         | TMUS | 0.0469 | 0.0437 | 0.0447 | 0.0425 |
         | VZ   | 0.0304 | 0.0407 | 0.036  | 0.0377 |
         """
+        check_option("debt_value", debt_value, ("book", "market"))
+
         weighted_average_cost_of_capital = self._weighted_average_cost_of_capital(
             diluted=diluted,
             trailing=trailing,
             market_risk_premium=market_risk_premium,
+            debt_value=debt_value,
+            debt_maturity=debt_maturity,
         )
         # The steps run before the growth, as in every other method.
         if transform:
@@ -713,6 +797,197 @@ class ValuationModels:
         return weighted_average_cost_of_capital.loc[
             :, self._start_date : self._end_date
         ]
+
+    @handle_errors
+    def get_optimal_capital_structure(
+        self,
+        firm_type: str = "auto",
+        tax_rate: float | None = None,
+        market_risk_premium: float | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the optimal capital structure: the cost of capital each company would have at debt ratios
+        from 0% to 90%, and the debt ratio at which it is lowest.
+
+        Damodaran's cost of capital approach replaces equity with debt at today's firm value. Debt is cheaper
+        than equity and its interest is tax-deductible, but more of it raises the beta of the equity and, as
+        the interest coverage falls, lowers the rating and raises the cost of the debt. Up to the optimum the
+        first effect wins and the WACC falls; beyond it the second does. At each debt ratio:
+
+        The formula is as follows:
+
+            - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt / Equity) at today's debt and equity
+            - Beta = Unlevered Beta * (1 + (1 - Tax Rate) * Debt / Equity) at the debt ratio (Hamada)
+            - Cost of Equity = Risk Free Rate + Beta * Equity Risk Premium
+            - Interest Expense = Debt * Pre-tax Cost of Debt, with the Pre-tax Cost of Debt the risk free rate
+              plus the default spread of the synthetic rating of the Interest Coverage Ratio = EBIT / Interest
+              Expense, iterated from the best rating until the rating no longer changes
+            - Tax Rate = Tax Rate * min(1, EBIT / Interest Expense), as interest above the EBIT has no income
+              to shield
+            - WACC = Equity / Value * Cost of Equity + Debt / Value * Pre-tax Cost of Debt * (1 - Tax Rate)
+
+        For more information, see the following books and data:
+
+        - Damodaran, A. (2014). "Applied Corporate Finance." Wiley, 4th edition, chapter 8.
+        - Damodaran, A. "Ratings, Interest Coverage Ratios and Default Spread."
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html
+
+        Also known as: optimal debt ratio, target capital structure, WACC-minimizing leverage.
+
+        Args:
+            firm_type (str, optional): The synthetic rating table to use. Options are: "large" (market
+                capitalization above five billion), "small" (smaller and riskier firms), "financial" (banks
+                and other financial firms), "auto" (large or small from the latest market capitalization).
+                Defaults to "auto".
+            tax_rate (float | None, optional): The tax rate the interest saves. Defaults to None, which is
+                the latest effective tax rate of each company (the Corporate Tax Rate of
+                get_weighted_average_cost_of_capital).
+            market_risk_premium (float | None, optional): The annual equity risk premium. Defaults to None,
+                which is the premium of get_weighted_average_cost_of_capital: the equity risk premium of each
+                company's country and, where that is not available, the benchmark's average return above the
+                risk-free rate.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+                which uses the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and Debt Ratio (rows) the Beta, Cost of Equity, Interest Expense, Interest
+            Coverage Ratio, Rating, Pre-tax Cost of Debt, Tax Rate, After-tax Cost of Debt, Weighted Average
+            Cost of Capital and whether that debt ratio is the Optimal one.
+
+        Notes:
+        - The inputs are the latest of each company: the operating income (of the last four quarters with
+        quarterly data), the market value of the equity, the Total Debt, the Beta of the last period's daily
+        returns, the risk free rate and the tax rate. The operating income is held fixed at every debt ratio,
+        while a lower rating can cost sales and margins as well; Damodaran's indirect bankruptcy costs are
+        not modelled.
+        - The default spreads are those of Damodaran's table of this year, so the optimum is today's.
+        - A company with an operating loss has no coverage at any debt ratio and gets the worst rating for
+        any debt, so its optimum is no debt.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["KO", "PEP"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_optimal_capital_structure(
+            show_columns=["Rating", "Weighted Average Cost of Capital", "Optimal"]
+        ).loc["KO"]
+        ```
+
+        Which returns:
+
+        |   Debt Ratio | Rating   |   Weighted Average Cost of Capital | Optimal   |
+        |-------------:|:---------|-----------------------------------:|:----------|
+        |          0   |          |                             0.0447 | False     |
+        |          0.1 | Aa2/AA   |                             0.0444 | True      |
+        |          0.2 | A3/A-    |                             0.0446 | False     |
+        |          0.3 | Ba1/BB+  |                             0.0457 | False     |
+        |          0.4 | C2/C     |                             0.1015 | False     |
+        |          0.5 | C2/C     |                             0.1175 | False     |
+        |          0.6 | C2/C     |                             0.1335 | False     |
+        |          0.7 | C2/C     |                             0.1494 | False     |
+        |          0.8 | C2/C     |                             0.1654 | False     |
+        |          0.9 | C2/C     |                             0.1814 | False     |
+        """
+        firm_type = firm_type.lower()
+        check_option("firm_type", firm_type, ("auto", "large", "small", "financial"))
+
+        table = damodaran_model.get_synthetic_rating_table()
+        if table.empty:
+            raise ValueError(
+                "Damodaran's synthetic rating table could not be retrieved."
+            )
+
+        # A year of flows and daily returns, so every rate is an annual rate.
+        trailing = 4 if self._quarterly else None
+        frequency = "quarterly" if self._quarterly else "yearly"
+        years = self._cash_flow_statement.columns
+        begin, end = str(years[0]), str(years[-1])
+
+        wacc = self._weighted_average_cost_of_capital(
+            trailing=trailing, market_risk_premium=market_risk_premium
+        )
+        risk_free, market_return = self._capital_asset_pricing_inputs(
+            self._risk_free_rate_data[frequency].loc[begin:end, "Adj Close"],
+            self._historical_data[frequency].loc[begin:end, "Return"][
+                self._benchmark_name
+            ],
+            market_risk_premium,
+            trailing,
+        )
+        premium = market_return.sub(risk_free, axis=0)
+        premium = (
+            premium.ffill().iloc[-1]
+            if isinstance(premium, pd.DataFrame)
+            else pd.Series(premium.dropna().iloc[-1], index=self._tickers)
+        )
+        risk_free_rate = float(risk_free.dropna().iloc[-1])
+
+        beta = self._latest(self._beta_per_period(begin, end, trailing).T)
+        ebit = self._latest(self._earnings_before_interest_and_taxes(trailing))
+        equity = self._latest(wacc.xs("Market Value Equity", level=1))
+        debt = self._latest(wacc.xs("Market Value Debt", level=1))
+        tax = self._latest(wacc.xs("Corporate Tax Rate", level=1))
+
+        frames = {}
+        for ticker in self._tickers:
+            inputs = [
+                ebit.get(ticker),
+                equity.get(ticker),
+                debt.get(ticker),
+                beta.get(ticker),
+            ]
+            if (
+                any(value is None or pd.isna(value) for value in inputs)
+                or equity[ticker] <= 0
+            ):
+                logger.warning(
+                    "The optimal capital structure of %s needs its operating income, market value, "
+                    "debt and beta.",
+                    ticker,
+                )
+                continue
+            kind = firm_type
+            if kind == "auto":
+                kind = (
+                    "large"
+                    if equity[ticker] > credit_model.LARGE_FIRM_MARKET_CAP
+                    else "small"
+                )
+            frames[ticker] = wacc_model.get_optimal_capital_structure(
+                ebit=float(ebit[ticker]),
+                market_value_equity=float(equity[ticker]),
+                market_value_debt=float(debt[ticker]),
+                levered_beta=float(beta[ticker]),
+                tax_rate=float(tax.get(ticker, 0.0)) if tax_rate is None else tax_rate,
+                risk_free_rate=risk_free_rate,
+                equity_risk_premium=float(premium[ticker]),
+                rating_table=table[table["Firm Type"] == kind.capitalize()],
+            )
+
+        if not frames:
+            raise ValueError("No optimal capital structure could be calculated.")
+
+        result = pd.concat(frames)
+        numeric = result.select_dtypes("number").columns.difference(["Optimal"])
+        result[numeric] = apply_rounding(
+            result[numeric], rounding if rounding is not None else self._rounding
+        )
+
+        return result
 
     def _forward_earnings_per_share(
         self, min_analysts: int | None, years: int
@@ -853,38 +1128,43 @@ class ValuationModels:
 
         The formula for Easton's model is as follows:
 
-            - PEG: r = √((EPS₂ − EPS₁) / P₀)
-            - MPEG: r = A + √(A² + (EPS₂ − EPS₁) / P₀)
-            - A = DPS₁ / (2 × P₀)
+            - r_PEG = sqrt((EPS_2 - EPS_1) / P_0)
+            - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
+            - where A = DPS_1 / (2 * P_0)
 
-        The MPEG rate is the positive root of Easton's valuation equation P₀ = EPS₁ / r + (EPS₂ +
-        r × DPS₁ − (1 + r) × EPS₁) / r², which assumes the abnormal growth in earnings stays
-        constant after the second year; the PEG rate leaves the dividends out (DPS₁ = 0).
+        The first line is the PEG rate, the second the MPEG rate. The MPEG rate is the positive
+        root of Easton's valuation equation P_0 = EPS_1 / r + (EPS_2 + r * DPS_1 - (1 + r) *
+        EPS_1) / r^2, which assumes the abnormal growth in earnings stays constant after the
+        second year; the PEG rate leaves the dividends out (DPS_1 = 0).
 
         The formula for the Gebhardt, Lee and Swaminathan model is as follows:
 
-            - P₀ = B₀ + Σ (FROEₜ − r) × Bₜ₋₁ / (1 + r)ᵗ for t = 1 to 11 + (FROE₁₂ − r) × B₁₁ / (r × (1 + r)¹¹)
-            - FROEₜ = EPSₜ / Bₜ₋₁ for t = 1 to 3
-            - FROEₜ = FROE₃ + (t − 3) / 9 × (Target ROE − FROE₃) for t = 4 to 12
-            - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+            - P_0 = B_0 + sum(t=1..11, (FROE_t - r) * B(t-1) / (1 + r)^t) + (FROE_12 - r) * B_11 / (r * (1 + r)^11)
+            - FROE_t = EPS_t / B(t-1) if t <= 3
+            - FROE_t = FROE_3 + (t - 3) / 9 * (Target ROE - FROE_3) if t >= 4
+            - B_t = B(t-1) + FROE_t * B(t-1) * (1 - Payout Ratio)
+
+        FROE_t is the forecast return on equity of year t, up to year 12.
 
         The formula for the Claus and Thomas model is as follows:
 
-            - P₀ = B₀ + Σ AEₜ / (1 + r)ᵗ for t = 1 to 5 + AE₅ × (1 + g) / ((r − g) × (1 + r)⁵)
-            - AEₜ = EPSₜ − r × Bₜ₋₁, with Bₜ as above
-            - g = Risk-Free Rate − 3%
+            - P_0 = B_0 + sum(t=1..5, AE_t / (1 + r)^t) + AE_5 * (1 + g) / ((r - g) * (1 + r)^5)
+            - AE_t = EPS_t - r * B(t-1)
+            - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
+            - g = Risk Free Rate - 0.03
 
         The formula for the Ohlson and Juettner-Nauroth model (as Gode and Mohanram, 2003,
         implement it) is as follows:
 
-            - r = A + √(A² + EPS₁ / P₀ × (g₂ − g))
-            - A = ½ × (g + DPS₁ / P₀), g₂ = (EPS₂ − EPS₁) / EPS₁
-            - g = Risk-Free Rate − 3%
+            - r = A + sqrt(A^2 + EPS_1 / P_0 * (g_2 - g))
+            - where A = 0.5 * (g + DPS_1 / P_0)
+            - where g_2 = (EPS_2 - EPS_1) / EPS_1
+            - g = Risk Free Rate - 0.03
 
         The formula for the Gordon growth model (as Hou, van Dijk and Zhang, 2012, apply it) is
         as follows:
 
-            - r = EPS₁ / P₀
+            - r = EPS_1 / P_0
 
         The average is the mean of the five rates (Easton, Gebhardt-Lee-Swaminathan,
         Claus-Thomas, Ohlson-Juettner-Nauroth and Gordon) that are available for a period.
@@ -1167,10 +1447,11 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - V = B₀ + (FROE₁ − r) × B₀ / (1 + r) + (FROE₂ − r) × B₁ / (1 + r)² + (FROE₃ − r) × B₂ / ((1 + r)² × r)
-            - FROEₜ = EPSₜ / Bₜ₋₁
-            - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
-            - Value to Price = V / P₀
+            - V = B_0 + (FROE_1 - r) * B_0 / (1 + r) + (FROE_2 - r) * B_1 / (1 + r)^2 + (FROE_3 - r) * B_2 /
+              ((1 + r)^2 * r)
+            - FROE_t = EPS_t / B(t-1)
+            - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
+            - Value to Price = V / P_0
 
         Where B₀ is the book value of common equity per share at the end of the period, EPSₜ the
         analyst consensus EPS of the t-th fiscal year after it, P₀ the share price and r the cost
@@ -1325,10 +1606,13 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - ROEₜ = Long-Run ROE + 0.57ᵗ × (ROE₀ − Long-Run ROE)
-            - Growthₜ = Long-Run Growth + 0.24ᵗ × (Growth₀ − Long-Run Growth)
-            - Bₜ = Bₜ₋₁ × (1 + Growthₜ), Eₜ = ROEₜ × Bₜ₋₁, CFₜ = Eₜ − (Bₜ − Bₜ₋₁)
-            - Duration = Σ t × CFₜ / (1 + r)ᵗ / P + (T + (1 + r) / r) × (P − Σ CFₜ / (1 + r)ᵗ) / P
+            - ROE_t = Long Run ROE + 0.57^t * (ROE_0 - Long Run ROE)
+            - Growth_t = Long Run Growth + 0.24^t * (Growth_0 - Long Run Growth)
+            - B_t = B(t-1) * (1 + Growth_t)
+            - E_t = ROE_t * B(t-1)
+            - CF_t = E_t - (B_t - B(t-1))
+            - Duration = sum(t=1..T, t * CF_t / (1 + r)^t) / P + (T + (1 + r) / r) *
+              (P - sum(t=1..T, CF_t / (1 + r)^t)) / P
 
         Where the sums run over the forecast years t = 1 to T, ROE₀ is the Return on Equity of
         the year up to the period (Net Income over the shareholders' equity at its start),
@@ -1475,13 +1759,14 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Short-Term Growth = EPS(FY1) / EPS(FY0) - 1
-            - Long-Term Growth = (EPS(FYn) / EPS(FY1))^(1 / (n - 1)) - 1
-            - Growth Disparity = Long-Term Growth - Short-Term Growth
+            - Short Term Growth = EPS_FY1 / EPS_FY0 - 1
+            - Long Term Growth = (EPS_FYn / EPS_FY1)^(1 / Y) - 1
+            - Growth Disparity = Long Term Growth - Short Term Growth
 
         Where FY0 is the last fiscal year of the statements (its reported EPS), FY1 the year
-        after it and FYn the furthest year whose consensus at least `min_analysts` analysts
-        cover.
+        after it, FYn the furthest year whose consensus at least `min_analysts` analysts
+        cover and Y the years between FY1 and FYn. Short Term Growth is the Short-Term Growth
+        and Long Term Growth the Long-Term Growth.
 
         For more information, see the following papers:
 
@@ -1618,7 +1903,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Forecast Dispersion = (Estimated EPS High − Estimated EPS Low) / |Estimated EPS Average|
+            - Forecast Dispersion = (Estimated EPS High - Estimated EPS Low) / abs(Estimated EPS Average)
 
         and the same with the estimates of the revenue or the EBITDA. Disagreement about the
         revenue separates uncertainty about the business from uncertainty about costs and
@@ -1740,6 +2025,7 @@ class ValuationModels:
         standardize: bool = False,
         trailing: int | None = None,
         market_risk_premium: float | None = None,
+        method: Literal["standard", "momentum"] = "standard",
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -1756,23 +2042,33 @@ class ValuationModels:
             - Invested Capital = Total Equity + Total Debt
             - Return on Invested Capital = NOPAT / Invested Capital
             - EVA Spread = Return on Invested Capital - Weighted Average Cost of Capital
-            - EVA = NOPAT - (Weighted Average Cost of Capital * Invested Capital) = EVA Spread * Invested Capital
+            - EVA = NOPAT - Weighted Average Cost of Capital * Invested Capital
 
         EVA is mostly used to compare value creation across business units or companies and over time, and
-        as a basis for management compensation. It is equivalent to (Return on Invested Capital - WACC) *
-        Invested Capital, so a company with a high return on capital but a small capital base can create
-        less EVA than a larger, less profitable one.
+        as a basis for management compensation. It equals EVA Spread * Invested Capital, that is (Return on
+        Invested Capital - WACC) * Invested Capital, so a company with a high return on capital but a small
+        capital base can create less EVA than a larger, less profitable one.
 
         The EVA Spread, the return on capital above its cost (Stewart, 1991), compares value creation
         between companies of different sizes.
+
+        EVA Momentum (Stewart, 2009) is the change in the EVA over a year as a share of the revenue of
+        the year before. It rises only when the company creates more value than a year earlier, through
+        margins, capital efficiency or profitable growth, and compares companies of every size because
+        the revenue, unlike the invested capital, is rarely tiny or negative. The formula for EVA
+        Momentum is as follows:
+
+            - EVA Momentum = (EVA - EVA of a year earlier) / Revenue of a year earlier
 
         For more information, see the following sources:
 
         - Stewart, G. B. (1991). "The Quest for Value." HarperBusiness.
         - Stern, J. M., Stewart, G. B. and Chew, D. H. (1995). "The EVA Financial Management
           System." Journal of Applied Corporate Finance, 8(2), 32-46.
+        - Stewart, G. B. (2009). "EVA Momentum: The One Ratio That Tells the Whole Story." Journal
+          of Applied Corporate Finance, 21(2), 74-86.
 
-        Also known as: EVA, economic profit, EVA spread, economic spread, ROIC minus WACC.
+        Also known as: EVA, economic profit, EVA spread, economic spread, ROIC minus WACC, EVA momentum.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -1791,6 +2087,9 @@ class ValuationModels:
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the data.
+            method (str, optional): The measures to show. Options are: "standard" (the EVA and its
+                components), "momentum" (also the Revenue of a year earlier and the EVA Momentum).
+                Defaults to "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -1803,7 +2102,8 @@ class ValuationModels:
 
         Returns:
             pd.DataFrame: DataFrame containing the EVA and its components: NOPAT, Invested Capital, the
-            WACC, the Return on Invested Capital, the EVA Spread and the EVA.
+            WACC, the Return on Invested Capital, the EVA Spread and the EVA, and with the momentum
+            also the Prior Revenue and the Economic Value Added Momentum.
 
         Notes:
         - A positive EVA indicates that the company is generating returns in excess of its cost of
@@ -1824,6 +2124,10 @@ class ValuationModels:
           `market_risk_premium` (by default the equity risk premium of the company's country)
           and the same `trailing`, so that it covers the span of the NOPAT (an annual rate for
           four trailing quarters).
+        - EVA Momentum compares each period with the same period a year earlier (four quarters back
+          with quarterly data), so a quarterly EVA Momentum without `trailing` is the change of one
+          quarter's EVA over the revenue of that quarter a year before; trailing=4 gives the annual
+          measure of Stewart. A period a year back without an EVA or revenue leaves it NaN.
 
         As an example:
 
@@ -1848,6 +2152,7 @@ class ValuationModels:
         | MA | 8.7863e+09  | 9.8349e+09  | 1.15046e+10 |   1.3298e+10 |
         | V  | 1.1435e+10  | 1.30387e+10 | 1.5465e+10  |   1.5322e+10 |
         """
+        check_option("method", method, ("standard", "momentum"))
         eva = {}
 
         income_tax_expense = trailing_sum(
@@ -1906,6 +2211,28 @@ class ValuationModels:
             weighted_average_cost_of_capital=eva["Weighted Average Cost of Capital"],
             invested_capital=eva["Invested Capital"],
         )
+
+        if method == "momentum":
+            # A year back on calendar periods, so a period that is not reported is not skipped.
+            year = 4 if self._quarterly else 1
+            columns = eva["Economic Value Added"].columns
+            revenue = trailing_sum(
+                self._income_statement.loc[:, "Revenue", :], trailing
+            )
+            eva["Prior Revenue"] = (
+                calendar_periods(revenue).shift(year, axis=1).reindex(columns=columns)
+            )
+            eva["Economic Value Added Momentum"] = (
+                eva_model.get_economic_value_added_momentum(
+                    economic_value_added=eva["Economic Value Added"],
+                    prior_economic_value_added=calendar_periods(
+                        eva["Economic Value Added"]
+                    )
+                    .shift(year, axis=1)
+                    .reindex(columns=columns),
+                    prior_revenue=eva["Prior Revenue"],
+                )
+            )
 
         return self._finalize_components(
             eva, rounding, growth, lag, standardize, transform=transform
@@ -2073,11 +2400,11 @@ class ValuationModels:
         ROIIC measures the return on the newest investments, which shows whether growth creates
         value: growth adds value only while the ROIIC exceeds the cost of capital.
 
-        The formula is as follows, with n the number of years:
+        The formula is as follows, with n the number of years and t the year:
 
             - NOPAT = EBIT * (1 - Tax Rate)
             - Invested Capital = Total Equity + Total Debt
-            - ROIIC (t) = (NOPAT (t) - NOPAT (t - n)) / (Invested Capital (t - 1) - Invested Capital (t - 1 - n))
+            - ROIIC_t = (NOPAT_t - NOPAT_{t-n}) / (Invested Capital_{t-1} - Invested Capital_{t-1-n})
 
         Following Mauboussin and Callahan, the invested capital is lagged by a year: the capital
         invested in a year earns its profit in the years after. A longer span (`years`, often 3 or
@@ -2215,9 +2542,13 @@ class ValuationModels:
               differ from the free cash flow only by the non-cash items other than depreciation).
             - Greenwald: the capital expenditure minus the growth capital expenditure, the
               investment the growth in revenue required at the company's ratio of property, plant
-              and equipment to revenue a year earlier (Greenwald et al., 2001):
-              Maintenance Capital Expenditure = Capital Expenditure - PP&E / Revenue (t - 1) *
-              max(Change in Revenue, 0), at least 0.
+              and equipment to revenue a year earlier (Greenwald et al., 2001), at least 0.
+
+        The formula for Greenwald's maintenance capital expenditure is as follows, with t-1 a
+        year earlier:
+
+            - Maintenance Capital Expenditure = max(Capital Expenditure - PPE(t-1) / Revenue(t-1) *
+              max(Change in Revenue, 0), 0)
 
         For more information, see the following sources:
 
@@ -2349,6 +2680,577 @@ class ValuationModels:
         )
 
     @handle_errors
+    def get_normalized_earnings(
+        self,
+        method: Literal["margin", "return_on_capital", "average"] = "margin",
+        window: int = 5,
+        diluted: bool = True,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Normalized earnings show what a company earns in a typical year of its business cycle, rather
+        than in the boom or bust of the latest year, the earnings to value a cyclical company on.
+
+        A steel maker, chip maker or airline at the top of its cycle reports earnings that a multiple
+        or a DCF should not carry forward, and at the bottom a loss that leaves no earnings to value.
+        Damodaran (2012, chapter 22) normalizes such earnings over a whole cycle in three ways, which
+        Graham and Dodd (1934) already did with the average earnings of seven to ten years:
+
+        - The average margin over the cycle times the current revenue, which keeps the growth of the
+          company over the cycle and suits a company whose margins swing with the cycle.
+        - The average return on capital over the cycle times the capital at the start of the period,
+          which also keeps the growth and suits a company whose capital grew over the cycle.
+        - The average earnings over the cycle, which suits a company that did not grow over it.
+
+        The formula for the average margin is as follows:
+
+            - Normalized Operating Income = Average (Operating Income / Revenue) * Revenue
+            - Normalized Net Income = Average (Net Income / Revenue) * Revenue
+            - Normalized EPS = Normalized Net Income / Weighted Average Shares Diluted
+
+        The formula for the average return on capital is as follows:
+
+            - Normalized Operating Income = Average (Operating Income / Invested Capital at the start
+            of the period) * Invested Capital at the start of the period
+            - Normalized Net Income = Average (Net Income / Shareholder Equity at the start of the
+            period) * Shareholder Equity at the start of the period
+
+        The formula for the average earnings is as follows:
+
+            - Normalized Operating Income = Average Operating Income
+            - Normalized Net Income = Average Net Income
+
+        Each average covers the window up to and including the period, so no period uses later
+        figures.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 22.
+        - Graham, B. and Dodd, D. L. (1934). "Security Analysis." McGraw-Hill, chapter 37.
+
+        Also known as: normalised earnings, mid-cycle earnings, cyclically adjusted earnings.
+
+        Args:
+            method (str, optional): How the earnings are normalized. Options are: "margin" (the average
+                margin times the revenue), "return_on_capital" (the average return on capital times the
+                capital), "average" (the average earnings). Defaults to "margin".
+            window (int, optional): The years of the cycle the averages cover, at least 2. At least
+                three years (or the whole window when shorter) are needed. Defaults to 5.
+            diluted (bool, optional): Whether the Normalized EPS uses the diluted shares. Defaults to True.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods to sum the earnings and revenue over.
+                The window counts calendar periods, so a period without a report makes it NaN. Defaults
+                to None, which is 4 (a trailing year) with quarterly data and a single year with yearly data.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the scale of the method (Revenue, or the Invested Capital and
+            Shareholder Equity at the start of the period), the Operating Income and Net Income, their
+            normalized values and the Normalized EPS.
+
+        Notes:
+        - The Operating Income is the reported operating income, as in the other models of this module.
+        - The Invested Capital is the Total Equity plus the Total Debt, as in `get_economic_value_added`,
+          and the Shareholder Equity excludes the minority interests, as the Net Income is the income
+          of the shareholders. A margin or return on a revenue or capital that is not positive counts
+          as missing.
+        - With quarterly data the window covers `window` years of quarters, each a trailing year, so
+          that the seasons do not move the average.
+        - The statements start at `start_date`, so the first periods average fewer years; a start
+          date a cycle before the first period of interest gives every period its full window.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["X", "NUE", "STLD"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_normalized_earnings().loc[:, "2021":].xs(
+            "Normalized Operating Income", level=1
+        )
+        ```
+
+        Which returns:
+
+        |      |        2021 |        2022 |        2023 |        2024 |          2025 |
+        |:-----|------------:|------------:|------------:|------------:|--------------:|
+        | NUE  | 4.76162e+09 | 6.74758e+09 | 5.9373e+09  | 5.3169e+09  |   5.63271e+09 |
+        | STLD | 2.48048e+09 | 3.51991e+09 | 3.0545e+09  | 2.90834e+09 |   2.98828e+09 |
+        | X    | 1.11321e+09 | 1.60929e+09 | 1.50028e+09 | 1.28996e+09 | nan           |
+        """
+        check_option("method", method, ("margin", "return_on_capital", "average"))
+        validate_window("window", window, 2)
+        trailing, periods_per_year = self._annual_trailing(trailing)
+        cycle = window * periods_per_year
+
+        def flow(statement: pd.DataFrame, row: str) -> pd.DataFrame:
+            return calendar_periods(trailing_sum(self._rows(statement, row), trailing))
+
+        components = {}
+        operating_income = calendar_periods(
+            self._earnings_before_interest_and_taxes(trailing)
+        )
+        net_income = flow(self._income_statement, "Net Income")
+
+        if method == "margin":
+            revenue = flow(self._income_statement, "Revenue")
+            components["Revenue"] = revenue
+            scales = (revenue, revenue)
+        elif method == "return_on_capital":
+            # The capital at the start of the (trailing) period, which the earnings are a return on.
+            balance = self._balance_sheet_statement
+            start = trailing or 1
+            components["Invested Capital"] = calendar_periods(
+                self._rows(balance, "Total Equity") + self._rows(balance, "Total Debt")
+            ).shift(start, axis=1)
+            components["Shareholder Equity"] = calendar_periods(
+                self._rows(balance, "Total Shareholder Equity")
+            ).shift(start, axis=1)
+            scales = (components["Invested Capital"], components["Shareholder Equity"])
+        else:
+            scales = (None, None)
+
+        components["Operating Income"] = operating_income
+        components["Normalized Operating Income"] = (
+            earnings_model.get_normalized_earnings(
+                income=operating_income,
+                scale=scales[0],
+                window=cycle,
+                min_periods=min(window, 3) * periods_per_year,
+            )
+        )
+        components["Net Income"] = net_income
+        components["Normalized Net Income"] = earnings_model.get_normalized_earnings(
+            income=net_income,
+            scale=scales[1],
+            window=cycle,
+            min_periods=min(window, 3) * periods_per_year,
+        )
+        shares = calendar_periods(
+            self._rows(
+                self._income_statement,
+                (
+                    "Weighted Average Shares Diluted"
+                    if diluted
+                    else "Weighted Average Shares"
+                ),
+            )
+        )
+        components["Normalized EPS"] = components[
+            "Normalized Net Income"
+        ] / shares.where(shares > 0)
+
+        # Back on the reported periods, as every other model.
+        periods = self._income_statement.columns
+        return self._finalize_components(
+            {
+                name: frame.reindex(columns=periods)
+                for name, frame in components.items()
+            },
+            rounding,
+            growth,
+            lag,
+            standardize,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_lintner_dividend_model(
+        self,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Lintner's dividend model shows the payout ratio a company aims for and how fast it moves its
+        dividend towards that target when its earnings change.
+
+        Lintner (1956) interviewed the managers of 28 companies and found that they set the dividend
+        against a target share of the earnings, but move it only part of the way to that target each
+        year, so that they rarely have to cut it again. Regressing the yearly change in the dividends
+        on the earnings and the dividends of the year before estimates both:
+
+        - The Speed of Adjustment: the share of the gap to the target dividend closed in a year. Close
+          to 1, the dividend follows the earnings each year; close to 0, the dividend is smooth and
+          hardly reacts to the earnings. Lintner's companies had a speed of about 0.3.
+        - The Target Payout Ratio: the share of the earnings the company pays out in the long run,
+          about 0.5 for Lintner's companies.
+
+        Fama and Babiak (1968) confirmed the model on 392 companies, and Brav, Graham, Harvey and
+        Michaely (2005) found that managers still smooth dividends this way, while share buybacks
+        take the role of the flexible payout.
+
+        The formula is as follows:
+
+            - Dividends_t - Dividends_t-1 = a + b * Net Income_t - c * Dividends_t-1 + e_t
+            - Speed of Adjustment = c
+            - Target Payout Ratio = b / c
+
+        For more information, see the following sources:
+
+        - Lintner, J. (1956). "Distribution of Incomes of Corporations Among Dividends, Retained
+          Earnings, and Taxes." The American Economic Review, 46(2), 97-113.
+        - Fama, E. F. and Babiak, H. (1968). "Dividend Policy: An Empirical Analysis." Journal of the
+          American Statistical Association, 63(324), 1132-1161.
+        - Brav, A., Graham, J. R., Harvey, C. R. and Michaely, R. (2005). "Payout Policy in the 21st
+          Century." Journal of Financial Economics, 77(3), 483-527.
+
+        Also known as: partial adjustment model of dividends, dividend smoothing, target payout ratio.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker (rows) the Intercept, Earnings Coefficient, Speed of Adjustment,
+            Target Payout Ratio, R Squared and number of Observations of the least-squares fit
+            over every year of the statements.
+
+        Notes:
+        - The dividends are the Dividends Paid of the cash flow statement (as a positive amount) and
+          the earnings the Net Income, both of the whole company, as in Lintner's study.
+        - The model is fitted on yearly figures: with quarterly data, on the trailing years that end
+          every fourth quarter back from the latest one, so the years do not overlap.
+        - The fit needs at least four years with a dividend change and earnings, and gives a stable
+          estimate only with ten or more, so a `start_date` well before today is needed. A company
+          that pays no dividend gives a speed of zero and no target payout.
+        - A dividend that grows by a steady amount each year, whatever the earnings do, ends up in the
+          Intercept with a speed of adjustment near zero, and then the Target Payout Ratio (b / c) has
+          no meaning, as for JNJ and KO below; a low R Squared says the model does not describe the
+          company's dividend policy.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["JNJ", "PG", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2005-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_lintner_dividend_model()
+        ```
+
+        Which returns:
+
+        |     |   Intercept |   Earnings Coefficient |   Speed of Adjustment |   Target Payout Ratio |   R Squared |   Observations |
+        |:----|------------:|-----------------------:|----------------------:|----------------------:|------------:|---------------:|
+        | JNJ | 4.99995e+08 |                -0.0008 |                0.007  |               -0.1091 |      0.0214 |             21 |
+        | KO  | 2.2009e+08  |                 0.0044 |               -0.009  |               -0.4907 |      0.1177 |             21 |
+        | PG  | 4.97458e+08 |                 0.0137 |                0.0482 |                0.2843 |      0.138  |             21 |
+        """
+        dividends = -calendar_periods(
+            self._rows(self._cash_flow_statement, "Dividends Paid")
+        )
+        net_income = calendar_periods(self._rows(self._income_statement, "Net Income"))
+
+        if self._quarterly:
+            # Trailing years ending every fourth quarter back from the latest, so they do not overlap.
+            dividends = trailing_sum(dividends, 4).iloc[:, ::-4].iloc[:, ::-1]
+            net_income = trailing_sum(net_income, 4).loc[:, dividends.columns]
+
+        results = pd.DataFrame(
+            {
+                ticker: earnings_model.get_lintner_dividend_model(
+                    dividends=dividends.loc[ticker], earnings=net_income.loc[ticker]
+                )
+                for ticker in self._tickers
+            }
+        ).T
+
+        return results.round(rounding if rounding is not None else self._rounding)
+
+    @handle_errors
+    def get_relative_valuation(
+        self,
+        method: Literal[
+            "price_to_earnings", "price_to_book", "price_to_sales"
+        ] = "price_to_earnings",
+        growth_years: int = 3,
+        diluted: bool = True,
+        trailing: int | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Relative valuation by regression shows the multiple each company would trade at given its
+        growth, payout and risk, and how far its actual multiple lies above or below that.
+
+        Comparing a company's P/E with the average of its peers ignores that a company with higher
+        growth, a higher payout or lower risk deserves a higher multiple. Damodaran (2012, chapters
+        18 to 20) therefore regresses the multiple of every company in a market or sector on the
+        fundamentals that drive it in a discounted cash flow model, and compares each company with the
+        multiple the regression predicts for its fundamentals. The regression runs per period across
+        the Toolkit's tickers:
+
+        - Price-to-Earnings on the expected growth, the payout ratio and the beta.
+        - Price-to-Book on the return on equity, the expected growth, the payout ratio and the beta.
+        - Price-to-Sales on the net profit margin, the expected growth, the payout ratio and the beta.
+
+        The formula is as follows:
+
+            - Multiple_i = a + b_1 * Fundamental_1,i + ... + b_k * Fundamental_k,i + e_i, fitted by least
+            squares across the companies of each period
+            - Predicted Multiple_i = a + b_1 * Fundamental_1,i + ... + b_k * Fundamental_k,i
+            - Mispricing_i = (Multiple_i - Predicted Multiple_i) / Predicted Multiple_i
+
+        A negative mispricing means the company trades below what the others' pricing of its
+        fundamentals implies. The regression is only as good as its universe: Damodaran runs it on
+        hundreds or thousands of companies, and the coefficients of a handful of tickers are unstable,
+        so the R Squared and number of Observations come with every period.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapters 18 to 20.
+        - Damodaran, A. (2006). "Damodaran on Valuation." Wiley, 2nd edition, chapter 8.
+
+        Also known as: relative valuation regression, market regression, sector regression, fair multiple.
+
+        Args:
+            method (str, optional): The multiple to explain. Options are: "price_to_earnings" (the P/E on
+                the growth, payout and beta), "price_to_book" (the P/B on the return on equity, growth,
+                payout and beta), "price_to_sales" (the P/S on the net profit margin, growth, payout and
+                beta). Defaults to "price_to_earnings".
+            growth_years (int, optional): The years over which the Expected Growth, the compound growth
+                of the revenue, is measured, at least 1. Defaults to 3.
+            diluted (bool, optional): Whether the market value uses the diluted shares. Defaults to True.
+            trailing (int | None, optional): The number of periods to sum the flows (Net Income, Revenue,
+                Dividends) over and the beta's daily returns cover. The window counts calendar periods,
+                so a period without a report makes it NaN. Defaults to None, which is 4 (a trailing year)
+                with quarterly data and a single year with yearly data.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and period the multiple, the fundamentals, the Predicted multiple
+            and the Mispricing, and under "Regression" the Intercept, the coefficient of every
+            fundamental, the R Squared and the Observations of each period's fit.
+
+        Notes:
+        - The market value is the closing share price at the end of the fiscal period times the
+          period's weighted average shares, as in the other models of this module.
+        - The Expected Growth is the compound annual growth of the revenue over `growth_years`
+          years up to the period. Damodaran uses the analysts' expected growth in earnings, which
+          needs estimates for every company; the revenue growth is available for all of them and
+          is not distorted by one-off items in the earnings.
+        - The Payout Ratio is the Dividends Paid over the Net Income, and the Return on Equity the Net
+          Income over the shareholder equity at the start of the period. A company with a loss has
+          no P/E, payout ratio or return on equity, and a company without positive book equity no
+          P/B, so it is left out of the fit of that period; it still gets a predicted multiple where
+          its fundamentals are known.
+        - The Beta is that of the daily returns within the period against the benchmark, as in
+          `get_weighted_average_cost_of_capital`.
+        - A period needs more companies with every value than coefficients plus one; with fewer the
+          fit and predictions are NaN.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["KO", "PEP", "MDLZ", "HSY", "GIS", "KHC", "K", "CPB"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_relative_valuation().loc[:, "2024"]
+        ```
+
+        Which returns:
+
+        |                                         |     2024 |
+        |:----------------------------------------|---------:|
+        | ('CPB', 'Price-to-Earnings')            |  24.7354 |
+        | ('CPB', 'Expected Growth')              |   0.0437 |
+        | ('CPB', 'Payout Ratio')                 |   0.7848 |
+        | ('CPB', 'Beta')                         |  -0.1615 |
+        | ('CPB', 'Predicted Price-to-Earnings')  |  25.1809 |
+        | ('CPB', 'Mispricing')                   |  -0.0177 |
+        | ('GIS', 'Price-to-Earnings')            |  13.0255 |
+        | ('GIS', 'Expected Growth')              |   0.0086 |
+        | ('GIS', 'Payout Ratio')                 |   0.5859 |
+        | ('GIS', 'Beta')                         |  -0.2218 |
+        | ('GIS', 'Predicted Price-to-Earnings')  |  18.4263 |
+        | ('GIS', 'Mispricing')                   |  -0.2931 |
+        | ('HSY', 'Price-to-Earnings')            |  15.5141 |
+        | ('HSY', 'Expected Growth')              |   0.0768 |
+        | ('HSY', 'Payout Ratio')                 |   0.4884 |
+        | ('HSY', 'Beta')                         |   0.0874 |
+        | ('HSY', 'Predicted Price-to-Earnings')  |  16.1007 |
+        | ('HSY', 'Mispricing')                   |  -0.0364 |
+        | ('K', 'Price-to-Earnings')              |  20.912  |
+        | ('K', 'Expected Growth')                |  -0.0349 |
+        | ('K', 'Payout Ratio')                   |   0.5778 |
+        | ('K', 'Beta')                           |  -0.3181 |
+        | ('K', 'Predicted Price-to-Earnings')    |  16.4525 |
+        | ('K', 'Mispricing')                     |   0.2711 |
+        | ('KHC', 'Price-to-Earnings')            |  13.5846 |
+        | ('KHC', 'Expected Growth')              |  -0.0025 |
+        | ('KHC', 'Payout Ratio')                 |   0.7037 |
+        | ('KHC', 'Beta')                         |   0.101  |
+        | ('KHC', 'Predicted Price-to-Earnings')  |  15.1732 |
+        | ('KHC', 'Mispricing')                   |  -0.1047 |
+        | ('KO', 'Price-to-Earnings')             |  25.2999 |
+        | ('KO', 'Expected Growth')               |   0.0678 |
+        | ('KO', 'Payout Ratio')                  |   0.7863 |
+        | ('KO', 'Beta')                          |   0.0507 |
+        | ('KO', 'Predicted Price-to-Earnings')   |  23.5547 |
+        | ('KO', 'Mispricing')                    |   0.0741 |
+        | ('MDLZ', 'Price-to-Earnings')           |  17.4488 |
+        | ('MDLZ', 'Expected Growth')             |   0.0826 |
+        | ('MDLZ', 'Payout Ratio')                |   0.5094 |
+        | ('MDLZ', 'Beta')                        |   0.1636 |
+        | ('MDLZ', 'Predicted Price-to-Earnings') |  15.8118 |
+        | ('MDLZ', 'Mispricing')                  |   0.1035 |
+        | ('PEP', 'Price-to-Earnings')            |  21.9965 |
+        | ('PEP', 'Expected Growth')              |   0.0494 |
+        | ('PEP', 'Payout Ratio')                 |   0.7548 |
+        | ('PEP', 'Beta')                         |   0.0216 |
+        | ('PEP', 'Predicted Price-to-Earnings')  |  21.817  |
+        | ('PEP', 'Mispricing')                   |   0.0082 |
+        | ('Regression', 'Intercept')             |  -0.7743 |
+        | ('Regression', 'Expected Growth')       |  77.5695 |
+        | ('Regression', 'Payout Ratio')          |  25.3281 |
+        | ('Regression', 'Beta')                  | -16.6498 |
+        | ('Regression', 'R Squared')             |   0.6487 |
+        | ('Regression', 'Observations')          |   8      |
+        """
+        check_option(
+            "method", method, ("price_to_earnings", "price_to_book", "price_to_sales")
+        )
+        validate_window("growth_years", growth_years, 1)
+        trailing, periods_per_year = self._annual_trailing(trailing)
+        columns = self._balance_sheet_statement.columns
+
+        def flow(statement: pd.DataFrame, row: str) -> pd.DataFrame:
+            return self._calendar_sum(statement, row, trailing)
+
+        revenue = flow(self._income_statement, "Revenue")
+        net_income = flow(self._income_statement, "Net Income")
+        profitable = net_income.where(net_income > 0)
+        equity = calendar_periods(
+            self._rows(self._balance_sheet_statement, "Total Shareholder Equity")
+        )
+        shares = self._rows(
+            self._income_statement,
+            "Weighted Average Shares Diluted" if diluted else "Weighted Average Shares",
+        )
+        market_value = (self._period_prices() * shares).reindex(columns=columns)
+
+        span = growth_years * periods_per_year
+        earlier_revenue = revenue.shift(span, axis=1)
+        fundamentals = {
+            "Expected Growth": (
+                revenue / earlier_revenue.where(earlier_revenue > 0)
+            ).where(revenue > 0)
+            ** (1 / growth_years)
+            - 1,
+            "Payout Ratio": -flow(self._cash_flow_statement, "Dividends Paid").fillna(0)
+            / profitable,
+            "Beta": self._beta_per_period(str(columns[0]), str(columns[-1]), trailing)
+            .T.reindex(index=self._tickers)
+            .reindex(columns=columns),
+        }
+        if method == "price_to_earnings":
+            name, multiple = "Price-to-Earnings", market_value / profitable.reindex(
+                columns=columns
+            )
+        elif method == "price_to_book":
+            name = "Price-to-Book"
+            fundamentals = {
+                "Return on Equity": net_income
+                / equity.shift(trailing or 1, axis=1)
+                .where(lambda frame: frame > 0)
+                .where(net_income > 0),
+                **fundamentals,
+            }
+            book = equity.reindex(columns=columns)
+            multiple = market_value / book.where(book > 0)
+        else:
+            name = "Price-to-Sales"
+            fundamentals = {
+                "Net Profit Margin": net_income / revenue.where(revenue > 0),
+                **fundamentals,
+            }
+            sales = revenue.reindex(columns=columns)
+            multiple = market_value / sales.where(sales > 0)
+
+        fundamentals = {
+            key: frame.reindex(index=self._tickers, columns=columns).astype(float)
+            for key, frame in fundamentals.items()
+        }
+        multiple = multiple.reindex(index=self._tickers, columns=columns).astype(float)
+
+        predictions, fits = {}, {}
+        for period in columns:
+            predicted, fit = peers_model.get_relative_valuation_regression(
+                multiple=multiple[period],
+                fundamentals=pd.DataFrame(
+                    {key: frame[period] for key, frame in fundamentals.items()}
+                ),
+            )
+            predictions[period], fits[period] = predicted, fit
+
+        predicted = pd.DataFrame(predictions)
+        components = {
+            name: multiple,
+            **fundamentals,
+            f"Predicted {name}": predicted,
+            "Mispricing": (multiple - predicted) / predicted.where(predicted > 0),
+        }
+        result = (
+            concat_frames(components).swaplevel(0, 1).reindex(self._tickers, level=0)
+        )
+        regression = pd.DataFrame(fits)
+        regression.index = pd.MultiIndex.from_product(
+            [["Regression"], regression.index]
+        )
+        result = pd.concat([result, regression]).dropna(axis=1, how="all")
+
+        return apply_rounding(
+            result.loc[:, self._start_date : self._end_date],
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
     def get_unlevered_beta(
         self,
         method: Literal["hamada", "harris_pringle", "miles_ezzell"] = "hamada",
@@ -2370,9 +3272,9 @@ class ValuationModels:
         averaged over an industry and relevered at a company's own leverage (Damodaran's
         bottom-up beta, see `wacc_model.get_relevered_beta`).
 
-        The formula is as follows:
+        The Levered Beta is the regression beta of the shares against the benchmark over the
+        period. With the default method (Hamada) and debt beta (0), the formula is as follows:
 
-            - Levered Beta = the regression beta of the shares against the benchmark over the period
             - Debt to Equity = Total Debt / Market Value of Equity
             - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt to Equity)
 
@@ -2380,14 +3282,15 @@ class ValuationModels:
         tax shields (Fernandez, 2004). Hamada's holds for a fixed amount of debt. A company that
         keeps its debt at a target share of its value, as most valuations assume, has tax shields
         as risky as its assets, which Harris and Pringle's formula gives, and when it rebalances
-        once a year, Miles and Ezzell's. With a debt beta β_D (and β_D = 0 by default):
+        once a year, Miles and Ezzell's. The formula of each method, with a debt beta beta_D (0 by
+        default) and D / E the Debt to Equity, is as follows:
 
-            - Hamada = (Levered Beta + β_D * (1 - Tax Rate) * D/E) / (1 + (1 - Tax Rate) * D/E)
-            - Harris-Pringle = (Levered Beta + β_D * D/E) / (1 + D/E)
-            - Miles-Ezzell = (Levered Beta + β_D * x * D/E) / (1 + x * D/E), with
-              x = 1 - Tax Rate * Cost of Debt / (1 + Cost of Debt)
+            - Hamada = (Levered Beta + beta_D * (1 - Tax Rate) * D / E) / (1 + (1 - Tax Rate) * D / E)
+            - Harris Pringle = (Levered Beta + beta_D * D / E) / (1 + D / E)
+            - Miles Ezzell = (Levered Beta + beta_D * x * D / E) / (1 + x * D / E)
+            - where x = 1 - Tax Rate * Cost of Debt / (1 + Cost of Debt)
 
-        Harris-Pringle with β_D = 0 is Fernandez's "practitioners'" formula. A debt beta above zero
+        Harris-Pringle with beta_D = 0 is Fernandez's "practitioners'" formula. A debt beta above zero
         suits companies whose debt trades well below investment grade, as its holders then share
         the business risk.
 
@@ -2527,13 +3430,14 @@ class ValuationModels:
         company's current debt to equity gives the beta of its business at its leverage today
         (Damodaran, Investment Valuation, chapter 8).
 
+        The Industry Unlevered Beta is Damodaran's unlevered beta of the industry, corrected for
+        cash: the average regression beta unlevered at the industry's debt to equity, divided by
+        one minus the industry's cash over firm value.
+
         The formula is as follows:
 
-            - Industry Unlevered Beta = Damodaran's unlevered beta of the industry, corrected for cash
-            (the average regression beta unlevered at the industry's debt to equity, divided by one
-            minus the industry's cash over firm value)
             - Debt to Equity = Total Debt / Market Value of Equity
-            - Bottom-Up Beta = Industry Unlevered Beta * (1 + (1 - Tax Rate) * Debt to Equity)
+            - Bottom Up Beta = Industry Unlevered Beta * (1 + (1 - Tax Rate) * Debt to Equity)
 
         The industry of each company and its region are those Damodaran assigns it in his list of
         companies, found by its listing (or, for a share class or listing the list does not hold,
@@ -2777,11 +3681,15 @@ class ValuationModels:
         load positively on the size (SMB) and value (HML) factors and get a higher cost of equity
         than their market beta alone gives; large growth companies a lower one.
 
+        The regression runs over the `window` months up to the period end. The premium lambda_F of
+        each factor F is its average monthly return R_{F,m} over the N months from the start of the
+        factor file (July 1963) up to the period end, times 12.
+
         The formula is as follows:
 
-            - Rᵢ − R_f = α + β_M × (R_M − R_f) + β_SMB × SMB + β_HML × HML + ε, over the `window` months up to the period end
-            - λ = the average monthly return of each factor times 12, from the start of the factor file (July 1963) up to the period end
-            - Cost of Equity = Risk-Free Rate + β_M × λ_M + β_SMB × λ_SMB + β_HML × λ_HML
+            - R_i - R_f = alpha + beta_M * (R_M - R_f) + beta_SMB * SMB + beta_HML * HML + epsilon
+            - lambda_F = 12 * sum(m=1..N, R_{F,m}) / N
+            - Cost of Equity = Risk Free Rate + beta_M * lambda_M + beta_SMB * lambda_SMB + beta_HML * lambda_HML
 
         The monthly returns are compounded from the daily returns of the stock and of the factors
         of Kenneth French's data library (the market's total return and the one-month Treasury
@@ -2963,16 +3871,20 @@ class ValuationModels:
         which changes the operating income, the net income, the book equity, the invested
         capital and with them the return on capital of research-intensive companies.
 
+        RD is the research and development expense, RD(t-k) that of k years before year t, and
+        Adjusted Invested Capital(t-1) the Adjusted Invested Capital at the beginning of the
+        period (a year earlier).
+
         The formula is as follows, with n the amortizable life in years:
 
-            - Research Asset (t) = Σ (k = 0 .. n - 1) R&D (t - k) * (n - k) / n
-            - Amortization (t) = Σ (k = 1 .. n) R&D (t - k) / n
-            - Adjusted Operating Income = Operating Income + R&D - Amortization
-            - Adjusted Net Income = Net Income + R&D - Amortization
+            - Research Asset = sum(k=0..n-1, RD(t-k) * (n - k) / n)
+            - Amortization = sum(k=1..n, RD(t-k) / n)
+            - Adjusted Operating Income = Operating Income + RD - Amortization
+            - Adjusted Net Income = Net Income + RD - Amortization
             - Adjusted Total Equity = Total Equity + Research Asset
             - Adjusted Invested Capital = Total Equity + Total Debt + Research Asset
             - Adjusted Return on Invested Capital = Adjusted Operating Income * (1 - Tax Rate) /
-              Adjusted Invested Capital at the beginning of the period
+              Adjusted Invested Capital(t-1)
 
         The expense of the current year is not amortized yet, and that of n years ago is written
         off in full this year, as in Damodaran's R&D converter.
@@ -3143,14 +4055,17 @@ class ValuationModels:
         as is done for physical capital, and find that companies with more organization capital relative
         to their assets earn higher returns, as the key talent that embodies it can leave.
 
+        SGA_t is the selling, general and administrative expense of period t, CPI_t the consumer
+        price index (1 without `inflation_adjusted`) and period 0 the first year with expenses.
+
         The formula is as follows:
 
-            - Organization Capital (first year) = SG&A / (g + δ)
-            - Organization Capital (t) = (1 - δ) * Organization Capital (t - 1) + SG&A (t) / CPI (t)
-            - Organization Capital in Money (t) = Organization Capital (t) * CPI (t)
+            - Organization Capital_0 = SGA_0 / CPI_0 / (g + delta)
+            - Organization Capital_t = (1 - delta) * Organization Capital(t-1) + SGA_t / CPI_t
+            - Organization Capital in Money_t = Organization Capital_t * CPI_t
             - Organization Capital to Assets = Organization Capital in Money / Total Assets
 
-        The paper uses a depreciation δ of 15% a year and starts the stock at its steady state for a growth
+        The paper uses a depreciation delta of 15% a year and starts the stock at its steady state for a growth
         g of 10%. The expenses are deflated by the US consumer price index (CPI-U, all items, as the Bank for
         International Settlements publishes it) of the month the fiscal period ends in, and the stock is
         shown in the money of each period, so it compares with the total assets of the same date.
@@ -3329,17 +4244,20 @@ class ValuationModels:
         book values, the CFROI compares cash flows with the original cost of the assets, which
         makes companies with old and new assets comparable.
 
+        The Depreciating Assets are the gross property, plant and equipment (Gross PPE), or the
+        net property, plant and equipment where the gross amount is not reported. N is the Asset
+        Life, a fractional life taking the annuity formula for the sum.
+
         The formula is as follows, solved for the CFROI:
 
             - Gross Cash Flow = Net Income + Depreciation and Amortization + Interest Expense
-            - Depreciating Assets = Gross Property, Plant and Equipment (Net Property, Plant and
-              Equipment where the gross amount is not reported)
-            - Non-Depreciating Assets = Total Current Assets - (Total Current Liabilities - Short
+            - Depreciating Assets = Gross PPE
+            - Non Depreciating Assets = Total Current Assets - (Total Current Liabilities - Short
               Term Debt)
-            - Gross Investment = Depreciating Assets + Non-Depreciating Assets
+            - Gross Investment = Depreciating Assets + Non Depreciating Assets
             - Asset Life = Depreciating Assets / Depreciation and Amortization
-            - Gross Investment = Σ (t = 1 .. Asset Life) Gross Cash Flow / (1 + CFROI)^t +
-              Non-Depreciating Assets / (1 + CFROI)^Asset Life
+            - Gross Investment = sum(t=1..N, Gross Cash Flow / (1 + CFROI)^t) +
+              Non Depreciating Assets / (1 + CFROI)^N
 
         This is the simplified, nominal form of Madden's model that the statements allow. HOLT's
         CFROI also restates the gross investment and the cash flows for inflation (a real
@@ -3497,18 +4415,21 @@ class ValuationModels:
         tool in finance and investment analysis, providing a systematic way to assess the
         present value of future cash flows while considering the time value of money.
 
+        Cash Flow Projection_0 is the base cash flow and N the number of projection periods
+        (`periods`).
+
         The formula is as follows:
 
-            - Cash Flow Projection_t = Cash Flow_t-1 * (1 + Growth Rate)
-            - Terminal Value = Last Cash Flow Projection * (1 + Perpetual Growth Rate) /
-            (Weighted Average Cost of Capital — Perpetual Growth Rate)
-            - Present Value of Cash Flows = Sum of Cash Flow Projection_t / (1 + Weighted Average
-            Cost of Capital)^t for t = 1 to Periods
+            - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Growth Rate)
+            - Terminal Value = Cash Flow Projection_N * (1 + Perpetual Growth Rate) /
+              (Weighted Average Cost of Capital - Perpetual Growth Rate)
+            - Present Value of Cash Flows = sum(t=1..N, Cash Flow Projection_t / (1 + Weighted
+              Average Cost of Capital)^t)
             - Present Value of Terminal Value = Terminal Value / (1 + Weighted Average Cost of
-            Capital)^Periods
+              Capital)^N
             - Enterprise Value = Present Value of Cash Flows + Present Value of Terminal Value
-            - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments —
-            Total Debt — Minority Interest — Preferred Stock
+            - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments -
+              Total Debt - Minority Interest - Preferred Stock
             - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
 
         The base cash flow is by default the Free Cash Flow to the Firm (see `get_free_cash_flow_to_firm`),
@@ -3517,11 +4438,12 @@ class ValuationModels:
 
         The Free Cash Flow to Equity (see `get_free_cash_flow_to_equity`) is the cash flow left for the
         shareholders after the debt holders are paid, so it is discounted at the Cost of Equity and gives
-        the Equity Value directly (Damodaran, Investment Valuation, chapter 14):
+        the Equity Value directly (Damodaran, Investment Valuation, chapter 14). The formula for the Free
+        Cash Flow to Equity is as follows, with the FCFE Projections discounted at the Cost of Equity:
 
-            - Equity Value = Present Value of FCFE Projections + Present Value of Terminal Value, with the
-            Terminal Value = Last FCFE Projection * (1 + Perpetual Growth Rate) / (Cost of Equity —
-            Perpetual Growth Rate)
+            - Terminal Value = FCFE Projection_N * (1 + Perpetual Growth Rate) / (Cost of Equity -
+              Perpetual Growth Rate)
+            - Equity Value = Present Value of FCFE Projections + Present Value of Terminal Value
             - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
 
         For more information, see the following book:
@@ -3536,12 +4458,27 @@ class ValuationModels:
         formula ties the growth to the reinvestment it needs at a return on new capital (RONIC), so
         growth only adds value when RONIC exceeds the WACC. The exit multiple, common in banking and
         private equity, values the company at the end of the projection at a multiple of its EBITDA,
-        which puts the market's pricing into the terminal value:
+        which puts the market's pricing into the terminal value. NOPAT_{N+1} is the NOPAT of the first
+        year after the projection, and the RONIC equals the WACC unless one is given. The formula for
+        these terminal values is as follows:
 
-            - Value Driver Terminal Value = NOPAT_(T+1) * (1 - Perpetual Growth Rate / RONIC) / (Weighted
-            Average Cost of Capital - Perpetual Growth Rate), with NOPAT_(T+1) = NOPAT * (1 + Growth
-            Rate)^Periods * (1 + Perpetual Growth Rate)
-            - Exit Multiple Terminal Value = EBITDA * (1 + Growth Rate)^Periods * Exit Multiple
+            - NOPAT_{N+1} = NOPAT * (1 + Growth Rate)^N * (1 + Perpetual Growth Rate)
+            - Value Driver Terminal Value = NOPAT_{N+1} * (1 - Perpetual Growth Rate / RONIC) / (Weighted
+              Average Cost of Capital - Perpetual Growth Rate)
+            - Exit Multiple Terminal Value = EBITDA * (1 + Growth Rate)^N * Exit Multiple
+
+        The economic profit valuation of McKinsey (Koller, Goedhart and Wessels, 2020, chapter 10) gives
+        the same value as a DCF with the same assumptions, but splits it into the capital invested in the
+        company and the present value of the economic profits it earns above the cost of that capital, so
+        that it shows how much of the value rests on returns above the WACC. The NOPAT and the invested
+        capital grow at the growth rate, so the return on capital stays that of the latest year, and the
+        continuing value is McKinsey's economic profit formula, the value driver formula in other terms:
+
+            - Economic Profit_t = NOPAT_t - WACC * Invested Capital_t-1
+            - Continuing Value = Economic Profit_T+1 / WACC + NOPAT_T+1 * (Perpetual Growth Rate / RONIC) *
+            (RONIC - WACC) / (WACC * (WACC - Perpetual Growth Rate))
+            - Enterprise Value = Invested Capital + Present Value of Economic Profits + Present Value of
+            Continuing Value
 
         In a five-year DCF the discounted terminal value is often 60% to 80% of the enterprise value, so the
         result is driven mostly by the gap between the WACC and the perpetual growth rate. Practitioners
@@ -3576,7 +4513,9 @@ class ValuationModels:
                 counts the cost of debt twice. Options are: "Free Cash Flow to Firm", "Free Cash Flow to Equity"
                 (see get_free_cash_flow_to_equity, discounted at the cost of equity into the equity value),
                 "Free Cash Flow" (as reported on the cash flow statement), "Operating Cash Flow" (as reported
-                on the cash flow statement). Defaults to "Free Cash Flow to Firm".
+                on the cash flow statement), "Economic Profit" (the economic profit valuation from the NOPAT
+                and the invested capital, not historically and with its own continuing value). Defaults to
+                "Free Cash Flow to Firm".
             trailing (int | None, optional): The number of trailing periods to sum for the base cash flow.
                 The window counts calendar periods, so a period without a report makes it NaN.
             When set, uses the sum of the latest N consecutive calendar periods that are all reported instead
@@ -3590,7 +4529,8 @@ class ValuationModels:
                 on the NOPAT), "exit_multiple" (a multiple of the EBITDA at the end of the projection). The
                 last two value the Free Cash Flow to Firm, not historically. Defaults to "perpetuity".
             return_on_new_invested_capital (float, list or dict, optional): The RONIC of the value driver
-                formula, one number or one per ticker. Defaults to None, which uses the WACC: growth beyond
+                formula and of the continuing value of the economic profit valuation, one number or one per
+                ticker. Defaults to None, which uses the WACC: growth beyond
                 the projection then adds no value, McKinsey's recommendation for companies without a lasting
                 competitive advantage.
             exit_multiple (float, list or dict, optional): The EV/EBITDA multiple of the exit, one number or
@@ -3608,7 +4548,9 @@ class ValuationModels:
             Projection (the last projected cash flow), the Present Value of Cash Flows, the
             Present Value of Terminal Value, the Enterprise Value, the Equity Value and the
             Intrinsic Value, or for the historical valuation the intrinsic value per share for
-            each ticker (rows) and period (columns).
+            each ticker (rows) and period (columns). The economic profit valuation has the Invested
+            Capital, the Economic Profit Projection (of the last projected year), the Present Value of
+            Economic Profits, the Continuing Value and its Present Value in place of the cash flow rows.
 
         Notes:
         - The results are highly dependent on the input. Therefore, think carefully about each input parameter to
@@ -3636,6 +4578,11 @@ class ValuationModels:
         it twice. Its Net Borrowing makes it lumpy, so a `trailing` sum of several years or a given
         growth rate keeps one year's borrowing from driving the projection. The growth rate defaults to
         the reinvestment growth of the operating income, as for the other cash flows.
+        - The economic profit valuation starts from the NOPAT of the latest year (EBIT after the
+          effective tax rate, as in `get_economic_value_added`) and the Invested Capital (Total Equity
+          plus Total Debt) at its end. With the RONIC equal to the WACC, its default, the growth after
+          the projection adds no value and the continuing value is the next economic profit as a
+          perpetuity.
         - In the historical valuation no period uses figures reported after it, so the series
           shows what this DCF gave at each period end, with the growth and WACC known at that
           period end when they are not given. A period whose cash flow, cash, debt or shares are
@@ -3672,6 +4619,7 @@ class ValuationModels:
                 "Free Cash Flow to Equity",
                 "Free Cash Flow",
                 "Operating Cash Flow",
+                "Economic Profit",
             ],
         )
         # The Free Cash Flow to Equity is discounted at the Cost of Equity into the equity value directly.
@@ -3682,6 +4630,13 @@ class ValuationModels:
             terminal_method,
             ("perpetuity", "value_driver", "exit_multiple"),
         )
+        if cash_flow_type == "Economic Profit" and (
+            historical or terminal_method != "perpetuity"
+        ):
+            raise InvalidArgumentError(
+                'cash_flow_type="Economic Profit" has its own continuing value and values the latest '
+                'period only. Use historical=False and terminal_method="perpetuity".'
+            )
         if terminal_method != "perpetuity" and (
             cash_flow_type != "Free Cash Flow to Firm" or historical
         ):
@@ -3700,6 +4655,17 @@ class ValuationModels:
                 "The trailing parameter sums %s years of cash flow into the base cash flow of the DCF, "
                 "while the growth rates and the WACC are annual rates.",
                 trailing,
+            )
+
+        if cash_flow_type == "Economic Profit":
+            return self._economic_profit_valuation(
+                growth_rate,
+                perpetual_growth_rate,
+                weighted_average_cost_of_capital,
+                return_on_new_invested_capital,
+                periods,
+                trailing,
+                rounding,
             )
 
         if cash_flow_type == "Free Cash Flow to Firm":
@@ -3867,6 +4833,86 @@ class ValuationModels:
             return pd.DataFrame()
 
         return pd.concat(intrinsic_values_dict).loc[:, self._start_date :]
+
+    def _economic_profit_valuation(
+        self,
+        growth_rate: float | list | dict[str, float] | None,
+        perpetual_growth_rate: float | list | dict[str, float] | None,
+        weighted_average_cost_of_capital: float | list | dict[str, float] | None,
+        return_on_new_invested_capital: float | list | dict[str, float] | None,
+        periods: int,
+        trailing: int | None,
+        rounding: int | None,
+    ) -> pd.DataFrame:
+        """
+        The economic profit valuation of get_intrinsic_valuation for every ticker, from the
+        latest NOPAT and invested capital and the rates given or of each company, as the DCF
+        takes them.
+        """
+        operating_growth = cache(self._operating_growth)
+        growth = helpers.rates_per_ticker(
+            growth_rate,
+            self._tickers,
+            "growth rate",
+            lambda: self._latest(operating_growth()),
+        )
+        perpetual = helpers.rates_per_ticker(
+            perpetual_growth_rate,
+            self._tickers,
+            "perpetual growth rate",
+            lambda: self._stable_growth(self._latest(operating_growth())),
+        )
+        wacc = helpers.rates_per_ticker(
+            weighted_average_cost_of_capital,
+            self._tickers,
+            "weighted average cost of capital",
+            self._latest_weighted_average_cost_of_capital,
+        )
+        ronic = helpers.rates_per_ticker(
+            return_on_new_invested_capital,
+            self._tickers,
+            "return on new invested capital",
+            lambda: pd.Series(wacc),
+        )
+        nopat = calendar_periods(self._net_operating_profit_after_taxes(trailing))
+        invested_capital = self._rows(
+            self._balance_sheet_statement, "Total Equity"
+        ) + self._rows(self._balance_sheet_statement, "Total Debt")
+
+        values = {}
+        for ticker in self._tickers:
+            latest_nopat = nopat.loc[ticker].dropna()
+            capital = invested_capital.loc[ticker].dropna()
+            if latest_nopat.empty or capital.empty:
+                logger.warning(
+                    "%s has no NOPAT or invested capital, so its economic profit valuation is not "
+                    "calculated.",
+                    ticker,
+                )
+                continue
+            if not helpers.exceeds_growth(
+                ticker,
+                wacc[ticker],
+                perpetual[ticker],
+                "weighted average cost of capital",
+            ):
+                continue
+            capital_items = self._latest_capital(ticker)
+            values[ticker] = intrinsic_model.get_economic_profit_value(
+                net_operating_profit_after_taxes=float(latest_nopat.iloc[-1]),
+                invested_capital=float(capital.iloc[-1]),
+                growth_rate=growth[ticker],
+                perpetual_growth_rate=perpetual[ticker],
+                weighted_average_cost_of_capital=wacc[ticker],
+                return_on_new_invested_capital=ronic[ticker],
+                periods=periods,
+                **capital_items,
+            ).pipe(apply_rounding, rounding if rounding is not None else self._rounding)
+
+        if not values:
+            return pd.DataFrame()
+
+        return pd.concat(values)
 
     def _terminal_values(
         self,
@@ -4462,7 +5508,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-        - Intrinsic Value = (Dividends Per Share * (1 + Growth Rate)) / (Rate of Return — Growth Rate)
+            - Intrinsic Value = (Dividends Per Share * (1 + Growth Rate)) / (Rate of Return - Growth Rate)
 
         The formula essentially discounts the future expected dividends to their present value, taking into account
         the required rate of return and the growth rate. The numerator represents the expected dividend in the
@@ -4486,17 +5532,20 @@ class ValuationModels:
         percentage point on either rate then moves it by about 5%.
 
         Companies return much of their cash through buybacks instead of dividends, so the total payout
-        model values the dividends plus the net buybacks per share (Damodaran's augmented dividends):
+        model values the dividends plus the net buybacks per share (Damodaran's augmented dividends). The
+        cash flow statement reports the Common Stock Purchased as a negative amount, hence its size.
+        The formula for the total payout model is as follows:
 
-            - Total Payout per Share = Dividends Per Share + (Common Stock Purchased - Common Stock Issued) /
-            Weighted Average Shares Diluted
-            - Intrinsic Value = (Total Payout per Share * (1 + Growth Rate)) / (Rate of Return — Growth Rate)
+            - Total Payout per Share = Dividends Per Share + (abs(Common Stock Purchased) - Common Stock
+              Issued) / Weighted Average Shares Diluted
+            - Intrinsic Value = (Total Payout per Share * (1 + Growth Rate)) / (Rate of Return - Growth Rate)
 
         Walter's model values the dividend and the retained earnings apart, with the retained earnings
         earning the company's return on equity (r) forever. Retaining earnings adds value when r exceeds
-        the rate of return (k) and destroys it when r is below k:
+        the rate of return (k) and destroys it when r is below k. The formula for Walter's model is as
+        follows:
 
-            - Intrinsic Value = (Dividends Per Share + (r / k) * (EPS — Dividends Per Share)) / k
+            - Intrinsic Value = (Dividends Per Share + (r / k) * (EPS - Dividends Per Share)) / k
             - r = Net Income / Total Equity
 
         For more information, see the following sources:
@@ -4696,15 +5745,17 @@ class ValuationModels:
         then values everything from the end of that phase onward as a perpetuity growing at a
         lower, more sustainable stable rate (a Gordon Growth terminal value).
 
+        N is the number of high-growth periods (`high_growth_periods`) and t runs from 1 to N.
+
         The formula is as follows:
 
             - Dividend Projection_t = Dividends Per Share * (1 + High Growth Rate)^t
-            - High-Growth Phase Present Value = Sum of Dividend Projection_t / (1 + Rate of
-            Return)^t, for t = 1, ..., High Growth Periods
-            - Terminal Value = Last Dividend Projection * (1 + Stable Growth Rate) /
-            (Rate of Return - Stable Growth Rate)
-            - Intrinsic Value = High-Growth Phase Present Value +
-            (Terminal Value / (1 + Rate of Return)^High Growth Periods)
+            - High Growth Phase Present Value = sum(t=1..N, Dividend Projection_t / (1 + Rate of
+              Return)^t)
+            - Terminal Value = Dividend Projection_N * (1 + Stable Growth Rate) /
+              (Rate of Return - Stable Growth Rate)
+            - Intrinsic Value = High Growth Phase Present Value +
+              Terminal Value / (1 + Rate of Return)^N
 
         With transition periods it becomes the Three-Stage Dividend Discount Model: between
         the high-growth and the stable phase, the growth rate declines in equal steps from the
@@ -5029,15 +6080,17 @@ class ValuationModels:
 
         The formula is as follows:
 
-        - Growth Rate = Return on Equity * (1 - Payout Ratio)
-        - Justified Trailing P/E = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
-        - Justified Leading P/E = Payout Ratio / (Rate of Return - Growth Rate)
-        - Justified P/B = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
-        - Net Profit Margin = Net Income / Revenue
-        - Justified P/S = Net Profit Margin * Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
-        - Price-to-Earnings Ratio = Share Price / (Net Income / Weighted Average Shares)
-        - Price-to-Book Ratio = Share Price / (Total Shareholder Equity / Weighted Average Shares)
-        - Price-to-Sales Ratio = Share Price / (Revenue / Weighted Average Shares)
+            - Growth Rate = Return on Equity * (1 - Payout Ratio)
+            - Justified Trailing PE = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
+            - Justified Leading PE = Payout Ratio / (Rate of Return - Growth Rate)
+            - Justified PB = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
+            - Net Profit Margin = Net Income / Revenue
+            - Justified PS = Net Profit Margin * Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
+            - Price to Earnings Ratio = Share Price / (Net Income / Weighted Average Shares)
+            - Price to Book Ratio = Share Price / (Total Shareholder Equity / Weighted Average Shares)
+            - Price to Sales Ratio = Share Price / (Revenue / Weighted Average Shares)
+
+        Justified PE, PB and PS are the justified P/E, P/B and P/S.
 
         The Growth Rate is the sustainable growth rate above unless a growth rate is given.
 
@@ -5364,7 +6417,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - PVGO = Stock Price — Earnings Per Share / Cost of Equity
+            - PVGO = Close Price - Earnings per Share / Cost of Equity
 
         Also known as: PVGO, growth value.
 
@@ -5545,7 +6598,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-        - Graham Number = √(22.5 x Earnings per Share x Book Value per Share)
+            - Graham Number = sqrt(22.5 * Earnings per Share * Book Value per Share)
 
         The constant 22.5 is Graham's limit of a price-to-earnings ratio of 15 times a
         price-to-book ratio of 1.5, so the Graham Number is the price at which the product of
@@ -5677,14 +6730,16 @@ class ValuationModels:
         Y, with 4.4 the average yield of AAA corporate bonds in 1962 and Y their current yield,
         so that the value falls when interest rates rise.
 
-        The formula is as follows:
-
-        - Intrinsic Value = Earnings per Share x (8.5 + 2 x g) x 4.4 / Y
-
         Graham wrote g and Y in percent (5 for 5%). The growth rate and the bond yield of this
         method are decimals like every rate in the Finance Toolkit (0.05 for 5%), and the
         formula multiplies them by 100 before it applies Graham's constants, so the value is
-        Graham's. The bond yield is Moody's seasoned Aaa corporate bond yield, the yield to
+        Graham's.
+
+        The formula is as follows:
+
+            - Intrinsic Value = Earnings per Share * (8.5 + 2 * g * 100) * 4.4 / (Y * 100)
+
+        The bond yield is Moody's seasoned Aaa corporate bond yield, the yield to
         maturity of bonds with 20 years or more to maturity that Moody's publishes on their
         semi-annual coupon basis, used as published, as Graham's 4.4 was.
 
@@ -5999,13 +7054,15 @@ class ValuationModels:
         The growth of each company's operating income that its reinvestment supports, the
         growth rate of the discounted cash flow valuations when none is given (Damodaran,
         Investment Valuation, chapter 11): Reinvestment Rate x Return on Invested Capital,
-        which equals the reinvestment per year as a share of the invested capital.
+        which equals the reinvestment per year as a share of the invested capital. The
+        Reinvestment is the capital expenditure above the depreciation and amortization, plus the
+        increase in working capital, and the Invested Capital the Total Shareholder Equity plus the
+        Total Debt, as in the Return on Invested Capital.
 
-        - Reinvestment = NOPAT - Free Cash Flow to Firm (the capital expenditure above the
-          depreciation and amortization, plus the increase in working capital)
-        - Growth = Sum of Reinvestment / Number of Years / Average Invested Capital, with the
-          Invested Capital the Total Shareholder Equity plus the Total Debt, as in the Return
-          on Invested Capital
+        The formula is as follows:
+
+            - Reinvestment = NOPAT - Free Cash Flow to Firm
+            - Growth = Sum of Reinvestment / Number of Years / Average Invested Capital
 
         Reinvestment is lumpy, so each period (column) takes it over all the periods up to
         and including it, from at least a year of data; it never uses later periods. A company
@@ -6089,6 +7146,75 @@ class ValuationModels:
                 self._income_statement, ticker, "Weighted Average Shares Diluted"
             ),
         }
+
+    def _competitive_advantage_periods(
+        self,
+        weighted_average_cost_of_capital: float | dict[str, float] | None,
+        growth_rate: float | dict[str, float] | None,
+        return_on_new_invested_capital: float | dict[str, float] | None,
+        trailing: int | None,
+        rounding: int | None,
+    ) -> pd.DataFrame:
+        """
+        The market-implied competitive advantage period of every ticker, see
+        get_reverse_discounted_cash_flow: from the NOPAT of the latest year, the growth, RONIC
+        and WACC given or of each company, and the latest share price and capital.
+        """
+        trailing, _ = self._annual_trailing(trailing)
+        nopat = self._net_operating_profit_after_taxes(trailing).reindex(self._tickers)
+        invested_capital = self._rows(
+            self._balance_sheet_statement, "Total Shareholder Equity"
+        ) + self._rows(self._balance_sheet_statement, "Total Debt")
+        return_on_invested_capital = nopat / invested_capital.where(
+            invested_capital > 0
+        )
+        wacc = helpers.rates_per_ticker(
+            weighted_average_cost_of_capital,
+            self._tickers,
+            "weighted average cost of capital",
+            self._latest_weighted_average_cost_of_capital,
+        )
+        growth = helpers.rates_per_ticker(
+            growth_rate,
+            self._tickers,
+            "growth rate",
+            lambda: self._latest(self._operating_growth()),
+        )
+        ronic = helpers.rates_per_ticker(
+            return_on_new_invested_capital,
+            self._tickers,
+            "return on new invested capital",
+            lambda: self._latest(return_on_invested_capital),
+        )
+
+        rows = {}
+        for ticker in self._tickers:
+            history = nopat.loc[ticker].dropna()
+            if history.empty:
+                continue
+            share_price = self._latest_price(ticker)
+            steady_state, period = intrinsic_model.get_competitive_advantage_period(
+                share_price=share_price,
+                net_operating_profit_after_taxes=float(history.iloc[-1]),
+                growth_rate=growth[ticker],
+                return_on_new_invested_capital=ronic[ticker],
+                weighted_average_cost_of_capital=wacc[ticker],
+                **self._latest_capital(ticker),
+            )
+            rows[ticker] = {
+                "Share Price": share_price,
+                "Net Operating Profit After Taxes": float(history.iloc[-1]),
+                "Weighted Average Cost of Capital": wacc[ticker],
+                "Growth Rate": growth[ticker],
+                "Return on New Invested Capital": ronic[ticker],
+                "Steady-State Value": steady_state,
+                "Competitive Advantage Period": period,
+            }
+
+        return apply_rounding(
+            pd.DataFrame.from_dict(rows, orient="index"),
+            rounding if rounding is not None else self._rounding,
+        )
 
     def _valuation_cash_flows(
         self, cash_flow_type: str, trailing: int | None
@@ -6198,21 +7324,23 @@ class ValuationModels:
         and the tax savings on the interest at the cost of debt, as they are as risky as the
         debt. It suits companies whose leverage changes, such as leveraged buyouts.
 
+        Cash Flow Projection_0 is the Free Cash Flow to Firm, N the number of projection periods
+        (`periods`) and g the Perpetual Growth Rate.
+
         The formula is as follows:
 
-            - Cash Flow Projection_t = Free Cash Flow to Firm_t-1 * (1 + Growth Rate)
-            - Unlevered Firm Value = Sum of Cash Flow Projection_t / (1 + Unlevered Cost of Capital)^t for t = 1
-            to Periods + Last Projection * (1 + Perpetual Growth Rate) / (Unlevered Cost of Capital — Perpetual
-            Growth Rate) / (1 + Unlevered Cost of Capital)^Periods
+            - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Growth Rate)
+            - Unlevered Firm Value = sum(t=1..N, Cash Flow Projection_t / (1 + Unlevered Cost of Capital)^t) +
+              Cash Flow Projection_N * (1 + g) / (Unlevered Cost of Capital - g) / (1 + Unlevered Cost of
+              Capital)^N
             - Tax Shield = Tax Rate * Cost of Debt * Total Debt
-            - Present Value of Tax Shields = Sum of Tax Shield / (1 + Cost of Debt)^t for t = 1 to Periods + Tax
-            Shield * (1 + Perpetual Growth Rate) / (Cost of Debt — Perpetual Growth Rate) / (1 + Cost of
-            Debt)^Periods
+            - Present Value of Tax Shields = sum(t=1..N, Tax Shield / (1 + Cost of Debt)^t) + Tax
+              Shield * (1 + g) / (Cost of Debt - g) / (1 + Cost of Debt)^N
             - Adjusted Present Value = Unlevered Firm Value + Present Value of Tax Shields
-            - Equity Value = Adjusted Present Value + Cash and Cash Equivalents + Short Term Investments —
-            Total Debt — Minority Interest — Preferred Stock
+            - Equity Value = Adjusted Present Value + Cash and Cash Equivalents + Short Term Investments -
+              Total Debt - Minority Interest - Preferred Stock
             - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
-            - Unlevered Cost of Capital = Risk-Free Rate + Unlevered Beta * Equity Risk Premium
+            - Unlevered Cost of Capital = Risk Free Rate + Unlevered Beta * Equity Risk Premium
 
         The debt is kept at its current level over the projection periods and grows at the
         perpetual growth rate after them, with the company. The rates are yearly rates,
@@ -6413,11 +7541,15 @@ class ValuationModels:
         periods: int = 5,
         cash_flow_type: str = "Free Cash Flow to Firm",
         trailing: int | None = None,
+        method: Literal["growth", "competitive_advantage_period"] = "growth",
+        growth_rate: float | dict[str, float] | None = None,
+        return_on_new_invested_capital: float | dict[str, float] | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate the growth rate the share price implies, a reverse Discounted Cash Flow (DCF).
+        Calculate the growth rate the share price implies, a reverse Discounted Cash Flow (DCF), or
+        the number of years of value-creating growth it implies (the competitive advantage period).
 
         Instead of estimating growth to arrive at a value, it takes the current share price as
         given and solves for the yearly cash flow growth over the projection periods at which
@@ -6426,20 +7558,41 @@ class ValuationModels:
         company has achieved signals optimism.
 
         The DCF is the same as in `get_intrinsic_valuation`, by default on the Free Cash
-        Flow to the Firm:
+        Flow to the Firm, with Cash Flow Projection_0 the base cash flow and N the number of
+        projection periods. The Implied Growth Rate is the growth rate that solves the last line.
 
-            - Cash Flow Projection_t = Cash Flow_t-1 * (1 + Implied Growth Rate)
-            - Terminal Value = Last Projection * (1 + Perpetual Growth Rate) / (WACC - Perpetual Growth Rate)
-            - Equity Value = Present Value of Projections and Terminal Value + Cash + Short Term
-              Investments - Total Debt - Minority Interest - Preferred Stock
-            - Implied Growth Rate solves Equity Value / Shares Outstanding = Share Price
+        The formula is as follows:
+
+            - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Implied Growth Rate)
+            - Terminal Value = Cash Flow Projection_N * (1 + Perpetual Growth Rate) / (WACC - Perpetual Growth Rate)
+            - Equity Value = sum(t=1..N, Cash Flow Projection_t / (1 + WACC)^t) + Terminal Value / (1 + WACC)^N +
+              Cash + Short Term Investments - Total Debt - Minority Interest - Preferred Stock
+            - Equity Value / Shares Outstanding = Share Price
+
+        The market-implied competitive advantage period of Mauboussin and Johnson (1997) asks instead
+        how long the company must keep investing at a return above its cost of capital for the share
+        price to be right. The value of the current operations is the NOPAT as a perpetuity without
+        growth (the steady-state value); every year of the period adds the value of that year's new
+        investments, which earn the return on new invested capital (RONIC) forever. A company with a
+        lasting moat earns a long period; Mauboussin and Johnson found most periods between 0 and 20
+        years. The formula for the competitive advantage period is as follows:
+
+            - Steady-State Value = NOPAT / WACC
+            - Investment_t = NOPAT * (1 + Growth Rate)^(t-1) * Growth Rate / RONIC
+            - Value Created_t = Investment_t * (RONIC - WACC) / (WACC * (1 + WACC)^t)
+            - Competitive Advantage Period = the T at which (Steady-State Value + Sum of Value Created_t
+              for t = 1 to T + Cash + Short Term Investments - Total Debt - Minority Interest - Preferred
+              Stock) / Shares Outstanding = Share Price
 
         For more information, see the following book:
 
         - Rappaport, A. and Mauboussin, M.J. (2001). "Expectations Investing: Reading Stock
           Prices for Better Returns." Harvard Business School Press.
+        - Mauboussin, M. J. and Johnson, P. (1997). "Competitive Advantage Period: The Neglected
+          Value Driver." Financial Management, 26(2), 67-74.
 
-        Also known as: reverse DCF, market-implied growth, expectations investing.
+        Also known as: reverse DCF, market-implied growth, expectations investing, market-implied
+        competitive advantage period (MICAP).
 
         Args:
             perpetual_growth_rate (float | dict[str, float], optional): The growth after the
@@ -6461,6 +7614,17 @@ class ValuationModels:
                 periods, so a period without a report makes it NaN. Defaults to None, which
                 sums the last 4 quarters (a trailing twelve months) for quarterly data and
                 takes the latest year otherwise, as the projection periods are years.
+            method (str, optional): What the share price is solved for. Options are: "growth" (the
+                implied growth rate of the cash flow), "competitive_advantage_period" (the years of
+                value-creating growth). Defaults to "growth".
+            growth_rate (float | dict[str, float] | None, optional): The yearly growth of the NOPAT
+                during the competitive advantage period, one number or a number per ticker. Defaults
+                to None, which uses the growth the company's reinvestment supports, as in
+                `get_intrinsic_valuation`.
+            return_on_new_invested_capital (float | dict[str, float] | None, optional): The return on
+                the investments of the competitive advantage period, one number or a number per
+                ticker. Defaults to None, which uses the latest Return on Invested Capital (NOPAT over
+                the Total Shareholder Equity plus the Total Debt).
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the Toolkit's rounding.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -6475,7 +7639,9 @@ class ValuationModels:
             cash flow as used, so summed over `trailing` periods where set, from the first
             to the latest reported period) with the Historical Growth Period it covers, the
             first and latest period such as "2021-2025" (or "2024Q1-2025Q3" with quarterly
-            data).
+            data). With the competitive advantage period, per ticker the Share Price, the NOPAT, the
+            Weighted Average Cost of Capital, the Growth Rate, the Return on New Invested Capital, the
+            Steady-State Value per share and the Competitive Advantage Period in years.
 
         Notes:
         - A negative cash flow, or a discount rate at or below the perpetual growth rate,
@@ -6485,6 +7651,13 @@ class ValuationModels:
           between the first and the latest cash flow on the calendar, and a trailing sum
           that includes a missing period is NaN rather than one over more periods. The
           Historical Growth Period is empty (NaN) where the Historical Growth Rate is.
+        - The competitive advantage period is 0 when the steady-state value already exceeds the
+          share price, and NaN when the growth creates no value (a RONIC at or below the WACC, or a
+          growth rate of 0 or less), or when the share price is not reached within 100 years. It is
+          interpolated within the year in which the value reaches the share price. The NOPAT is
+          that of the latest year (the trailing four quarters with quarterly data), and the
+          `periods`, `perpetual_growth_rate` and `cash_flow_type` of the implied growth rate do not
+          apply to it.
 
         As an example:
 
@@ -6509,7 +7682,16 @@ class ValuationModels:
         | MSFT |        483.62 | 7.0121e+10  |                               0.09 |                   0.025 |                0.328  |                   0.1183 | 2020-2025                  |
         | NVDA |        186.5  | 5.98933e+10 |                               0.09 |                   0.025 |                0.4431 |                   1.0031 | 2020-2024                  |
         """
+        check_option("method", method, ("growth", "competitive_advantage_period"))
         validate_window("periods", periods, 1)
+        if method == "competitive_advantage_period":
+            return self._competitive_advantage_periods(
+                weighted_average_cost_of_capital,
+                growth_rate,
+                return_on_new_invested_capital,
+                trailing,
+                rounding,
+            )
 
         perpetual = helpers.rates_per_ticker(
             perpetual_growth_rate, self._tickers, "perpetual growth rate"
@@ -6609,6 +7791,8 @@ class ValuationModels:
         Bruce Greenwald uses it to separate what is known (today's earnings power) from what is
         speculative (growth): the operating margin is averaged over several years and applied to
         the latest yearly revenue, taxed, and capitalized at the cost of capital.
+
+        The formula is as follows:
 
             - Normalized Operating Income = Average Operating Margin * Latest Revenue
             - NOPAT = Normalized Operating Income * (1 - Average Tax Rate)

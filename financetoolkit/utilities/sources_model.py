@@ -51,6 +51,7 @@ SOURCE_NAMES = {
     policy_model.INTERNATIONAL_MONETARY_FUND: "International Monetary Fund",
     policy_model.SHILLER: "Robert Shiller (Yale)",
     policy_model.WORLD_BANK: "World Bank",
+    policy_model.INTERNATIONAL_LABOUR_ORGANIZATION: "International Labour Organization (ILOSTAT)",
     policy_model.IMF_PORTWATCH: "IMF PortWatch (UN Global Platform)",
     policy_model.CBOE: "Cboe",
     policy_model.STOXX: "STOXX",
@@ -113,6 +114,7 @@ HOST_SOURCES = {
     # Shiller's site links its data file on the image host of its website builder.
     "img1.wsimg.com": policy_model.SHILLER,
     "worldbank.org": policy_model.WORLD_BANK,
+    "ilo.org": policy_model.INTERNATIONAL_LABOUR_ORGANIZATION,
     # IMF PortWatch publishes its data through ArcGIS Online.
     "services9.arcgis.com": policy_model.IMF_PORTWATCH,
     "cboe.com": policy_model.CBOE,

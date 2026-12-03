@@ -1470,12 +1470,14 @@ def get_amortizing_cash_flows(
     The formula is as follows:
 
     - Interest_k = Coupon Rate / m * Outstanding_k
-    - Annuity: Payment = Par Value * r / (1 - (1 + r)^(-n)), Principal_k = Payment - Interest_k
-    - Linear: Principal_k = Par Value / n
-    - Sinking fund: Principal_k as scheduled, the remainder at maturity
-    - Outstanding_(k+1) = Outstanding_k - Principal_k
+    - Payment = Par Value * r / (1 - (1 + r)^(-n))
+    - Principal_k = Payment - Interest_k
+    - Principal_k = Par Value / n
+    - Outstanding_{k+1} = Outstanding_k - Principal_k
 
-    where m = frequency, r = Coupon Rate / m and n the number of remaining coupon dates. The
+    The Payment and the first Principal_k line are the annuity, the second Principal_k line the
+    linear schedule, and a sinking fund repays Principal_k as scheduled with the remainder at
+    maturity. Here m = frequency, r = Coupon Rate / m and n the number of remaining coupon dates. The
     schedule runs back from maturity as for `get_bond_price`, so between coupon dates the first
     payment carries the interest of the whole current period (part of which is accrued). The
     par value is the principal outstanding today.
@@ -1577,15 +1579,15 @@ def get_amortizing_bond_measures(
 
     The formula is as follows:
 
-    - Dirty Price = SUM(CF_k / (1 + y / m)^(t_k))
+    - Dirty Price = sum(CF_k / (1 + y / m)^(t_k))
     - Price = Dirty Price - Interest_1 * a
-    - Macaulay's Duration = SUM(t_k / m * CF_k / (1 + y / m)^(t_k)) / Dirty Price
-    - Modified Duration = Macaulay's Duration / (1 + y / m)
-    - Convexity = SUM(t_k * (t_k + 1) * CF_k / (1 + y / m)^(t_k + 2)) / (m^2 * Dirty Price)
-    - DV01 = (Price(y - 0.0001) - Price(y + 0.0001)) / 2
-    - Weighted Average Life = SUM(t_k / m * Principal_k) / SUM(Principal_k)
+    - Macaulay Duration = sum(t_k / m * CF_k / (1 + y / m)^(t_k)) / Dirty Price
+    - Modified Duration = Macaulay Duration / (1 + y / m)
+    - Convexity = sum(t_k * (t_k + 1) * CF_k / (1 + y / m)^(t_k + 2)) / (m^2 * Dirty Price)
+    - DV_01 = (Price(y - 0.0001) - Price(y + 0.0001)) / 2
+    - Weighted Average Life = sum(t_k / m * Principal_k) / sum(Principal_k)
 
-    where m = frequency, y is the yield to maturity (a nominal annual rate compounded m times a
+    where DV_01 is the DV01, m = frequency, y is the yield to maturity (a nominal annual rate compounded m times a
     year, as for `get_bond_price`), t_k the time of the k-th payment in periods, CF_k its
     interest plus principal and a the elapsed fraction of the current period (zero on a coupon
     date). The convexity is the analytic second derivative, which `get_convexity` approximates

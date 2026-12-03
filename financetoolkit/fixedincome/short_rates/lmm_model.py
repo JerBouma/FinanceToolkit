@@ -74,9 +74,15 @@ def get_lmm_factor_loadings(
 
     The formula is as follows:
 
-    - ρ_ij = e^(-β |T_i - T_j|), with the correlation decay β
-    - ρ = V Λ Vᵀ, B̃ = V_k Λ_k^(1/2) with the k largest eigenvalues
-    - B_ik = B̃_ik / √(SUM_l B̃_il²)
+    - rho_{i,j} = exp(-beta * abs(T_i - T_j))
+    - rho = V * Lambda * V'
+    - L = V_k * Lambda_k^(1 / 2)
+    - B_{i,k} = L_{i,k} / sqrt(sum(L_{i,l}^2))
+
+    where beta is the correlation decay, V and Lambda the eigenvectors and eigenvalues of
+    the correlation matrix rho, V_k and Lambda_k those of the k largest eigenvalues, L the
+    loadings before scaling, the sum runs over the factors l and B_{i,k} is the loading of
+    forward i on factor k.
 
     One factor gives perfectly correlated forwards (all loadings 1), which is the default.
 
@@ -250,11 +256,12 @@ def simulate_lmm_forwards(
 
     The formula is as follows:
 
-    - ln F_i(t + Δ) = ln F_i(t) + (μ_i(t) - σ_i² / 2) Δ + σ_i √Δ SUM_k B_ik Z_k
-    - μ_i(t) = σ_i SUM_(j = q(t))^i (ρ_ij τ_j σ_j F_j(t) / (1 + τ_j F_j(t)))
+    - ln(F_i(t + Delta)) = ln(F_i(t)) + (mu_i(t) - sigma_i^2 / 2) * Delta + sigma_i * sqrt(Delta) * sum(B_{i,k} * Z_k)
+    - mu_i(t) = sigma_i * sum(j=q(t)..i, rho_{i,j} * tau_j * sigma_j * F_j(t) / (1 + tau_j * F_j(t)))
 
-    where Δ is the step, Z_k independent standard normal draws, B the factor loadings, ρ = B Bᵀ
-    the correlation they give, τ_j the accrual of forward j and q(t) the first forward not
+    where Delta is the step, the first sum runs over the factors k, Z_k are independent
+    standard normal draws, B the factor loadings, rho = B * B' the correlation they give,
+    sigma_i the volatility and tau_j the accrual of forward j and q(t) the first forward not
     yet fixed at t. A forward stops moving at its reset time T_i, when it fixes. The steps
     fall on the reset times, every interval between them split into equal steps of at most
     1 / steps_per_year years.
@@ -380,8 +387,8 @@ def get_lmm_cap(
 
     The formula is as follows:
 
-    - Caplet_i = Notional · P(0, T_0) · E[τ_i max(F_i(T_i) - K, 0) / PROD_(k=0)^i (1 + τ_k F_k(T_k))]
-    - Floorlet_i = Notional · P(0, T_0) · E[τ_i max(K - F_i(T_i), 0) / PROD_(k=0)^i (1 + τ_k F_k(T_k))]
+    - Caplet_i = Notional * P(0, T_0) * E(tau_i * max(F_i(T_i) - K, 0) / prod(k=0..i, 1 + tau_k * F_k(T_k)))
+    - Floorlet_i = Notional * P(0, T_0) * E(tau_i * max(K - F_i(T_i), 0) / prod(k=0..i, 1 + tau_k * F_k(T_k)))
 
     with the forwards simulated by `simulate_lmm_forwards`, P(0, T_0) the discount factor to
     the first tenor date and the expectation the average over the paths. The standard error
@@ -516,9 +523,10 @@ def get_lmm_swaption(
 
     The formula is as follows:
 
-    - Payer Swaption = Notional · P(0, T_0) · E[A(T_0) max(S(T_0) - K, 0)]
-    - Receiver Swaption = Notional · P(0, T_0) · E[A(T_0) max(K - S(T_0), 0)]
-    - A(T_0) = SUM_(i=0)^(n-1) τ_i P(T_0, T_(i+1)), P(T_0, T_(i+1)) = PROD_(k=0)^i 1 / (1 + τ_k F_k(T_0))
+    - Payer Swaption = Notional * P(0, T_0) * E(A(T_0) * max(S(T_0) - K, 0))
+    - Receiver Swaption = Notional * P(0, T_0) * E(A(T_0) * max(K - S(T_0), 0))
+    - A(T_0) = sum(i=0..n-1, tau_i * P(T_0, T_{i+1}))
+    - P(T_0, T_{i+1}) = prod(k=0..i, 1 / (1 + tau_k * F_k(T_0)))
     - S(T_0) = (1 - P(T_0, T_n)) / A(T_0)
 
     with the forwards simulated by `simulate_lmm_forwards` and the expectation the average
@@ -646,15 +654,15 @@ def get_rebonato_swaption_volatility(
 
     The formula is as follows:
 
-    - σ_swaption² T_0 = SUM_i SUM_j (w_i w_j F_i F_j ρ_ij ∫_0^T_0 σ_i σ_j dt) / S²
-    - w_i = τ_i P(0, T_(i+1)) / SUM_k (τ_k P(0, T_(k+1))), S = SUM_i w_i F_i
+    - sigma_swaption^2 * T_0 = sum(sum(w_i * w_j * F_i * F_j * rho_{i,j} * Integral(0, T_0, sigma_i * sigma_j))) / S^2
+    - w_i = tau_i * P(0, T_{i+1}) / sum(tau_k * P(0, T_{k+1}))
+    - S = sum(w_i * F_i)
 
-    with the forward rates F_i(0), their accruals τ_i, their volatilities σ_i (constant, so
-    the integral is σ_i σ_j T_0), the correlation ρ_ij (after the rank reduction of
-    `get_lmm_factor_loadings` when fewer factors are given) and the forward swap rate S. The
-    sums run over the forwards of the swap, which starts at the expiry T_0 and pays on
-    T_1, ..., T_n. The Black price of the swaption is then
-    A(0) Black(S, K, σ_swaption, T_0), with A(0) = SUM_i τ_i P(0, T_(i+1)).
+    with Integral(0, T_0, f) the integral of f over t from 0 to T_0, the forward rates F_i(0), their accruals τ_i,
+    their volatilities σ_i (constant, so the integral is σ_i σ_j T_0), the correlation ρ_ij (after the rank reduction
+    of `get_lmm_factor_loadings` when fewer factors are given) and the forward swap rate S. The sums run over the
+    forwards of the swap, which starts at the expiry T_0 and pays on T_1, ..., T_n. The Black price of the swaption is
+    then A(0) Black(S, K, σ_swaption, T_0), with A(0) = SUM_i τ_i P(0, T_(i+1)).
 
     The forward and swap rates are simple rates over each accrual; the zero curve is
     annually compounded.

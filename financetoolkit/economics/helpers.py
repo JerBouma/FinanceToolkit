@@ -817,7 +817,10 @@ CONSUMER_PRICE_MEASURES = [
 
 
 def validate_consumer_price_measure(
-    measure: str, period: str, oecd_source: bool = False
+    measure: str,
+    period: str,
+    oecd_source: bool = False,
+    extra_measures: tuple[str, ...] = (),
 ) -> str:
     """
     Normalises the measure of a consumer price indicator and checks that it exists for the
@@ -827,6 +830,8 @@ def validate_consumer_price_measure(
         measure (str): The requested measure, e.g. "core".
         period (str): The period of the request.
         oecd_source (bool): Whether the OECD is the source. Defaults to False.
+        extra_measures (tuple[str, ...]): Further measures of the indicator, monthly as well,
+            such as the PCE price index of the inflation rate. Defaults to ().
 
     Returns:
         str: The measure in lower case.
@@ -837,7 +842,7 @@ def validate_consumer_price_measure(
     """
     measure = measure.lower()
 
-    check_option("measure", measure, CONSUMER_PRICE_MEASURES)
+    check_option("measure", measure, [*CONSUMER_PRICE_MEASURES, *extra_measures])
 
     if measure != "all" and (period.lower() != "monthly" or oecd_source):
         raise InvalidArgumentError(

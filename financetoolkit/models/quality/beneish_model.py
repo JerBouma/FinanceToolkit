@@ -20,7 +20,7 @@ def get_days_sales_in_receivables_index(
     The formula is as follows:
 
         - Receivables to Sales = Net Receivables / Revenue
-        - DSRI = Receivables to Sales (t) / Receivables to Sales (t-lag)
+        - DSRI = Receivables to Sales / Receivables to Sales(t-lag)
 
     Args:
         net_receivables (pd.Series | pd.DataFrame): The net receivables of the company.
@@ -55,7 +55,7 @@ def get_gross_margin_index(
     The formula is as follows:
 
         - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
-        - GMI = Gross Margin (t-lag) / Gross Margin (t)
+        - GMI = Gross Margin(t-lag) / Gross Margin
 
     Args:
         revenue (pd.Series | pd.DataFrame): The revenue of the company.
@@ -89,10 +89,12 @@ def get_asset_quality_index(
     capitalized costs and intangibles. A rising AQI can indicate that a company is
     capitalizing costs it should be expensing in order to inflate earnings.
 
+    PPE is the property, plant and equipment.
+
     The formula is as follows:
 
-        - Asset Quality = 1 - ((Total Current Assets + Property, Plant and Equipment) / Total Assets)
-        - AQI = Asset Quality (t) / Asset Quality (t-lag)
+        - Asset Quality = 1 - (Total Current Assets + PPE) / Total Assets
+        - AQI = Asset Quality / Asset Quality(t-lag)
 
     Args:
         total_current_assets (pd.Series | pd.DataFrame): The total current assets of the company.
@@ -129,7 +131,7 @@ def get_sales_growth_index(
 
     The formula is as follows:
 
-        - SGI = Revenue (t) / Revenue (t-lag)
+        - SGI = Revenue / Revenue(t-lag)
 
     Args:
         revenue (pd.Series | pd.DataFrame): The revenue of the company.
@@ -159,11 +161,12 @@ def get_depreciation_index(
     a sign that a company is revising the useful lives of its assets upwards to boost
     earnings.
 
+    PPE is the property, plant and equipment.
+
     The formula is as follows:
 
-        - Depreciation Rate = Depreciation and Amortization /
-        (Depreciation and Amortization + Property, Plant and Equipment)
-        - DEPI = Depreciation Rate (t-lag) / Depreciation Rate (t)
+        - Depreciation Rate = Depreciation and Amortization / (Depreciation and Amortization + PPE)
+        - DEPI = Depreciation Rate(t-lag) / Depreciation Rate
 
     Args:
         depreciation_and_amortization (pd.Series | pd.DataFrame): The depreciation and
@@ -203,10 +206,12 @@ def get_selling_general_and_administrative_expenses_index(
     about a company's future prospects and, per the original Beneish research, is associated
     with a higher likelihood of manipulation.
 
+    SGA Expenses are the selling, general and administrative expenses.
+
     The formula is as follows:
 
-        - SGA to Sales = Selling, General and Administrative Expenses / Revenue
-        - SGAI = SGA to Sales (t) / SGA to Sales (t-lag)
+        - SGA to Sales = SGA Expenses / Revenue
+        - SGAI = SGA to Sales / SGA to Sales(t-lag)
 
     Args:
         selling_general_and_administrative_expenses (pd.Series | pd.DataFrame): The selling,
@@ -241,7 +246,7 @@ def get_leverage_index(
     The formula is as follows:
 
         - Leverage = (Total Current Liabilities + Long Term Debt) / Total Assets
-        - LVGI = Leverage (t) / Leverage (t-lag)
+        - LVGI = Leverage / Leverage(t-lag)
 
     Args:
         total_current_liabilities (pd.Series | pd.DataFrame): The total current liabilities
@@ -322,9 +327,9 @@ def get_beneish_m_score(
     ratios derived from a company's financial statements to identify whether a company has
     manipulated its earnings.
 
-    The formula is as follows:
+    The formula, with M Score the M-Score, is as follows:
 
-        M-Score = -4.84 + 0.92 * DSRI + 0.528 * GMI + 0.404 * AQI + 0.892 * SGI + 0.115 * DEPI -
+        - M Score = -4.84 + 0.92 * DSRI + 0.528 * GMI + 0.404 * AQI + 0.892 * SGI + 0.115 * DEPI -
           0.172 * SGAI + 4.679 * TATA - 0.327 * LVGI
 
     The eight variables are:
@@ -394,9 +399,9 @@ def get_beneish_five_variable_m_score(
     Five of the eight indices of the eight-variable model, without the SG&A expenses index,
     the leverage index and the total accruals, each with its own coefficient.
 
-    The formula is as follows:
+    The formula, with M Score the M-Score, is as follows:
 
-        M-Score = -6.065 + 0.823 * DSRI + 0.906 * GMI + 0.593 * AQI + 0.717 * SGI + 0.107 * DEPI
+        - M Score = -6.065 + 0.823 * DSRI + 0.906 * GMI + 0.593 * AQI + 0.717 * SGI + 0.107 * DEPI
 
     Also known as: five-variable M-Score, Beneish 1997 model.
 

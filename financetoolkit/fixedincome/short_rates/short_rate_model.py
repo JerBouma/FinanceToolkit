@@ -657,21 +657,29 @@ def get_zero_coupon_bond_option(
     These options are the building blocks of caplets and floorlets (`get_caplet`) and,
     through Jamshidian's decomposition, of European swaptions (`get_swaption`).
 
-    The formula is as follows:
+    The formula is as follows, the first three lines for the Vasicek and Hull-White models,
+    the next six for CIR, the next two for CIR++ and the last line, the put, for all models:
 
-    - Vasicek and Hull-White: ZBC = P(0, S) N(h) - K P(0, T) N(h - σ_P), with
-      σ_P = σ (1 - e^(-a(S - T))) / a · √((1 - e^(-2aT)) / (2a)) and
-      h = ln(P(0, S) / (K P(0, T))) / σ_P + σ_P / 2
-    - CIR: ZBC = P(0, S) χ²(2r̂ [ρ + ψ + B(S - T)]; d, 2ρ² r e^(hT) / (ρ + ψ + B(S - T)))
-      - K P(0, T) χ²(2r̂ [ρ + ψ]; d, 2ρ² r e^(hT) / (ρ + ψ)), with h = √(a² + 2σ²),
-      ρ = 2h / (σ² (e^(hT) - 1)), ψ = (a + h) / σ², d = 4ab / σ² and
-      r̂ = ln(A(S - T) / K) / B(S - T) the rate at which the bond at T is worth K
-    - CIR++: ZBC = P(0, S) / P_CIR(0, S) · ZBC_CIR(K / Φ(T, S)), with
-      Φ(T, S) = P(0, S) P_CIR(0, T) / (P(0, T) P_CIR(0, S))
-    - Put (all models): ZBP = ZBC - P(0, S) + K P(0, T)
+    - ZBC = P(0, S) * N(h) - K * P(0, T) * N(h - sigma_P)
+    - where sigma_P = sigma * (1 - exp(-a * (S - T))) / a * sqrt((1 - exp(-2 * a * T)) / (2 * a))
+    - where h = ln(P(0, S) / (K * P(0, T))) / sigma_P + sigma_P / 2
+    - ZBC_CIR = P(0, S) * ChiSq(2 * hat(r) * (rho + psi + B(S - T)), d, 2 * rho^2 * r * exp(gamma * T) /
+      (rho + psi + B(S - T))) - K * P(0, T) * ChiSq(2 * hat(r) * (rho + psi), d, 2 * rho^2 * r *
+      exp(gamma * T) / (rho + psi))
+    - where gamma = sqrt(a^2 + 2 * sigma^2)
+    - where rho = 2 * gamma / (sigma^2 * (exp(gamma * T) - 1))
+    - where psi = (a + gamma) / sigma^2
+    - where d = 4 * a * b / sigma^2
+    - where hat(r) = ln(A(S - T) / K) / B(S - T)
+    - ZBC = P(0, S) / P_CIR(0, S) * ZBC_CIR(K / Phi(T, S))
+    - where Phi(T, S) = P(0, S) * P_CIR(0, T) / (P(0, T) * P_CIR(0, S))
+    - ZBP = ZBC - P(0, S) + K * P(0, T)
 
-    where N is the standard normal and χ²(x; d, λ) the non-central chi-squared distribution
-    function, a the speed of mean reversion, b the long-run mean, σ the volatility, r the
+    where N is the standard normal and ChiSq(x, d, lambda) the non-central chi-squared
+    distribution function with d degrees of freedom and non-centrality lambda, hat(r) the
+    rate at which the CIR bond at T is worth K, A and B the coefficients of the CIR bond
+    price, ZBC_CIR(K) the CIR call at the strike K, a the speed of mean reversion, b the
+    long-run mean, sigma the volatility, r the
     short rate today and P(0, t) the discount factors: those of the model's own curve for
     Vasicek and CIR (see `get_model_yields`), and those of the zero curve for Hull-White and
     CIR++, which add a deterministic shift to Vasicek and CIR so that the model reproduces
@@ -810,8 +818,8 @@ def get_caplet(
 
     The formula is as follows:
 
-    - Caplet = Notional · (1 + K τ) · ZBP(T, S, 1 / (1 + K τ))
-    - Floorlet = Notional · (1 + K τ) · ZBC(T, S, 1 / (1 + K τ))
+    - Caplet = Notional * (1 + K * tau) * ZBP(T, S, 1 / (1 + K * tau))
+    - Floorlet = Notional * (1 + K * tau) * ZBC(T, S, 1 / (1 + K * tau))
 
     with ZBP and ZBC the zero-coupon bond put and call of `get_zero_coupon_bond_option`.
     The strike K is a simple rate on the accrual τ in years (no day count), while the
@@ -919,20 +927,22 @@ def get_swaption(
 
     The formula is as follows:
 
-    - c_i = K τ_i, plus 1 on the last date T_n
-    - x* solves SUM(c_i P(T, T_i; x*)) = 1, X_i = P(T, T_i; x*)
-    - Payer Swaption = Notional · SUM(c_i ZBP(T, T_i, X_i))
-    - Receiver Swaption = Notional · SUM(c_i ZBC(T, T_i, X_i))
+    - c_i = K * tau_i
+    - sum(i=1..n, c_i * P(T, T_i, x_star)) = 1
+    - X_i = P(T, T_i, x_star)
+    - Payer Swaption = Notional * sum(c_i * ZBP(T, T_i, X_i))
+    - Receiver Swaption = Notional * sum(c_i * ZBC(T, T_i, X_i))
 
-    with K the fixed rate, τ_i the accrual of the i-th fixed period (1 / fixed_frequency,
-    no day count, a short first period when the tenor is not a whole number of periods),
-    P(T, T_i; x) the bond price at T in state x (the short rate for Vasicek and CIR, the
+    with 1 added to the last coupon c_n on the date T_n, x_star the state x* that solves the
+    second line, K the fixed rate, tau_i the accrual of the i-th fixed period (1 /
+    fixed_frequency, no day count, a short first period when the tenor is not a whole number
+    of periods), P(T, T_i, x) the bond price at T in state x (the short rate for Vasicek and CIR, the
     rate less its deterministic shift for Hull-White and CIR++) and ZBP and ZBC the
     zero-coupon bond options of `get_zero_coupon_bond_option`. The floating leg is worth
     par at the start of the swap (one curve both projects and discounts). When the coupon
     bond stays below 1 in every state, which CIR and CIR++ allow as their rate cannot fall
     below zero (or the shift), the payer swaption is always exercised and worth the forward
-    swap, P(0, T) - SUM(c_i P(0, T_i)), and the receiver nothing.
+    swap, P(0, T) - sum(c_i * P(0, T_i)), and the receiver nothing.
 
     The fixed rate is a nominal rate paid fixed_frequency times a year; the short rates are
     continuously compounded and the zero curve of Hull-White and CIR++ annually compounded.
@@ -1075,19 +1085,21 @@ def get_cir_plus_plus_shift(
 
     The formula is as follows:
 
-    - φ(t) = f(0, t) - f_CIR(0, t)
-    - f_CIR(0, t) = 2ab (e^(th) - 1) / (2h + (a + h)(e^(th) - 1))
-      + x(0) · 4h² e^(th) / (2h + (a + h)(e^(th) - 1))², with h = √(a² + 2σ²)
-    - f(0, t) = -∂ ln P(0, t) / ∂t, by central difference over 0.0001 years
+    - phi(t) = f(0, t) - f_CIR(0, t)
+    - f_CIR(0, t) = 2 * a * b * (exp(t * h) - 1) / (2 * h + (a + h) * (exp(t * h) - 1)) +
+      x(0) * 4 * h^2 * exp(t * h) / (2 * h + (a + h) * (exp(t * h) - 1))^2
+    - where h = sqrt(a^2 + 2 * sigma^2)
+    - f(0, t) = (ln(P(0, t_lo)) - ln(P(0, t_hi))) / (t_hi - t_lo)
+    - where t_lo = max(t - 0.0001, 0)
+    - where t_hi = t + 0.0001
 
-    with P(0, t) = (1 + r(t))^(-t) the discount factors of the annually compounded zero
-    curve, interpolated linearly between its maturities (so the market forward jumps at
-    every maturity of the curve), and a, b, σ and x(0) the CIR parameters. The rate stays
-    positive when φ(t) is at least zero for every t and the CIR parameters meet the Feller
-    condition (`get_feller_ratio`). Bond and option prices follow from the CIR closed forms
-    times the ratio of the market's and the CIR discount factors, see
-    `get_zero_coupon_bond_option` and `get_swaption` for the CIR++ model. The shift is a
-    continuously compounded rate.
+    where phi(t) is the shift and f(0, t) the market's instantaneous forward rate
+    -d ln P(0, t) / dt by a central difference, with P(0, t) = (1 + r(t))^(-t) the discount factors of the annually
+    compounded zero curve, interpolated linearly between its maturities (so the market forward jumps at every maturity
+    of the curve), and a, b, sigma and x(0) the CIR parameters. The rate stays positive when phi(t) is at least zero
+    for every t and the CIR parameters meet the Feller condition (`get_feller_ratio`). Bond and option prices follow
+    from the CIR closed forms times the ratio of the market's and the CIR discount factors, see
+    `get_zero_coupon_bond_option` and `get_swaption` for the CIR++ model. The shift is a continuously compounded rate.
 
     For more information, see the following sources:
 
@@ -1201,15 +1213,15 @@ def get_option_adjusted_spread(
 
     The formula is as follows:
 
-    - OAS solves Tree Price(s) = Price + Accrued Interest, see
-      `trinomial_tree_model.get_callable_bond_price`
+    - Tree Price(OAS) = Price + Accrued Interest
     - Option Value = Straight Bond Price(OAS) - Price
-    - Effective Duration = (P₋ - P₊) / (2 · P · Δy), Effective Convexity =
-      (P₋ + P₊ - 2P) / (P · Δy²)
+    - Effective Duration = (P_down - P_up) / (2 * P * Delta y)
+    - Effective Convexity = (P_down + P_up - 2 * P) / (P * Delta y^2)
 
-    with P₊ and P₋ the dirty prices at the OAS on trees fitted to the curve shifted 100
-    basis points (Δy) up and down, or half the lowest forward rate for the lognormal models
-    when that is less.
+    where the first line is solved for the OAS, with the tree price of
+    `trinomial_tree_model.get_callable_bond_price`, and P_up and P_down are the dirty prices
+    at the OAS on trees fitted to the curve shifted 100 basis points (Delta y) up and down, or half the lowest forward
+    rate for the lognormal models when that is less.
 
     For more information, see the following sources:
 

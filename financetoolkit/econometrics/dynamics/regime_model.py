@@ -305,16 +305,25 @@ def get_change_points(
     The formula is as follows, with yₜ the series, n observations and a segment s of nₛ
     observations:
 
-    - Mean cost: C(s) = Σ(t in s) (yₜ - ȳₛ)² / σ̂², with σ̂ = MAD(Δy) / (0.6745·√2) the robust
-      standard deviation of the series from its changes, which a shift in the mean hardly moves
-    - Variance cost: C(s) = nₛ·ln(Σ(t in s) (yₜ - ȳ)² / nₛ), with ȳ the mean of the whole series
-    - Mean and variance cost: C(s) = nₛ·ln(Σ(t in s) (yₜ - ȳₛ)² / nₛ)
-    - F(t) = min over τ of F(τ) + C(y_(τ+1..t)) + β, with F(0) = -β, every segment at least
-      `minimum_segment` = m observations long (5 by default); once F(τ) + C(y_(τ+1..t)) > F(t), τ is
-      dropped from the candidates from t + m on, which never drops the optimum (K = 0 for these costs;
-      the segment after t needs m observations, so with m = 1 this is the pruning of PELT itself)
-    - β = (p + 1)·ln(n), the BIC with p the parameters per segment (1 for the mean and the variance
-      cost, 2 for the mean and variance cost) plus the change point itself, unless `penalty` is given
+    - C(s) = sum((y_t - bar(y_s))^2) / hat(sigma)^2
+    - where hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
+    - C(s) = n_s * ln(sum((y_t - bar(y))^2) / n_s)
+    - C(s) = n_s * ln(sum((y_t - bar(y_s))^2) / n_s)
+    - F(t) = min(F(tau) + C(tau + 1, t) + beta)
+    - F(0) = -beta
+    - beta = (p + 1) * ln(n)
+
+    The costs are, in order, the mean cost, the variance cost and the mean and variance cost,
+    with the sums over the dates t of segment s, hat(sigma) the robust standard deviation of
+    the series from its changes, which a shift in the mean hardly moves, and bar(y) the mean
+    of the whole series. F(t) takes the minimum over tau, with C(tau + 1, t) the cost of the
+    segment from tau + 1 to t and every segment at least `minimum_segment` = m observations
+    long (5 by default); once F(tau) + C(tau + 1, t) > F(t), tau is dropped from the
+    candidates from t + m on, which never drops the optimum (K = 0 for these costs; the
+    segment after t needs m observations, so with m = 1 this is the pruning of PELT itself).
+    beta is the BIC penalty with p the parameters per segment (1 for the mean and the
+    variance cost, 2 for the mean and variance cost) plus the change point itself, unless
+    `penalty` is given.
 
     Constant terms of the log-likelihood are left out, as they add the same n·(1 + ln 2π) to
     every segmentation.

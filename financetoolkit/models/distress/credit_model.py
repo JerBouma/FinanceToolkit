@@ -66,23 +66,23 @@ def get_merton_model(
     value, distance to default, probability of default and credit spread.
 
     Equity is a call option on the company's assets with the debt as strike price, so the
-    market value and volatility of the assets, which cannot be observed, follow from those
-    of the equity by solving
+    market value V and volatility sigma_V of the assets, which cannot be observed, follow from
+    those of the equity by solving the first two lines of the formula. The distance to default
+    d_2 is the number of standard deviations the assets are above the default point after the
+    time horizon, and N(-d_2) the probability that they fall below it. The debt is the rest of
+    the assets, a risk-free zero-coupon bond with face value D less a put on the assets, so its
+    value and the credit spread it yields over the risk free rate are the last two lines, both
+    continuously compounded, like the risk free rate the model takes (Merton, 1974); a rate
+    quoted with periodic compounding, such as a Treasury yield, is converted first.
 
-        E = V N(d1) - D e^(-rT) N(d2)  and  σ_E E = N(d1) σ_V V,
+    The formula is as follows:
 
-    with d1 = (ln(V/D) + (r + σ_V²/2) T) / (σ_V √T) and d2 = d1 - σ_V √T. The distance to
-    default d2 is the number of standard deviations the assets are above the default point
-    after the time horizon, and N(-d2) the probability that they fall below it.
-
-    The debt is the rest of the assets, a risk-free zero-coupon bond with face value D less a
-    put on the assets, so its value and the credit spread it yields over the risk free rate
-    are
-
-        Debt Value = V - E  and  Credit Spread = -ln(Debt Value / D) / T - r,
-
-    both continuously compounded, like the risk free rate the model takes (Merton, 1974); a
-    rate quoted with periodic compounding, such as a Treasury yield, is converted first.
+        - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
+        - sigma_E * E = N(d_1) * sigma_V * V
+        - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - where d_2 = d_1 - sigma_V * sqrt(T)
+        - Debt Value = V - E
+        - Credit Spread = -ln(Debt Value / D) / T - r
 
     The default point is usually set at short-term debt plus half of long-term debt (the
     KMV convention of Crosbie and Bohn, 2003), as long-term debt need not be repaid within
@@ -243,12 +243,12 @@ def get_merton_recovery_rate(
     defaults: the average asset value below the default point at the horizon, as a share of
     the default point, under the risk-neutral measure.
 
-    The formula is as follows:
+    The formula (Hull, Options, Futures and Other Derivatives, chapter on credit risk) is as
+    follows:
 
-    - Recovery Rate = V e^(rT) N(-d1) / (D N(-d2))
-
-    with d1 = (ln(V/D) + (r + σ_V²/2) T) / (σ_V √T) and d2 = d1 - σ_V √T (Hull, Options,
-    Futures and Other Derivatives, chapter on credit risk).
+    - Recovery Rate = V * exp(r * T) * N(-d_1) / (D * N(-d_2))
+    - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+    - where d_2 = d_1 - sigma_V * sqrt(T)
 
     Args:
         asset_value (float): The market value of the assets.
@@ -305,14 +305,16 @@ def get_naive_distance_to_default(
     The formula is as follows:
 
     - Asset Value = E + F
-    - Debt Volatility = 0.05 + 0.25 σ_E
-    - Asset Volatility = E / (E + F) σ_E + F / (E + F) Debt Volatility
-    - Distance to Default = (ln((E + F) / F) + (μ - Asset Volatility² / 2) T) / (Asset Volatility √T)
+    - Debt Volatility = 0.05 + 0.25 * sigma_E
+    - Asset Volatility = E / (E + F) * sigma_E + F / (E + F) * Debt Volatility
+    - Distance to Default = (ln((E + F) / F) + (mu - Asset Volatility^2 / 2) * T) /
+      (Asset Volatility * sqrt(T))
     - Probability of Default = N(-Distance to Default)
 
     where E is the market value of the equity, F the face value of the debt (the default
-    point), σ_E the annualized equity volatility and μ the stock's return over the past year,
-    the expected return of the assets.
+    point), sigma_E the annualized equity volatility, mu the stock's return over the past year,
+    the expected return of the assets, and N the standard normal cumulative distribution
+    function.
 
     - Bharath, S.T. and Shumway, T. (2008). "Forecasting Default with the Merton Distance to
       Default Model." The Review of Financial Studies, 21(3), 1339-1369.
@@ -386,9 +388,9 @@ def get_merton_equity_value(
 
     The formula is as follows:
 
-    - E = V N(d1) - D e^(-rT) N(d2)
-
-    with d1 = (ln(V/D) + (r + σ_V²/2) T) / (σ_V √T) and d2 = d1 - σ_V √T.
+    - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
+    - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+    - where d_2 = d_1 - sigma_V * sqrt(T)
 
     Args:
         asset_value (float): The market value of the assets.
@@ -421,7 +423,8 @@ def get_merton_asset_value(
 ) -> float:
     """
     The asset value at which the Merton (1974) call on the assets is worth the equity:
-    the V that solves E = V N(d1) - D e^(-rT) N(d2) for a given asset volatility.
+    the V that solves the equity value equation of get_merton_equity_value for a given asset
+    volatility.
 
     The call is worth at most V and at least V - D e^(-rT), so V lies between E and
     E + D e^(-rT), where the root is found; at the upper end (debt too small to have any
@@ -497,15 +500,19 @@ def get_iterative_merton_model(
     every day follows from that day's equity value, and the asset volatility from the asset
     values, repeated until the volatility no longer changes.
 
-    The procedure is as follows:
+    The procedure starts with sigma_V = sigma_E * E / (E + D), with sigma_E the annualized
+    volatility of the daily equity returns and E and D the latest equity value and default
+    point. It solves the first line for the asset value V_t on every day t (with that day's
+    equity value E_t and risk free rate r_t), sets sigma_V to the annualized standard deviation
+    of the daily log returns of V_t (the second line) and repeats until sigma_V changes by less
+    than 0.0001. mu is the drift of the assets, and the distance to default uses the latest V.
 
-    - Start with σ_V = σ_E E / (E + D), with σ_E the annualized volatility of the daily equity
-      returns and E and D the latest equity value and default point.
-    - Solve E(t) = V(t) N(d1) - D e^(-r(t) T) N(d2) for V(t) on every day t.
-    - Set σ_V to the annualized standard deviation of ln(V(t) / V(t - 1)) and repeat until it
-      changes by less than 0.0001.
-    - μ = the annualized mean of ln(V(t) / V(t - 1)) + σ_V² / 2, the drift of the assets
-    - Distance to Default = (ln(V/D) + (μ - σ_V²/2) T) / (σ_V √T), on the latest V
+    The formula is as follows:
+
+    - E_t = V_t * N(d_1) - D * exp(-r_t * T) * N(d_2)
+    - sigma_V = sqrt(252) * std(ln(V_t / V_{t-1}))
+    - mu = 252 * mean(ln(V_t / V_{t-1})) + sigma_V^2 / 2
+    - Distance to Default = (ln(V / D) + (mu - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
     - Probability of Default = N(-Distance to Default)
 
     The drift is the assets' own expected return (the physical measure), as in Vassalou and
@@ -606,8 +613,10 @@ def get_black_cox_default_probability(
 
     The formula is as follows:
 
-    - x = ln(V / K), ν = μ - σ_V² / 2
-    - Probability of Default = N((-x - νT) / (σ_V √T)) + (K / V)^(2ν / σ_V²) N((-x + νT) / (σ_V √T))
+    - x = ln(V / K)
+    - nu = mu - sigma_V^2 / 2
+    - Probability of Default = N((-x - nu * T) / (sigma_V * sqrt(T))) +
+      (K / V)^(2 * nu / sigma_V^2) * N((-x + nu * T) / (sigma_V * sqrt(T)))
 
     the probability that a Brownian motion with drift ν and volatility σ_V, starting at x,
     reaches zero before T (by the reflection principle). With the risk free rate as μ it is
@@ -670,17 +679,21 @@ def get_creditgrades_model(
 
     The formulas are as follows:
 
-    - σ = σ_S S / (S + L D), the asset volatility
-    - d = (S + L D) / (L D) e^(λ²)
-    - A(t)² = σ² t + λ²
-    - Survival(t) = N(-A(t)/2 + ln(d)/A(t)) - d N(-A(t)/2 - ln(d)/A(t))
-    - ξ = λ² / σ², z = √(1/4 + 2r/σ²)
-    - G(u) = d^(z + 1/2) N(-ln(d)/(σ√u) - zσ√u) + d^(-z + 1/2) N(-ln(d)/(σ√u) + zσ√u)
-    - H(t) = e^(rξ) (G(t + ξ) - G(ξ))
-    - Credit Spread = r (1 - R) (1 - Survival(0) + H(t)) / (Survival(0) - Survival(t) e^(-rt) - H(t))
+    - sigma = sigma_S * S / (S + L * D)
+    - d = (S + L * D) / (L * D) * exp(lambda^2)
+    - A(t) = sqrt(sigma^2 * t + lambda^2)
+    - Survival(t) = N(-A(t) / 2 + ln(d) / A(t)) - d * N(-A(t) / 2 - ln(d) / A(t))
+    - xi = lambda^2 / sigma^2
+    - z = sqrt(1 / 4 + 2 * r / sigma^2)
+    - G(u) = d^(z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) - z * sigma * sqrt(u)) +
+      d^(-z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) + z * sigma * sqrt(u))
+    - H(t) = exp(r * xi) * (G(t + xi) - G(xi))
+    - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) /
+      (Survival(0) - Survival(t) * exp(-r * t) - H(t))
 
-    where S is the share price, σ_S its volatility, D the debt per share, L the mean recovery
-    of the debt (the barrier is L D), λ the uncertainty of that recovery, R the recovery of
+    where sigma is the asset volatility, S the share price, sigma_S its volatility, D the debt
+    per share, L the mean recovery of the debt (the barrier is L D), lambda the uncertainty of
+    that recovery, R the recovery of
     the debt the spread is for and r the risk free rate. The spread is the premium of a
     credit default swap of maturity t, continuously compounded.
 

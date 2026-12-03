@@ -118,3 +118,18 @@ def test_organization_capital_builds_up_the_expenses():
     # 25 / (0.10 + 0.15) = 100, then 0.85 * 100 + 30 = 115, a gap counts as zero:
     # 0.85 * 115 = 97.75, and 0.85 * 97.75 + 20 / 2 = 93.0875 real, 186.175 in money.
     assert result.iloc[0].tolist() == pytest.approx([100.0, 115.0, 97.75, 186.175])
+
+
+def test_get_economic_value_added_momentum_is_the_change_over_prior_revenue():
+    eva = pd.DataFrame([[120.0, 90.0]], index=["A"])
+    prior = pd.DataFrame([[100.0, 100.0]], index=["A"])
+    revenue = pd.DataFrame([[1000.0, 0.0]], index=["A"])
+
+    momentum = eva_model.get_economic_value_added_momentum(eva, prior, revenue)
+
+    assert momentum.iloc[0, 0] == pytest.approx(0.02)
+    # Without a positive prior revenue there is nothing to scale by.
+    assert pd.isna(momentum.iloc[0, 1])
+    assert eva_model.get_economic_value_added_momentum(
+        90.0, 100.0, 500.0
+    ) == pytest.approx(-0.02)

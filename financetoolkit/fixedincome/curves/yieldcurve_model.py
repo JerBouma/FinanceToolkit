@@ -430,3 +430,34 @@ def get_breakeven_inflation_rate(
             )
 
     return nominal_yield - real_yield
+
+
+def get_interpolated_yields(
+    curve: pd.DataFrame, maturities: list[float]
+) -> pd.DataFrame:
+    """
+    Interpolate the yields of a curve at given maturities on every date: linearly between the
+    two nearest maturities the curve quotes that day, and flat beyond the shortest and longest.
+
+    A maturity the curve quotes is taken as it is. A date with fewer than two quoted yields
+    has no line to interpolate along and is missing.
+
+    Args:
+        curve (pd.DataFrame): The yields as decimals by date (rows) and maturity in years
+            (columns).
+        maturities (list[float]): The maturities in years to interpolate at.
+
+    Returns:
+        pd.DataFrame: The yields by date (rows) and requested maturity (columns).
+    """
+    curve = curve[sorted(curve.columns)]
+    years = curve.columns.to_numpy(dtype=float)
+    values = curve.to_numpy(dtype=float)
+    yields = np.full((len(curve), len(maturities)), np.nan)
+
+    for row, row_values in enumerate(values):
+        quoted = ~np.isnan(row_values)
+        if quoted.sum() >= 2:  # noqa: PLR2004
+            yields[row] = np.interp(maturities, years[quoted], row_values[quoted])
+
+    return pd.DataFrame(yields, index=curve.index, columns=list(maturities))

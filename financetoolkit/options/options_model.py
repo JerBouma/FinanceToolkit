@@ -173,9 +173,11 @@ def get_continuously_compounded_rate(
     A yield such as the bond-equivalent yield of a US Treasury is converted into the
     continuously compounded rate that the option pricing formulas (Black-Scholes, binomial
     trees, Bjerksund-Stensland, barrier, Asian and binary options and the Greeks) discount
-    with through e^(-r * t). Both rates grow an investment by the same amount over a year:
+    with through e^(-r * t). Both rates grow an investment by the same amount over a year. The formula is as
+    follows:
 
-        - (1 + y / m)^m = e^r, so r = m * ln(1 + y / m)
+        - (1 + y / m)^m = exp(r)
+        - r = m * ln(1 + y / m)
 
     Where y is the quoted yield, m the number of compounding periods per year (2 for a
     semi-annual bond-equivalent yield) and r the continuously compounded rate. A yield of 4.00%
@@ -225,10 +227,11 @@ def get_trailing_dividend_yield(
     from a list of dividends per share. The adjusted close is the close multiplied by a factor
     f = Adj Close / Close that rises by each dividend on its ex-date: the close before the
     ex-date is scaled down by (1 - Dividend / Close before the ex-date). The dividend of a date
-    therefore follows as:
+    therefore follows from the factor, and the yield sums the dividends of the 365 days up to t. The formula is
+    as follows:
 
-        - Dividend_t = (1 - f_(t-1) / f_t) * Close_(t-1)
-        - Dividend Yield_t = SUM(Dividend over the 365 days up to t) / Close_t
+        - Dividend_t = (1 - f(t-1) / f_t) * Close(t-1)
+        - Dividend Yield_t = sum(s=t-364..t, Dividend_s) / Close_t
 
     Because the close and the adjusted close are split-adjusted alike, the factor and so the
     recovered dividends are in the units of today's shares, which a list of dividends per
@@ -330,9 +333,10 @@ def get_trailing_volatility(
 
     The formula is as follows:
 
-    - Volatility_t = STDEV(Return over the N returns up to t) x sqrt(N)
+    - Volatility_t = StdDev(Return, N) * sqrt(N)
 
-    Where N is the number of returns in a year of the ticker. A date with fewer than N
+    Where StdDev(Return, N) is the sample standard deviation of the N daily returns up to and including t and
+    N is the number of returns in a year of the ticker. A date with fewer than N
     returns before it takes the standard deviation of the returns there are, from
     minimum_periods returns on, and NaN before that.
 
@@ -399,18 +403,16 @@ def get_monte_carlo_option_price(
     true (risk-neutral) expected discounted payoff — for a plain-vanilla European
     option this converges to the Black-Scholes price.
 
-    Each simulated stock price path follows Geometric Brownian Motion:
+    Each simulated stock price path follows Geometric Brownian Motion, and the option is then priced as the
+    discounted average of the terminal payoffs. The formula is as follows:
 
-    - S(t + Δt) = S(t) * e^((r — q — σ²/2) * Δt + σ * √Δt * Z)
+    - S(t+Delta t) = S(t) * exp((r - q - sigma^2 / 2) * Delta t + sigma * sqrt(Delta t) * Z)
+    - Call Price = exp(-r * T) * mean(max(S(T) - K, 0))
+    - Put Price = exp(-r * T) * mean(max(K - S(T), 0))
 
-    Where S(t) is the stock price at time t, r is the risk-free rate, q is the dividend
-    yield, σ is the volatility, Δt is the length of a single time step and Z is a
+    Where S(t) is the stock price at time t, r is the continuously compounded risk-free rate, q is the
+    continuous dividend yield, σ is the volatility, Δt is the length of a single time step and Z is a
     standard normal random variable.
-
-    The option is then priced as the discounted average of the terminal payoffs:
-
-    - Call Price = e^(—r * T) * mean(max(S(T) — K, 0))
-    - Put Price = e^(—r * T) * mean(max(K — S(T), 0))
 
     Because it is an estimate, the price comes with sampling (Monte Carlo) error. The
     standard error of the estimate is returned alongside the price and shrinks
@@ -423,13 +425,17 @@ def get_monte_carlo_option_price(
     - Antithetic variates: every path Z is paired with its mirror
       image -Z, and the standard error comes from the averages of the pairs.
     - Control variate: the discounted stock price at
-      expiration X = e^(—r * T) * S(T), whose expected value S * e^(—q * T) is known, takes
-      out the simulation error it shares with the payoff Y: Price = MEAN(Y — β * (X —
-      S * e^(—q * T))), β = Cov(Y, X) / Var(X).
+      expiration X = e^(-r * T) * S(T), whose expected value S * e^(-q * T) is known, takes
+      out the simulation error it shares with the payoff Y, with the formula below.
     - Sobol sequence: scrambled Sobol points with a Brownian bridge, whose first
       coordinate sets the stock price at expiration, in 16 independently scrambled
       replications; the standard error is that of the 16 replication means. The error
       shrinks close to 1 / simulations rather than 1 / √simulations.
+
+    The formula for the control variate is as follows:
+
+    - Price = mean(Y - beta * (X - S * exp(-q * T)))
+    - beta = cov(Y, X) / var(X)
 
     Shares similar logic:
     - QuantLib, MCEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_m_c_european_engine.html
@@ -526,9 +532,9 @@ def _simulate_terminal_shocks(
     """
     Simulates the standardised terminal shock of Geometric Brownian Motion paths: the sum of
     the time_steps standard normal shocks of every path, divided by √time_steps, which is
-    standard normal. The stock price at expiration T of a path is then:
+    standard normal. The stock price at expiration T of a path then follows. The formula is as follows:
 
-    - S(T) = S * e^((r — q — σ²/2) * T + σ * √T * Z)
+    - S(T) = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z)
 
     So one set of paths prices every expiration, each by scaling the same shocks (common
     random numbers across expirations). Every path is built from time_steps shocks, so a
@@ -581,13 +587,16 @@ def _plain_monte_carlo_estimates(
     """
     The Monte Carlo price and standard error of every strike from the terminal stock prices
     of independent paths, without a payoff per path and strike: with the prices sorted, the
-    count, sum and sum of squares of the prices beyond each strike are cumulative sums, and:
+    count, sum and sum of squares of the prices beyond each strike are cumulative sums. With I_j = 1 when
+    S_j(T) > K and 0 otherwise and Payoff_j = I_j * (S_j(T) - K), the formula is as follows:
 
-    - Call = e^(—rT) * Σ_{S(T) > K} (S(T) — K) / n
-    - Standard error = √(Σ payoff² / n — (Σ payoff / n)²) * √(n / (n — 1)) / √n
+    - Call = exp(-r * T) * sum(j=1..n, I_j * (S_j(T) - K)) / n
+    - Standard Error = sqrt(sum(j=1..n, Payoff_j^2) / n - (sum(j=1..n, Payoff_j) / n)^2) * sqrt(n / (n - 1)) /
+      sqrt(n)
+    - sum(j=1..n, I_j * (S_j(T) - K)^2) = sum(j=1..n, I_j * S_j(T)^2) - 2 * K * sum(j=1..n, I_j * S_j(T)) +
+      K^2 * sum(j=1..n, I_j)
 
-    With Σ_{S(T) > K} (S(T) — K)² = Σ S(T)² — 2K * Σ S(T) + K² * count over the same paths,
-    and the put alike over the paths below the strike.
+    And the put alike over the paths below the strike.
     """
     simulations = len(terminal_stock_prices)
     ordered = np.sort(terminal_stock_prices)
@@ -752,13 +761,10 @@ def get_projected_dividends(
     may pay up to expiration, from the dividends it paid up to that date.
 
     The latest dividend is repeated at the usual interval between its ex-dividend dates, so
-    a past pricing date only uses what was known on that date.
-
-    - Interval = the median number of days between the last `history` + 1 ex-dividend dates
-      (365 days with a single dividend)
-    - Next ex-date = last ex-date + Interval, moved on by the Interval until it lies after
-      the pricing date, and every Interval after it up to the horizon
-    - Amount = the latest dividend per share
+    a past pricing date only uses what was known on that date. The interval is the median number of days
+    between the last `history` + 1 ex-dividend dates (365 days with a single dividend), the next ex-date is
+    the last ex-date plus the interval, moved on by the interval until it lies after the pricing date, with
+    every interval after it up to the horizon, and the amount is the latest dividend per share.
 
     A stock whose latest dividend lies more than twice the interval before the pricing date
     has stopped paying and projects no dividends, as does a stock without dividends.

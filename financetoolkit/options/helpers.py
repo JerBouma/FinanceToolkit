@@ -561,9 +561,9 @@ def _brownian_bridge(
     bridge and returns their increments, which are independent standard normal numbers in
     distribution. The first numbers of every row set the end of the path and the later ones
     ever finer detail, so the most important coordinates of a Sobol point drive the parts
-    of the path that matter most for the price (Moskowitz and Caflisch, 1996):
+    of the path that matter most for the price (Moskowitz and Caflisch, 1996). The formula is as follows:
 
-    - W(m) = ((r - m) * W(l) + (m - l) * W(r)) / (r - l) + √((m - l) * (r - m) / (r - l)) * Z
+    - W(m) = ((r - m) * W(l) + (m - l) * W(r)) / (r - l) + sqrt((m - l) * (r - m) / (r - l)) * Z
 
     Args:
         normals (np.ndarray): The standard normal numbers, rows by time steps times
@@ -782,9 +782,10 @@ def control_variate(
 ) -> np.ndarray:
     """
     Subtracts the simulation error of a control whose expected value is known from the
-    values of the paths (Glasserman, 2003, section 4.1):
+    values of the paths (Glasserman, 2003, section 4.1). The formula is as follows:
 
-    - Y_i - β * (X_i - E[X]), β = Cov(Y, X) / Var(X)
+    - Adjusted Y_i = Y_i - beta * (X_i - E(X))
+    - beta = cov(Y, X) / var(X)
 
     Args:
         values (np.ndarray): The discounted payoff of every path, Y, or a matrix with a row
@@ -815,10 +816,13 @@ def control_variate(
 def bivariate_normal_cdf(first, second, correlation):
     """
     The bivariate standard normal distribution function M(h, k; ρ) = P(X ≤ h, Y ≤ k) of two
-    standard normal variables with correlation ρ, from Owen's T function (Owen, 1956):
+    standard normal variables with correlation ρ, from Owen's T function (Owen, 1956). When h * k = 0, β is 0
+    if h + k ≥ 0 and 1/2 otherwise. The formula is as follows:
 
-    - M(h, k; ρ) = N(h) / 2 + N(k) / 2 - T(h, (k - ρh) / (h√(1 - ρ²))) - T(k, (h - ρk) / (k√(1 - ρ²))) - β
-    - β = 0 when hk > 0, or hk = 0 and h + k ≥ 0, and 1/2 otherwise
+    - M(h, k, rho) = N(h) / 2 + N(k) / 2 - T(h, (k - rho * h) / (h * sqrt(1 - rho^2))) -
+      T(k, (h - rho * k) / (k * sqrt(1 - rho^2))) - beta
+    - beta = 0 if h * k > 0
+    - beta = 1 / 2 if h * k < 0
 
     This is exact to machine precision, where a numerical integration of the density (such
     as scipy's multivariate normal distribution function) stops at about 1e-6.

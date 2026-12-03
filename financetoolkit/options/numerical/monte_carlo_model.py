@@ -78,7 +78,8 @@ def simulate_gbm_paths(
 
     The formula is as follows:
 
-    - S_i(t + Δt) = S_i(t) * e^((r - q_i - σ_i² / 2) * Δt + σ_i * √Δt * X_i), X = L * Z
+    - S_i(t+Delta t) = S_i(t) * exp((r - q_i - sigma_i^2 / 2) * Delta t + sigma_i * sqrt(Delta t) * X_i)
+    - X = L * Z
 
     Where r is the continuously compounded risk-free rate, q_i the continuous dividend yield
     and σ_i the volatility of stock i, Δt = T / time_steps, Z independent standard normal
@@ -232,30 +233,43 @@ def simulate_heston_paths(
     under the risk-neutral measure: the prices and variances the stock may follow up to
     expiration when its variance reverts to a long-run level.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - dS = (r - q) * S * dt + √v * S * dW_S
-    - dv = κ * (θ - v) * dt + ξ * √v * dW_v, dW_S * dW_v = ρ * dt
+    - d S = (r - q) * S * d t + sqrt(v) * S * d W_S
+    - d v = kappa * (theta - v) * d t + xi * sqrt(v) * d W_v
+    - d W_S * d W_v = rho * d t
 
-    Two discretizations are available:
+    Where d S, d v and d t are the increments of S, v and time and W_S and W_v are Brownian motions.
 
-    - Quadratic-exponential (Andersen 2008): the variance
-      at the end of a step is drawn from a distribution with the exact mean m and variance
-      s² of the CIR process, a scaled non-central chi-squared with one degree of freedom
-      a * (b + Z_v)² when ψ = s² / m² ≤ 1.5 and otherwise a point mass at zero with an
-      exponential tail; the log price follows with the variance integrated by the
-      trapezium rule:
-        - m = θ + (v - θ) * e^(-κΔt)
-        - s² = v * ξ² * e^(-κΔt) * (1 - e^(-κΔt)) / κ + θ * ξ² * (1 - e^(-κΔt))² / (2κ)
-        - ψ ≤ 1.5: b² = 2/ψ - 1 + √(2/ψ) * √(2/ψ - 1), a = m / (1 + b²), v' = a * (b + Z_v)²
-        - ψ > 1.5: p = (ψ - 1) / (ψ + 1), β = (1 - p) / m, v' = 0 if U ≤ p, else ln((1 - p) / (1 - U)) / β
-        - ln S' = ln S + (r - q) * Δt + K0 + K1 * v + K2 * v' + √(K3 * v + K4 * v') * Z
-        - K0 = -ρκθΔt / ξ, K1 = Δt * (κρ / ξ - 1/2) / 2 - ρ / ξ, K2 = Δt * (κρ / ξ - 1/2) / 2 + ρ / ξ
-        - K3 = K4 = Δt * (1 - ρ²) / 2
-    - Full truncation Euler (Lord, Koekkoek and van Dijk 2010),
-      with v⁺ = max(v, 0):
-        - v' = v + κ * (θ - v⁺) * Δt + ξ * √(v⁺ * Δt) * Z_v
-        - ln S' = ln S + (r - q - v⁺ / 2) * Δt + √(v⁺ * Δt) * (ρ * Z_v + √(1 - ρ²) * Z)
+    Two discretizations are available. The quadratic-exponential scheme (Andersen 2008) draws the variance
+    at the end of a step from a distribution with the exact mean m and variance s² of the CIR process, a
+    scaled non-central chi-squared with one degree of freedom a * (b + Z_v)² when ψ = s² / m² ≤ 1.5 and
+    otherwise a point mass at zero with an exponential tail; the log price follows with the variance
+    integrated by the trapezium rule. The next variance v_Next is 0 when U ≤ p in the exponential case. The
+    formula for the quadratic-exponential scheme is as follows:
+
+    - m = theta + (v - theta) * exp(-kappa * Delta t)
+    - s^2 = v * xi^2 * exp(-kappa * Delta t) * (1 - exp(-kappa * Delta t)) / kappa +
+      theta * xi^2 * (1 - exp(-kappa * Delta t))^2 / (2 * kappa)
+    - psi = s^2 / m^2
+    - b^2 = 2 / psi - 1 + sqrt(2 / psi) * sqrt(2 / psi - 1) if psi <= 1.5
+    - a = m / (1 + b^2) if psi <= 1.5
+    - v_Next = a * (b + Z_v)^2 if psi <= 1.5
+    - p = (psi - 1) / (psi + 1) if psi > 1.5
+    - beta = (1 - p) / m if psi > 1.5
+    - v_Next = ln((1 - p) / (1 - U)) / beta if U > p
+    - ln(S_Next) = ln(S) + (r - q) * Delta t + K_0 + K_1 * v + K_2 * v_Next + sqrt(K_3 * v + K_4 * v_Next) * Z
+    - K_0 = -rho * kappa * theta * Delta t / xi
+    - K_1 = Delta t * (kappa * rho / xi - 1 / 2) / 2 - rho / xi
+    - K_2 = Delta t * (kappa * rho / xi - 1 / 2) / 2 + rho / xi
+    - K_3 = Delta t * (1 - rho^2) / 2
+    - K_4 = Delta t * (1 - rho^2) / 2
+
+    The full truncation Euler scheme (Lord, Koekkoek and van Dijk 2010) takes v_Plus = max(v, 0). The formula
+    for the full truncation Euler scheme is as follows:
+
+    - v_Next = v + kappa * (theta - v_Plus) * Delta t + xi * sqrt(v_Plus * Delta t) * Z_v
+    - ln(S_Next) = ln(S) + (r - q - v_Plus / 2) * Delta t + sqrt(v_Plus * Delta t) * (rho * Z_v + sqrt(1 - rho^2) * Z)
 
     Where v is the variance, κ the speed of mean reversion, θ the long-run variance, ξ the
     volatility of variance, ρ the correlation of the two Brownian motions, Z_v and Z
@@ -473,12 +487,13 @@ def get_monte_carlo_barrier_option(
     which is how most barrier contracts are written (at the daily close).
 
     The stock price is simulated exactly at the monitoring dates (simulate_gbm_paths), and
-    with t_h the first monitoring date at which the price is at or beyond the barrier.
+    t_h is the first monitoring date at which the price is at or beyond the barrier, with t_h > T when the
+    barrier is never hit. The formula is as follows:
 
-    The formulas are as follows:
-
-    - Knock-out = e^(-r * t_h) * R if the barrier is hit, else e^(-rT) * max(φ * (S_T - K), 0)
-    - Knock-in = e^(-rT) * max(φ * (S_T - K), 0) if the barrier is hit, else e^(-rT) * R
+    - Knock Out = exp(-r * t_h) * R if t_h <= T
+    - Knock Out = exp(-r * T) * max(phi * (S_T - K), 0) if t_h > T
+    - Knock In = exp(-r * T) * max(phi * (S_T - K), 0) if t_h <= T
+    - Knock In = exp(-r * T) * R if t_h > T
 
     Where R is the rebate, K the strike price, r the continuously compounded risk-free rate,
     T the time to expiration and φ = 1 for a call and -1 for a put. With a
@@ -712,11 +727,12 @@ def get_longstaff_schwartz_option_prices(
     of the strikes share their random numbers and a difference between two of them is far more
     precise than either price.
 
-    The formulas are as follows:
+    The formula is as follows, with β fitted by least squares on the in-the-money paths:
 
-    - C(t) = max(Σ_j β_j * f_j(S(t) / K), BS(S(t), K, T - t)), β fitted by least squares on the in-the-money paths
-    - Cash flow(t) = φ * (S(t) - K) if φ * (S(t) - K) > C(t), else e^(-rΔt) * Cash flow(t + Δt)
-    - Price = max(φ * (S - K), MEAN(e^(-rΔt) * Cash flow(Δt)))
+    - C(t) = max(sum(j=0..J, beta_j * f_j(S(t) / K)), BS(S(t), K, T - t))
+    - Cash Flow(t) = phi * (S(t) - K) if phi * (S(t) - K) > C(t)
+    - Cash Flow(t) = exp(-r * Delta t) * Cash Flow(t+Delta t) if phi * (S(t) - K) <= C(t)
+    - Price = max(phi * (S - K), mean(exp(-r * Delta t) * Cash Flow(Delta t)))
 
     Where f_j are the basis functions of x = S / K (see get_longstaff_schwartz_option), K is
     each strike price, r the continuously compounded risk-free rate, Δt = T / time_steps,
@@ -904,11 +920,12 @@ def get_longstaff_schwartz_option(
     fitted one, or the Black-Scholes value of the European option for the remaining life
     where that is higher, as holding the option is worth at least that.
 
-    The formulas are as follows:
+    The formula is as follows, with β fitted by least squares on the in-the-money paths:
 
-    - C(t) = max(Σ_j β_j * f_j(S(t) / K), BS(S(t), K, T - t)), β fitted by least squares on the in-the-money paths
-    - Cash flow(t) = φ * (S(t) - K) if φ * (S(t) - K) > C(t), else e^(-rΔt) * Cash flow(t + Δt)
-    - Price = max(φ * (S - K), MEAN(e^(-rΔt) * Cash flow(Δt)))
+    - C(t) = max(sum(j=0..J, beta_j * f_j(S(t) / K)), BS(S(t), K, T - t))
+    - Cash Flow(t) = phi * (S(t) - K) if phi * (S(t) - K) > C(t)
+    - Cash Flow(t) = exp(-r * Delta t) * Cash Flow(t+Delta t) if phi * (S(t) - K) <= C(t)
+    - Price = max(phi * (S - K), mean(exp(-r * Delta t) * Cash Flow(Delta t)))
 
     Where f_j are a constant with the weighted Laguerre polynomials e^(-x/2) * L_n(x),
     n = 0, ..., degree - 1 (the Laguerre basis, as in the paper) or the powers x^0, ...,
@@ -1039,9 +1056,10 @@ def get_longstaff_schwartz_basket_option(
     continuation value is regressed on a constant, x_i, x_i * x_j (i ≤ j) and the exercise
     value, with x_i = w_i * S_i / K.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - C(t) = β_0 + Σ β_i * x_i + Σ β_ij * x_i * x_j + β_P * max(φ * (B - K), 0) / K
+    - C(t) = beta_0 + sum(i=1..n, beta_i * x_i) + sum(i=1..n, sum(j=i..n, beta_{i,j} * x_i * x_j)) +
+      beta_P * max(phi * (B - K), 0) / K
 
     Referenced against:
     - QuantLib, MCAmericanBasketEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_m_c_american_basket_engine.html

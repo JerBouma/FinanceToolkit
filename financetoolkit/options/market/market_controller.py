@@ -330,6 +330,10 @@ class MarketOptions:
 
         Also known as: PCR, put/call ratio, options sentiment.
 
+        Data source:
+        - Yahoo Finance, option chains (options):
+          https://finance.yahoo.com/quote/AAPL/options/
+
         Args:
             expiration_dates (list[str] | None, optional): The expiries to use. Defaults to
                 None, the nearest `number_of_expirations` expiries.
@@ -414,6 +418,10 @@ class MarketOptions:
         of where open interest is concentrated.
 
         Also known as: max pain theory, option pain, maximum pain.
+
+        Data source:
+        - Yahoo Finance, option chains (options):
+          https://finance.yahoo.com/quote/AAPL/options/
 
         Args:
             expiration_dates (list[str] | None, optional): The expiries to use. Defaults to
@@ -622,6 +630,14 @@ class MarketOptions:
 
         Also known as: volatility term structure, IV curve, volatility curve.
 
+        For more information, see the following book:
+
+        - Gatheral, J. (2006). "The Volatility Surface: A Practitioner's Guide." Wiley.
+
+        Data source:
+        - Yahoo Finance, option chains (options):
+          https://finance.yahoo.com/quote/AAPL/options/
+
         Args:
             expiration_dates (list[str] | None, optional): The expiries to use. Defaults to
                 None, the nearest `number_of_expirations` expiries.
@@ -817,6 +833,12 @@ class MarketOptions:
         day's close, before the usual after-the-close announcement).
 
         Also known as: expected move, straddle move, earnings move, implied earnings move.
+
+        Data source:
+        - Yahoo Finance, option chains (options):
+          https://finance.yahoo.com/quote/AAPL/options/
+        - FinancialModelingPrep, Earnings Report (earnings):
+          https://site.financialmodelingprep.com/developer/docs/stable/earnings-company
 
         Args:
             expiration_dates (list[str] | None, optional): The expiries to use. Defaults to

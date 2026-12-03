@@ -481,3 +481,96 @@ def test_lambda_is_nan_when_the_option_price_underflows(monkeypatch):
 
     assert values[0] == pytest.approx(20.0)
     assert np.isnan(values[1])
+
+
+# QuantLib 1.44 AnalyticEuropeanEngine on a BlackScholesMertonProcess with flat Actual365Fixed
+# curves: S = 100, K = 95, one year, r = 5%, q = 2%, σ = 25%. QuantLib quotes vega and rho per
+# 1.00, theta per year (thetaPerDay per calendar day), dividendRho is the epsilon, elasticity
+# the lambda and strikeSensitivity the dual delta.
+QUANTLIB_GREEKS = {
+    False: {
+        "delta": 0.6603669158457683,
+        "gamma": 0.014134420263039064,
+        "vega": 35.336050657597646,
+        "theta_per_day": -0.01565444015496944,
+        "rho": 52.3519631211134,
+        "epsilon": -66.03669158457683,
+        "lambda": 4.825575586748894,
+        "dual_delta": -0.5510732960117197,
+    },
+    True: {
+        "delta": -0.3198317574609871,
+        "gamma": 0.014134420263039064,
+        "vega": 35.336050657597646,
+        "theta_per_day": -0.008646378730956045,
+        "rho": -38.01483220645443,
+        "epsilon": 31.983175746098702,
+        "lambda": -5.302552616568028,
+        "dual_delta": 0.4001561284889941,
+    },
+}
+
+
+@pytest.mark.parametrize("put_option", [False, True])
+def test_first_order_greeks_match_quantlib(put_option):
+    from financetoolkit.options.greeks import greeks_model
+
+    inputs = (100, 95, 1.0, 0.05, 0.25, 0.02)
+    expected = QUANTLIB_GREEKS[put_option]
+
+    assert greeks_model.get_delta(*inputs, put_option=put_option) == pytest.approx(
+        expected["delta"], abs=1e-12
+    )
+    assert greeks_model.get_gamma(*inputs) == pytest.approx(
+        expected["gamma"], abs=1e-12
+    )
+    # Vega is quoted per percentage point of volatility, QuantLib's per 1.00.
+    assert greeks_model.get_vega(*inputs) * 100 == pytest.approx(
+        expected["vega"], abs=1e-10
+    )
+    assert greeks_model.get_theta(*inputs, put_option=put_option) == pytest.approx(
+        expected["theta_per_day"], abs=1e-12
+    )
+    assert greeks_model.get_rho(*inputs, put_option=put_option) == pytest.approx(
+        expected["rho"], abs=1e-10
+    )
+    assert greeks_model.get_epsilon(*inputs, put_option=put_option) == pytest.approx(
+        expected["epsilon"], abs=1e-10
+    )
+    assert greeks_model.get_lambda(*inputs, put_option=put_option) == pytest.approx(
+        expected["lambda"], abs=1e-10
+    )
+    assert greeks_model.get_dual_delta(*inputs, put_option=put_option) == pytest.approx(
+        expected["dual_delta"], abs=1e-12
+    )
+
+
+@pytest.mark.parametrize(
+    ("put_option", "currency", "cash", "asset"),
+    [
+        # QuantLib 1.44: GarmanKohlagenProcess (spot 1.10, strike 1.08, domestic 5%, foreign 3%,
+        # σ = 12%) and CashOrNothingPayoff (payout 1) and AssetOrNothingPayoff on the process of
+        # QUANTLIB_GREEKS, each with the AnalyticEuropeanEngine over one year.
+        (False, 0.07272775386958946, 0.55107329601172, 66.03669158457683),
+        (True, 0.032565445427001447, 0.4001561284889939, 31.9831757460987),
+    ],
+)
+def test_garman_kohlhagen_and_binary_options_match_quantlib(
+    put_option, currency, cash, asset
+):
+    assert black_scholes_model.get_garman_kohlhagen(
+        1.10, 1.08, 0.05, 0.03, 0.12, 1.0, put_option=put_option
+    ) == pytest.approx(currency, abs=1e-12)
+    assert black_scholes_model.get_binary_option(
+        100, 95, 0.05, 0.25, 1.0, 0.02, put_option=put_option
+    ) == pytest.approx(cash, abs=1e-12)
+    assert black_scholes_model.get_binary_option(
+        100,
+        95,
+        0.05,
+        0.25,
+        1.0,
+        0.02,
+        put_option=put_option,
+        option_type="asset-or-nothing",
+    ) == pytest.approx(asset, abs=1e-10)

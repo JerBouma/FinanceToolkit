@@ -614,6 +614,26 @@ class SwapsFixedIncome(MarketsFixedIncome):
 
         Also known as: interpolated spread, I-spread, spread over swaps, swap spread of a bond.
 
+        For more information, see the following book:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+
+        Referenced against:
+        - QuantLib, VanillaSwap.fairRate: https://www.quantlib.org/reference/class_quant_lib_1_1_vanilla_swap.html
+        - QuantLib, DiscountingSwapEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_discounting_swap_engine.html
+        - rateslib, IRS.rate: https://rateslib.com/py/en/3.0.x/api/rateslib.instruments.IRS.html#rateslib.instruments.IRS.rate
+
+        Shares similar logic:
+        - FinancePy, IborSwap.swap_rate: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/rates/ibor_swap.py#L280
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - EIOPA, Risk-free interest rate term structures (EIOPA_RFR_YYYYMMDD_Term_Structures):
+          https://www.eiopa.europa.eu/tools-and-data/risk-free-interest-rate-term-structures_en
+
         Args:
             issuer (list[str] | str | None, optional): Keeps the bonds whose issuer contains this
                 text (case-insensitive), e.g. "APPLE", or any of several. Defaults to None,

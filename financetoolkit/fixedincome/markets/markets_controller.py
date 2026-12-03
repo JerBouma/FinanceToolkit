@@ -162,6 +162,10 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Also known as: Treasury auction results, bid-to-cover ratio, auction demand,
         indirect bidders, Treasury issuance.
 
+        Data source:
+        - U.S. Department of the Treasury, Fiscal Data, Treasury Securities Auctions Data (auctions_query):
+          https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/
+
         Args:
             security_type (list[str] | str | None, optional): The kind of security, or several (a list or
                 a comma-separated string). Options are: "Bill", "Cash Management Bill", "Note", "Bond",
@@ -313,6 +317,21 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         Also known as: corporate bond prices, bond yields, bond screener, credit spreads per
         bond, G-spread.
+
+        For more information, see the following books:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Referenced against:
+        - QuantLib, BondFunctions.yield: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+        - QuantLib, BondFunctions.duration (modified): https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
 
         Args:
             etfs (list[str] | str | None, optional): The bond ETFs to read the holdings of, as
@@ -630,6 +649,16 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Also known as: issuer spread curve, credit curve, spread at a maturity, interpolated
         G-spread, credit spread comparison.
 
+        For more information, see the following book:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+
+        Data source:
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+
         Args:
             issuer (list[str] | str | None, optional): The issuers, each kept by the text its
                 name contains (case-insensitive), e.g. "APPLE,BOEING". Defaults to None, every
@@ -755,6 +784,22 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         Also known as: Treasury bond prices, Treasury yields per security, CUSIP yields,
         off-the-run Treasuries, FedInvest prices.
+
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Referenced against:
+        - QuantLib, BondFunctions.yield: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+        - QuantLib, BondFunctions.duration (modified): https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+        - QuantLib, ZeroCouponBond (bills): https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_bond.html
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+        - TreasuryDirect, Auctioned securities search, floating rate notes and 13-week bills (securities/search):
+          https://www.treasurydirect.gov/TA_WS/securities/search
 
         Args:
             date (str | None, optional): The day (YYYY-MM-DD); a weekend or holiday uses the

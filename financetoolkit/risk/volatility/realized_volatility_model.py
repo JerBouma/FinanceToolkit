@@ -100,7 +100,7 @@ def get_parkinson_volatility(
 
     The formula is as follows:
 
-    - Parkinson Variance = (1 / (4 * N * ln(2))) * SUM[ln(High_t / Low_t)^2]
+    - Parkinson Variance = sum(t=1..N, ln(High_t / Low_t)^2) / (4 * N * ln(2))
 
     Where `N` is the number of trading days within the period. The daily Variance is
     scaled to the given period by multiplying it with the number of daily observations
@@ -181,8 +181,8 @@ def get_garman_klass_volatility(
 
     The formula is as follows:
 
-    - Garman-Klass Variance = (1 / N) * SUM[0.5 * ln(High_t / Low_t)^2 -
-      (2 * ln(2) - 1) * ln(Close_t / Open_t)^2]
+    - Garman Klass Variance = sum(t=1..N, 0.5 * ln(High_t / Low_t)^2 -
+      (2 * ln(2) - 1) * ln(Close_t / Open_t)^2) / N
 
     Where `N` is the number of trading days within the period. The daily Variance is
     scaled to the given period in the same way as `risk_model.get_volatility` and the
@@ -266,8 +266,8 @@ def get_garman_klass_yang_zhang_volatility(
 
     The formula is as follows:
 
-    - Variance = (1 / N) * SUM[ln(Open_t / Close_t-1)^2 + 0.5 * ln(High_t / Low_t)^2 -
-      (2 * ln(2) - 1) * ln(Close_t / Open_t)^2]
+    - Variance = sum(t=1..N, ln(Open_t / Close(t-1))^2 + 0.5 * ln(High_t / Low_t)^2 -
+      (2 * ln(2) - 1) * ln(Close_t / Open_t)^2) / N
 
     Where `N` is the number of trading days within the period. The daily Variance is
     scaled to the given period in the same way as `risk_model.get_volatility` and the
@@ -361,8 +361,8 @@ def get_rogers_satchell_volatility(
 
     The formula is as follows:
 
-    - Rogers-Satchell Variance = (1 / N) * SUM[ln(High_t / Close_t) * ln(High_t / Open_t) +
-      ln(Low_t / Close_t) * ln(Low_t / Open_t)]
+    - Rogers Satchell Variance = sum(t=1..N, ln(High_t / Close_t) * ln(High_t / Open_t) +
+      ln(Low_t / Close_t) * ln(Low_t / Open_t)) / N
 
     Where `N` is the number of trading days within the period. The daily Variance is
     scaled to the given period in the same way as `risk_model.get_volatility` and the
@@ -448,16 +448,14 @@ def get_yang_zhang_volatility(
 
     The formula is as follows:
 
-    - Yang-Zhang Variance = Overnight Variance + k * Open-to-Close Variance +
-      (1 - k) * Rogers-Satchell Variance
-
-    Where:
-
-    - Overnight Variance = Var(ln(Open_t / Close_t-1))
-    - Open-to-Close Variance = Var(ln(Close_t / Open_t))
+    - Yang Zhang Variance = Overnight Variance + k * Open to Close Variance +
+      (1 - k) * Rogers Satchell Variance
+    - Overnight Variance = var(ln(Open_t / Close(t-1)))
+    - Open to Close Variance = var(ln(Close_t / Open_t))
     - k = 0.34 / (1.34 + (N + 1) / (N - 1))
 
-    And `N` is the number of trading days within the period. The daily Variance is scaled
+    Where var is the sample variance over the days within the period and `N` is the number of trading days
+    within the period. The daily Variance is scaled
     to the given period in the same way as `risk_model.get_volatility` and the square root
     is taken to obtain Volatility.
 
@@ -672,13 +670,13 @@ def get_intraday_returns(open_prices: pd.Series, close_prices: pd.Series) -> pd.
 
     The formula is as follows:
 
-    - r_(d,1) = ln(Close_(d,1) / Open_(d,1)), the first bar of day d
-    - r_(d,j) = ln(Close_(d,j) / Close_(d,j-1)), the later bars of day d
+    - r_{d,1} = ln(Close_{d,1} / Open_{d,1})
+    - r_{d,j} = ln(Close_{d,j} / Close_{d,j-1})
 
-    The first bar of a day starts from its own Open rather than the previous day's last Close,
-    so the overnight return is left out, as the realized measures integrate the variance of the
-    trading session (Andersen, Bollerslev, Diebold and Labys, 2003). Bars without a price, or with
-    a price of 0 or below, are left out before the returns are taken.
+    The first line is the first bar of day d and the second the later bars (j >= 2). The first bar of a day starts from
+    its own Open rather than the previous day's last Close, so the overnight return is left out, as the realized
+    measures integrate the variance of the trading session (Andersen, Bollerslev, Diebold and Labys, 2003). Bars without
+    a price, or with a price of 0 or below, are left out before the returns are taken.
 
     For more information, see the following paper:
 
@@ -749,16 +747,19 @@ def get_realized_measures(intraday_returns: pd.Series) -> pd.DataFrame:
 
     The formula is as follows, with r_j the M intraday log returns of a day (see `get_intraday_returns`):
 
-    - Realized Variance = SUM(r_j^2)
-    - Realized Volatility = SQRT(Realized Variance)
-    - Positive Semivariance = SUM(r_j^2 * 1(r_j > 0)) and Negative Semivariance = SUM(r_j^2 * 1(r_j < 0))
-    - Bipower Variation = mu_1^-2 * (M / (M - 1)) * SUM_(j=2..M)(|r_j| * |r_(j-1)|)
-    - Jump Variation = MAX(Realized Variance - Bipower Variation, 0)
-    - Tripower Quarticity = M * mu_(4/3)^-3 * (M / (M - 2))
-      * SUM_(j=3..M)(|r_j|^(4/3) * |r_(j-1)|^(4/3) * |r_(j-2)|^(4/3))
+    - Realized Variance = sum(j=1..M, r_j^2)
+    - Realized Volatility = sqrt(Realized Variance)
+    - Positive Semivariance = sum(j=1..M, max(r_j, 0)^2)
+    - Negative Semivariance = sum(j=1..M, min(r_j, 0)^2)
+    - Bipower Variation = mu_1^(-2) * (M / (M - 1)) * sum(j=2..M, abs(r_j) * abs(r_{j-1}))
+    - Jump Variation = max(Realized Variance - Bipower Variation, 0)
+    - Tripower Quarticity = M * mu_q^(-3) * (M / (M - 2))
+      * sum(j=3..M, abs(r_j)^(4 / 3) * abs(r_{j-1})^(4 / 3) * abs(r_{j-2})^(4 / 3))
+    - where mu_1 = sqrt(2 / pi)
+    - where mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
 
-    Where mu_p = E|Z|^p of a standard normal Z: mu_1 = SQRT(2 / pi) and
-    mu_(4/3) = 2^(2/3) * Gamma(7/6) / Gamma(1/2).
+    Where the semivariances sum the squares of the positive and the negative returns, and mu_1 = E|Z| and
+    mu_q = E|Z|^(4/3) of a standard normal Z.
     The factors M / (M - 1) and M / (M - 2) make up for the products a day of M returns lacks (Huang and Tauchen,
     2005), which matters for hourly bars with M = 7.
 
@@ -883,13 +884,14 @@ def get_jump_test(
     The formula is as follows:
 
     - Relative Jump = (Realized Variance - Bipower Variation) / Realized Variance
-    - z-Statistic = Relative Jump
-      / SQRT(((pi / 2)^2 + pi - 5) * (1 / M) * MAX(1, Tripower Quarticity / Bipower Variation^2))
-    - p-Value = 1 - N(z-Statistic)
-    - Significant Jump Variation = MAX(Realized Variance - Bipower Variation, 0) when z-Statistic > N^-1(1 - alpha),
-      else 0
+    - Z Statistic = Relative Jump
+      / sqrt(((pi / 2)^2 + pi - 5) * (1 / M) * max(1, Tripower Quarticity / Bipower Variation^2))
+    - P Value = 1 - Phi(Z Statistic)
+    - Significant Jump Variation = max(Realized Variance - Bipower Variation, 0) if Z Statistic > Phi_inv(1 - alpha)
+    - Significant Jump Variation = 0 if Z Statistic <= Phi_inv(1 - alpha)
 
-    Where M is the number of intraday returns of the day and N the standard normal distribution. The measures
+    Where M is the number of intraday returns of the day, Phi the standard normal distribution and Phi_inv its
+    quantile; the Z Statistic and P Value are the z-Statistic and p-Value of the result. The measures
     come from `get_realized_measures`.
 
     For more information, see the following papers:

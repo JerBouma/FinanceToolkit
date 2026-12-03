@@ -29,9 +29,10 @@ def get_cost_of_equity(
     the cost of equity, but one common approach is to use the Capital Asset Pricing Model
     (CAPM).
 
-    The formula is as follows:
+    The formula is as follows, with Re the cost of equity, Rf the risk-free rate, beta the
+    beta and Rm the market return:
 
-        Cost of Equity (Re) = Risk-Free Rate (Rf) + Beta (β) * (Market Return (Rm) — Risk-Free Rate (Rf))
+        - Re = Rf + beta * (Rm - Rf)
 
     Args:
         risk_free_rate (float or pd.Series): The risk-free rate is the rate of return of a
@@ -62,9 +63,9 @@ def get_cost_of_debt(
     component of the Weighted Average Cost of Capital (WACC) and is used in various
     financial analyses. Calculating the cost of debt is relatively straightforward.
 
-    The formula is as follows:
+    The formula is as follows, with Rd the cost of debt:
 
-        Cost of Debt (Rd) = Annual Interest Expense / Total Debt
+        - Rd = Annual Interest Expense / Total Debt
 
     An interest expense of 0 next to outstanding debt is not a cost of debt of 0%: the
     financial statements of some companies, such as those with the interest included in
@@ -101,8 +102,8 @@ def get_corporate_tax_rate(
 
     The formula is as follows:
 
-        Corporate Tax Rate = min(max(Income Tax Expense / Income Before Tax, 0), 1), and 0 when
-        Income Before Tax <= 0
+        - Corporate Tax Rate = min(max(Income Tax Expense / Income Before Tax, 0), 1) if Income Before Tax > 0
+        - Corporate Tax Rate = 0 if Income Before Tax <= 0
 
     Args:
         income_tax_expense (float, pd.Series or pd.DataFrame): Income tax expense of the company.
@@ -161,8 +162,8 @@ def get_weighted_average_cost_of_capital(
 
     The formula is as follows:
 
-        WACC = (Market Value of Equity / Total Market Value) * Cost of Equity +
-        (Market Value of Debt / Total Market Value) * Cost of Debt * (1 — Corporate Tax Rate)
+        - WACC = (Market Value of Equity / Total Market Value) * Cost of Equity +
+          (Market Value of Debt / Total Market Value) * Cost of Debt * (1 - Corporate Tax Rate)
 
     Args:
         share_price (float or pd.Series): The price of a single share of a company's stock.
@@ -310,18 +311,20 @@ def get_unlevered_beta(
     The unlevered (asset) beta: the beta the equity would have without debt, the business risk
     of the company apart from its financial leverage, under the debt policy each method assumes.
 
-    The formulas are as follows, with D/E the debt over the equity, T the tax rate, β_D the
-    beta of the debt and k_d the cost of debt:
+    The formulas are as follows, with D / E the debt over the equity, T the tax rate, beta_L
+    the levered beta, beta_D the beta of the debt and k_d the cost of debt:
 
-        - Hamada (1972), with a fixed amount of debt whose tax shields are as risky as the debt:
-          Unlevered Beta = (β_L + β_D (1 - T) D/E) / (1 + (1 - T) D/E), which with β_D = 0 is
-          β_L / (1 + (1 - T) D/E)
-        - Harris and Pringle (1985), with debt kept at a fixed share of the firm's value, so its
-          tax shields are as risky as the assets: Unlevered Beta = (β_L + β_D D/E) / (1 + D/E);
-          with β_D = 0 this is the "practitioners'" β_L / (1 + D/E) of Fernandez (2004)
-        - Miles and Ezzell (1985), with the debt rebalanced once a year, so the tax shield of the
-          coming year is as risky as the debt: with x = 1 - T k_d / (1 + k_d), Unlevered Beta =
-          (β_L + β_D x D/E) / (1 + x D/E)
+        - Hamada Beta = (beta_L + beta_D * (1 - T) * D / E) / (1 + (1 - T) * D / E)
+        - Harris Pringle Beta = (beta_L + beta_D * D / E) / (1 + D / E)
+        - Miles Ezzell Beta = (beta_L + beta_D * x * D / E) / (1 + x * D / E)
+        - where x = 1 - T * k_d / (1 + k_d)
+
+    Each line is the Unlevered Beta of one method. Hamada (1972) assumes a fixed amount of debt
+    whose tax shields are as risky as the debt; with beta_D = 0 it is beta_L / (1 + (1 - T) *
+    D / E). Harris and Pringle (1985) keep the debt at a fixed share of the firm's value, so
+    its tax shields are as risky as the assets; with beta_D = 0 this is the "practitioners'"
+    beta_L / (1 + D / E) of Fernandez (2004). Miles and Ezzell (1985) rebalance the debt once a
+    year, so the tax shield of the coming year is as risky as the debt.
 
     Args:
         levered_beta (float | pd.Series | pd.DataFrame): The (regression) beta of the equity.
@@ -415,10 +418,10 @@ def get_fama_french_cost_of_equity(
 
     The formula is as follows:
 
-        - Rᵢ − R_f = α + β_M × (R_M − R_f) + β_SMB × SMB + β_HML × HML + ε
-        - Cost of Equity = Risk-Free Rate + β_M × λ_M + β_SMB × λ_SMB + β_HML × λ_HML
+        - R_i - R_f = alpha + beta_M * (R_M - R_f) + beta_SMB * SMB + beta_HML * HML + epsilon
+        - Cost of Equity = Risk Free Rate + beta_M * lambda_M + beta_SMB * lambda_SMB + beta_HML * lambda_HML
 
-    Where λ is the yearly premium of each factor. The cost of equity is a yearly rate, in the
+    Where lambda is the yearly premium of each factor. The cost of equity is a yearly rate, in the
     compounding of the risk-free rate and the premiums given.
 
     See: Fama, E. F. and French, K. R. (1993). Common Risk Factors in the Returns on Stocks and

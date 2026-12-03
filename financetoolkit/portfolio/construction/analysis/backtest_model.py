@@ -306,13 +306,12 @@ def get_in_sample_expectations(weights: pd.DataFrame, estimates: dict) -> pd.Dat
     (out of sample) return of the backtest, it shows how much of an optimizer's promise
     held.
 
-    The formula is as follows:
+    The formula is as follows, over the D rebalancing dates t:
 
-    - In-Sample Return = average over the dates t of w(t) · mu(t)
-    - In-Sample Sharpe Ratio = average over the dates t of (w(t) · mu(t) - rf(t)) /
-      sqrt(w(t)' Sigma(t) w(t))
+    - In Sample Return = sum(t=1..D, w_t' * mu_t) / D
+    - In Sample Sharpe Ratio = sum(t=1..D, (w_t' * mu_t - RF_t) / sqrt(w_t' * Sigma_t * w_t)) / D
 
-    Where w(t) are the weights set on date t and mu(t), Sigma(t) and rf(t) the annualized
+    Where w_t are the weights set on date t and mu_t, Sigma_t and RF_t the annualized
     expected returns, covariance matrix and risk free rate estimated from the window up to
     and including t, with the estimators of the backtest.
 

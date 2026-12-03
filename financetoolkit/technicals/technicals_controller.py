@@ -510,17 +510,23 @@ class TechnicalsBase:
         period to the next. With detail, it returns one part of the analysis per period, quantile or
         group for a single indicator.
 
+        f_{i,t} is the factor of ticker i at t and R_{i,t} its forward return over the horizon h. The IC is the Spearman
+        rank correlation over the tickers i, the demeaned return subtracts the mean over the tickers j (of the `group`
+        of i), and R_{U,t} is the mean forward return of all tickers. Each period's mean return and standard error
+        convert to a per-period figure over h, and the standard error of a quantile is its standard deviation sigma_Q
+        over the T periods divided by sqrt(T).
+
         The formula is as follows:
 
-        - IC(t) = Spearman rank correlation of f(i, t) and R(i, t, t + h) over the tickers i,
-          with f the factor and R the forward return over the horizon h
-        - Demeaned return: R(i, t) − mean R(j, t) over the tickers j (of the group of i)
-        - Portfolio weight: w(i, t) = (f(i, t) − mean f(t)) / Σ_j |f(j, t) − mean f(t)|
-        - Portfolio return: R_F(t) = Σ_i w(i, t) × R(i, t, t + h)
-        - Alpha and beta: R_F(t) = α + β × R_U(t) + ε(t), with R_U(t) = mean R(i, t, t + h)
-        - Annualized Alpha = (1 + α) ^ (periods per year / h) − 1
-        - Per period: (1 + mean return) ^ (1 / h) − 1 and standard error / √h
-        - Standard error of a quantile = standard deviation over the periods / √periods
+        - IC_t = corr(Rank(f_{i,t}), Rank(R_{i,t}))
+        - Demeaned Return_{i,t} = R_{i,t} - mean(R_{j,t})
+        - w_{i,t} = (f_{i,t} - mean(f_t)) / sum(abs(f_{j,t} - mean(f_t)))
+        - R_{F,t} = sum(w_{i,t} * R_{i,t})
+        - R_{F,t} = alpha + beta * R_{U,t} + epsilon_t
+        - Annualized Alpha = (1 + alpha)^(Periods per Year / h) - 1
+        - Period Return = (1 + Mean Return)^(1 / h) - 1
+        - Period Standard Error = Standard Error / sqrt(h)
+        - Quantile Standard Error = sigma_Q / sqrt(T)
 
         The indicators are calculated daily and the value on the last trading day of each
         period is compared with the returns from that day's close onwards, using the dividend

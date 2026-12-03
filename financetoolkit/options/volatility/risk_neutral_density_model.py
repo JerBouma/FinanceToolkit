@@ -31,17 +31,17 @@ def get_risk_neutral_density(
     fat-tailed and/or skewed) density the market's actual smile implies.
 
     The theorem states that the risk-neutral density is the second partial
-    derivative of the (discounted) call price with respect to the strike price:
+    derivative of the (discounted) call price with respect to the strike price. The formula is as follows:
 
-    - f(K) = e^(r * t) * d^2 C(K) / dK^2
+    - f(K) = exp(r * t) * C_KK(K)
+    - where C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
 
     Where C(K) is the Black-Scholes call price at strike K, using the SVI-smoothed
     implied volatility at that strike (rather than the raw, noisy market quotes),
-    r is the risk-free rate and t is the time to expiration. The second derivative
-    is approximated numerically via the three-point central difference
-    (C(K - h) - 2 * C(K) + C(K + h)) / h^2 on a fine, evenly-spaced strike grid with
-    spacing h, since the smile only gives implied volatility at a
-    sparse set of traded strikes.
+    r is the continuously compounded risk-free rate and t is the time to expiration. C_KK is the second
+    derivative of the call price in the strike, approximated numerically by the three-point central difference
+    of the where line on a fine, evenly-spaced strike grid with spacing h, since the smile only gives implied
+    volatility at a sparse set of traded strikes.
 
     See the paper: Breeden, D.T., & Litzenberger, R.H. (1978), "Prices of
     State-Contingent Claims Implicit in Option Prices", Journal of Business, 51(4),

@@ -165,10 +165,13 @@ class MultiAssetOptions:
 
         The formula is as follows:
 
-        - S2 = Exchange Ratio * S1, the value today of the units of the second asset delivered
-        - Exchange = S1 * e^(-q1 * T) * N(d1) - S2 * e^(-q2 * T) * N(d2)
-        - σ = √(σ1² + σ2² - 2ρσ1σ2)
-        - d1 = (ln(S1 / S2) + (q2 - q1 + σ² / 2) * T) / (σ√T), d2 = d1 - σ√T
+        - S_2 = Exchange Ratio * S_1
+        - Exchange = S_1 * exp(-q_1 * T) * N(d_1) - S_2 * exp(-q_2 * T) * N(d_2)
+        - sigma = sqrt(sigma_1^2 + sigma_2^2 - 2 * rho * sigma_1 * sigma_2)
+        - d_1 = (ln(S_1 / S_2) + (q_2 - q_1 + sigma^2 / 2) * T) / (sigma * sqrt(T))
+        - d_2 = d_1 - sigma * sqrt(T)
+
+        S_2 is the value today of the units of the second asset delivered.
 
         Where S1 is the ticker's price (the traded close on the pricing date), S2 the second asset's price, σ1
         and σ2 the annualized volatilities (the standard deviation of the daily returns over the trailing 252
@@ -324,16 +327,20 @@ class MultiAssetOptions:
         which gives a lower bound that is closer to the exact price. At a strike of 0 both are Margrabe's exact
         exchange option (get_exchange_option).
 
-        The formula is as follows:
+        With S_2 = S_1 today and b = F_2 / (F_2 + K), the formula is as follows:
 
-        - F1 = S1 * e^((r - q1) * T), F2 = S2 * e^((r - q2) * T), with S2 = S1 today
-        - Kirk Call = e^(-rT) * (F1 * N(d1) - (F2 + K) * N(d1 - σK√T)), σK² = σ1² - 2ρσ1σ2 * b + σ2² * b², b = F2 / (F2 + K)
-        - d1 = (ln(F1 / (F2 + K)) + σK² * T / 2) / (σK√T)
-        - Bjerksund-Stensland Call = e^(-rT) * (F1 * N(e1) - F2 * N(e2) - K * N(e3))
-        - e1 = (ln(F1 / (F2 + K)) + (σ1² / 2 - bρσ1σ2 + b²σ2² / 2) * T) / (σK√T)
-        - e2 = (ln(F1 / (F2 + K)) + (-σ1² / 2 + ρσ1σ2 + b²σ2² / 2 - bσ2²) * T) / (σK√T)
-        - e3 = (ln(F1 / (F2 + K)) + (-σ1² / 2 + b²σ2² / 2) * T) / (σK√T)
-        - Put = Call - e^(-rT) * (F1 - F2 - K)
+        - F_1 = S_1 * exp((r - q_1) * T)
+        - F_2 = S_2 * exp((r - q_2) * T)
+        - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * b + sigma_2^2 * b^2
+        - Kirk Call = exp(-r * T) * (F_1 * N(d_1) - (F_2 + K) * N(d_1 - sigma_K * sqrt(T)))
+        - d_1 = (ln(F_1 / (F_2 + K)) + sigma_K^2 * T / 2) / (sigma_K * sqrt(T))
+        - Bjerksund Stensland Call = exp(-r * T) * (F_1 * N(e_1) - F_2 * N(e_2) - K * N(e_3))
+        - e_1 = (ln(F_1 / (F_2 + K)) + (sigma_1^2 / 2 - b * rho * sigma_1 * sigma_2 + b^2 * sigma_2^2 / 2) * T) /
+          (sigma_K * sqrt(T))
+        - e_2 = (ln(F_1 / (F_2 + K)) + (-sigma_1^2 / 2 + rho * sigma_1 * sigma_2 + b^2 * sigma_2^2 / 2 -
+          b * sigma_2^2) * T) / (sigma_K * sqrt(T))
+        - e_3 = (ln(F_1 / (F_2 + K)) + (-sigma_1^2 / 2 + b^2 * sigma_2^2 / 2) * T) / (sigma_K * sqrt(T))
+        - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
         Where S1 is the ticker's price (the traded close on the pricing date), K the strike price, r the
         continuously compounded risk-free rate, q1 and q2 the dividend yields (ln(1 + dividend yield),

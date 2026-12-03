@@ -266,16 +266,24 @@ class CycleTechnicals:
         is the period of the cycle. A short period means the price swings quickly, a long one that it
         moves in slow waves or trends.
 
+        Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero.
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth), Q1 = H(Detrender), I1 = Detrender(t-3)
-        - I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1) and Q2 = 0.2 * (Q1 + H(I1)) + 0.8 * Q2(t-1)
-        - Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1)
-        - Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1)
-        - Period = 360 / arctan(Im / Re) in degrees, limited to between 0.67 and 1.5 times Period(t-1) and to
-          between 6 and 50 periods, then smoothed as 0.2 * Period + 0.8 * Period(t-1)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+          (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - Q_1 = H(Detrender)
+        - I_1 = Detrender(t-3)
+        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+        - Raw Period = 360 / arctan(Im / Re)
+        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Bounded Period = min(max(Limited Period, 6), 50)
+        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
 
         For more information, see the following sources:
@@ -410,21 +418,33 @@ class CycleTechnicals:
         divided by the period each period while the price cycles, and barely moves (or moves backwards)
         while it trends. It runs from -45 to 315 degrees and wraps around once per cycle.
 
+        Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero, N is the
+        Dominant Cycle Period rounded to the nearest whole period, and when Imag is zero the Angle is the Angle of the
+        period before plus 90 * sign(Real). The Dominant Cycle Phase is reduced by 360 when it is above 315.
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth), Q1 = H(Detrender), I1 = Detrender(t-3)
-        - I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1) and Q2 = 0.2 * (Q1 + H(I1)) + 0.8 * Q2(t-1)
-        - Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1)
-        - Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1)
-        - Period = 360 / arctan(Im / Re) in degrees, limited to between 0.67 and 1.5 times Period(t-1) and to
-          between 6 and 50 periods, then smoothed as 0.2 * Period + 0.8 * Period(t-1)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+          (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - Q_1 = H(Detrender)
+        - I_1 = Detrender(t-3)
+        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+        - Raw Period = 360 / arctan(Im / Re)
+        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Bounded Period = min(max(Limited Period, 6), 50)
+        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
-        - N = the Dominant Cycle Period rounded to the nearest whole period
-        - Real = Σ sin(360 * i / N) * Smooth(t-i) and Imag = Σ cos(360 * i / N) * Smooth(t-i) for i = 0 to N - 1
-        - Dominant Cycle Phase = arctan(Real / Imag) + 90 + 360 / Dominant Cycle Period in degrees, plus 180 when
-          Imag is negative and minus 360 when above 315
+        - N = floor(Dominant Cycle Period + 0.5)
+        - Real = sum(i=0..N-1, sin(360 * i / N) * Smooth(t-i))
+        - Imag = sum(i=0..N-1, cos(360 * i / N) * Smooth(t-i))
+        - Angle = arctan(Real / Imag)
+        - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
+        - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
 
         For more information, see the following sources:
 
@@ -558,13 +578,17 @@ class CycleTechnicals:
         degrees. Together they form the analytic signal (the phasor) of the price cycle, whose angle is
         the phase of the cycle and whose length is its amplitude, in price units.
 
+        The Period is the period of the homodyne discriminator before its last smoothing (see the Dominant Cycle
+        Period).
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - In Phase = H(Smooth)(t-3)
-        - Quadrature = H(H(Smooth))
-        - Period = the period of the homodyne discriminator before smoothing (see the Dominant Cycle Period)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+          (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - In Phase = Detrender(t-3)
+        - Quadrature = H(Detrender)
 
         For more information, see the following sources:
 
@@ -701,34 +725,46 @@ class CycleTechnicals:
         phase of the price within a cycle of that window, measured with a discrete Fourier transform,
         where the Hilbert Transform SineWave measures the window as the dominant cycle.
 
-        The formula is as follows, per method:
+        Angles are in degrees. For the Hilbert Transform SineWave, the Raw Period keeps the value of the period before
+        while Im or Re is zero, N is the Dominant Cycle Period rounded to the nearest whole period, and when Imag is
+        zero the Angle is the Angle of the period before plus 90 * sign(Real); the Dominant Cycle Phase is reduced by
+        360 when it is above 315.
 
-        "standard":
+        The formula for the Hilbert Transform SineWave is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth), Q1 = H(Detrender), I1 = Detrender(t-3)
-        - I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1) and Q2 = 0.2 * (Q1 + H(I1)) + 0.8 * Q2(t-1)
-        - Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1)
-        - Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1)
-        - Period = 360 / arctan(Im / Re) in degrees, limited to between 0.67 and 1.5 times Period(t-1) and to
-          between 6 and 50 periods, then smoothed as 0.2 * Period + 0.8 * Period(t-1)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - Q_1 = H(Detrender)
+        - I_1 = Detrender(t-3)
+        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+        - Raw Period = 360 / arctan(Im / Re)
+        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Bounded Period = min(max(Limited Period, 6), 50)
+        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
-        - N = the Dominant Cycle Period rounded to the nearest whole period
-        - Real = Σ sin(360 * i / N) * Smooth(t-i) and Imag = Σ cos(360 * i / N) * Smooth(t-i) for i = 0 to N - 1
-        - Dominant Cycle Phase = arctan(Real / Imag) + 90 + 360 / Dominant Cycle Period in degrees, plus 180 when
-          Imag is negative and minus 360 when above 315
+        - N = floor(Dominant Cycle Period + 0.5)
+        - Real = sum(i=0..N-1, sin(360 * i / N) * Smooth(t-i))
+        - Imag = sum(i=0..N-1, cos(360 * i / N) * Smooth(t-i))
+        - Angle = arctan(Real / Imag)
+        - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
+        - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
         - Sine = sin(Dominant Cycle Phase)
-        - Lead Sine = sin(Dominant Cycle Phase + 45 degrees)
+        - Lead Sine = sin(Dominant Cycle Phase + 45)
 
-        "mesa":
+        The formula for the MESA Sine Wave is as follows:
 
-        - Real = Σ sin(360 * i / Window) * Price(t-i) and Imaginary = Σ cos(360 * i / Window) * Price(t-i) for
-          i = 0 to Window - 1
-        - Phase = arctan(Real / Imaginary) + 90 degrees, plus 180 when Imaginary is negative, or 90 * sign(Real) + 90
-          when |Imaginary| is at most 0.001
+        - Real = sum(i=0..`window`-1, sin(360 * i / `window`) * Price(t-i))
+        - Imaginary = sum(i=0..`window`-1, cos(360 * i / `window`) * Price(t-i))
+        - Angle = arctan(Real / Imaginary) if abs(Imaginary) > 0.001
+        - Angle = 90 * sign(Real) if abs(Imaginary) <= 0.001
+        - Phase = Angle + 90 if Imaginary >= 0
+        - Phase = Angle + 270 if Imaginary < 0
         - Sine = sin(Phase)
-        - Lead Sine = sin(Phase + 45 degrees)
+        - Lead Sine = sin(Phase + 45)
 
         For more information, see the following sources:
 
@@ -891,14 +927,17 @@ class CycleTechnicals:
         price 1.5% or more away from the instantaneous trendline is always a trend. Cycle indicators
         (oscillators) fit the cycle mode, trend-following indicators the trend mode.
 
+        The Trend is 0 (a cycle) on a bar where the Sine and the Lead Sine cross (see the Hilbert Transform SineWave),
+        while the Days in Trend, the periods since that crossing, are fewer than half the Dominant Cycle Period, or when
+        the Phase Change is between 0.67 and 1.5 times the Cycle Rate. Otherwise it is 1 (a trend), and it is always 1
+        when the smoothed price is at least 1.5% away from the Instantaneous Trendline.
+
         The formula is as follows:
 
-        - Trend = 1, or 0 with the periods in trend restarting from zero when the Sine and the Lead Sine
-          cross (see the Hilbert Transform SineWave)
-        - Trend = 0 while the periods in trend are fewer than half the Dominant Cycle Period
-        - Trend = 0 when the change of the Dominant Cycle Phase is between 0.67 and 1.5 times 360 / Dominant
-          Cycle Period
-        - Trend = 1 when |Smooth - Trendline| / Trendline >= 0.015 (see the Instantaneous Trendline)
+        - Cycle Rate = 360 / Dominant Cycle Period
+        - Phase Change = Dominant Cycle Phase - Dominant Cycle Phase(t-1)
+        - Distance = abs(Smooth - Trendline) / Trendline
+        - Trend = 1 if Distance >= 0.015
 
         For more information, see the following sources:
 
@@ -1033,13 +1072,15 @@ class CycleTechnicals:
         half the smoothing factor to MAMA, so that it follows MAMA, and Ehlers reads the crossings of the
         two lines as changes of direction.
 
+        Angles are in degrees. I_1 and Q_1 are the In Phase and Quadrature components (see the Hilbert Transform Phasor
+        Components).
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - I1 and Q1 = the In Phase and Quadrature components (see the Hilbert Transform Phasor Components)
-        - Phase = arctan(Q1 / I1) in degrees
-        - Delta Phase = Phase(t-1) - Phase, at least 1
-        - Alpha = Fast Limit / Delta Phase, at least the Slow Limit
+        - Phase = arctan(Q_1 / I_1)
+        - Delta Phase = max(Phase(t-1) - Phase, 1)
+        - Alpha = max(Fast Limit / Delta Phase, Slow Limit)
         - MAMA = Alpha * Price + (1 - Alpha) * MAMA(t-1)
         - FAMA = 0.5 * Alpha * MAMA + (1 - 0.5 * Alpha) * FAMA(t-1)
 
@@ -1199,21 +1240,39 @@ class CycleTechnicals:
         high-pass filter followed by a SuperSmoother, which keeps only the cycles between `smooth_window` and
         `window` and is the input of most of his later cycle indicators.
 
+        Angles are in degrees. The filter starts with b_0 = 1 and every other coefficient 0, and each Type of filter
+        sets the coefficients below: the one-pole high-pass filter (High Pass) with Alpha_1, the two-pole high-pass
+        filter (Two Pole High Pass), the Butterworth and the Gaussian low-pass filters with Alpha_2. The decycler is
+        the price minus the one-pole high-pass filter. The roofing filter is the two-pole high-pass filter with
+        Alpha_R in place of Alpha_2, smoothed by the two-pole SuperSmoother of Smoothing Window.
+
         The formula is as follows:
 
-        - Filter = c0 * (b0 * Price + b1 * Price(t-1) + b2 * Price(t-2)) + a1 * Filter(t-1) + a2 * Filter(t-2),
-          with b0 = 1 and every other coefficient 0 unless set below
-        - One-pole alpha = (cos(360 / Window) + sin(360 / Window) - 1) / cos(360 / Window)
-        - Two-pole alpha = -Beta + √(Beta² + 2 * Beta), with Beta = 2.415 * (1 - cos(360 / Window))
-        - High-pass: c0 = 1 - alpha / 2, b1 = -1 and a1 = 1 - alpha, with the one-pole alpha
-        - Two-pole high-pass: c0 = (1 - alpha / 2)², b1 = -2, b2 = 1, a1 = 2 * (1 - alpha) and a2 = -(1 - alpha)²
-        - Butterworth: c0 = alpha² / 4, b1 = 2, b2 = 1, a1 = 2 * (1 - alpha) and a2 = -(1 - alpha)²
-        - Gaussian: c0 = alpha², a1 = 2 * (1 - alpha) and a2 = -(1 - alpha)²
-        - Band-pass: Beta = cos(360 / Window), Gamma = 1 / cos(720 * Delta / Window), alpha = Gamma - √(Gamma² - 1),
-          c0 = (1 - alpha) / 2, b2 = -1, a1 = Beta * (1 + alpha) and a2 = -alpha
-        - Decycler = Price - High-pass, the one-pole high-pass filter above
-        - Roofing filter: the two-pole high-pass filter with alpha = (cos(0.707 * 360 / Window) + sin(0.707 * 360 /
-          Window) - 1) / cos(0.707 * 360 / Window), smoothed by the two-pole SuperSmoother of Smoothing Window
+        - Filter = c_0 * (b_0 * Price + b_1 * Price(t-1) + b_2 * Price(t-2)) + a_1 * Filter(t-1) + a_2 * Filter(t-2)
+        - Alpha_1 = (cos(360 / Window) + sin(360 / Window) - 1) / cos(360 / Window)
+        - Beta_2 = 2.415 * (1 - cos(360 / Window))
+        - Alpha_2 = -Beta_2 + sqrt(Beta_2^2 + 2 * Beta_2)
+        - Alpha_R = (cos(0.707 * 360 / Window) + sin(0.707 * 360 / Window) - 1) / cos(0.707 * 360 / Window)
+        - c_0 = 1 - Alpha_1 / 2 if Type = High Pass
+        - b_1 = -1 if Type = High Pass
+        - a_1 = 1 - Alpha_1 if Type = High Pass
+        - c_0 = (1 - Alpha_2 / 2)^2 if Type = Two Pole High Pass
+        - b_1 = -2 if Type = Two Pole High Pass
+        - b_2 = 1 if Type = Two Pole High Pass
+        - c_0 = Alpha_2^2 / 4 if Type = Butterworth
+        - b_1 = 2 if Type = Butterworth
+        - b_2 = 1 if Type = Butterworth
+        - c_0 = Alpha_2^2 if Type = Gaussian
+        - a_1 = 2 * (1 - Alpha_2) if Type != High Pass
+        - a_2 = -(1 - Alpha_2)^2 if Type != High Pass
+        - Beta = cos(360 / Window)
+        - Gamma = 1 / cos(720 * Delta / Window)
+        - Alpha_B = Gamma - sqrt(Gamma^2 - 1)
+        - c_0 = (1 - Alpha_B) / 2 if Type = Band Pass
+        - b_2 = -1 if Type = Band Pass
+        - a_1 = Beta * (1 + Alpha_B) if Type = Band Pass
+        - a_2 = -Alpha_B if Type = Band Pass
+        - Decycler = Price - High Pass
 
         For more information, see the following sources:
 
@@ -1378,16 +1437,21 @@ class CycleTechnicals:
         cycles and stays near 1 (or -1) while it trends up (or down), so it tells a cycle from a trend and marks
         the turns of the cycle.
 
+        Angles are in degrees.
+
         The formula is as follows:
 
         - alpha = (1 - sin(360 / Window)) / cos(360 / Window)
         - HP = 0.5 * (1 + alpha) * (Price - Price(t-1)) + alpha * HP(t-1)
-        - a = exp(-√2 * π / Smoothing Window), b = 2 * a * cos(√2 * 180 / Smoothing Window), c2 = b, c3 = -a² and
-          c1 = 1 - c2 - c3
-        - Filter = c1 * (HP + HP(t-1)) / 2 + c2 * Filter(t-1) + c3 * Filter(t-2)
+        - a = exp(-sqrt(2) * pi / Smoothing Window)
+        - b = 2 * a * cos(sqrt(2) * 180 / Smoothing Window)
+        - c_2 = b
+        - c_3 = -a^2
+        - c_1 = 1 - c_2 - c_3
+        - Filter = c_1 * (HP + HP(t-1)) / 2 + c_2 * Filter(t-1) + c_3 * Filter(t-2)
         - Wave = (Filter + Filter(t-1) + Filter(t-2)) / 3
-        - Power = (Filter² + Filter(t-1)² + Filter(t-2)²) / 3
-        - Even Better Sinewave = Wave / √Power
+        - Power = (Filter^2 + Filter(t-1)^2 + Filter(t-2)^2) / 3
+        - Even Better Sinewave = Wave / sqrt(Power)
 
         For more information, see the following sources:
 
@@ -1659,7 +1723,7 @@ class CycleTechnicals:
 
         The formula is as follows:
 
-        - Center of Gravity = -Σ (i + 1) * Price(t-i) / Σ Price(t-i) for i = 0 to Window - 1
+        - Center of Gravity = -sum(i=0..Window-1, (i + 1) * Price(t-i)) / sum(i=0..Window-1, Price(t-i))
         - Trigger = Center of Gravity(t-1)
 
         For more information, see the following sources:
@@ -1803,14 +1867,16 @@ class CycleTechnicals:
         root of its exponentially weighted mean square, so both swing around zero in standard units; a turn of the
         Reflex marks a turn of the cycle and a Trendflex above (below) zero an uptrend (downtrend).
 
+        The Oscillator is the Reflex, with the Reflex Sum as Sum, or the Trendflex, with the Trendflex Sum as Sum.
+
         The formula is as follows:
 
         - Filter = SuperSmoother(Price, Window / 2)
-        - Slope = (Filter(t - Window) - Filter) / Window
-        - Reflex Sum = Σ (Filter + k * Slope - Filter(t - k)) / Window, for k from 1 to Window
-        - Trendflex Sum = Σ (Filter - Filter(t - k)) / Window, for k from 1 to Window
-        - Mean Square = 0.04 * Sum² + 0.96 * Mean Square(t-1)
-        - Reflex (Trendflex) = Sum / √Mean Square
+        - Slope = (Filter(t-Window) - Filter) / Window
+        - Reflex Sum = sum(k=1..Window, Filter + k * Slope - Filter(t-k)) / Window
+        - Trendflex Sum = sum(k=1..Window, Filter - Filter(t-k)) / Window
+        - Mean Square = 0.04 * Sum^2 + 0.96 * Mean Square(t-1)
+        - Oscillator = Sum / sqrt(Mean Square)
 
         For more information, see the following sources:
 
@@ -1955,12 +2021,14 @@ class CycleTechnicals:
         is the cycle component, centred on zero, which turns with little lag. The trigger is the cycle one period
         before: the cycle crossing above its trigger is a turn up, crossing below a turn down.
 
+        The first seven periods (t counted from 1) use the second difference of the price itself.
+
         The formula is as follows:
 
         - Smooth = (Price + 2 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 6
-        - Cycle = (1 - Alpha / 2)² * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha) * Cycle(t-1)
-          - (1 - Alpha)² * Cycle(t-2)
-        - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 on the first seven periods
+        - Cycle = (1 - Alpha / 2)^2 * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha) * Cycle(t-1) -
+          (1 - Alpha)^2 * Cycle(t-2)
+        - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 if t <= 7
         - Trigger = Cycle(t-1)
 
         For more information, see the following sources:

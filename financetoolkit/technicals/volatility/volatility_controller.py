@@ -382,25 +382,27 @@ class VolatilityTechnicals:
         relative width does not follow the volatility, so a close outside it marks a move of more than that share
         away from the trend.
 
+        The Middle Band of each is the SMA, or another moving average with `moving_average`.
+
         The formula for the Bollinger Bands is as follows:
 
-        - Middle Band = SMA(Close, Window), or another moving average with `moving_average`
-        - Upper Band = Middle Band + (Num Std Dev * Std Dev)
-        - Lower Band = Middle Band — (Num Std Dev * Std Dev)
+        - Middle Band = SMA(Close, `window`)
+        - Upper Band = Middle Band + (`num_std_dev` * StdDev(Close, `window`))
+        - Lower Band = Middle Band - (`num_std_dev` * StdDev(Close, `window`))
 
         The formula for the Price Bands is as follows:
 
-        - Middle Band = SMA(Close, window), or another moving average with `moving_average`
-        - Deviation = Middle Band — SMA(Close, short_window)
-        - Width = Population Standard Deviation(Deviation, window)
-        - Upper Band = Middle Band + num_std_dev * Width
-        - Lower Band = Middle Band — num_std_dev * Width
+        - Middle Band = SMA(Close, `window`)
+        - Deviation = Middle Band - SMA(Close, `short_window`)
+        - Width = StdDev(Deviation, `window`)
+        - Upper Band = Middle Band + `num_std_dev` * Width
+        - Lower Band = Middle Band - `num_std_dev` * Width
 
         The formula for the Moving Average Envelope is as follows:
 
-        - Middle Band = SMA(Close, window), or another moving average with `moving_average`
-        - Upper Band = Middle Band * (1 + percentage)
-        - Lower Band = Middle Band * (1 — percentage)
+        - Middle Band = SMA(Close, `window`)
+        - Upper Band = Middle Band * (1 + `percentage`)
+        - Lower Band = Middle Band * (1 - `percentage`)
 
         The standard deviation is the *population* standard deviation (dividing by n), as
         Bollinger himself specifies and as TA-Lib and StockCharts both define it, not
@@ -613,12 +615,15 @@ class VolatilityTechnicals:
         BandWidth is the distance between the bands relative to the middle band, a measure of
         volatility that can be compared across securities and over time.
 
+        Std Dev is the standard deviation of the close over the `window`, and Percent B is the %B.
+
         The formula is as follows:
 
-        - Middle Band = SMA(Close, window)
-        - Upper Band = Middle Band + (num_std_dev * Std Dev), Lower Band = Middle Band — (num_std_dev * Std Dev)
-        - %B = (Close — Lower Band) / (Upper Band — Lower Band)
-        - BandWidth = (Upper Band — Lower Band) / Middle Band
+        - Middle Band = SMA(Close, `window`)
+        - Upper Band = Middle Band + (`num_std_dev` * Std Dev)
+        - Lower Band = Middle Band - (`num_std_dev` * Std Dev)
+        - Percent B = (Close - Lower Band) / (Upper Band - Lower Band)
+        - BandWidth = (Upper Band - Lower Band) / Middle Band
 
         The bands are those of get_bollinger_bands, with the *population* standard deviation
         (dividing by n) that Bollinger specifies and TA-Lib and StockCharts implement, and the
@@ -760,7 +765,7 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - TR = max(high — low, abs(high — previous_close), abs(low — previous_close))
+        - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
 
         For more information, see the following sources:
 
@@ -896,13 +901,16 @@ class VolatilityTechnicals:
         Range it leaves out the gaps between periods, so it measures how far the price moves within
         a period, a basis for intraday targets and stops (for example a stop half an ADR away).
 
-        The formula is as follows, per method:
+        The Average True Range (ATR) is the Wilder Smoothed Moving Average (Wilder MA) of the True Range, the Normalized
+        Average True Range (NATR) divides it by the close (0.02 is an average range of 2% of the close) and the Average
+        Day Range (ADR) averages the plain high-low range.
 
-        - Average True Range: TR = max(high — low, abs(high — previous_close), abs(low — previous_close))
-          and ATR = Wilder's Smoothed Moving Average of TR over `window` periods
-        - Normalized Average True Range: NATR = ATR(window) / Close, where the ATR uses Wilder's smoothing; 0.02 is
-          an average range of 2% of the close
-        - Average Day Range: ADR = SMA(High — Low, window)
+        The formula is as follows:
+
+        - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
+        - ATR = Wilder MA(TR, `window`)
+        - NATR = ATR / Close
+        - ADR = SMA(High - Low, `window`)
 
         The ATR is in price units, which makes it the common basis for stop distances (for example
         two ATRs below the entry) and for sizing positions to equal risk. For the same reason it
@@ -1075,8 +1083,8 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - Single EMA = EMA(High — Low, ema_window)
-        - Double EMA = EMA(Single EMA, ema_window)
+        - Single EMA = EMA(High - Low, `ema_window`)
+        - Double EMA = EMA(Single EMA, `ema_window`)
         - Mass Index = Sum(Single EMA / Double EMA, sum_window)
 
         With the default windows a range that neither widens nor narrows gives a Mass Index of 25.
@@ -1243,36 +1251,43 @@ class VolatilityTechnicals:
         the close stays above it and only falls while the close stays below it, and jumps to the other side of the
         close when the close crosses it. It is Wilder's volatility stop on the close, as Vervoort formulated it.
 
-        The formula is as follows, per method:
+        The Final Upper Band takes the Basic Upper Band when that is below the Final Upper Band of the period before or
+        when the close of the period before was above it, and otherwise keeps its value; the Final Lower Band takes the
+        Basic Lower Band when that is above the Final Lower Band of the period before or when the close of the period
+        before was below it. In an uptrend (Trend = 1) the Supertrend follows the Final Lower Band until the close
+        crosses below it, when the trend flips to a downtrend (Trend = -1) and the Supertrend follows the Final Upper
+        Band, and vice versa.
 
-        "standard":
+        The formula for the Supertrend is as follows:
 
-        - Basic Upper Band = (High + Low) / 2 + multiplier * ATR(window)
-        - Basic Lower Band = (High + Low) / 2 — multiplier * ATR(window)
-        - Final Upper Band(t) = Basic Upper Band(t) if Basic Upper Band(t) < Final Upper
-          Band(t-1) or Close(t-1) > Final Upper Band(t-1), else Final Upper Band(t-1)
-        - Final Lower Band(t) = Basic Lower Band(t) if Basic Lower Band(t) > Final Lower
-          Band(t-1) or Close(t-1) < Final Lower Band(t-1), else Final Lower Band(t-1)
-        - While in an uptrend, Supertrend = Final Lower Band, until Close crosses below it,
-          at which point the trend flips to a downtrend and Supertrend = Final Upper Band
-          (and vice versa)
+        - Basic Upper Band = (High + Low) / 2 + `multiplier` * ATR(`window`)
+        - Basic Lower Band = (High + Low) / 2 - `multiplier` * ATR(`window`)
+        - Supertrend = Final Lower Band if Trend = 1
+        - Supertrend = Final Upper Band if Trend = -1
 
-        "profit_maximizer":
+        The Long Stop is never lowered while the Average stays above the previous Long Stop, and the Short Stop never
+        raised while the Average stays below the previous Short Stop. The PMax is the Long Stop in an uptrend and the
+        Short Stop in a downtrend.
 
-        - Average = EMA((High + Low) / 2, window)
-        - Long Stop = Average — multiplier × ATR(atr_window), never lowered while the Average stays
-          above the previous Long Stop
-        - Short Stop = Average + multiplier × ATR(atr_window), never raised while the Average stays
-          below the previous Short Stop
-        - PMax = Long Stop in an uptrend and Short Stop in a downtrend
+        The formula for the Profit Maximizer is as follows:
 
-        "atr_trailing_stop":
+        - Average = EMA((High + Low) / 2, `window`)
+        - Basic Long Stop = Average - `multiplier` * ATR(`atr_window`)
+        - Basic Short Stop = Average + `multiplier` * ATR(`atr_window`)
+        - Long Stop = max(Basic Long Stop, Long Stop(t-1)) if Average > Long Stop(t-1)
+        - Long Stop = Basic Long Stop if Average <= Long Stop(t-1)
+        - Short Stop = min(Basic Short Stop, Short Stop(t-1)) if Average < Short Stop(t-1)
+        - Short Stop = Basic Short Stop if Average >= Short Stop(t-1)
 
-        - Loss = multiplier × ATR(window)
-        - Stop(t) = max(Stop(t-1), Close(t) — Loss) while Close(t) and Close(t-1) are above Stop(t-1)
-        - Stop(t) = min(Stop(t-1), Close(t) + Loss) while Close(t) and Close(t-1) are below Stop(t-1)
-        - Stop(t) = Close(t) — Loss when the close crosses above Stop(t-1), and Close(t) + Loss when it crosses
-          below
+        The Stop trails the close: it rises with the close while the close and the close before are both above
+        Stop(t-1), falls with it while both are below, and otherwise restarts at Close - Loss when the close is above
+        Stop(t-1) (crossing above) or at Close + Loss when it is not (crossing below).
+
+        The formula for the ATR Trailing Stop is as follows:
+
+        - Loss = `multiplier` * ATR(`window`)
+        - Rising Stop = max(Stop(t-1), Close - Loss)
+        - Falling Stop = min(Stop(t-1), Close + Loss)
 
         For more information, see the following sources:
 
@@ -1459,8 +1474,8 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - Long Exit = Highest High(window) — multiplier × ATR(window)
-        - Short Exit = Lowest Low(window) + multiplier × ATR(window)
+        - Long Exit = Highest High(`window`) - `multiplier` * ATR(`window`)
+        - Short Exit = Lowest Low(`window`) + `multiplier` * ATR(`window`)
 
         A long position is closed when the price closes below the long exit, and a short position
         when it closes above the short exit. Because the distance is in ATRs, the stop is wider in
@@ -1472,17 +1487,16 @@ class VolatilityTechnicals:
         the part of a period's low below the previous low, the downside penetration: the long stop lies below the
         previous low by a multiple of the average downside penetration over the window, counting only the periods
         with a penetration, and the short stop above the previous high by a multiple of the average upside
-        penetration.
+        penetration. A Downside Count or Upside Count is 1 on a period with that penetration and 0 elsewhere.
 
         The formula for the SafeZone stop is as follows:
 
-        - Downside Penetration = Low(t-1) — Low(t) where Low(t) < Low(t-1)
-        - Upside Penetration = High(t) — High(t-1) where High(t) > High(t-1)
-        - Average Penetration = Sum(Penetrations, window) / Number of Penetrations in the window
-        - Long Exit = Low(t-1) — multiplier × Average Downside Penetration
-        - Short Exit = High(t-1) + multiplier × Average Upside Penetration
-
-        Also known as: Chandelier Exit, Chandelier Stop, CE, SafeZone, Elder SafeZone stop.
+        - Downside Penetration = Low(t-1) - Low if Low < Low(t-1)
+        - Upside Penetration = High - High(t-1) if High > High(t-1)
+        - Average Downside Penetration = Sum(Downside Penetration, `window`) / Sum(Downside Count, `window`)
+        - Average Upside Penetration = Sum(Upside Penetration, `window`) / Sum(Upside Count, `window`)
+        - Long Exit = Low(t-1) - `multiplier` * Average Downside Penetration
+        - Short Exit = High(t-1) + `multiplier` * Average Upside Penetration
 
         For more information, see the following sources:
 
@@ -1648,11 +1662,13 @@ class VolatilityTechnicals:
         (EMA) of the closing prices, and an upper and a lower line a multiple of the Average True
         Range (ATR) above and below it.
 
+        The ATR uses Wilder smoothing.
+
         The formula is as follows:
 
-        - Middle Line = EMA(Close, window)
-        - Upper Line = Middle Line + multiplier * ATR(atr_window)
-        - Lower Line = Middle Line — multiplier * ATR(atr_window), where the ATR uses Wilder's smoothing.
+        - Middle Line = EMA(Close, `window`)
+        - Upper Line = Middle Line + `multiplier` * ATR(`atr_window`)
+        - Lower Line = Middle Line - `multiplier` * ATR(`atr_window`)
 
         Keltner's original channel is a simple average of the typical price
         with the average High — Low range on either side.
@@ -1843,10 +1859,12 @@ class VolatilityTechnicals:
         *preceding* the current one, with the middle line being the average of the two. They
         are used to identify breakouts and the overall volatility of the price range.
 
+        Both channels cover the `window` periods ending one period ago.
+
         The formula is as follows:
 
-        - Upper Channel = Highest High over Window, ending one period ago
-        - Lower Channel = Lowest Low over Window, ending one period ago
+        - Upper Channel = Max(High(t-1), `window`)
+        - Lower Channel = Min(Low(t-1), `window`)
         - Middle Channel = (Upper Channel + Lower Channel) / 2
 
         The current period is deliberately excluded from the lookback, per Donchian's
@@ -1994,14 +2012,15 @@ class VolatilityTechnicals:
         window, the cone reports the minimum, the 10th, 25th, 50th, 75th and 90th percentiles,
         the maximum and the most recent value of that realized volatility series.
 
+        The Realized Volatility is the sample standard deviation (ddof=1) of the Log Returns over the last Window
+        periods, annualized. For each Window of `windows` (10, 20, 30, 60, 90 and 120 by default), the cone shows the
+        minimum, the 10th, 25th, 50th (median), 75th and 90th percentiles, the maximum and the latest value of that
+        Realized Volatility over the full history.
+
         The formula is as follows:
 
-        - Log Return (t) = ln(Close (t) / Close (t-1))
-        - Realized Volatility (t, Window) = Sample Standard Deviation (ddof=1) of the Log Returns over the last
-          Window periods * √(Periods per Year)
-        - Cone (Window) = Min, 10th, 25th, 50th (Median), 75th and 90th Percentile, Max and Current (latest) value
-          of Realized Volatility (t, Window) over the full history, for each window (10, 20, 30, 60, 90 and 120
-          by default)
+        - Log Return = ln(Close / Close(t-1))
+        - Realized Volatility = StdDev(Log Return, Window) * sqrt(Periods per Year)
 
         Where Close is the `close_column`, the Adj Close by default (the Close for intraday data).
 
@@ -2146,8 +2165,8 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - Range Average = EMA(High — Low, window)
-        - Chaikin Volatility = Range Average / Range Average `roc_window` periods ago — 1
+        - Range Average = EMA(High - Low, `window`)
+        - Chaikin Volatility = Range Average / Range Average(t-`roc_window`) - 1
 
         The result is a decimal: 0.25 is an average range 25% wider than `roc_window` periods ago.
 
@@ -2293,12 +2312,16 @@ class VolatilityTechnicals:
         signals: buy signals when the RVI is above 50 and sell signals when it is below 50. The
         refined RVI averages the RVI of the highs and of the lows.
 
+        Wilder is Wilder's smoothing. The Refined RVI averages the RVI of the highs and of the lows.
+
         The formula is as follows:
 
-        - Up = StdDev(Close, std_window) if the close rose, else 0
-        - Down = StdDev(Close, std_window) if the close fell, else 0
-        - RVI = 100 × Wilder(Up, window) / (Wilder(Up, window) + Wilder(Down, window))
-        - Refined RVI = (RVI of the highs + RVI of the lows) / 2
+        - Up = StdDev(Close, `std_window`) if Close > Close(t-1)
+        - Up = 0 if Close <= Close(t-1)
+        - Down = StdDev(Close, `std_window`) if Close < Close(t-1)
+        - Down = 0 if Close >= Close(t-1)
+        - RVI = 100 * Wilder(Up, `window`) / (Wilder(Up, `window`) + Wilder(Down, `window`))
+        - Refined RVI = (RVI(High) + RVI(Low)) / 2
 
         Wilder is Wilder's smoothing, seeded with a simple average. The RVI runs from 0 to 100.
 
@@ -2460,10 +2483,10 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - Range Ratio = multiplier × (High — Low) / (High + Low)
-        - Upper Band = SMA(High × (1 + Range Ratio), window)
-        - Middle Band = SMA(Close, window)
-        - Lower Band = SMA(Low × (1 — Range Ratio), window)
+        - Range Ratio = `multiplier` * (High - Low) / (High + Low)
+        - Upper Band = SMA(High * (1 + Range Ratio), `window`)
+        - Middle Band = SMA(Close, `window`)
+        - Lower Band = SMA(Low * (1 - Range Ratio), `window`)
 
         For more information, see the following sources:
 
@@ -2602,10 +2625,10 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - First High Stop = Highest High(window) — multiplier × ATR(window)
-        - First Low Stop = Lowest Low(window) + multiplier × ATR(window)
-        - High Stop = Highest(First High Stop, stop_window)
-        - Low Stop = Lowest(First Low Stop, stop_window)
+        - First High Stop = Highest High(`window`) - `multiplier` * ATR(`window`)
+        - First Low Stop = Lowest Low(`window`) + `multiplier` * ATR(`window`)
+        - High Stop = Highest(First High Stop, `stop_window`)
+        - Low Stop = Lowest(First Low Stop, `stop_window`)
 
         For more information, see the following sources:
 
@@ -2752,11 +2775,11 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - Smoothing Period = √window
+        - Smoothing Period = sqrt(`window`)
         - Middle Band = EMA(EMA(Close, Smoothing Period), Smoothing Period)
-        - Range = EMA(EMA(High — Low, Smoothing Period), Smoothing Period)
-        - Upper Band = Middle Band + multiplier × Range
-        - Lower Band = Middle Band — multiplier × Range
+        - Range = EMA(EMA(High - Low, Smoothing Period), Smoothing Period)
+        - Upper Band = Middle Band + `multiplier` * Range
+        - Lower Band = Middle Band - `multiplier` * Range
 
         For more information, see the following sources:
 
@@ -2892,7 +2915,7 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - Price Distance = 2 × (High — Low) — |Close — Open| + |Open — Previous Close|
+        - Price Distance = 2 * (High - Low) - abs(Close - Open) + abs(Open - Previous Close)
 
         For more information, see the following sources:
 
@@ -3022,8 +3045,8 @@ class VolatilityTechnicals:
 
         The formula is as follows:
 
-        - Thermometer = Max(High — Previous High, Previous Low — Low, 0)
-        - Thermometer Average = EMA(Thermometer, window)
+        - Thermometer = Max(High - Previous High, Previous Low - Low, 0)
+        - Thermometer Average = EMA(Thermometer, `window`)
 
         For more information, see the following sources:
 
@@ -3158,14 +3181,16 @@ class VolatilityTechnicals:
         momentum, LazyBear's linear regression of the close relative to the middle of its recent
         range and its average.
 
+        The Bollinger Bands are the Middle plus and minus the Bollinger Width, and Keltner Channel m the Middle plus and
+        minus the Keltner Width_m. The Squeeze is the number of `keltner_multipliers` m for which the Bollinger Bands
+        lie inside Keltner Channel m. The Momentum is the end point of the least-squares line over the `window`.
+
         The formula is as follows:
 
-        - Middle = SMA(Close, window)
-        - Bollinger Bands = Middle ± num_std_dev × StdDev(Close, window)
-        - Keltner Channel(m) = Middle ± m × SMA(True Range, window)
-        - Squeeze = the number of `keltner_multipliers` m with the Bollinger Bands inside Keltner
-          Channel(m)
-        - Momentum = Linear Regression(Close — ((Highest High + Lowest Low) / 2 + Middle) / 2, window)
+        - Middle = SMA(Close, `window`)
+        - Bollinger Width = `num_std_dev` * StdDev(Close, `window`)
+        - Keltner Width_m = m * SMA(True Range, `window`)
+        - Momentum = Linear Regression(Close - ((Max(High, `window`) + Min(Low, `window`)) / 2 + Middle) / 2, `window`)
 
         With the default multipliers 2, 1.5 and 1 (the wide, normal and narrow channels of the TTM
         Squeeze Pro), the Squeeze is 0 without a squeeze and 1, 2 or 3 for a low, normal or high
@@ -3323,11 +3348,14 @@ class VolatilityTechnicals:
         study StDevAll, which draws the regression line of all bars (InertiaAll) with bands at
         1, 2 and 3 standard deviations.
 
-        The formula is as follows, with time x = 0, ..., n - 1 over the n prices of the period:
+        b_0 and b_1 are the intercept and slope of the least-squares line through the n prices of the period, with
+        time x from 0 to n - 1, and k is each number of standard deviations of `num_std_dev`.
 
-        - Linear Regression = b0 + b1 * x, the least-squares line through the prices
-        - Upper Band k = Linear Regression + k * StdDev(Close)
-        - Lower Band k = Linear Regression - k * StdDev(Close)
+        The formula is as follows:
+
+        - Linear Regression = b_0 + b_1 * x
+        - Upper Band_k = Linear Regression + k * StdDev(Close)
+        - Lower Band_k = Linear Regression - k * StdDev(Close)
 
         with the sample standard deviation (ddof=1) of the prices of the period.
 
@@ -3470,10 +3498,12 @@ class VolatilityTechnicals:
         while a ratio near 0 means the price moved a lot but went nowhere. Skeggs and Hill use it
         to measure how much trend a market offers a trend follower.
 
+        The Noise is the ATR, the Wilder Smoothed Moving Average of the True Range.
+
         The formula is as follows:
 
-        - Signal = |Close(t) — Close(t — window)|
-        - Noise = ATR(window), Wilder's Smoothed Moving Average of the True Range
+        - Signal = abs(Close - Close(t-`window`))
+        - Noise = ATR(`window`)
         - SNR = Signal / Noise
 
         Because the ATR includes the gaps between periods, the noise covers the overnight moves a

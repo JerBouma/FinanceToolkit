@@ -1,0 +1,2 @@
+# Functions whose docstring formulas do not follow tests/formula_grammar.py yet.
+# This list only shrinks: a function that follows the grammar must be removed from it.

@@ -92,19 +92,25 @@ class QualityModels:
         Beginning Total Assets are the total assets at the end of the previous period (`trailing` periods back
         when set, one year earlier with four trailing quarters):
 
-        - Return on Assets (ROA) = Net Income / Beginning Total Assets
-        - Return on Assets Criteria = 1 if ROA > 0, else 0
-        - Operating Cashflow Criteria = 1 if Operating Cash Flow > 0, else 0
-        - Change in Return on Assets Criteria = 1 if ROA (t) > ROA (t-1), else 0
-        - Accruals Criteria = 1 if Operating Cash Flow / Beginning Total Assets > ROA, else 0
+        - ROA = Net Income / Beginning Total Assets
+        - Leverage = Long Term Debt / Average Total Assets
         - Average Total Assets = (Beginning Total Assets + Total Assets) / 2
-        - Change in Leverage Criteria = 1 if Long Term Debt / Average Total Assets is lower than in (t-1), else 0
-        - Change in Current Ratio Criteria = 1 if Total Current Assets / Total Current Liabilities is higher than
-          in (t-1), else 0
-        - Number of Shares Criteria = 1 if Common Stock Issued = 0, else 0
-        - Gross Margin Criteria = 1 if (Revenue - Cost of Goods Sold) / Revenue is higher than in (t-1), else 0
-        - Asset Turnover Criteria = 1 if Revenue / Beginning Total Assets is higher than in (t-1), else 0
-        - Piotroski Score = SUM of the nine criteria (0 to 9)
+        - Current Ratio = Total Current Assets / Total Current Liabilities
+        - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
+        - Asset Turnover = Revenue / Beginning Total Assets
+        - Return on Assets Criteria = 1 if ROA > 0
+        - Operating Cashflow Criteria = 1 if Operating Cash Flow > 0
+        - Change in Return on Assets Criteria = 1 if ROA > ROA(t-1)
+        - Accruals Criteria = 1 if Operating Cash Flow / Beginning Total Assets > ROA
+        - Change in Leverage Criteria = 1 if Leverage < Leverage(t-1)
+        - Change in Current Ratio Criteria = 1 if Current Ratio > Current Ratio(t-1)
+        - Number of Shares Criteria = 1 if Common Stock Issued = 0
+        - Gross Margin Criteria = 1 if Gross Margin > Gross Margin(t-1)
+        - Asset Turnover Criteria = 1 if Asset Turnover > Asset Turnover(t-1)
+        - Piotroski Score = sum(c=1..9, Criteria_c)
+
+        ROA is the Return on Assets. Every criterion is 1 when the condition of its line holds and 0
+        otherwise, and the Piotroski Score adds the nine criteria Criteria_c, so it runs from 0 to 9.
 
         With `trailing`, the flows (net income, operating cash flow, revenue, cost of goods sold and common stock
         issued) are summed over the trailing periods, while the balance sheet items (total assets, long term debt,
@@ -339,27 +345,35 @@ class QualityModels:
         The formula is as follows, where (t-1) is the same period a year earlier (the previous column on yearly
         data, four quarters back on quarterly data, so quarterly comparisons are year over year):
 
-        - DSRI (Days Sales in Receivables Index) = (Net Receivables / Revenue) (t) / (Net Receivables / Revenue) (t-1)
-        - GMI (Gross Margin Index) = Gross Margin (t-1) / Gross Margin (t), with Gross Margin = (Revenue - Cost of
-          Goods Sold) / Revenue
-        - AQI (Asset Quality Index) = Asset Quality (t) / Asset Quality (t-1), with Asset Quality = 1 - (Total
-          Current Assets + Property, Plant and Equipment) / Total Assets
-        - SGI (Sales Growth Index) = Revenue (t) / Revenue (t-1)
-        - DEPI (Depreciation Index) = Depreciation Rate (t-1) / Depreciation Rate (t), with Depreciation Rate =
-          Depreciation and Amortization / (Depreciation and Amortization + Property, Plant and Equipment)
-        - SGAI (SG&A Expenses Index) = (SG&A Expenses / Revenue) (t) / (SG&A Expenses / Revenue) (t-1)
-        - LVGI (Leverage Index) = Leverage (t) / Leverage (t-1), with Leverage = (Total Current Liabilities + Long
-          Term Debt) / Total Assets
-        - TATA (Total Accruals to Total Assets) = (Net Income - Operating Cash Flow) / Total Assets
-        - M-Score = -4.84 + 0.92 * DSRI + 0.528 * GMI + 0.404 * AQI + 0.892 * SGI + 0.115 * DEPI - 0.172 * SGAI +
+        - Receivables to Sales = Net Receivables / Revenue
+        - DSRI = Receivables to Sales / Receivables to Sales(t-1)
+        - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
+        - GMI = Gross Margin(t-1) / Gross Margin
+        - Asset Quality = 1 - (Total Current Assets + PPE) / Total Assets
+        - AQI = Asset Quality / Asset Quality(t-1)
+        - SGI = Revenue / Revenue(t-1)
+        - Depreciation Rate = Depreciation and Amortization / (Depreciation and Amortization + PPE)
+        - DEPI = Depreciation Rate(t-1) / Depreciation Rate
+        - SGA to Sales = SGA Expenses / Revenue
+        - SGAI = SGA to Sales / SGA to Sales(t-1)
+        - Leverage = (Total Current Liabilities + Long Term Debt) / Total Assets
+        - LVGI = Leverage / Leverage(t-1)
+        - TATA = (Net Income - Operating Cash Flow) / Total Assets
+        - M Score = -4.84 + 0.92 * DSRI + 0.528 * GMI + 0.404 * AQI + 0.892 * SGI + 0.115 * DEPI - 0.172 * SGAI +
           4.679 * TATA - 0.327 * LVGI
+
+        DSRI is the Days Sales in Receivables Index, GMI the Gross Margin Index, AQI the Asset Quality
+        Index, SGI the Sales Growth Index, DEPI the Depreciation Index, SGAI the SG&A Expenses Index (SGA
+        Expenses are the selling, general and administrative expenses), LVGI the Leverage Index, TATA the
+        Total Accruals to Total Assets, PPE the property, plant and equipment and M Score the M-Score.
 
         With `trailing`, the flows are summed over the trailing periods, while the balance sheet items are taken
         at the end of each period.
 
-        The five-variable model of Beneish (1997) leaves out SGAI, LVGI and TATA:
+        The formula for the five-variable model of Beneish (1997), which leaves out SGAI, LVGI and TATA, is as
+        follows:
 
-        - M-Score (five variables) = -6.065 + 0.823 * DSRI + 0.906 * GMI + 0.593 * AQI + 0.717 * SGI + 0.107 * DEPI
+        - M Score = -6.065 + 0.823 * DSRI + 0.906 * GMI + 0.593 * AQI + 0.717 * SGI + 0.107 * DEPI
 
         The -1.78 threshold belongs to the eight-variable model; the five-variable version uses -2.22.
         Fast-growing companies are flagged more often because sales growth itself raises the score, and the
@@ -669,11 +683,13 @@ class QualityModels:
         low price.
 
         Companies are ranked on two measures and the ranks are added; the lowest total combines
-        a good business with a low price:
+        a good business with a low price. The Earnings Yield shows how cheap the company is and
+        the Return on Capital how good the business is.
 
-            - Earnings Yield = EBIT / Enterprise Value (how cheap the company is)
-            - Return on Capital = EBIT / (Net Working Capital + Net Fixed Assets) (how good
-              the business is)
+        The formula is as follows:
+
+            - Earnings Yield = EBIT / Enterprise Value
+            - Return on Capital = EBIT / (Net Working Capital + Net Fixed Assets)
 
         Net working capital excludes cash and short-term debt, so the return on capital
         measures the operating business. The ranking is across the Toolkit's tickers, so
@@ -949,9 +965,17 @@ class QualityModels:
         - Performance: the change in cash sales and in return on assets.
         - Incentives: whether the company issued long-term debt or stock.
 
-            Predicted Value = -7.893 + 0.790 RSST Accruals + 2.518 ΔReceivables + 1.191
-            ΔInventory + 1.979 Soft Assets + 0.171 ΔCash Sales - 0.932 ΔROA + 1.029 Issuance
-            Probability = e^PV / (1 + e^PV), F-Score = Probability / 0.0037
+        Delta is the change over the year (for the cash sales, the relative change), Issuance is
+        1 when the company issued long-term debt or stock and 0 otherwise, and F Score is the
+        F-Score.
+
+        The formula is as follows:
+
+            - Predicted Value = -7.893 + 0.790 * RSST Accruals + 2.518 * Delta Receivables +
+              1.191 * Delta Inventory + 1.979 * Soft Assets + 0.171 * Delta Cash Sales -
+              0.932 * Delta ROA + 1.029 * Issuance
+            - Probability = exp(Predicted Value) / (1 + exp(Predicted Value))
+            - F Score = Probability / 0.0037
 
         An F-Score of 1 is average risk; above 1 the risk is elevated, above 1.85
         substantial and above 2.45 high.
@@ -1204,22 +1228,27 @@ class QualityModels:
         measures, and the Quality Score is the z-score of their sum. A positive score is a
         higher quality than the average of the tickers given.
 
-        The measures are as follows (a higher value is a higher quality, so the measures marked
-        "low" enter with a minus sign):
+        A higher value of a measure is a higher quality, so the measures marked "low" enter with a
+        minus sign. Profitability takes the Gross Profits to Assets (Novy-Marx 2013), Return on
+        Equity, Return on Assets, Cash Flow to Assets, Gross Margin and Low Accruals. Growth takes
+        the change in Gross Profits to Assets, Return on Equity, Return on Assets, Cash Flow to
+        Assets and Gross Margin over `growth_years`. Safety takes a low Beta (of the period's
+        returns against the benchmark), low leverage, a low Ohlson O-Score, a high Altman Z-Score
+        and low earnings volatility (the standard deviation of the Return on Equity over
+        `growth_years`). Payout takes the low equity issuance (Diluted Shares(t-1) are those of a
+        year earlier), the low debt issuance and the net payout ratio. Z is the rank z-score
+        across the tickers.
 
-            - Profitability: Gross Profits to Assets ((Revenue - Cost of Goods Sold) / Total
-            Assets, Novy-Marx 2013), Return on Equity, Return on Assets, Cash Flow to Assets
-            ((Operating Cash Flow - Capital Expenditure) / Total Assets), Gross Margin and low
-            accruals ((Operating Cash Flow - Net Income) / Total Assets)
-            - Growth: the change in Gross Profits to Assets, Return on Equity, Return on Assets,
-            Cash Flow to Assets and Gross Margin over `growth_years`
-            - Safety: low Beta (of the period's returns against the benchmark), low leverage
-            (Total Debt / Total Assets), low Ohlson O-Score, high Altman Z-Score and low
-            earnings volatility (the standard deviation of the Return on Equity over
-            `growth_years`)
-            - Payout: low equity issuance (-ln of the change in the diluted shares over a year),
-            low debt issuance (-ln of the change in Total Debt over a year) and the net payout
-            ratio ((Dividends + Share Repurchases - Shares Issued) / Net Income)
+        The formula for the measures is as follows:
+
+            - Gross Profits to Assets = (Revenue - Cost of Goods Sold) / Total Assets
+            - Cash Flow to Assets = (Operating Cash Flow - abs(Capital Expenditure)) / Total Assets
+            - Low Accruals = (Operating Cash Flow - Net Income) / Total Assets
+            - Low Leverage = -Total Debt / Total Assets
+            - Low Equity Issuance = -ln(Diluted Shares / Diluted Shares(t-1))
+            - Low Debt Issuance = -ln(Total Debt / Total Debt(t-1))
+            - Net Payout Ratio = (Dividends + Share Repurchases - Shares Issued) / Net Income
+            - Quality Score = Z(Profitability + Growth + Safety + Payout)
 
         Also known as: QMJ, Quality Minus Junk, quality factor, quality composite.
 
@@ -1427,16 +1456,19 @@ class QualityModels:
         and turned into a z-score, and the Value Score is the z-score of their average. A
         positive score is cheaper than the average of the tickers given.
 
-        The yields are as follows (a higher yield is cheaper):
+        A higher yield is cheaper. The dividends, buybacks and issuance count by their size, as
+        cash flow statements report the cash paid out as a negative amount.
+
+        The formula for the yields is as follows:
 
             - Earnings Yield = Net Income / Market Capitalization
             - Book to Price = Total Shareholder Equity / Market Capitalization
             - Sales to Price = Revenue / Market Capitalization
             - EBITDA to Enterprise Value = EBITDA / (Market Capitalization + Total Debt + Minority
-            Interest + Preferred Stock - Cash and Cash Equivalents)
+              Interest + Preferred Stock - Cash and Cash Equivalents)
             - Cash Flow to Price = Operating Cash Flow / Market Capitalization
-            - Shareholder Yield = (Dividends Paid + Common Stock Purchased - Common Stock Issued) /
-            Market Capitalization
+            - Shareholder Yield = (abs(Dividends Paid) + abs(Common Stock Purchased) -
+              abs(Common Stock Issued)) / Market Capitalization
 
         For more information, see the following sources:
 
@@ -1591,14 +1623,18 @@ class QualityModels:
         the earnings they are part of. A higher value means lower quality. Francis et al. (2005)
         found that companies with poor accrual quality have a higher cost of capital.
 
-        The regression is estimated per company over the `window` years before the period:
+        The regression is estimated per company over the `window` years before the period; the
+        second line is that of McNichols (2002), and the Accrual Quality is the standard deviation
+        of the residuals e_t (ddof=1).
 
-            - ΔWC (t) = b0 + b1 CFO (t - 1) + b2 CFO (t) + b3 CFO (t + 1) + e (t)
-            - McNichols (2002): ΔWC (t) = b0 + b1 CFO (t - 1) + b2 CFO (t) +
-              b3 CFO (t + 1) + b4 ΔRevenue (t) + b5 PP&E (t) + e (t)
-            - Accrual Quality = σ(e), the standard deviation of the residuals (ddof=1)
+        The formula is as follows:
 
-        with ΔWC the increase in working capital (minus the Change in Working Capital of the cash
+            - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + e_t
+            - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + b_4 * Delta Revenue +
+              b_5 * PPE + e_t
+            - Accrual Quality = std(e_t)
+
+        with Delta WC the increase in working capital (minus the Change in Working Capital of the cash
         flow statement: the change in receivables and inventory less the change in payables,
         taxes payable and other working capital) and every variable divided by the average total
         assets of its year.
@@ -1759,13 +1795,18 @@ class QualityModels:
         equity. Together with the accrual quality (`get_accrual_quality`) they are the paper's
         accounting attributes.
 
-        The formula is as follows, each over the `window` years up to the period:
+        Persistence is the slope phi_1 of the regression in the first line, estimated over the
+        N = `window` years up to the period, Predictability the square root of the error variance
+        of that regression, and the standard deviations std are taken over the same years with
+        ddof=1.
 
-            - Persistence = φ1 of the regression EPS (t) = φ0 + φ1 EPS (t - 1) + ν (t)
-            - Predictability = sqrt(σ²(ν)), the square root of the error variance of that
-              regression, sqrt(Σ ν² / (N - 2))
-            - Smoothness = σ(Net Income (t) / Total Assets (t - 1)) / σ(Cash Flow from Operations
-              (t) / Total Assets (t - 1)), the standard deviations with ddof=1
+        The formula is as follows:
+
+            - EPS = phi_0 + phi_1 * EPS(t-1) + nu_t
+            - Persistence = phi_1
+            - Predictability = sqrt(sum(t=1..N, nu_t^2) / (N - 2))
+            - Smoothness = std(Net Income / Total Assets(t-1)) / std(Cash Flow from Operations /
+              Total Assets(t-1))
 
         with EPS the net income from continuing operations (the earnings before extraordinary
         items of the paper) over the weighted average shares. A persistence near 1 means earnings
@@ -1773,20 +1814,25 @@ class QualityModels:
         smooth earnings (as in the paper, larger values are less desirable).
 
         The earnings management measures of Leuz, Nanda and Wysocki (2003) show how much
-        management smooths the earnings with accruals instead. The formula for them is as
-        follows, each over the `window` years up to the period:
+        management smooths the earnings with accruals instead. Each is taken over the `window`
+        years up to the period: the Operating Earnings Smoothness is below 1 when the reported
+        earnings vary less than the cash flows they come from, the Accruals and Cash Flow
+        Correlation (Spearman the rank correlation, Delta the change from the year before) is
+        strongly negative when accruals absorb the cash flow shocks, and the Accruals Magnitude
+        (Median the median over the years) shows how large the accruals are next to the cash
+        earnings.
 
-            - Operating Earnings Smoothness = σ(Operating Income (t) / Total Assets (t - 1)) /
-              σ(Cash Flow from Operations (t) / Total Assets (t - 1)): below 1 when the reported
-              earnings vary less than the cash flows they come from
-            - Accruals and Cash Flow Correlation = the Spearman rank correlation of the change
-              in accruals and the change in cash flow from operations (both over Total Assets
-              (t - 1)): strongly negative when accruals absorb the cash flow shocks
-            - Accruals Magnitude = the median of |Accruals| / |Cash Flow from Operations|: how
-              large the accruals are next to the cash earnings
+        The formula for them is as follows:
 
-        with the accruals those of the balance sheet, (ΔCurrent Assets - ΔCash) - (ΔCurrent
-        Liabilities - ΔShort Term Debt - ΔTaxes Payable) - Depreciation, as in the paper. Lower
+            - Operating Earnings Smoothness = std(Operating Income / Total Assets(t-1)) /
+              std(Cash Flow from Operations / Total Assets(t-1))
+            - Accruals and Cash Flow Correlation = Spearman(Delta Accruals / Total Assets(t-1),
+              Delta Cash Flow from Operations / Total Assets(t-1))
+            - Accruals Magnitude = Median(abs(Accruals) / abs(Cash Flow from Operations))
+            - Accruals = (Delta Current Assets - Delta Cash) - (Delta Current Liabilities -
+              Delta Short Term Debt - Delta Taxes Payable) - Depreciation
+
+        with the accruals those of the balance sheet, as in the paper. Lower
         smoothness, a more negative correlation and a larger magnitude point at more earnings
         management. The paper measures them per country over its companies; here they are per
         company over the years of the window.
@@ -1933,25 +1979,33 @@ class QualityModels:
         Graham meant them as a minimum of quality and a maximum of price for an investor who
         does not want to analyse companies in depth.
 
+        Recent EPS is the average EPS of the last 3 years and Past EPS that of the 3 years ending
+        ten years earlier, (t-j) is j years earlier, and the minimum runs over the past 10 years
+        (j = 0 to 9) for the earnings stability and the past 20 years (j = 0 to 19) for the
+        dividend record. The strong financial condition asks for current assets of at least twice
+        the current liabilities and long term debt of at most the net current assets, the
+        earnings growth for a recent EPS at least a third above the past one, and the moderate
+        price to assets for a positive recent EPS and book value, with Graham's 15 times earnings
+        and 1.5 times book value (a lower multiple of the one allowing a higher multiple of the
+        other). Criteria Evaluated is the number of criteria that could be evaluated.
+
         The formula is as follows:
 
-            - Adequate Size: Revenue >= minimum_revenue
-            - Strong Financial Condition: Current Assets >= 2 * Current Liabilities and Long Term
-              Debt <= Current Assets - Current Liabilities (net current assets)
-            - Earnings Stability: a positive Net Income in each of the past 10 years
-            - Dividend Record: dividends paid in each of the past 20 years
-            - Earnings Growth: the average EPS of the last 3 years at least a third above the
-              average EPS of the 3 years ending ten years earlier
-            - Moderate Price to Earnings: Price <= 15 * the average EPS of the last 3 years
-            - Moderate Price to Assets: Price / Earnings * Price / Book Value <= 22.5, with the
-              earnings the average EPS of the last 3 years (Graham's 15 times earnings and 1.5
-              times book value, a lower multiple of the one allowing a higher multiple of the
-              other)
-            - Criteria Met = the number of criteria met; Criteria Evaluated = the number that
-              could be evaluated
+            - Recent EPS = (EPS + EPS(t-1) + EPS(t-2)) / 3
+            - Past EPS = (EPS(t-10) + EPS(t-11) + EPS(t-12)) / 3
+            - Adequate Size = 1 if Revenue >= `minimum_revenue`
+            - Strong Financial Condition = 1 if min(Current Assets - 2 * Current Liabilities,
+              Current Assets - Current Liabilities - Long Term Debt) >= 0
+            - Earnings Stability = 1 if min(Net Income(t-j)) > 0
+            - Dividend Record = 1 if min(abs(Dividends Paid(t-j))) > 0
+            - Earnings Growth = 1 if Recent EPS >= Past EPS + abs(Past EPS) / 3
+            - Moderate Price to Earnings = 1 if Price <= 15 * Recent EPS
+            - Moderate Price to Assets = 1 if Price / Recent EPS * Price / Book Value per Share <= 22.5
+            - Criteria Met = sum(c=1..7, Criterion_c)
 
-        Every criterion is 1 when met, 0 when not and NaN when the statements do not go back far
-        enough (the dividend record needs 20 years of statements, the earnings growth 13).
+        Every criterion is 1 when the condition of its line holds, 0 when not and NaN when the
+        statements do not go back far enough (the dividend record needs 20 years of statements,
+        the earnings growth 13); Criteria Met adds the criteria that could be evaluated.
 
         For more information, see the following sources:
 
@@ -2063,10 +2117,12 @@ class QualityModels:
 
         Richard Sloan showed that earnings driven by accruals are less persistent than cash
         earnings and that companies with high accruals earn lower future returns (the accrual
-        anomaly).
+        anomaly). Delta is the change over the year.
 
-            - Balance Sheet Accruals Ratio = [(ΔCurrent Assets - ΔCash) - (ΔCurrent
-              Liabilities - ΔShort-term Debt - ΔTaxes Payable) - Depreciation] / Average
+        The formula is as follows:
+
+            - Balance Sheet Accruals Ratio = ((Delta Current Assets - Delta Cash) - (Delta Current
+              Liabilities - Delta Short Term Debt - Delta Taxes Payable) - Depreciation) / Average
               Total Assets
             - Cash Flow Accruals Ratio = (Net Income - Cash Flow from Operations - Cash Flow
               from Investing) / Average Total Assets
@@ -2188,17 +2244,17 @@ class QualityModels:
         The formula is as follows:
 
             - Total Accruals = (Net Income - Cash Flow from Operations) / Total Assets(t-1)
-            - Estimation: Total Accruals = a1 × 1 / A(t-1) + a2 × ΔRevenue / A(t-1) +
-              a3 × PPE / A(t-1) + e
-            - Non-Discretionary Accruals = a1 × 1 / A(t-1) +
-              a2 × (ΔRevenue - ΔReceivables) / A(t-1) + a3 × PPE / A(t-1)
-            - Discretionary Accruals = Total Accruals - Non-Discretionary Accruals
-            - Discretionary Accruals to Net Income = Discretionary Accruals × A(t-1) / |Net Income|
+            - Total Accruals = a_1 * 1 / A(t-1) + a_2 * Delta Revenue / A(t-1) + a_3 * PPE / A(t-1) + e
+            - Non Discretionary Accruals = a_1 * 1 / A(t-1) +
+              a_2 * (Delta Revenue - Delta Receivables) / A(t-1) + a_3 * PPE / A(t-1)
+            - Discretionary Accruals = Total Accruals - Non Discretionary Accruals
+            - Discretionary Accruals to Net Income = Discretionary Accruals * A(t-1) / abs(Net Income)
 
-        Here A(t-1) is the total assets at the start of the year, ΔRevenue and
-        ΔReceivables the changes over the year and PPE the property, plant and equipment
-        at the end of it. The coefficients a1, a2 and a3 are estimated with ordinary least
-        squares without an intercept, as in Jones (1991); with an intercept a constant a0
+        Here A(t-1) is the total assets at the start of the year, Delta Revenue and
+        Delta Receivables the changes over the year and PPE the property, plant and equipment
+        at the end of it. The second line is the estimation (Jones, 1991). The coefficients
+        a_1, a_2 and a_3 are estimated with ordinary least squares without an intercept, as in
+        Jones (1991); with an intercept a constant a_0
         is added to the estimation and the Non-Discretionary Accruals (Kothari, Leone and
         Wasley, 2005).
 
@@ -2394,24 +2450,25 @@ class QualityModels:
 
         The formula is as follows:
 
-            - Current Operating Assets (COA) = Current Assets - Cash and Short Term Investments
-            - Current Operating Liabilities (COL) = Current Liabilities - Short Term Debt
-            - Non-Current Operating Assets (NCOA) = Total Assets - Current Assets - Long Term
-              Investments
-            - Non-Current Operating Liabilities (NCOL) = Total Liabilities - Current Liabilities -
-              Long Term Debt
-            - Financial Liabilities (FINL) = Short Term Debt + Long Term Debt + Preferred Stock
-            - Change in Working Capital = ΔCOA - ΔCOL
-            - Change in Net Non-Current Operating Assets = ΔNCOA - ΔNCOL
-            - Change in Net Financial Assets = ΔShort Term Investments + ΔLong Term Investments -
-              ΔFINL
-            - Total Accruals = Change in Working Capital + Change in Net Non-Current Operating
+            - COA = Current Assets - Cash and Short Term Investments
+            - COL = Current Liabilities - Short Term Debt
+            - NCOA = Total Assets - Current Assets - Long Term Investments
+            - NCOL = Total Liabilities - Current Liabilities - Long Term Debt
+            - FINL = Short Term Debt + Long Term Debt + Preferred Stock
+            - Change in Working Capital = Delta COA - Delta COL
+            - Change in Net Non Current Operating Assets = Delta NCOA - Delta NCOL
+            - Change in Net Financial Assets = Delta Short Term Investments + Delta Long Term Investments -
+              Delta FINL
+            - Total Accruals = Change in Working Capital + Change in Net Non Current Operating
               Assets + Change in Net Financial Assets
 
-        Every change is over the average of the total assets at the start and the end of the
-        year. The total accruals are the change in the common equity other than the cash:
-        Δ(Total Assets - Total Liabilities - Preferred Stock - Cash), with the short term
-        investments counted as financial assets.
+        COA are the Current Operating Assets, COL the Current Operating Liabilities, NCOA the
+        Non-Current Operating Assets, NCOL the Non-Current Operating Liabilities, FINL the
+        Financial Liabilities and Delta the change over the year. Every change is over the
+        average of the total assets at the start and the end of the year. The total accruals are
+        the change in the common equity other than the cash, the change of Total Assets - Total
+        Liabilities - Preferred Stock - Cash, with the short term investments counted as
+        financial assets.
 
         For more information, see the following papers:
 
@@ -2544,11 +2601,14 @@ class QualityModels:
 
             - Total Accruals = Net Income + Depreciation and Amortization - Cash Flow from
               Operations
-            - Operating Accruals = ΔAccounts Receivable + ΔInventory + ΔPrepaids - ΔAccounts
-              Payable - ΔTaxes Payable
-            - Non-Operating Accruals = Total Accruals - Operating Accruals
-            - Conservatism = -(Non-Operating Accruals summed over the years) / the average of
-              the Total Assets of those years
+            - Operating Accruals = Delta Accounts Receivable + Delta Inventory + Delta Prepaids -
+              Delta Accounts Payable - Delta Taxes Payable
+            - Non Operating Accruals = Total Accruals - Operating Accruals
+            - Conservatism = -sum(j=0..Y-1, Non Operating Accruals(t-j)) / Average Total Assets
+            - Average Total Assets = sum(j=0..Y-1, Total Assets(t-j)) / Y
+
+        Delta is the change over the year, (t-j) j years earlier and Y the number of years
+        accumulated.
 
         A higher value means more conservative accounting; a negative value means the
         company booked more non-operating gains than charges over the years.
@@ -2659,12 +2719,16 @@ class QualityModels:
 
         The formula is as follows:
 
-            - Expected Share (d) = log10(1 + 1/d), d = 1, ..., 9
-            - Mean Absolute Deviation (FSD Score) = Σ |Actual Share (d) - Expected Share (d)| / 9
-            - Kolmogorov-Smirnov Statistic = max over d of |Σ Actual Share (1..d) - Σ Expected
-              Share (1..d)|
-            - Critical Value = 1.36 / √N, with N the number of items: the Kolmogorov-Smirnov
-              statistic above which the digits depart from Benford's law at the 5% level
+            - Expected Share_d = ln(1 + 1 / d) / ln(10)
+            - Mean Absolute Deviation = sum(d=1..9, abs(Actual Share_d - Expected Share_d)) / 9
+            - Kolmogorov Smirnov Statistic = max(abs(sum(j=1..d, Actual Share_j) -
+              sum(j=1..d, Expected Share_j)))
+            - Critical Value = 1.36 / sqrt(N)
+
+        The first digit d runs from 1 to 9, the maximum runs over d, the Mean Absolute Deviation
+        is the FSD Score, and N is the number of items. The Critical Value is the
+        Kolmogorov-Smirnov statistic above which the digits depart from Benford's law at the 5%
+        level.
 
         For more information, see the following papers and book:
 
@@ -2787,11 +2851,15 @@ class QualityModels:
 
         The formula is as follows:
 
-            - ΔEPS (t) = EPS (t) - EPS (t - one year)
-            - Earnings Increase Streak = the number of consecutive periods up to t with
-              ΔEPS > 0, counted up to 8
-            - Earnings Consistency = mean(ΔEPS) / mean(|ΔEPS|) over the window of years up to
-              t, from -1 (every change a decline) to 1 (every change an increase)
+            - Delta EPS = EPS - EPS(t-k)
+            - Earnings Increase Streak = min(Earnings Increase Streak(t-1) + 1, 8) if Delta EPS > 0
+            - Earnings Increase Streak = 0 if Delta EPS <= 0
+            - Earnings Consistency = mean(Delta EPS) / mean(abs(Delta EPS))
+
+        EPS(t-k) is the EPS a year earlier, so the streak counts the consecutive periods up to t
+        with a rise, up to 8; a period with an unknown change is NaN and starts the count again. The means run
+        over the window of years up to t, so the consistency runs from -1 (every change a
+        decline) to 1 (every change an increase).
 
         With quarterly statements every quarter is compared with the same quarter a year
         earlier, as in the papers.

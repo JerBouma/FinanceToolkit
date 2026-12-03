@@ -182,7 +182,7 @@ def get_receivables_turnover(
 
     The formula is as follows:
 
-        Receivables Turnover = Net Credit Sales / Average Accounts Receivable
+    - Receivables Turnover = Net Credit Sales / Average Accounts Receivable
 
     Args:
         average_accounts_receivable (float or pd.Series): Average accounts receivable of the company.
@@ -376,7 +376,7 @@ def get_working_capital_turnover_ratio(
 
     The formula is as follows:
 
-        Working Capital Turnover Ratio = Revenue / Average Working Capital
+    - Working Capital Turnover Ratio = Revenue / Average Working Capital
 
     Args:
         revenue (float or pd.Series): Total revenue of the company.
@@ -422,7 +422,7 @@ def get_capex_intensity(
 
     The formula is as follows:
 
-        Capex Intensity = |Capital Expenditure| / Revenue
+    - Capex Intensity = abs(Capital Expenditure) / Revenue
 
     Capital expenditure is reported as a negative cash outflow, so its magnitude is
     used. A revenue of zero or less gives NaN.
@@ -452,7 +452,7 @@ def get_capex_to_depreciation_ratio(
 
     The formula is as follows:
 
-        Capex to Depreciation = |Capital Expenditure| / Depreciation and Amortization
+    - Capex to Depreciation = abs(Capital Expenditure) / Depreciation and Amortization
 
     Capital expenditure is reported as a negative cash outflow, so its magnitude is
     used. Depreciation and amortization of zero or less gives NaN.
@@ -483,7 +483,7 @@ def get_net_capital_expenditure(
 
     The formula is as follows:
 
-        Net Capital Expenditure = |Capital Expenditure| - Depreciation and Amortization
+    - Net Capital Expenditure = abs(Capital Expenditure) - Depreciation and Amortization
 
     Capital expenditure is reported as a negative cash outflow, so its magnitude is
     used. A negative value means the company invests less than its assets depreciate.
@@ -514,7 +514,7 @@ def get_asset_growth(
 
     The formula is as follows:
 
-        Asset Growth = (Total Assets - Beginning Total Assets) / Beginning Total Assets
+    - Asset Growth = (Total Assets - Beginning Total Assets) / Beginning Total Assets
 
     Beginning total assets of zero or less give NaN.
 
@@ -549,9 +549,9 @@ def get_net_operating_assets(
 
     The formula is as follows:
 
-        Operating Assets = Total Assets - Cash and Short Term Investments
-        Operating Liabilities = Total Assets - Short Term Debt - Long Term Debt - Total Equity
-        Net Operating Assets = (Operating Assets - Operating Liabilities) / Beginning Total Assets
+    - Operating Assets = Total Assets - Cash and Short Term Investments
+    - Operating Liabilities = Total Assets - Short Term Debt - Long Term Debt - Total Equity
+    - Net Operating Assets = (Operating Assets - Operating Liabilities) / Beginning Total Assets
 
     The total equity is the common equity, preferred stock and minority interest that
     the paper deducts separately. Beginning total assets of zero or less give NaN.
@@ -592,7 +592,7 @@ def get_capex_to_operating_cash_flow_ratio(
 
     The formula is as follows:
 
-        Capex to Operating Cash Flow = |Capital Expenditure| / Cash Flow from Operations
+    - Capex to Operating Cash Flow = abs(Capital Expenditure) / Cash Flow from Operations
 
     Capital expenditure is reported as a negative cash outflow, so its magnitude is used.
     A cash flow from operations of zero or less gives NaN. It is the inverse of the
@@ -621,7 +621,7 @@ def get_intangibles_to_total_assets_ratio(
 
     The formula is as follows:
 
-        Intangibles to Total Assets = Goodwill and Intangible Assets / Total Assets
+    - Intangibles to Total Assets = Goodwill and Intangible Assets / Total Assets
 
     Args:
         goodwill_and_intangible_assets (float or pd.Series): Goodwill and intangible assets.
@@ -642,7 +642,7 @@ def get_amount_per_employee(
 
     The formula is as follows:
 
-        Amount per Employee = Amount / Employee Count
+    - Amount per Employee = Amount / Employee Count
 
     An employee count of zero or less gives NaN.
 
@@ -668,10 +668,13 @@ def get_abnormal_capital_investment(
     Titman, Wei and Xie find that companies that raise their capital investment well above
     its usual level earn lower returns afterwards, as investors underreact to empire building.
 
+    CE is the capital expenditure over revenue and CE(t-k) its value k years earlier (`year` periods apart). A
+    revenue or an average of the three earlier years of zero or less gives NaN.
+
     The formula is as follows:
 
-        - CE (t) = |Capital Expenditure (t)| / Revenue (t)
-        - Abnormal Capital Investment (t) = CE (t) / ((CE (t - 1) + CE (t - 2) + CE (t - 3)) / 3) - 1
+    - CE = abs(Capital Expenditure) / Revenue
+    - Abnormal Capital Investment = CE / ((CE(t-1) + CE(t-2) + CE(t-3)) / 3) - 1
 
     Also known as: abnormal capital expenditure, abnormal investment, CI.
 
@@ -707,9 +710,12 @@ def get_investment_to_assets(
     find that high-investment companies earn lower returns, which is the investment factor of
     Chen, Novy-Marx and Zhang (2011) and the q-factor model of Hou, Xue and Zhang (2015).
 
+    PPE is the property, plant and equipment, Delta the change over the year (`year` periods) and
+    Total Assets(t-1) the total assets a year earlier; those of zero or less give NaN.
+
     The formula is as follows:
 
-        - Investment-to-Assets = (ΔProperty, Plant and Equipment + ΔInventory) / Total Assets (t - 1)
+    - Investment to Assets = (Delta PPE + Delta Inventory) / Total Assets(t-1)
 
     Also known as: I/A, investment-to-assets, physical investment.
 
@@ -750,9 +756,11 @@ def get_operating_leverage(
     move more with its sales. Novy-Marx finds that operating leverage predicts returns within
     industries: companies with higher operating leverage earn higher returns.
 
+    SGA Expenses are the selling, general and administrative expenses.
+
     The formula is as follows:
 
-        - Operating Leverage = (Cost of Goods Sold + Selling, General and Administrative Expenses) / Total Assets
+    - Operating Leverage = (Cost of Goods Sold + SGA Expenses) / Total Assets
 
     Also known as: OL, operating leverage (Novy-Marx), operating costs to assets.
 
@@ -782,11 +790,14 @@ def get_inventory_investment(
     Thomas and Zhang find that the inventory changes drive most of the accrual anomaly:
     companies that build up inventory earn lower returns afterwards.
 
+    Delta Inventory is the change in inventory over the year (`year` periods).
+
     The formula is as follows:
 
-        - Inventory Investment = ΔInventory / Average Total Assets
+    - Inventory Investment = Delta Inventory / Average Total Assets
 
-    The average total assets are those at the start and the end of the year.
+    The average total assets are those at the start and the end of the year; an average of zero or less
+    gives NaN.
 
     Also known as: inventory changes, ChInv, ΔInventory to assets.
 
@@ -824,13 +835,16 @@ def get_capital_allocation(
 
     The formula is as follows:
 
-        - Capital Expenditure = |Capital Expenditure|
-        - Research and Development = Research and Development Expenses
-        - Acquisitions = max(-Acquisitions, 0)
-        - Working Capital = max(-Change in Working Capital, 0)
-        - Dividends = |Dividends Paid|
-        - Share Repurchases = |Common Stock Repurchased|
-        - Share of a Use = Use / Sum of the Uses
+    - Capital Expenditure = abs(Capital Expenditure)
+    - Research and Development = Research and Development Expenses
+    - Acquisitions = max(-Acquisitions, 0)
+    - Working Capital = max(-Change in Working Capital, 0)
+    - Dividends = abs(Dividends Paid)
+    - Share Repurchases = abs(Common Stock Repurchased)
+    - Share_i = Use_i / sum(j=1..6, Use_j)
+
+    With `relative`, each of the six uses (Use_i) is returned as its share of their sum (Share_i); a sum of
+    zero gives NaN.
 
     The cash flow statement reports the outflows as negatives. A net inflow from
     acquisitions (a divestiture) or a release of working capital is a source of capital
@@ -888,7 +902,7 @@ def get_cash_turnover_ratio(
 
     The formula is as follows:
 
-        Cash Turnover Ratio = Revenue / Average Cash and Short Term Investments
+    - Cash Turnover Ratio = Revenue / Average Cash and Short Term Investments
 
     An average of zero or less gives NaN.
 
@@ -918,15 +932,15 @@ def get_fixed_asset_age(
     Calculate how fast the fixed assets are written off and how old they are: the depreciation rate, the average
     age, the useful life and the remaining life of the property, plant and equipment.
 
+    Net PPE and Gross PPE are the net and gross property, plant and equipment, and the accumulated depreciation
+    is taken as a positive amount.
+
     The formulas are as follows:
 
-        Depreciation Rate = Depreciation and Amortization / Net Property, Plant and Equipment
-
-        Average Age = Accumulated Depreciation / Depreciation and Amortization
-
-        Useful Life = Gross Property, Plant and Equipment / Depreciation and Amortization
-
-        Remaining Life = Net Property, Plant and Equipment / Depreciation and Amortization
+    - Depreciation Rate = Depreciation and Amortization / Net PPE
+    - Average Age = abs(Accumulated Depreciation) / Depreciation and Amortization
+    - Useful Life = Gross PPE / Depreciation and Amortization
+    - Remaining Life = Net PPE / Depreciation and Amortization
 
     A depreciation or property, plant and equipment of zero or less gives NaN.
 
@@ -972,10 +986,8 @@ def get_net_long_term_asset_turnover(
 
     The formula is as follows:
 
-        Net Long-Term Asset Turnover = Revenue / Average Net Long-Term Assets
-
-        Net Long-Term Assets = (Total Assets - Total Current Assets) - (Total Non Current
-            Liabilities - Long Term Debt)
+    - Net Long Term Asset Turnover = Revenue / Average Net Long Term Assets
+    - Net Long Term Assets = (Total Assets - Total Current Assets) - (Total Non Current Liabilities - Long Term Debt)
 
     Net long-term assets of zero or less give NaN.
 
@@ -1007,17 +1019,22 @@ def get_fundamental_signals(
     the growth of inventory, receivables, gross margin and overhead against the growth of the sales, and the change
     of the effective tax rate, each a sign of earnings that will not last when positive.
 
+    X(t-k) is an item k years earlier (`year` periods apart), Change X the change of an item X against its
+    expectation, SGA Expenses the selling, general and administrative expenses and ETR the effective tax rate.
+
     The formula is as follows:
 
-        - %ΔX = (X_t - E[X_t]) / E[X_t], E[X_t] = (X_(t-1) + X_(t-2)) / 2
-        - Inventory = %ΔInventory - %ΔSales
-        - Receivables = %ΔReceivables - %ΔSales
-        - Gross Margin = %ΔSales - %ΔGross Profit
-        - Selling and Administrative = %ΔSG&A - %ΔSales
-        - Effective Tax Rate = (Mean ETR_(t-1 .. t-3) - ETR_t) * (EPS_t - EPS_(t-1)) / Price_(t-1)
+    - Expected X = (X(t-1) + X(t-2)) / 2
+    - Change X = (X - Expected X) / Expected X
+    - Inventory = Change Inventory - Change Revenue
+    - Receivables = Change Receivables - Change Revenue
+    - Gross Margin = Change Revenue - Change Gross Profit
+    - Selling and Administrative = Change SGA Expenses - Change Revenue
+    - Effective Tax Rate = ((ETR(t-1) + ETR(t-2) + ETR(t-3)) / 3 - ETR) * (EPS - EPS(t-1)) / Price(t-1)
 
     The expectation is the average of the two years before, or the year before when only
-    that is known; an expectation of zero or less gives NaN.
+    that is known; an expectation of zero or less gives NaN, as does a price a year earlier of
+    zero or less.
 
     Also known as: Abarbanell-Bushee signals, Lev-Thiagarajan signals, GrSaleToGrInv.
 
@@ -1074,12 +1091,21 @@ def get_research_and_development_surprise(
     Calculate the R&D surprise of Eberhart, Maxwell and Siddique (2004): whether a company that does research
     raised its research and development expenses by an economically large amount.
 
+    RD are the research and development expenses and RD(t-1) those a year earlier (`year` periods apart). The
+    surprise is 1 when all four of the research intensity to revenue, the research intensity to assets, the
+    growth of the expenses and the growth of the intensity to assets exceed the `threshold` (5% by default),
+    so when their minimum does, and 0 otherwise.
+
     The formula is as follows:
 
-        R&D Surprise = 1 when R&D / Revenue > 5%, R&D / Total Assets > 5%, the growth of R&D >
-            5% and the growth of R&D / Total Assets > 5% over the year, else 0
+    - RD to Assets = RD / Total Assets
+    - RD Growth = RD / RD(t-1) - 1
+    - RD to Assets Growth = RD to Assets / RD to Assets(t-1) - 1
+    - RD Surprise = 1 if min(RD / Revenue, RD to Assets, RD Growth, RD to Assets Growth) > `threshold`
+    - RD Surprise = 0 if min(RD / Revenue, RD to Assets, RD Growth, RD to Assets Growth) <= `threshold`
 
-    A period without the values of a year earlier is NaN.
+    A ratio with a denominator of zero or less does not exceed the threshold. A period without the values of
+    a year earlier is NaN.
 
     Also known as: SurpriseRD, R&D increase, unexpected R&D increase.
 
@@ -1118,11 +1144,12 @@ def get_research_and_development_capital(
     Calculate the R&D capital to assets of Li (2011): the research and development of the past five years, each
     year 20% depreciated, against the total assets.
 
+    RD are the research and development expenses and RD(t-k) those k years earlier (`year` periods apart).
+
     The formula is as follows:
 
-        R&D Capital = R&D_t + 0.8 * R&D_(t-1) + 0.6 * R&D_(t-2) + 0.4 * R&D_(t-3) + 0.2 * R&D_(t-4)
-
-        R&D Capital to Assets = R&D Capital / Total Assets
+    - RD Capital = RD + 0.8 * RD(t-1) + 0.6 * RD(t-2) + 0.4 * RD(t-3) + 0.2 * RD(t-4)
+    - RD Capital to Assets = RD Capital / Total Assets
 
     A year without a reported expense leaves the capital NaN. Total assets of zero or less
     give NaN.

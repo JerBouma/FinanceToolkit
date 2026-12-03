@@ -100,9 +100,12 @@ def get_excess_return(
     The past excess return of Shumway (2001).
 
     It is the return of the company over the months (cumulated from the monthly returns)
-    minus the return of the market over the same months.
+    minus the return of the market over the same months, with r_m and Market Return_m the
+    returns of the company and the market in month m of the M months.
 
-        - EXRET = Π (1 + r(month)) - Π (1 + m(month))
+    The formula is as follows:
+
+        - EXRET = prod(m=1..M, 1 + r_m) - prod(m=1..M, 1 + Market Return_m)
 
     Args:
         company_returns (list[pd.DataFrame]): The monthly returns of the companies.
@@ -129,10 +132,13 @@ def get_residual_sigma(
 
     It is the standard deviation of the residual of a regression of the company's monthly
     returns on the market's monthly returns over the months, the standard error of the
-    regression:
+    regression, with r_m and Market Return_m the returns of the company and the market in month
+    m of the N months and e_m the residuals.
 
-        - r(month) = a + b * m(month) + e(month)
-        - SIGMA = sqrt(Σ e² / (N - 2))
+    The formula is as follows:
+
+        - r_m = a + b * Market Return_m + e_m
+        - SIGMA = sqrt(sum(m=1..N, e_m^2) / (N - 2))
 
     Args:
         company_returns (list[pd.DataFrame]): The monthly returns of the companies.
@@ -175,9 +181,14 @@ def get_shumway_score(
     The hazard score of Shumway (2001), Table 6: the logit of the probability of bankruptcy
     in the following year.
 
-        - Combined (panel B): H = -13.303 - 1.982 NI/TA + 3.593 TL/TA - 0.467 RELSIZE - 1.809
-          EXRET + 5.791 SIGMA
-        - Market (panel A): H = -12.027 - 0.503 RELSIZE - 2.072 EXRET + 9.834 SIGMA
+    The formula is as follows:
+
+        - Combined H = -13.303 - 1.982 * NITA + 3.593 * TLTA - 0.467 * RELSIZE - 1.809 * EXRET +
+          5.791 * SIGMA
+        - Market H = -12.027 - 0.503 * RELSIZE - 2.072 * EXRET + 9.834 * SIGMA
+
+    Combined H is the combined model (Table 6, panel B) and Market H the market model (panel A);
+    NITA is the NI/TA and TLTA the TL/TA.
 
     Args:
         net_income_to_total_assets (pd.DataFrame | float): NI/TA (unused by the market model).

@@ -172,6 +172,10 @@ class CommoditiesEconomics:
         Also known as: futures term structure, forward curve, generic futures, nearby
         futures.
 
+        Data source:
+        - Yahoo Finance, futures contracts on NYMEX, COMEX and CBOT (CL, NG, GC, SI, HG, ZC, ZW, ZS; e.g. CLZ26.NYM):
+          https://finance.yahoo.com/markets/commodities/
+
         Args:
             commodity (str | list[str] | None, optional): The commodity, or a list of them, to retrieve the curve for.
                 Options are: "Crude Oil" (WTI crude oil), "Natural Gas" (Henry Hub natural gas), "Gold" (gold),
@@ -285,12 +289,12 @@ class CommoditiesEconomics:
         gas, the metals) the November 2027 contract, 11 months later, and for corn's
         December 2026 front the September 2027 contract, 9 months later.
 
-        The formulas are as follows:
+        The formula is as follows, with Months the months between the front and the far contract:
 
-            Spread = Front - Far
-            Slope = Far / Front - 1
-            Roll Yield = ln(Front / Far) x 12 / Months
-            Roll Return = Front / Next - 1
+        - Spread = Front - Far
+        - Slope = Far / Front - 1
+        - Roll Yield = ln(Front / Far) * 12 / Months
+        - Roll Return = Front / Next - 1
 
         The spread follows the exchange quote of a calendar spread, nearby minus deferred,
         so it is positive in backwardation, and its widest backwardation is its maximum.

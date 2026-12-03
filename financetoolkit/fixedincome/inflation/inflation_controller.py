@@ -150,18 +150,17 @@ class InflationFixedIncome(MarketsFixedIncome):
 
         The formula is as follows:
 
-        - Zero-Coupon Inflation Swap Rate: K(T) = (1 + n(T)) / (1 + r(T)) - 1
-        - Forward Year-on-Year Rate: f_i = (1 + K(i))^i / (1 + K(i - 1))^(i - 1) - 1
-        - Year-on-Year Inflation Swap Rate = SUM(P(i) f_i) / SUM(P(i)), over i = 1, ..., T
+        - K(T) = (1 + n(T)) / (1 + r(T)) - 1
+        - f_i = (1 + K(i))^i / (1 + K(i - 1))^(i - 1) - 1
+        - Year on Year Inflation Swap Rate = sum(i=1..T, P(i) * f_i) / sum(i=1..T, P(i))
 
-        where n(T) and r(T) are the annually compounded nominal and real zero-coupon rates of
-        maturity T and P(i) = (1 + n(i))^(-i) the nominal discount factor. The nominal zero
-        rates are bootstrapped from the government par yield curve (see
-        `get_zero_coupon_curve`), the real ones from the real par yields of the
-        inflation-linked bonds with their coupons (twice a year for TIPS, once for German
-        inflation-linked German federal securities), held at the shortest quoted real yield before its maturity.
-        Every rate is annually compounded. The year-on-year rates carry no convexity
-        adjustment, which needs the volatilities of real and nominal rates: it is a few basis
+        where K(T) is the zero-coupon inflation swap rate, f_i the forward year-on-year rate, n(T) and r(T) are the
+        annually compounded nominal and real zero-coupon rates of maturity T and P(i) = (1 + n(i))^(-i) the nominal
+        discount factor. The nominal zero rates are bootstrapped from the government par yield curve (see
+        `get_zero_coupon_curve`), the real ones from the real par yields of the inflation-linked bonds with their
+        coupons (twice a year for TIPS, once for German inflation-linked German federal securities), held at the
+        shortest quoted real yield before its maturity. Every rate is annually compounded. The year-on-year rates
+        carry no convexity adjustment, which needs the volatilities of real and nominal rates: it is a few basis
         points up to ten years.
 
         Referenced against:
@@ -304,12 +303,15 @@ class InflationFixedIncome(MarketsFixedIncome):
 
         The formula is as follows:
 
-        - I(m) = I(0) * (1 + K(m / 12))^(m / 12) * S_(month of m) / S_(base month)
+        - I(m) = I(0) * (1 + K(m / 12))^(m / 12) * S_M / S_B
         - K(T) = (1 + n(T)) / (1 + r(T)) - 1
-        - s_k = MEAN(ln(I_t / I_(t-1)) in calendar month k) - MEAN(ln(I_t / I_(t-1)))
-        - S_k = exp(s_1 + ... + s_k), scaled so that PRODUCT(S_k) = 1
+        - s_k = Mean_k(ln(I_t / I_{t-1})) - mean(ln(I_t / I_{t-1}))
+        - C_k = sum(j=1..k, s_j)
+        - S_k = exp(C_k - sum(j=1..12, C_j) / 12)
 
-        where I(0) is the CPI of the base month, m the months after it, K the annually
+        where Mean_k is the mean over the months of calendar month k, so the twelve S_k multiply
+        to 1, S_M is the seasonal factor of the calendar month of m, S_B that of the base month,
+        I(0) is the CPI of the base month, m the months after it, K the annually
         compounded zero-coupon inflation swap rate (interpolated linearly between whole
         years), n and r the annually compounded nominal and real zero rates of the Treasury
         and TIPS curves and S the seasonal factors (all 1 without seasonality). The base month

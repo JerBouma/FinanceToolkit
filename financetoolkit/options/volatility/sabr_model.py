@@ -49,16 +49,19 @@ def get_sabr_volatility(
 
     The formula for the expansion of Hagan et al. is as follows:
 
-    - σ(K) = α / ((F * K)^((1 - β) / 2) * D) * (z / x(z)) * (1 + I * T)
-    - D = 1 + (1 - β)² / 24 * ln²(F / K) + (1 - β)⁴ / 1920 * ln⁴(F / K)
-    - z = ν / α * (F * K)^((1 - β) / 2) * ln(F / K)
-    - x(z) = ln((sqrt(1 - 2 * ρ * z + z²) + z - ρ) / (1 - ρ))
-    - I = (1 - β)² / 24 * α² / (F * K)^(1 - β) + ρ * β * ν * α / (4 * (F * K)^((1 - β) / 2)) + (2 - 3 * ρ²) / 24 * ν²
+    - sigma(K) = alpha / ((F * K)^((1 - beta) / 2) * D) * (z / x(z)) * (1 + I * T)
+    - D = 1 + (1 - beta)^2 / 24 * ln(F / K)^2 + (1 - beta)^4 / 1920 * ln(F / K)^4
+    - z = nu / alpha * (F * K)^((1 - beta) / 2) * ln(F / K)
+    - x(z) = ln((sqrt(1 - 2 * rho * z + z^2) + z - rho) / (1 - rho))
+    - I = (1 - beta)^2 / 24 * alpha^2 / (F * K)^(1 - beta) + rho * beta * nu * alpha / (4 * (F * K)^((1 - beta) / 2)) +
+      (2 - 3 * rho^2) / 24 * nu^2
 
-    With Obłój's correction the leading term is replaced by:
+    With Obłój's correction the leading term is replaced, with x(z) and I as above. The formula for Obłój's
+    correction is as follows:
 
-    - σ(K) = ν * ln(F / K) / x(z) * (1 + I * T)
-    - z = ν / α * (F^(1 - β) - K^(1 - β)) / (1 - β), or ν / α * ln(F / K) when β = 1
+    - sigma(K) = nu * ln(F / K) / x(z) * (1 + I * T)
+    - z = nu / alpha * (F^(1 - beta) - K^(1 - beta)) / (1 - beta) if beta < 1
+    - z = nu / alpha * ln(F / K) if beta = 1
 
     Where K is the strike price, F the forward price, T the time to expiration in years, α
     the initial volatility, β the elasticity (0 is normal, 1 lognormal), ρ the correlation
@@ -170,10 +173,10 @@ def get_sabr_alpha(
 
     The formula is as follows:
 
-    - c3 * α³ + c2 * α² + c1 * α - σ_ATM * F^(1 - β) = 0
-    - c3 = (1 - β)² * T / (24 * F^(2 - 2β))
-    - c2 = ρ * β * ν * T / (4 * F^(1 - β))
-    - c1 = 1 + (2 - 3ρ²) * ν² * T / 24
+    - c_3 * alpha^3 + c_2 * alpha^2 + c_1 * alpha - sigma_ATM * F^(1 - beta) = 0
+    - c_3 = (1 - beta)^2 * T / (24 * F^(2 - 2 * beta))
+    - c_2 = rho * beta * nu * T / (4 * F^(1 - beta))
+    - c_1 = 1 + (2 - 3 * rho^2) * nu^2 * T / 24
 
     Where σ_ATM is the at-the-money Black volatility, F the forward price (plus the shift),
     T the time to expiration in years and β, ρ and ν the other SABR parameters. Fixing α

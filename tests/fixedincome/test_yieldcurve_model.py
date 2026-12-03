@@ -267,3 +267,36 @@ def test_get_yield_curve_butterfly():
     ) == pytest.approx(0.003)
     with pytest.raises(TypeError):
         yieldcurve_model.get_yield_curve_butterfly(0.04, "0.045", 0.047)
+
+
+def test_forward_rate_matches_quantlib():
+    # QuantLib 1.44 ZeroCurve (Compounded, Annual) with nodes of 4% at 2 years and 4.5% at
+    # 5 years: forwardRate(2, 5, Compounded, Annual).
+    assert yieldcurve_model.get_forward_rate(0.04, 0.045, 2, 5) == pytest.approx(
+        0.04834668091167349, abs=1e-14
+    )
+
+
+def test_par_yield_matches_quantlib():
+    # QuantLib 1.44, a semi-annual FixedRateBond on Thirty360(BondBasis) maturing 15 January 2031
+    # on a ZeroCurve (Compounded, Semiannual) with a node on every cash flow date.
+    # Settled on a coupon date (15 January 2026, 5 years), BondFunctions.atmRate at a clean
+    # price of 100 gives 0.048601801570043186.
+    on_coupon_date = pd.Series(
+        [0.040 + 0.001 * node for node in range(10)],
+        index=[0.5 * (node + 1) for node in range(10)],
+    )
+    assert yieldcurve_model.get_par_yield(on_coupon_date, 5, 2) == pytest.approx(
+        0.048601801570043186, abs=1e-12
+    )
+
+    # Settled on 15 April 2026 (4.75 years): the bond with this coupon has a QuantLib clean
+    # price of 100.00000000000007. BondFunctions.atmRate gives the same coupon when the
+    # bond it is given carries it, since it takes the accrued interest of that bond's coupon.
+    between_coupon_dates = pd.Series(
+        [0.040 + 0.001 * node for node in range(10)],
+        index=[0.25 + 0.5 * node for node in range(10)],
+    )
+    assert yieldcurve_model.get_par_yield(
+        between_coupon_dates, 4.75, 2
+    ) == pytest.approx(0.048654972769296465, abs=1e-12)

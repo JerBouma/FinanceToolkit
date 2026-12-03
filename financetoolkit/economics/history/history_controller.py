@@ -102,6 +102,10 @@ class HistoryEconomics(PricesEconomics):
         Also known as: rate of return on everything, long-run returns, JST macrohistory,
         historical equity premium.
 
+        Data source:
+        - Jordà-Schularick-Taylor Macrohistory Database, JST Macrohistory Database (R6):
+          https://www.macrohistory.net/database/
+
         Args:
             asset_class (str, optional): The asset class. Options are: "equity" (dividends reinvested),
                 "housing" (rental income included), "bonds" (long-term government bonds, coupons included),
@@ -237,12 +241,20 @@ class HistoryEconomics(PricesEconomics):
         real value. Only deflate series in money, such as prices, in the currency of that
         country: rates, indices and growth rates are not amounts of money.
 
-        - Real Value (t) = Value (t) * CPI (latest year) / CPI (t)
+        The formula is as follows, with CPI_Latest the index of the latest year:
+
+        - Real Value = Value * CPI_Latest / CPI
 
         See definition: https://www.bankofengland.co.uk/statistics/research-datasets
 
         Also known as: three centuries of macroeconomic data, BoE millennium dataset, long
         run UK data.
+
+        Data source:
+        - Bank of England, A millennium of macroeconomic data for the UK (A1. Headline series):
+          https://www.bankofengland.co.uk/statistics/research-datasets
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             series (list[str] | str | None, optional): The series to include, matched on
@@ -399,6 +411,10 @@ class HistoryEconomics(PricesEconomics):
         Also known as: DNB scenarioset, uniform scenario set, CP2022 scenarios, P-set,
         Q-set, regulatory economic scenario generator.
 
+        Data source:
+        - De Nederlandsche Bank, Scenario set for pension funds, P and Q scenario sets (cp2022 scenarioset-20k):
+          https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/pensioenfondsen/
+
         Args:
             authority (str, optional): The regulator. Options are: "dnb" (De Nederlandsche Bank). Defaults
                 to "dnb".
@@ -551,6 +567,15 @@ class HistoryEconomics(PricesEconomics):
 
         Also known as: private market proxies, listed private equity, alternative asset
         returns, hedge fund replication.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data, PSP, IGF, QAI, MNA, BIZD, VNQ, LQD and HYG
+          (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - Yahoo Finance, historical prices (PSP, IGF, QAI, MNA, BIZD, VNQ, LQD, HYG):
+          https://finance.yahoo.com/quote/PSP/history/
 
         Args:
             asset_classes (list[str] | str | None, optional): The asset classes to include. Options are:
@@ -722,6 +747,10 @@ class HistoryEconomics(PricesEconomics):
 
         Also known as: Shiller data, CAPE, Shiller PE, long-run stock returns.
 
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
@@ -806,13 +835,14 @@ class HistoryEconomics(PricesEconomics):
         rate at which the expected cash flows to shareholders, dividends and buybacks, are worth the index today. It
         rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
 
-        The formula is as follows:
+        The formula is as follows, with Index Level the level of the S&P 500 and r the expected return that solves the
+        first line:
 
-            - S&P 500 = Sum of Cash Flow * (1 + g)^t / (1 + r)^t for t = 1 to 5 + Cash Flow * (1 + g)^5 *
-            (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
-            - Implied Equity Risk Premium = r - Treasury Bond Rate
+        - Index Level = sum(t=1..5, Cash Flow * (1 + g)^t / (1 + r)^t) + Cash Flow * (1 + g)^5 *
+          (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
+        - Implied Equity Risk Premium = r - Treasury Bond Rate
 
-        with the Cash Flow the dividends and buybacks of the trailing twelve months in index points and g the
+        The Cash Flow is the dividends and buybacks of the trailing twelve months in index points and g the
         expected growth of the earnings over the next five years (the analysts' consensus), after which the cash
         flows grow at the Treasury bond rate. The variants replace the trailing cash flow by one that the company
         can sustain (the earnings times the payout that the expected growth leaves, 1 - g / ROE), by the average
@@ -826,6 +856,10 @@ class HistoryEconomics(PricesEconomics):
         See definition: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
 
         Also known as: implied ERP, forward-looking equity risk premium, market risk premium.
+
+        Data source:
+        - Aswath Damodaran (NYU Stern), Implied Equity Risk Premiums for the US market (ERPbymonth, histimpl):
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
 
         Args:
             period (str | None, optional): The frequency. Options are: "monthly" (the start of each month,
@@ -934,15 +968,17 @@ class HistoryEconomics(PricesEconomics):
         years of US stock returns over bonds more closely than the CAPE does. The real bond yield takes the
         annualized inflation of the previous ten years as the expected inflation.
 
+        For more information, see the following source:
+
         - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
           Syndicate, November 2020.
 
-        The formula is as follows:
+        The formula is as follows, with CPI(t-120) the index of 120 months earlier:
 
-        - CAPE Yield (t) = 1 / CAPE (t)
-        - Trailing Inflation (t) = (CPI (t) / CPI (t - 120 months)) ^ (1 / 10) - 1
-        - Real Bond Yield (t) = Long Interest Rate (t) - Trailing Inflation (t)
-        - Excess CAPE Yield (t) = CAPE Yield (t) - Real Bond Yield (t)
+        - CAPE Yield = 1 / CAPE
+        - Trailing Inflation = (CPI / CPI(t-120))^(1 / 10) - 1
+        - Real Bond Yield = Long Interest Rate - Trailing Inflation
+        - Excess CAPE Yield = CAPE Yield - Real Bond Yield
 
         The inputs are those of `get_shiller_stock_market_data`: the CAPE of the S&P Composite, the consumer price
         index and the 10-year Treasury yield (GS10, a monthly average of bond-equivalent yields), monthly from 1881,
@@ -950,6 +986,10 @@ class HistoryEconomics(PricesEconomics):
         file. Every value is a decimal (0.03 for 3%), and the trailing inflation is annually compounded.
 
         Also known as: ECY, excess CAPE yield, CAPE yield spread, real equity risk premium.
+
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
 
         Args:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
@@ -1037,18 +1077,25 @@ class HistoryEconomics(PricesEconomics):
         predict long-term stock returns; the Excess CAPE Yield (`get_excess_cape_yield`) compares with a real bond
         yield instead.
 
+        For more information, see the following paper:
+
         - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
 
-        The formula is as follows:
+        The earnings are those of the twelve months up to the month. The formula is as follows, with Equity Bond Yield Gap
+        the column Equity-Bond Yield Gap:
 
-        - Earnings Yield (t) = Earnings (t) / Price (t), with the earnings of the twelve months up to t
-        - Equity-Bond Yield Gap (t) = Earnings Yield (t) - Long Interest Rate (t)
+        - Earnings Yield = Earnings / Price
+        - Equity Bond Yield Gap = Earnings Yield - Long Interest Rate
 
         The inputs are those of `get_shiller_stock_market_data`: the S&P Composite's monthly average price, its
         trailing twelve-month earnings (the latest months are not published yet, so they are empty) and the 10-year
         Treasury yield (GS10, a monthly average of bond-equivalent yields). Every value is a decimal (0.05 for 5%).
 
         Also known as: Fed model, equity risk premium proxy, earnings yield gap, yield gap.
+
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
 
         Args:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as

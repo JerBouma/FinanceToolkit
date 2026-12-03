@@ -602,25 +602,37 @@ class ValueAtRiskRisk:
 
         The formula is as follows (with the default historic method and an alpha of 0.05):
 
-        - CVaR = Mean(Returns | Returns <= VaR)
-        - VaR = Quantile(Returns, alpha)
+        - CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
+        - VaR = Quantile(Return, alpha)
+        - I_t = 1 if Return_t <= VaR
+        - I_t = 0 if Return_t > VaR
 
-        The quantile interpolates linearly and the CVaR is reported as a return (negative for a loss). The other
-        distributions use closed forms, with Std the sample standard deviation (with n - 1 in the denominator)
-        and z_alpha the standard normal quantile at alpha:
+        The quantile interpolates linearly, so the CVaR is the average of the returns at or below the VaR, and
+        the CVaR is reported as a return (negative for a loss). The other distributions use closed forms. The
+        formula for those is as follows, with Std the sample standard deviation (with n - 1 in the denominator),
+        z_alpha the standard normal quantile at alpha and Phi and phi the standard normal distribution and
+        density:
 
-        - Gaussian CVaR = Mean - Std * pdf(z_alpha) / alpha
-        - Student-T CVaR = Location - Scale * (v + t^2) / (v - 1) * pdf_v(t) / alpha, with t = t_v^-1(1 - alpha)
-        - Laplace CVaR = Mean - b * (1 - ln(2 * alpha)), with b = Std / √2
-        - Logistic CVaR = Mean - s * ln((1 - alpha)^(1 - 1 / alpha) / alpha), with s = Std * √3 / π
-        - Cornish-Fisher CVaR = Mean of (Mean + z_cf(p) * Std) over 1,000 evenly spaced p in (0, alpha)
-        - EVT CVaR = -(VaR_loss + Scale_GPD - xi * u) / (1 - xi)
-        - Kernel CVaR = mean(Return_i * Φ(u_i) - h * φ(u_i)) / alpha, with u_i = (VaR_kernel - Return_i) / h
-        - GARCH CVaR = Mu + Volatility_(t+1) * E[z | z <= F^-1(alpha)]
-        - Filtered historical CVaR = Mu + Volatility_(t+1) * Mean(z_s | z_s <= Quantile(z, alpha))
+        - Gaussian CVaR = Mean - Std * phi(z_alpha) / alpha
+        - Student T CVaR = Location - Scale * (v + t^2) / (v - 1) * f_v(t) / alpha
+        - t = T_inv(1 - alpha)
+        - Laplace CVaR = Mean - b * (1 - ln(2 * alpha))
+        - b = Std / sqrt(2)
+        - Logistic CVaR = Mean - s * ln((1 - alpha)^(1 - 1 / alpha) / alpha)
+        - s = Std * sqrt(3) / pi
+        - Cornish Fisher CVaR = sum(j=1..1000, Mean + z_cf(p_j) * Std) / 1000
+        - EVT CVaR = -(VaR_Loss + Scale_GPD - xi * u) / (1 - xi)
+        - Kernel CVaR = mean(Return_i * Phi(u_i) - h * phi(u_i)) / alpha
+        - u_i = (VaR_Kernel - Return_i) / h
+        - GARCH CVaR = Mu + Volatility(t+1) * ES_F(alpha)
+        - Filtered Historical CVaR = Mu + Volatility(t+1) * bar(z_alpha)
 
-        Where the Student-T v, Location and Scale are fitted by maximum likelihood (NaN for v <= 1), z_cf is the
-        Cornish-Fisher quantile of `get_value_at_risk`, and u, xi, Scale_GPD and VaR_loss are the loss threshold,
+        Where the Student-T v, Location and Scale are fitted by maximum likelihood (NaN for v <= 1), f_v and T_inv
+        are the density and the quantile of the Student-T with v degrees of freedom, p_j are 1,000 evenly spaced
+        tail probabilities in (0, alpha), ES_F(alpha) = E[z | z <= F^-1(alpha)] is the expected shortfall of the
+        standardized innovations, bar(z_alpha) the mean of the standardized residuals at or below their
+        empirical alpha quantile, z_cf is the
+        Cornish-Fisher quantile of `get_value_at_risk`, and u, xi, Scale_GPD and VaR_Loss are the loss threshold,
         the fitted Generalized Pareto shape and scale and the EVT VaR as a positive loss (NaN for xi >= 1). The
         kernel CVaR is the mean return below the kernel VaR of `get_value_at_risk` under a Gaussian kernel
         density of the returns with Silverman's bandwidth h = Std * (4 / (3 * n))^(1/5) (Scaillet 2004), with Φ
@@ -632,9 +644,9 @@ class ValueAtRiskRisk:
         `get_value_at_risk`.
 
         With a list of tail probabilities in `alpha`, the result is the Weighted Conditional Value at Risk,
-        the weighted sum of the CVaR at each of them:
+        the weighted sum of the CVaR at each of the K of them. The formula for it is as follows:
 
-        - Weighted CVaR = Σ_k Weight_k * CVaR(alpha_k)
+        - Weighted CVaR = sum(k=1..K, Weight_k * CVaR(alpha_k))
 
         With non-negative weights that sum to 1 this is a spectral risk measure (Acerbi 2002): it weighs the
         worst returns more than the CVaR at the largest alpha does, and any weighting of the tail can be built
@@ -900,14 +912,16 @@ class ValueAtRiskRisk:
 
         The formula is as follows:
 
-        - Losses = -Returns, Excesses y_i = Loss_i - u for every Loss_i > u
-        - (xi, beta) maximize Σ ln f(y_i) with ln f(y) = -ln(beta) - (1 + 1 / xi) * ln(1 + xi * y / beta)
-        - Shape Standard Error = (1 + xi) / √Nu
-        - Scale Standard Error = beta * √(2 * (1 + xi) / Nu)
-        - Exceedance Probability = Nu / n
+        - Loss_i = -Return_i
+        - y_i = Loss_i - u
+        - ln(f(y)) = -ln(beta) - (1 + 1 / xi) * ln(1 + xi * y / beta)
+        - Shape Standard Error = (1 + xi) / sqrt(N_u)
+        - Scale Standard Error = beta * sqrt(2 * (1 + xi) / N_u)
+        - Exceedance Probability = N_u / n
 
-        Where u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
-        `threshold`, Nu the number of losses above u and n the number of returns of the asset. The Maximum
+        Where y_i are the excesses of every Loss_i > u, the shape xi and the scale beta maximize the sum of
+        ln(f(y_i)), u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
+        `threshold`, N_u the number of losses above u and n the number of returns of the asset. The Maximum
         Likelihood fit maximizes the profile likelihood in theta = xi / beta (Grimshaw 1993), and the standard
         errors are the asymptotic ones of Smith (1987), which hold for xi > -0.5 (NaN below). The resulting
         EVT VaR at a tail probability alpha is u + (beta / xi) * ((alpha / p)^(-xi) - 1) as a loss, with the
@@ -1024,10 +1038,11 @@ class ValueAtRiskRisk:
 
         The formula is as follows:
 
-        - Losses = -Returns
-        - e(u) = Σ (Loss_i - u) * 1{Loss_i > u} / Σ 1{Loss_i > u}
+        - Loss_i = -Return_i
+        - e(u) = sum(i=1..n, max(Loss_i - u, 0)) / N_u
 
-        Where u is the quantile of each asset's losses at each of `quantiles` (linear interpolation).
+        Where N_u is the number of losses above u, so e(u) is the average excess of those losses, and u is the quantile
+        of each asset's losses at each of `quantiles` (linear interpolation).
 
         For more information about the method, see the following sources:
 
@@ -1129,20 +1144,20 @@ class ValueAtRiskRisk:
 
         The formula is as follows (with the default gaussian method and an alpha of 0.05):
 
-        - EVaR = Mean - Std * √(-2 * ln(alpha))
+        - EVaR = Mean - Std * sqrt(-2 * ln(alpha))
 
         Where alpha is the tail probability (0.05 for the 95% confidence level) and Std the sample standard
         deviation (with n - 1 in the denominator). It is an upper bound of the gaussian VaR and CVaR at the same confidence level.
         Since it only uses the mean and the standard deviation of the returns, it does not reflect their
         skewness or fat tails, and at high confidence levels it can be less severe than the historical CVaR
-        of an asset with heavy tails. With the historic method:
+        of an asset with heavy tails. The formula with the historic method is as follows:
 
-        - EVaR = -inf over z > 0 of z * ln(mean(exp(-Return_i / z)) / alpha)
+        - EVaR = -min(z * ln(mean(exp(-Return_i / z)) / alpha))
 
-        Where z is the risk aversion of the entropic risk measure (see `get_entropic_risk_measure`), the
-        bound is minimized over it numerically (on the logarithm of 1 / z, with scipy's brentq) and the mean
-        runs over the n returns. When the worst return holds a share of the returns of at least alpha (for
-        instance fewer than 20 returns at an alpha of 0.05), the EVaR is that worst return.
+        Where the minimum (the infimum) runs over z > 0, z is the risk aversion of the entropic risk measure (see
+        `get_entropic_risk_measure`), the bound is minimized over it numerically (on the logarithm of 1 / z, with
+        scipy's brentq) and the mean runs over the n returns. When the worst return holds a share of the returns of at
+        least alpha (for instance fewer than 20 returns at an alpha of 0.05), the EVaR is that worst return.
 
         For more information about the method, see the following sources:
 
@@ -1409,13 +1424,13 @@ class ValueAtRiskRisk:
         The formula is as follows (with the default order of 2 and an alpha of 0.05):
 
         - Loss = -Return
-        - HMCR = min over ζ of ζ + (1 / alpha) * (Mean(max(Loss - ζ, 0)^order))^(1 / order)
+        - HMCR = min(zeta + (1 / alpha) * mean(max(Loss - zeta, 0)^`order`)^(1 / `order`))
 
-        Where ζ is a threshold (the minimum is found by bisection on the derivative, which the convexity of
-        the objective makes increasing) and the mean runs over the n returns. With an order of 1 it is the CVaR in
-        the minimization form of Rockafellar and Uryasev (2002). A higher order weighs the deepest losses
-        more, so the HMCR rises with the order towards the worst return. The result is a return, negative
-        for a loss, as the VaR, CVaR and EVaR of the Toolkit are.
+        Where the minimum runs over zeta, a threshold (the minimum is found by bisection on the derivative, which the
+        convexity of the objective makes increasing) and the mean runs over the n returns. With an order of 1 it is the
+        CVaR in the minimization form of Rockafellar and Uryasev (2002). A higher order weighs the deepest losses more,
+        so the HMCR rises with the order towards the worst return. The result is a return, negative for a loss, as the
+        VaR, CVaR and EVaR of the Toolkit are.
 
         For more information, see the following sources:
 
@@ -1549,13 +1564,13 @@ class ValueAtRiskRisk:
 
         The formula is as follows (with the default alpha of 0.05):
 
-        - Squared Loss = max(-Return, 0)^2
-        - EQS = min over ζ of ζ + (1 / (n * alpha)) * Σ max(Squared Loss - ζ, 0)
+        - Squared Loss_i = max(-Return_i, 0)^2
+        - EQS = min(zeta + sum(i=1..n, max(Squared Loss_i - zeta, 0)) / (n * alpha))
 
-        Where the sum runs over the n returns. The minimum is the average of the n * alpha largest squared
-        losses, the squared loss at the boundary counted with the fraction of it inside the tail (the Conditional
-        Value at Risk of Rockafellar and Uryasev (2002) applied to the squared losses). The result is positive, in
-        squared returns.
+        Where the minimum runs over the threshold zeta and the sum over the n returns. The minimum is the average of the
+        n * alpha largest squared losses, the squared loss at the boundary counted with the fraction of it inside the
+        tail (the Conditional Value at Risk of Rockafellar and Uryasev (2002) applied to the squared losses). The result
+        is positive, in squared returns.
 
         For more information, see the following sources:
 
@@ -1729,18 +1744,18 @@ class ValueAtRiskRisk:
 
         The formula is as follows (with the default historic method):
 
-        - Portfolio Return = SUM(weight_i * Return_i)
-        - Beta_i = Cov(Return_i, Portfolio Return) / Var(Portfolio Return)
+        - Portfolio Return = sum(i=1..N, w_i * Return_i)
+        - Beta_i = cov(Return_i, Portfolio Return) / var(Portfolio Return)
         - Marginal VaR_i = Beta_i * Portfolio VaR
 
-        Where the weights are normalized to sum to 1, the covariance and variance are sample estimates
+        Where the weights w_i of the N assets are normalized to sum to 1, the covariance and variance are sample estimates
         (with n - 1 in the denominator) on the dates all assets have a return (the returns of a date only some of them traded on are
         compounded into the next date all of them traded on), and Portfolio VaR is the VaR of the portfolio return
         under the chosen method (see `get_value_at_risk`). The beta-based sensitivity is exact for a zero-mean
         elliptical distribution and an approximation otherwise; the gaussian method uses the exact
-        derivative instead, with z_alpha the standard normal quantile at alpha:
+        derivative instead. The formula for it is as follows, with z_alpha the standard normal quantile at alpha:
 
-        - Gaussian Marginal VaR_i = Mean_i + z_alpha * Cov(Return_i, Portfolio Return) / Std(Portfolio Return)
+        - Gaussian Marginal VaR_i = Mean_i + z_alpha * cov(Return_i, Portfolio Return) / std(Portfolio Return)
 
         An asset with Beta_i > 1 contributes disproportionately to portfolio risk,
         while Beta_i < 1 (and especially Beta_i < 0) indicates a diversifying holding.
@@ -1848,10 +1863,10 @@ class ValueAtRiskRisk:
 
         The formula is as follows (with the default historic method):
 
-        - Component VaR_i = weight_i * Marginal VaR_i
-        - SUM(Component VaR_i) = Portfolio VaR
+        - Component VaR_i = w_i * Marginal VaR_i
+        - sum(i=1..N, Component VaR_i) = Portfolio VaR
 
-        Where the weights are normalized to sum to 1 and Marginal VaR_i is that of
+        Where the weights w_i of the N assets are normalized to sum to 1 and Marginal VaR_i is that of
         `get_marginal_value_at_risk`: Beta_i * Portfolio VaR by default, or the exact derivative with the
         gaussian method.
 
@@ -1997,16 +2012,19 @@ class ValueAtRiskRisk:
 
         The formula is as follows (with the default historic method, an alpha of 0.05 and daily returns, for which the window is 252):
 
-        - VaR_t = Quantile(Return_(t-252), ..., Return_(t-1); alpha)
-        - Breach_t = 1 if Return_t < VaR_t, else 0
-        - Kupiec Statistic = -2 * ln[(1 - alpha)^(n - x) * alpha^x / ((1 - x / n)^(n - x) * (x / n)^x)]
-        - Christoffersen Statistic = -2 * ln[L(pi) / L(pi_01, pi_11)]
+        - Breach_t = 1 if Return_t < VaR_t
+        - Breach_t = 0 if Return_t >= VaR_t
+        - Kupiec Statistic = -2 * ln((1 - alpha)^(n - x) * alpha^x / ((1 - x / n)^(n - x) * (x / n)^x))
+        - Christoffersen Statistic = -2 * ln(L(pi) / L(pi_01, pi_11))
         - Conditional Coverage Statistic = Kupiec Statistic + Christoffersen Statistic
-        - Duration Statistic = 2 * (ln L(a_hat, b_hat) - ln L(a_tilde, 1))
-        - McNeil-Frey Statistic = mean(e) / (std(e) / √x), with e_t = (CVaR_t - Return_t) / Volatility_t if Breach_t = 1
-        - Tick Loss = (1 / n) * Σ (alpha - Breach_t) * (Return_t - VaR_t)
+        - Duration Statistic = 2 * (ln(L(hat(a), hat(b))) - ln(L(a_0, 1)))
+        - McNeil Frey Statistic = mean(e) / (std(e) / sqrt(x))
+        - e_t = (CVaR_t - Return_t) / Volatility_t if Breach_t = 1
+        - Tick Loss = sum(t=1..n, (alpha - Breach_t) * (Return_t - VaR_t)) / n
 
-        Where n is the number of out-of-sample VaR estimates and x the number of breaches. L(pi) is the
+        Where VaR_t is the alpha quantile of the 252 returns before t, n is the number of out-of-sample VaR
+        estimates and x the number of breaches. hat(a) and hat(b) are the estimates of the Weibull likelihood and
+        a_0 the estimate with b = 1. L(pi) is the
         likelihood of the breach sequence with a single breach probability pi, and L(pi_01, pi_11) that of a
         first-order Markov chain in which the breach probability depends on whether the previous period was a
         breach. L(a, b) is the Weibull likelihood of the number of periods between breaches, with the periods
@@ -2236,10 +2254,11 @@ class ValueAtRiskRisk:
 
         The formula is as follows (with the default historic method, an alpha of 0.05 and daily returns, for which the window is 252):
 
-        - Z2 = Σ (Return_t * Breach_t / CVaR_t) / (n * alpha) - 1
-        - P-Value = 1 - Φ(Z2 / Standard Error)
+        - Z_2 = sum(t=1..n, Return_t * Breach_t / CVaR_t) / (n * alpha) - 1
+        - P Value = 1 - Phi(Z_2 / Standard Error)
 
-        Where VaR_t and CVaR_t are estimated from the `window` returns before t (see `get_var_backtest`), Breach_t is
+        Where Z_2 and P Value are the Z2 and P-Value of the result, Phi is the standard normal distribution,
+        VaR_t and CVaR_t are estimated from the `window` returns before t (see `get_var_backtest`), Breach_t is
         1 if Return_t < VaR_t and 0 otherwise, n is the number of estimates and the Standard Error is the sample
         standard deviation (with n - 1 in the denominator) of Z2 over `n_bootstrap` paired bootstrap resamples. Returns and CVaR are
         both negative, so Z2 is about 0 for a well-calibrated model and positive when the realized tail losses

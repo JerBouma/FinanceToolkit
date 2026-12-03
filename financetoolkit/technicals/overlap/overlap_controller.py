@@ -524,81 +524,103 @@ class OverlapTechnicals:
         that removes the cycles shorter than the window, and his instantaneous trendline
         averages the price over its dominant cycle, measured with the Hilbert transform.
 
-        The formula is as follows, per method:
+        Each method has its own lines, named after its average. The EMA, the Wilder Smoothed Moving Average (RMA) and
+        the McGinley Dynamic (MD) start from SMA(Close, `window`) on the `window`-th period. The Lag of the ZLEMA is
+        rounded down. The Triangular Moving Average (TMA) runs two SMAs of Length_1 and Length_2: both (`window` + 1)
+        / 2 for an odd `window`, and `window` / 2 and `window` / 2 + 1 for an even `window` (TA-Lib's TRIMA
+        convention). The weighted averages index the prices of the `window` with i, from i = 1 for the oldest to i =
+        `window` for the latest (i = 0 to `window` - 1 for the Arnaud Legoux and Pascal's weights); the Fibonacci
+        weights are the Fibonacci numbers 1, 1, 2, 3, 5, ... and Pascal's weights the binomial coefficients of row
+        `window` - 1 of Pascal's triangle. E_1 to E_6 of the T3 are six EMAs applied in turn, with a the
+        `volume_factor`. The absolute CMO of VIDYA is 0 when the prices did not move. The FRAMA works on the median
+        price, with N_1 and N_2 the ranges of the latest `window` / 2 periods and of the `window` / 2 periods before,
+        N_3 that of the whole `window`, and Alpha limited to between 0.01 and 1. The Holt-Winters F starts at the
+        first close and V and A at 0. The SuperSmoother has its own lines for two and three `poles`, and the Hilbert
+        Transform Instantaneous Trendline runs on the Dominant Cycle Period (angles in degrees), with N that period
+        rounded to the nearest whole period.
 
-        - Simple Moving Average: SMA = (Sum of Prices) / (Number of Prices)
-        - Exponential Moving Average: the first EMA is SMA(Close, Window), on the Window-th period, and
-          EMA = (Close — Previous EMA) * (2 / (1 + Window)) + Previous EMA
-        - Double Exponential Moving Average: DEMA = 2 * EMA(Close, Window) — EMA(EMA(Close, Window), Window)
-        - Triple Exponential Moving Average: TEMA = 3 * EMA1 - 3 * EMA2 + EMA3, with EMA1 = EMA(Close, Window),
-          EMA2 = EMA(EMA1, Window) and EMA3 = EMA(EMA2, Window)
-        - Zero Lag Exponential Moving Average: ZLEMA = EMA(2 * Close - Close(t - Lag), Window), with Lag = (Window -
-          1) / 2
-          rounded down
-        - Wilder's Smoothed Moving Average: the first value is SMA(Close, Window), on the Window-th period, and
-          RMA = Previous RMA + (Close - Previous RMA) / Window
-        - Triangular Moving Average: TMA = SMA(SMA(Close, Sub-window Length 1), Sub-window Length 2), with
-          both sub-windows (Window + 1) / 2 for an odd window and Window / 2 and Window / 2 + 1
-          for an even window (TA-Lib's TRIMA convention)
-        - Weighted Moving Average: WMA = (Sum of (Price * Weight)) / (Sum of Weights), with weights 1 to
-          Window from the oldest to the latest price
-        - Hull Moving Average: HMA = WMA(2 * WMA(Close, Window / 2) — WMA(Close, Window), sqrt(Window))
-        - Sine Weighted Moving Average: SINWMA = (Sum of (Price * Weight)) / (Sum of Weights), with weights
-          sin(i * pi / (Window + 1)) for i = 1 to Window
-        - Fibonacci Weighted Moving Average: FWMA = (Sum of (Price * Weight)) / (Sum of Weights), with the Fibonacci
-          numbers 1, 1, 2, 3, 5, ... from the oldest to the latest price
-        - Pascal's Weighted Moving Average: PWMA = (Sum of (Price * Weight)) / (Sum of Weights), with the binomial
-          coefficients of row Window - 1 of Pascal's triangle
-        - Kaufman Adaptive Moving Average: Change = |Close(t) — Close(t - Window)|, Volatility =
-          Sum(|Close(i) — Close(i - 1)|, Window), Efficiency Ratio (ER) = Change / Volatility,
-          Fastest SC = 2 / (Fast Window + 1), Slowest SC = 2 / (Slow Window + 1), Smoothing
-          Constant (SC) = [ER * (Fastest SC — Slowest SC) + Slowest SC]^2 and
-          KAMA(t) = KAMA(t-1) + SC * (Close(t) — KAMA(t-1))
-        - T3 Moving Average: E1 = EMA(Close, Window), E2 = EMA(E1, Window), ..., E6 = EMA(E5, Window),
-          c1 = -a^3, c2 = 3a^2 + 3a^3, c3 = -6a^2 - 3a - 3a^3, c4 = 1 + 3a + a^3 + 3a^2 with a
-          the Volume Factor, and T3 = c1 * E6 + c2 * E5 + c3 * E4 + c4 * E3
-        - Arnaud Legoux Moving Average: m = floor(Offset * (Window - 1)), s = Window / Sigma,
-          Weight(i) = exp(-(i - m)^2 / (2 * s^2)) for i = 0 (the oldest price) to Window - 1, and
-          ALMA = Sum(Weight(i) * Price(i)) / Sum(Weight(i))
-        - Volume Weighted Moving Average: VWMA = Sum(Close * Volume, Window) / Sum(Volume, Window)
-        - McGinley Dynamic: the first MD is SMA(Close, Window), on the Window-th period, and
-          MD(t) = MD(t-1) + (Close(t) - MD(t-1)) / (Constant * Window * (Close(t) / MD(t-1))^4)
-        - Variable Index Dynamic Average: Gains = Sum(max(Close(t) - Close(t-1), 0), CMO Window),
-          Losses = Sum(max(Close(t-1) - Close(t), 0), CMO Window), |CMO| = |Gains - Losses| /
-          (Gains + Losses) and 0 when prices did not move, Alpha = 2 / (Window + 1), and
-          VIDYA(t) = Alpha * |CMO(t)| * Close(t) + (1 - Alpha * |CMO(t)|) * VIDYA(t-1)
-        - Fractal Adaptive Moving Average: Price = (High + Low) / 2, N1 = (Highest High - Lowest Low) /
-          (Window / 2) over the latest Window / 2 periods, N2 the same over the Window / 2
-          periods before, N3 = (Highest High - Lowest Low) / Window over the whole window,
-          D = (log(N1 + N2) - log(N3)) / log(2), Alpha = exp(-4.6 * (D - 1)) limited to between
-          0.01 and 1, and FRAMA(t) = Alpha(t) * Price(t) + (1 - Alpha(t)) * FRAMA(t-1)
-        - Holt-Winters Moving Average: F(t) = (1 - Level Smoothing) * (F(t-1) + V(t-1) + 0.5 * A(t-1)) +
-          Level Smoothing * Close(t), V(t) = (1 - Velocity Smoothing) * (V(t-1) + A(t-1)) +
-          Velocity Smoothing * (F(t) - F(t-1)), A(t) = (1 - Acceleration Smoothing) * A(t-1) +
-          Acceleration Smoothing * (V(t) - V(t-1)) and HWMA(t) = F(t) + V(t) + 0.5 * A(t), with F
-          starting at the first close and V and A at 0
-        - Elastic Volume Weighted Moving Average: Volume Sum = Sum(Volume, Window) and
-          eVWMA(t) = ((Volume Sum - Volume(t)) * eVWMA(t-1) + Volume(t) * Close(t)) / Volume Sum
-        - Volume Adjusted Moving Average: Weight(t) = Close(t) * Volume(t) / SMA(Volume, Window)(t) and
-          VAMA = Sum(Weight * Close, Window) / Sum(Weight, Window)
-        - "super_smoother" with two poles: a = exp(-√2 * π / Window), b = 2 * a * cos(√2 * 180 /
-          Window), c2 = b, c3 = -a², c1 = 1 - c2 - c3 and Filter = c1 * (Price + Price(t-1)) / 2 +
-          c2 * Filter(t-1) + c3 * Filter(t-2); with three poles: a = exp(-π / Window),
-          b = 2 * a * cos(√3 * 180 / Window), c = a², c2 = b + c, c3 = -(c + b * c), c4 = c²,
-          c1 = 1 - c2 - c3 - c4 and Filter = c1 * Price + c2 * Filter(t-1) + c3 * Filter(t-2) +
-          c4 * Filter(t-3)
-        - Hilbert Transform Instantaneous Trendline: Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) +
-          Price(t-3)) / 10, H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 *
-          x(t-6)) * (0.075 * Period(t-1) + 0.54), Detrender = H(Smooth), Q1 = H(Detrender),
-          I1 = Detrender(t-3), I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1), Q2 = 0.2 * (Q1 + H(I1)) +
-          0.8 * Q2(t-1), Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1),
-          Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1), Period = 360 / arctan(Im / Re)
-          in degrees, limited to between 0.67 and 1.5 times Period(t-1) and to between 6 and 50
-          periods, then smoothed as 0.2 * Period + 0.8 * Period(t-1), Dominant Cycle Period =
-          0.33 * Period + 0.67 * Dominant Cycle Period(t-1), N = the Dominant Cycle Period
-          rounded to the nearest whole period, Average = the simple average of the latest N
-          prices, and Trendline = (4 * Average + 3 * Average(t-1) + 2 * Average(t-2) +
-          Average(t-3)) / 10
+        The formula is as follows:
+
+        - SMA = Sum(Close, `window`) / `window`
+        - EMA = (Close - EMA(t-1)) * (2 / (1 + `window`)) + EMA(t-1)
+        - DEMA = 2 * EMA(Close, `window`) - EMA(EMA(Close, `window`), `window`)
+        - EMA_1 = EMA(Close, `window`)
+        - EMA_2 = EMA(EMA_1, `window`)
+        - EMA_3 = EMA(EMA_2, `window`)
+        - TEMA = 3 * EMA_1 - 3 * EMA_2 + EMA_3
+        - Lag = floor((`window` - 1) / 2)
+        - ZLEMA = EMA(2 * Close - Close(t-Lag), `window`)
+        - RMA = RMA(t-1) + (Close - RMA(t-1)) / `window`
+        - TMA = SMA(SMA(Close, Length_1), Length_2)
+        - WMA = sum(i=1..`window`, i * Price_i) / sum(i=1..`window`, i)
+        - HMA = WMA(2 * WMA(Close, `window` / 2) - WMA(Close, `window`), sqrt(`window`))
+        - SINWMA = sum(i=1..`window`, sin(i * pi / (`window` + 1)) * Price_i) / sum(i=1..`window`, sin(i * pi /
+          (`window` + 1)))
+        - FWMA = sum(i=1..`window`, Fibonacci_i * Price_i) / sum(i=1..`window`, Fibonacci_i)
+        - PWMA = sum(i=0..`window`-1, Binomial_i * Price_i) / sum(i=0..`window`-1, Binomial_i)
+        - Change = abs(Close - Close(t-`window`))
+        - Volatility = Sum(abs(Close - Close(t-1)), `window`)
+        - ER = Change / Volatility
+        - Fastest SC = 2 / (`short_window` + 1)
+        - Slowest SC = 2 / (`long_window` + 1)
+        - SC = (ER * (Fastest SC - Slowest SC) + Slowest SC)^2
+        - KAMA = KAMA(t-1) + SC * (Close - KAMA(t-1))
+        - c_1 = -a^3
+        - c_2 = 3 * a^2 + 3 * a^3
+        - c_3 = -6 * a^2 - 3 * a - 3 * a^3
+        - c_4 = 1 + 3 * a + a^3 + 3 * a^2
+        - T_3 = c_1 * E_6 + c_2 * E_5 + c_3 * E_4 + c_4 * E_3
+        - m = floor(`offset` * (`window` - 1))
+        - s = `window` / `sigma`
+        - ALMA = sum(i=0..`window`-1, exp(-(i - m)^2 / (2 * s^2)) * Price_i) / sum(i=0..`window`-1, exp(-(i - m)^2 /
+          (2 * s^2)))
+        - VWMA = Sum(Close * Volume, `window`) / Sum(Volume, `window`)
+        - MD = MD(t-1) + (Close - MD(t-1)) / (`constant` * `window` * (Close / MD(t-1))^4)
+        - Gains = Sum(max(Close - Close(t-1), 0), `cmo_window`)
+        - Losses = Sum(max(Close(t-1) - Close, 0), `cmo_window`)
+        - Absolute CMO = abs(Gains - Losses) / (Gains + Losses)
+        - VIDYA Alpha = 2 / (`window` + 1)
+        - VIDYA = VIDYA Alpha * Absolute CMO * Close + (1 - VIDYA Alpha * Absolute CMO) * VIDYA(t-1)
+        - Median Price = (High + Low) / 2
+        - N_1 = (Max(High, `window` / 2) - Min(Low, `window` / 2)) / (`window` / 2)
+        - N_2 = N_1(t-`window`/2)
+        - N_3 = (Max(High, `window`) - Min(Low, `window`)) / `window`
+        - D = (log(N_1 + N_2) - log(N_3)) / log(2)
+        - FRAMA Alpha = exp(-4.6 * (D - 1))
+        - FRAMA = FRAMA Alpha * Median Price + (1 - FRAMA Alpha) * FRAMA(t-1)
+        - F = (1 - `level_smoothing`) * (F(t-1) + V(t-1) + 0.5 * A(t-1)) + `level_smoothing` * Close
+        - V = (1 - `velocity_smoothing`) * (V(t-1) + A(t-1)) + `velocity_smoothing` * (F - F(t-1))
+        - A = (1 - `acceleration_smoothing`) * A(t-1) + `acceleration_smoothing` * (V - V(t-1))
+        - HWMA = F + V + 0.5 * A
+        - Volume Sum = Sum(Volume, `window`)
+        - EVWMA = ((Volume Sum - Volume) * EVWMA(t-1) + Volume * Close) / Volume Sum
+        - VAMA Weight = Close * Volume / SMA(Volume, `window`)
+        - VAMA = Sum(VAMA Weight * Close, `window`) / Sum(VAMA Weight, `window`)
+        - a_2 = exp(-sqrt(2) * pi / `window`)
+        - b_2 = 2 * a_2 * cos(sqrt(2) * 180 / `window`)
+        - Two Pole Filter = (1 - b_2 + a_2^2) * (Price + Price(t-1)) / 2 + b_2 * Two Pole Filter(t-1) - a_2^2 * Two Pole
+          Filter(t-2)
+        - a_3 = exp(-pi / `window`)
+        - b_3 = 2 * a_3 * cos(sqrt(3) * 180 / `window`)
+        - Three Pole Filter = (1 - b_3 + b_3 * a_3^2 - a_3^4) * Price + (b_3 + a_3^2) * Three Pole Filter(t-1) -
+          (a_3^2 + b_3 * a_3^2) * Three Pole Filter(t-2) + a_3^4 * Three Pole Filter(t-3)
+        - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - Q_1 = H(Detrender)
+        - I_1 = Detrender(t-3)
+        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+        - Raw Period = 360 / arctan(Im / Re)
+        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Bounded Period = min(max(Limited Period, 6), 50)
+        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
+        - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
+        - N = floor(Dominant Cycle Period + 0.5)
+        - Average = sum(i=0..N-1, Price(t-i)) / N
+        - Trendline = (4 * Average + 3 * Average(t-1) + 2 * Average(t-2) + Average(t-3)) / 10
 
         Seeding the EMA with a simple average, as TA-Lib and StockCharts do, leaves the first
         Window - 1 periods of the price history empty. The DEMA, TRIX, MACD, Percentage Price
@@ -1031,12 +1053,12 @@ class OverlapTechnicals:
 
         The formula is as follows:
 
-        - EMA1 = EMA(Close, Window)
-        - EMA2 = EMA(EMA1, Window)
-        - EMA3 = EMA(EMA2, Window)
-        - TRIX = (EMA3 — EMA3[—1]) / EMA3[—1]
-        - Signal Line = EMA(TRIX, Signal Window)
-        - Histogram = TRIX — Signal Line
+        - EMA_1 = EMA(Close, `window`)
+        - EMA_2 = EMA(EMA_1, `window`)
+        - EMA_3 = EMA(EMA_2, `window`)
+        - TRIX = (EMA_3 - EMA_3(t-1)) / EMA_3(t-1)
+        - Signal Line = EMA(TRIX, `signal_window`)
+        - Histogram = TRIX - Signal Line
 
         Also known as: triple smoothed EMA, rate of change oscillator, TRIX signal, TRIXH, TRIX histogram.
 
@@ -1184,12 +1206,14 @@ class OverlapTechnicals:
         Awesome Oscillator and FRAMA on the median price. The weighted close counts the close
         twice, as the price the period settled at.
 
-        The formula is as follows, per method:
+        Each method gives one of the prices below.
 
-        - Average price: Average Price = (Open + High + Low + Close) / 4
-        - Median price: Median Price = (High + Low) / 2
-        - Typical price: Typical Price = (High + Low + Close) / 3
-        - Weighted close price: Weighted Close Price = (High + Low + 2 * Close) / 4
+        The formula is as follows:
+
+        - Average Price = (Open + High + Low + Close) / 4
+        - Median Price = (High + Low) / 2
+        - Typical Price = (High + Low + Close) / 3
+        - Weighted Close Price = (High + Low + 2 * Close) / 4
 
         For more information, see the following sources:
 
@@ -1342,10 +1366,12 @@ class OverlapTechnicals:
         highest and lowest close; with the highs and lows it is the midpoint price, the middle
         line of a Donchian Channel that includes the current period.
 
-        The formula is as follows, per method:
+        The Midpoint is the midpoint of the closes and the Midpoint Price that of the highs and lows.
 
-        - Midpoint of the closes: Midpoint = (Highest Close(Window) + Lowest Close(Window)) / 2
-        - Midpoint price: Midpoint Price = (Highest High(Window) + Lowest Low(Window)) / 2
+        The formula is as follows:
+
+        - Midpoint = (Max(Close, `window`) + Min(Close, `window`)) / 2
+        - Midpoint Price = (Max(High, `window`) + Min(Low, `window`)) / 2
 
         For more information, see the following sources:
 
@@ -1490,13 +1516,14 @@ class OverlapTechnicals:
         when the price strays from its trend and narrows when it follows it, so a close outside
         the channel marks a move the trend does not explain.
 
+        The Middle Band is the Holt-Winters Moving Average (HWMA) of `get_moving_average`, and the variance Var starts
+        at 0.
+
         The formula is as follows:
 
-        - Middle Band = HWMA (the Holt-Winters Moving Average of `get_moving_average`)
-        - Var(t) = (1 - Deviation Smoothing) * Var(t-1) + Deviation Smoothing * (Close(t-1) - HWMA(t-1))^2,
-          starting at 0
-        - Upper Band = HWMA(t) + Multiplier * sqrt(Var(t-1))
-        - Lower Band = HWMA(t) - Multiplier * sqrt(Var(t-1))
+        - Var = (1 - `deviation_smoothing`) * Var(t-1) + `deviation_smoothing` * (Close(t-1) - HWMA(t-1))^2
+        - Upper Band = HWMA + `multiplier` * sqrt(Var(t-1))
+        - Lower Band = HWMA - `multiplier` * sqrt(Var(t-1))
 
         For more information, see the following sources:
 
@@ -1645,12 +1672,15 @@ class OverlapTechnicals:
         of the highs above the price. A close between the two averages keeps the trend, so the
         line only flips side on a clear break.
 
+        The Trend keeps its value of the period before while the close stays between Low Average(t-1) and High
+        Average(t-1). The HiLo Activator is the Low Average while the Trend is 1 and the High Average while it is -1.
+
         The formula is as follows:
 
-        - High Average = SMA(High, High Window), Low Average = SMA(Low, Low Window)
-        - Trend(t) = 1 if Close(t) > High Average(t-1), -1 if Close(t) < Low Average(t-1),
-          otherwise Trend(t-1)
-        - HiLo Activator(t) = Low Average(t) when the trend is 1, High Average(t) when it is -1
+        - High Average = SMA(High, `high_window`)
+        - Low Average = SMA(Low, `low_window`)
+        - Trend = 1 if Close > High Average(t-1)
+        - Trend = -1 if Close < Low Average(t-1)
 
         For more information, see the following sources:
 
@@ -1796,14 +1826,17 @@ class OverlapTechnicals:
         the confirmed swing highs and lows are the zig zag, which shows the waves of the
         market without the noise in between.
 
+        Extreme is the extreme price of the current leg. In a rising leg the trend turns down when the Low falls to
+        the Down Threshold or below, and otherwise the Extreme follows the highs; in a falling leg the trend turns up
+        when the High rises to the Up Threshold or above, and otherwise the Extreme follows the lows. A leg only turns
+        once at least `minimum_trend_length` periods have passed since its extreme.
+
         The formula is as follows:
 
-        - In a rising leg: the trend turns down when Low(t) <= Extreme * (1 - Sensitivity),
-          otherwise Extreme = High(t) when High(t) >= Extreme
-        - In a falling leg: the trend turns up when High(t) >= Extreme * (1 + Sensitivity),
-          otherwise Extreme = Low(t) when Low(t) <= Extreme
-        - A leg only turns once at least Minimum Trend Length periods have passed since its
-          extreme
+        - Down Threshold = Extreme * (1 - `sensitivity`)
+        - Up Threshold = Extreme * (1 + `sensitivity`)
+        - Rising Extreme = max(Extreme(t-1), High)
+        - Falling Extreme = min(Extreme(t-1), Low)
 
         For more information, see the following sources:
 
@@ -1948,12 +1981,13 @@ class OverlapTechnicals:
         by its traded volume over a rolling window, giving a more volume-informed view of
         the average price than a plain moving average.
 
+        The Anchored VWAP sums both from the `anchor` on.
+
         The formula is as follows:
 
         - Typical Price = (High + Low + Close) / 3
-        - VWAP = Sum(Typical Price * Volume, Window) / Sum(Volume, Window)
-        - Anchored VWAP = Cumulative Sum(Typical Price * Volume) / Cumulative Sum(Volume), both
-          summed from the anchor on
+        - VWAP = Sum(Typical Price * Volume, `window`) / Sum(Volume, `window`)
+        - Anchored VWAP = Cumulative Sum(Typical Price * Volume) / Cumulative Sum(Volume)
 
         The VWAP that trading desks use as an execution benchmark is calculated from the trades
         of a single session and resets every day. By default this method computes a rolling VWAP
@@ -2119,14 +2153,14 @@ class OverlapTechnicals:
         The acceleration factor increases as the trend extends, causing the SAR to
         converge towards price over time.
 
+        AF, the acceleration factor, starts at `af_start` and rises by `af_increment` with every new extreme point, up
+        to `af_max`, with `af_start_short`, `af_increment_short` and `af_max_short` for short trades. On a reversal
+        the SAR is the extreme point of the trade that ends, moved away from the price by `offset_on_reverse`.
+
         The formula is as follows:
 
-        - Uptrend SAR = Prior SAR + AF * (Extreme Point — Prior SAR)
-        - Downtrend SAR = Prior SAR — AF * (Prior SAR — Extreme Point)
-        - AF starts at the initial acceleration factor and rises by the increment with every new
-          extreme point, up to the maximum, each with its own value for long and short trades
-        - On a reversal the SAR is the extreme point of the trade that ends, moved away from the
-          price by the offset on reverse
+        - Uptrend SAR = SAR(t-1) + AF * (Extreme Point - SAR(t-1))
+        - Downtrend SAR = SAR(t-1) - AF * (SAR(t-1) - Extreme Point)
 
         The extended parameters (separate acceleration factors for short trades, a start value and
         an offset on reverse) are those of TA-Lib's SAREXT; the defaults give Wilder's SAR.
@@ -2297,21 +2331,36 @@ class OverlapTechnicals:
         Camarilla, Woodie and DeMark pivots place the levels differently, and the central pivot
         range adds a zone around the pivot point whose width reflects the previous period's range.
 
-        The formula is as follows, with H, L, C and O the previous period's high, low, close and open:
+        H, L, C and O are the previous period's high, low, close and open, and each method has its own lines. Fibonacci
+        Ratio_n is 0.382, 0.618 and 1.0 and Camarilla Divisor_n is 12, 6, 4 and 2 for n = 1, 2, 3 (and 4). DeMark X
+        takes the first case for a close below the open, the second for a close above it and the third otherwise.
 
-        - Classic: Pivot Point (P) = (H + L + C) / 3, Resistance 1 = 2 * P — L, Support 1 = 2 * P — H,
-          Resistance 2 = P + (H — L), Support 2 = P — (H — L), Resistance 3 = H + 2 * (P — L),
-          Support 3 = L — 2 * (H — P)
-        - Fibonacci: P = (H + L + C) / 3, Resistance n = P + Ratio * (H — L) and Support n =
-          P — Ratio * (H — L), with the ratios 0.382, 0.618 and 1.0
-        - Camarilla: P = (H + L + C) / 3, Resistance n = C + (H — L) * 1.1 / Divisor and Support n =
-          C — (H — L) * 1.1 / Divisor, with the divisors 12, 6, 4 and 2
-        - Woodie: P = (H + L + 2 * C) / 4, Resistance 1 = 2 * P — L, Support 1 = 2 * P — H,
-          Resistance 2 = P + (H — L), Support 2 = P — (H — L)
-        - DeMark: X = H + 2 * L + C when C < O, 2 * H + L + C when C > O and H + L + 2 * C otherwise;
-          P = X / 4, Resistance 1 = X / 2 — L, Support 1 = X / 2 — H
-        - Central pivot range: Bottom Central Pivot = (H + L) / 2, Top Central Pivot =
-          2 * P — Bottom Central Pivot
+        The formula is as follows:
+
+        - P = (H + L + C) / 3
+        - R_1 = 2 * P - L
+        - S_1 = 2 * P - H
+        - R_2 = P + (H - L)
+        - S_2 = P - (H - L)
+        - R_3 = H + 2 * (P - L)
+        - S_3 = L - 2 * (H - P)
+        - Fibonacci R_n = P + Ratio_n * (H - L)
+        - Fibonacci S_n = P - Ratio_n * (H - L)
+        - Camarilla R_n = C + (H - L) * 1.1 / Divisor_n
+        - Camarilla S_n = C - (H - L) * 1.1 / Divisor_n
+        - Woodie P = (H + L + 2 * C) / 4
+        - Woodie R_1 = 2 * Woodie P - L
+        - Woodie S_1 = 2 * Woodie P - H
+        - Woodie R_2 = Woodie P + (H - L)
+        - Woodie S_2 = Woodie P - (H - L)
+        - DeMark X = H + 2 * L + C if C < O
+        - DeMark X = 2 * H + L + C if C > O
+        - DeMark X = H + L + 2 * C if C = O
+        - DeMark P = DeMark X / 4
+        - DeMark R_1 = DeMark X / 2 - L
+        - DeMark S_1 = DeMark X / 2 - H
+        - Bottom Central Pivot = (H + L) / 2
+        - Top Central Pivot = 2 * P - Bottom Central Pivot
 
         For more information, see the following sources:
 
@@ -2474,14 +2523,19 @@ class OverlapTechnicals:
         The function groups these similar peaks and valleys together to identify key resistance and
         support levels.
 
+        A Peak is a close above every close within `window` periods before and after it, and a Valley a close below
+        every one of them; the max and min run over i from 1 to `window`. Extreme is the Peak or Valley. An Extreme
+        within `sensitivity` of an Existing Level merges into it, otherwise it starts a new Level. Resistance(t) is
+        the most recent level from the peaks published up to t, and Support(t) the same for the valleys, with each
+        level published `window` periods after its peak or valley, when it is confirmed.
+
         The formula is as follows:
 
-        - Peak (t) = Close (t) if Close (t) > every Close within `window` periods before and after t (14 by default)
-        - Valley (t) = Close (t) if Close (t) < every Close within `window` periods before and after t
-        - Level = (Existing Level + Peak or Valley) / 2 if |Peak or Valley - Existing Level| / |Existing Level| <
-          Sensitivity (0.05 by default), otherwise a new level at the Peak or Valley
-        - Resistance (t) = the most recent level from the peaks published up to t, and Support (t) the same for
-          the valleys, with each level published `window` periods after its peak or valley (when it is confirmed)
+        - Peak = Close if Close > max(Close(t-i), Close(t+i))
+        - Valley = Close if Close < min(Close(t-i), Close(t+i))
+        - Distance = abs(Extreme - Existing Level) / abs(Existing Level)
+        - Level = (Existing Level + Extreme) / 2 if Distance < `sensitivity`
+        - Level = Extreme if Distance >= `sensitivity`
 
         Where Close is the `close_column`, the Adj Close by default (the Close for intraday data).
 
@@ -2629,10 +2683,12 @@ class OverlapTechnicals:
         minimum low over the specified `window`, and the retracement levels are derived from
         that high/low pair.
 
+        The Uptrend Level retraces down from the high and the Downtrend Level up from the low.
+
         The formula is as follows:
 
-        - Uptrend (retracing down from the high): Level = High — Ratio * (High — Low)
-        - Downtrend (retracing up from the low): Level = Low + Ratio * (High — Low)
+        - Uptrend Level = High - Ratio * (High - Low)
+        - Downtrend Level = Low + Ratio * (High - Low)
 
         Also known as: Fibonacci retracement, Fib levels, retracement levels.
 
@@ -2790,13 +2846,16 @@ class OverlapTechnicals:
         that follows the investors. A trend is up when the short group lies above the long group
         and down when it lies below, and a change of trend shows where the groups cross.
 
+        Short EMA_n runs for n in 3, 5, 8, 10, 12 and 15 and Long EMA_n for n in 30, 35, 40, 45, 50 and 60; the max, min
+        and mean run over the six EMAs of a group.
+
         The formula is as follows:
 
-        - Short EMA(n) = EMA(Close, n), for n in 3, 5, 8, 10, 12 and 15
-        - Long EMA(n) = EMA(Close, n), for n in 30, 35, 40, 45, 50 and 60
-        - Short Group Spread = Max(Short EMAs) — Min(Short EMAs)
-        - Long Group Spread = Max(Long EMAs) — Min(Long EMAs)
-        - Group Spread = Mean(Short EMAs) — Mean(Long EMAs)
+        - Short EMA_n = EMA(Close, n)
+        - Long EMA_n = EMA(Close, n)
+        - Short Group Spread = max(Short EMA_n) - min(Short EMA_n)
+        - Long Group Spread = max(Long EMA_n) - min(Long EMA_n)
+        - Group Spread = mean(Short EMA_n) - mean(Long EMA_n)
 
         Guppy reads the spread within each group as the conviction of that group: a long group
         that widens confirms the trend, one that compresses warns that the investors are changing
@@ -2963,14 +3022,16 @@ class OverlapTechnicals:
         Oscillator shows the same as two histograms: the distance between the Jaw and the Teeth above zero and the
         distance between the Teeth and the Lips below.
 
+        The Jaw, Teeth and Lips are shifted forward `jaw_shift`, `teeth_shift` and `lips_shift` periods.
+
         The formula is as follows:
 
         - Median Price = (High + Low) / 2
-        - Jaw = SMMA(Median Price, jaw_window) shifted forward jaw_shift periods
-        - Teeth = SMMA(Median Price, teeth_window) shifted forward teeth_shift periods
-        - Lips = SMMA(Median Price, lips_window) shifted forward lips_shift periods
-        - Gator Upper = |Jaw — Teeth|
-        - Gator Lower = —|Teeth — Lips|
+        - Jaw = SMMA(Median Price, `jaw_window`)
+        - Teeth = SMMA(Median Price, `teeth_window`)
+        - Lips = SMMA(Median Price, `lips_window`)
+        - Gator Upper = abs(Jaw - Teeth)
+        - Gator Lower = -abs(Teeth - Lips)
 
         with SMMA Wilder's smoothed moving average.
 

@@ -77,6 +77,11 @@ class GovernmentEconomics:
 
         Also known as: national debt, sovereign debt.
 
+        Data source:
+        - Global Macro Database, Government debt, consolidated, general and central government (govdebt, gen_govdebt,
+          cgovdebt):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -192,12 +197,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The debt and the GDP are those of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Debt to GDP Ratio = Gross Government Debt / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Debt to GDP Ratio = Gross Government Debt / Nominal GDP
 
         Also known as: debt-to-GDP ratio, fiscal sustainability.
+
+        Data source:
+        - Global Macro Database, Government debt to GDP, consolidated, general and central government (govdebt_GDP,
+          gen_govdebt_GDP, cgovdebt_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -311,6 +322,11 @@ class GovernmentEconomics:
 
         Also known as: government income, public revenue.
 
+        Data source:
+        - Global Macro Database, Government revenue, consolidated, general and central government (govrev, gen_govrev,
+          cgovrev):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -416,12 +432,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The revenue is that of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Revenue to GDP Ratio = Government Revenue / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Revenue to GDP Ratio = Government Revenue / Nominal GDP
 
         Also known as: revenue to GDP ratio.
+
+        Data source:
+        - Global Macro Database, Government revenue to GDP, consolidated, general and central government (govrev_GDP,
+          gen_govrev_GDP, cgovrev_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -535,6 +557,11 @@ class GovernmentEconomics:
 
         Also known as: tax revenue, fiscal revenue.
 
+        Data source:
+        - Global Macro Database, Government tax revenue, consolidated, general and central government (govtax, gen_govtax,
+          cgovtax):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -644,12 +671,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The tax revenue is that of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Tax Revenue to GDP Ratio = Government Tax Revenue / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Tax Revenue to GDP Ratio = Government Tax Revenue / Nominal GDP
 
         Also known as: tax burden, tax to GDP ratio.
+
+        Data source:
+        - Global Macro Database, Government tax revenue to GDP, consolidated, general and central government (govtax_GDP,
+          gen_govtax_GDP, cgovtax_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -764,6 +797,11 @@ class GovernmentEconomics:
 
         Also known as: government spending, public expenditure.
 
+        Data source:
+        - Global Macro Database, Government expenditure, consolidated, general and central government (govexp, gen_govexp,
+          cgovexp):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -873,12 +911,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The expenditure is that of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Expenditure to GDP Ratio = Government Expenditure / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Expenditure to GDP Ratio = Government Expenditure / Nominal GDP
 
         Also known as: government spending to GDP.
+
+        Data source:
+        - Global Macro Database, Government expenditure to GDP, consolidated, general and central government (govexp_GDP,
+          gen_govexp_GDP, cgovexp_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -995,6 +1039,11 @@ class GovernmentEconomics:
         positive value is a surplus.
 
         Also known as: budget deficit, fiscal deficit.
+
+        Data source:
+        - Global Macro Database, Government deficit, consolidated, general and central government (govdef, gen_govdef,
+          cgovdef):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1114,12 +1163,19 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The revenue and expenditure are those of the level of government selected (the consolidated government by
+        default).
+
         The formula is as follows:
 
-        - Government Deficit to GDP Ratio = (Government Revenue - Government Expenditure) / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Deficit to GDP Ratio = (Government Revenue - Government Expenditure) / Nominal GDP
 
         Also known as: deficit-to-GDP, fiscal balance.
+
+        Data source:
+        - Global Macro Database, Government deficit to GDP, consolidated, general and central government (govdef_GDP,
+          gen_govdef_GDP, cgovdef_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1253,6 +1309,11 @@ class GovernmentEconomics:
         Also known as: interest payments, debt service cost, interest outlays, cost of
         government debt.
 
+        Data source:
+        - International Monetary Fund, Quarterly Government Finance Statistics, general government interest (QGFS,
+          G24_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "quarterly" (quarterly
@@ -1375,13 +1436,23 @@ class GovernmentEconomics:
 
         The ratio is expressed as a decimal fraction (0.0402 for 4.02% of GDP).
 
+        The interest and the GDP are both summed over the last four quarters for quarterly data (an annual ratio without
+        seasonal swings) or over the year for yearly data.
+
         The formula is as follows:
 
-        - Government Interest Expenditure to GDP Ratio = Interest Payable / Nominal GDP,
-          both summed over the last four quarters for quarterly data (an annual ratio
-          without seasonal swings) or over the year for yearly data
+        - Government Interest Expenditure to GDP Ratio = Interest Payable / Nominal GDP
 
         Also known as: interest burden, interest to GDP, debt service to GDP.
+
+        Data source:
+        - International Monetary Fund, Quarterly Government Finance Statistics, general government interest (QGFS,
+          G24_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
+        - International Monetary Fund, Quarterly National Economic Accounts, nominal GDP (QNEA, B1GQ):
+          https://data.imf.org/en/datasets/IMF.STA:QNEA
+        - International Monetary Fund, Annual National Economic Accounts, nominal GDP (ANEA, B1GQ):
+          https://data.imf.org/en/datasets/IMF.STA:ANEA
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1500,14 +1571,19 @@ class GovernmentEconomics:
 
         The ratio is expressed as a decimal fraction (0.1351 for 13.51% of revenue).
 
+        The interest and the revenue are both summed over the last four quarters for quarterly data (an annual ratio
+        without the seasonal swings of tax receipts) or over the year for yearly data.
+
         The formula is as follows:
 
-        - Government Interest Expenditure to Revenue Ratio = Interest Payable / Government
-          Revenue, both summed over the last four quarters for quarterly data (an annual
-          ratio without the seasonal swings of tax receipts) or over the year for
-          yearly data
+        - Government Interest Expenditure to Revenue Ratio = Interest Payable / Government Revenue
 
         Also known as: interest to revenue, interest burden on revenue, debt affordability.
+
+        Data source:
+        - International Monetary Fund, Quarterly Government Finance Statistics, general government interest and revenue
+          (QGFS, G24_T_XDC, G1_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1664,6 +1740,11 @@ class GovernmentEconomics:
         Also known as: COFOG, government spending by function, defence spending, military
         spending, health spending, education spending, social spending.
 
+        Data source:
+        - International Monetary Fund, Government Finance Statistics, expenditure by function of government (COFOG)
+          (GFS_COFOG, G2MF):
+          https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             functions (list[str] | str | None, optional): The functions to return, a list or a
@@ -1778,13 +1859,17 @@ class GovernmentEconomics:
         two years back. The ratio is the IMF's own figure, published in percent and divided by
         100 here, so it is a decimal fraction (0.0311 for 3.11% of GDP).
 
-        The formula is as follows:
+        The formula is as follows, with Function Expenditure the expenditure on the function:
 
-        - Government Expenditure by Function to GDP Ratio = Expenditure on the Function /
-          Nominal GDP
+        - Government Expenditure by Function to GDP Ratio = Function Expenditure / Nominal GDP
 
         Also known as: defence spending to GDP, military spending to GDP, health spending to
         GDP, education spending to GDP, social spending to GDP, COFOG to GDP.
+
+        Data source:
+        - International Monetary Fund, Government Finance Statistics, expenditure by function of government in percent of
+          GDP (GFS_COFOG, G2MF, POGDP_PT):
+          https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1894,19 +1979,23 @@ class GovernmentEconomics:
         primary surplus is needed. The Primary Balance Gap is the primary balance minus the one that stabilizes the
         debt: negative when the debt-to-GDP ratio rises.
 
+        For more information, see the following sources:
+
         - Blanchard, O. (2019). "Public Debt and Low Interest Rates." American Economic Review, 109(4), 1197-1229.
         - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
           Market-Access Countries." IMF Policy Paper, 9 May 2013.
 
-        The formula is as follows:
+        The Effective Interest Rate is the interest of the year over the debt at the end of the year before, with
+        Debt to GDP(t-1) the ratio of the year before. The formula is as follows:
 
-        - Effective Interest Rate (t) = Interest to GDP (t) x (1 + Nominal GDP Growth (t)) / Debt to GDP (t - 1),
-          the interest of the year over the debt at the end of the year before
-        - Interest-Growth Differential (t) = Effective Interest Rate (t) - Nominal GDP Growth (t)
-        - Primary Balance (t) = Budget Balance to GDP (t) + Interest to GDP (t)
-        - Debt-Stabilizing Primary Balance (t) = Interest-Growth Differential (t) / (1 + Nominal GDP Growth (t))
-          x Debt to GDP (t - 1)
-        - Primary Balance Gap (t) = Primary Balance (t) - Debt-Stabilizing Primary Balance (t)
+        - Effective Interest Rate = Interest to GDP * (1 + Nominal GDP Growth) / Debt to GDP(t-1)
+        - Interest Growth Differential = Effective Interest Rate - Nominal GDP Growth
+        - Primary Balance = Budget Balance to GDP + Interest to GDP
+        - Debt Stabilizing Primary Balance = Interest Growth Differential / (1 + Nominal GDP Growth) * Debt to GDP(t-1)
+        - Primary Balance Gap = Primary Balance - Debt Stabilizing Primary Balance
+
+        The Interest Growth Differential and Debt Stabilizing Primary Balance are the columns Interest-Growth Differential
+        and Debt-Stabilizing Primary Balance.
 
         The interest is the general government's interest expenditure of the IMF's government finance statistics,
         as a share of GDP (around 40 economies, see `get_government_interest_expenditure_to_gdp_ratio`); the debt
@@ -1916,6 +2005,14 @@ class GovernmentEconomics:
 
         Also known as: r - g, r minus g, interest-growth differential, snowball effect, debt-stabilising primary
         balance, fiscal sustainability gap.
+
+        Data source:
+        - Global Macro Database, Government debt and deficit to GDP, nominal GDP (govdebt_GDP, govdef_GDP, nGDP):
+          https://www.globalmacrodata.com/documentation.html
+        - International Monetary Fund, Government Finance Statistics, general government interest (QGFS, G24_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
+        - International Monetary Fund, Annual National Economic Accounts, nominal GDP (ANEA, B1GQ):
+          https://data.imf.org/en/datasets/IMF.STA:ANEA
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
@@ -2085,6 +2182,10 @@ class GovernmentEconomics:
         See definition: https://data.oecd.org/gga/trust-in-government.htm
 
         Also known as: political trust, institutional trust.
+
+        Data source:
+        - OECD, How's Life? Well-being, trust in the national government (DSD_HSL@DF_HSL_FWB, 14_3):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HSL%40DF_HSL_FWB&df[ag]=OECD.WISE.WDP
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.

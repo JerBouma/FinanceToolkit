@@ -195,46 +195,93 @@ class VolatilityRisk:
         - Nelson, D.B. (1991). "Conditional Heteroskedasticity in Asset Returns: A New
         Approach." Econometrica, 59(2), 347-370.
 
-        The formula is as follows:
+        The formula for GARCH is as follows:
 
-        - GARCH: sigma_t^2 = Omega + Alpha * r_(t-1)^2 + Beta * sigma_(t-1)^2, with
-        sigma_1^2 = Omega + (Alpha + Beta) * Backcast
-        - GJR-GARCH: sigma_t^2 = Omega + (Alpha + Gamma * I_(t-1)) * r_(t-1)^2 + Beta * sigma_(t-1)^2, with
-        sigma_1^2 = Omega + (Alpha + Gamma / 2 + Beta) * Backcast
-        - EGARCH: ln sigma_t^2 = Omega + Alpha * (|z_(t-1)| - √(2 / π)) + Gamma * z_(t-1) + Beta * ln sigma_(t-1)^2,
-        with z_t = r_t / sigma_t and ln sigma_1^2 = Omega + Beta * ln(Backcast)
-        - IGARCH: sigma_t^2 = Omega + Alpha * e_(t-1)^2 + (1 - Alpha) * sigma_(t-1)^2, with
-        sigma_1^2 = Omega + Backcast
-        - APARCH: sigma_t^Delta = Omega + Alpha * (|e_(t-1)| - Gamma * e_(t-1))^Delta + Beta * sigma_(t-1)^Delta,
-        with sigma_1^Delta = Omega + (Alpha + Beta) * Backcast^(Delta / 2)
-        - TGARCH: sigma_t = Omega + Alpha * (|e_(t-1)| - Gamma * e_(t-1)) + Beta * sigma_(t-1), APARCH with Delta = 1
-        - NGARCH: sigma_t^Delta = Omega + Alpha * |e_(t-1)|^Delta + Beta * sigma_(t-1)^Delta, APARCH with Gamma = 0
-        - AVGARCH: sigma_t = Omega + Alpha * sigma_(t-1) * (|z_(t-1) - Shift| - Gamma * (z_(t-1) - Shift))
-        + Beta * sigma_(t-1)
-        - NAGARCH: sigma_t^2 = Omega + Alpha * sigma_(t-1)^2 * (z_(t-1) - Shift)^2 + Beta * sigma_(t-1)^2
-        - Component GARCH: sigma_t^2 = q_t + Alpha * (e_(t-1)^2 - q_(t-1)) + Beta * (sigma_(t-1)^2 - q_(t-1)), with
-        the long-run component q_t = Omega + Rho * q_(t-1) + Phi * (e_(t-1)^2 - sigma_(t-1)^2) and q_1 = sigma_1^2 =
-        Omega + Rho * Backcast
-        - FIGARCH: sigma_t^2 = Omega / (1 - Beta) + Σ_(k=1..1000) lambda_k * e_(t-k)^2, the ARCH(∞) form of
-        (1 - Beta L) sigma_t^2 = Omega + [1 - Beta L - (1 - Phi L)(1 - L)^D] e_t^2 truncated at 1,000 lags, with
-        lambda_1 = D + Phi - Beta, the lambda_k from the expansion of (1 - Phi L)(1 - L)^D / (1 - Beta L) and the
-        Backcast for every e_(t-k)^2 before the first return
-        - Realized GARCH: ln sigma_t^2 = Omega + Beta * ln sigma_(t-1)^2 + Gamma * ln x_(t-1) and the measurement
-        equation ln x_t = Xi + Phi * ln sigma_t^2 + Tau 1 * z_t + Tau 2 * (z_t^2 - 1) + u_t, u_t ~ N(0, Sigma U^2), with
-        x_t = (ln(High_t / Low_t))^2 / (4 ln 2) the daily Parkinson variance
-        - Zero mean: e_t = r_t; constant mean: e_t = r_t - Mu; ARMA mean: e_t = r_t - Mu - AR(1) * r_(t-1) -
-        MA(1) * e_(t-1) from the second return, with e_1 = 0 before it; GARCH-in-mean: e_t = r_t - Mu - Lambda *
-        sigma_t; ARFIMA mean: e_t = w_t - AR(1) * w_(t-1) - MA(1) * e_(t-1), with w_t = (1 - L)^D (r_t - Mu) over the
-        returns from the first (Fractional D the D of the mean)
+        - sigma_t^2 = Omega + Alpha * r(t-1)^2 + Beta * sigma(t-1)^2
+        - sigma_1^2 = Omega + (Alpha + Beta) * Backcast
 
-        Where r_t are the returns (not demeaned), e_t the residuals of the mean model (the returns themselves with
-        the default zero mean, so r_t = e_t in the first three lines), z_t = e_t / sigma_t, I_(t-1) is 1 when
-        r_(t-1) < 0 and 0 otherwise, √(2 / π) is the expected |z| of a standard normal shock and the Backcast is an
-        exponentially weighted average (decay 0.94) of the first 75 squared residuals of the mean model at its
-        starting values (the returns less their average for a constant or in-mean mean, the residuals of the
-        least-squares AR(1) for the ARMA and ARFIMA means). The parameters maximize the log-likelihood of the innovation
-        distribution, which for the default normal distribution means minimizing Σ (ln sigma_t^2 + e_t^2 / sigma_t^2),
-        under the constraints listed in `get_garch_parameters`; the log variance of EGARCH is kept within [-20, 20].
+        The formula for GJR-GARCH is as follows:
+
+        - sigma_t^2 = Omega + (Alpha + Gamma * I(t-1)) * r(t-1)^2 + Beta * sigma(t-1)^2
+        - sigma_1^2 = Omega + (Alpha + Gamma / 2 + Beta) * Backcast
+
+        The formula for EGARCH is as follows:
+
+        - ln(sigma_t^2) = Omega + Alpha * (abs(z(t-1)) - sqrt(2 / pi)) + Gamma * z(t-1) + Beta * ln(sigma(t-1)^2)
+        - z_t = r_t / sigma_t
+        - ln(sigma_1^2) = Omega + Beta * ln(Backcast)
+
+        The formula for IGARCH is as follows:
+
+        - sigma_t^2 = Omega + Alpha * e(t-1)^2 + (1 - Alpha) * sigma(t-1)^2
+        - sigma_1^2 = Omega + Backcast
+
+        The formula for APARCH is as follows:
+
+        - sigma_t^Delta = Omega + Alpha * (abs(e(t-1)) - Gamma * e(t-1))^Delta + Beta * sigma(t-1)^Delta
+        - sigma_1^Delta = Omega + (Alpha + Beta) * Backcast^(Delta / 2)
+
+        The formula for TGARCH, the APARCH with Delta = 1, is as follows:
+
+        - sigma_t = Omega + Alpha * (abs(e(t-1)) - Gamma * e(t-1)) + Beta * sigma(t-1)
+
+        The formula for NGARCH, the APARCH with Gamma = 0, is as follows:
+
+        - sigma_t^Delta = Omega + Alpha * abs(e(t-1))^Delta + Beta * sigma(t-1)^Delta
+
+        The formula for AVGARCH is as follows:
+
+        - sigma_t = Omega + Alpha * sigma(t-1) * (abs(z(t-1) - Shift) - Gamma * (z(t-1) - Shift)) + Beta * sigma(t-1)
+
+        The formula for NAGARCH is as follows:
+
+        - sigma_t^2 = Omega + Alpha * sigma(t-1)^2 * (z(t-1) - Shift)^2 + Beta * sigma(t-1)^2
+
+        The formula for component GARCH, with q_t the long-run component, is as follows:
+
+        - sigma_t^2 = q_t + Alpha * (e(t-1)^2 - q(t-1)) + Beta * (sigma(t-1)^2 - q(t-1))
+        - q_t = Omega + Rho * q(t-1) + Phi * (e(t-1)^2 - sigma(t-1)^2)
+        - q_1 = Omega + Rho * Backcast
+        - sigma_1^2 = q_1
+
+        The formula for FIGARCH is as follows:
+
+        - sigma_t^2 = Omega / (1 - Beta) + sum(k=1..1000, lambda_k * e(t-k)^2)
+        - lambda_1 = D + Phi - Beta
+
+        This is the ARCH(∞) form of (1 - Beta L) sigma_t^2 = Omega + [1 - Beta L - (1 - Phi L)(1 - L)^D] e_t^2,
+        with L the lag operator, truncated at 1,000 lags. The other lambda_k come from the expansion of
+        (1 - Phi L)(1 - L)^D / (1 - Beta L), and the Backcast stands in for every e(t-k)^2 before the first return.
+
+        The formula for the realized GARCH, with x_t the daily Parkinson variance and the measurement error u_t
+        normally distributed with mean 0 and variance Sigma U^2, is as follows:
+
+        - ln(sigma_t^2) = Omega + Beta * ln(sigma(t-1)^2) + Gamma * ln(x(t-1))
+        - ln(x_t) = Xi + Phi * ln(sigma_t^2) + Tau_1 * z_t + Tau_2 * (z_t^2 - 1) + u_t
+        - x_t = ln(High_t / Low_t)^2 / (4 * ln(2))
+
+        The formula for the residuals e_t of the mean models is as follows:
+
+        - e_t = r_t
+        - e_t = r_t - Mu
+        - e_t = r_t - Mu - AR_1 * r(t-1) - MA_1 * e(t-1)
+        - e_t = r_t - Mu - Lambda * sigma_t
+        - e_t = w_t - AR_1 * w(t-1) - MA_1 * e(t-1)
+        - w_t = (1 - L)^D * (r_t - Mu)
+
+        The lines are the zero mean, the constant mean, the ARMA mean, the GARCH-in-mean and the ARFIMA mean (the
+        last two lines), with AR_1 and MA_1 the AR(1) and MA(1) parameters. The ARMA mean starts from the second
+        return, with e_1 = 0 before it. The ARFIMA mean takes the fractional difference with the lag operator L over
+        the returns from the first, with D its Fractional D.
+
+        Where r_t are the returns (not demeaned), e_t the residuals of the mean model (the returns themselves with the
+        default zero mean, so r_t = e_t in the GARCH, GJR-GARCH and EGARCH formulas), z_t = e_t / sigma_t, I(t-1) is 1
+        when r(t-1) < 0 and 0 otherwise, √(2 / π) is the expected |z| of a standard normal shock and the Backcast is an
+        exponentially weighted average (decay 0.94) of the first 75 squared residuals of the mean model at its starting
+        values (the returns less their average for a constant or in-mean mean, the residuals of the least-squares AR(1)
+        for the ARMA and ARFIMA means). The parameters maximize the log-likelihood of the innovation distribution, which
+        for the default normal distribution means minimizing Σ (ln sigma_t^2 + e_t^2 / sigma_t^2), under the constraints
+        listed in `get_garch_parameters`; the log variance of EGARCH is kept within [-20, 20].
 
         Also known as: GARCH, volatility clustering, conditional heteroscedasticity, GJR-GARCH, gjr garch,
         threshold GARCH, TGARCH, EGARCH, exponential GARCH, log-GARCH, integrated GARCH, IGARCH, asymmetric power
@@ -439,27 +486,51 @@ class VolatilityRisk:
         for instance used to model volatility clusters, stock return and inflation. It is a generalisation of the ARCH
         models.
 
-        The formula is as follows:
+        The formula for GARCH is as follows:
 
-        - GARCH: sigma_(n+h)^2 = sigma_L^2 + (sigma_(n+1)^2 - sigma_L^2) * (Alpha + Beta)^(h - 1), with
-        sigma_L^2 = Omega / (1 - Alpha - Beta)
-        - GJR-GARCH: sigma_(n+h)^2 = sigma_L^2 + (sigma_(n+1)^2 - sigma_L^2) * (Alpha + Gamma / 2 + Beta)^(h - 1),
-        with sigma_L^2 = Omega / (1 - Alpha - Gamma / 2 - Beta)
-        - EGARCH: ln sigma_(n+h)^2 = L + Beta^(h - 1) * (ln sigma_(n+1)^2 - L), with L = Omega / (1 - Beta)
-        and sigma_(n+h)^2 = exp(ln sigma_(n+h)^2)
-        - IGARCH: sigma_(n+h)^2 = sigma_(n+1)^2 + (h - 1) * Omega
-        - APARCH, TGARCH, NGARCH, AVGARCH and NAGARCH: s_(n+h) = Omega + P * s_(n+h-1), with
-        s = sigma^d the power of the model (Delta, 1 for TGARCH and AVGARCH, 2 for NAGARCH), P the persistence (see
-        `get_garch_parameters`) and sigma_(n+h)^2 = s_(n+h)^(2 / d)
-        - Component GARCH: sigma_(n+h)^2 = q_(n+h) + (Alpha + Beta)^(h - 1) * (sigma_(n+1)^2 - q_(n+1)), with
-        q_(n+h) = Omega + Rho * q_(n+h-1)
-        - FIGARCH: sigma_(n+h)^2 = Omega / (1 - Beta) + Σ_(k=1..1000) lambda_k * E[e_(n+h-k)^2], with the squared
-        residuals up to the last return and the forecast variance sigma_(n+j)^2 in place of e_(n+j)^2 after it
-        - Realized GARCH: ln sigma_(n+h)^2 = Omega + Gamma * Xi + (Beta + Gamma * Phi) * ln sigma_(n+h-1)^2 and
-        sigma_(n+h)^2 = exp(ln sigma_(n+h)^2), the expected realized measure in place of the measure
+        - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (Alpha + Beta)^(h - 1)
+        - sigma_L^2 = Omega / (1 - Alpha - Beta)
+
+        The formula for GJR-GARCH is as follows:
+
+        - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (Alpha + Gamma / 2 + Beta)^(h - 1)
+        - sigma_L^2 = Omega / (1 - Alpha - Gamma / 2 - Beta)
+
+        The formula for EGARCH, with L the long-run log variance, is as follows:
+
+        - ln(sigma_{n+h}^2) = L + Beta^(h - 1) * (ln(sigma_{n+1}^2) - L)
+        - L = Omega / (1 - Beta)
+        - sigma_{n+h}^2 = exp(ln(sigma_{n+h}^2))
+
+        The formula for IGARCH is as follows:
+
+        - sigma_{n+h}^2 = sigma_{n+1}^2 + (h - 1) * Omega
+
+        The formula for APARCH, TGARCH, NGARCH, AVGARCH and NAGARCH is as follows, with s_t = sigma_t^d the power of
+        the volatility, d the power of the model (Delta, 1 for TGARCH and AVGARCH, 2 for NAGARCH) and P the
+        persistence (see `get_garch_parameters`):
+
+        - s_{n+h} = Omega + P * s_{n+h-1}
+        - sigma_{n+h}^2 = s_{n+h}^(2 / d)
+
+        The formula for component GARCH is as follows:
+
+        - sigma_{n+h}^2 = q_{n+h} + (Alpha + Beta)^(h - 1) * (sigma_{n+1}^2 - q_{n+1})
+        - q_{n+h} = Omega + Rho * q_{n+h-1}
+
+        The formula for FIGARCH, with the squared residuals up to the last return and the forecast variance
+        sigma_{n+j}^2 in place of e_{n+j}^2 after it, is as follows:
+
+        - sigma_{n+h}^2 = Omega / (1 - Beta) + sum(k=1..1000, lambda_k * E(e_{n+h-k}^2))
+
+        The formula for the realized GARCH, with the expected realized measure in place of the measure, is as
+        follows:
+
+        - ln(sigma_{n+h}^2) = Omega + Gamma * Xi + (Beta + Gamma * Phi) * ln(sigma_{n+h-1}^2)
+        - sigma_{n+h}^2 = exp(ln(sigma_{n+h}^2))
 
         Where n is the last observation, h = 1, ..., `forecast_steps` (10 by default) the forecast step,
-        sigma_(n+1)^2 the one-step-ahead variance of the fitted recursion (see `get_garch`) and sigma_L^2 the
+        sigma_{n+1}^2 the one-step-ahead variance of the fitted recursion (see `get_garch`) and sigma_L^2 the
         long-run variance. The leverage term of GJR-GARCH enters at its expectation, Gamma / 2, as a negative
         shock is as likely as a positive one; the shock terms of EGARCH drop out at their expectation of zero,
         so its forecast is the exponential of the expected log variance. The other models also take the shock
@@ -671,27 +742,69 @@ class VolatilityRisk:
         Gamma of EGARCH, indicates the presence of a leverage effect (negative shocks raise volatility by
         more than positive ones of the same size), which symmetric GARCH cannot represent.
 
-        The formula is as follows:
+        The formula for GARCH is as follows:
 
-        - GARCH: sigma_t^2 = Omega + Alpha * r_(t-1)^2 + Beta * sigma_(t-1)^2
-        - GJR-GARCH: sigma_t^2 = Omega + (Alpha + Gamma * I_(t-1)) * r_(t-1)^2 + Beta * sigma_(t-1)^2
-        - EGARCH: ln sigma_t^2 = Omega + Alpha * (|z_(t-1)| - √(2 / π)) + Gamma * z_(t-1) + Beta * ln sigma_(t-1)^2
-        - Log-Likelihood = -Σ (ln sigma_t^2 + r_t^2 / sigma_t^2) (up to constants)
-        - The other models: see `get_garch`, with Log-Likelihood = Σ (ln f(z_t) - ln(sigma_t^2) / 2), f the density
-        of the standardized innovation distribution
-        - Persistence = Alpha + Beta (GARCH), Alpha + Gamma * E[z^2 1(z < 0)] + Beta (GJR-GARCH), Beta (EGARCH), 1 (IGARCH),
-        Alpha * E[(|z| - Gamma * z)^Delta] + Beta (APARCH, TGARCH, NGARCH), Alpha * E[(|z - Shift| - Gamma *
-        (z - Shift))^d] + Beta (AVGARCH, NAGARCH), Rho (component GARCH), 1 for FIGARCH with D > 0 (Phi with D = 0)
-        or Beta + Gamma * Phi (realized GARCH, the persistence of the log variance)
-        - Half-Life = ln(0.5) / ln(Persistence)
-        - Unconditional Variance = (Omega / (1 - Persistence))^(2 / d), Omega / (1 - Rho) for component GARCH,
-        exp(Omega / (1 - Beta)) for EGARCH, exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi)) for the realized
-        GARCH and none (NaN) for IGARCH and FIGARCH with D > 0
-        - AIC = (-2 LL + 2 k) / n, BIC = (-2 LL + k ln n) / n, Shibata = -2 LL / n + ln((n + 2 k) / n) and
-        Hannan-Quinn = (-2 LL + 2 k ln ln n) / n
-        - Standard Error = √diag(H^-1) and Robust Standard Error = √diag(H^-1 J H^-1)
+        - sigma_t^2 = Omega + Alpha * r(t-1)^2 + Beta * sigma(t-1)^2
 
-        Where r_t are the returns (not demeaned), I_(t-1) is 1 when r_(t-1) < 0 and 0 otherwise and
+        The formula for GJR-GARCH is as follows:
+
+        - sigma_t^2 = Omega + (Alpha + Gamma * I(t-1)) * r(t-1)^2 + Beta * sigma(t-1)^2
+
+        The formula for EGARCH is as follows:
+
+        - ln(sigma_t^2) = Omega + Alpha * (abs(z(t-1)) - sqrt(2 / pi)) + Gamma * z(t-1) + Beta * ln(sigma(t-1)^2)
+
+        The other models follow the recursions of `get_garch`. The formula for the log-likelihood is as follows,
+        with e_t the residuals of the mean model and f the density of the standardized innovation distribution:
+
+        - Log Likelihood = sum(t=1..n, ln(f(z_t)) - ln(sigma_t^2) / 2)
+        - z_t = e_t / sigma_t
+        - ln(f(z)) = -(ln(2 * pi) + z^2) / 2
+
+        The last line is the density of the normal distribution, for which the log-likelihood comes down to
+        -sum(ln(sigma_t^2) + e_t^2 / sigma_t^2) / 2 up to a constant.
+
+        The formula for the persistence is as follows, with z a standardized innovation of the chosen distribution:
+
+        - Persistence = Alpha + Beta
+        - Persistence = Alpha + Gamma * E(min(z, 0)^2) + Beta
+        - Persistence = Beta
+        - Persistence = 1
+        - Persistence = Alpha * E((abs(z) - Gamma * z)^Delta) + Beta
+        - Persistence = Alpha * E((abs(z - Shift) - Gamma * (z - Shift))^d) + Beta
+        - Persistence = Rho
+        - Persistence = 1 if D > 0
+        - Persistence = Phi if D = 0
+        - Persistence = Beta + Gamma * Phi
+
+        The lines are GARCH, GJR-GARCH, EGARCH (the persistence of the log variance), IGARCH, APARCH with TGARCH
+        and NGARCH, AVGARCH (d = 1) with NAGARCH (d = 2), component GARCH, FIGARCH (two lines) and the realized
+        GARCH (the persistence of the log variance).
+
+        The formula for the unconditional variance is as follows, with d the power of the model (2, Delta, or 1 for
+        TGARCH and AVGARCH):
+
+        - Unconditional Variance = (Omega / (1 - Persistence))^(2 / d)
+        - Unconditional Variance = Omega / (1 - Rho)
+        - Unconditional Variance = exp(Omega / (1 - Beta))
+        - Unconditional Variance = exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi))
+
+        The lines are the models with a power, component GARCH, EGARCH and the realized GARCH. IGARCH and FIGARCH
+        with D > 0 have none (NaN).
+
+        The formula for the half-life, the information criteria and the standard errors is as follows, with LL the
+        log-likelihood, k the number of estimated parameters, n the number of returns in the likelihood and Diag the
+        diagonal of a matrix:
+
+        - Half Life = ln(0.5) / ln(Persistence)
+        - AIC = (-2 * LL + 2 * k) / n
+        - BIC = (-2 * LL + k * ln(n)) / n
+        - Shibata = -2 * LL / n + ln((n + 2 * k) / n)
+        - Hannan Quinn = (-2 * LL + 2 * k * ln(ln(n))) / n
+        - Standard Error = sqrt(Diag(H^(-1)))
+        - Robust Standard Error = sqrt(Diag(H^(-1) * J * H^(-1)))
+
+        Where r_t are the returns (not demeaned), I(t-1) is 1 when r(t-1) < 0 and 0 otherwise and
         z_t = r_t / sigma_t. The constraints are Omega, Alpha, Beta > 0 and Alpha + Beta < 1 for GARCH,
         Alpha + Gamma / 2 + Beta < 1 and Alpha + Gamma >= 0 for GJR-GARCH, and Omega in [-15, 5], Alpha and
         Gamma in [-1, 1] and |Beta| < 1 for EGARCH. The GARCH parameters are estimated by maximizing the
@@ -958,18 +1071,21 @@ class VolatilityRisk:
         a leverage effect, so bad news raises volatility by more than good news, and the power models bend it into
         a different shape than a parabola.
 
-        The formula is as follows:
+        The formula is as follows, with the residual e_t = z * sigma and the variance sigma_t^2 = sigma^2 put into
+        the variance recursion of the model (see `get_garch`):
 
-        - News Impact(z) = sigma_(t+1)^2 given e_t = z * sigma and sigma_t^2 = sigma^2
+        - News Impact(z) = sigma(t+1)^2
 
-        Where z is the shock in unconditional standard deviations (-5 to 5 in steps of 0.5), sigma^2 the
-        unconditional variance of the model (see `get_garch_parameters`) and sigma_(t+1)^2 follows from the
-        variance recursion of the model (see `get_garch`). The long-run component of component GARCH is also set
-        to sigma^2. IGARCH and FIGARCH (with D > 0) have no unconditional variance, so their curve is NaN; the curve
-        of EGARCH is taken at exp(Omega / (1 - Beta)), the exponential of its long-run log variance. The shock of the
-        realized GARCH moves the next log variance through its measurement equation (Hansen, Huang and Shek,
-        2012): News Impact(z) = exp(ln sigma^2 + Gamma * (Tau 1 * z + Tau 2 * (z^2 - 1))), with sigma^2 its
-        unconditional variance exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi)).
+        Where z is the shock in unconditional standard deviations (-5 to 5 in steps of 0.5) and sigma^2 the
+        unconditional variance of the model (see `get_garch_parameters`). The long-run component of component GARCH
+        is also set to sigma^2. IGARCH and FIGARCH (with D > 0) have no unconditional variance, so their curve is
+        NaN; the curve of EGARCH is taken at exp(Omega / (1 - Beta)), the exponential of its long-run log variance.
+
+        The formula for the realized GARCH, whose shock moves the next log variance through its measurement
+        equation (Hansen, Huang and Shek, 2012), is as follows:
+
+        - News Impact(z) = exp(ln(sigma^2) + Gamma * (Tau_1 * z + Tau_2 * (z^2 - 1)))
+        - sigma^2 = exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi))
 
         For more information, see the following paper:
 
@@ -1119,13 +1235,13 @@ class VolatilityRisk:
 
         The formula is as follows, for h = 1, ..., `forecast_steps`:
 
-        - e_(n+h) = sigma_(n+h) * z_(n+h)
-        - r_(n+h) = Mean_(n+h) + e_(n+h)
-        - sigma_(n+h+1)^2 from the variance recursion of the model (see `get_garch`)
+        - e_{n+h} = sigma_{n+h} * z_{n+h}
+        - r_{n+h} = Mean_{n+h} + e_{n+h}
 
-        Where n is the last return, sigma_(n+1)^2 the one-step-ahead variance of the fitted model, z drawn from
-        the fitted innovation distribution and Mean_(n+h) = 0, Mu, Mu + AR(1) * r_(n+h-1) + MA(1) * e_(n+h-1) or
-        Mu + Lambda * sigma_(n+h) by the mean model (the last return and residual start the ARMA mean; the ARFIMA
+        Where n is the last return, sigma_{n+1}^2 the one-step-ahead variance of the fitted model, sigma_{n+h+1}^2
+        follows from the variance recursion of the model (see `get_garch`), z is drawn from the fitted innovation
+        distribution and Mean_{n+h} = 0, Mu, Mu + AR(1) * r_{n+h-1} + MA(1) * e_{n+h-1} or
+        Mu + Lambda * sigma_{n+h} by the mean model (the last return and residual start the ARMA mean; the ARFIMA
         mean continues its fractional difference over every return). FIGARCH continues its sum over the squared
         residuals of the returns, and the realized GARCH draws its realized measure from the measurement equation
         with a normal error u ~ N(0, Sigma U^2). The cumulative return compounds the simulated returns,
@@ -1336,24 +1452,28 @@ class VolatilityRisk:
 
         The formula for the close-to-close Volatility is as follows:
 
-        - Volatility = Std(Daily Returns within the period) * √(Trading Days per Period)
+        - Volatility = std(Daily Return) * sqrt(Trading Days per Period)
 
-        Where Std is the sample standard deviation (with n - 1 in the denominator) and the trading days per period are
+        Where std is the sample standard deviation (with n - 1 in the denominator) of the daily returns within the
+        period and the trading days per period are
         252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly). A ticker with returns on weekends,
         such as a cryptocurrency, has a return on every calendar day and uses 365 days a year instead (365 / 52
         weekly), so its Volatility is not understated against the stocks. The range-based estimators take the square
         root of a daily variance and scale it the same way, with H, L, O and C the daily High, Low, Open and Close,
-        C_(-1) the previous Close, Mean the average and Var the sample variance (with n - 1 in the denominator) over
-        the days in the period, and the compounded Volatility uses the daily returns directly:
+        C(t-1) the previous Close, mean the average and var the sample variance (with n - 1 in the denominator) over
+        the n days in the period, and the compounded Volatility uses the daily returns r directly, with g their
+        geometric mean and P the trading days per period.
 
-        - Parkinson Variance = Mean(ln(H / L)^2) / (4 * ln 2)
-        - Garman-Klass Variance = Mean(0.5 * ln(H / L)^2 - (2 * ln 2 - 1) * ln(C / O)^2)
-        - Rogers-Satchell Variance = Mean(ln(H / C) * ln(H / O) + ln(L / C) * ln(L / O))
-        - Yang-Zhang Variance = Var(ln(O / C_(-1))) + k * Var(ln(C / O)) + (1 - k) * Rogers-Satchell Variance
-        - k = 0.34 / (1.34 + (n + 1) / (n - 1)), with n the number of days in the period
-        - Garman-Klass Yang-Zhang Variance = Mean(ln(O / C_(-1))^2 + 0.5 * ln(H / L)^2 - (2 * ln 2 - 1) * ln(C / O)^2)
-        - Compounded Volatility = SQRT((Var(r) + (1 + g)^2)^P - (1 + g)^(2P)), with r the daily returns, g their
-          geometric mean (PRODUCT(1 + r)^(1 / n) - 1 over the n days) and P the trading days per period
+        The formula for the range-based and the compounded Volatility is as follows:
+
+        - Parkinson Variance = mean(ln(H / L)^2) / (4 * ln(2))
+        - Garman Klass Variance = mean(0.5 * ln(H / L)^2 - (2 * ln(2) - 1) * ln(C / O)^2)
+        - Rogers Satchell Variance = mean(ln(H / C) * ln(H / O) + ln(L / C) * ln(L / O))
+        - Yang Zhang Variance = var(ln(O / C(t-1))) + k * var(ln(C / O)) + (1 - k) * Rogers Satchell Variance
+        - k = 0.34 / (1.34 + (n + 1) / (n - 1))
+        - Garman Klass Yang Zhang Variance = mean(ln(O / C(t-1))^2 + 0.5 * ln(H / L)^2 - (2 * ln(2) - 1) * ln(C / O)^2)
+        - Compounded Volatility = sqrt((var(r) + (1 + g)^2)^P - (1 + g)^(2 * P))
+        - g = prod(i=1..n, 1 + r_i)^(1 / n) - 1
 
         With `rolling`, the result is the sample standard deviation of the last `rolling` returns of the
         chosen period itself, without scaling.
@@ -1559,11 +1679,13 @@ class VolatilityRisk:
         and a horizon of 1 day):
 
         - RV_t = Return_t^2
-        - RV^w_t = Mean(RV_(t-4), ..., RV_t) and RV^m_t = Mean(RV_(t-21), ..., RV_t)
-        - Forecast of RV_(t+1) = b_0 + b_d * RV_t + b_w * RV^w_t + b_m * RV^m_t
+        - RV_W = sum(k=0..4, RV(t-k)) / 5
+        - RV_M = sum(k=0..21, RV(t-k)) / 22
+        - RV Forecast = b_0 + b_d * RV_t + b_w * RV_W + b_m * RV_M
 
-        Where b_0, b_d, b_w and b_m are estimated once by ordinary least squares over each asset's full
-        history, and the forecast of RV_(t+1) is shown at date t. The range-based estimators replace RV_t with
+        Where RV_W and RV_M are the weekly and monthly averages, b_0, b_d, b_w and b_m are estimated once by
+        ordinary least squares over each asset's full history, and the RV Forecast, the forecast of RV(t+1), is
+        shown at date t. The range-based estimators replace RV_t with
         the daily Parkinson, Garman-Klass or Rogers-Satchell variance term (see `get_volatility`).
 
         For more information about the method, see the following paper:
@@ -1756,13 +1878,18 @@ class VolatilityRisk:
 
         The formula is as follows, with r_j the M intraday log returns of a day:
 
-        - r_1 = ln(Close_1 / Open_1) and r_j = ln(Close_j / Close_(j-1)) for the later bars, so the overnight return is left out
-        - Realized Variance = SUM(r_j^2) and Realized Volatility = SQRT(Realized Variance)
-        - Positive Semivariance = SUM(r_j^2 * 1(r_j > 0)) and Negative Semivariance = SUM(r_j^2 * 1(r_j < 0))
-        - Bipower Variation = mu_1^-2 * (M / (M - 1)) * SUM_(j=2..M)(|r_j| * |r_(j-1)|)
-        - Jump Variation = MAX(Realized Variance - Bipower Variation, 0)
+        - r_1 = ln(Close_1 / Open_1)
+        - r_j = ln(Close_j / Close_{j-1})
+        - Realized Variance = sum(j=1..M, r_j^2)
+        - Realized Volatility = sqrt(Realized Variance)
+        - Positive Semivariance = sum(j=1..M, max(r_j, 0)^2)
+        - Negative Semivariance = sum(j=1..M, min(r_j, 0)^2)
+        - Bipower Variation = mu_1^(-2) * (M / (M - 1)) * sum(j=2..M, abs(r_j) * abs(r_{j-1}))
+        - Jump Variation = max(Realized Variance - Bipower Variation, 0)
 
-        Where mu_1 = SQRT(2 / pi) is the mean absolute value of a standard normal and M / (M - 1) the small-sample
+        Where r_j for j >= 2 are the later bars, so the overnight return is left out, the semivariances sum the
+        squares of the positive and the negative returns, mu_1 = sqrt(2 / pi) is the mean absolute value of a
+        standard normal and M / (M - 1) the small-sample
         factor of Huang and Tauchen (2005), which matters for hourly bars with M = 7.
 
         For more information, see the following papers:
@@ -1866,13 +1993,18 @@ class VolatilityRisk:
         The formula is as follows, with M the number of intraday returns of the day:
 
         - Relative Jump = (Realized Variance - Bipower Variation) / Realized Variance
-        - Tripower Quarticity = M * mu_(4/3)^-3 * (M / (M - 2)) * SUM_(j=3..M)(|r_j|^(4/3) * |r_(j-1)|^(4/3) * |r_(j-2)|^(4/3))
-        - z-Statistic = Relative Jump / SQRT(((pi / 2)^2 + pi - 5) * (1 / M) * MAX(1, Tripower Quarticity / Bipower Variation^2))
-        - p-Value = 1 - N(z-Statistic), one-sided, with N the standard normal distribution
-        - Significant Jump Variation = MAX(Realized Variance - Bipower Variation, 0) when the z-Statistic exceeds N^-1(1 - alpha), else 0
+        - Tripower Quarticity = M * mu_q^(-3) * (M / (M - 2)) * sum(j=3..M, abs(r_j)^(4 / 3) * abs(r_{j-1})^(4 / 3) *
+          abs(r_{j-2})^(4 / 3))
+        - Z Statistic = Relative Jump / sqrt(((pi / 2)^2 + pi - 5) * (1 / M) * max(1, Tripower Quarticity / Bipower
+          Variation^2))
+        - P Value = 1 - Phi(Z Statistic)
+        - Significant Jump Variation = max(Realized Variance - Bipower Variation, 0) if Z Statistic > Phi_inv(1 - alpha)
+        - Significant Jump Variation = 0 if Z Statistic <= Phi_inv(1 - alpha)
+        - where mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
 
         Where r_j are the intraday log returns and the Realized Variance and Bipower Variation those of
-        `get_realized_variance`, and mu_(4/3) = 2^(2/3) * Gamma(7/6) / Gamma(1/2) = E|Z|^(4/3) of a standard normal Z.
+        `get_realized_variance`, Phi is the standard normal distribution and Phi_inv its quantile, so the p-value
+        is one-sided (the z-Statistic and p-Value of the result), and mu_q = E|Z|^(4/3) of a standard normal Z.
         The tripower quarticity estimates the integrated quarticity, which sets the variance of the statistic.
 
         For more information, see the following papers:
@@ -1979,9 +2111,9 @@ class VolatilityRisk:
 
         The formula is as follows:
 
-        - Excess Volatility = Std(Daily Return - Daily Risk Free Rate) * √(Trading Days per Period)
+        - Excess Volatility = std(Daily Return - Daily Risk Free Rate) * sqrt(Trading Days per Period)
 
-        Where Std is the sample standard deviation (with n - 1 in the denominator) over the days within the period,
+        Where std is the sample standard deviation (with n - 1 in the denominator) over the days within the period,
         the annualized risk free rate is converted to the rate earned with each return (a trading day of it, 1 / 252
         of a year, or for a ticker that trades on weekends the calendar days since its previous return, on 365 days a
         year), and the trading days per period are 252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252
@@ -2122,7 +2254,7 @@ class VolatilityRisk:
 
         The formula is as follows:
 
-        - Downside Deviation = √(Σ min(Return_t - MAR, 0)^2 / n)
+        - Downside Deviation = sqrt(sum(t=1..n, min(Return_t - MAR, 0)^2) / n)
 
         Where n is the number of all returns, so returns above the MAR count as a shortfall of zero rather than
         being left out.
@@ -2130,7 +2262,7 @@ class VolatilityRisk:
         With the mean as the minimum acceptable return it is the Semi-Deviation of Markowitz (1959), the dispersion
         below each sample's own mean:
 
-        - Semi-Deviation = √(Σ min(Return_t - Mean, 0)^2 / (n - 1))
+        - Semi Deviation = sqrt(sum(t=1..n, min(Return_t - Mean, 0)^2) / (n - 1))
 
         Divided by n - 1, as the sample variance is, since the mean is estimated from the same returns. Its
         square is the semi-variance.
@@ -2299,7 +2431,7 @@ class VolatilityRisk:
 
         The formula is as follows:
 
-        - Upside Deviation = √(Σ max(Return_t - MAR, 0)^2 / n)
+        - Upside Deviation = sqrt(sum(t=1..n, max(Return_t - MAR, 0)^2) / n)
 
         Where n is the number of all returns, so returns below the MAR count as zero rather than being left
         out. Its square is the upside variance and the upper partial moment of order 1 the upside potential
@@ -2434,11 +2566,12 @@ class VolatilityRisk:
 
         The formula is as follows:
 
-        - Volatility Skewness = Σ max(Return_t - MAR, 0)^2 / Σ max(MAR - Return_t, 0)^2
-        - Variability Skewness = √(Volatility Skewness) = Upside Deviation / Downside Deviation
+        - Volatility Skewness = sum(t=1..n, max(Return_t - MAR, 0)^2) / sum(t=1..n, max(MAR - Return_t, 0)^2)
+        - Variability Skewness = sqrt(Volatility Skewness)
 
-        Where the sums run over all returns of the sample, so it is the upside variance over the downside
-        variance, both divided by the number of all returns. A sample without a return below the MAR gives
+        Where the sums run over all n returns of the sample, so it is the upside variance over the downside
+        variance, both divided by the number of all returns, and the Variability Skewness equals the Upside
+        Deviation over the Downside Deviation. A sample without a return below the MAR gives
         NaN.
 
         For more information, see the following sources:
@@ -2565,8 +2698,8 @@ class VolatilityRisk:
 
         The formula is as follows:
 
-        - EWMA Variance(t) = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1) ** 2
-        - EWMA Volatility(t) = √(EWMA Variance(t))
+        - EWMA Variance = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1)^2
+        - EWMA Volatility = sqrt(EWMA Variance)
 
         Where lambda is 0.94 by default and Return(t-1) the previous daily return, so the value on a day only
         uses the returns before it. The recursion starts from the first squared return.

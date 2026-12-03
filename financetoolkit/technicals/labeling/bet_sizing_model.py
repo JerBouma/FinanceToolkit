@@ -23,10 +23,13 @@ def get_probability_bet_size(
     Calculate the bet size from the probability a classifier gives its prediction: how far the probability lies
     above that of a random guess, turned into a bet between -1 and 1.
 
+    p is the predicted probability, K the number of `classes`, N the standard normal distribution function, and the
+    Prediction and Side the predicted label and the side of the bet.
+
     The formula is as follows:
 
-    - z = (p - 1 / K) / SQRT(p x (1 - p))
-    - m = prediction x side x (2 x N(z) - 1)
+    - z = (p - 1 / K) / sqrt(p * (1 - p))
+    - m = Prediction * Side * (2 * N(z) - 1)
 
     Where p is the probability of the predicted outcome, K the number of classes and N the
     standard normal distribution function. A probability of 1 / K gives no bet and a certain
@@ -122,9 +125,12 @@ def get_average_active_bet_size(
     Calculate the average active bet size: the average of the bets still open on each date, so a new bet adds to the
     position of the bets before it instead of replacing it.
 
+    Open_{i,t} is 1 when bet i is open on t (Start_i <= t < End_i) and 0 otherwise, the sums run over the bets i, and
+    m_t is 0 without an open bet.
+
     The formula is as follows:
 
-    - m_t = the average of m_i over the bets i with t0_i <= t < t1_i, 0 without an open bet
+    - m_t = sum(Open_{i,t} * m_i) / sum(Open_{i,t})
 
     Where t0_i is the date bet i is placed and t1_i the date it closes, `Holding Period` periods
     later.
@@ -162,9 +168,11 @@ def get_discrete_bet_size(bet_sizes: pd.Series, step_size: float) -> pd.Series:
     Calculate the discrete bet size: the bet size rounded to a multiple of a step and capped at -1 and 1, so small
     changes of the prediction do not trade.
 
+    Steps is m / `step_size` rounded to the nearest whole number, and the discrete bet size is capped at -1 and 1.
+
     The formula is as follows:
 
-    - m* = max(-1, min(1, round(m / step_size) x step_size))
+    - Discrete m = max(-1, min(1, Steps * `step_size`))
 
     For more information, see the following book:
 
@@ -193,9 +201,11 @@ def get_hit_rate(
 
     It uses only the bets that have closed, so it holds no information from after the date.
 
+    Closed_{i,t} is 1 when label i has closed by t (End_i <= t) and 0 otherwise, and the sums run over the labels i.
+
     The formula is as follows:
 
-    - Hit Rate_t = SUM_i 1[t1_i <= t] x Label_i / SUM_i 1[t1_i <= t]
+    - Hit Rate_t = sum(Closed_{i,t} * Label_i) / sum(Closed_{i,t})
 
     Args:
         labels (pd.Series): The meta-label of the bet placed at each date, 1 or 0, NaN for dates
@@ -228,10 +238,13 @@ def get_concurrent_sides(holding_periods: pd.Series, sides: pd.Series) -> pd.Dat
     """
     Calculate the concurrent sides of the bets: the number of long and short bets open on each date.
 
+    Open_{i,t} is 1 when bet i is open on t (Start_i <= t < End_i) and 0 otherwise, Long_i is 1 for a bet with a
+    positive side and Short_i for one with a negative side, and the sums run over the bets i.
+
     The formula is as follows:
 
-    - Long Bets_t = SUM_i 1[t0_i <= t < t1_i] x 1[side_i > 0]
-    - Short Bets_t = SUM_i 1[t0_i <= t < t1_i] x 1[side_i < 0]
+    - Long Bets_t = sum(Open_{i,t} * Long_i)
+    - Short Bets_t = sum(Open_{i,t} * Short_i)
 
     Where t0_i is the date bet i is placed and t1_i the date it closes, `Holding Period` periods
     later: a bet counts from the date it is placed up to, but not including, the date it closes.
@@ -382,12 +395,14 @@ def get_mixture_of_two_gaussians(
     exactly and adjusts the mixing probability and a mean until the fourth and fifth moments match too, and the
     solution most starting points reach is the most likely one.
 
+    The moments m_k run over k = 1 to 5, with X_1 and X_2 normal with means mu_1 and mu_2 and standard deviations
+    sigma_1 and sigma_2. Each run starts from p_1 uniform on (0, 1) and mu_2 uniform on (m_1, m_1 + 5 * sigma), with
+    m_1 giving mu_1 and m_2 and m_3 giving sigma_1 and sigma_2 (the exact fit of the first three moments), and fits the
+    five parameters that solve the five moment equations from that start.
+
     The formula is as follows:
 
-    - m_k = p_1 x E[X_1^k] + (1 - p_1) x E[X_2^k], k = 1..5, X_j ~ N(mu_j, sigma_j²)
-    - start: p_1 uniform on (0, 1), mu_2 uniform on (m_1, m_1 + 5 x sigma), with m_1 giving mu_1
-      and m_2 and m_3 giving sigma_1 and sigma_2 (the exact fit of the first three moments)
-    - fit: the five parameters that solve the five moment equations from each start
+    - m_k = p_1 * E(X_1^k) + (1 - p_1) * E(X_2^k)
 
     EF3M solves the equations of the fourth and fifth moments by a fixed-point iteration (the
     fourth moment gives a new mu_2, the fifth a new p_1). The solution is often a repelling
@@ -491,9 +506,11 @@ def get_mixture_cdf(values: np.ndarray | float, parameters: pd.Series) -> np.nda
     Calculate the distribution function of a mixture of two normal distributions: the probability that a value lies
     at or below each point.
 
+    N is the standard normal distribution function.
+
     The formula is as follows:
 
-    - F(x) = p_1 x N((x - mu_1) / sigma_1) + (1 - p_1) x N((x - mu_2) / sigma_2)
+    - F(x) = p_1 * N((x - mu_1) / sigma_1) + (1 - p_1) * N((x - mu_2) / sigma_2)
 
     Args:
         values (np.ndarray | float): The values to evaluate.
@@ -522,11 +539,13 @@ def get_reserve_bet_size(
     An unusually large net long count gives a bet close to 1 and a typical one a small bet, so part of the budget
     stays in reserve for stronger signals.
 
+    F is the mixture of two normal distributions fitted to c_t on the dates bets are placed.
+
     The formula is as follows:
 
     - c_t = Long Bets_t - Short Bets_t
-    - F = the mixture of two normal distributions fitted to c_t on the dates bets are placed
-    - m_t = (F(c_t) - F(0)) / (1 - F(0)) when c_t >= 0, (F(c_t) - F(0)) / F(0) otherwise
+    - m_t = (F(c_t) - F(0)) / (1 - F(0)) if c_t >= 0
+    - m_t = (F(c_t) - F(0)) / F(0) if c_t < 0
 
     For more information, see the following book and paper:
 
@@ -574,7 +593,7 @@ def get_sigmoid_width(divergence: float, bet_size: float) -> float:
 
     The formula is as follows:
 
-    - w = x² x (1 / m² - 1)
+    - w = x^2 * (1 / m^2 - 1)
 
     For more information, see the following book:
 
@@ -601,7 +620,7 @@ def get_power_width(divergence: float, bet_size: float) -> float:
 
     The formula is as follows:
 
-    - w = ln(|m|) / ln(|x|)
+    - w = ln(abs(m)) / ln(abs(x))
 
     Args:
         divergence (float): The divergence x, between -1 and 1 (not 0).
@@ -627,10 +646,12 @@ def get_dynamic_bet_size(
     Calculate the dynamic bet size: how large a bet the divergence of a forecast from the market price warrants,
     with a sigmoid function (López de Prado) or a power function.
 
+    The sigmoid method gives the Sigmoid Size and the power method the Power Size, for x between -1 and 1.
+
     The formula is as follows:
 
-    - sigmoid: m = x / SQRT(w + x²)
-    - power: m = sign(x) x |x|^w, for x between -1 and 1
+    - Sigmoid Size = x / sqrt(w + x^2)
+    - Power Size = sign(x) * abs(x)^w
 
     For more information, see the following book:
 
@@ -663,10 +684,12 @@ def get_inverse_price(
     """
     Calculate the inverse price: the market price at which the bet size function gives a given bet size.
 
+    The sigmoid method gives the Sigmoid Price and the power method the Power Price.
+
     The formula is as follows:
 
-    - sigmoid: L = f - m x SQRT(w / (1 - m²))
-    - power: L = f - sign(m) x |m|^(1 / w)
+    - Sigmoid Price = f - m * sqrt(w / (1 - m^2))
+    - Power Price = f - sign(m) * abs(m)^(1 / w)
 
     For more information, see the following book:
 
@@ -707,9 +730,12 @@ def get_limit_price(
     It is the average of the market prices at which each unit of the change would be the bet size, so the order does
     not trade at a loss against the forecast.
 
+    q_T is the target position, q the current position, Q the maximum position and L(f, w, j / Q) the inverse price
+    of `get_inverse_price`.
+
     The formula is as follows:
 
-    - L = 1 / |q* - q| x SUM_{j = q + sign(q* - q)}^{q*} L(f, w, j / Q)
+    - Limit Price = sum(j=q+sign(q_T - q)..q_T, L(f, w, j / Q)) / abs(q_T - q)
 
     Where q is the current position, q* the target position, Q the maximum position and L(f, w,
     m) the inverse price of `get_inverse_price`.
@@ -765,13 +791,20 @@ def get_target_bet_sizes(
     The function is calibrated so that a divergence of `calibration_divergence` gives a bet size of
     `calibration_bet_size`, and the position is updated as the market price moves towards or away from the forecast.
 
+    x is the forecast f minus the market price p, and x_C and m_C are the calibration divergence and bet size. The
+    sigmoid method gives the Sigmoid Size with the Sigmoid Width and the power method the Power Size with the Power
+    Width, for x between -1 and 1. The target position q_T is rounded towards zero, and the limit price is the average
+    of the inverse prices L(f, w, j / Q) for j from q + sign(q_T - q) to q_T.
+
     The formula is as follows:
 
-    - x = f - p, the forecast minus the market price
-    - sigmoid: m = x / SQRT(w + x²) with w = x̄² x (1 / m̄² - 1)
-    - power: m = sign(x) x |x|^w with w = ln(m̄) / ln(x̄), for x between -1 and 1
-    - q* = int(m x Q), the target position (rounded towards zero)
-    - limit price = the average of L(f, w, j / Q) for j from q + sign(q* - q) to q*
+    - x = f - p
+    - Sigmoid Width = x_C^2 * (1 / m_C^2 - 1)
+    - Sigmoid Size = x / sqrt(Sigmoid Width + x^2)
+    - Power Width = ln(m_C) / ln(x_C)
+    - Power Size = sign(x) * abs(x)^Power Width
+    - q_T = m * Q
+    - Limit Price = sum(j=q+sign(q_T - q)..q_T, L(f, w, j / Q)) / abs(q_T - q)
 
     Where x̄ and m̄ are the calibration divergence and bet size, q the current position and Q
     the maximum position.

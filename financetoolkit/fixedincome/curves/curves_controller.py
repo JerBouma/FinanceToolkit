@@ -766,6 +766,7 @@ class CurvesFixedIncome:
         )
 
     @handle_errors
+    @transform_result
     def get_yield_curve_spread(
         self,
         long_maturity: float | str | list | None = None,
@@ -775,6 +776,8 @@ class CurvesFixedIncome:
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
         middle_maturity: float | str | list | None = None,
+        period: str | None = None,
+        transform: str | list[str] | None = None,
     ):
         """
         Calculates the spreads between pairs of maturities of a country's government bond yield
@@ -793,9 +796,9 @@ class CurvesFixedIncome:
         maturity the curve does not quote. They keep the source's quote convention: for the
         United States bond-equivalent yields, compounded twice a year beyond a year and simple
         interest for the bill maturities up to half a year, so a spread against a bill yield
-        mixes the two conventions, as the published spreads do. For the history of these spreads, take the
-        difference of two columns of `get_government_bond_yield_curve`; for yields of your own,
-        use `yieldcurve_model.get_yield_curve_spread`.
+        mixes the two conventions, as the published spreads do. With `period` the spreads come per
+        date between the start and end date instead, a column per pair ("10Y-2Y"), for the history
+        of the slope; for yields of your own, use `yieldcurve_model.get_yield_curve_spread`.
 
         With `middle_maturity` it calculates butterflies instead, a measure of the curvature of
         the curve: twice how far the yield of a middle maturity (the body) lies above the average
@@ -821,6 +824,12 @@ class CurvesFixedIncome:
                 Defaults to "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
                 before it with a curve. Defaults to None, the end date.
+            period (str | None, optional): The frequency of the history of the spreads: "daily",
+                "weekly" or "monthly" (the curve at the end of each week or month). Defaults to
+                None, which gives the spreads of the curve on `date` only.
+            transform (str | list[str] | None, optional): Time series steps applied to the history
+                in order, such as "sma:20", "diff" or "zscore:252"; only with `period`. Defaults to
+                None.
             rounding (int | None, optional): The number of decimals to round the results
                 to. Defaults to None, which uses the rounding of the class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -855,6 +864,16 @@ class CurvesFixedIncome:
         | 10Y             | 0.0067 | 0.0038 |
         | 30Y             | 0.0108 | 0.0079 |
         """
+        if period is not None:
+            return self._yield_curve_spread_history(
+                country,
+                period,
+                long_maturity,
+                short_maturity,
+                middle_maturity,
+                rounding,
+            )
+
         par_curve = self._latest_yield_curve(country, date)
         maturities = [maturity_key(label) for label in par_curve.index]
 
@@ -916,6 +935,90 @@ class CurvesFixedIncome:
 
         return apply_rounding(
             spreads, rounding if rounding is not None else self._rounding
+        )
+
+    def _yield_curve_spread_history(
+        self,
+        country: str,
+        period: str,
+        long_maturity: float | str | list | None,
+        short_maturity: float | str | list | None,
+        middle_maturity: float | str | list | None,
+        rounding: int | None,
+    ) -> pd.DataFrame:
+        """
+        The yield curve spreads (or butterflies) of get_yield_curve_spread per date, from the
+        par yields of every date interpolated as on a single day.
+
+        Args:
+            country (str): The country, see get_government_bond_yield_curve.
+            period (str): "daily", "weekly" or "monthly".
+            long_maturity (float | str | list | None): The longer maturities.
+            short_maturity (float | str | list | None): The shorter maturities.
+            middle_maturity (float | str | list | None): The bodies of butterflies, or None.
+            rounding (int | None): The number of decimals to round to.
+
+        Returns:
+            pd.DataFrame: The spreads by date (rows) and pair (columns), such as "10Y-2Y", or
+            the butterflies by date and "short/middle/long".
+        """
+        curve = self._yield_curves(country, period)[country]
+        curve = curve.rename(columns=maturity_key)
+        label = fixedincome_helpers.maturity_label
+
+        if middle_maturity is not None:
+            triples = [
+                (short_years, middle_years, long_years)
+                for short_years in parse_maturities(short_maturity, [2])
+                for middle_years in parse_maturities(middle_maturity, [])
+                for long_years in parse_maturities(long_maturity, [10])
+                if short_years < middle_years < long_years
+            ]
+            if not triples:
+                raise InvalidArgumentError(
+                    "A butterfly needs a middle maturity between the short and the long one, "
+                    "such as short_maturity='2Y', middle_maturity='5Y', long_maturity='10Y'."
+                )
+            yields = yieldcurve_model.get_interpolated_yields(
+                curve, sorted({years for triple in triples for years in triple})
+            )
+            history = pd.DataFrame(
+                {
+                    f"{label(short_years)}/{label(middle_years)}/{label(long_years)}": (
+                        yieldcurve_model.get_yield_curve_butterfly(
+                            short_yield=yields[short_years],
+                            middle_yield=yields[middle_years],
+                            long_yield=yields[long_years],
+                        )
+                    )
+                    for short_years, middle_years, long_years in triples
+                }
+            )
+        else:
+            pairs = [
+                (long_years, short_years)
+                for long_years in parse_maturities(long_maturity, [5, 10, 30])
+                for short_years in parse_maturities(short_maturity, [0.25, 2])
+                if long_years > short_years
+            ]
+            yields = yieldcurve_model.get_interpolated_yields(
+                curve, sorted({years for pair in pairs for years in pair})
+            )
+            history = pd.DataFrame(
+                {
+                    f"{label(long_years)}-{label(short_years)}": (
+                        yieldcurve_model.get_yield_curve_spread(
+                            long_yield=yields[long_years],
+                            short_yield=yields[short_years],
+                        )
+                    )
+                    for long_years, short_years in pairs
+                }
+            )
+
+        return apply_rounding(
+            history.dropna(how="all"),
+            rounding if rounding is not None else self._rounding,
         )
 
     @handle_errors

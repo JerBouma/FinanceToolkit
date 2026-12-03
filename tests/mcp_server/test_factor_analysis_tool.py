@@ -30,7 +30,7 @@ def captured(monkeypatch):
 def test_each_module_tool_offers_the_factor_analysis_with_metrics_and_detail():
     tools = {tool.name: tool for tool in asyncio.run(mcp_controller.mcp.list_tools())}
 
-    for name in ("valuation", "momentum", "models", "risk", "performance"):
+    for name in ("valuation", "momentum", "quality_models", "risk", "performance"):
         properties = tools[name].inputSchema["properties"]
         assert (
             "get_factor_analysis"

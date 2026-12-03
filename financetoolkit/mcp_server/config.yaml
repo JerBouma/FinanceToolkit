@@ -1080,12 +1080,122 @@ tool_groups:
   # ── Single-module ticker tools ───────────────────────────────────────────
   - tool_name:    "models"
     display_name: "Financial Models"
-    description:  "Financial models of companies from their statements and prices: WACC, DuPont and Nissim-Penman decompositions, enterprise value breakdown, valuation (DCF with a perpetuity, value driver or exit multiple terminal value and its history, FCFE DCF at the cost of equity with cash_flow_type='Free Cash Flow to Equity', adjusted present value (APV), reverse and Monte Carlo DCF, Gordon growth (dividends, total payout or Walter), H-model, two-stage dividend discount, earnings power value, justified multiples, Graham number and intrinsic value, EVA, PVGO, implied cost of capital (Easton, Gebhardt-Lee-Swaminathan, Claus-Thomas, Ohlson-Juettner-Nauroth, Gordon, average), Frankel-Lee V/P, equity duration, analyst forecast dispersion (EPS, revenue or EBITDA), analyst growth forecast (short and long term), peer comparison), distress and credit (Altman Z with its original, private, non-manufacturing and emerging models, Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default (and its iterative KMV, naive, Black-Cox and CreditGrades variants with method=), Campbell-Hilscher-Szilagyi, Shumway, synthetic credit rating), quality and manipulation scores (Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, value composite score, accruals and their Richardson components, Givoly-Hayn conservatism, Leuz earnings management (get_earnings_attributes method='leuz'), Benford's law FSD score, earnings increase streak and consistency, Graham criteria, magic formula), financial constraints (KZ, WW, SA), growth and capital (sustainable, internal and fundamental growth, ROIIC, unlevered beta (Hamada, Harris-Pringle, Miles-Ezzell), bottom-up beta (Damodaran industry betas), Fama-French three-factor cost of equity, capitalized R&D, organization capital (Eisfeldt-Papanikolaou, capitalized SG&A), CFROI, owner earnings, rule of 40) and return decomposition. The valuation models need no inputs: the discount rates default to each company's cost of equity or WACC and the growth to its own history; rate_of_return=, growth_rate= and the like override them, as one number or per ticker ({'AAPL': 0.08}). The scores that rank tickers against each other (magic formula, Mohanram G, quality and value scores, Whited-Wu) need the peers in tickers=. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_factor_analysis measures the predictive power of the models across ten or more tickers (metrics='scores' by default, or 'all'). Some need history before start_date: get_capitalized_research_and_development (amortization_years), get_accrual_quality (10 years) and get_discretionary_accruals (12 years). get_graham_intrinsic_value needs a FRED API key unless bond_yield= is given; get_implied_cost_of_capital, get_frankel_lee_value, get_analyst_forecast_dispersion and get_analyst_growth_forecast need a Premium FMP subscription (analyst estimates). On quarterly data the distress scores use a trailing year (trailing=1 for single quarters). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Valuation of companies from their statements and prices: DCF with a perpetuity, value driver or exit multiple terminal value and its history, FCFE DCF at the cost of equity with cash_flow_type='Free Cash Flow to Equity', adjusted present value (APV), reverse and Monte Carlo DCF, Gordon growth (dividends, total payout or Walter), H-model, two-stage dividend discount, residual income, earnings power value, justified multiples, Graham number and intrinsic value, EVA, MVA, PVGO, Tobin's q, Frankel-Lee V/P, equity duration, enterprise value breakdown, free cash flow to the firm and to equity, ROIIC, capitalized R&D, organization capital (Eisfeldt-Papanikolaou, capitalized SG&A), CFROI, owner earnings, analyst forecast dispersion (EPS, revenue or EBITDA), analyst growth forecast (short and long term) and peer comparison. WACC, betas and the cost of equity are in cost_of_capital, distress and credit models in distress_models, quality scores, DuPont and growth rates in quality_models. The valuation models need no inputs: the discount rates default to each company's cost of equity or WACC and the growth to its own history; rate_of_return=, growth_rate= and the like override them, as one number or per ticker ({'AAPL': 0.08}). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_capitalized_research_and_development needs history before start_date (amortization_years). get_graham_intrinsic_value needs a FRED API key unless bond_yield= is given; get_frankel_lee_value, get_analyst_forecast_dispersion and get_analyst_growth_forecast need a Premium FMP subscription (analyst estimates). search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "models"
     category:     "ticker"
     currency:     true
     basket:       true
     risk_free_rate: true
+    # The cost of capital, distress and quality models are tools of their own, so each
+    # tool stays within the size of one tool in the listing; a new method goes in one
+    # of the four lists.
+    method_override:
+      - "get_adjusted_present_value"
+      - "get_analyst_forecast_dispersion"
+      - "get_analyst_growth_forecast"
+      - "get_capitalized_research_and_development"
+      - "get_cash_flow_return_on_investment"
+      - "get_earnings_power_value"
+      - "get_economic_value_added"
+      - "get_enterprise_value_breakdown"
+      - "get_equity_duration"
+      - "get_frankel_lee_value"
+      - "get_free_cash_flow_to_equity"
+      - "get_free_cash_flow_to_firm"
+      - "get_gordon_growth_model"
+      - "get_graham_intrinsic_value"
+      - "get_graham_number"
+      - "get_h_model"
+      - "get_intrinsic_valuation"
+      - "get_justified_multiples"
+      - "get_market_value_added"
+      - "get_monte_carlo_intrinsic_valuation"
+      - "get_organization_capital"
+      - "get_owner_earnings"
+      - "get_peer_comparison"
+      - "get_present_value_of_growth_opportunities"
+      - "get_residual_income"
+      - "get_return_on_incremental_invested_capital"
+      - "get_reverse_discounted_cash_flow"
+      - "get_tobins_q_ratio"
+      - "get_two_stage_dividend_discount_model"
+
+  - tool_name:    "cost_of_capital"
+    display_name: "Cost of Capital"
+    description:  "Cost of capital of companies from their statements and prices: the weighted average cost of capital (WACC) with its cost of equity and after-tax cost of debt, unlevered beta (Hamada, Harris-Pringle, Miles-Ezzell), bottom-up beta (Damodaran industry betas), the Fama-French three-factor cost of equity and the implied cost of capital (Easton, Gebhardt-Lee-Swaminathan, Claus-Thomas, Ohlson-Juettner-Nauroth, Gordon, average). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_implied_cost_of_capital needs a Premium FMP subscription (analyst estimates). search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_bottom_up_beta"
+      - "get_fama_french_cost_of_equity"
+      - "get_implied_cost_of_capital"
+      - "get_unlevered_beta"
+      - "get_weighted_average_cost_of_capital"
+
+  - tool_name:    "distress_models"
+    display_name: "Distress Models"
+    description:  "Distress, credit and financial constraint models of companies from their statements and prices: Altman Z with its original, private, non-manufacturing and emerging models, Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default (and its iterative KMV, naive, Black-Cox and CreditGrades variants with method=), Campbell-Hilscher-Szilagyi, Shumway, Damodaran's synthetic credit rating, and the financial constraint indexes of Kaplan-Zingales, Whited-Wu and Hadlock-Pierce (size-age). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). On quarterly data the distress scores use a trailing year (trailing=1 for single quarters). The Whited-Wu index ranks tickers against each other, so it needs the peers in tickers=. get_factor_analysis in quality_models measures the predictive power of these scores. search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_altman_z_score"
+      - "get_campbell_hilscher_szilagyi_score"
+      - "get_fulmer_h_score"
+      - "get_grover_score"
+      - "get_kaplan_zingales_index"
+      - "get_merton_distance_to_default"
+      - "get_ohlson_o_score"
+      - "get_shumway_score"
+      - "get_size_age_index"
+      - "get_springate_score"
+      - "get_synthetic_credit_rating"
+      - "get_taffler_z_score"
+      - "get_whited_wu_index"
+      - "get_zmijewski_score"
+
+  - tool_name:    "quality_models"
+    display_name: "Quality Models"
+    description:  "Quality, earnings quality and profitability models of companies from their statements and prices: Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, value composite score, accruals and their Richardson components, accrual quality, discretionary accruals, Givoly-Hayn conservatism, Leuz earnings management (get_earnings_attributes method='leuz'), Benford's law FSD score, earnings increase streak and consistency, Graham criteria, magic formula, the DuPont and Nissim-Penman decompositions of the return on equity, sustainable, internal and fundamental growth, return decomposition (EPS growth and P/E change) and the rule of 40. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). The scores that rank tickers against each other (magic formula, Mohanram G, quality and value scores) need the peers in tickers=. get_accrual_quality needs 10 years of history before start_date and get_discretionary_accruals 12. get_factor_analysis measures the predictive power of the models (of this tool, distress_models and models) across ten or more tickers (metrics='scores' by default, or 'all'). search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_accounting_conservatism"
+      - "get_accrual_components"
+      - "get_accrual_quality"
+      - "get_accruals_ratio"
+      - "get_beneish_m_score"
+      - "get_benford_score"
+      - "get_dechow_f_score"
+      - "get_discretionary_accruals"
+      - "get_dupont_analysis"
+      - "get_earnings_attributes"
+      - "get_earnings_consistency"
+      - "get_factor_analysis"
+      - "get_fundamental_growth_rate"
+      - "get_graham_criteria"
+      - "get_internal_growth_rate"
+      - "get_magic_formula"
+      - "get_mohanram_g_score"
+      - "get_montier_c_score"
+      - "get_nissim_penman_decomposition"
+      - "get_piotroski_score"
+      - "get_quality_score"
+      - "get_return_decomposition"
+      - "get_rule_of_40"
+      - "get_sustainable_growth_rate"
+      - "get_value_score"
 
   - tool_name:    "performance"
     display_name: "Performance Metrics"
@@ -2152,12 +2262,12 @@ prompts:
       insurers and other financial companies are assessed apart from the rest.
       2. For companies that are not financial, with quarterly=true and limit=-1 unless
       said otherwise:
-      models get_altman_z_score with zone=true and show_columns='Altman Z-Score,Zone', with
+      distress_models get_altman_z_score with zone=true and show_columns='Altman Z-Score,Zone', with
       method='original' for manufacturers and method='non-manufacturing' (Altman's Z'') for
       the rest, as the original was estimated on manufacturers only;
-      models get_piotroski_score with limit=-2 (yearly; nine tests, 8 or 9 strong, 0 to 2
+      quality_models get_piotroski_score with limit=-2 (yearly; nine tests, 8 or 9 strong, 0 to 2
       weak);
-      models get_synthetic_credit_rating (yearly) with
+      distress_models get_synthetic_credit_rating (yearly) with
       show_columns='Rating,Interest Coverage Ratio,Default Spread': Damodaran's rating
       from the interest coverage;
       solvency with indicator=['get_net_debt_to_ebitda_ratio',
@@ -2166,7 +2276,7 @@ prompts:
       are funds from operations to debt and debt to EBITDA (FFO needs the interest paid,
       which not every company reports);
       liquidity with indicator=['get_current_ratio', 'get_quick_ratio'];
-      models get_merton_distance_to_default (yearly) with
+      distress_models get_merton_distance_to_default (yearly) with
       show_columns='Distance to Default': the market's view, in standard deviations of the
       asset value from default (the probabilities it implies are tiny for most large
       companies, so compare the distances).

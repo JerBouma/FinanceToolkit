@@ -1,0 +1,3 @@
+,Rank,Exclusion Statistic,Exclusion P-Value,Reject Exclusion (5%),Weak Exogeneity Statistic,Weak Exogeneity P-Value,Reject Weak Exogeneity (5%)
+AAPL,1,2.6624,0.1027,False,2.716,0.0993,False
+MSFT,1,1.8877,0.1695,False,1.1611,0.2812,False

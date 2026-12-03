@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.models.distress import credit_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The GNP implicit price deflator of the U.S. Bureau of Economic Analysis (NIPA table 1.7.9,
@@ -1592,6 +1593,21 @@ def test_get_justified_multiples(models_module):
         check_names=False,
         atol=1e-3,
     )
+    exact = models_module.get_justified_multiples(
+        rate_of_return=0.10, growth_rate=0.04, rounding=15
+    )
+    pd.testing.assert_frame_equal(
+        exact.xs("Justified P/S", level=1),
+        exact.xs("Net Profit Margin", level=1)
+        * exact.xs("Payout Ratio", level=1)
+        * 1.04
+        / 0.06,
+        check_names=False,
+    )
+    income = models_module._income_statement.loc["AAPL"]
+    assert exact.loc[("AAPL", "Net Profit Margin"), "2022"] == pytest.approx(
+        income.loc["Net Income", "2022"] / income.loc["Revenue", "2022"]
+    )
 
 
 def test_historical_intrinsic_valuation_ends_at_the_single_valuation(models_module):
@@ -1875,7 +1891,6 @@ def test_merton_measures_volatility_and_rates_at_the_fiscal_period_end(
     # The model is solved with the rate of the fiscal period end, converted from its
     # semi-annual quote to continuous compounding: the same inputs give the same distance to
     # default.
-    from financetoolkit.models.distress import credit_model  # noqa: PLC0415
     from financetoolkit.options.options_model import (  # noqa: PLC0415
         get_continuously_compounded_rate,
     )
@@ -2737,6 +2752,8 @@ def test_get_return_on_incremental_invested_capital(recorder, models_module):
 def test_get_unlevered_beta(recorder, models_module):
     recorder.capture(models_module.get_unlevered_beta())
     recorder.capture(models_module.get_unlevered_beta(rounding=2))
+    for method in ("harris_pringle", "miles_ezzell"):
+        recorder.capture(models_module.get_unlevered_beta(method=method, debt_beta=0.1))
 
 
 def test_get_capitalized_research_and_development(recorder, models_module):
@@ -2901,6 +2918,96 @@ def test_a_period_without_revenue_has_no_margin():
 
     margin = models.get_earnings_power_value()["Average Operating Margin"]
     assert np.isfinite(margin).all()
+
+
+def test_get_gordon_growth_model_methods(recorder, models_module):
+    recorder.capture(
+        models_module.get_gordon_growth_model(
+            rate_of_return=0.08, growth_rate=0.02, method="total_payout"
+        )
+    )
+    recorder.capture(
+        models_module.get_gordon_growth_model(rate_of_return=0.08, method="walter")
+    )
+
+
+def test_get_gordon_growth_model_total_payout_adds_the_net_buybacks(models_module):
+    dividends = models_module.get_gordon_growth_model(
+        rate_of_return=0.08, growth_rate=0.02, rounding=15
+    )
+    total_payout = models_module.get_gordon_growth_model(
+        rate_of_return=0.08, growth_rate=0.02, method="total_payout", rounding=15
+    )
+    cash_flow = models_module._cash_flow_statement.loc["AAPL"]
+    shares = models_module._income_statement.loc["AAPL"].loc[
+        "Weighted Average Shares Diluted", "2021"
+    ]
+    buybacks = -(
+        cash_flow.loc["Common Stock Purchased", "2021"]
+        + cash_flow.loc["Common Stock Issued", "2021"]
+    )
+
+    assert total_payout.loc["2021", "AAPL"] - dividends.loc[
+        "2021", "AAPL"
+    ] == pytest.approx(buybacks / shares * 1.02 / 0.06)
+
+
+def test_get_intrinsic_valuation_terminal_methods(recorder, models_module):
+    rates = {
+        "growth_rate": 0.05,
+        "perpetual_growth_rate": 0.02,
+        "weighted_average_cost_of_capital": 0.08,
+    }
+    recorder.capture(
+        models_module.get_intrinsic_valuation(**rates, terminal_method="value_driver")
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(
+            **rates, terminal_method="value_driver", return_on_new_invested_capital=0.2
+        )
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(**rates, terminal_method="exit_multiple")
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(
+            **rates, terminal_method="exit_multiple", exit_multiple=12
+        )
+    )
+
+
+def test_get_intrinsic_valuation_value_driver_without_growth_is_nopat_over_wacc(
+    models_module,
+):
+    result = models_module.get_intrinsic_valuation(
+        growth_rate=0.0,
+        perpetual_growth_rate=0.0,
+        weighted_average_cost_of_capital=0.08,
+        terminal_method="value_driver",
+        periods=1,
+    )
+    nopat = (
+        models_module.get_free_cash_flow_to_firm()
+        .loc["AAPL"]
+        .loc["Net Operating Profit After Taxes"]
+        .dropna()
+        .iloc[-1]
+    )
+
+    assert result.loc["AAPL"].loc["Terminal Value"].iloc[0] == pytest.approx(
+        nopat / 0.08, rel=1e-6
+    )
+
+
+def test_get_intrinsic_valuation_terminal_methods_value_the_firm(models_module):
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_intrinsic_valuation(
+            terminal_method="exit_multiple", historical=True
+        )
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_intrinsic_valuation(
+            terminal_method="value_driver", cash_flow_type="Free Cash Flow to Equity"
+        )
 
 
 def test_get_intrinsic_valuation_names_the_missing_free_cash_flow_to_firm(caplog):
@@ -3446,3 +3553,92 @@ def test_get_earnings_attributes_leuz(recorder, models_module):
     recorder.capture(models_module.get_earnings_attributes(method="leuz", window=3))
     with pytest.raises(InvalidArgumentError):
         models_module.get_earnings_attributes(method="dechow")
+
+
+def test_get_merton_distance_to_default_methods(recorder, models_module):
+    for method in ("iterative", "naive", "black_cox", "creditgrades"):
+        recorder.capture(models_module.get_merton_distance_to_default(method=method))
+
+
+def test_merton_methods_follow_their_models(models_module):
+    merton = models_module.get_merton_distance_to_default(rounding=10)
+    black_cox = models_module.get_merton_distance_to_default(
+        method="black_cox", rounding=10
+    )
+    naive = models_module.get_merton_distance_to_default(method="naive", rounding=10)
+    period = merton.columns[-2]
+    rows = merton.loc["AAPL", period]
+
+    # Default at the first passage is at least as likely as default at the horizon.
+    assert (
+        black_cox.loc[("AAPL", "Probability of Default"), period]
+        >= rows["Probability of Default"]
+    )
+    assert black_cox.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Asset Value"]
+    )
+    assert rows["Expected Loss"] == pytest.approx(
+        rows["Probability of Default"] * (1 - rows["Recovery Rate"]), abs=1e-9
+    )
+    # Bharath and Shumway's asset value is the equity plus the default point.
+    assert naive.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Equity Value"] + rows["Default Point"]
+    )
+
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_merton_distance_to_default(method="kmv")
+
+
+def test_altman_rating_equivalents(models_module):
+    emerging = models_module.get_altman_z_score(method="emerging", rating=True)
+    scores = emerging.xs("Altman Z-Score", level=1).iloc[:, -1].astype(float)
+    ratings = emerging.xs("Rating Equivalent", level=1).iloc[:, -1]
+
+    for ticker, score in scores.dropna().items():
+        assert ratings[ticker] == credit_model.get_altman_rating_equivalent(score)
+
+    non_manufacturing = models_module.get_altman_z_score(
+        method="non-manufacturing", rating=True
+    )
+    assert (
+        non_manufacturing.xs("Rating Equivalent", level=1).iloc[:, -1].tolist()
+        == ratings.tolist()
+    )
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_altman_z_score(rating=True)
+
+
+def test_get_organization_capital(recorder, constraints_module):
+    recorder.capture(constraints_module.get_organization_capital())
+
+
+def test_organization_capital_without_inflation_builds_up_the_expenses(models_module):
+    result = models_module.get_organization_capital(
+        inflation_adjusted=False, rounding=8
+    )
+    expenses = result.loc[("AAPL", "Selling, General and Administrative Expenses")]
+    capital = result.loc[("AAPL", "Organization Capital")]
+
+    assert capital.iloc[0] == pytest.approx(expenses.iloc[0] / 0.25)
+    assert capital.iloc[1] == pytest.approx(0.85 * capital.iloc[0] + expenses.iloc[1])
+
+
+def test_organization_capital_is_nan_without_the_price_index(
+    models_module, monkeypatch, caplog
+):
+    from financetoolkit.economics.sources import bis_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        bis_model, "get_consumer_prices", lambda *args, **kwargs: pd.DataFrame()
+    )
+    result = models_module.get_organization_capital()
+
+    assert result.loc[("AAPL", "Organization Capital")].isna().all()
+    assert "consumer price index could not be retrieved" in caplog.text
+
+
+def test_organization_capital_rejects_a_depreciation_rate_outside_zero_and_one(
+    models_module,
+):
+    with pytest.raises(InvalidArgumentError, match="depreciation_rate"):
+        models_module.get_organization_capital(depreciation_rate=1.5)

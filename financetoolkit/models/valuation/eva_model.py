@@ -2,6 +2,7 @@
 
 __docformat__ = "google"
 
+import numpy as np
 import pandas as pd
 
 
@@ -274,3 +275,71 @@ def get_research_and_development_asset(
     complete = year(amortization_years).notna()
 
     return research_asset.where(complete), amortization.where(complete)
+
+
+def get_organization_capital(
+    selling_general_and_administrative_expenses: pd.DataFrame,
+    price_level: pd.DataFrame,
+    depreciation_rate: float = 0.15,
+    growth_rate: float = 0.10,
+    periods_per_year: int = 1,
+) -> pd.DataFrame:
+    """
+    Builds up the organization capital of Eisfeldt and Papanikolaou (2013): the selling, general and
+    administrative expenses accumulated as a stock of know-how that depreciates.
+
+    The formula is as follows, with the expenses deflated by the price level:
+
+        - Organization Capital(0) = SG&A(0) / (g + δ)
+        - Organization Capital(t) = (1 - δ) * Organization Capital(t - 1) + SG&A(t) / P(t)
+        - Organization Capital in Money(t) = Organization Capital(t) * P(t)
+
+    The first period with expenses starts the stock at its steady state for a growth g and
+    a depreciation δ. With quarterly columns both rates are converted to quarterly rates. A
+    period without expenses between the first and the last reported one counts as zero; the
+    periods after the last one are NaN.
+
+    Args:
+        selling_general_and_administrative_expenses (pd.DataFrame): The expenses of each period,
+            tickers (rows) by consecutive periods (columns).
+        price_level (pd.DataFrame): The consumer price level at the end of each period, on any
+            base, the same layout; 1 everywhere for no deflation.
+        depreciation_rate (float, optional): The yearly depreciation δ. Defaults to 0.15.
+        growth_rate (float, optional): The yearly growth g of the starting stock. Defaults to
+            0.10.
+        periods_per_year (int, optional): The number of columns in a year, 4 for quarterly
+            columns. Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The organization capital in money of each period.
+
+    References:
+    - Eisfeldt, A. L. and D. Papanikolaou (2013). "Organization Capital and the
+      Cross-Section of Expected Returns." The Journal of Finance, 68(4), 1365-1406.
+    """
+    depreciation = 1 - (1 - depreciation_rate) ** (1 / periods_per_year)
+    growth = (1 + growth_rate) ** (1 / periods_per_year) - 1
+    real_expenses = (
+        selling_general_and_administrative_expenses / price_level
+    ).to_numpy()
+    organization_capital = np.full(real_expenses.shape, np.nan)
+
+    for row, expenses in enumerate(real_expenses):
+        reported = np.flatnonzero(~np.isnan(expenses))
+        if len(reported) == 0:
+            continue
+        first, last = reported[0], reported[-1]
+        stock = expenses[first] / (growth + depreciation)
+        organization_capital[row, first] = stock
+        for column in range(first + 1, last + 1):
+            stock = (1 - depreciation) * stock + np.nan_to_num(expenses[column])
+            organization_capital[row, column] = stock
+
+    return (
+        pd.DataFrame(
+            organization_capital,
+            index=selling_general_and_administrative_expenses.index,
+            columns=selling_general_and_administrative_expenses.columns,
+        )
+        * price_level
+    )

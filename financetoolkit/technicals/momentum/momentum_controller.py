@@ -3011,7 +3011,7 @@ class MomentumTechnicals:
         lag: int | list[int] = 1,
         standardize: bool = False,
         method: Literal[
-            "standard", "connors", "laguerre", "dynamic", "intraday"
+            "standard", "connors", "laguerre", "dynamic", "intraday", "momentum"
         ] = "standard",
         streak_window: int = 2,
         rank_window: int = 100,
@@ -3020,6 +3020,7 @@ class MomentumTechnicals:
         average_window: int = 10,
         minimum_window: int = 5,
         maximum_window: int = 30,
+        momentum_window: int = 5,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
@@ -3053,6 +3054,9 @@ class MomentumTechnicals:
           compares the bodies of the periods that closed above their open with all bodies over
           the window. Tushar Chande designed it for traders who care about the move from open to
           close rather than from close to close.
+        - Relative Momentum Index: the Relative Momentum Index of Altman (1993) is an RSI of the change over
+          several periods (the momentum) instead of one, so it holds its overbought and oversold readings longer
+          and swings more smoothly; with a momentum window of 1 it is the RSI.
 
         The formula is as follows, per method:
 
@@ -3075,6 +3079,8 @@ class MomentumTechnicals:
         - Intraday Momentum Index: Gain = Close — Open where Close > Open, else 0, Loss = Open — Close where
           Close < Open, else 0, and IMI = 100 * Sum(Gain, window) / (Sum(Gain, window) +
           Sum(Loss, window))
+        - Relative Momentum Index: Momentum = Close(t) - Close(t - momentum_window), and RMI = 100 - (100 / (1 +
+          RS)), with RS the ratio of Wilder's averages of the positive and negative momentum over the window
 
         Readings above 70 are conventionally read as overbought and below 30 as oversold, but in a
         strong trend the RSI can stay above 70 or below 30 for weeks, so a crossing is not a signal on
@@ -3093,6 +3099,8 @@ class MomentumTechnicals:
         - Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons,
           chapter 14, "Time Warp - Without Space Travel."
         - Chande, T.S. & Kroll, S. (1994). "The New Technical Trader." Wiley.
+        - Altman, R. (1993). "Relative Momentum Index: Modifying RSI." Technical Analysis of Stocks &
+          Commodities, 11(2), 57-60.
 
         Referenced against:
         - TA-Lib, RSI: https://ta-lib.org/functions/rsi.html
@@ -3105,7 +3113,8 @@ class MomentumTechnicals:
 
         Also known as: RSI, momentum oscillator, overbought, oversold, CRSI, ConnorsRSI, Connors
         RSI, Laguerre RSI, LRSI, Ehlers' Laguerre RSI, DYMI, Dynamic Momentum Index, Chande's
-        Dynamic Momentum Index, variable-term RSI, IMI, Intraday Momentum Index, intraday momentum.
+        Dynamic Momentum Index, variable-term RSI, IMI, Intraday Momentum Index, intraday momentum,
+        RMI, Relative Momentum Index.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -3117,8 +3126,8 @@ class MomentumTechnicals:
                 for dividends in the same way.
             window (int | None, optional): The number of periods for RSI calculation: of the RSI
                 of the close ("connors"), the base period that the volatility index divides
-                ("dynamic") and the number of periods to sum the gains and losses over
-                ("intraday"). Not used by "laguerre". Defaults to None, which uses 3 for
+                ("dynamic"), the number of periods to sum the gains and losses over
+                ("intraday") and of Wilder's averages ("momentum"). Not used by "laguerre". Defaults to None, which uses 3 for
                 "connors" and 14 for the others.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -3131,7 +3140,8 @@ class MomentumTechnicals:
                 values. Defaults to False.
             method (str, optional): The RSI. Options are: "standard" (Wilder's RSI), "connors" (ConnorsRSI),
                 "laguerre" (Ehlers' Laguerre RSI), "dynamic" (Chande's Dynamic Momentum Index),
-                "intraday" (Chande's Intraday Momentum Index). Defaults to "standard".
+                "intraday" (Chande's Intraday Momentum Index), "momentum" (Altman's Relative Momentum
+                Index). Defaults to "standard".
             streak_window (int, optional): The number of periods of the RSI of the streak. Only
                 used when method="connors". Defaults to 2.
             rank_window (int, optional): The number of previous returns of the percent rank. Only
@@ -3147,6 +3157,8 @@ class MomentumTechnicals:
                 method="dynamic". Defaults to 5.
             maximum_window (int, optional): The longest period of the RSI. Only used when
                 method="dynamic". Defaults to 30.
+            momentum_window (int, optional): The number of periods of the momentum. Only used when
+                method="momentum". Defaults to 5.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -3183,6 +3195,8 @@ class MomentumTechnicals:
           one, so it differs from this by up to 50 points.
         - Intraday Momentum Index: the IMI agrees with TA-Lib's IMI, except on a window in which every period
           closed at its open, which has no IMI (NaN) where TA-Lib returns 50.
+        - Relative Momentum Index: with `momentum_window` = 1 it equals the RSI. The first `momentum_window`
+          periods have no momentum, so the first average covers the first `window` momentums.
         - When growth is requested, the method calculates the growth of the RSI
           over the given lag.
 
@@ -3221,8 +3235,9 @@ class MomentumTechnicals:
             average_window=average_window,
             minimum_window=minimum_window,
             maximum_window=maximum_window,
+            momentum_window=momentum_window,
         )
-        methods = ("standard", "connors", "laguerre", "dynamic", "intraday")
+        methods = ("standard", "connors", "laguerre", "dynamic", "intraday", "momentum")
         check_option("method", method, methods)
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
@@ -3269,6 +3284,11 @@ class MomentumTechnicals:
                 ["Open", close_column],
                 momentum_model.get_intraday_momentum_index,
                 (window,),
+            ),
+            "momentum": (
+                [close_column],
+                momentum_model.get_relative_momentum_index,
+                (window, momentum_window),
             ),
         }[method]
 
@@ -4682,6 +4702,8 @@ class MomentumTechnicals:
         period: str = "daily",
         close_column: str = "Adj Close",
         window: int = 10,
+        method: Literal["standard", "polarized_fractal"] = "standard",
+        smooth_window: int = 5,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -4690,8 +4712,8 @@ class MomentumTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate Kaufman's Efficiency Ratio (ER): the net change over a window as a share of the path travelled,
-        from 0 (noise) to 1 (a straight trend).
+        Calculate Kaufman's Efficiency Ratio (ER) or Hannula's Polarized Fractal Efficiency (PFE): the net change
+        over a window as a share of the path travelled, from 0 (noise) to 1 (a straight trend).
 
         The Efficiency Ratio compares the net change in price over the window with the path the price
         travelled to get there, the sum of the absolute changes of each period. A price that moves in a
@@ -4699,20 +4721,33 @@ class MomentumTechnicals:
         between, has a ratio of 0. Perry Kaufman uses it to adapt the speed of his Adaptive Moving
         Average (the Kaufman adaptive method of `get_moving_average`) to the noise in the market.
 
-        The formula is as follows:
+        The Polarized Fractal Efficiency of Hannula (1994) measures the same with the geometry of the path: the
+        straight-line distance from the first to the last price of the window over the length of the path, each
+        period one step in time and the price change in height. It carries the sign of the move, so it runs from
+        -1 (a straight fall) to 1 (a straight rise), and is smoothed with an exponential moving average.
+
+        The formula for the Efficiency Ratio is as follows:
 
         - Change = |Close(t) — Close(t — window)|
         - Volatility = Sum(|Close(i) — Close(i — 1)|, window)
         - Efficiency Ratio = Change / Volatility
 
+        The formula for the Polarized Fractal Efficiency is as follows:
+
+        - Distance = √((Close(t) — Close(t — window))² + window²)
+        - Path = Sum(√((Close(i) — Close(i — 1))² + 1), window)
+        - PFE = EMA(sign(Close(t) — Close(t — window)) * Distance / Path, smooth_window)
+
         For more information, see the following sources:
 
         - Kaufman, P.J. (1995). "Smarter Trading: Improving Performance in Changing Markets." McGraw-Hill.
+        - Hannula, H. (1994). "Polarized Fractal Efficiency." Technical Analysis of Stocks & Commodities, 12(1),
+          38-41.
 
         Referenced against:
         - TA-Lib, ER: https://ta-lib.org/functions/er.html
 
-        Also known as: ER, Kaufman Efficiency Ratio, fractal efficiency.
+        Also known as: ER, Kaufman Efficiency Ratio, fractal efficiency, PFE, Polarized Fractal Efficiency.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -4721,7 +4756,12 @@ class MomentumTechnicals:
                 to "daily".
             close_column (str, optional): The column name for closing prices in the historical data.
                 Defaults to "Adj Close".
-            window (int, optional): The number of periods of the change and the path. Defaults to 10.
+            window (int, optional): The number of periods of the change and the path. Defaults to 10, as Kaufman
+                and Hannula use.
+            method (str, optional): The measure. Options are: "standard" (Kaufman's Efficiency Ratio),
+                "polarized_fractal" (Hannula's Polarized Fractal Efficiency). Defaults to "standard".
+            smooth_window (int, optional): The number of periods of the exponential moving average of the Polarized
+                Fractal Efficiency. Only used when method="polarized_fractal". Defaults to 5, as Hannula uses.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the indicator values.
@@ -4742,13 +4782,18 @@ class MomentumTechnicals:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.Series or pd.DataFrame: Efficiency Ratio values as a decimal between 0 and 1.
+            pd.Series or pd.DataFrame: Efficiency Ratio values as a decimal between 0 and 1, or Polarized Fractal
+            Efficiency values as a decimal between -1 and 1.
 
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
           the Efficiency Ratio for each asset in the Toolkit instance.
         - The Efficiency Ratio agrees with TA-Lib's ER, pandas-ta-classic's er and finta's ER, except on a
           window without any change (flat prices), which has no ratio (NaN) where TA-Lib returns 1.
+        - Polarized Fractal Efficiency: a decimal, where Hannula multiplies it by 100. The steps in time and price
+          share one unit, so the measure depends on the price level: a price that moves much more than 1 per period
+          reads close to the signed Efficiency Ratio, one that moves much less close to 1 in size. The EMA is
+          seeded with the simple average of its first values, as every exponential moving average of the Toolkit.
         - When growth is requested, the method calculates the growth of the Efficiency Ratio
           over the given lag.
 
@@ -4777,7 +4822,10 @@ class MomentumTechnicals:
         | 2025-12-30 | 0.0852 | 0.743  |      0.2464 |
         | 2025-12-31 | 0.2147 | 0.374  |      0.137  |
         """
-        self._check_arguments(period, close_column, window=window)
+        self._check_arguments(
+            period, close_column, window=window, smooth_window=smooth_window
+        )
+        check_option("method", method, ("standard", "polarized_fractal"))
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -4793,8 +4841,11 @@ class MomentumTechnicals:
         efficiency_ratio = calculate_per_ticker(
             historical_data,
             [close_column],
-            momentum_model.get_efficiency_ratio,
-            window,
+            *(
+                (momentum_model.get_polarized_fractal_efficiency, window, smooth_window)
+                if method == "polarized_fractal"
+                else (momentum_model.get_efficiency_ratio, window)
+            ),
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -6071,6 +6122,9 @@ class MomentumTechnicals:
         long_window: int = 50,
         cycle_window: int = 10,
         factor: float = 0.5,
+        moving_average: Literal[
+            "exponential", "elastic_volume_weighted"
+        ] = "exponential",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -6100,11 +6154,17 @@ class MomentumTechnicals:
         starts on its first input, as in Schaff (2008). Schaff uses 23, 50 and 10 with a factor
         of 0.5.
 
+        With Fries' Elastic Volume Weighted Moving Average in place of the EMAs, the MACD is the Elastic Volume
+        Weighted MACD and the result the Elastic Volume Weighted Schaff Trend Cycle (EVSTC): the averages move
+        towards the price by the share of the window's volume traded in each period, so the cycle turns faster on
+        heavy volume and hardly moves on light volume.
+
         For more information, see the following sources:
 
         - Schaff, D. (2008). "Releasing the Code to the Schaff Trend Cycle." FX-Strategy.com.
         - Schaff, D. (2002). "Catching Currency Moves with the Schaff Trend Cycle Indicator."
           Chartpoint, July/August 2002.
+        - Fries, C.P. (2001). "Elastic Moving Averages." Technical Analysis of Stocks & Commodities, 19(6).
 
         Referenced against:
         - TA-Lib, STC: https://ta-lib.org/functions/stc.html
@@ -6113,8 +6173,9 @@ class MomentumTechnicals:
         - pandas-ta-classic, stc: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/stc.py#L100
         - ta, STCIndicator: https://github.com/bukosabino/ta/blob/0.11.0/ta/trend.py#L1093
         - finta, STC: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L2121
+        - finta, EVSTC (elastic volume weighted): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L2177
 
-        Also known as: STC, Schaff Trend Cycle indicator.
+        Also known as: STC, Schaff Trend Cycle indicator, EVSTC, elastic volume weighted Schaff Trend Cycle.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -6130,6 +6191,9 @@ class MomentumTechnicals:
             cycle_window (int, optional): The number of periods of the range of each stochastic.
                 Defaults to 10.
             factor (float, optional): The smoothing factor of each stochastic. Defaults to 0.5.
+            moving_average (str, optional): The moving averages of the MACD. Options are: "exponential" (Exponential
+                Moving Average, Schaff's), "elastic_volume_weighted" (Fries' Elastic Volume Weighted Moving Average,
+                the EVSTC). Defaults to "exponential".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the STC.
@@ -6164,6 +6228,9 @@ class MomentumTechnicals:
           first values, and ta's STCIndicator, which smooths with a 3-period EMA (a factor of 0.5)
           without a seed, within 1e-6 after about 500 periods. finta's STC smooths with 3-period
           simple averages, a different series.
+        - The EVSTC takes the eVWMA of `get_moving_average` (the volume sum over the window stands in for Fries'
+          number of shares outstanding). finta's EVSTC smooths its stochastic with simple averages, as its STC, so
+          it differs by design.
         - When growth is requested, the method calculates the growth of the STC
           over the given lag.
 
@@ -6208,17 +6275,25 @@ class MomentumTechnicals:
                     "Please define the 'intraday_period' parameter when initializing the Toolkit."
                 )
             close_column = "Close"
+        check_option(
+            "moving_average", moving_average, ("exponential", "elastic_volume_weighted")
+        )
 
         historical_data = self._historical_data[period]
 
+        # The elastic volume weighted averages take the volume next to the prices.
         schaff_trend_cycle = calculate_per_ticker(
             historical_data,
-            [close_column],
-            momentum_model.get_schaff_trend_cycle,
-            short_window,
-            long_window,
-            cycle_window,
-            factor,
+            [close_column, "Volume"],
+            lambda prices, volumes: momentum_model.get_schaff_trend_cycle(
+                prices,
+                short_window,
+                long_window,
+                cycle_window,
+                factor,
+                moving_average,
+                volumes if moving_average == "elastic_volume_weighted" else None,
+            ),
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -8885,6 +8960,443 @@ class MomentumTechnicals:
 
         return finalize_dataset(
             dataset=dv_intermediate_oscillator,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_random_walk_index(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 14,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Poulos' Random Walk Index (RWI): how much larger the move up (or down) is than a random walk would
+        make over the same number of periods, so above 1 a trend.
+
+        A random walk moves on average by its average range times the square root of the number of periods. The
+        Random Walk Index of Poulos (1991) divides the move from a low (high) k periods ago to the current high (low)
+        by that expected move and takes the largest ratio over the lookbacks from 2 to the window. An RWI High above 1
+        means the prices rose further than chance would carry them, an uptrend; an RWI Low above 1 a downtrend.
+        When both are below 1 the market moves at random.
+
+        The formula is as follows:
+
+        - ATR(k) = the average of the True Range over the last k periods
+        - RWI High = max over k from 2 to window of (High(t) — Low(t — k)) / (ATR(k) * √k)
+        - RWI Low = max over k from 2 to window of (High(t — k) — Low(t)) / (ATR(k) * √k)
+
+        For more information, see the following sources:
+
+        - Poulos, E.M. (1991). "Of Trends and Random Walks." Technical Analysis of Stocks & Commodities, 9(2),
+          49-52.
+
+        Shares similar logic:
+        - pandas-ta, rwi: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/rwi.py#L12
+
+        Also known as: RWI, Random Walk Index.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close", in which case the high and low prices are adjusted for dividends in the
+                same way.
+            window (int, optional): The longest lookback, at least 2. Defaults to 14.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Random Walk Index.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The RWI High and RWI Low.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Random Walk Index
+          for each asset in the Toolkit instance.
+        - pandas-ta's rwi uses only the lookback of the window itself and Wilder's ATR, where Poulos takes the
+          largest ratio over every lookback from 2 to the window with the average range of that lookback, so the two
+          differ by design.
+        - When growth is requested, the method calculates the growth of the Random Walk Index over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_random_walk_index().xs("AAPL", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   RWI High |   RWI Low |
+        |:-----------|-----------:|----------:|
+        | 2025-12-24 |     1.191  |    0.813  |
+        | 2025-12-26 |     1.4315 |    0.6513 |
+        | 2025-12-29 |     1.0728 |    0.9637 |
+        | 2025-12-30 |     0.9466 |    1.147  |
+        | 2025-12-31 |     0.8464 |    1.0923 |
+        """
+        self._check_arguments(period, close_column, window=window)
+        if window < 2:  # noqa: PLR2004
+            raise InvalidArgumentError(
+                f"window must be at least 2 periods, not {window}. Please pass a window of 2 or more."
+            )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._get_historical_data(period, close_column)
+
+        random_walk_index = calculate_per_ticker(
+            historical_data,
+            ["High", "Low", close_column],
+            momentum_model.get_random_walk_index,
+            window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=random_walk_index,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_elder_impulse(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 13,
+        short_window: int = 12,
+        long_window: int = 26,
+        signal_window: int = 9,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Elder's Impulse System: whether the trend and the momentum both rise (1, a green bar), both fall
+        (-1, a red bar) or disagree (0, a blue bar).
+
+        The Impulse System of Elder (2002) combines the slope of an exponential moving average, the inertia of the
+        trend, with the slope of the MACD histogram, the push of the bulls or bears. When both rise the impulse is
+        up and Elder does not sell short; when both fall it is down and he does not buy; otherwise either side is
+        allowed. It is a censorship system: it says which trades not to take rather than when to take one.
+
+        The formula is as follows:
+
+        - EMA = EMA(Close, window)
+        - Histogram = MACD Histogram(Close, short_window, long_window, signal_window)
+        - Impulse = 1 if EMA(t) > EMA(t-1) and Histogram(t) > Histogram(t-1)
+        - Impulse = -1 if EMA(t) < EMA(t-1) and Histogram(t) < Histogram(t-1)
+        - Impulse = 0 otherwise
+
+        For more information, see the following sources:
+
+        - Elder, A. (2002). "Come Into My Trading Room: A Complete Guide to Trading." John Wiley & Sons.
+        - StockCharts ChartSchool, "Elder Impulse System".
+
+        Also known as: Elder Impulse System, Impulse System, Elder bars, impulse bars.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the EMA. Defaults to 13, as Elder uses.
+            short_window (int, optional): The number of periods of the short EMA of the MACD. Defaults to 12.
+            long_window (int, optional): The number of periods of the long EMA of the MACD. Defaults to 26.
+            signal_window (int, optional): The number of periods of the MACD signal line. Defaults to 9.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the impulse.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The impulse: 1 (up), -1 (down) or 0 (neutral).
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the impulse for each
+          asset in the Toolkit instance.
+        - The EMAs are seeded with their simple average, as in `get_moving_average_convergence_divergence`, so the
+          impulse starts once the MACD signal line has a slope.
+        - When growth is requested, the method calculates the growth of the impulse over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_elder_impulse().tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   AAPL |   MSFT |   Benchmark |
+        |:-----------|-------:|-------:|------------:|
+        | 2025-12-24 |      0 |      1 |           1 |
+        | 2025-12-26 |      0 |      1 |           1 |
+        | 2025-12-29 |      0 |      0 |           0 |
+        | 2025-12-30 |      0 |      0 |           0 |
+        | 2025-12-31 |      0 |     -1 |          -1 |
+        """
+        self._check_arguments(
+            period,
+            close_column,
+            window=window,
+            short_window=short_window,
+            long_window=long_window,
+            signal_window=signal_window,
+        )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        elder_impulse = calculate_per_ticker(
+            historical_data,
+            [close_column],
+            momentum_model.get_elder_impulse,
+            window,
+            short_window,
+            long_window,
+            signal_window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=elder_impulse,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_trend_intensity_index(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 60,
+        deviation_window: int = 30,
+        signal_window: int = 9,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Pee's Trend Intensity Index (TII): the share of the recent deviations from a long moving average
+        that were above it, from 0 to 100, which shows how strong a trend is.
+
+        The Trend Intensity Index of Pee (2002) looks at the distance of each close to a long simple moving average
+        over the last `deviation_window` periods and divides the sum of the distances above the average by the sum
+        of all distances. Above 80 the prices hold well above their average, a strong uptrend; below 20 a strong
+        downtrend; around 50 there is no trend. The signal line is an exponential moving average of the index.
+
+        The formula is as follows:
+
+        - Deviation = Close — SMA(Close, window)
+        - Positive Sum = Sum(Deviation where positive, deviation_window)
+        - Negative Sum = Sum(|Deviation| where negative, deviation_window)
+        - TII = 100 * Positive Sum / (Positive Sum + Negative Sum)
+        - Signal Line = EMA(TII, signal_window)
+
+        For more information, see the following sources:
+
+        - Pee, M.H. (2002). "Trend Intensity Index." Technical Analysis of Stocks & Commodities, 20(6), 52-56.
+
+        Also known as: TII, Trend Intensity Index.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the moving average. Defaults to 60, as Pee uses.
+            deviation_window (int, optional): The number of periods of the deviations. Defaults to 30, half the
+                window, as Pee uses.
+            signal_window (int, optional): The number of periods of the signal line. Defaults to 9.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Trend Intensity Index.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Trend Intensity Index and its Signal Line, between 0 and 100.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Trend Intensity
+          Index for each asset in the Toolkit instance.
+        - A window whose closes all equal the average has no index (NaN).
+        - When growth is requested, the method calculates the growth of the Trend Intensity Index over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_trend_intensity_index().xs("MSFT", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   Signal Line |   Trend Intensity Index |
+        |:-----------|--------------:|------------------------:|
+        | 2025-12-24 |        2.4588 |                       0 |
+        | 2025-12-26 |        1.967  |                       0 |
+        | 2025-12-29 |        1.5736 |                       0 |
+        | 2025-12-30 |        1.2589 |                       0 |
+        | 2025-12-31 |        1.0071 |                       0 |
+        """
+        self._check_arguments(
+            period,
+            close_column,
+            window=window,
+            deviation_window=deviation_window,
+            signal_window=signal_window,
+        )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        trend_intensity_index = calculate_per_ticker(
+            historical_data,
+            [close_column],
+            momentum_model.get_trend_intensity_index,
+            window,
+            deviation_window,
+            signal_window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=trend_intensity_index,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

@@ -29,6 +29,7 @@ AAPL,Net Operating Assets,,-0.0974,-0.0924
 AAPL,Abnormal Capital Investment,,,
 AAPL,Investment to Assets,,-0.8112,1.3386
 AAPL,Operating Leverage,,0.1337,0.009
+AAPL,Net Long-Term Asset Turnover,,,-0.0469
 MSFT,Days of Inventory Outstanding,,,-0.0407
 MSFT,Days of Sales Outstanding,,,0.0235
 MSFT,Operating Cycle,,,0.0114
@@ -59,3 +60,4 @@ MSFT,Net Operating Assets,,0.4414,0.166
 MSFT,Abnormal Capital Investment,,,
 MSFT,Investment to Assets,,-0.1356,0.0866
 MSFT,Operating Leverage,,0.0357,-0.0155
+MSFT,Net Long-Term Asset Turnover,,,-0.1574

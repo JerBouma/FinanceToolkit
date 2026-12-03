@@ -1,0 +1,4 @@
+,Rank,Exclusion Statistic,Exclusion P-Value,Reject Exclusion (5%),Weak Exogeneity Statistic,Weak Exogeneity P-Value,Reject Weak Exogeneity (5%)
+leader,1.0,49.2511,0.0,1.0,0.365,0.5458,0.0
+follower,1.0,54.2231,0.0,1.0,52.7225,0.0,1.0
+unrelated,1.0,0.4732,0.4915,0.0,2.1988,0.1381,0.0

@@ -1427,3 +1427,112 @@ def test_get_dv_intermediate_oscillator(recorder):
 def test_dv_intermediate_oscillator_rejects_a_weight_outside_zero_and_one():
     with pytest.raises(ValueError, match="magnitude_weight"):
         momentum_model.get_dv_intermediate_oscillator(random_walk(), 20, 1.5)
+
+
+def test_get_relative_momentum_index():
+    prices = sample_prices()["Close"]
+
+    # With a momentum of one period it is the RSI.
+    rsi = momentum_model.get_relative_strength_index(prices, 14)
+    assert (
+        momentum_model.get_relative_momentum_index(prices, 14, 1) - rsi
+    ).abs().max() < 1e-9
+
+    # Wilder's averages of the 3-period momentum, seeded with the average of the first 5.
+    result = momentum_model.get_relative_momentum_index(prices, 5, 3)
+    momentum = prices.diff(3)
+    up, down = momentum.clip(lower=0), (-momentum).clip(lower=0)
+    average_up, average_down = up.iloc[3:8].mean(), down.iloc[3:8].mean()
+    average_up = average_up + (up.iloc[8] - average_up) / 5
+    average_down = average_down + (down.iloc[8] - average_down) / 5
+    assert result.iloc[8] == pytest.approx(100 - 100 / (1 + average_up / average_down))
+    assert result.iloc[:7].isna().all()
+
+
+def test_get_polarized_fractal_efficiency_by_hand():
+    prices = pd.Series([10.0, 11.0, 13.0, 12.0])
+    result = momentum_model.get_polarized_fractal_efficiency(prices, 2, 1)
+
+    assert result.iloc[2] == pytest.approx(np.sqrt(13) / (np.sqrt(2) + np.sqrt(5)))
+    # 13 to 12 after 11: a net rise of 1 over a path of √5 + √2.
+    assert result.iloc[3] == pytest.approx(np.sqrt(5) / (np.sqrt(5) + np.sqrt(2)))
+    falling = momentum_model.get_polarized_fractal_efficiency(
+        prices[::-1].reset_index(drop=True), 2, 1
+    )
+    assert falling.iloc[2] < 0
+
+
+def test_get_random_walk_index_by_hand():
+    prices = sample_prices()
+    high, low, close = prices["High"], prices["Low"], prices["Close"]
+    result = momentum_model.get_random_walk_index(high, low, close, 4)
+
+    true_range = pd.concat(
+        [high - low, (high - close.shift(1)).abs(), (low - close.shift(1)).abs()],
+        axis=1,
+    ).max(axis=1)
+    t = 30
+    expected_high = max(
+        (high.iloc[t] - low.iloc[t - k])
+        / (true_range.iloc[t - k + 1 : t + 1].mean() * np.sqrt(k))
+        for k in range(2, 5)
+    )
+    expected_low = max(
+        (high.iloc[t - k] - low.iloc[t])
+        / (true_range.iloc[t - k + 1 : t + 1].mean() * np.sqrt(k))
+        for k in range(2, 5)
+    )
+    assert result["RWI High"].iloc[t] == pytest.approx(expected_high)
+    assert result["RWI Low"].iloc[t] == pytest.approx(expected_low)
+    assert result.iloc[:4].isna().all().all()
+
+    with pytest.raises(ValueError):
+        momentum_model.get_random_walk_index(high, low, close, 1)
+
+
+def test_get_elder_impulse():
+    prices = sample_prices()["Close"]
+    result = momentum_model.get_elder_impulse(prices, 5, 3, 6, 2)
+
+    average_change = momentum_model.get_exponential_moving_average(prices, 5).diff()
+    histogram_change = momentum_model.get_moving_average_convergence_divergence(
+        prices, 3, 6, 2
+    )["Histogram"].diff()
+    valid = result.dropna()
+    assert set(valid.unique()) <= {-1.0, 0.0, 1.0}
+    for date, value in valid.items():
+        rising = average_change[date] > 0 and histogram_change[date] > 0
+        falling = average_change[date] < 0 and histogram_change[date] < 0
+        assert value == (1.0 if rising else -1.0 if falling else 0.0)
+    assert result.iloc[:7].isna().all()
+
+
+def test_get_trend_intensity_index():
+    rising = pd.Series(np.arange(100.0))
+    result = momentum_model.get_trend_intensity_index(rising, 20, 10, 5)
+
+    # Every close of a straight rise lies above its average.
+    assert result["Trend Intensity Index"].dropna().eq(100).all()
+    assert result["Trend Intensity Index"].first_valid_index() == 28
+
+    prices = sample_prices()["Close"]
+    result = momentum_model.get_trend_intensity_index(prices, 20, 10, 5)
+    deviation = (prices - prices.rolling(20).mean()).iloc[50:60]
+    expected = 100 * deviation.clip(lower=0).sum() / deviation.abs().sum()
+    assert result["Trend Intensity Index"].iloc[59] == pytest.approx(expected)
+
+
+def test_get_schaff_trend_cycle_elastic_volume_weighted():
+    prices = sample_prices()
+    result = momentum_model.get_schaff_trend_cycle(
+        prices["Close"], 5, 10, 5, 0.5, "elastic_volume_weighted", prices["Volume"]
+    )
+    standard = momentum_model.get_schaff_trend_cycle(prices["Close"], 5, 10, 5, 0.5)
+
+    assert result.dropna().between(0, 100).all()
+    assert result.notna().sum() > 30
+    assert (result - standard).abs().max() > 0
+    with pytest.raises(ValueError):
+        momentum_model.get_schaff_trend_cycle(
+            prices["Close"], 5, 10, 5, 0.5, "elastic_volume_weighted"
+        )

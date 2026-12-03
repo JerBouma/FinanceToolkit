@@ -1,6 +1,7 @@
 """Registry Description Tests"""
 
 import asyncio
+import inspect
 
 import pandas as pd
 import yaml
@@ -577,7 +578,7 @@ def test_the_tool_listing_stays_small():
     }
 
     assert max(sizes.values()) <= MAXIMUM_TOOL_CHARACTERS, sizes
-    assert sum(sizes.values()) <= 210_000  # noqa: PLR2004
+    assert sum(sizes.values()) <= 220_000  # noqa: PLR2004
 
 
 def test_docstring_arguments_are_read_without_their_defaults():
@@ -852,3 +853,26 @@ def test_a_ranking_takes_labels_in_order_or_scores():
     assert _simplify_annotation(list[str] | dict[str, float]) == labels
     # A mapping alone stays a mapping.
     assert _simplify_annotation(dict[str, float] | None) == (dict[str, float] | None)
+
+
+def test_every_econometrics_method_is_in_one_tool():
+    from financetoolkit.econometrics.econometrics_controller import Econometrics
+
+    with open("financetoolkit/mcp_server/config.yaml", encoding="utf-8") as file:
+        tools = yaml.safe_load(file)["tool_groups"]
+
+    listed = [
+        method
+        for tool in tools
+        if tool.get("module_name") == "econometrics"
+        for method in tool.get("method_override", [])
+    ]
+    methods = {
+        name
+        for name, _ in inspect.getmembers(Econometrics, inspect.isfunction)
+        if name.startswith("get_")
+    }
+
+    # The econometrics, statistical_tests and causal_inference tools list their methods,
+    # so a method in none of them can't be called through the MCP.
+    assert sorted(listed) == sorted(methods)

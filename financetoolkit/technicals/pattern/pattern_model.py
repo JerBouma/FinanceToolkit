@@ -1775,3 +1775,95 @@ def get_indicator_summary(
     crossing_table = pd.concat(crossings).sort_index() if crossings else pd.DataFrame()
 
     return pd.Series(summary, dtype=object), crossing_table
+
+
+def get_fair_value_gaps(
+    prices_open: pd.Series,
+    prices_high: pd.Series,
+    prices_low: pd.Series,
+    prices_close: pd.Series,
+    order_block_window: int = 10,
+) -> pd.DataFrame:
+    """
+    Mark the fair value gaps and their order blocks: three-candle price imbalances that a fast move leaves behind
+    and the last opposite candle before that move, levels that prices often return to.
+
+    A fair value gap (FVG) is the part of the middle candle of three that the first and the
+    third candle do not overlap: in a bullish gap the low of the third candle lies above the
+    high of the first, so the price range in between traded only once, in one direction. A
+    bearish gap is the mirror image. The order block is the last candle against the move
+    before the middle (displacement) candle: the last down candle before a bullish gap, the
+    last up candle before a bearish one, where the large orders behind the move are taken to
+    rest.
+
+    The formula is as follows:
+
+    - Bullish Gap (1): Low(t) > High(t-2), with Gap Top = Low(t) and Gap Bottom = High(t-2)
+    - Bearish Gap (-1): High(t) < Low(t-2), with Gap Top = Low(t-2) and Gap Bottom = High(t)
+    - Gap Size = Gap Top - Gap Bottom
+    - Order Block = the High and Low of the last candle with Close < Open (bullish gap) or
+      Close > Open (bearish gap) among the `order_block_window` candles before t-1
+
+    Fair value gaps and order blocks come from the ICT (Inner Circle Trader) and Smart Money
+    Concepts community and have no primary publication; the three-candle definition is the
+    one these sources share.
+
+    Shares similar logic:
+    - pandas-ta, smc: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/momentum/smc.py#L18
+
+    Notes:
+        - A gap is marked on the third candle, the first period it is known, so nothing is
+          taken from later prices. Whether and when a gap is filled shows from the later
+          prices against its top and bottom.
+        - The gap sizes equal pandas-ta's smc imbalances where it flags them; pandas-ta also
+          requires a gap of more than 1% of the range of the last 14 candles and carries its
+          values forward.
+        - A gap without an opposite candle in the window has no order block (NaN).
+
+    Args:
+        prices_open (pd.Series): The open prices.
+        prices_high (pd.Series): The high prices.
+        prices_low (pd.Series): The low prices.
+        prices_close (pd.Series): The close prices.
+        order_block_window (int, optional): The number of candles before the displacement
+            candle searched for the order block. Defaults to 10.
+
+    Returns:
+        pd.DataFrame: The "Fair Value Gap" (1 bullish, -1 bearish, 0 none), "Gap Top", "Gap
+        Bottom" and "Gap Size", and the "Order Block High" and "Order Block Low", all in
+        price units and NaN on the periods without a gap.
+    """
+    bullish = prices_low > prices_high.shift(2)
+    bearish = prices_high < prices_low.shift(2)
+    has_candles = prices_high.shift(2).notna() & prices_low.notna()
+
+    gap = (bullish.astype(float) - bearish.astype(float)).where(has_candles)
+    gap_top = prices_low.where(bullish).fillna(prices_low.shift(2).where(bearish))
+    gap_bottom = prices_high.shift(2).where(bullish).fillna(prices_high.where(bearish))
+
+    # The high and low of the last down (up) candle before the displacement candle, carried
+    # forward over the window, then shifted past the displacement candle (t-1).
+    order_block = {}
+    for name, prices in (("High", prices_high), ("Low", prices_low)):
+        last_down = (
+            prices.where(prices_close < prices_open)
+            .ffill(limit=order_block_window - 1)
+            .shift(2)
+        )
+        last_up = (
+            prices.where(prices_close > prices_open)
+            .ffill(limit=order_block_window - 1)
+            .shift(2)
+        )
+        order_block[name] = last_down.where(bullish).fillna(last_up.where(bearish))
+
+    return pd.DataFrame(
+        {
+            "Fair Value Gap": gap,
+            "Gap Top": gap_top,
+            "Gap Bottom": gap_bottom,
+            "Gap Size": gap_top - gap_bottom,
+            "Order Block High": order_block["High"],
+            "Order Block Low": order_block["Low"],
+        }
+    )

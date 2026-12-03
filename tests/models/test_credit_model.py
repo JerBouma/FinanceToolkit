@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import integrate
 from scipy.stats import norm
 
 from financetoolkit.models.distress import credit_model
@@ -100,3 +101,140 @@ def test_synthetic_rating_clips_to_the_table():
     # A coverage below the lowest bound (a large operating loss) is the worst rating.
     assert credit_model.get_synthetic_rating(-50.0, table) == ("D", 0.19)
     assert credit_model.get_synthetic_rating(1e9, table) == ("AAA", 0.004)
+
+
+def test_the_iterative_merton_model_recovers_the_simulated_assets():
+    rng = np.random.default_rng(0)
+    days, asset_volatility, default_point, rate = 253, 0.25, 60.0, 0.03
+    log_returns = rng.normal(
+        (0.08 - asset_volatility**2 / 2) / 252,
+        asset_volatility / np.sqrt(252),
+        days - 1,
+    )
+    assets = 100 * np.exp(np.cumsum(np.r_[0, log_returns]))
+    equity = pd.Series(
+        [
+            credit_model.get_merton_equity_value(
+                value, default_point, rate, asset_volatility
+            )
+            for value in assets
+        ]
+    )
+
+    result = credit_model.get_iterative_merton_model(
+        equity, default_point, pd.Series(rate, index=equity.index)
+    )
+
+    sample_volatility = np.diff(np.log(assets)).std(ddof=1) * np.sqrt(252)
+    assert result["Asset Volatility"] == pytest.approx(sample_volatility, abs=1e-3)
+    # The equity was priced with the volatility of 0.25 the iteration only estimates, so
+    # the asset value solved from it differs by the gap between the two.
+    assert result["Asset Value"] == pytest.approx(assets[-1], rel=1e-3)
+    # Too short a history has no volatility to iterate on.
+    assert np.isnan(
+        credit_model.get_iterative_merton_model(
+            equity.iloc[:30], default_point, pd.Series(rate, index=equity.index[:30])
+        )["Asset Volatility"]
+    )
+
+
+def test_the_naive_distance_to_default_by_hand():
+    result = credit_model.get_naive_distance_to_default(50.0, 0.4, 40.0, 0.1)
+    asset_volatility = 50 / 90 * 0.4 + 40 / 90 * (0.05 + 0.25 * 0.4)
+
+    assert result["Asset Value"] == 90
+    assert result["Asset Volatility"] == pytest.approx(asset_volatility)
+    assert result["Distance to Default"] == pytest.approx(
+        (np.log(90 / 40) + 0.1 - asset_volatility**2 / 2) / asset_volatility
+    )
+
+
+def test_the_black_cox_probability_matches_a_simulated_first_passage():
+    rng = np.random.default_rng(1)
+    value, volatility, barrier, drift = 100.0, 0.3, 70.0, 0.03
+    steps, paths = 2000, 20000
+    dt = 1 / steps
+    log_distance = np.full(paths, np.log(value / barrier))
+    hit = np.zeros(paths, dtype=bool)
+    for _ in range(steps):
+        log_distance += (drift - volatility**2 / 2) * dt + volatility * np.sqrt(
+            dt
+        ) * rng.standard_normal(paths)
+        hit |= log_distance <= 0
+
+    probability = credit_model.get_black_cox_default_probability(
+        value, volatility, barrier, drift
+    )
+
+    # A path checked at 2,000 times misses some crossings in between, so the simulation
+    # lies slightly below the continuous probability.
+    assert hit.mean() < probability < hit.mean() + 0.015  # noqa: PLR2004
+    assert credit_model.get_black_cox_default_probability(60, 0.3, 70, 0.03) == 1
+
+
+def test_the_merton_recovery_rate_is_the_expected_asset_value_below_the_default_point():
+    value, volatility, default_point, rate = 100.0, 0.3, 80.0, 0.03
+    scale = volatility
+
+    def density(asset_value):
+        return norm.pdf(
+            (np.log(asset_value / value) - (rate - volatility**2 / 2)) / scale
+        ) / (asset_value * scale)
+
+    below = integrate.quad(
+        lambda asset_value: asset_value * density(asset_value), 1e-9, default_point
+    )[0]
+    probability = integrate.quad(density, 1e-9, default_point)[0]
+
+    assert credit_model.get_merton_recovery_rate(
+        value, volatility, default_point, rate
+    ) == pytest.approx(below / probability / default_point, rel=1e-6)
+
+
+def test_the_creditgrades_spread_equates_the_premium_and_protection_legs():
+    share_price, volatility, debt_per_share, rate, maturity = (
+        20.0,
+        0.45,
+        30.0,
+        0.04,
+        5.0,
+    )
+    result = credit_model.get_creditgrades_model(
+        share_price, volatility, debt_per_share, rate, maturity
+    )
+    sigma = volatility * share_price / (share_price + 0.5 * debt_per_share)
+    d = (share_price + 0.5 * debt_per_share) / (0.5 * debt_per_share) * np.exp(0.09)
+
+    def survival(time):
+        return credit_model.get_creditgrades_survival(np.log(d), d, 0.3, sigma, time)
+
+    premium = integrate.quad(
+        lambda time: np.exp(-rate * time) * survival(time), 0, maturity
+    )[0]
+    # The protection pays 1 - R on the defaults at the start (the barrier may already lie
+    # above the assets) and on those after it.
+    protection = 0.5 * (
+        1
+        - survival(0)
+        + integrate.quad(
+            lambda time: -np.exp(-rate * time)
+            * (survival(time + 1e-6) - survival(time - 1e-6))
+            / 2e-6,
+            1e-6,
+            maturity,
+            limit=200,
+        )[0]
+    )
+
+    assert result["Credit Spread"] == pytest.approx(protection / premium, rel=1e-4)
+    assert result["Probability of Default"] == pytest.approx(
+        1 - result["Survival Probability"]
+    )
+
+
+def test_the_altman_rating_equivalent_is_the_nearest_median():
+    assert credit_model.get_altman_rating_equivalent(8.9) == "AAA/AA+"
+    assert credit_model.get_altman_rating_equivalent(6.0) == "A-"
+    assert credit_model.get_altman_rating_equivalent(5.76) == "BBB"
+    assert credit_model.get_altman_rating_equivalent(-2) == "CC/D"
+    assert credit_model.get_altman_rating_equivalent(np.nan) == ""

@@ -2349,6 +2349,7 @@ class BreadthTechnicals:
         self,
         period: str = "daily",
         window: int = 20,
+        method: Literal["standard", "z_score"] = "standard",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -2357,8 +2358,8 @@ class BreadthTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Relative Volume (RVOL): the volume of a period divided by its average over a window, which
-        shows how unusually busy the period is.
+        Calculate the Relative Volume (RVOL) or the volume z-score: the volume of a period against its average over
+        a window, as a ratio or in standard deviations, which shows how unusually busy the period is.
 
         Relative Volume compares a period's volume with the average volume of the periods before it. A
         value of 2 means twice the usual volume: a breakout or a gap on high relative volume carries more
@@ -2371,6 +2372,15 @@ class BreadthTechnicals:
         The average covers the `window` periods before the current one, so a spike does not raise its own
         benchmark. As a ratio it can be compared across tickers whatever the number of shares they trade.
 
+        The volume z-score measures the same in units of the volume's own variability: how many standard deviations
+        the volume lies above or below the average of the periods before it. Charting platforms colour it into a
+        heat map (the Volume Heat Map): below -0.5 extremely cold, up to 1 cold, up to 2.5 medium, up to 4 hot and
+        above 4 extremely hot.
+
+        The formula for the volume z-score is as follows:
+
+        - Z = (Volume(t) — SMA(Volume, window)(t-1)) / StdDev(Volume, window)(t-1)
+
         For more information, see the following sources:
 
         - Bulkowski, T.N. (2005). "Encyclopedia of Chart Patterns." 2nd ed. John Wiley & Sons.
@@ -2378,14 +2388,20 @@ class BreadthTechnicals:
         Referenced against:
         - TA-Lib, RVOL: https://ta-lib.org/functions/rvol.html
 
-        Also known as: RVOL, Relative Volume, volume ratio.
+        Shares similar logic:
+        - pandas-ta, vhm (volume z-score): https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volume/vhm.py#L10
+
+        Also known as: RVOL, Relative Volume, volume ratio, volume heat map, heatmap volume, VHM, volume z-score.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
                 "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
                 to "daily".
-            window (int, optional): The number of earlier periods to average the volume over. Defaults to 20.
+            window (int, optional): The number of earlier periods to average the volume over (and of its standard
+                deviation). Defaults to 20.
+            method (str, optional): The measure. Options are: "standard" (the Relative Volume, a ratio),
+                "z_score" (the volume z-score, in standard deviations). Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the indicator values.
@@ -2413,6 +2429,9 @@ class BreadthTechnicals:
           each asset in the Toolkit instance.
         - It agrees with TA-Lib's RVOL. A ticker without volume, such as an index or a currency pair, has no
           Relative Volume (NaN).
+        - The volume z-score takes the sample standard deviation (ddof=1) of the same earlier periods as the
+          average. pandas-ta's vhm includes the current period and takes the population standard deviation over
+          610 periods by default, so it differs by design. A window without any change in volume is NaN.
         - When growth is requested, the method calculates the growth of the indicator values
           over the given lag.
 
@@ -2442,6 +2461,7 @@ class BreadthTechnicals:
         | 2025-12-31 | 0.7232 | 0.6418 |      0.975  |
         """
         self._check_arguments(period, window=window)
+        check_option("method", method, ("standard", "z_score"))
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -2453,7 +2473,14 @@ class BreadthTechnicals:
         historical_data = self._historical_data[period]
 
         relative_volume = calculate_per_ticker(
-            historical_data, ["Volume"], breadth_model.get_relative_volume, window
+            historical_data,
+            ["Volume"],
+            (
+                breadth_model.get_volume_z_score
+                if method == "z_score"
+                else breadth_model.get_relative_volume
+            ),
+            window,
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -3783,4 +3810,146 @@ class BreadthTechnicals:
 
         return apply_rounding(
             breadth, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_time_segmented_volume(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 18,
+        signal_window: int = 10,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate the Time Segmented Volume (TSV): the money flowing in or out over a window, the price change of each
+        period times its volume, which shows accumulation above zero and distribution below.
+
+        The Time Segmented Volume of Worden Brothers sums the price change of each period weighted by its volume over
+        a window. Where the On-Balance Volume adds the whole volume of an up period, the TSV weighs it by how far the
+        price moved, so a large move on heavy volume counts more than a small one. A crossing of the zero line, or of
+        its signal line, is read as a change from accumulation to distribution or back, and a divergence from the
+        price as a warning that the move lacks money behind it.
+
+        The formula is as follows:
+
+        - TSV = Sum((Close(t) — Close(t-1)) * Volume(t), window)
+        - Signal Line = SMA(TSV, signal_window)
+
+        For more information, see the following sources:
+
+        - Worden Brothers Inc. "Time Segmented Volume (TSV)." TC2000 help,
+          https://help.tc2000.com/m/69404/l/747088-time-segmented-volume.
+
+        Referenced against:
+        - pandas-ta, tsv: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volume/tsv.py#L14
+
+        Also known as: TSV, Time Segmented Volume.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the sum. Defaults to 18.
+            signal_window (int, optional): The number of periods of the signal line. Defaults to 10.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Time Segmented Volume.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Time Segmented Volume and its Signal Line, in price times volume units.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Time Segmented
+          Volume for each asset in the Toolkit instance.
+        - Worden publishes the TSV as a study without its formula; this is the common reconstruction that pandas-ta
+          and the TradingView and thinkorswim studies share. It equals pandas-ta's tsv and its signal line with the
+          same windows.
+        - A ticker without volume, such as an index or a currency pair, has a TSV of zero.
+        - When growth is requested, the method calculates the growth of the Time Segmented Volume over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_time_segmented_volume().xs("AAPL", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   Signal Line |   Time Segmented Volume |
+        |:-----------|--------------:|------------------------:|
+        | 2025-12-24 |   2.00633e+08 |            -1.1585e+08  |
+        | 2025-12-26 |   1.27189e+08 |            -3.21954e+08 |
+        | 2025-12-29 |   1.48775e+07 |            -4.78709e+08 |
+        | 2025-12-30 |  -6.92265e+07 |            -4.05201e+08 |
+        | 2025-12-31 |  -1.38889e+08 |            -2.87149e+08 |
+        """
+        self._check_arguments(
+            period, close_column, window=window, signal_window=signal_window
+        )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        time_segmented_volume = calculate_per_ticker(
+            historical_data,
+            [close_column, "Volume"],
+            breadth_model.get_time_segmented_volume,
+            window,
+            signal_window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=time_segmented_volume,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
         )

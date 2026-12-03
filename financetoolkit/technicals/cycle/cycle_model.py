@@ -532,6 +532,7 @@ def get_swiss_army_knife_filter(
     window: int = 20,
     method: str = "band_pass",
     delta: float = 0.1,
+    smooth_window: int = 10,
 ) -> pd.Series:
     """
     Calculate Ehlers' Swiss Army Knife filter: a family of filters that remove the trend (high-pass), the noise
@@ -557,9 +558,20 @@ def get_swiss_army_knife_filter(
     - Band-pass: Beta = cos(360 / Window), Gamma = 1 / cos(720 * Delta / Window),
       alpha = Gamma - √(Gamma² - 1), c0 = (1 - alpha) / 2, b2 = -1, a1 = Beta * (1 + alpha),
       a2 = -alpha
+    - Decycler = Price - High-pass, the one-pole high-pass filter above
+    - Roofing filter: the two-pole high-pass filter with alpha = (cos(0.707 * 360 / Window)
+      + sin(0.707 * 360 / Window) - 1) / cos(0.707 * 360 / Window), smoothed by the
+      two-pole SuperSmoother of `smooth_window` (`get_super_smoother_filter`)
+
+    The decycler is the trend that is left when the high-pass filter takes out the cycles
+    shorter than the window, with almost no lag. The roofing filter keeps the cycles between
+    `smooth_window` and `window`: the high-pass filter removes the longer ones (the trend)
+    and the SuperSmoother the shorter ones (the noise).
 
     Reference: Ehlers, J.F. (2006). "Swiss Army Knife Indicator." Technical Analysis of
-    Stocks & Commodities, 24(1), 28-31, 50-53.
+    Stocks & Commodities, 24(1), 28-31, 50-53; Ehlers, J.F. (2013). "Cycle Analytics for
+    Traders: Advanced Technical Trading Concepts." John Wiley & Sons, chapters 4 (the
+    decycler) and 7 (the roofing filter).
 
     Referenced against:
     - TA-Lib, SWAK_HP: https://ta-lib.org/functions/swak_hp.html
@@ -581,24 +593,36 @@ def get_swiss_army_knife_filter(
             centre period of the band-pass filter, at least 5. Defaults to 20.
         method (str): The filter. Options are: "high_pass" (one-pole high-pass filter),
             "two_pole_high_pass" (two-pole high-pass filter), "band_pass" (band-pass filter),
-            "butterworth" (two-pole Butterworth low-pass filter), "gaussian" (Gaussian low-pass filter).
-            Defaults to "band_pass", the default of Ehlers' listing.
+            "butterworth" (two-pole Butterworth low-pass filter), "gaussian" (Gaussian low-pass filter),
+            "decycler" (Ehlers' decycler, the price minus the one-pole high-pass filter), "roofing"
+            (Ehlers' roofing filter). Defaults to "band_pass", the default of Ehlers' listing.
         delta (float): The half bandwidth of the band-pass filter as a fraction of its
             centre frequency, between 0 and 0.5. Defaults to 0.1.
+        smooth_window (int): The critical period of the SuperSmoother of the roofing filter.
+            Only used when method="roofing". Defaults to 10, as in Ehlers' listing.
 
     Returns:
-        pd.Series: The filtered prices: in price units for the low-pass filters and
-        centred on zero for the high-pass and band-pass filters.
+        pd.Series: The filtered prices: in price units for the low-pass filters and the
+        decycler and centred on zero for the high-pass, band-pass and roofing filters.
     """
     if window < 5:  # noqa: PLR2004
         raise ValueError("The window must be at least 5 periods.")
     if not 0 < delta <= 0.5:  # noqa: PLR2004
         raise ValueError("The delta must be above 0 and at most 0.5.")
 
+    if method == "decycler":
+        return prices - get_swiss_army_knife_filter(prices, window, "high_pass")
+
     angle = 2 * math.pi / window
     c0, b0, b1, b2, a1, a2 = 1.0, 1.0, 0.0, 0.0, 0.0, 0.0
 
-    if method == "high_pass":
+    if method == "roofing":
+        # Ehlers' two-pole high-pass filter of the roofing filter, with the Butterworth 0.707 in its angle.
+        cosine, sine = math.cos(0.707 * angle), math.sin(0.707 * angle)
+        alpha = (cosine + sine - 1) / cosine
+        c0, b1, b2 = (1 - alpha / 2) * (1 - alpha / 2), -2.0, 1.0
+        a1, a2 = 2 * (1 - alpha), -(1 - alpha) * (1 - alpha)
+    elif method == "high_pass":
         alpha = (math.cos(angle) + math.sin(angle) - 1) / math.cos(angle)
         c0, b1, a1 = 1 - alpha / 2, -1.0, 1 - alpha
     elif method in ["two_pole_high_pass", "butterworth", "gaussian"]:
@@ -618,8 +642,8 @@ def get_swiss_army_knife_filter(
         c0, b2, a1, a2 = (1 - alpha) / 2, -1.0, beta * (1 + alpha), -alpha
     else:
         raise InvalidArgumentError(
-            "method must be one of 'high_pass', 'two_pole_high_pass', 'band_pass', 'butterworth' "
-            f"or 'gaussian', not {method!r}. Please pass one of these as method."
+            "method must be one of 'high_pass', 'two_pole_high_pass', 'band_pass', 'butterworth', "
+            f"'gaussian', 'decycler' or 'roofing', not {method!r}. Please pass one of these as method."
         )
 
     clean = prices.dropna()
@@ -640,7 +664,11 @@ def get_swiss_army_knife_filter(
         price_1, price_2 = value, price_1
         filter_1, filter_2 = result[t], filter_1
 
-    return pd.Series(result, index=clean.index).reindex(prices.index)
+    filtered = pd.Series(result, index=clean.index)
+    if method == "roofing":
+        filtered = get_super_smoother_filter(filtered, smooth_window)
+
+    return filtered.reindex(prices.index)
 
 
 def get_super_smoother_filter(
@@ -1041,5 +1069,145 @@ def get_laguerre_relative_strength_index(
             np.nan,
         )
     result = pd.Series(relative_strength, index=clean.index).ffill()
+
+    return result.reindex(prices.index)
+
+
+def get_reflex_oscillator(
+    prices: pd.Series, window: int = 20, method: str = "reflex"
+) -> pd.Series:
+    """
+    Calculate Ehlers' Reflex or Trendflex: zero-lag oscillators that show the cycle (Reflex) or the trend
+    (Trendflex) of the prices in units of their own recent size.
+
+    Both smooth the prices with a SuperSmoother over half the window and sum the differences
+    between the latest smoothed price and each of the smoothed prices over the window.
+    Trendflex keeps those differences as they are, so it measures how far the price has moved
+    away from its recent path: the trend. Reflex first takes out the straight line from the
+    smoothed price a window ago to the latest one, which leaves only the curvature of the
+    path: the cycle, without the lag of a moving average. Each sum is divided by the root of
+    its exponentially weighted mean square, so both swing around zero in standard units.
+
+    The formula is as follows:
+
+    - Filter = SuperSmoother(Price, Window / 2)
+    - Slope = (Filter(t - Window) - Filter) / Window
+    - Reflex Sum = Σ (Filter + k * Slope - Filter(t - k)) / Window, for k from 1 to Window
+    - Trendflex Sum = Σ (Filter - Filter(t - k)) / Window, for k from 1 to Window
+    - Mean Square = 0.04 * Sum² + 0.96 * Mean Square(t-1)
+    - Reflex (Trendflex) = Sum / √Mean Square
+
+    Reference: Ehlers, J.F. (2020). "Reflex: A New Zero-Lag Indicator." Technical Analysis of
+    Stocks & Commodities, 38(2), 12-17.
+
+    Referenced against:
+    - pandas-ta, reflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/cycle/reflex.py#L13
+
+    Shares similar logic:
+    - pandas-ta, trendflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/trendflex.py#L13
+
+    Notes:
+        - The SuperSmoother (`get_super_smoother_filter`) starts on the first prices and the
+          mean square from zero on the first sum, period `window`. Ehlers' listing and
+          pandas-ta start the SuperSmoother from zero, which the mean square remembers for a
+          few hundred periods; after that the Reflex equals pandas-ta's reflex within 1e-6.
+        - pandas-ta takes the cosine of the SuperSmoother in radians where Ehlers' listing
+          takes it in degrees; the comparison passes pandas-ta pi=180 and sqrt2=√2 * π / 180,
+          which gives Ehlers' coefficients with exact π and √2.
+        - pandas-ta's trendflex sums k from 1 to Window - 1, where Ehlers' listing includes
+          k = Window, so the two differ by design; without that last term they are equal.
+
+    Args:
+        prices (pd.Series): Series of prices.
+        window (int): The number of periods of the sum, twice the critical period of the
+            SuperSmoother. Defaults to 20, as in Ehlers' listing.
+        method (str): The oscillator. Options are: "reflex" (Reflex, the cycle), "trendflex"
+            (Trendflex, the trend). Defaults to "reflex".
+
+    Returns:
+        pd.Series: The Reflex or Trendflex in standard units, around zero.
+    """
+    check_option("method", method, ["reflex", "trendflex"])
+
+    clean = prices.dropna()
+    filtered = get_super_smoother_filter(clean, window / 2)
+    values = filtered.to_numpy(dtype=float)
+
+    # Σ Filter(t - k) for k from 1 to Window, and Σ k * Slope = Slope * Window * (Window + 1) / 2.
+    lagged_sum = filtered.shift(1).rolling(window).sum().to_numpy()
+    total = window * values - lagged_sum
+    if method == "reflex":
+        slope = (filtered.shift(window).to_numpy() - values) / window
+        total = total + slope * window * (window + 1) / 2
+    total = total / window
+
+    result = np.full(len(values), np.nan)
+    mean_square = 0.0
+    for t in range(window, len(values)):
+        mean_square = 0.04 * total[t] * total[t] + 0.96 * mean_square
+        if mean_square > 0:
+            result[t] = total[t] / math.sqrt(mean_square)
+
+    return pd.Series(result, index=clean.index).reindex(prices.index)
+
+
+def get_cyber_cycle(prices: pd.Series, alpha: float = 0.07) -> pd.DataFrame:
+    """
+    Calculate Ehlers' Cyber Cycle: the cycle of the prices with the trend taken out by a two-pole high-pass
+    filter, and its trigger line, whose crossings mark the turns of the cycle.
+
+    The Cyber Cycle first smooths the prices with a four-bar triangular filter, which removes
+    the two- and three-bar cycles, and then takes out the trend with a two-pole high-pass
+    filter. What is left is the cycle component, centred on zero, which turns with little
+    lag. The trigger is the cycle one period before: the cycle crossing above its trigger is
+    a turn up, crossing below a turn down.
+
+    The formula is as follows:
+
+    - Smooth = (Price + 2 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 6
+    - Cycle = (1 - Alpha / 2)² * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha)
+      * Cycle(t-1) - (1 - Alpha)² * Cycle(t-2)
+    - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 on the first seven periods
+    - Trigger = Cycle(t-1)
+
+    Reference: Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley
+    & Sons, chapter 4, "Trading the Cycle."
+
+    Notes:
+        - The first two periods have no second difference and are NaN; Ehlers' listing
+          starts the cycle from zero there.
+
+    Args:
+        prices (pd.Series): Series of prices, Ehlers uses the median price (High + Low) / 2.
+        alpha (float): The smoothing factor of the high-pass filter, above 0 and below 1: a
+            lower value keeps longer cycles. Defaults to 0.07, as in Ehlers' listing.
+
+    Returns:
+        pd.DataFrame: The "Cyber Cycle" and its "Trigger", centred on zero in price units.
+    """
+    if not 0 < alpha < 1:
+        raise ValueError("Alpha must be above 0 and below 1.")
+
+    clean = prices.dropna()
+    price = clean.to_numpy(dtype=float)
+    bars = len(price)
+    smooth = np.full(bars, np.nan)
+    if bars >= 4:  # noqa: PLR2004
+        smooth[3:] = (price[3:] + 2 * price[2:-1] + 2 * price[1:-2] + price[:-3]) / 6
+
+    cycle = np.full(bars, np.nan)
+    gain, decay = (1 - alpha / 2) ** 2, 1 - alpha
+    for t in range(2, bars):
+        if t < 7:  # noqa: PLR2004
+            cycle[t] = (price[t] - 2 * price[t - 1] + price[t - 2]) / 4
+        else:
+            cycle[t] = (
+                gain * (smooth[t] - 2 * smooth[t - 1] + smooth[t - 2])
+                + 2 * decay * cycle[t - 1]
+                - decay * decay * cycle[t - 2]
+            )
+
+    result = pd.DataFrame({"Cyber Cycle": cycle}, index=clean.index)
+    result["Trigger"] = result["Cyber Cycle"].shift(1)
 
     return result.reindex(prices.index)

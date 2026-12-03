@@ -1,5 +1,6 @@
 """Intrinsic Model Tests""" ""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -608,3 +609,59 @@ def test_equity_duration_by_hand():
     )
     assert frame.iloc[0, 0] == pytest.approx(expected, rel=1e-12)
     assert pd.isna(frame.iloc[1, 0])
+
+
+def test_the_value_driver_terminal_value_by_hand():
+    value = intrinsic_model.get_value_driver_terminal_value(100.0, 0.02, 0.08, 0.16)
+
+    assert value == pytest.approx(100.0 * (1 - 0.02 / 0.16) / 0.06)
+    # A RONIC equal to the WACC makes the growth worthless: NOPAT / WACC.
+    assert intrinsic_model.get_value_driver_terminal_value(
+        100.0, 0.02, 0.08, 0.08
+    ) == pytest.approx(100.0 / 0.08)
+    assert np.isnan(
+        intrinsic_model.get_value_driver_terminal_value(100.0, 0.02, 0.08, 0.0)
+    )
+    assert np.isnan(
+        intrinsic_model.get_value_driver_terminal_value(100.0, 0.08, 0.08, 0.2)
+    )
+
+
+def test_a_given_terminal_value_replaces_the_perpetuity():
+    arguments = {
+        "cash_flow": 100.0,
+        "growth_rate": 0.05,
+        "perpetual_growth_rate": 0.02,
+        "weighted_average_cost_of_capital": 0.08,
+        "cash_and_cash_equivalents": 0.0,
+        "total_debt": 0.0,
+        "shares_outstanding": 10.0,
+        "periods": 3,
+    }
+    result = intrinsic_model.get_intrinsic_value(**arguments, terminal_value=1000.0)
+    perpetuity = intrinsic_model.get_intrinsic_value(**arguments)
+
+    assert result.loc["Terminal Value"].iloc[0] == 1000.0
+    assert result.loc["Present Value of Terminal Value"].iloc[0] == pytest.approx(
+        1000.0 / 1.08**3
+    )
+    assert result.loc["Present Value of Cash Flows"].iloc[0] == pytest.approx(
+        perpetuity.loc["Present Value of Cash Flows"].iloc[0]
+    )
+
+
+def test_the_walter_value_by_hand():
+    value = intrinsic_model.get_walter_value(2.0, 5.0, 0.12, 0.10)
+
+    assert value == pytest.approx((2.0 + 0.12 / 0.10 * 3.0) / 0.10)
+    # With a return on equity equal to the rate of return the payout does not matter.
+    assert intrinsic_model.get_walter_value(1.0, 5.0, 0.1, 0.1) == pytest.approx(50.0)
+    assert intrinsic_model.get_walter_value(4.0, 5.0, 0.1, 0.1) == pytest.approx(50.0)
+    assert np.isnan(intrinsic_model.get_walter_value(1.0, 5.0, 0.1, 0.0))
+    frame = intrinsic_model.get_walter_value(
+        pd.DataFrame({"A": [2.0]}),
+        pd.DataFrame({"A": [5.0]}),
+        pd.DataFrame({"A": [0.12]}),
+        pd.DataFrame({"A": [-0.1]}),
+    )
+    assert frame["A"].isna().all()

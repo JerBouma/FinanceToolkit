@@ -1593,6 +1593,21 @@ def test_get_justified_multiples(models_module):
         check_names=False,
         atol=1e-3,
     )
+    exact = models_module.get_justified_multiples(
+        rate_of_return=0.10, growth_rate=0.04, rounding=15
+    )
+    pd.testing.assert_frame_equal(
+        exact.xs("Justified P/S", level=1),
+        exact.xs("Net Profit Margin", level=1)
+        * exact.xs("Payout Ratio", level=1)
+        * 1.04
+        / 0.06,
+        check_names=False,
+    )
+    income = models_module._income_statement.loc["AAPL"]
+    assert exact.loc[("AAPL", "Net Profit Margin"), "2022"] == pytest.approx(
+        income.loc["Net Income", "2022"] / income.loc["Revenue", "2022"]
+    )
 
 
 def test_historical_intrinsic_valuation_ends_at_the_single_valuation(models_module):
@@ -2737,6 +2752,8 @@ def test_get_return_on_incremental_invested_capital(recorder, models_module):
 def test_get_unlevered_beta(recorder, models_module):
     recorder.capture(models_module.get_unlevered_beta())
     recorder.capture(models_module.get_unlevered_beta(rounding=2))
+    for method in ("harris_pringle", "miles_ezzell"):
+        recorder.capture(models_module.get_unlevered_beta(method=method, debt_beta=0.1))
 
 
 def test_get_capitalized_research_and_development(recorder, models_module):
@@ -2901,6 +2918,96 @@ def test_a_period_without_revenue_has_no_margin():
 
     margin = models.get_earnings_power_value()["Average Operating Margin"]
     assert np.isfinite(margin).all()
+
+
+def test_get_gordon_growth_model_methods(recorder, models_module):
+    recorder.capture(
+        models_module.get_gordon_growth_model(
+            rate_of_return=0.08, growth_rate=0.02, method="total_payout"
+        )
+    )
+    recorder.capture(
+        models_module.get_gordon_growth_model(rate_of_return=0.08, method="walter")
+    )
+
+
+def test_get_gordon_growth_model_total_payout_adds_the_net_buybacks(models_module):
+    dividends = models_module.get_gordon_growth_model(
+        rate_of_return=0.08, growth_rate=0.02, rounding=15
+    )
+    total_payout = models_module.get_gordon_growth_model(
+        rate_of_return=0.08, growth_rate=0.02, method="total_payout", rounding=15
+    )
+    cash_flow = models_module._cash_flow_statement.loc["AAPL"]
+    shares = models_module._income_statement.loc["AAPL"].loc[
+        "Weighted Average Shares Diluted", "2021"
+    ]
+    buybacks = -(
+        cash_flow.loc["Common Stock Purchased", "2021"]
+        + cash_flow.loc["Common Stock Issued", "2021"]
+    )
+
+    assert total_payout.loc["2021", "AAPL"] - dividends.loc[
+        "2021", "AAPL"
+    ] == pytest.approx(buybacks / shares * 1.02 / 0.06)
+
+
+def test_get_intrinsic_valuation_terminal_methods(recorder, models_module):
+    rates = {
+        "growth_rate": 0.05,
+        "perpetual_growth_rate": 0.02,
+        "weighted_average_cost_of_capital": 0.08,
+    }
+    recorder.capture(
+        models_module.get_intrinsic_valuation(**rates, terminal_method="value_driver")
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(
+            **rates, terminal_method="value_driver", return_on_new_invested_capital=0.2
+        )
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(**rates, terminal_method="exit_multiple")
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(
+            **rates, terminal_method="exit_multiple", exit_multiple=12
+        )
+    )
+
+
+def test_get_intrinsic_valuation_value_driver_without_growth_is_nopat_over_wacc(
+    models_module,
+):
+    result = models_module.get_intrinsic_valuation(
+        growth_rate=0.0,
+        perpetual_growth_rate=0.0,
+        weighted_average_cost_of_capital=0.08,
+        terminal_method="value_driver",
+        periods=1,
+    )
+    nopat = (
+        models_module.get_free_cash_flow_to_firm()
+        .loc["AAPL"]
+        .loc["Net Operating Profit After Taxes"]
+        .dropna()
+        .iloc[-1]
+    )
+
+    assert result.loc["AAPL"].loc["Terminal Value"].iloc[0] == pytest.approx(
+        nopat / 0.08, rel=1e-6
+    )
+
+
+def test_get_intrinsic_valuation_terminal_methods_value_the_firm(models_module):
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_intrinsic_valuation(
+            terminal_method="exit_multiple", historical=True
+        )
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_intrinsic_valuation(
+            terminal_method="value_driver", cash_flow_type="Free Cash Flow to Equity"
+        )
 
 
 def test_get_intrinsic_valuation_names_the_missing_free_cash_flow_to_firm(caplog):

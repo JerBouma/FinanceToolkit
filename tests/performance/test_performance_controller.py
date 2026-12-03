@@ -11,6 +11,7 @@ from scipy import stats
 from financetoolkit.performance import performance_model
 from financetoolkit.performance.performance_controller import Performance
 from financetoolkit.risk import risk_model
+from financetoolkit.risk.value_at_risk import cvar_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -1198,9 +1199,26 @@ def test_the_rolling_measures_of_a_stock_ignore_a_cryptocurrency_next_to_it(
         "get_minimum_track_record_length",
         "get_safety_first_ratio",
         "get_upside_potential_ratio",
+        "get_calmar_ratio",
+        "get_sterling_ratio",
+        "get_burke_ratio",
+        "get_pain_ratio",
+        "get_kappa_ratio",
+        "get_starr_ratio",
+        "get_rachev_ratio",
+        "get_d_ratio",
+        "get_prospect_ratio",
+        "get_gain_to_pain_ratio",
+        "get_win_rate",
+        "get_stability_of_returns",
+        "get_variability_weighted_return",
+        "get_risk_measure_ratio",
+        "get_serenity_index",
     ):
+        result = spy(getattr(mixed, name)(period=period, rolling=rolling))
+        assert not result.empty, name
         pd.testing.assert_series_equal(
-            spy(getattr(mixed, name)(period=period, rolling=rolling)),
+            result,
             spy(getattr(alone, name)(period=period, rolling=rolling)),
             rtol=1e-9,
         )
@@ -2289,3 +2307,137 @@ def test_get_grs_test(recorder, performance_module, monkeypatch):
 def test_get_grs_test_invalid_factor(performance_module):
     with pytest.raises(InvalidArgumentError, match="Mkt-RF"):
         performance_module.get_grs_test(factors_to_calculate=["MOM"])
+
+
+def _last_returns(performance_module, period, window):
+    """The last `window` returns of `period` and the risk free returns of the same periods."""
+    returns = performance_module._get_column(period, "Return", within_period=False)
+    last_returns = returns.dropna().iloc[-window:]
+    risk_free_rate = performance_module._risk_free_rate_data[period][
+        returns.columns
+    ].loc[last_returns.index]
+
+    return last_returns, risk_free_rate
+
+
+def _window_excess_return(last_returns, risk_free_rate):
+    return (1 + last_returns).prod() - (1 + risk_free_rate).prod()
+
+
+@pytest.mark.parametrize(
+    ("name", "kwargs", "expected"),
+    [
+        (
+            "get_calmar_ratio",
+            {},
+            lambda r, rf: ((1 + r).prod() - 1) / risk_model.get_max_drawdown(r).abs(),
+        ),
+        (
+            "get_calmar_ratio",
+            {"method": "annualized"},
+            lambda r, rf: ((1 + r).prod() ** (12 / len(r)) - 1)
+            / risk_model.get_max_drawdown(r).abs(),
+        ),
+        (
+            "get_sterling_ratio",
+            {},
+            lambda r, rf: ((1 + r).prod() - 1)
+            / (performance_model.get_average_largest_drawdown(r, 3).abs() + 0.1),
+        ),
+        (
+            "get_burke_ratio",
+            {"modified": True},
+            lambda r, rf: _window_excess_return(r, rf)
+            / (performance_model.get_burke_drawdown_measure(r) / np.sqrt(len(r))),
+        ),
+        (
+            "get_pain_ratio",
+            {},
+            lambda r, rf: _window_excess_return(r, rf) / risk_model.get_pain_index(r),
+        ),
+        (
+            "get_kappa_ratio",
+            {},
+            lambda r, rf: performance_model.get_kappa_ratio(r - rf, 3),
+        ),
+        (
+            "get_starr_ratio",
+            {},
+            lambda r, rf: _window_excess_return(r, rf)
+            / (cvar_model.get_cvar_historic(r, 0.05).abs() * np.sqrt(len(r))),
+        ),
+        (
+            "get_rachev_ratio",
+            {},
+            lambda r, rf: performance_model.get_rachev_ratio(r, 0.05),
+        ),
+        ("get_d_ratio", {}, lambda r, rf: performance_model.get_d_ratio(r)),
+        (
+            "get_prospect_ratio",
+            {},
+            lambda r, rf: performance_model.get_prospect_ratio(r),
+        ),
+        (
+            "get_gain_to_pain_ratio",
+            {},
+            lambda r, rf: performance_model.get_gain_to_pain_ratio(r),
+        ),
+        (
+            "get_stability_of_returns",
+            {},
+            lambda r, rf: performance_model.get_stability_of_returns(r),
+        ),
+        (
+            "get_variability_weighted_return",
+            {},
+            lambda r, rf: performance_model.get_variability_weighted_return(r, 12.0),
+        ),
+        (
+            "get_risk_measure_ratio",
+            {"risk_measure": "max_drawdown"},
+            lambda r, rf: (r - rf).mean() / risk_model.get_max_drawdown(r).abs(),
+        ),
+        (
+            "get_serenity_index",
+            {},
+            lambda r, rf: performance_model.get_serenity_index(
+                _window_excess_return(r, rf),
+                risk_model.get_ui(r, rolling=None),
+                risk_model.get_conditional_drawdown_at_risk(r, 0.05),
+                r.std() * np.sqrt(len(r)),
+            ),
+        ),
+    ],
+)
+def test_the_last_rolling_value_is_the_measure_of_the_last_returns(
+    performance_module, name, kwargs, expected
+):
+    window = 12
+    rolling = getattr(performance_module, name)(
+        period="monthly", rolling=window, rounding=10, **kwargs
+    )
+    last_returns, risk_free_rate = _last_returns(performance_module, "monthly", window)
+
+    assert rolling.index[-1] == last_returns.index[-1]
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        expected(last_returns, risk_free_rate).round(10),
+        check_names=False,
+        rtol=1e-8,
+    )
+    # One value per window after the first full one.
+    assert rolling.dropna(how="all").shape[0] <= len(rolling)
+
+
+def test_the_last_rolling_win_rate_is_that_of_the_last_returns(performance_module):
+    rolling = performance_module.get_win_rate(period="monthly", rolling=12, market="up")
+    last_returns, _ = _last_returns(performance_module, "monthly", 12)
+    benchmark = performance_module._get_column(
+        "monthly", "Return", within_period=False, benchmark=True
+    ).loc[last_returns.index]
+
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        performance_model.get_win_rate(last_returns, benchmark, "up").round(4),
+        check_names=False,
+    )

@@ -30,6 +30,8 @@ _MODULES = {
         "get_sorted_portfolio_weights",
     ],
     "financetoolkit.performance.performance_model": [
+        "average_largest_drawdown_of_windows",
+        "d_ratio_of_windows",
         "download_factor_file",
         "factor_url",
         "get_adjusted_sharpe_ratio",
@@ -141,12 +143,18 @@ _MODULES = {
         "obtain_carhart_momentum_dataset",
         "obtain_fama_and_french_dataset",
         "obtain_fama_and_french_three_factor_dataset",
+        "prospect_ratio_of_windows",
         "read_factor_file",
+        "stability_of_windows",
+        "variability_weighted_return_of_windows",
+        "win_rate_of_windows",
     ],
 }
 
 __all__ = [
     "assign_breakpoint_portfolios",
+    "average_largest_drawdown_of_windows",
+    "d_ratio_of_windows",
     "download_factor_file",
     "factor_url",
     "get_52_week_high_ratio",
@@ -270,7 +278,11 @@ __all__ = [
     "obtain_carhart_momentum_dataset",
     "obtain_fama_and_french_dataset",
     "obtain_fama_and_french_three_factor_dataset",
+    "prospect_ratio_of_windows",
     "read_factor_file",
+    "stability_of_windows",
+    "variability_weighted_return_of_windows",
+    "win_rate_of_windows",
 ]
 
 if TYPE_CHECKING:
@@ -292,6 +304,8 @@ if TYPE_CHECKING:
         get_sorted_portfolio_weights,
     )
     from financetoolkit.performance.performance_model import (
+        average_largest_drawdown_of_windows,
+        d_ratio_of_windows,
         download_factor_file,
         factor_url,
         get_adjusted_sharpe_ratio,
@@ -403,7 +417,11 @@ if TYPE_CHECKING:
         obtain_carhart_momentum_dataset,
         obtain_fama_and_french_dataset,
         obtain_fama_and_french_three_factor_dataset,
+        prospect_ratio_of_windows,
         read_factor_file,
+        stability_of_windows,
+        variability_weighted_return_of_windows,
+        win_rate_of_windows,
     )
 
 __getattr__, __dir__ = import_functions_when_used(__name__, _MODULES)

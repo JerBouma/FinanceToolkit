@@ -789,6 +789,7 @@ class DrawdownRisk:
         self,
         period: str | None = None,
         within_period: bool = False,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -811,6 +812,10 @@ class DrawdownRisk:
         period at or before it in which Wealth stood at the high that drawdown is measured from. When that high is
         the starting value of 1, t(peak) is the period before the first return.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the duration
+        is computed over a rolling window of `rolling` such returns, each window starting from a wealth of 1
+        at its first return.
+
         Also known as: drawdown length.
 
         Shares similar logic:
@@ -824,6 +829,9 @@ class DrawdownRisk:
             'yearly') or look at the entirety of all years. Defaults to False.
             Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Maximum Drawdown Duration is calculated over a rolling window of this many periods across the
+                full return history instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the duration values over time. Defaults to False.
@@ -875,44 +883,19 @@ class DrawdownRisk:
         | 2025 |      34 |     13 |      27 |          34 |
         """
         period = period if period else "daily"
+        returns = self._get_measure_returns(period, within_period, rolling, growth)
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
-        if (
-            period == "daily"
-            and within_period
-            and self._historical_data["intraday"].empty
-        ):
-            raise InvalidArgumentError(
-                "Intraday data is required for within-period daily calculations. Either set "
-                "within_period=False or initialise the Toolkit with an intraday_period."
-            )
-        if growth and not within_period:
-            raise InvalidArgumentError(
-                "Growth calculations need one value per period, while "
-                "within_period=False produces a single value for the entire period. "
-                "Set within_period=True to calculate growth."
-            )
+        maximum_drawdown_duration = risk_model.get_max_drawdown_duration(
+            returns, window_size=rolling
+        )
 
-        returns = self._get_returns(period, within_period)
-
-        maximum_drawdown_duration = risk_model.get_max_drawdown_duration(returns)
-
-        if within_period:
-            maximum_drawdown_duration = maximum_drawdown_duration.loc[
-                self._start_date : self._end_date
-            ]
-
-        return finalize_dataset(
-            dataset=maximum_drawdown_duration,
-            start_date=self._start_date,
-            end_date=self._end_date,
-            default_rounding=self._rounding,
-            growth=growth,
-            lag=lag,
-            rounding=rounding,
-            standardize=standardize,
-            axis="rows",
-            apply_slice=False,
+        return self._finalize_measure(
+            maximum_drawdown_duration,
+            bool(rolling or within_period),
+            rounding,
+            growth,
+            lag,
+            standardize,
             transform=transform,
         )
 
@@ -922,6 +905,7 @@ class DrawdownRisk:
         self,
         period: str | None = None,
         within_period: bool = False,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -944,6 +928,10 @@ class DrawdownRisk:
         Where t(trough) is the period of the lowest Drawdown (see `get_maximum_drawdown`) and t(recovery) the first
         period at or after it in which Wealth is back at or above the high that drawdown is measured from.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the recovery
+        time is computed over a rolling window of `rolling` such returns, each window starting from a wealth
+        of 1 at its first return.
+
         Also known as: time to recovery, drawdown recovery.
 
         Shares similar logic:
@@ -957,6 +945,9 @@ class DrawdownRisk:
             period = 'yearly') or look at the entirety of all years. Defaults to False.
             Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Recovery Time is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the recovery time values over time.
@@ -1010,46 +1001,19 @@ class DrawdownRisk:
         | 2025 |   100 |    49 |    23 |          54 |
         """
         period = period if period else "daily"
-
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
-        if (
-            period == "daily"
-            and within_period
-            and self._historical_data["intraday"].empty
-        ):
-            raise InvalidArgumentError(
-                "Intraday data is required for within-period daily calculations. Either set "
-                "within_period=False or initialise the Toolkit with an intraday_period."
-            )
-        if growth and not within_period:
-            raise InvalidArgumentError(
-                "Growth calculations need one value per period, while "
-                "within_period=False produces a single value for the entire period. "
-                "Set within_period=True to calculate growth."
-            )
-
-        returns = self._get_returns(period, within_period)
+        returns = self._get_measure_returns(period, within_period, rolling, growth)
 
         maximum_drawdown_recovery_time = risk_model.get_max_drawdown_recovery_time(
-            returns
+            returns, window_size=rolling
         )
 
-        if within_period:
-            maximum_drawdown_recovery_time = maximum_drawdown_recovery_time.loc[
-                self._start_date : self._end_date
-            ]
-
-        return finalize_dataset(
-            dataset=maximum_drawdown_recovery_time,
-            start_date=self._start_date,
-            end_date=self._end_date,
-            default_rounding=self._rounding,
-            growth=growth,
-            lag=lag,
-            rounding=rounding,
-            standardize=standardize,
-            axis="rows",
-            apply_slice=False,
+        return self._finalize_measure(
+            maximum_drawdown_recovery_time,
+            bool(rolling or within_period),
+            rounding,
+            growth,
+            lag,
+            standardize,
             transform=transform,
         )
 
@@ -1490,6 +1454,7 @@ class DrawdownRisk:
     def get_ulcer_index(
         self,
         period: str | None = None,
+        rolling: int | None = None,
         window: int | None = 14,
         rounding: int | None = None,
         growth: bool = False,
@@ -1534,6 +1499,11 @@ class DrawdownRisk:
         Without compounding the drawdowns are the absolute declines of 1 plus the summed returns from their
         high, (Wealth(t) - Highest High(t)) with Wealth(t) = 1 + Σ Return(s), instead of the relative ones.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the index is
+        computed over a rolling window of `rolling` such returns, each window starting from a wealth of 1 at
+        its first return. The drawdowns are still measured from the high of the last `window` returns within
+        it.
+
         For more information, see the following sources:
 
         - Martin, P.G. and McCann, B.B. (1989). "The Investor's Guide to Fidelity Funds." John Wiley & Sons.
@@ -1551,6 +1521,9 @@ class DrawdownRisk:
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "quarterly" for a quarterly Toolkit, otherwise "yearly".
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Ulcer Index is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             window (int | None, optional): The trailing lookback window used as the high-water
                 mark reference for each day's drawdown. Pass None for an expanding
                 (since-inception) high-water mark instead -- Martin's "Highest High"; a fixed
@@ -1611,16 +1584,26 @@ class DrawdownRisk:
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
-        if period == "daily" and self._historical_data["intraday"].empty:
+        check_rolling(rolling, self._historical_data, period)
+
+        if (
+            period == "daily"
+            and not rolling
+            and self._historical_data["intraday"].empty
+        ):
             raise InvalidArgumentError(
                 "Intraday data is required for daily calculations. Please initialise the "
                 "Toolkit with an intraday_period or use a weekly or longer period."
             )
 
-        returns = self._within_historical_data[period]["Return"]
+        returns = (
+            self._historical_data[period]["Return"]
+            if rolling
+            else self._within_historical_data[period]["Return"]
+        )
 
         ulcer_index = risk_model.get_ui(
-            returns, window, compound_returns=compound_returns
+            returns, window, compound_returns=compound_returns, window_size=rolling
         )
 
         ulcer_index = ulcer_index.loc[self._start_date : self._end_date]
@@ -1644,6 +1627,7 @@ class DrawdownRisk:
     def get_pain_index(
         self,
         period: str | None = None,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -1679,6 +1663,10 @@ class DrawdownRisk:
         its own trading days, and the days before its first or after its last return (a later listing,
         a delisting) are no observations of it.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the index is
+        computed over a rolling window of `rolling` such returns, each window starting from a wealth of 1 at
+        its first return.
+
         For more information, see the following sources:
 
         - Bacon, C.R. (2013). "Practical Risk-Adjusted Performance Measurement." John Wiley & Sons,
@@ -1692,6 +1680,9 @@ class DrawdownRisk:
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "quarterly" for a quarterly Toolkit, otherwise "yearly".
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Pain Index is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Pain Index values over time. Defaults
@@ -1747,15 +1738,25 @@ class DrawdownRisk:
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
-        if period == "daily" and self._historical_data["intraday"].empty:
+        check_rolling(rolling, self._historical_data, period)
+
+        if (
+            period == "daily"
+            and not rolling
+            and self._historical_data["intraday"].empty
+        ):
             raise InvalidArgumentError(
                 "Intraday data is required for daily calculations. Please initialise the "
                 "Toolkit with an intraday_period or use a weekly or longer period."
             )
 
-        returns = self._within_historical_data[period]["Return"]
+        returns = (
+            self._historical_data[period]["Return"]
+            if rolling
+            else self._within_historical_data[period]["Return"]
+        )
 
-        pain_index = risk_model.get_pain_index(returns)
+        pain_index = risk_model.get_pain_index(returns, window_size=rolling)
 
         pain_index = pain_index.loc[self._start_date : self._end_date]
 

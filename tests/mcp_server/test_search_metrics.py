@@ -36,7 +36,7 @@ def search(query):
         ("RSI", ("momentum", "get_relative_strength_index")),
         ("bollinger", ("volatility", "get_bollinger_bands")),
         ("how expensive is the stock", ("valuation", "get_price_to_earnings_ratio")),
-        ("bankruptcy risk", ("models", "get_altman_z_score")),
+        ("bankruptcy risk", ("distress_models", "get_altman_z_score")),
         ("correlation between stocks", ("performance", "get_correlation_matrix")),
         ("latest inflation", ("macroeconomics", "get_inflation_rate")),
         ("current ratio", ("liquidity", "get_current_ratio")),
@@ -124,7 +124,7 @@ def test_an_indicator_name_returns_the_whole_description_up_to_its_sections():
     )[0].text
     # The summary sentence, the explanation and the formula, but not the library references or Args.
     assert "how many periods ago the highest high" in text
-    assert "- Aroon Oscillator = Aroon Up — Aroon Down" in text
+    assert "- Aroon Oscillator = Aroon Up - Aroon Down" in text
     assert "Referenced against" not in text
     assert "ta-lib.org" not in text
 

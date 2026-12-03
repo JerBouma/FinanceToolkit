@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 import warnings
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -17,6 +18,7 @@ from financetoolkit.economics.history import stock_market_model
 from financetoolkit.economics.prices.prices_controller import PricesEconomics
 from financetoolkit.economics.sources import (
     boe_model,
+    damodaran_model,
     dnb_model,
     macrohistory_model,
     shiller_model,
@@ -771,6 +773,136 @@ class HistoryEconomics(PricesEconomics):
 
         return finalize_dataset(
             dataset=stock_market_data,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            growth=growth,
+            lag=lag,
+            standardize=standardize,
+            transform=transform,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_implied_equity_risk_premium(
+        self,
+        period: Literal["monthly", "yearly"] | None = None,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the implied equity risk premium of the US stock market: the return above the 10-year Treasury bond rate
+        that investors expect from the S&P 500 at its current level, given the cash it is expected to pay out.
+
+        Aswath Damodaran (NYU Stern) estimates it at the start of every month since September 2008 and at the end of
+        every year since 1960. Rather than averaging past returns, which depends on the period chosen and moves the
+        wrong way (a crash lowers the historical premium just when investors demand more), it solves for the discount
+        rate at which the expected cash flows to shareholders, dividends and buybacks, are worth the index today. It
+        rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
+
+        The formula is as follows:
+
+            - S&P 500 = Sum of Cash Flow * (1 + g)^t / (1 + r)^t for t = 1 to 5 + Cash Flow * (1 + g)^5 *
+            (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
+            - Implied Equity Risk Premium = r - Treasury Bond Rate
+
+        with the Cash Flow the dividends and buybacks of the trailing twelve months in index points and g the
+        expected growth of the earnings over the next five years (the analysts' consensus), after which the cash
+        flows grow at the Treasury bond rate. The variants replace the trailing cash flow by one that the company
+        can sustain (the earnings times the payout that the expected growth leaves, 1 - g / ROE), by the average
+        of the last ten years (normalized), or the ten-year average payout with the average growth of the last
+        ten years (smoothed); the yearly series also has the premium of the dividends alone. The Expected Return is
+        the Treasury bond rate plus the premium.
+
+        Damodaran, A. (2025). "Equity Risk Premiums (ERP): Determinants, Estimation and Implications." SSRN Working
+        Paper 5168609, updated yearly.
+
+        See definition: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
+
+        Also known as: implied ERP, forward-looking equity risk premium, market risk premium.
+
+        Args:
+            period (str | None, optional): The frequency. Options are: "monthly" (the start of each month,
+                since September 2008), "yearly" (the end of each year, since 1960). Defaults to None, which is
+                "monthly".
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the growth data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The S&P 500, the Treasury Bond Rate, the Cash Flow, the Expected Growth Rate, the
+            Implied Equity Risk Premium and its variants and, monthly, the Expected Return, as decimals, indexed
+            by month or year.
+
+        Notes:
+        - The monthly figures are those of the first day of the month, the yearly ones of the last day of the
+          year. Damodaran keeps each estimate as he made it, with the cash flows and growth known then, so the
+          series has no look-ahead.
+        - Not every column goes back as far: yearly, the Cash Flow with buybacks and the premium with a
+          sustainable payout start in 2001 and the Expected Growth Rate in 1985, while the premium itself starts
+          in 1961; monthly, the Cash Flow and Expected Growth Rate start in January 2009, the smoothed premium in
+          2012, the normalized one in October 2015 and the one with a sustainable payout in 2016.
+        - The premium is the one a company in the United States (a mature market) uses in the Capital Asset
+          Pricing Model; get_market_risk_premium adds the country risk premium of other countries.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2026-01-01", end_date="2026-12-31")
+
+        economics.get_implied_equity_risk_premium(
+            show_columns=["S&P 500", "Treasury Bond Rate", "Implied Equity Risk Premium", "Expected Return"]
+        )
+        ```
+
+        Which returns:
+
+        |         |   S&P 500 |   Treasury Bond Rate |   Implied Equity Risk Premium |   Expected Return |
+        |:--------|----------:|---------------------:|------------------------------:|------------------:|
+        | 2026-01 |   6846    |               0.0418 |                        0.0423 |            0.0841 |
+        | 2026-02 |   6939    |               0.0426 |                        0.0425 |            0.0851 |
+        | 2026-03 |   6879    |               0.0395 |                        0.0437 |            0.0832 |
+        | 2026-04 |   6528    |               0.0432 |                        0.0477 |            0.0909 |
+        | 2026-05 |   7209    |               0.044  |                        0.0436 |            0.0876 |
+        | 2026-06 |   7580    |               0.0444 |                        0.0431 |            0.0875 |
+        | 2026-07 |   7499    |               0.0445 |                        0.042  |            0.0865 |
+        | 2026-08 |   7490    |               0.0474 |                        0.0423 |            0.0897 |
+        | 2026-09 |   7686.14 |               0.0475 |                        0.0409 |            0.0884 |
+        | 2026-10 |   7652    |               0.0529 |                        0.037  |            0.0899 |
+        | 2026-11 |   7580    |               0.0494 |                        0.0379 |            0.0873 |
+        | 2026-12 |   7345    |               0.0496 |                        0.0397 |            0.0893 |
+        TABLE
+        """
+        period = self._default_period(period, "monthly", quarterly_available=False)
+        check_option("period", period, ("monthly", "yearly"))
+
+        premium = damodaran_model.get_implied_equity_risk_premium(period)
+
+        return finalize_dataset(
+            dataset=premium,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

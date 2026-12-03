@@ -54,6 +54,8 @@ PRICE_INDEX_SERIES = {
     "consumer_goods": "CUUR0000SAC",
     "consumer_services": "CUUR0000SAS",
     "consumer_shelter": "CUUR0000SAH1",
+    "consumer_adjusted_all": "CPIAUCSL",
+    "consumer_adjusted_core": "CPILFESL",
 }
 
 
@@ -66,7 +68,8 @@ def get_price_index(
 
     The series are the Producer Price Index for final demand (PPIFID), the export or import price index of all
     commodities (IQ and IR), or the Consumer Price Index (CPIAUCNS for all items, CPILFENS for the core index,
-    CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS and CUUR0000SAH1), not seasonally adjusted.
+    CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS and CUUR0000SAH1), not seasonally adjusted, or the seasonally
+    adjusted CPI of all items (CPIAUCSL) and less food and energy (CPILFESL).
 
     Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
 
@@ -75,7 +78,8 @@ def get_price_index(
             "import" (import price index), "consumer_all" (consumer prices of all items),
             "consumer_core" (consumer prices less food and energy), "consumer_energy"
             (energy), "consumer_food" (food), "consumer_goods" (goods), "consumer_services" (services),
-            "consumer_shelter" (shelter).
+            "consumer_shelter" (shelter), "consumer_adjusted_all" (seasonally adjusted consumer prices of all
+            items), "consumer_adjusted_core" (seasonally adjusted consumer prices less food and energy).
         start_date (str): Start date in YYYY-MM-DD format.
         end_date (str): End date in YYYY-MM-DD format.
         api_key (str): FRED API key.
@@ -237,6 +241,63 @@ def get_job_openings_rate(start_date: str, end_date: str, api_key: str) -> pd.Da
     if not data.empty:
         # FRED dates a month on its first day; the other sources index it by month.
         data.index = data.index.asfreq("M")
+        data.index.name = None
+
+    # FRED publishes the rate in percent.
+    return data / 100
+
+
+def get_average_hourly_earnings(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the average hourly earnings of all employees on private nonfarm payrolls from FRED (series
+    CES0500000003), which republishes the BLS Current Employment Statistics, in dollars and seasonally adjusted, from
+    March 2006.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: A single "United States" column indexed by month.
+    """
+    data = _get_fred_series("CES0500000003", start_date, end_date, api_key)
+
+    if not data.empty:
+        # FRED dates a month on its first day; the other sources index it by month.
+        data.index = data.index.asfreq("M")
+        data.index.name = None
+
+    return data
+
+
+def get_natural_rate_of_unemployment(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the Congressional Budget Office's noncyclical rate of unemployment from FRED (series NROU): the
+    unemployment rate that arises from all sources except fluctuations in aggregate demand, quarterly from 1949 with
+    the CBO's projections ten years ahead.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The rate as a decimal (0.044 for 4.4%), a single "United States" column indexed by quarter.
+    """
+    data = _get_fred_series("NROU", start_date, end_date, api_key)
+
+    if not data.empty:
+        # FRED dates a quarter on its first day.
+        data.index = data.index.asfreq("Q")
         data.index.name = None
 
     # FRED publishes the rate in percent.

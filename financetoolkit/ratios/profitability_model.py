@@ -433,6 +433,31 @@ def get_net_borrowing_cost(
     return net_financial_expense / average_net_financial_obligations
 
 
+def get_pre_tax_cost_of_borrowing(
+    interest_expense: pd.Series | pd.DataFrame,
+    average_total_debt: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the pre-tax cost of borrowing: the interest expense over the average debt, the
+    interest rate a company pays on its debt before the tax deduction.
+
+    The formula is as follows:
+
+        Pre-tax Cost of Borrowing = Interest Expense / Average Total Debt
+
+    Also known as: effective interest rate, average cost of debt, pre-tax interest rate.
+
+    Args:
+        interest_expense (float or pd.Series): The interest expense.
+        average_total_debt (float or pd.Series): The average total debt.
+
+    Returns:
+        float | pd.Series: The pre-tax cost of borrowing, NaN where the average debt is not
+        positive.
+    """
+    return interest_expense / average_total_debt.where(average_total_debt > 0)
+
+
 def get_financial_leverage(
     average_net_financial_obligations: pd.Series | pd.DataFrame,
     average_common_equity: pd.Series | pd.DataFrame,

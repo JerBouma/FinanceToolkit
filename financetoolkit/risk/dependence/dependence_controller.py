@@ -174,13 +174,15 @@ class DependenceRisk:
 
         The formula is as follows (with the default empirical estimate and a q of 0.95):
 
-        - Upper Tail Dependence = #(A > Q_A(q) and B > Q_B(q)) / #(A > Q_A(q))
-        - Lower Tail Dependence = #(A <= Q_A(1 - q) and B <= Q_B(1 - q)) / #(A <= Q_A(1 - q))
+        - Upper Tail Dependence = N_{AB,U} / N_{A,U}
+        - Lower Tail Dependence = N_{AB,L} / N_{A,L}
 
-        Where A and B are the values of `ticker_a` and `ticker_b` on their common dates and Q_A and Q_B their
-        empirical quantiles. With the gaussian copula both coefficients are 0 (1 only for a correlation of exactly
-        1), and with the Student-T copula both are 2 * t_(v+1)(-√((v + 1) * (1 - rho) / (1 + rho))), with v = `dof`,
-        rho the Pearson correlation and t_(v+1) the Student-T distribution function.
+        Where A and B are the values of `ticker_a` and `ticker_b` on their common dates and Q_A and Q_B their empirical
+        quantiles, N_{A,U} the number of dates with A > Q_A(q), N_{AB,U} the number with both A > Q_A(q) and B > Q_B(q),
+        N_{A,L} the number with A <= Q_A(1 - q) and N_{AB,L} the number with both A <= Q_A(1 - q) and B <= Q_B(1 - q).
+        With the gaussian copula both coefficients are 0 (1 only for a correlation of exactly 1), and with the Student-T
+        copula both are 2 * t_(v+1)(-√((v + 1) * (1 - rho) / (1 + rho))), with v = `dof`, rho the Pearson correlation
+        and t_(v+1) the Student-T distribution function.
 
         Also known as: tail dependence, extremal dependence coefficient.
 
@@ -319,13 +321,16 @@ class DependenceRisk:
 
         The formula is as follows:
 
-        - u_i = Rank(A_i) / (n + 1), v_i = Rank(B_i) / (n + 1)
-        - Gaussian Rho = Correlation(Φ^-1(u), Φ^-1(v))
-        - Student-T Rho = sin(π * Kendall's Tau / 2)
-        - Theta (and the Student-T Degrees of Freedom) = argmax Σ ln c(u_i, v_i)
-        - AIC = 2 * k - 2 * Log-Likelihood
+        - u_i = Rank(A_i) / (n + 1)
+        - v_i = Rank(B_i) / (n + 1)
+        - Gaussian Rho = corr(Phi_inv(u), Phi_inv(v))
+        - Student T Rho = sin(pi * Kendall Tau / 2)
+        - Theta = argmax(sum(i=1..n, ln(c(u_i, v_i))))
+        - AIC = 2 * k - 2 * Log Likelihood
 
-        Where A and B are the values of the two assets on their n common dates, c is the copula density and k
+        Where A and B are the values of the two assets on their n common dates, Rank the ascending rank, Phi_inv
+        the standard normal quantile, Kendall Tau the rank correlation of Kendall, c the copula density (the
+        Student-T copula maximizes over its Degrees of Freedom too) and k
         the number of fitted parameters (2 for the Student-T, 1 otherwise). The search bounds are [2.05, 60] for
         the Degrees of Freedom and, for Theta, [0.0001, 100] (Clayton), [1, 50] (Gumbel) and [-50, 50] (Frank).
         The implied tail dependence is 2^(-1 / Theta) in the lower tail for Clayton, 2 - 2^(1 / Theta) in the
@@ -480,12 +485,14 @@ class DependenceRisk:
 
         The formula is as follows (with the default gaussian copula and empirical margins):
 
-        - (Z1, Z2) ~ N(0, [[1, Rho], [Rho, 1]])
-        - U = Φ(Z1), V = Φ(Z2)
-        - Simulated Return A = Quantile(A, U), Simulated Return B = Quantile(B, V)
+        - U = Phi(Z_1)
+        - V = Phi(Z_2)
+        - Simulated Return A = Quantile(A, U)
+        - Simulated Return B = Quantile(B, V)
 
-        Where Rho is fitted as in `get_copula_parameters` and Quantile is the empirical quantile (linear
-        interpolation) of each asset's own history. The Student-T copula scales (Z1, Z2) by √(v / W), with
+        Where Z_1 and Z_2 are standard normal draws with correlation Rho, Phi is the standard normal distribution
+        function, Rho is fitted as in `get_copula_parameters` and Quantile is the empirical quantile (linear
+        interpolation) of each asset's own history. The Student-T copula scales (Z_1, Z_2) by √(v / W), with
         W ~ χ²(v), and maps them with the Student-T distribution function; the Clayton, Gumbel and Frank copulas
         draw U and T uniformly and solve C(V | U) = T for V.
 
@@ -859,11 +866,12 @@ class DependenceRisk:
 
         The formula is as follows (with the default alpha of 0.05):
 
-        - Quantile_alpha(A | B) = Intercept + Slope * B
+        - Q_alpha(A) = Intercept + Slope * B
         - CoVaR = Intercept + Slope * VaR_B
-        - Delta-CoVaR = Slope * (VaR_B - Median(B))
+        - Delta CoVaR = Slope * (VaR_B - Median(B))
 
-        Where A are the values of `ticker` and B those of `conditioning_ticker` on their common dates, the
+        Where Q_alpha(A) is the alpha-quantile of A given B, A are the values of `ticker` and B those of
+        `conditioning_ticker` on their common dates, the
         Intercept and Slope come from a linear quantile regression at quantile alpha (minimizing the check
         loss) and VaR_B is the empirical alpha-quantile of B.
 
@@ -994,13 +1002,16 @@ class DependenceRisk:
 
         The formula is as follows (with the default alpha of 0.05):
 
-        - VaR_alpha(Market) = Quantile(Market Returns within the period, alpha)
-        - MES = MEAN(Returns_t | Market Return_t <= VaR_alpha(Market))
+        - VaR_alpha = Quantile(Market Return, alpha)
+        - MES = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
+        - I_t = 1 if Market Return_t <= VaR_alpha
+        - I_t = 0 if Market Return_t > VaR_alpha
 
-        Where the returns are the daily returns of the Adjusted Close within the period on the days the
-        ticker and the market both have a return, and the quantile interpolates linearly between the two
-        nearest returns. The MES is reported as a return, negative for a loss, like the Value at Risk and
-        the Conditional Value at Risk (the paper reports the loss, -MES). With `rolling`, the days of the
+        Where VaR_alpha is the alpha-quantile of the market returns within the period, so the MES is the average return
+        on the days the market return is at or below it, and the returns are the daily returns of the Adjusted Close
+        within the period on the days the ticker and the market both have a return, and the quantile interpolates
+        linearly between the two nearest returns. The MES is reported as a return, negative for a loss, like the Value
+        at Risk and the Conditional Value at Risk (the paper reports the loss, -MES). With `rolling`, the days of the
         last `rolling` periods are used together.
 
         For more information about the method, see the following paper:
@@ -1149,18 +1160,18 @@ class DependenceRisk:
 
         The formula is as follows (with the default decline of 0.4 and capital ratio of 0.08):
 
-        - Beta = Covariance(Returns, Market Returns) / Variance(Market Returns)
-        - LRMES = (1 - decline) ^ Beta - 1
+        - Beta = cov(Return, Market Return) / var(Market Return)
+        - LRMES = (1 - `decline`)^Beta - 1
         - SRISK = k * Total Liabilities - (1 - k) * (1 + LRMES) * Market Cap
-        - SRISK Share = MAX(SRISK, 0) / SUM(MAX(SRISK, 0) of every ticker)
+        - SRISK Share = max(SRISK, 0) / sum(i=1..N, max(SRISK_i, 0))
 
-        Where Beta is the market beta from the daily returns of the Adjusted Close within the period on the
-        days the ticker and the market (the benchmark) both have a return, k the capital ratio, Total
-        Liabilities those of the balance sheet and Market Cap the Close on the ticker's last trading day of the
-        period times the Weighted Average Shares Diluted. The LRMES is the approximation V-Lab
-        publishes (1 - exp(log(1 - d) * Beta)), reported as a return, negative for a loss, like the Marginal
-        Expected Shortfall; 1 + LRMES is the share of the equity left after the crisis. With `rolling`, the beta
-        uses the days of the last `rolling` periods.
+        Where the sum of the SRISK Share runs over the N tickers, Beta is the market beta from the daily returns of the
+        Adjusted Close within the period on the days the ticker and the market (the benchmark) both have a return, k the
+        capital ratio, Total Liabilities those of the balance sheet and Market Cap the Close on the ticker's last
+        trading day of the period times the Weighted Average Shares Diluted. The LRMES is the approximation V-Lab
+        publishes (1 - exp(log(1 - d) * Beta)), reported as a return, negative for a loss, like the Marginal Expected
+        Shortfall; 1 + LRMES is the share of the equity left after the crisis. With `rolling`, the beta uses the days of
+        the last `rolling` periods.
 
         For more information about the method, see the following papers:
 
@@ -1409,12 +1420,15 @@ class DependenceRisk:
 
         The formula is as follows:
 
-        - Absorption Ratio = SUM(σ²_E1, ..., σ²_En) / SUM(σ²_A1, ..., σ²_AN)
-        - Standardized Shift = (MEAN(AR, 15 days) - MEAN(AR, 1 year)) / STDEV(AR, 1 year)
+        - Absorption Ratio = sum(i=1..n, sigma_{E,i}^2) / sum(j=1..N, sigma_{A,j}^2)
+        - n = max(1, Round(0.2 * N))
+        - Standardized Shift = (SMA(AR, `short_window`) - SMA(AR, `long_window`)) / StdDev(AR, `long_window`)
 
-        Where σ²_Ei is the variance of the i-th eigenvector (its eigenvalue, from the largest down), σ²_Aj the
-        variance of ticker j, N the number of tickers and n = max(1, ROUND(0.2 x N)) the number of eigenvectors,
-        about one fifth of the tickers as in the paper. The covariance matrix of every day is estimated from the
+        Where sigma_{E,i}^2 is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
+        sigma_{A,j}^2 the variance of ticker j, N the number of tickers, Round the rounding to the nearest whole
+        number and n the number of eigenvectors, about one fifth of the tickers as in the paper. AR is the
+        Absorption Ratio, averaged over the last 15 days (`short_window`) and the last year of 252 days
+        (`long_window`). The covariance matrix of every day is estimated from the
         last 500 daily returns with exponential weights that halve every 250 days into the past, and the
         standard deviation of the shift is that of the ratio over the last year (with n - 1 in the denominator).
 
@@ -1555,11 +1569,12 @@ class DependenceRisk:
 
         The formula is as follows:
 
-        - Turbulence = (y - μ)' Σ^-1 (y - μ) / N
-        - Magnitude Surprise = (y - μ)' D^-1 (y - μ) / N
+        - Turbulence = d' * Sigma^(-1) * d / N
+        - Magnitude Surprise = d' * D^(-1) * d / N
         - Correlation Surprise = Turbulence / Magnitude Surprise
+        - where d = y - mu
 
-        Where y are the returns of the N tickers on the day, μ and Σ the mean and the sample covariance matrix
+        Where y are the returns of the N tickers on the day, mu and Sigma the mean and the sample covariance matrix
         (with n - 1 in the denominator) of their returns before that day and D the diagonal of Σ (the variances,
         without the correlations). The division by N follows Kinlaw and Turkington, so the Turbulence and the
         Magnitude Surprise average about 1, and above 1 the day is more unusual than an average day. A

@@ -174,16 +174,24 @@ class SeasonalityTechnicals:
           days (Lakonishok and Smidt, 1988; Ariel, 1990). The holidays are read from each ticker's own dates: a
           day of the week it regularly trades on without trading counts as a holiday.
 
+        D_{d,t} is 1 on weekday d (Monday to Friday) and 0 otherwise, so b_d is the Average Return of weekday d. W is
+        the Wald statistic of b_Monday = ... = b_Friday under the Newey-West covariance and q the number of
+        restrictions, and Equal Means is tested against the F(q, n - k) distribution.
+
         The formula for the day-of-week effect is as follows:
 
-        - Return_t = b_Monday * D_Monday,t + ... + b_Friday * D_Friday,t + e_t, with b_d the Average Return of weekday d
-        - Equal Means = W / q, the Wald statistic of b_Monday = ... = b_Friday under the Newey-West covariance over
-          the number of restrictions q, against the F(q, n - k) distribution
+        - Return_t = sum(d=1..5, b_d * D_{d,t}) + e_t
+        - Equal Means = W / q
+
+        D_t is 1 on the turn-of-the-month (or pre-holiday) days and 0 on the others, and the Marked Days row is the
+        Turn of Month (or Pre-Holiday) row.
 
         The formula for the turn-of-the-month and the pre-holiday effect is as follows:
 
-        - Return_t = a + b * D_t + e_t, with D_t = 1 on the turn-of-the-month (or pre-holiday) days and 0 on the others
-        - Other Days = a, Turn of Month (or Pre-Holiday) = a + b and Difference = b
+        - Return_t = a + b * D_t + e_t
+        - Other Days = a
+        - Marked Days = a + b
+        - Difference = b
 
         Every Test Statistic is the estimate over its Newey-West standard error with a two-sided p-value from the
         standard normal, apart from the F-statistic of the Equal Means row. The Newey-West covariance uses

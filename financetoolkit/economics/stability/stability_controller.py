@@ -28,6 +28,7 @@ from financetoolkit.economics.sources import (
     stoxx_model,
     uncertainty_model,
 )
+from financetoolkit.economics.stability import credit_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     check_option,
@@ -46,7 +47,7 @@ logger = get_logger()
 @track_sources
 class StabilityEconomics:
     """
-    Financial stability and risk: sovereign debt, currency and banking crises, credit to GDP and its gap, the debt service ratio, stress test scenarios, implied volatility indices, the market risk premium, financial stress and conditions indices, and economic policy uncertainty and geopolitical risk.
+    Financial stability and risk: sovereign debt, currency and banking crises, credit to GDP and its gap, the credit impulse, the debt service ratio, stress test scenarios, implied volatility indices, the market risk premium, financial stress and conditions indices, and economic policy uncertainty and geopolitical risk.
     """
 
     @handle_errors
@@ -689,6 +690,143 @@ class StabilityEconomics:
             rolling=rolling,
             transform=transform,
             trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            countries=countries,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_credit_impulse(
+        self,
+        countries: list[str] | str | None = None,
+        borrowers: str = "private",
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the credit impulse of a variety of countries: the change in the flow of new credit as a share of GDP, a
+        leading indicator of private demand.
+
+        Spending follows new borrowing, not the stock of debt, so GDP growth moves with the change in the flow of
+        credit. Biggs, Mayer and Pick (2009) show that this explains recoveries without credit growth: demand recovers
+        once borrowing stops falling, while the stock of credit still shrinks. China's credit impulse is followed as
+        a lead of its demand for commodities and imports.
+
+        - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
+          No. 218.
+
+        The formula is as follows:
+
+        - New Credit (t) = Credit (t) - Credit (t - 4 quarters)
+        - Credit Impulse (t) = New Credit (t) / GDP (t) - New Credit (t - 4 quarters) / GDP (t - 4 quarters)
+
+        The new credit is that of the last year, against the GDP of that year, and the impulse compares it with the
+        year before, the year-over-year impulse of Biggs. Credit is the Bank for International Settlements' total
+        credit to the non-financial sector (get_credit_to_gdp_ratio) in national currency, adjusted for breaks, from
+        all lenders; GDP is the sum of the last four quarters that the BIS divides it by, taken from its credit-to-GDP
+        ratio, which it rounds to a tenth of a percentage point, so GDP is exact to about a twentieth of a percent.
+        Quarterly, for around 45 economies.
+
+        See definition: https://data.bis.org/topics/TOTAL_CREDIT
+
+        Also known as: credit impulse, change in new credit, credit flow, second derivative of credit, Chinese credit
+        impulse.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            borrowers (str, optional): The borrowing sector. Options are: "private" (households and
+                non-financial corporations), "households" (households), "corporations" (non-financial
+                corporations), "government" (the government, at nominal value), "non_financial" (all three
+                together). Defaults to "private".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of quarterly impulses before the start date, so a longer
+                window needs an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The quarterly credit impulse as a decimal fraction of GDP (0.02 for 2% of GDP), with a
+            column per country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2024-01-01', end_date="2025-12-31")
+
+        economics.get_credit_impulse(countries=['United States', 'Euro Area', 'China', 'Japan'])
+        ```
+
+        Which returns:
+
+        |        |   United States |   Euro Area |   China |   Japan |
+        |:-------|----------------:|------------:|--------:|--------:|
+        | 2024Q1 |         -0.0339 |     -0.0333 | -0.0221 |  0.0169 |
+        | 2024Q2 |         -0.0123 |     -0.0149 | -0.0248 |  0.015  |
+        | 2024Q3 |          0.002  |      0.0043 | -0.0211 | -0.0175 |
+        | 2024Q4 |         -0.0043 |      0.0035 | -0.0195 | -0.0074 |
+        | 2025Q1 |         -0.0059 |      0.0162 | -0.0172 | -0.0299 |
+        | 2025Q2 |         -0.0108 |      0.009  | -0.0102 | -0.0203 |
+        | 2025Q3 |         -0.0125 |      0.0094 | -0.0184 |  0.0369 |
+        | 2025Q4 |          0.0156 |      0.0068 | -0.0204 |  0.037  |
+        """
+        check_option("borrowers", borrowers, tuple(self.CREDIT_BORROWERS))
+
+        # Two years of new credit before the start date, as the impulse compares the new credit
+        # of a year with that of the year before.
+        start_date = buffered_start_date(self._start_date, "quarterly")
+        ratio_key = self.CREDIT_BORROWERS[borrowers]
+        credit_to_gdp = bis_model.get_credit_statistics(
+            "WS_TC", ratio_key, start_date, self._end_date
+        )
+        # The same series in national currency, which the BIS model divides by 100 like a percentage.
+        credit = (
+            bis_model.get_credit_statistics(
+                "WS_TC", ratio_key.replace(".770.", ".XDC."), start_date, self._end_date
+            )
+            * 100
+        )
+        shared_countries = credit.columns.intersection(credit_to_gdp.columns)
+        credit = credit[shared_countries]
+        gross_domestic_product = credit / credit_to_gdp[shared_countries].reindex(
+            credit.index
+        )
+
+        credit_impulse = credit_model.get_credit_impulse(credit, gross_domestic_product)
+
+        return finalize_dataset(
+            dataset=credit_impulse,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Credit Impulse",
+            rolling=rolling,
+            transform=transform,
             growth=growth,
             lag=lag,
             rounding=rounding,

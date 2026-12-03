@@ -21,9 +21,9 @@ def get_effective_interest_rate(
     - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
       Market-Access Countries." IMF Policy Paper, 9 May 2013.
 
-    The formula is as follows:
+    The formula is as follows, with Debt to GDP(t-1) the ratio of the year before:
 
-    - Effective Interest Rate (t) = Interest to GDP (t) x (1 + Nominal GDP Growth (t)) / Debt to GDP (t - 1)
+    - Effective Interest Rate = Interest to GDP * (1 + Nominal GDP Growth) / Debt to GDP(t-1)
 
     Args:
         interest_to_gdp (pd.Series | pd.DataFrame): The interest expenditure as a share of GDP, as a decimal.
@@ -53,10 +53,10 @@ def get_debt_stabilizing_primary_balance(
     - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
       Market-Access Countries." IMF Policy Paper, 9 May 2013.
 
-    The formula is as follows:
+    The formula is as follows, with r the effective interest rate, g the nominal GDP growth and Debt to GDP(t-1) the
+    ratio of the year before:
 
-    - Debt-Stabilizing Primary Balance (t) = (r (t) - g (t)) / (1 + g (t)) x Debt to GDP (t - 1), with r the
-      effective interest rate and g the nominal GDP growth
+    - Debt Stabilizing Primary Balance = (r - g) / (1 + g) * Debt to GDP(t-1)
 
     Args:
         effective_interest_rate (pd.Series | pd.DataFrame): The effective interest rate on the debt, as a decimal.

@@ -150,9 +150,9 @@ def newey_west_long_run_variance(residuals: np.ndarray, lags: int) -> float:
     already-demeaned series. It corrects the KPSS and Phillips-Perron statistics and the
     Diebold-Mariano loss differential for serial correlation.
 
-    - lambda^2 = gamma_0 + 2 * SUM_{l=1}^{lags} (1 - l / (lags + 1)) * gamma_l
+    The formula is as follows, with gamma_l the l-th sample autocovariance of `residuals`:
 
-    where gamma_l is the l-th sample autocovariance of `residuals`.
+    - lambda^2 = gamma_0 + 2 * sum(l=1..`lags`, (1 - l / (`lags` + 1)) * gamma_l)
 
     For more information about the method, see the following paper:
 
@@ -237,7 +237,7 @@ def convert_annualized_rate_to_period(
 
     The formula is as follows:
 
-        Period Rate = (1 + Annualized Rate)^(1 / Periods per Year) - 1
+    - Period Rate = (1 + Annualized Rate)^(1 / Periods per Year) - 1
 
     Args:
         annualized_rate (pd.Series | pd.DataFrame | float): the annualized rate to convert.
@@ -1072,7 +1072,7 @@ def calculate_growth(
 
     The formula is as follows:
 
-        Growth = (Value - Previous Value) / |Previous Value|
+    - Growth = (Value - Previous Value) / abs(Previous Value)
 
     Dividing by the absolute previous value keeps the sign of the growth equal to the sign of
     the change: a loss narrowing from -100 to -50 is a growth of 0.5 and a profit of 20 after a
@@ -1084,9 +1084,10 @@ def calculate_growth(
     is missing, and comparing with an older value would report a change over several periods
     as the change of one.
 
-    With compound=True the growth is the compound annual growth rate (CAGR) over the lag:
+    With compound=True the growth is the compound annual growth rate (CAGR) over the lag. The
+    formula is as follows:
 
-        CAGR = (Value / Previous Value) ^ (1 / Years) - 1
+    - CAGR = (Value / Previous Value)^(1 / Years) - 1
 
     where Years is the lag divided by the number of periods in a year (1 for yearly, 4 for
     quarterly data), so a lag of 5 on yearly data or 20 on quarterly data gives the five-year
@@ -1360,9 +1361,9 @@ def calculate_standardization(
     Calculates the Z-Score (standard score) for a given dataset, i.e. how many standard
     deviations each value lies from the mean of its own series.
 
-    The formula is as follows:
+    The formula is as follows, with Mean and Standard Deviation those of the value's own series:
 
-        Z-Score = (value - mean) / standard deviation
+    - Z Score = (Value - Mean) / Standard Deviation
 
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to standardize.

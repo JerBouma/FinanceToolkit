@@ -285,12 +285,12 @@ class CommoditiesEconomics:
         gas, the metals) the November 2027 contract, 11 months later, and for corn's
         December 2026 front the September 2027 contract, 9 months later.
 
-        The formulas are as follows:
+        The formula is as follows, with Months the months between the front and the far contract:
 
-            Spread = Front - Far
-            Slope = Far / Front - 1
-            Roll Yield = ln(Front / Far) x 12 / Months
-            Roll Return = Front / Next - 1
+        - Spread = Front - Far
+        - Slope = Far / Front - 1
+        - Roll Yield = ln(Front / Far) * 12 / Months
+        - Roll Return = Front / Next - 1
 
         The spread follows the exchange quote of a calendar spread, nearby minus deferred,
         so it is positive in backwardation, and its widest backwardation is its maximum.

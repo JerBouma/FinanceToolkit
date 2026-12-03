@@ -813,19 +813,22 @@ class ValuationModels:
         Damodaran's cost of capital approach replaces equity with debt at today's firm value. Debt is cheaper
         than equity and its interest is tax-deductible, but more of it raises the beta of the equity and, as
         the interest coverage falls, lowers the rating and raises the cost of the debt. Up to the optimum the
-        first effect wins and the WACC falls; beyond it the second does. At each debt ratio:
+        first effect wins and the WACC falls; beyond it the second does.
 
-        The formula is as follows:
+        At each debt ratio the Debt and Equity split today's firm Value, and the Beta is relevered from the
+        Unlevered Beta of today's debt and equity (Hamada). The Pre-tax Cost of Debt is the risk free rate
+        plus the Default Spread of the synthetic rating of the Interest Coverage Ratio, iterated from the best
+        rating until the rating no longer changes. The Effective Tax Rate (the column Tax Rate) only shields
+        the interest the EBIT covers. The formula is as follows:
 
-            - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt / Equity) at today's debt and equity
-            - Beta = Unlevered Beta * (1 + (1 - Tax Rate) * Debt / Equity) at the debt ratio (Hamada)
-            - Cost of Equity = Risk Free Rate + Beta * Equity Risk Premium
-            - Interest Expense = Debt * Pre-tax Cost of Debt, with the Pre-tax Cost of Debt the risk free rate
-              plus the default spread of the synthetic rating of the Interest Coverage Ratio = EBIT / Interest
-              Expense, iterated from the best rating until the rating no longer changes
-            - Tax Rate = Tax Rate * min(1, EBIT / Interest Expense), as interest above the EBIT has no income
-              to shield
-            - WACC = Equity / Value * Cost of Equity + Debt / Value * Pre-tax Cost of Debt * (1 - Tax Rate)
+        - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Current Debt / Current Equity)
+        - Beta = Unlevered Beta * (1 + (1 - Tax Rate) * Debt / Equity)
+        - Cost of Equity = Risk Free Rate + Beta * Equity Risk Premium
+        - Pre Tax Cost of Debt = Risk Free Rate + Default Spread
+        - Interest Expense = Debt * Pre Tax Cost of Debt
+        - Interest Coverage Ratio = EBIT / Interest Expense
+        - Effective Tax Rate = Tax Rate * min(1, max(EBIT, 0) / Interest Expense)
+        - WACC = Equity / Value * Cost of Equity + Debt / Value * Pre Tax Cost of Debt * (1 - Effective Tax Rate)
 
         For more information, see the following books and data:
 
@@ -2695,23 +2698,24 @@ class ValuationModels:
 
         The formula for the average margin is as follows:
 
-            - Normalized Operating Income = Average (Operating Income / Revenue) * Revenue
-            - Normalized Net Income = Average (Net Income / Revenue) * Revenue
-            - Normalized EPS = Normalized Net Income / Weighted Average Shares Diluted
+        - Normalized Operating Income = mean(Operating Income / Revenue) * Revenue
+        - Normalized Net Income = mean(Net Income / Revenue) * Revenue
+        - Normalized EPS = Normalized Net Income / Weighted Average Shares Diluted
 
-        The formula for the average return on capital is as follows:
+        The formula for the average return on capital is as follows, with Beginning Invested Capital and
+        Beginning Shareholder Equity those at the start of the period:
 
-            - Normalized Operating Income = Average (Operating Income / Invested Capital at the start
-            of the period) * Invested Capital at the start of the period
-            - Normalized Net Income = Average (Net Income / Shareholder Equity at the start of the
-            period) * Shareholder Equity at the start of the period
+        - Normalized Operating Income = mean(Operating Income / Beginning Invested Capital) * Beginning
+          Invested Capital
+        - Normalized Net Income = mean(Net Income / Beginning Shareholder Equity) * Beginning Shareholder
+          Equity
 
         The formula for the average earnings is as follows:
 
-            - Normalized Operating Income = Average Operating Income
-            - Normalized Net Income = Average Net Income
+        - Normalized Operating Income = mean(Operating Income)
+        - Normalized Net Income = mean(Net Income)
 
-        Each average covers the window up to and including the period, so no period uses later
+        Each mean covers the window up to and including the period, so no period uses later
         figures.
 
         For more information, see the following sources:
@@ -3006,10 +3010,11 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Multiple_i = a + b_1 * Fundamental_1,i + ... + b_k * Fundamental_k,i + e_i, fitted by least
-            squares across the companies of each period
-            - Predicted Multiple_i = a + b_1 * Fundamental_1,i + ... + b_k * Fundamental_k,i
-            - Mispricing_i = (Multiple_i - Predicted Multiple_i) / Predicted Multiple_i
+        - Multiple_i = a + sum(j=1..k, b_j * Fundamental_{j,i}) + e_i
+        - Predicted Multiple_i = a + sum(j=1..k, b_j * Fundamental_{j,i})
+        - Mispricing_i = (Multiple_i - Predicted Multiple_i) / Predicted Multiple_i
+
+        The first line is fitted by least squares across the companies of each period.
 
         A negative mispricing means the company trades below what the others' pricing of its
         fundamentals implies. The regression is only as good as its universe: Damodaran runs it on
@@ -7507,14 +7512,16 @@ class ValuationModels:
         can then be compared with the company's history: an implied growth far above what the
         company has achieved signals optimism.
 
-        The DCF is the same as in `get_intrinsic_valuation`, by default on the Free Cash
-        Flow to the Firm:
+        The DCF is the same as in `get_intrinsic_valuation`, by default on the Free Cash Flow to the
+        Firm. The formula is as follows, with Projection_0 the latest cash flow, N the projection periods,
+        Present Value that of the projections and the terminal value, and g the Implied Growth Rate that
+        solves the last line:
 
-            - Cash Flow Projection_t = Cash Flow_t-1 * (1 + Implied Growth Rate)
-            - Terminal Value = Last Projection * (1 + Perpetual Growth Rate) / (WACC - Perpetual Growth Rate)
-            - Equity Value = Present Value of Projections and Terminal Value + Cash + Short Term
-              Investments - Total Debt - Minority Interest - Preferred Stock
-            - Implied Growth Rate solves Equity Value / Shares Outstanding = Share Price
+        - Projection_t = Projection_{t-1} * (1 + g)
+        - Terminal Value = Projection_N * (1 + Perpetual Growth Rate) / (WACC - Perpetual Growth Rate)
+        - Equity Value = Present Value + Cash + Short Term Investments - Total Debt - Minority Interest -
+          Preferred Stock
+        - Equity Value / Shares Outstanding = Share Price
 
         The market-implied competitive advantage period of Mauboussin and Johnson (1997) asks instead
         how long the company must keep investing at a return above its cost of capital for the share
@@ -7524,12 +7531,15 @@ class ValuationModels:
         lasting moat earns a long period; Mauboussin and Johnson found most periods between 0 and 20
         years. The formula for the competitive advantage period is as follows:
 
-            - Steady-State Value = NOPAT / WACC
-            - Investment_t = NOPAT * (1 + Growth Rate)^(t-1) * Growth Rate / RONIC
-            - Value Created_t = Investment_t * (RONIC - WACC) / (WACC * (1 + WACC)^t)
-            - Competitive Advantage Period = the T at which (Steady-State Value + Sum of Value Created_t
-              for t = 1 to T + Cash + Short Term Investments - Total Debt - Minority Interest - Preferred
-              Stock) / Shares Outstanding = Share Price
+        - Steady State Value = NOPAT / WACC
+        - Investment_t = NOPAT * (1 + Growth Rate)^(t - 1) * Growth Rate / RONIC
+        - Value Created_t = Investment_t * (RONIC - WACC) / (WACC * (1 + WACC)^t)
+        - (Steady State Value + sum(t=1..T, Value Created_t) + Net Cash) / Shares Outstanding = Share Price
+        - where Net Cash = Cash + Short Term Investments - Total Debt - Minority Interest - Preferred Stock
+
+        The Competitive Advantage Period is the T that solves the fourth line, interpolated within the year
+        in which the value reaches the share price. The column Steady-State Value is the value per share
+        without the period, (Steady State Value + Net Cash) / Shares Outstanding.
 
         For more information, see the following book:
 

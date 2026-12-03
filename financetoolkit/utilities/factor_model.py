@@ -534,9 +534,12 @@ def demean_forward_returns(
     """
     Subtracts the mean forward return of the tickers on each date, or with groups the mean
     of the ticker's own group on that date, so the returns are relative to the universe or
-    the group (alphalens' demean_forward_returns):
+    the group (alphalens' demean_forward_returns).
 
-    - R̃(i, t) = R(i, t) − mean of R(j, t) over the tickers j in the group of i on date t
+    The formula is as follows, with R_{j,t} the forward returns of the N_G tickers j in the
+    group of ticker i (the universe without groups) on date t:
+
+    - Demeaned Return_{i,t} = R_{i,t} - sum(j=1..N_G, R_{j,t}) / N_G
 
     Args:
         forward_returns (pd.DataFrame): The forward returns with the dates as index and the
@@ -647,10 +650,12 @@ def summarize_quantile_returns(
     Summarizes the quantile returns per date of one horizon: the mean over the dates, its
     standard error (the standard deviation over the dates, ddof=1, divided by the square
     root of the number of dates) and both converted to a single period (alphalens'
-    mean_return_by_quantile, rate_of_return and std_conversion):
+    mean_return_by_quantile, rate_of_return and std_conversion).
 
-    - Mean Return Per Period = (1 + Mean Return) ^ (1 / horizon) − 1
-    - Standard Error Per Period = Standard Error / √horizon
+    The formula is as follows:
+
+    - Mean Return Per Period = (1 + Mean Return)^(1 / `horizon`) - 1
+    - Standard Error Per Period = Standard Error / sqrt(`horizon`)
 
     The top minus bottom spread takes the difference of the two quantiles' means with the
     standard error √(SE top² + SE bottom²), which treats the two legs as independent
@@ -739,9 +744,12 @@ def get_factor_weights(
     (alphalens' factor_weights with demeaned=True). With groups, the factor is demeaned and
     scaled within each group and the weights then rescaled to a gross exposure of one, so
     every group gets the same gross weight and the portfolio is neutral within each group
-    (group_adjust=True):
+    (group_adjust=True).
 
-    - w(i, t) = (f(i, t) − mean f(t)) / Σ_j |f(j, t) − mean f(t)|
+    The formula is as follows, with f_{i,t} the factor of each of the N tickers on date t:
+
+    - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
+    - where bar(f_t) = sum(j=1..N, f_{j,t}) / N
 
     Args:
         factor (pd.DataFrame): The factor with the dates as index and the tickers as columns.
@@ -771,11 +779,14 @@ def get_alpha_beta(
     Calculates the alpha and beta of the factor-weighted portfolio against the equally
     weighted universe by ordinary least squares over the dates with both returns (Jensen,
     1968, as in alphalens' factor_alpha_beta). The alpha is annualized by compounding it
-    over the number of horizons in a year:
+    over the number of horizons in a year.
 
-    - R_F(t) = α + β × R_U(t) + ε(t)
-    - β = Cov(R_F, R_U) / Var(R_U), α = mean R_F − β × mean R_U
-    - Annualized Alpha = (1 + α) ^ periods_per_year − 1
+    The formula is as follows, with R_F and R_U the factor and universe returns:
+
+    - R_F(t) = alpha + beta * R_U(t) + epsilon(t)
+    - beta = cov(R_F, R_U) / var(R_U)
+    - alpha = mean(R_F) - beta * mean(R_U)
+    - Annualized Alpha = (1 + alpha)^`periods_per_year` - 1
 
     Args:
         factor_returns (pd.Series): The return of the factor-weighted portfolio per date.
@@ -812,8 +823,12 @@ def get_cumulative_returns(
     shows on the date horizon periods later and the series starts at 1. A date without a
     return (too few tickers) is held in cash.
 
-    - V_k(s) = Π (1 + R(t)) over the dates t ≡ k (mod horizon) with t + horizon ≤ s
-    - V(s) = mean of V_k(s) over k = 0 to horizon − 1
+    The formula is as follows, with h = `horizon`:
+
+    - V_k(s) = prod(1 + R_t)
+    - V(s) = sum(k=0..h-1, V_k(s)) / h
+
+    The product of sub-portfolio k runs over the dates t ≡ k (mod h) with t + h ≤ s.
 
     Args:
         returns_per_date (pd.DataFrame): The return over the horizon from each date

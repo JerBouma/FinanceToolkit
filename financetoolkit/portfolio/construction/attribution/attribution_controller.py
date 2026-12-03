@@ -437,18 +437,26 @@ class AttributionConstruction:
         attribution without a period, and only the effects differ: they reflect the
         weights held in each sub-period rather than those at the start.
 
-        The formula is as follows:
+        The formula is as follows, with w_{p,t} and w_{b,t} the portfolio and benchmark weights
+        of a segment in sub-period t, r_{p,t} and r_{b,t} its portfolio and benchmark returns,
+        R_t and B_t the portfolio and benchmark returns of the sub-period, and R and B those
+        compounded over all T sub-periods:
 
-        - Allocation_t = (w_p,t - w_b,t) x (r_b,t - B_t)
-        - Selection_t = w_b,t x (r_p,t - r_b,t)
-        - Interaction_t = (w_p,t - w_b,t) x (r_p,t - r_b,t)
-        - Cariño: Linked Effect = Σ_t (k_t / K) x Effect_t, with
-          k_t = [ln(1 + R_t) - ln(1 + B_t)] / (R_t - B_t) and
-          K = [ln(1 + R) - ln(1 + B)] / (R - B), or 1 / (1 + R_t) and 1 / (1 + R) when the
-          returns are equal
-        - Menchero: Linked Effect = Σ_t (M + α_t) x Effect_t, with
-          M = [(R - B) / T] / [(1 + R)^(1 / T) - (1 + B)^(1 / T)] and
-          α_t = [R - B - M x Σ_s (R_s - B_s)] / Σ_s (R_s - B_s)² x (R_t - B_t)
+        - Allocation_t = (w_{p,t} - w_{b,t}) * (r_{b,t} - B_t)
+        - Selection_t = w_{b,t} * (r_{p,t} - r_{b,t})
+        - Interaction_t = (w_{p,t} - w_{b,t}) * (r_{p,t} - r_{b,t})
+        - Linked Effect = sum(t=1..T, k_t / K * Effect_t)
+        - k_t = (ln(1 + R_t) - ln(1 + B_t)) / (R_t - B_t) if R_t != B_t
+        - k_t = 1 / (1 + R_t) if R_t = B_t
+        - K = (ln(1 + R) - ln(1 + B)) / (R - B) if R != B
+        - K = 1 / (1 + R) if R = B
+        - Linked Effect = sum(t=1..T, (M + alpha_t) * Effect_t)
+        - M = ((R - B) / T) / ((1 + R)^(1 / T) - (1 + B)^(1 / T)) if R != B
+        - M = (1 + R)^((T - 1) / T) if R = B
+        - alpha_t = (R - B - M * sum(s=1..T, R_s - B_s)) / sum(s=1..T, (R_s - B_s)^2) * (R_t - B_t)
+
+        The first Linked Effect, with k_t and K, is Cariño's linking and the second, with M and
+        alpha_t, Menchero's.
 
         Here w_p,t and w_b,t are the sector weights at the start of sub-period t, r_p,t and
         r_b,t the sector returns, R_t and B_t the portfolio and benchmark returns in the
@@ -775,12 +783,16 @@ class AttributionConstruction:
         over the whole period (see get_factor_loadings), and the portfolio's exposure to a
         factor is the weighted sum of its assets' loadings.
 
-        - Exposure_f,t = Σ_i w_i,t β_i,f
-        - Contribution_f,t = Exposure_f,t × Factor Return_f,t
-        - Common Return = Σ_f Contribution_f,t
-        - Specific Return = Total Return - Common Return
-        - Tilt Return = Σ_f Average Exposure_f × Factor Return_f,t
-        - Timing Return = Common Return - Tilt Return
+        The formula is as follows, with w_{i,t} the weight of each of the N assets in period t,
+        beta_{i,f} its loading on each of the K factors f and Average Exposure_f the average
+        exposure over the periods:
+
+        - Exposure_{f,t} = sum(i=1..N, w_{i,t} * beta_{i,f})
+        - Contribution_{f,t} = Exposure_{f,t} * Factor Return_{f,t}
+        - Common Return_t = sum(f=1..K, Contribution_{f,t})
+        - Specific Return_t = Total Return_t - Common Return_t
+        - Tilt Return_t = sum(f=1..K, Average Exposure_f * Factor Return_{f,t})
+        - Timing Return_t = Common Return_t - Tilt Return_t
 
         The Specific Return holds the alphas of the assets (and the risk free rate, as the
         Fama and French factors are excess returns) and their residual returns. The Tilt

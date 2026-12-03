@@ -2017,7 +2017,7 @@ class Toolkit:
         Get the rating of the specified tickers: a letter rating and an overall score based on six scores from 1
         (weak) to 5 (strong).
 
-        These scores are categorized as follows:
+        These scores are:
 
         - An overall rating (the letter rating and the Rating Score)
         - Discounted Cash Flow (DCF)
@@ -3955,13 +3955,14 @@ class Toolkit:
         not part of the net, and the three net positions add up to zero, as every long contract
         has a short side.
 
-        The formula is as follows:
+        The formula is as follows, with the names spaced where the columns have a hyphen (Non-Commercial Net) and
+        OI Non Commercial Net and OI Commercial Net the columns % OI Non-Commercial Net and % OI Commercial Net:
 
-        - Non-Commercial Net = Non-Commercial Long - Non-Commercial Short
+        - Non Commercial Net = Non Commercial Long - Non Commercial Short
         - Commercial Net = Commercial Long - Commercial Short
-        - Non-Reportable Net = Non-Reportable Long - Non-Reportable Short
-        - % OI Non-Commercial Net = Non-Commercial Net / Open Interest
-        - % OI Commercial Net = Commercial Net / Open Interest
+        - Non Reportable Net = Non Reportable Long - Non Reportable Short
+        - OI Non Commercial Net = Non Commercial Net / Open Interest
+        - OI Commercial Net = Commercial Net / Open Interest
 
         Also known as: COT report, CFTC positioning data, speculator/hedger positioning, net
         speculative position, managed money positioning.
@@ -5974,7 +5975,7 @@ class Toolkit:
 
         - Analysts = Strong Buy + Buy + Hold + Sell + Strong Sell
         - Buy Share = (Strong Buy + Buy) / Analysts
-        - Mean Recommendation = (1 × Strong Buy + 2 × Buy + 3 × Hold + 4 × Sell + 5 × Strong Sell) / Analysts
+        - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
 
         Also known as: analyst ratings, consensus rating, buy/hold/sell counts, street consensus.
 

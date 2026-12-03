@@ -52,6 +52,7 @@ class LiquidityRisk:
         self,
         period: str | None = None,
         within_period: bool = False,
+        rolling: int | None = None,
         scale: float = 1_000_000,
         rounding: int | None = None,
         growth: bool = False,
@@ -76,6 +77,10 @@ class LiquidityRisk:
         market, so compare stocks within the same market and period, and expect the ratio
         of large caps to be several orders of magnitude below that of small caps.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns: the average over the window of each return's
+        size per dollar traded.
+
         For more information about the method, see the following paper:
 
         - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and
@@ -96,6 +101,9 @@ class LiquidityRisk:
             within_period (bool, optional): Whether to calculate the ratio within the specified period or
             for the entire period. Defaults to False. Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Amihud Illiquidity is calculated over a rolling window of this many periods across the full
+                return history instead of per `period`. At least 2. Defaults to None.
             scale (float, optional): A multiplier applied to the resulting ratio purely for readability.
             Defaults to 1,000,000.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -165,7 +173,9 @@ class LiquidityRisk:
                 "Intraday data is required for within-period daily calculations. Either set "
                 "within_period=False or initialise the Toolkit with an intraday_period."
             )
-        if growth and not within_period:
+        check_rolling(rolling, self._historical_data, period)
+
+        if growth and not within_period and not rolling:
             raise InvalidArgumentError(
                 "Growth calculations need one value per period, while "
                 "within_period=False produces a single value for the entire period. "
@@ -174,7 +184,7 @@ class LiquidityRisk:
 
         source_data = (
             self._within_historical_data[period]
-            if within_period
+            if within_period and not rolling
             else self._historical_data[period]
         )
 
@@ -183,10 +193,10 @@ class LiquidityRisk:
         dollar_volume = source_data["Close"] * source_data["Volume"]
 
         illiquidity = market_liquidity_model.get_amihud_illiquidity(
-            returns, dollar_volume, scale
+            returns, dollar_volume, scale, window_size=rolling
         )
 
-        if within_period:
+        if within_period or rolling:
             illiquidity = illiquidity.loc[self._start_date : self._end_date]
 
         return finalize_dataset(

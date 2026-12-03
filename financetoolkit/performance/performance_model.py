@@ -21,6 +21,7 @@ from financetoolkit.performance.helpers import (
 from financetoolkit.risk.distribution import dispersion_model
 from financetoolkit.risk.drawdown import drawdown_model
 from financetoolkit.risk.risk_model import (
+    apply_to_observations,
     apply_to_stacked_windows,
     get_autocorrelation,
     get_conditional_drawdown_at_risk,
@@ -2563,6 +2564,7 @@ def get_average_largest_drawdown(
     returns: pd.Series | pd.DataFrame,
     largest_drawdowns: int = 3,
     method: str = "return",
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Average Largest Drawdown D_Lar (Bacon, 2008): the mean depth of the d deepest
@@ -2593,20 +2595,40 @@ def get_average_largest_drawdown(
         of the compounded return series), "level" (absolute drawdowns of the raw level series,
         for a series that is not a genuine percentage return, such as one that can be zero or
         negative). Defaults to "return".
+        window (int | None, optional): The number of returns of a rolling window, at least 1,
+        each window starting from a wealth of 1 (method "return" only). Defaults to None, which
+        calculates the measure over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: The Average Largest Drawdown, negative (0 without a
         drawdown, NaN without returns), as a float for a Series, per column for a DataFrame and
-        per period and column with a (period, date) index.
+        per period and column with a (period, date) index, or at the end of every window.
 
     Raises:
         ValueError: If `method` is not one of "return" or "level", or `largest_drawdowns` is
         below 1.
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window", window, 1)
     if largest_drawdowns < 1:
         raise ValueError(
             f"largest_drawdowns must be at least 1, received {largest_drawdowns}."
+        )
+
+    if window is not None:
+        if method == "level":
+            raise InvalidArgumentError(
+                "A rolling window of the Average Largest Drawdown takes returns, so use "
+                'method="return" or leave out the window.'
+            )
+
+        return apply_to_observations(
+            returns,
+            lambda samples: average_largest_drawdown_of_windows(
+                samples, largest_drawdowns
+            ),
+            window,
+            1,
         )
 
     if isinstance(returns, pd.DataFrame):
@@ -2646,6 +2668,42 @@ def get_average_largest_drawdown(
     troughs = np.sort(drawdown_model.get_drawdown_troughs(drawdowns.to_numpy()))
 
     return float(troughs[:largest_drawdowns].mean()) if len(troughs) else 0.0
+
+
+def average_largest_drawdown_of_windows(
+    windows: np.ndarray, largest_drawdowns: int
+) -> np.ndarray:
+    """
+    Calculate the Average Largest Drawdown of every row of returns, see
+    `get_average_largest_drawdown`: the mean depth of the deepest drawdown episodes of each
+    row, all rows at once.
+
+    Each episode (a run of drawdowns below the peak) gets a number within its row, so the
+    trough of every episode of every row is one minimum per number.
+
+    Args:
+        windows (np.ndarray): One window of returns per row, compounded from a wealth of 1.
+        largest_drawdowns (int): The number d of deepest drawdowns averaged.
+
+    Returns:
+        np.ndarray: The Average Largest Drawdown of every window, negative (0 without a
+        drawdown).
+    """
+    drawdowns = drawdown_model.get_drawdown_samples(windows)
+    below_peak = drawdowns < 0
+    starts = below_peak & ~np.pad(below_peak[:, :-1], ((0, 0), (1, 0)))
+    n_rows, n_columns = drawdowns.shape
+
+    # Episode 0 of a row holds its observations before the first episode, which are at the peak.
+    episodes = np.cumsum(starts, axis=1) + np.arange(n_rows)[:, None] * (n_columns + 1)
+    troughs = np.zeros(n_rows * (n_columns + 1))
+    np.minimum.at(troughs, episodes.ravel(), drawdowns.ravel())
+    deepest = np.sort(troughs.reshape(n_rows, n_columns + 1), axis=1)
+
+    # The rows without as many episodes as d average the ones they have (0 without any).
+    return deepest[:, :largest_drawdowns].sum(axis=1) / np.maximum(
+        np.minimum(starts.sum(axis=1), largest_drawdowns), 1
+    )
 
 
 def get_sterling_ratio(
@@ -2697,6 +2755,7 @@ def get_sterling_ratio(
 def get_burke_drawdown_measure(
     returns: pd.Series | pd.DataFrame,
     method: str = "return",
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Burke Drawdown Measure: how deep and how long the cumulative returns stayed
@@ -2710,6 +2769,9 @@ def get_burke_drawdown_measure(
         for a series that is not a genuine percentage return, such as one that can be zero or
         negative; the result is then in squared input units, not a percentage). Defaults to
         "return".
+        window (int | None, optional): The number of returns of a rolling window, at least 1,
+        each window starting from a wealth of 1 (method "return" only). Defaults to None, which
+        calculates the measure over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: Burke Drawdown Measure values as float if returns is a
@@ -2719,6 +2781,23 @@ def get_burke_drawdown_measure(
         ValueError: If `method` is not one of "return" or "level".
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window", window, 1)
+
+    if window is not None:
+        if method == "level":
+            raise InvalidArgumentError(
+                "A rolling window of the Burke Drawdown Measure takes returns, so use "
+                'method="return" or leave out the window.'
+            )
+
+        return apply_to_observations(
+            returns,
+            lambda samples: np.sqrt(
+                (drawdown_model.get_drawdown_samples(samples) ** 2).sum(axis=1)
+            ),
+            window,
+            1,
+        )
 
     if (
         isinstance(returns, pd.DataFrame)
@@ -3208,6 +3287,7 @@ def get_win_rate(
     asset_returns: pd.Series | pd.DataFrame,
     benchmark_returns: pd.Series,
     market: str = "all",
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Win Rate: the share of periods in which the asset's return exceeded the
@@ -3237,11 +3317,43 @@ def get_win_rate(
         market (str, optional): The periods counted. Options are: "all" (every period), "up"
             (periods in which the benchmark rose), "down" (periods in which the benchmark fell).
             Defaults to "all".
+        window (int | None, optional): The number of periods with both returns of a rolling
+            window, at least 1, of which the counted ones (all, up or down) give the share.
+            Defaults to None, which calculates the share over all periods (per period for a
+            'within period' index).
 
     Returns:
-        pd.Series | pd.DataFrame: Win Rate values.
+        pd.Series | pd.DataFrame: Win Rate values, at the end of every window with a window
+        (NaN for a window without a counted period).
     """
     check_option("market", market, ("all", "up", "down"))
+    validate_window("window", window, 1)
+
+    if window is not None:
+        frame = (
+            asset_returns.to_frame()
+            if isinstance(asset_returns, pd.Series)
+            else asset_returns
+        )
+        benchmark = benchmark_returns.reindex(frame.index)
+        counted = (
+            benchmark.notna()
+            if market == "all"
+            else benchmark > 0 if market == "up" else benchmark < 0
+        )
+        # Every period with both returns: 1 for a counted win, 0 for a counted loss and -1 for a
+        # period that is not counted (another side of the market), so one window holds all three.
+        outcomes = (
+            frame.gt(benchmark, axis=0)
+            .astype(float)
+            .where(counted, -1.0, axis=0)
+            .where(frame.notna() & benchmark.notna().to_numpy()[:, None])
+        )
+        win_rate = apply_to_observations(outcomes, win_rate_of_windows, window, 1)
+
+        return (
+            win_rate if isinstance(asset_returns, pd.DataFrame) else win_rate.iloc[:, 0]
+        )
 
     def win_share(
         asset: pd.Series | pd.DataFrame, benchmark: pd.Series, by_period: bool = False
@@ -3272,8 +3384,26 @@ def get_win_rate(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
+def win_rate_of_windows(windows: np.ndarray) -> np.ndarray:
+    """
+    Calculate the Win Rate of every rolling window of the outcomes of `get_win_rate`: the share
+    of wins among the counted periods of each row.
+
+    Args:
+        windows (np.ndarray): One window per row of outcomes: 1 for a counted win, 0 for a
+            counted loss and -1 for a period that is not counted.
+
+    Returns:
+        np.ndarray: The Win Rate of every window, NaN without a counted period.
+    """
+    counted = (windows >= 0).sum(axis=1)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(counted > 0, (windows == 1).sum(axis=1) / counted, np.nan)
+
+
 def get_kappa_ratio(
-    excess_returns: pd.Series | pd.DataFrame, order: int = 3
+    excess_returns: pd.Series | pd.DataFrame, order: int = 3, window: int | None = None
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Kappa Ratio: the mean excess return per unit of the n-th order Lower Partial
@@ -3309,11 +3439,26 @@ def get_kappa_ratio(
         risk-free rate subtracted.
         order (int, optional): The order of the lower partial moment used in the denominator.
         Defaults to 3.
+        window (int | None, optional): The number of returns of a rolling window, at least 2.
+        Defaults to None, which calculates the ratio over all returns (per period for a 'within
+        period' index).
 
     Returns:
         pd.Series | pd.DataFrame: A Series or DataFrame of Kappa ratios with time as index
         and assets as columns.
     """
+    validate_window("window", window, 2)
+
+    if window is not None:
+        return remove_undefined_ratios(
+            apply_to_observations(
+                excess_returns,
+                lambda samples: samples.mean(axis=1)
+                / (np.clip(-samples, 0, None) ** order).mean(axis=1) ** (1 / order),
+                window,
+            )
+        )
+
     if isinstance(excess_returns, pd.Series | pd.DataFrame):
         if excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             return remove_undefined_ratios(
@@ -3425,6 +3570,7 @@ def _divide_gains_by_losses(gains: float, losses: float) -> float:
 def get_gain_to_pain_ratio(
     returns: pd.Series | pd.DataFrame,
     minimum_acceptable_return: float = 0.0,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Gain-to-Pain Ratio: the sum of all returns over the sum of the absolute value
@@ -3463,11 +3609,27 @@ def get_gain_to_pain_ratio(
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
         minimum_acceptable_return (float, optional): The minimum acceptable return (MAR) per
         observation that gains and losses are measured from. Defaults to 0.0.
+        window (int | None, optional): The number of returns of a rolling window, at least 1.
+        Defaults to None, which calculates the ratio over all returns (per period for a 'within
+        period' index).
 
     Returns:
         pd.Series | pd.DataFrame: Gain-to-Pain Ratio values as float if returns is a
         pd.Series, otherwise as pd.Series or pd.DataFrame with time as index.
     """
+    validate_window("window", window, 1)
+
+    if window is not None:
+        return remove_undefined_ratios(
+            apply_to_observations(
+                returns - minimum_acceptable_return,
+                lambda samples: samples.sum(axis=1)
+                / np.clip(-samples, 0, None).sum(axis=1),
+                window,
+                1,
+            )
+        )
+
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             periods = returns.index.get_level_values(0).unique()
@@ -3502,7 +3664,9 @@ def get_gain_to_pain_ratio(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
-def get_d_ratio(returns: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame | float:
+def get_d_ratio(
+    returns: pd.Series | pd.DataFrame, window: int | None = None
+) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the d ratio: the losses relative to the gains, each weighted by how often they
     occur.
@@ -3529,11 +3693,19 @@ def get_d_ratio(returns: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame |
     Args:
         returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns. A "within period"
         (period, date) Multi Index gives one ratio per period and column.
+        window (int | None, optional): The number of returns of a rolling window, at least 1.
+        Defaults to None, which calculates the ratio over all returns (per period for a 'within
+        period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: The d ratio, a float for a Series, one per column for
         a DataFrame and one per period and column for a "within period" index.
     """
+    validate_window("window", window, 1)
+
+    if window is not None:
+        return apply_to_observations(returns, d_ratio_of_windows, window, 1)
+
     if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
         return returns.groupby(level=0).agg(
             lambda values: get_d_ratio(values.droplevel(0))
@@ -3551,10 +3723,33 @@ def get_d_ratio(returns: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame |
     return float(len(losses) * -losses.sum() / (len(gains) * gains.sum()))
 
 
+def d_ratio_of_windows(windows: np.ndarray) -> np.ndarray:
+    """
+    Calculate the d ratio of every row of returns, see `get_d_ratio`.
+
+    Args:
+        windows (np.ndarray): One window of returns per row.
+
+    Returns:
+        np.ndarray: The d ratio of every window, NaN without a positive return.
+    """
+    losses = np.where(windows < 0, windows, 0.0)
+    gains = np.where(windows > 0, windows, 0.0)
+    gain_weight = (windows > 0).sum(axis=1) * gains.sum(axis=1)
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(
+            gain_weight > 0,
+            (windows < 0).sum(axis=1) * -losses.sum(axis=1) / gain_weight,
+            np.nan,
+        )
+
+
 def get_prospect_ratio(
     returns: pd.Series | pd.DataFrame,
     minimum_acceptable_return: float = 0.0,
     loss_aversion: float = 2.25,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Prospect ratio: a Sortino-type ratio in which losses weigh more heavily than
@@ -3593,11 +3788,28 @@ def get_prospect_ratio(
         observation. Defaults to 0.0.
         loss_aversion (float, optional): The weight λ of the losses relative to the gains.
         Defaults to 2.25.
+        window (int | None, optional): The number of returns of a rolling window, at least 1.
+        Defaults to None, which calculates the ratio over all returns (per period for a 'within
+        period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: The Prospect ratio, a float for a Series, one per
         column for a DataFrame and one per period and column for a "within period" index.
     """
+    validate_window("window", window, 1)
+
+    if window is not None:
+        return remove_undefined_ratios(
+            apply_to_observations(
+                returns,
+                lambda samples: prospect_ratio_of_windows(
+                    samples, minimum_acceptable_return, loss_aversion
+                ),
+                window,
+                1,
+            )
+        )
+
     if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
         return returns.groupby(level=0).agg(
             lambda values: get_prospect_ratio(
@@ -3629,6 +3841,35 @@ def get_prospect_ratio(
         if downside_deviation > 0
         else np.nan
     )
+
+
+def prospect_ratio_of_windows(
+    windows: np.ndarray, minimum_acceptable_return: float, loss_aversion: float
+) -> np.ndarray:
+    """
+    Calculate the Prospect ratio of every row of returns, see `get_prospect_ratio`.
+
+    Args:
+        windows (np.ndarray): One window of returns per row.
+        minimum_acceptable_return (float): The minimum acceptable return (MAR) per observation.
+        loss_aversion (float): The weight λ of the losses relative to the gains.
+
+    Returns:
+        np.ndarray: The Prospect ratio of every window, NaN without a return below the MAR.
+    """
+    weighted_return = (
+        np.clip(windows, 0, None) + loss_aversion * np.clip(windows, None, 0)
+    ).mean(axis=1)
+    downside_deviation = np.sqrt(
+        (np.clip(windows - minimum_acceptable_return, None, 0) ** 2).mean(axis=1)
+    )
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(
+            downside_deviation > 0,
+            (weighted_return - minimum_acceptable_return) / downside_deviation,
+            np.nan,
+        )
 
 
 def get_omega_excess_return(
@@ -4127,10 +4368,11 @@ def get_returns(
     period: str,
     groups: pd.Series | np.ndarray | None = None,
     cumulative: bool = False,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Return per period: how much an investment gained or lost each week, month,
-    quarter or year, compounding the daily returns.
+    quarter or year, compounding the daily returns, or over every rolling window of returns.
 
     The period Return is obtained by compounding the daily returns within each
     period, following the formula:
@@ -4142,6 +4384,11 @@ def get_returns(
     The cumulative return compounds the period returns further, following the formula:
 
         - Cumulative Return = (1 + Period Return 1) * (1 + Period Return 2) * ... * (1 + Period Return N)
+
+    With a window, the returns are compounded over every rolling window of `window` returns
+    instead, each ticker over its own trading days (see `risk_model.apply_to_observations`):
+
+        - Window Return = ((1 + Return t-window+1) * ... * (1 + Return t)) - 1
 
     Shares similar logic:
     - empyrical, aggregate_returns: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L316
@@ -4158,15 +4405,25 @@ def get_returns(
         Defaults to None, which requires a DatetimeIndex/PeriodIndex on `returns`.
         cumulative (bool, optional): Whether to return the cumulative return over
         time instead of the discrete return per period. Defaults to False.
+        window (int | None, optional): The number of returns of a rolling window, at least 1,
+        compounded at the end of every window; `period`, `groups` and `cumulative` then do
+        not apply. Defaults to None, which compounds per period.
 
     Returns:
         pd.Series | pd.DataFrame: Return values with time (or `groups`) as the
         index. If cumulative is True, the cumulative return is returned instead.
     """
-    validate_period(period)
+    validate_window("window", window, 1)
 
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    if window is not None:
+        return apply_to_observations(
+            returns, lambda samples: np.prod(1 + samples, axis=1) - 1, window, 1
+        )
+
+    validate_period(period)
 
     dates = (
         groups
@@ -4786,6 +5043,7 @@ def get_starr_ratio(
     excess_returns: pd.Series | pd.DataFrame,
     returns: pd.Series | pd.DataFrame,
     alpha: float = 0.05,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the STARR (Stable Tail Adjusted Return Ratio): the excess return per unit of
@@ -4843,7 +5101,11 @@ def get_starr_ratio(
     Returns:
         pd.Series | pd.DataFrame: STARR Ratio values.
     """
-    conditional_value_at_risk = cvar_model.get_cvar_historic(returns, alpha)
+    conditional_value_at_risk = cvar_model.get_cvar_historic(returns, alpha, window)
+
+    if window is not None:
+        # Scaled to the horizon of the window, as a period's CVaR is to the period below.
+        conditional_value_at_risk = conditional_value_at_risk * np.sqrt(window)
 
     if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS and isinstance(
         conditional_value_at_risk, pd.Series | pd.DataFrame
@@ -4868,6 +5130,7 @@ def get_starr_ratio(
 def get_rachev_ratio(
     returns: pd.Series | pd.DataFrame,
     alpha: float = 0.05,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Rachev Ratio (R-Ratio): the average size of the extreme gains over that of the
@@ -4914,8 +5177,12 @@ def get_rachev_ratio(
     Returns:
         pd.Series | pd.DataFrame | float: Rachev Ratio values, a single float for a Series.
     """
-    right_tail_expected_shortfall = -cvar_model.get_cvar_historic(-returns, alpha)
-    left_tail_expected_shortfall = -cvar_model.get_cvar_historic(returns, alpha)
+    right_tail_expected_shortfall = -cvar_model.get_cvar_historic(
+        -returns, alpha, window=window
+    )
+    left_tail_expected_shortfall = -cvar_model.get_cvar_historic(
+        returns, alpha, window=window
+    )
 
     rachev_ratio = remove_undefined_ratios(
         right_tail_expected_shortfall / left_tail_expected_shortfall
@@ -6407,7 +6674,7 @@ def get_beta_fragility_heuristic(
 
 
 def get_stability_of_returns(
-    returns: pd.Series | pd.DataFrame,
+    returns: pd.Series | pd.DataFrame, window: int | None = None
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the stability of returns: how steadily the asset grew, the R-squared of a linear
@@ -6429,6 +6696,9 @@ def get_stability_of_returns(
     Args:
         returns (pd.Series | pd.DataFrame): The returns, either a flat index or a 'within
             period' (period, date) Multi Index to get one value per period.
+        window (int | None, optional): The number of returns of a rolling window, at least 2.
+            Defaults to None, which calculates the stability over all returns (per period for
+            a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: The stability per period (Multi Index), per column
@@ -6436,6 +6706,11 @@ def get_stability_of_returns(
     """
     if not isinstance(returns, pd.DataFrame | pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    validate_window("window", window, 2)
+
+    if window is not None:
+        return apply_to_observations(returns, stability_of_windows, window)
 
     if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
         return returns.groupby(level=0).agg(
@@ -6454,6 +6729,29 @@ def get_stability_of_returns(
         np.corrcoef(np.arange(len(cumulative_log_return)), cumulative_log_return)[0, 1]
         ** 2
     )
+
+
+def stability_of_windows(windows: np.ndarray) -> np.ndarray:
+    """
+    Calculate the stability of every row of returns, see `get_stability_of_returns`: the
+    squared correlation of the cumulative log returns with time.
+
+    Args:
+        windows (np.ndarray): One window of returns per row.
+
+    Returns:
+        np.ndarray: The stability of every window, NaN when the cumulative log return does
+        not vary.
+    """
+    cumulative_log_return = np.cumsum(np.log1p(windows), axis=1)
+    time = np.arange(windows.shape[1]) - (windows.shape[1] - 1) / 2
+    deviations = cumulative_log_return - cumulative_log_return.mean(
+        axis=1, keepdims=True
+    )
+    variation = (deviations**2).sum(axis=1) * (time**2).sum()
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(variation > 0, (deviations @ time) ** 2 / variation, np.nan)
 
 
 @by_own_trading_days(compound=True)
@@ -6907,7 +7205,10 @@ RISK_MEASURES = [
 
 
 def get_risk_measure(
-    returns: pd.Series | pd.DataFrame, risk_measure: str = "cvar", alpha: float = 0.05
+    returns: pd.Series | pd.DataFrame,
+    risk_measure: str = "cvar",
+    alpha: float = 0.05,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate a risk measure as a positive number: how much the returns are at risk by one of
@@ -6946,14 +7247,19 @@ def get_risk_measure(
             at Risk), "ulcer" (Ulcer Index). Defaults to "cvar".
         alpha (float, optional): The tail probability of the VaR, CVaR, EVaR, ERM, DaR,
             CDaR and EDaR. Defaults to 0.05.
+        window (int | None, optional): The number of returns of a rolling window, at least 2.
+            Defaults to None, which calculates the measure over all returns (per period for a
+            'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: The risk measure as a positive number, one per
-        column, or per period and column for a (period, date) index.
+        column, or per period and column for a (period, date) index, or at the end of every
+        window.
     """
     check_option("risk_measure", risk_measure, RISK_MEASURES)
+    validate_window("window", window, 2)
 
-    if risk_measure == "mad":
+    if risk_measure == "mad" and window is None:
         groups = (
             returns.index.get_level_values(0)
             if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
@@ -6968,21 +7274,32 @@ def get_risk_measure(
         )
 
     measures = {
-        "var": lambda: var_model.get_var_historic(returns, alpha),
-        "cvar": lambda: cvar_model.get_cvar_historic(returns, alpha),
-        "evar": lambda: evar_model.get_evar_historic(returns, alpha),
-        "erm": lambda: evar_model.get_entropic_risk_measure(returns, 1.0, alpha),
-        "worst": lambda: dispersion_model.get_worst_realization(returns),
-        "lpm": lambda: get_partial_moment(returns, 1, "mean"),
-        "gmd": lambda: dispersion_model.get_gini_mean_difference(returns),
-        "max_drawdown": lambda: drawdown_model.get_maximum_drawdown(returns),
-        "average_drawdown": lambda: drawdown_model.get_average_drawdown(
-            returns, "observation"
+        "var": lambda: var_model.get_var_historic(returns, alpha, window),
+        "cvar": lambda: cvar_model.get_cvar_historic(returns, alpha, window),
+        "evar": lambda: evar_model.get_evar_historic(returns, alpha, window),
+        "erm": lambda: evar_model.get_entropic_risk_measure(
+            returns, 1.0, alpha, window
         ),
-        "dar": lambda: drawdown_model.get_drawdown_at_risk(returns, alpha),
-        "cdar": lambda: get_conditional_drawdown_at_risk(returns, alpha),
-        "edar": lambda: drawdown_model.get_entropic_drawdown_at_risk(returns, alpha),
-        "ulcer": lambda: get_ui(returns, rolling=None),
+        "worst": lambda: dispersion_model.get_worst_realization(returns, window),
+        "mad": lambda: get_mean_absolute_deviation(
+            returns, "yearly", window_size=window
+        ),
+        "lpm": lambda: get_partial_moment(returns, 1, "mean", window_size=window),
+        "gmd": lambda: dispersion_model.get_gini_mean_difference(returns, window),
+        "max_drawdown": lambda: drawdown_model.get_maximum_drawdown(
+            returns, window_size=window
+        ),
+        "average_drawdown": lambda: drawdown_model.get_average_drawdown(
+            returns, "observation", window_size=window
+        ),
+        "dar": lambda: drawdown_model.get_drawdown_at_risk(
+            returns, alpha, window_size=window
+        ),
+        "cdar": lambda: get_conditional_drawdown_at_risk(returns, alpha, window=window),
+        "edar": lambda: drawdown_model.get_entropic_drawdown_at_risk(
+            returns, alpha, window_size=window
+        ),
+        "ulcer": lambda: get_ui(returns, rolling=None, window_size=window),
     }
 
     return abs(measures[risk_measure]())
@@ -6993,6 +7310,7 @@ def get_risk_measure_ratio(
     returns: pd.Series | pd.DataFrame,
     risk_measure: str = "cvar",
     alpha: float = 0.05,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the risk measure ratio: the mean excess return per unit of a risk measure, the
@@ -7036,22 +7354,30 @@ def get_risk_measure_ratio(
             at Risk), "ulcer" (Ulcer Index). Defaults to "cvar".
         alpha (float, optional): The tail probability of the tail and drawdown measures.
             Defaults to 0.05.
+        window (int | None, optional): The number of returns of a rolling window, at least 2.
+            Defaults to None, which calculates the ratio over all returns (per period for a
+            'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: The ratio, one per column, or per period and column
-        for a (period, date) index.
+        for a (period, date) index, or at the end of every window.
     """
-    mean_excess_return = (
-        excess_returns.groupby(level=0, sort=False).mean()
-        if excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
-        else excess_returns.mean()
-    )
+    validate_window("window", window, 2)
+
+    if window is not None:
+        mean_excess_return = apply_to_observations(
+            excess_returns, lambda samples: samples.mean(axis=1), window
+        )
+    elif excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+        mean_excess_return = excess_returns.groupby(level=0, sort=False).mean()
+    else:
+        mean_excess_return = excess_returns.mean()
 
     if isinstance(mean_excess_return, pd.DataFrame):
         mean_excess_return.index.name = None
 
     return remove_undefined_ratios(
-        mean_excess_return / get_risk_measure(returns, risk_measure, alpha)
+        mean_excess_return / get_risk_measure(returns, risk_measure, alpha, window)
     )
 
 
@@ -7859,6 +8185,7 @@ def get_variability_weighted_return(
     periods_per_year: float | pd.Series = 252.0,
     tau: float = 2.0,
     maximum_deviation: float = 0.2,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Variability-Weighted Return (VWR): the annualized return reduced by how far
@@ -7891,12 +8218,46 @@ def get_variability_weighted_return(
         tau (float, optional): The exponent of the penalty for variability. Defaults to 2.0.
         maximum_deviation (float, optional): The standard deviation of the deviations at which
             the return is reduced to zero. Defaults to 0.2.
+        window (int | None, optional): The number of returns of a rolling window, at least 2.
+            Defaults to None, which calculates the return over all returns (per period for a
+            'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: The Variability-Weighted Return as a decimal, a float
         for a Series, per column for a DataFrame and per period and column for a within period
-        index. NaN with fewer than two returns.
+        index, or at the end of every window. NaN with fewer than two returns.
     """
+    validate_window("window", window, 2)
+
+    if window is not None:
+        if isinstance(returns, pd.Series):
+            return apply_to_observations(
+                returns,
+                lambda samples: variability_weighted_return_of_windows(
+                    samples, periods_per_year, tau, maximum_deviation
+                ),
+                window,
+            )
+
+        # Column by column, as each column can have its own number of returns in a year.
+        return pd.DataFrame(
+            {
+                column: get_variability_weighted_return(
+                    returns[column],
+                    (
+                        periods_per_year[column]
+                        if isinstance(periods_per_year, pd.Series)
+                        else periods_per_year
+                    ),
+                    tau,
+                    maximum_deviation,
+                    window,
+                )
+                for column in returns.columns
+            },
+            index=returns.index,
+        )
+
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             return pd.DataFrame(
@@ -7940,6 +8301,36 @@ def get_variability_weighted_return(
     return float(
         np.expm1(average * periods_per_year)
         * (1 - (deviations.std(ddof=1) / maximum_deviation) ** tau)
+    )
+
+
+def variability_weighted_return_of_windows(
+    windows: np.ndarray,
+    periods_per_year: float,
+    tau: float,
+    maximum_deviation: float,
+) -> np.ndarray:
+    """
+    Calculate the Variability-Weighted Return of every row of returns, see
+    `get_variability_weighted_return`.
+
+    Args:
+        windows (np.ndarray): One window of returns per row.
+        periods_per_year (float): The number of returns in a year.
+        tau (float): The exponent of the penalty for variability.
+        maximum_deviation (float): The standard deviation of the deviations at which the
+            return is reduced to zero.
+
+    Returns:
+        np.ndarray: The Variability-Weighted Return of every window.
+    """
+    log_returns = np.log1p(windows)
+    average = log_returns.mean(axis=1, keepdims=True)
+    steps = np.arange(1, windows.shape[1] + 1)
+    deviations = np.exp(np.cumsum(log_returns, axis=1) - average * steps) - 1
+
+    return np.expm1(average[:, 0] * periods_per_year) * (
+        1 - (deviations.std(axis=1, ddof=1) / maximum_deviation) ** tau
     )
 
 

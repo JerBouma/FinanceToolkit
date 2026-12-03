@@ -816,6 +816,7 @@ class DistributionRisk:
     def get_mean_absolute_deviation(
         self,
         period: str | None = None,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -837,10 +838,17 @@ class DistributionRisk:
 
         Where the returns are the n daily returns within each period, without scaling to the period length.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the measure is
+        computed over a rolling window of `rolling` such returns, rather than from the daily returns within
+        each period.
+
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
                 "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
                 "yearly".
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Mean Absolute Deviation is calculated over a rolling window of this many periods across the
+                full return history instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the MAD values over time. Defaults to False.
@@ -893,11 +901,18 @@ class DistributionRisk:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
-
-        returns = self._historical_data["daily"]["Return"]
+        check_period(
+            period,
+            (
+                ["daily", "weekly", "monthly", "quarterly", "yearly"]
+                if rolling
+                else ["weekly", "monthly", "quarterly", "yearly"]
+            ),
+        )
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._historical_data[period if rolling else "daily"]["Return"]
         mean_absolute_deviation = risk_model.get_mean_absolute_deviation(
-            returns, period
+            returns, period, window_size=rolling
         )
 
         mean_absolute_deviation = mean_absolute_deviation.loc[
@@ -924,6 +939,7 @@ class DistributionRisk:
     def get_coefficient_of_variation(
         self,
         period: str | None = None,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -952,12 +968,19 @@ class DistributionRisk:
         Where both are taken over the daily returns within each period, with Std the sample standard deviation
         (with n - 1 in the denominator), without scaling to the period length.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the measure is
+        computed over a rolling window of `rolling` such returns, rather than from the daily returns within
+        each period.
+
         Also known as: relative standard deviation.
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
                 "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
                 "yearly".
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Coefficient of Variation is calculated over a rolling window of this many periods across the
+                full return history instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the CV values over time. Defaults to False.
@@ -1008,11 +1031,18 @@ class DistributionRisk:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
-
-        returns = self._historical_data["daily"]["Return"]
+        check_period(
+            period,
+            (
+                ["daily", "weekly", "monthly", "quarterly", "yearly"]
+                if rolling
+                else ["weekly", "monthly", "quarterly", "yearly"]
+            ),
+        )
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._historical_data[period if rolling else "daily"]["Return"]
         coefficient_of_variation = risk_model.get_coefficient_of_variation(
-            returns, period
+            returns, period, window_size=rolling
         )
 
         coefficient_of_variation = coefficient_of_variation.loc[

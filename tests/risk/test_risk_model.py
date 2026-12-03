@@ -1206,3 +1206,81 @@ def test_a_window_of_no_observations_raises():
     assert var_model.get_var_historic(returns, 0.05, window=1).notna().all()
     with pytest.raises(InvalidArgumentError, match="at least 2"):
         risk_model.get_skewness(returns, window=1)
+
+
+@pytest.mark.parametrize(
+    ("name", "measure"),
+    [
+        ("ulcer index", lambda r, **w: risk_model.get_ui(r, None, **w)),
+        ("trailing ulcer index", lambda r, **w: risk_model.get_ui(r, 14, **w)),
+        (
+            "uncompounded ulcer index",
+            lambda r, **w: risk_model.get_ui(r, 14, compound_returns=False, **w),
+        ),
+        ("pain index", risk_model.get_pain_index),
+        (
+            "drawdown duration",
+            risk_model.get_max_drawdown_duration,
+        ),
+        (
+            "recovery time",
+            risk_model.get_max_drawdown_recovery_time,
+        ),
+    ],
+)
+def test_the_last_rolling_window_is_the_drawdown_measure_of_the_last_returns(
+    name, measure
+):
+    rng = np.random.default_rng(5)
+    dates = pd.period_range("2020-01-01", periods=300, freq="D")
+    returns = pd.DataFrame(
+        rng.normal(0.001, 0.02, (300, 2)), index=dates, columns=["A", "B"]
+    )
+    returns.iloc[100, 1] = np.nan
+    window = 60
+
+    rolling = measure(returns, window_size=window)
+
+    for column in returns.columns:
+        last_returns = returns[[column]].dropna().iloc[-window:]
+        expected = float(np.asarray(measure(last_returns))[0])
+        assert rolling[column].iloc[-1] == pytest.approx(expected, nan_ok=True), name
+    assert rolling["B"].notna().sum() <= returns["B"].count() - window + 1
+    # Every window recovers or not; the recovery time is NaN only for the windows that end below the peak.  # noqa: E501
+    if name != "recovery time":
+        assert rolling["B"].notna().sum() == returns["B"].count() - window + 1
+
+
+def test_the_rolling_dispersion_is_that_of_the_last_returns():
+    rng = np.random.default_rng(6)
+    returns = pd.DataFrame(rng.normal(0.001, 0.02, (120, 2)), columns=["A", "B"])
+    last = returns.iloc[-30:]
+
+    mean_absolute_deviation = risk_model.get_mean_absolute_deviation(
+        returns, "yearly", window_size=30
+    )
+    coefficient_of_variation = risk_model.get_coefficient_of_variation(
+        returns, "yearly", window_size=30
+    )
+
+    pd.testing.assert_series_equal(
+        mean_absolute_deviation.iloc[-1],
+        (last - last.mean()).abs().mean(),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        coefficient_of_variation.iloc[-1], last.std() / last.mean(), check_names=False
+    )
+
+
+def test_the_rolling_recovery_time_counts_the_periods_back_to_the_peak():
+    # A fall of 10% over two periods and the climb back over three.
+    returns = pd.Series([0.0, -0.05, -0.0526315789, 0.04, 0.04, 0.0335, 0.01])
+
+    duration = risk_model.get_max_drawdown_duration(returns.to_frame(), window_size=7)
+    recovery = risk_model.get_max_drawdown_recovery_time(
+        returns.to_frame(), window_size=7
+    )
+
+    assert duration.iloc[-1, 0] == 2
+    assert recovery.iloc[-1, 0] == 3

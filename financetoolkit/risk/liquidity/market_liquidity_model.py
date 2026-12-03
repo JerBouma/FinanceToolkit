@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from financetoolkit.risk import risk_model
 from financetoolkit.risk.helpers import (
     average_two_day_spreads,
     get_corwin_schultz_pairs,
@@ -14,6 +15,7 @@ from financetoolkit.risk.helpers import (
     get_slope_through_origin,
     sum_per_period,
 )
+from financetoolkit.utilities.error_model import validate_window
 from financetoolkit.utilities.statistics_model import (
     PERIOD_TRANSLATION,
     VOLATILITY_WINDOW_TRANSLATION,
@@ -57,6 +59,7 @@ def get_amihud_illiquidity(
     returns: pd.Series | pd.DataFrame,
     dollar_volume: pd.Series | pd.DataFrame,
     scale: float = 1_000_000,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Amihud (2002) Illiquidity ratio: how much the price moves per dollar traded,
@@ -99,14 +102,32 @@ def get_amihud_illiquidity(
         scale (float, optional): A multiplier applied to the resulting ratio purely for
         readability, since the raw ratio is otherwise extremely small. Defaults to
         1,000,000.
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        1, the ratio averaged over each; a period without dollar volume has no ratio and is left
+        out of the windows. Defaults to None, which averages over all returns (per period for a
+        'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: Amihud Illiquidity values as float if `returns` is a
-        pd.Series, otherwise as pd.Series or pd.DataFrame with time as index.
+        pd.Series, otherwise as pd.Series or pd.DataFrame with time as index, or at the end of
+        every window.
 
     Raises:
         TypeError: If `returns` is not a pd.Series or pd.DataFrame.
     """
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        return (
+            risk_model.apply_to_observations(
+                drop_non_finite(returns.abs() / dollar_volume),
+                lambda samples: samples.mean(axis=1),
+                window_size,
+                1,
+            )
+            * scale
+        )
+
     if (
         isinstance(returns, pd.DataFrame)
         and returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS

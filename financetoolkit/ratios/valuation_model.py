@@ -8,6 +8,9 @@ import pandas as pd
 
 from financetoolkit.utilities.statistics_model import shift_periods
 
+DIVIDEND_FREQUENCIES = (1, 3, 6, 12)
+MINIMUM_DIVIDEND_PAYMENTS = 2
+
 
 def get_earnings_per_share(
     net_income: pd.Series | pd.DataFrame,
@@ -1177,6 +1180,149 @@ def get_net_net_working_capital_per_share(
     ) / shares_outstanding
 
 
+def get_total_payout_ratio(
+    dividends: pd.Series | pd.DataFrame,
+    repurchase_of_common_stock: pd.Series | pd.DataFrame,
+    net_income: pd.Series | pd.DataFrame,
+    issuance_of_common_stock: pd.Series | pd.DataFrame | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the total payout ratio of Grullon and Michaely (2002): the share of net income a company returns to its
+    shareholders through dividends and share repurchases.
+
+    The formula is as follows:
+
+        Total Payout Ratio = (|Dividends Paid| + |Common Stock Repurchased|) / Net Income
+
+        Net Total Payout Ratio = (|Dividends Paid| + |Common Stock Repurchased| -
+            Common Stock Issued) / Net Income
+
+    Also known as: total payout, dividend and buyback payout ratio.
+
+    Args:
+        dividends (float or pd.Series): Dividends paid, as reported (a negative outflow) in
+            the Cash Flow Statement, of which the magnitude is used.
+        repurchase_of_common_stock (float or pd.Series): Common stock repurchased, as
+            reported (a negative outflow), of which the magnitude is used.
+        net_income (float or pd.Series): Net income.
+        issuance_of_common_stock (float or pd.Series, optional): Common stock issued, as
+            reported (a positive inflow), subtracted for the net total payout ratio.
+            Defaults to None, which gives the total payout ratio.
+
+    Returns:
+        float | pd.Series: The (net) total payout ratio.
+    """
+    payout = abs(dividends) + abs(repurchase_of_common_stock)
+
+    if issuance_of_common_stock is not None:
+        payout = payout - issuance_of_common_stock
+
+    return payout / net_income
+
+
+def get_composite_debt_issuance(
+    total_debt: pd.Series | pd.DataFrame,
+    beginning_total_debt: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the composite debt issuance of Lyandres, Sun and Zhang (2008): the log growth of the total debt over a
+    window, which captures every way debt is raised or repaid.
+
+    Companies that raise debt earn lower returns afterwards, as do companies that issue
+    equity.
+
+    The formula is as follows:
+
+        Composite Debt Issuance = ln(Total Debt / Beginning Total Debt)
+
+    A debt of zero or less at either end gives NaN.
+
+    Also known as: composite debt issuance, debt growth.
+
+    Args:
+        total_debt (float or pd.Series): Total debt at the end of the window.
+        beginning_total_debt (float or pd.Series): Total debt at the start of the window.
+
+    Returns:
+        float | pd.Series: The composite debt issuance value.
+    """
+    return np.log(total_debt.where(total_debt > 0)) - np.log(
+        beginning_total_debt.where(beginning_total_debt > 0)
+    )
+
+
+def get_dividend_growth(
+    dividends: pd.Series | pd.DataFrame,
+    beginning_dividends: pd.Series | pd.DataFrame,
+    years: int = 1,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the dividend growth: the compound annual growth rate of the dividends per share over a number of years.
+
+    The formula is as follows:
+
+        Dividend Growth = (Dividends per Share / Dividends per Share n Years Earlier) ^ (1 / n) - 1
+
+    Dividends of zero or less n years earlier give NaN, as the growth from nothing is not
+    defined.
+
+    Also known as: dividend growth rate, DPS CAGR.
+
+    Args:
+        dividends (float or pd.Series): Dividends per share of the latest year.
+        beginning_dividends (float or pd.Series): Dividends per share of the year n years
+            earlier.
+        years (int, optional): The number of years n between the two. Defaults to 1.
+
+    Returns:
+        float | pd.Series: The dividend growth as a decimal.
+    """
+    growth = dividends / beginning_dividends.where(beginning_dividends > 0)
+
+    return growth ** (1 / years) - 1
+
+
+def get_dividend_streak(dividends: pd.DataFrame, year: int = 1) -> pd.DataFrame:
+    """
+    Calculate the dividend streak: the number of consecutive years up to each period in which the dividends per
+    share rose.
+
+    The formula is as follows:
+
+        Dividend Streak_t = Dividend Streak_(t - 1 year) + 1 if Dividends per Share_t >
+            Dividends per Share_(t - 1 year), else 0
+
+    A streak counts the increases within the data, so it is NaN where the dividends of the
+    year or of the year before are unknown, and a streak that started before the data is
+    counted from the first year of the data.
+
+    Also known as: consecutive dividend increases, years of dividend growth.
+
+    Args:
+        dividends (pd.DataFrame): Dividends per share of the year up to each period, per ticker
+            (rows) and period (columns).
+        year (int, optional): The number of periods in a year (4 for quarterly data with
+            trailing twelve month dividends). Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The number of consecutive yearly increases.
+    """
+    previous = shift_periods(dividends, year)
+    increased = (
+        (dividends > previous).astype(float).where(dividends.notna() & previous.notna())
+    )
+
+    streak = increased.copy()
+
+    for position in range(year, len(streak.columns)):
+        earlier = streak.iloc[:, position - year].fillna(0)
+        streak.iloc[:, position] = (earlier + 1).where(
+            increased.iloc[:, position] == 1, increased.iloc[:, position]
+        )
+
+    return streak
+
+
 def get_cash_productivity(
     market_cap: pd.Series | pd.DataFrame,
     long_term_debt: pd.Series | pd.DataFrame,
@@ -1324,10 +1470,6 @@ def get_revenue_growth_rank(
     return sum(
         weight * shift_periods(ranks, year * lag) for lag, weight in enumerate(weights)
     ) / sum(weights)
-
-
-DIVIDEND_FREQUENCIES = (1, 3, 6, 12)
-MINIMUM_DIVIDEND_PAYMENTS = 2
 
 
 def get_dividend_events(

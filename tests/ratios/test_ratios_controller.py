@@ -2890,6 +2890,196 @@ def test_get_operating_leverage(recorder, ratios_module):
     recorder.capture(ratios_module.get_operating_leverage(trailing=2))
 
 
+def test_payout_leverage_and_cash_flow_ratios_from_the_statement_lines(ratios_module):
+    balance = ratios_module._balance_sheet_statement
+    income = ratios_module._income_statement
+    cash = ratios_module._cash_flow_statement
+    previous = str(int(YEAR) - 1)
+
+    def at(statement, item, year=YEAR):
+        return _row(statement, item).loc[year]
+
+    cfo = at(cash, "Cash Flow from Operations")
+    capex = at(cash, "Capital Expenditure")
+    dividends = at(cash, "Dividends Paid")
+    repurchased = at(cash, "Common Stock Purchased")
+    total_debt = at(balance, "Total Debt")
+
+    def ratio(name, **kwargs):
+        return getattr(ratios_module, name)(rounding=8, **kwargs).loc["AAPL", YEAR]
+
+    assert ratio("get_income_quality_ratio", method="operating_income") == _approx(
+        cfo / at(income, "Operating Income")
+    )
+    assert ratio("get_capex_dividend_coverage_ratio", method="dividends") == _approx(
+        cfo / abs(dividends)
+    )
+    assert ratio("get_capex_coverage_ratio", method="reinvestment") == _approx(
+        cfo / (abs(capex) + max(-at(cash, "Acquisitions"), 0))
+    )
+    assert ratio("get_dividend_payout_ratio", method="total") == _approx(
+        (abs(dividends) + abs(repurchased)) / at(income, "Net Income")
+    )
+    assert ratio("get_dividend_payout_ratio", method="net_total") == _approx(
+        (abs(dividends) + abs(repurchased) - at(cash, "Common Stock Issued"))
+        / at(income, "Net Income")
+    )
+    assert ratio("get_debt_to_assets_ratio", method="total_liabilities") == _approx(
+        at(balance, "Total Liabilities") / at(balance, "Total Assets")
+    )
+    assert ratio("get_short_term_debt_ratio") == _approx(
+        at(balance, "Short Term Debt") / total_debt
+    )
+    assert ratio("get_free_operating_cash_flow_to_debt_ratio") == _approx(
+        (cfo - abs(capex)) / total_debt
+    )
+    interest_paid = at(cash, "Interest Paid")
+    funds_from_operations = (
+        at(income, "Operating Income")
+        + at(cash, "Depreciation and Amortization")
+        + at(cash, "Stock Based Compensation")
+        - interest_paid
+        - at(cash, "Income Taxes Paid")
+    )
+    assert ratio(
+        "get_cash_interest_coverage_ratio", method="funds_from_operations"
+    ) == _approx((funds_from_operations + interest_paid) / interest_paid)
+
+    def average(statement, item):
+        return (at(statement, item) + at(statement, item, previous)) / 2
+
+    assert ratio("get_cash_return_on_equity") == _approx(
+        cfo / average(balance, "Total Shareholder Equity")
+    )
+    assert ratio("get_inventory_turnover_ratio", method="revenue") == _approx(
+        at(income, "Revenue") / average(balance, "Inventory")
+    )
+    cash_and_investments = at(balance, "Cash and Cash Equivalents") + at(
+        balance, "Short Term Investments"
+    )
+    previous_cash_and_investments = at(
+        balance, "Cash and Cash Equivalents", previous
+    ) + at(balance, "Short Term Investments", previous)
+    assert ratio("get_cash_turnover_ratio") == _approx(
+        at(income, "Revenue")
+        / ((cash_and_investments + previous_cash_and_investments) / 2)
+    )
+    assert ratio("get_investment_to_assets", method="inventory") == _approx(
+        (at(balance, "Inventory") - at(balance, "Inventory", previous))
+        / average(balance, "Total Assets")
+    )
+    assert ratio("get_net_external_financing", method="debt") == _approx(
+        (at(cash, "Long Term Debt Issued") + at(cash, "Short Term Debt Issued"))
+        / average(balance, "Total Assets")
+    )
+    assert ratio("get_net_external_financing", method="equity") + ratio(
+        "get_net_external_financing", method="debt"
+    ) == _approx(ratio("get_net_external_financing"))
+    assert ratio("get_composite_debt_issuance", trailing=2) == _approx(
+        np.log(total_debt / at(balance, "Total Debt", str(int(YEAR) - 2)))
+    )
+
+
+def test_market_value_leverage_ratios(ratios_module):
+    balance = ratios_module._balance_sheet_statement
+    market_cap = ratios_module.get_market_cap(rounding=8).loc["AAPL", YEAR]
+    enterprise_value = ratios_module.get_enterprise_value(rounding=8).loc["AAPL", YEAR]
+    total_debt = _row(balance, "Total Debt").loc[YEAR]
+
+    def ratio(name, **kwargs):
+        return getattr(ratios_module, name)(rounding=8, **kwargs).loc["AAPL", YEAR]
+
+    assert ratio("get_debt_to_market_cap_ratio", method="total_liabilities") == _approx(
+        _row(balance, "Total Liabilities").loc[YEAR] / market_cap
+    )
+    assert ratio("get_debt_to_capital_ratio", method="market") == _approx(
+        total_debt / (total_debt + market_cap)
+    )
+    assert ratio("get_debt_to_enterprise_value_ratio") == _approx(
+        total_debt / enterprise_value
+    )
+    assert ratio("get_debt_to_enterprise_value_ratio", method="net") == _approx(
+        (
+            total_debt
+            - _row(balance, "Cash and Cash Equivalents").loc[YEAR]
+            - _row(balance, "Short Term Investments").loc[YEAR]
+        )
+        / enterprise_value
+    )
+
+
+def test_gross_payout_yield_adds_the_issuance_back(ratios_module):
+    cash = ratios_module._cash_flow_statement
+    market_cap = ratios_module.get_market_cap(rounding=8)
+    gross = ratios_module.get_shareholder_yield(method="gross", rounding=8)
+    net = ratios_module.get_shareholder_yield(rounding=8)
+    year = gross.columns[-1]
+
+    # The difference is the common stock issued over the market cap.
+    assert (gross - net).loc["AAPL", year] == pytest.approx(
+        _row(cash, "Common Stock Issued").loc[str(year)]
+        / market_cap.loc["AAPL", str(year)],
+        abs=1e-7,
+    )
+
+
+def test_dividend_growth_follows_the_dividends_per_share(ratios_module):
+    _, dividends = ratios_module._get_period_dividends(None)
+    growth = ratios_module.get_dividend_growth(rounding=8)
+    year = growth.columns[-1]
+
+    assert growth.loc["MSFT", year] == _approx(
+        dividends.loc["MSFT", year] / dividends.loc["MSFT", year - 1] - 1
+    )
+    streaks = ratios_module.get_dividend_growth(method="streak")
+    assert streaks.loc["MSFT"].dropna().tolist() == [1.0, 2.0]
+
+
+def test_capital_allocation_shares_add_up(ratios_module):
+    allocation = ratios_module.get_capital_allocation(rounding=8)
+    amounts = ratios_module.get_capital_allocation(relative=False)
+
+    assert allocation.loc["AAPL"].sum().tolist() == pytest.approx([1.0] * 4, abs=1e-6)
+    assert amounts.loc[("AAPL", "Share Repurchases"), YEAR] == abs(
+        _row(ratios_module._cash_flow_statement, "Common Stock Purchased").loc[YEAR]
+    )
+
+
+def test_get_payout_leverage_and_cash_flow_ratios(recorder, ratios_module):
+    recorder.capture(ratios_module.get_cash_return_on_equity())
+    recorder.capture(ratios_module.get_short_term_debt_ratio())
+    recorder.capture(ratios_module.get_debt_to_enterprise_value_ratio(method="net"))
+    recorder.capture(ratios_module.get_free_operating_cash_flow_to_debt_ratio())
+    recorder.capture(ratios_module.get_cash_turnover_ratio())
+    recorder.capture(ratios_module.get_composite_debt_issuance(trailing=2))
+    recorder.capture(ratios_module.get_capital_allocation())
+    recorder.capture(ratios_module.get_dividend_growth(method="streak"))
+    recorder.capture(ratios_module.get_dividend_payout_ratio(method="net_total"))
+    recorder.capture(ratios_module.get_shareholder_yield(method="gross"))
+    recorder.capture(ratios_module.get_net_external_financing(method="equity"))
+
+
+def test_payout_leverage_methods_reject_an_unknown_method(ratios_module):
+    for name in [
+        "get_income_quality_ratio",
+        "get_capex_dividend_coverage_ratio",
+        "get_capex_coverage_ratio",
+        "get_dividend_payout_ratio",
+        "get_debt_to_assets_ratio",
+        "get_debt_to_market_cap_ratio",
+        "get_debt_to_capital_ratio",
+        "get_shareholder_yield",
+        "get_inventory_turnover_ratio",
+        "get_investment_to_assets",
+        "get_net_external_financing",
+        "get_cash_interest_coverage_ratio",
+        "get_debt_to_enterprise_value_ratio",
+        "get_dividend_growth",
+    ]:
+        with pytest.raises(ValueError, match="method must be one of"):
+            getattr(ratios_module, name)(method="unknown")
+
+
 def test_characteristic_ratios_from_the_statement_lines(ratios_module):
     balance = ratios_module._balance_sheet_statement
     income = ratios_module._income_statement

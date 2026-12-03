@@ -976,6 +976,35 @@ def get_continuing_operations_profit_margin(
     return net_income_from_continuing_operations / revenue
 
 
+def get_cash_return_on_equity(
+    operating_cash_flow: pd.Series | pd.DataFrame,
+    average_total_equity: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the cash return on equity: the cash flow from operations a company earns per unit of shareholder
+    equity.
+
+    It is the cash flow counterpart of the return on equity in the cash flow ratios of
+    the CFA Institute: a cash return on equity that persistently trails the return on
+    equity shows profits that are not turned into cash.
+
+    The formula is as follows:
+
+        Cash Return on Equity = Cash Flow from Operations / Average Total Equity
+
+    Also known as: cash ROE, cash flow return on equity.
+
+    Args:
+        operating_cash_flow (float or pd.Series): Cash flow from operations.
+        average_total_equity (float or pd.Series): Average shareholder equity over the
+            period.
+
+    Returns:
+        float | pd.Series: The cash return on equity.
+    """
+    return operating_cash_flow / average_total_equity
+
+
 def get_tax_to_book_income_ratio(
     income_tax_expense: pd.Series | pd.DataFrame,
     deferred_income_tax: pd.Series | pd.DataFrame,

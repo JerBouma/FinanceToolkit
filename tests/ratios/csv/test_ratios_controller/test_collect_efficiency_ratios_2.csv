@@ -23,6 +23,9 @@ AAPL,Receivables Turnover,Lag 3,,,,
 AAPL,Inventory Turnover Ratio,Lag 1,,,-0.031,-0.0209
 AAPL,Inventory Turnover Ratio,Lag 2,,,,-0.0513
 AAPL,Inventory Turnover Ratio,Lag 3,,,,
+AAPL,Cash Turnover Ratio,Lag 1,,,0.4922,-0.0184
+AAPL,Cash Turnover Ratio,Lag 2,,,,0.4647
+AAPL,Cash Turnover Ratio,Lag 3,,,,
 AAPL,Accounts Payable Turnover Ratio,Lag 1,,,-0.143,-0.1014
 AAPL,Accounts Payable Turnover Ratio,Lag 2,,,,-0.2299
 AAPL,Accounts Payable Turnover Ratio,Lag 3,,,,
@@ -113,6 +116,9 @@ MSFT,Receivables Turnover,Lag 3,,,,
 MSFT,Inventory Turnover Ratio,Lag 1,,,-0.1479,0.0742
 MSFT,Inventory Turnover Ratio,Lag 2,,,,-0.0847
 MSFT,Inventory Turnover Ratio,Lag 3,,,,
+MSFT,Cash Turnover Ratio,Lag 1,,,0.3391,0.1628
+MSFT,Cash Turnover Ratio,Lag 2,,,,0.5571
+MSFT,Cash Turnover Ratio,Lag 3,,,,
 MSFT,Accounts Payable Turnover Ratio,Lag 1,,,-0.0277,-0.0318
 MSFT,Accounts Payable Turnover Ratio,Lag 2,,,,-0.0586
 MSFT,Accounts Payable Turnover Ratio,Lag 3,,,,

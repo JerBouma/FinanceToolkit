@@ -11,6 +11,7 @@ AAPL,Effective Tax Rate,,-0.078,0.2182,-0.0917
 AAPL,Return on Assets,,,0.0109,-0.0303
 AAPL,Operating Return on Assets,,,0.0513,-0.0451
 AAPL,Cash Return on Assets,,,0.1259,-0.0971
+AAPL,Cash Return on Equity,,,0.3255,-0.0875
 AAPL,Return on Equity,,,0.19,-0.02
 AAPL,Return on Invested Capital,,,0.0719,0.046
 AAPL,Return on Net Operating Assets,,,-0.777,-0.1062
@@ -44,6 +45,7 @@ MSFT,Effective Tax Rate,,-0.1624,-0.0516,0.4473
 MSFT,Return on Assets,,,0.0792,-0.1053
 MSFT,Operating Return on Assets,,,0.0842,-0.0452
 MSFT,Cash Return on Assets,,,0.0547,-0.1153
+MSFT,Cash Return on Equity,,,-0.0212,-0.1858
 MSFT,Return on Equity,,,0.0015,-0.1766
 MSFT,Return on Invested Capital,,,0.0967,-0.1231
 MSFT,Return on Net Operating Assets,,,-0.2308,-0.2856

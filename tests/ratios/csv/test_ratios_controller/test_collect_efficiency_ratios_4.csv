@@ -7,6 +7,7 @@ AAPL,Cash Conversion Cycle,,,-0.1048
 AAPL,Cash Conversion Efficiency,,0.0315,0.0056
 AAPL,Receivables Turnover,,,-0.1401
 AAPL,Inventory Turnover Ratio,,,-0.1248
+AAPL,Cash Turnover Ratio,,,0.1973
 AAPL,Accounts Payable Turnover Ratio,,,-0.1096
 AAPL,SGA-to-Revenue Ratio,,-0.0535,0.039
 AAPL,Fixed Asset Turnover,,,-0.0361
@@ -37,6 +38,7 @@ MSFT,Cash Conversion Cycle,,,0.1873
 MSFT,Cash Conversion Efficiency,,0.0244,-0.0484
 MSFT,Receivables Turnover,,,-0.0229
 MSFT,Inventory Turnover Ratio,,,0.0424
+MSFT,Cash Turnover Ratio,,,0.2013
 MSFT,Accounts Payable Turnover Ratio,,,-0.0005
 MSFT,SGA-to-Revenue Ratio,,-0.0995,-0.0207
 MSFT,Fixed Asset Turnover,,,-0.1185

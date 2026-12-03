@@ -302,6 +302,12 @@ def test_operating_return_on_assets_and_continuing_operations_margin():
     ) == pytest.approx(0.253096, abs=1e-6)
 
 
+def test_get_cash_return_on_equity():
+    assert profitability_model.get_cash_return_on_equity(
+        pd.Series([300.0]), pd.Series([1200.0])
+    ).iloc[0] == pytest.approx(0.25)
+
+
 def test_tax_to_book_income_ratio():
     result = profitability_model.get_tax_to_book_income_ratio(
         pd.Series([25.0, 25.0]),

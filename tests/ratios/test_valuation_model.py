@@ -497,6 +497,53 @@ def test_per_share_cash_flows_and_tangible_book_value():
     ) == pytest.approx(11.633952, abs=1e-6)
 
 
+def test_get_total_payout_ratio():
+    dividends = pd.Series([-30.0])
+    repurchases = pd.Series([-50.0])
+    net_income = pd.Series([100.0])
+    # Grullon and Michaely: (30 + 50) / 100; net of the 10 issued: 70 / 100.
+    assert valuation_model.get_total_payout_ratio(
+        dividends, repurchases, net_income
+    ).iloc[0] == pytest.approx(0.8)
+    assert valuation_model.get_total_payout_ratio(
+        dividends, repurchases, net_income, pd.Series([10.0])
+    ).iloc[0] == pytest.approx(0.7)
+
+
+def test_get_composite_debt_issuance():
+    issuance = valuation_model.get_composite_debt_issuance(
+        pd.Series([200.0, 100.0, 50.0]), pd.Series([100.0, 0.0, 100.0])
+    )
+    assert issuance.iloc[0] == pytest.approx(np.log(2))
+    assert pd.isna(issuance.iloc[1])
+    assert issuance.iloc[2] == pytest.approx(np.log(0.5))
+
+
+def test_get_dividend_growth_and_streak():
+    dividends = pd.DataFrame(
+        [[1.0, 1.1, 1.21, 1.21, 1.3, 1.4], [np.nan, 0.0, 0.5, 0.6, 0.4, 0.5]],
+        columns=pd.period_range("2018", periods=6, freq="Y"),
+    )
+    growth = valuation_model.get_dividend_growth(
+        dividends, dividends.shift(2, axis=1), 2
+    )
+    # (1.21 / 1.0) ^ (1 / 2) - 1 = 10%, and growth from zero dividends is NaN.
+    assert growth.iloc[0, 2] == pytest.approx(0.1)
+    assert pd.isna(growth.iloc[1, 2])
+
+    streak = valuation_model.get_dividend_streak(dividends)
+    assert streak.iloc[0].tolist()[1:] == [1.0, 2.0, 0.0, 1.0, 2.0]
+    assert pd.isna(streak.iloc[1, 1])
+    assert streak.iloc[1].tolist()[2:] == [1.0, 2.0, 0.0, 1.0]
+
+    # Quarterly trailing twelve month dividends compare with four quarters earlier.
+    quarterly = pd.DataFrame(
+        [[1.0, 1.0, 1.0, 1.0, 1.1, 1.1, 1.1, 1.1, 1.2]],
+        columns=pd.period_range("2020Q1", periods=9, freq="Q"),
+    )
+    assert valuation_model.get_dividend_streak(quarterly, 4).iloc[0, -1] == 2.0
+
+
 def test_cash_productivity_and_enterprise_book_to_price():
     # (500 + 100 - 400) / 50.
     assert valuation_model.get_cash_productivity(

@@ -1,0 +1,23 @@
+,,2021,2022,2023
+AAPL,Change in Current Operating Assets,0.0576,0.0424,-0.0144
+AAPL,Change in Current Operating Liabilities,0.0541,0.0654,-0.0096
+AAPL,Change in Working Capital,0.0035,-0.023,-0.0049
+AAPL,Change in Non-Current Operating Assets,0.0267,0.0235,0.0338
+AAPL,Change in Non-Current Operating Liabilities,-0.0035,-0.0119,0.002
+AAPL,Change in Net Non-Current Operating Assets,0.0301,0.0354,0.0318
+AAPL,Change in Short Term Investments,-0.0748,-0.0086,0.0197
+AAPL,Change in Long Term Investments,0.08,-0.0201,-0.0575
+AAPL,Change in Financial Liabilities,0.0364,-0.0132,-0.0255
+AAPL,Change in Net Financial Assets,-0.0312,-0.0155,-0.0123
+AAPL,Total Accruals,0.0025,-0.0032,0.0146
+MSFT,Change in Current Operating Assets,0.0276,0.0309,0.0208
+MSFT,Change in Current Operating Liabilities,0.0379,0.0336,0.0169
+MSFT,Change in Working Capital,-0.0103,-0.0028,0.0039
+MSFT,Change in Non-Current Operating Assets,0.0849,0.1285,0.0761
+MSFT,Change in Non-Current Operating Liabilities,0.0061,0.0089,0.0088
+MSFT,Change in Net Non-Current Operating Assets,0.0788,0.1195,0.0673
+MSFT,Change in Short Term Investments,-0.0218,-0.0722,-0.0367
+MSFT,Change in Long Term Investments,0.0095,0.0026,0.0077
+MSFT,Change in Financial Liabilities,-0.0163,-0.0239,-0.0065
+MSFT,Change in Net Financial Assets,0.004,-0.0456,-0.0225
+MSFT,Total Accruals,0.0725,0.0711,0.0487

@@ -23,6 +23,9 @@ AAPL,Receivables Turnover,Lag 3,,,,
 AAPL,Inventory Turnover Ratio,Lag 1,,,-0.031,-0.0209
 AAPL,Inventory Turnover Ratio,Lag 2,,,,-0.0513
 AAPL,Inventory Turnover Ratio,Lag 3,,,,
+AAPL,Cash Turnover Ratio,Lag 1,,,0.4922,-0.0184
+AAPL,Cash Turnover Ratio,Lag 2,,,,0.4647
+AAPL,Cash Turnover Ratio,Lag 3,,,,
 AAPL,Accounts Payable Turnover Ratio,Lag 1,,,-0.143,-0.1014
 AAPL,Accounts Payable Turnover Ratio,Lag 2,,,,-0.2299
 AAPL,Accounts Payable Turnover Ratio,Lag 3,,,,
@@ -155,6 +158,9 @@ AAPL,Operating Return on Assets,Lag 3,,,,
 AAPL,Cash Return on Assets,Lag 1,,,0.1259,-0.0971
 AAPL,Cash Return on Assets,Lag 2,,,,0.0167
 AAPL,Cash Return on Assets,Lag 3,,,,
+AAPL,Cash Return on Equity,Lag 1,,,0.3255,-0.0875
+AAPL,Cash Return on Equity,Lag 2,,,,0.2096
+AAPL,Cash Return on Equity,Lag 3,,,,
 AAPL,Return on Equity,Lag 1,,,0.19,-0.02
 AAPL,Return on Equity,Lag 2,,,,0.1662
 AAPL,Return on Equity,Lag 3,,,,
@@ -287,6 +293,15 @@ AAPL,FFO to Debt,Lag 3,,,,0.7535
 AAPL,DCF to Debt,Lag 1,,0.4872,1.9913,0.1609
 AAPL,DCF to Debt,Lag 2,,,1.5083,2.1508
 AAPL,DCF to Debt,Lag 3,,,,1.5901
+AAPL,FOCF to Debt,Lag 1,,0.1348,0.2355,0.0657
+AAPL,FOCF to Debt,Lag 2,,,0.402,0.3166
+AAPL,FOCF to Debt,Lag 3,,,,0.4941
+AAPL,Short-Term Debt Ratio,Lag 1,,0.0156,0.3933,-0.107
+AAPL,Short-Term Debt Ratio,Lag 2,,,0.4151,0.2442
+AAPL,Short-Term Debt Ratio,Lag 3,,,,0.2637
+AAPL,Debt to Enterprise Value,Lag 1,,-0.1424,0.3502,
+AAPL,Debt to Enterprise Value,Lag 2,,,0.158,
+AAPL,Debt to Enterprise Value,Lag 3,,,,
 AAPL,Degree of Operating Leverage,Lag 1,,,-0.3617,0.2432
 AAPL,Degree of Operating Leverage,Lag 2,,,,-0.2064
 AAPL,Degree of Operating Leverage,Lag 3,,,,
@@ -347,6 +362,9 @@ AAPL,Dividend Yield,Lag 3,,,,
 AAPL,Weighted Dividend Yield,Lag 1,,-0.2021,0.4483,
 AAPL,Weighted Dividend Yield,Lag 2,,,0.1556,
 AAPL,Weighted Dividend Yield,Lag 3,,,,
+AAPL,Dividend Growth,Lag 1,,,1.0777,
+AAPL,Dividend Growth,Lag 2,,,,
+AAPL,Dividend Growth,Lag 3,,,,
 AAPL,Price-to-Cash-Flow,Lag 1,,-0.0016,-0.3967,
 AAPL,Price-to-Cash-Flow,Lag 2,,,-0.3977,
 AAPL,Price-to-Cash-Flow,Lag 3,,,,
@@ -410,6 +428,9 @@ AAPL,Net Share Issuance,Lag 3,,,,
 AAPL,Composite Equity Issuance,Lag 1,,,,
 AAPL,Composite Equity Issuance,Lag 2,,,,
 AAPL,Composite Equity Issuance,Lag 3,,,,
+AAPL,Composite Debt Issuance,Lag 1,,,,
+AAPL,Composite Debt Issuance,Lag 2,,,,
+AAPL,Composite Debt Issuance,Lag 3,,,,
 AAPL,Net External Financing,Lag 1,,,-0.0736,0.0203
 AAPL,Net External Financing,Lag 2,,,,-0.0518
 AAPL,Net External Financing,Lag 3,,,,
@@ -443,6 +464,9 @@ MSFT,Receivables Turnover,Lag 3,,,,
 MSFT,Inventory Turnover Ratio,Lag 1,,,-0.1479,0.0742
 MSFT,Inventory Turnover Ratio,Lag 2,,,,-0.0847
 MSFT,Inventory Turnover Ratio,Lag 3,,,,
+MSFT,Cash Turnover Ratio,Lag 1,,,0.3391,0.1628
+MSFT,Cash Turnover Ratio,Lag 2,,,,0.5571
+MSFT,Cash Turnover Ratio,Lag 3,,,,
 MSFT,Accounts Payable Turnover Ratio,Lag 1,,,-0.0277,-0.0318
 MSFT,Accounts Payable Turnover Ratio,Lag 2,,,,-0.0586
 MSFT,Accounts Payable Turnover Ratio,Lag 3,,,,
@@ -575,6 +599,9 @@ MSFT,Operating Return on Assets,Lag 3,,,,
 MSFT,Cash Return on Assets,Lag 1,,,0.0547,-0.1153
 MSFT,Cash Return on Assets,Lag 2,,,,-0.0669
 MSFT,Cash Return on Assets,Lag 3,,,,
+MSFT,Cash Return on Equity,Lag 1,,,-0.0212,-0.1858
+MSFT,Cash Return on Equity,Lag 2,,,,-0.2031
+MSFT,Cash Return on Equity,Lag 3,,,,
 MSFT,Return on Equity,Lag 1,,,0.0015,-0.1766
 MSFT,Return on Equity,Lag 2,,,,-0.1753
 MSFT,Return on Equity,Lag 3,,,,
@@ -707,6 +734,15 @@ MSFT,FFO to Debt,Lag 3,,,,
 MSFT,DCF to Debt,Lag 1,,0.7945,0.2969,0.2438
 MSFT,DCF to Debt,Lag 2,,,1.3273,0.6132
 MSFT,DCF to Debt,Lag 3,,,,1.8948
+MSFT,FOCF to Debt,Lag 1,,0.2996,0.2842,-0.0672
+MSFT,FOCF to Debt,Lag 2,,,0.6689,0.1979
+MSFT,FOCF to Debt,Lag 3,,,,0.5567
+MSFT,Short-Term Debt Ratio,Lag 1,,1.2555,-0.6233,0.9502
+MSFT,Short-Term Debt Ratio,Lag 2,,,-0.1503,-0.2653
+MSFT,Short-Term Debt Ratio,Lag 3,,,,0.6571
+MSFT,Debt to Enterprise Value,Lag 1,,-0.3716,0.2787,
+MSFT,Debt to Enterprise Value,Lag 2,,,-0.1964,
+MSFT,Debt to Enterprise Value,Lag 3,,,,
 MSFT,Degree of Operating Leverage,Lag 1,,,-0.4126,-0.165
 MSFT,Degree of Operating Leverage,Lag 2,,,,-0.5096
 MSFT,Degree of Operating Leverage,Lag 3,,,,
@@ -767,6 +803,9 @@ MSFT,Dividend Yield,Lag 3,,,,
 MSFT,Weighted Dividend Yield,Lag 1,,-0.2711,0.5533,
 MSFT,Weighted Dividend Yield,Lag 2,,,0.1322,
 MSFT,Weighted Dividend Yield,Lag 3,,,,
+MSFT,Dividend Growth,Lag 1,,,0.0385,
+MSFT,Dividend Growth,Lag 2,,,,
+MSFT,Dividend Growth,Lag 3,,,,
 MSFT,Price-to-Cash-Flow,Lag 1,,0.1839,-0.3909,
 MSFT,Price-to-Cash-Flow,Lag 2,,,-0.2789,
 MSFT,Price-to-Cash-Flow,Lag 3,,,,
@@ -830,6 +869,9 @@ MSFT,Net Share Issuance,Lag 3,,,,
 MSFT,Composite Equity Issuance,Lag 1,,,,
 MSFT,Composite Equity Issuance,Lag 2,,,,
 MSFT,Composite Equity Issuance,Lag 3,,,,
+MSFT,Composite Debt Issuance,Lag 1,,,,
+MSFT,Composite Debt Issuance,Lag 2,,,,
+MSFT,Composite Debt Issuance,Lag 3,,,,
 MSFT,Net External Financing,Lag 1,,,-0.1474,0.3345
 MSFT,Net External Financing,Lag 2,,,,0.2364
 MSFT,Net External Financing,Lag 3,,,,

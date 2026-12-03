@@ -2,44 +2,65 @@
 
 import ast
 import pathlib
+import re
 
 import pytest
 
 from tests.formula_grammar import check_formula_line
 
 PACKAGE = pathlib.Path(__file__).parent.parent / "financetoolkit"
-FORMULA_INTRODUCTION = "the formula is as follows"
+FORMULA_INTRODUCTION = "formula"
+SECTION = re.compile(r"[A-Z][a-z]+( [a-z]+)?:")
 EXEMPTIONS_FILE = pathlib.Path(__file__).parent / "formula_exemptions.txt"
 
 
 def get_formula_lines(docstring: str) -> list[str]:
     """
-    The bullets under each "The formula is as follows:" of a docstring, with their continuation
-    lines joined, so that every item is one formula line.
+    The formula lines of a docstring: the bullets after a paragraph that mentions a formula and
+    ends with a colon ("The formula is as follows:", "The formula for the X is as follows,
+    with ...:" over several lines), with their continuation lines joined, so that every item is
+    one formula line.
     """
     lines = docstring.splitlines()
     formulas: list[str] = []
+    paragraph: list[str] = []
     index = 0
 
     while index < len(lines):
-        if lines[index].strip().lower().startswith(FORMULA_INTRODUCTION):
+        stripped = lines[index].strip()
+        if not stripped:
+            paragraph = []
+            index += 1
+            continue
+        introduction = " ".join([*paragraph, stripped]).lower()
+        # A section such as Args: or Returns: is not an introduction, even when it mentions a formula.
+        in_section = bool(paragraph) and SECTION.fullmatch(paragraph[0]) is not None
+        if (
+            not stripped.startswith("- ")
+            and stripped.endswith(":")
+            and FORMULA_INTRODUCTION in introduction
+            and not in_section
+        ):
             index += 1
             while index < len(lines) and not lines[index].strip():
                 index += 1
             current = ""
             while index < len(lines):
-                stripped = lines[index].strip()
-                if stripped.startswith("- "):
+                bullet = lines[index].strip()
+                if bullet.startswith("- "):
                     if current:
                         formulas.append(current)
-                    current = stripped
-                elif stripped and current and lines[index].startswith(" "):
-                    current = f"{current} {stripped}"
+                    current = bullet
+                elif bullet and current and lines[index].startswith(" "):
+                    current = f"{current} {bullet}"
                 else:
                     break
                 index += 1
             if current:
                 formulas.append(current)
+            paragraph = []
+            continue
+        paragraph.append(stripped)
         index += 1
 
     return formulas
@@ -104,6 +125,11 @@ def test_the_exemptions_only_hold_functions_that_still_fail():
             ["- A = B / C", "- D = E + F"],
         ),
         ("No formula here.\n\n- A = B", []),
+        (
+            "The formula for the spread is as follows,\nwith T the maturity:\n\n- S = Y_T - Y_2\n\nNotes:",
+            ["- S = Y_T - Y_2"],
+        ),
+        ("The parameters are:\n\n- `window`: the number of periods", []),
     ],
 )
 def test_the_formula_lines_are_the_bullets_under_the_introduction(docstring, expected):

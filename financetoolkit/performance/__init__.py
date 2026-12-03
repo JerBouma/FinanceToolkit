@@ -16,6 +16,7 @@ _MODULES = {
         "get_52_week_high_ratio",
         "get_information_discreteness",
         "get_maximum_daily_return",
+        "get_momentum",
         "get_residual_momentum",
         "get_time_series_momentum",
     ],
@@ -221,6 +222,7 @@ __all__ = [
     "get_maximum_daily_return",
     "get_minimum_track_record_length",
     "get_modified_jensens_alpha",
+    "get_momentum",
     "get_monotonicity_test",
     "get_morningstar_risk_adjusted_return",
     "get_omega_excess_return",
@@ -290,6 +292,7 @@ if TYPE_CHECKING:
         get_52_week_high_ratio,
         get_information_discreteness,
         get_maximum_daily_return,
+        get_momentum,
         get_residual_momentum,
         get_time_series_momentum,
     )

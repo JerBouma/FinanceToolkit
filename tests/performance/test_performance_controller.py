@@ -2441,3 +2441,23 @@ def test_the_last_rolling_win_rate_is_that_of_the_last_returns(performance_modul
         performance_model.get_win_rate(last_returns, benchmark, "up").round(4),
         check_names=False,
     )
+
+
+def test_get_momentum(recorder, performance_module):
+    recorder.capture(performance_module.get_momentum())
+    recorder.capture(performance_module.get_momentum(method="short_term_reversal"))
+    recorder.capture(
+        performance_module.get_momentum(method="seasonal", years=(1, 1)).iloc[-6:]
+    )
+
+
+def test_get_momentum_compounds_the_monthly_returns(performance_module):
+    returns = performance_module.get_returns(period="monthly", rounding=15)
+    momentum = performance_module.get_momentum(rounding=15)
+
+    window = returns.loc[:, momentum.columns].iloc[-12:-1]
+    assert momentum.iloc[-1].to_numpy() == pytest.approx(
+        ((1 + window).prod() - 1).to_numpy()
+    )
+    with pytest.raises(InvalidArgumentError):
+        performance_module.get_momentum(method="twelve_minus_two")

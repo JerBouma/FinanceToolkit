@@ -92,7 +92,7 @@ from financetoolkit.fixedincome.sources import (
 )
 from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.options import options_model
-from financetoolkit.performance import performance_model
+from financetoolkit.performance import factor_data_model, performance_model
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") != "1",
@@ -841,6 +841,19 @@ SOURCES = {
         "monthly",
         (-0.25, 0.25),
     ),
+    # The broker-dealer balance sheet of the Financial Accounts (Z.1), about ten weeks after each quarter.
+    "Federal Reserve Financial Accounts broker-dealer leverage": (
+        lambda: factor_data_model.obtain_broker_dealer_balance_sheet()
+        .pipe(
+            lambda sheet: factor_data_model.get_broker_dealer_leverage(
+                sheet["Total Financial Assets"], sheet["Total Liabilities"]
+            )
+        )
+        .to_frame(),
+        "Leverage",
+        "quarterly",
+        (2, 100),
+    ),
     "Kenneth French momentum factor": (
         performance_model.obtain_carhart_momentum_dataset,
         "Mom",
@@ -999,6 +1012,18 @@ STATIC_SOURCES = {
         lambda: ngfs_model.get_carbon_price("Net Zero 2050", "REMIND-MAgPIE"),
         "World",
         (1, 100_000),
+    ),
+    # The q-factors of Hou, Xue and Zhang, daily, republished once a year through December.
+    "global-q.org q-factors": (
+        factor_data_model.obtain_q_factor_dataset,
+        "ROE",
+        (-0.1, 0.1),
+    ),
+    # The Pastor-Stambaugh liquidity factors, monthly, republished about once a year.
+    "Pastor-Stambaugh liquidity factors": (
+        factor_data_model.obtain_liquidity_factor_dataset,
+        "Innovation",
+        (-0.5, 0.5),
     ),
 }
 

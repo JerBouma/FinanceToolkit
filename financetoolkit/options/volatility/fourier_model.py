@@ -76,21 +76,35 @@ def get_fourier_price(
     (the forward is the expected price). Every model below is written in that form, which
     leaves the rate and dividend yield to this function.
 
-    The formulas are as follows:
+    The formula for Lewis is as follows:
 
-    - Lewis: Call = S * e^(—qT) — √(F * K) * e^(—rT) / π * ∫_0^∞ Re[e^(iu * ln(F / K)) * φ(u — i/2)] / (u² + 1/4) du
-    - COS: Put = e^(—rT) * Σ'_k Re[φ(u_k) * e^(—i * u_k * a)] * V_k, u_k = kπ / (b — a)
-    - V_k = 2K / (b — a) * (ψ_k(a', 0) — χ_k(a', 0)), on the log-moneyness y = ln(F / K) + X over [a', b']
-    - Carr-Madan: Call(k) = e^(—αk) / π * ∫_0^∞ Re[e^(—ivk) * ψ(v)] dv, k = ln K
-    - ψ(v) = e^(—rT) * φ_lnS(v — (α + 1)i) / (α² + α — v² + i(2α + 1)v)
-    - Put = Call — S * e^(—qT) + K * e^(—rT) (put-call parity) for Lewis and Carr-Madan
+    - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
+      Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi(u - i / 2)) / (u^2 + 1 / 4))
+
+    The formula for COS is as follows:
+
+    - Put = exp(-r * T) * sum(k=0..N-1, c_k * Re(phi(u_k) * exp(-i * u_k * a)) * V_k)
+    - u_k = k * pi / (b - a)
+    - V_k = 2 * K / (b - a) * (psi_k(a_Y, 0) - chi_k(a_Y, 0))
+
+    The formula for Carr-Madan is as follows:
+
+    - Call(k) = exp(-alpha * k) / pi * Integral(0, Infinity, Re(exp(-i * v * k) * psi(v)))
+    - psi(v) = exp(-r * T) * phi_lnS(v - (alpha + 1) * i) / (alpha^2 + alpha - v^2 + i * (2 * alpha + 1) * v)
+    - where phi_lnS(v) = exp(i * v * ln(F)) * phi(v)
+
+    The formula for the put of Lewis and Carr-Madan (put-call parity) is as follows:
+
+    - Put = Call - S * exp(-q * T) + K * exp(-r * T)
 
     Where S is the stock price, K is the strike price, r is the continuously compounded
     risk-free rate, q is the continuous dividend yield, T is the time to expiration in years,
-    Σ' halves the first term, [a, b] is the truncation range of X (its first cumulant plus and
-    minus ten times √(c2 + √c4), the cumulants taken by central differences of ln E[e^(sX)]),
-    a' and b' are the same range around ln(F / K), χ_k and ψ_k are the cosine coefficients of
-    e^y and 1 on [a', 0], α is the damping factor and φ_lnS(v) = e^(iv * ln F) * φ(v).
+    Re is the real part, i the imaginary unit, Integral(0, Infinity, f) the integral of f from 0 to infinity,
+    N the number of COS terms, c_k is 1/2 for k = 0 and 1 otherwise, [a, b] is the truncation range of X (its
+    first cumulant plus and minus ten times √(c2 + √c4), the cumulants taken by central differences of
+    ln E[e^(sX)]), a_Y and b_Y are the same range around ln(F / K) on the log-moneyness Y = ln(F / K) + X, χ_k
+    and ψ_k are the cosine coefficients of e^Y and 1 on [a_Y, 0], k in Carr-Madan is the log strike ln K and α
+    is the damping factor.
 
     The Lewis integral is integrated adaptively to a tolerance of 1e-13 per unit of the strike,
     which makes it the most precise and the default. The COS method needs one evaluation of φ

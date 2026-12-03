@@ -110,11 +110,12 @@ def _option_beyond(
     """
     The present value of a European option (strike K, expiring at T) held at a decision time
     t < T only where the stock price then lies beyond a boundary B, the building block of
-    Geske (1979):
+    Geske (1979). With I_B = 1 when η * S(t) > η * B and 0 otherwise, the formula is as follows:
 
-    - e^(-rt) * E[V(S(t), T - t) * 1{ηS(t) > ηB}] = φ * [S * e^(-qT) * M(ηa1, φd1; ηφρ) - K * e^(-rT) * M(ηa2, φd2; ηφρ)]
+    - exp(-r * t) * E(V(S(t), T - t) * I_B) = phi * (S * exp(-q * T) * M(eta * a_1, phi * d_1, eta * phi * rho) -
+      K * exp(-r * T) * M(eta * a_2, phi * d_2, eta * phi * rho))
 
-    With a1 and a2 the decision terms at B over t (see _decision_terms), d1 and d2 the
+    With a_1 and a_2 the decision terms at B over t (see _decision_terms), d_1 and d_2 the
     Black-Scholes terms of K over T, ρ = √(t / T), φ = 1 for a call and -1 for a put, η = 1
     for the region above B and -1 for the region below it, and M the bivariate standard normal
     distribution function.
@@ -173,20 +174,26 @@ def get_chooser_option(
     A simple chooser (put_strike_price and put_time_to_expiration left out) chooses between a
     call and a put with the same strike K and expiration T. By put-call parity at the choice
     time t it is a call on (K, T) plus a put on (K * e^(-(r - q)(T - t)), t), scaled by
-    e^(-q(T - t)):
+    e^(-q(T - t)). The formula is as follows:
 
-    - Simple Chooser = S * e^(-qT) * N(d) - K * e^(-rT) * N(d - σ√T) - S * e^(-qT) * N(-y) + K * e^(-rT) * N(-y + σ√t)
-    - d = (ln(S / K) + (r - q + σ²/2) * T) / (σ√T)
-    - y = (ln(S / K) + (r - q) * T + σ²t/2) / (σ√t)
+    - Simple Chooser = S * exp(-q * T) * N(d) - K * exp(-r * T) * N(d - sigma * sqrt(T)) - S * exp(-q * T) * N(-y) +
+      K * exp(-r * T) * N(-y + sigma * sqrt(t))
+    - d = (ln(S / K) + (r - q + sigma^2 / 2) * T) / (sigma * sqrt(T))
+    - y = (ln(S / K) + (r - q) * T + sigma^2 * t / 2) / (sigma * sqrt(t))
 
-    A complex chooser chooses between a call (Kc, Tc) and a put (Kp, Tp) with their own strike
+    A complex chooser chooses between a call (K_c, T_c) and a put (K_p, T_p) with their own strike
     and expiration. At t the holder takes the call above the critical price I where both are
-    worth the same, c(I, Kc, Tc - t) = p(I, Kp, Tp - t), and the put below it:
+    worth the same, c(I, K_c, T_c - t) = p(I, K_p, T_p - t), and the put below it. The formula for the
+    complex chooser is as follows:
 
-    - Complex Chooser = S * e^(-q Tc) * M(a1, d1c; ρc) - Kc * e^(-r Tc) * M(a2, d2c; ρc)
-      - S * e^(-q Tp) * M(-a1, -d1p; ρp) + Kp * e^(-r Tp) * M(-a2, -d2p; ρp)
-    - a1 = (ln(S / I) + (r - q + σ²/2) * t) / (σ√t), a2 = a1 - σ√t
-    - d1c, d2c and d1p, d2p are the Black-Scholes terms of (Kc, Tc) and (Kp, Tp), ρc = √(t / Tc) and ρp = √(t / Tp)
+    - Complex Chooser = S * exp(-q * T_c) * M(a_1, d_{1,c}, rho_c) - K_c * exp(-r * T_c) * M(a_2, d_{2,c}, rho_c) -
+      S * exp(-q * T_p) * M(-a_1, -d_{1,p}, rho_p) + K_p * exp(-r * T_p) * M(-a_2, -d_{2,p}, rho_p)
+    - a_1 = (ln(S / I) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+    - a_2 = a_1 - sigma * sqrt(t)
+    - rho_c = sqrt(t / T_c)
+    - rho_p = sqrt(t / T_p)
+
+    Where d_{1,c}, d_{2,c} and d_{1,p}, d_{2,p} are the Black-Scholes terms of (K_c, T_c) and (K_p, T_p).
 
     Where S is the stock price, r the continuously compounded risk-free rate, q the continuous
     dividend yield, σ the volatility, N the standard normal and M the bivariate standard normal
@@ -424,15 +431,18 @@ def get_compound_option(
     or less (put) than K1, which for a call on a call happens above the critical price S* with
     V(S*, K2, T2 - T1) = K1. With ψ = 1 for a compound call and -1 for a compound put, φ = 1 for
     an underlying call and -1 for an underlying put, and η = ψφ the side of S* on which it is
-    exercised:
+    exercised, the formula is as follows:
 
-    - Compound = ψ * [φ * (S * e^(-q T2) * M(ηa1, φd1; ηφρ) - K2 * e^(-r T2) * M(ηa2, φd2; ηφρ))
-      - K1 * e^(-r T1) * N(ηa2)]
-    - a1 = (ln(S / S*) + (r - q + σ²/2) * T1) / (σ√T1), a2 = a1 - σ√T1
-    - d1 = (ln(S / K2) + (r - q + σ²/2) * T2) / (σ√T2), d2 = d1 - σ√T2, ρ = √(T1 / T2)
+    - Compound = psi * (phi * (S * exp(-q * T_2) * M(eta * a_1, phi * d_1, eta * phi * rho) -
+      K_2 * exp(-r * T_2) * M(eta * a_2, phi * d_2, eta * phi * rho)) - K_1 * exp(-r * T_1) * N(eta * a_2))
+    - a_1 = (ln(S / S_star) + (r - q + sigma^2 / 2) * T_1) / (sigma * sqrt(T_1))
+    - a_2 = a_1 - sigma * sqrt(T_1)
+    - d_1 = (ln(S / K_2) + (r - q + sigma^2 / 2) * T_2) / (sigma * sqrt(T_2))
+    - d_2 = d_1 - sigma * sqrt(T_2)
+    - rho = sqrt(T_1 / T_2)
 
-    which for a call on a call is the formula of Geske (1979): S * e^(-q T2) * M(a1, d1; ρ)
-    - K2 * e^(-r T2) * M(a2, d2; ρ) - K1 * e^(-r T1) * N(a2). Where S is the stock price, r the
+    For a call on a call this is the formula of Geske (1979), S * e^(-q T2) * M(a1, d1; ρ)
+    minus K2 * e^(-r T2) * M(a2, d2; ρ) minus K1 * e^(-r T1) * N(a2). Where S is the stock price, r the
     continuously compounded risk-free rate, q the continuous dividend yield, σ the volatility,
     N the standard normal and M the bivariate standard normal distribution function. A put is
     worth at most K2 * e^(-r(T2 - T1)) at T1, so for a compound strike above it S* is 0: a call
@@ -593,13 +603,17 @@ def get_forward_start_option(
     well.
 
     The option on S(T) with strike α * S(t1) is S(t1) times an option on a unit stock price
-    with strike α, so its value at t1 is S(t1) * BS(1, α, T - t1). Taken back to today:
+    with strike α, so its value at t1 is S(t1) * BS(1, α, T - t1). Taken back to today, the formula is as
+    follows:
 
-    - Forward Start = S * e^(-q t1) * BS(1, α, T - t1), the payoff max(S(T) - α * S(t1), 0) for a call
-    - Performance = e^(-r t1) * BS(1, α, T - t1), the payoff max(S(T) / S(t1) - α, 0) for a call
-    - BS(1, α, τ) = e^(-qτ) * N(d1) - α * e^(-rτ) * N(d1 - σ√τ), d1 = (ln(1 / α) + (r - q + σ²/2) * τ) / (σ√τ)
+    - Forward Start = S * exp(-q * t_1) * BS(1, alpha, T - t_1)
+    - Performance = exp(-r * t_1) * BS(1, alpha, T - t_1)
+    - BS(1, alpha, tau) = exp(-q * tau) * N(d_1) - alpha * exp(-r * tau) * N(d_1 - sigma * sqrt(tau))
+    - d_1 = (ln(1 / alpha) + (r - q + sigma^2 / 2) * tau) / (sigma * sqrt(tau))
 
-    for a call, and the Black-Scholes put on the unit stock price for a put. Where S is the
+    The forward-start call pays max(S(T) - α * S(t1), 0) and the performance call max(S(T) / S(t1) - α, 0).
+    BS is the Black-Scholes call on the unit stock price for a call, and the Black-Scholes put on the unit
+    stock price for a put. Where S is the
     stock price, r the continuously compounded risk-free rate, q the continuous dividend
     yield, σ the volatility and N the standard normal distribution function. A performance
     option is a forward-start option divided by S only when r = q.
@@ -714,10 +728,11 @@ def get_cliquet_option(
     The same series of performance options is priced as well.
 
     With reset times t1 < t2 < ... < tn and t(n+1) = T the last period's end, the cliquet is the
-    sum of the forward-start options over each period (see get_forward_start_option):
+    sum of the forward-start options over each period (see get_forward_start_option). The formula is as
+    follows:
 
-    - Cliquet = Σ S * e^(-q ti) * BS(1, α, t(i+1) - ti)
-    - Performance Cliquet = Σ e^(-r ti) * BS(1, α, t(i+1) - ti)
+    - Cliquet = sum(i=1..n, S * exp(-q * t_i) * BS(1, alpha, t_{i+1} - t_i))
+    - Performance Cliquet = sum(i=1..n, exp(-r * t_i) * BS(1, alpha, t_{i+1} - t_i))
 
     Where S is the stock price, r the continuously compounded risk-free rate, q the continuous
     dividend yield and BS(1, α, τ) the Black-Scholes value of an option on a unit stock price
@@ -824,27 +839,34 @@ def get_extendible_option(
     Calculate the price of an extendible option: what a European option with strike K1 expiring
     at t1 is worth when its life can be extended to T2 with a new strike K2 (Longstaff, 1990).
 
-    - Holder-extendible: at t1 the holder exercises, lets the option expire
-      or pays the extension fee A to hold an option on (K2, T2) instead, whichever is worth
-      most.
-    - Writer-extendible: an option that is out of the money at t1 is extended
-      to (K2, T2) automatically, so the holder receives the extended option instead of nothing.
+    A holder-extendible option lets the holder at t1 exercise, let the option expire or pay the extension
+    fee A to hold an option on (K2, T2) instead, whichever is worth most. A writer-extendible option that is
+    out of the money at t1 is extended to (K2, T2) automatically, so the holder receives the extended option
+    instead of nothing.
 
     Both are the vanilla option on (K1, t1) plus the extended option over the region where it
     replaces the vanilla payoff. With V the Black-Scholes option on (K2, T2 - t1), the
     holder of a call extends between I1 with V(I1) = A and I2 with V(I2) - A = I2 - K1, and the
-    holder of a put between I1 with V(I1) - A = K1 - I1 and I2 with V(I2) = A:
+    holder of a put between I1 with V(I1) - A = K1 - I1 and I2 with V(I2) = A. With φ = 1 for a call and
+    -1 for a put, the formula is as follows:
 
-    - Holder Call = S * e^(-q t1) * N(a1(I2)) - K1 * e^(-r t1) * N(a2(I2)) + C(I1) - C(I2)
-      - A * e^(-r t1) * [N(a2(I1)) - N(a2(I2))]
-    - Holder Put = K1 * e^(-r t1) * N(-a2(I1)) - S * e^(-q t1) * N(-a1(I1)) + C(I1) - C(I2)
-      - A * e^(-r t1) * [N(a2(I1)) - N(a2(I2))]
-    - Writer Call = c(S, K1, t1) + S * e^(-q T2) * M(-a1(K1), d1; -ρ) - K2 * e^(-r T2) * M(-a2(K1), d2; -ρ)
-    - Writer Put = p(S, K1, t1) + K2 * e^(-r T2) * M(a2(K1), -d2; -ρ) - S * e^(-q T2) * M(a1(K1), -d1; -ρ)
-    - a1(B) = (ln(S / B) + (r - q + σ²/2) * t1) / (σ√t1), a2(B) = a1(B) - σ√t1
-    - d1 = (ln(S / K2) + (r - q + σ²/2) * T2) / (σ√T2), d2 = d1 - σ√T2, ρ = √(t1 / T2)
-    - C(B) = φ * [S * e^(-q T2) * M(a1(B), φd1; φρ) - K2 * e^(-r T2) * M(a2(B), φd2; φρ)], the extended
-      option where S(t1) > B, with φ = 1 for a call and -1 for a put
+    - Holder Call = S * exp(-q * t_1) * N(a_1(I_2)) - K_1 * exp(-r * t_1) * N(a_2(I_2)) + C(I_1) - C(I_2) -
+      A * exp(-r * t_1) * (N(a_2(I_1)) - N(a_2(I_2)))
+    - Holder Put = K_1 * exp(-r * t_1) * N(-a_2(I_1)) - S * exp(-q * t_1) * N(-a_1(I_1)) + C(I_1) - C(I_2) -
+      A * exp(-r * t_1) * (N(a_2(I_1)) - N(a_2(I_2)))
+    - Writer Call = c(S, K_1, t_1) + S * exp(-q * T_2) * M(-a_1(K_1), d_1, -rho) -
+      K_2 * exp(-r * T_2) * M(-a_2(K_1), d_2, -rho)
+    - Writer Put = p(S, K_1, t_1) + K_2 * exp(-r * T_2) * M(a_2(K_1), -d_2, -rho) -
+      S * exp(-q * T_2) * M(a_1(K_1), -d_1, -rho)
+    - a_1(B) = (ln(S / B) + (r - q + sigma^2 / 2) * t_1) / (sigma * sqrt(t_1))
+    - a_2(B) = a_1(B) - sigma * sqrt(t_1)
+    - d_1 = (ln(S / K_2) + (r - q + sigma^2 / 2) * T_2) / (sigma * sqrt(T_2))
+    - d_2 = d_1 - sigma * sqrt(T_2)
+    - rho = sqrt(t_1 / T_2)
+    - C(B) = phi * (S * exp(-q * T_2) * M(a_1(B), phi * d_1, phi * rho) -
+      K_2 * exp(-r * T_2) * M(a_2(B), phi * d_2, phi * rho))
+
+    Where C(B) is the extended option where S(t1) > B.
 
     Where S is the stock price, r the continuously compounded risk-free rate, q the continuous
     dividend yield, σ the volatility, N the standard normal and M the bivariate standard normal
@@ -1070,16 +1092,20 @@ def get_quanto_option(
     exchange rate E (Reiner, 1992).
 
     Paying at a fixed rate makes the stock drift at r_f - q - ρσσ_E in the domestic risk-neutral
-    measure, so the option is a Black-Scholes option with a quanto-adjusted dividend yield:
+    measure, so the option is a Black-Scholes option with a quanto-adjusted dividend yield q_Q. The
+    formula is as follows:
 
-    - Quanto = E * BS(S, K, r, q', σ, T), q' = q + r - r_f + ρ * σ * σ_E
-    - Quanto Call = E * [S * e^((r_f - q - ρσσ_E - r)T) * N(d1) - K * e^(-rT) * N(d1 - σ√T)]
-    - d1 = (ln(S / K) + (r_f - q - ρσσ_E + σ²/2) * T) / (σ√T)
+    - Quanto = E * BS(S, K, r, q_Q, sigma, T)
+    - q_Q = q + r - r_f + rho * sigma * sigma_E
+    - Quanto Call = E * (S * exp((r_f - q - rho * sigma * sigma_E - r) * T) * N(d_1) -
+      K * exp(-r * T) * N(d_1 - sigma * sqrt(T)))
+    - d_1 = (ln(S / K) + (r_f - q - rho * sigma * sigma_E + sigma^2 / 2) * T) / (sigma * sqrt(T))
 
     With a start time t1 above 0 it is a quanto forward-start option, whose strike is set at t1
-    to the same share K / S of the stock price then (see get_forward_start_option):
+    to the same share K / S of the stock price then (see get_forward_start_option). The formula for the
+    quanto forward-start option is as follows:
 
-    - Quanto Forward Start = E * S * e^(-q' t1) * BS(1, K / S, r, q', σ, T - t1)
+    - Quanto Forward Start = E * S * exp(-q_Q * t_1) * BS(1, K / S, r, q_Q, sigma, T - t_1)
 
     Where S and K are the stock and strike price in the foreign currency, r the domestic and
     r_f the foreign continuously compounded risk-free rate, q the continuous dividend yield, σ

@@ -27,19 +27,19 @@ def get_delta_hedging_profit_and_loss(
     and delta hedging it until expiration: how much the hedged seller gains or loses on one
     or more price paths (Hull, 2022, chapter 19).
 
-    The seller receives the option value, buys the delta in shares, keeps the rest in cash
-    at the risk free rate and rebalances to the new delta every `rebalancing_interval`
-    observations:
+    The seller receives the option value V_0, the Black-Scholes value at the volatility σ, buys the delta Δ_i
+    in shares, the Black-Scholes delta at t_i with the hedging volatility (σ unless given), keeps the rest in
+    cash at the risk free rate and rebalances to the new delta every `rebalancing_interval` observations. The
+    formula is as follows:
 
-        - V_0 = Black-Scholes value at the volatility σ
-        - Δ_i = Black-Scholes delta at t_i, with the hedging volatility (σ unless given)
-        - Cash_0 = V_0 - Δ_0 S_0 - k |Δ_0| S_0
-        - Cash_(i+1) = Cash_i e^(r Δt) + Δ_i D_(i+1) - (Δ_(i+1) - Δ_i) S_(i+1) - k |Δ_(i+1) - Δ_i| S_(i+1)
-        - P&L = e^(-rT) [Cash_T + Δ_T S_T - Payoff(S_T)]
+        - Cash_0 = V_0 - Delta_0 * S_0 - k * abs(Delta_0) * S_0
+        - Cash_{i+1} = Cash_i * exp(r * Delta t) + Delta_i * D_{i+1} - (Delta_{i+1} - Delta_i) * S_{i+1} -
+          k * abs(Delta_{i+1} - Delta_i) * S_{i+1}
+        - PnL = exp(-r * T) * (Cash_T + Delta_T * S_T - Payoff(S_T))
 
     with the proportional transaction cost k, paid on the value of every trade, and the
-    dividend D per share paid while the shares are held. At expiration the hedge moves to the
-    position the option settles with, one share for a call that expires in the money (minus
+    dividend D per share paid while the shares are held. PnL is the profit and loss (P&L). At expiration the
+    hedge moves to the position the option settles with, one share for a call that expires in the money (minus
     one for a put) and none otherwise, as in Hull's example, so that trade costs as well.
 
     With continuous rebalancing and no costs the profit and loss is zero when the stock
@@ -187,9 +187,9 @@ def get_delta_hedging_simulation(
     Motion paths of the stock, each hedged with get_delta_hedging_profit_and_loss.
 
     The option is sold at the implied volatility and hedged with its delta, while the stock
-    moves with the volatility given:
+    moves with the volatility given, with Z a standard normal draw. The formula is as follows:
 
-        - S(t + Δt) = S(t) e^((μ - q - σ² / 2) Δt + σ sqrt(Δt) Z), Z ~ N(0, 1)
+        - S(t+Delta t) = S(t) * exp((mu - q - sigma^2 / 2) * Delta t + sigma * sqrt(Delta t) * Z)
 
     with the drift μ (the risk free rate unless given), observed `steps` times and rebalanced
     every `rebalancing_interval` observations. With the implied volatility equal to the
@@ -271,11 +271,12 @@ def get_hedging_error_approximation(
     """
     Calculate the approximate standard deviation of the hedging error of an option delta
     hedged at discrete times: how far the profit and loss of the hedge typically strays from
-    zero, from Boyle and Emanuel (1980) and Derman and Kamal (1999):
+    zero, from Boyle and Emanuel (1980) and Derman and Kamal (1999). The formula is as follows:
 
-        - σ_P&L ≈ sqrt(π / 4) × Vega × σ / sqrt(N)
+        - sigma_PnL = sqrt(pi / 4) * Vega * sigma / sqrt(N)
 
-    with the Black-Scholes vega (per unit of volatility) and N rebalances. Each rebalance
+    with the Black-Scholes vega (per unit of volatility) and N rebalances; σ_PnL approximates the standard
+    deviation of the profit and loss. Each rebalance
     leaves an error of ½ Γ S² (σ² Δt - (ΔS / S)²); summed over the life of an at-the-money
     option their variance gives this result, which holds for calls and puts alike. Away from
     the money the gamma is spread unevenly over the life, so the approximation is less close.

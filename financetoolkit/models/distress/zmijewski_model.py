@@ -55,7 +55,7 @@ def get_zmijewski_score(
 
     The formula is as follows:
 
-        X = -4.336 - 4.513 * (Net Income / Total Assets) + 5.679 * (Total Liabilities / Total Assets) -
+        - X = -4.336 - 4.513 * (Net Income / Total Assets) + 5.679 * (Total Liabilities / Total Assets) -
           0.004 * (Current Assets / Current Liabilities)
 
     Also known as: Zmijewski Score, ZFC score, bankruptcy prediction, financial distress score.
@@ -106,7 +106,7 @@ def get_zmijewski_bankruptcy_probability(
 
     The formula is as follows:
 
-        - P(bankruptcy) = Phi(X)
+        - Bankruptcy Probability = Phi(X)
 
     Where Phi is the cumulative distribution function of the standard normal distribution and X is the
     Zmijewski Score.

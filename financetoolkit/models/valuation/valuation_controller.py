@@ -114,13 +114,14 @@ class ValuationModels:
         Cash and marketable securities are deducted together (Damodaran), the same Enterprise Value
         as toolkit.ratios.get_enterprise_value returns.
 
+        The share price is the traded close at the end of each quarter or year, and the shares
+        are the Weighted Average Shares without dilution when `diluted` is False.
+
         The formula is as follows:
 
-        - Market Capitalization = Share Price * Weighted Average Shares Diluted (Weighted
-          Average Shares without dilution), with the share price the traded close at the end of
-          each quarter or year
-        - Enterprise Value = Market Capitalization + Total Debt + Preferred Equity + Minority Interest -
-          Cash and Cash Equivalents - Short Term Investments
+            - Market Capitalization = Share Price * Weighted Average Shares Diluted
+            - Enterprise Value = Market Capitalization + Total Debt + Preferred Equity + Minority Interest -
+              Cash and Cash Equivalents - Short Term Investments
 
         This breakdown is displayed in a DataFrame for each company and includes the option to show growth values as well.
 
@@ -265,7 +266,7 @@ class ValuationModels:
         The formula is as follows:
 
             - Market Value of Equity = Share Price * Total Shares Outstanding
-            - Tobin's Q Ratio = (Market Value of Equity + Total Liabilities) / Total Assets
+            - Tobin Q Ratio = (Market Value of Equity + Total Liabilities) / Total Assets
 
         Tobin's Q Ratio can be interpreted as follows:
 
@@ -607,7 +608,7 @@ class ValuationModels:
             - Cost of Equity = Risk Free Rate + Beta * Market Risk Premium
             - Cost of Debt = Interest Expense / Total Debt
             - WACC = (Market Value of Equity / Total Market Value) * Cost of Equity +
-            (Market Value of Debt / Total Market Value) * Cost of Debt * (1 — Corporate Tax Rate)
+              (Market Value of Debt / Total Market Value) * Cost of Debt * (1 - Corporate Tax Rate)
 
         Cost of Equity (Re): The cost of equity represents the return required by the company's shareholders or
         equity investors. It is the cost of raising funds by selling equity (such as common stock). The cost
@@ -1127,38 +1128,43 @@ class ValuationModels:
 
         The formula for Easton's model is as follows:
 
-            - PEG: r = √((EPS₂ − EPS₁) / P₀)
-            - MPEG: r = A + √(A² + (EPS₂ − EPS₁) / P₀)
-            - A = DPS₁ / (2 × P₀)
+            - r_PEG = sqrt((EPS_2 - EPS_1) / P_0)
+            - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
+            - where A = DPS_1 / (2 * P_0)
 
-        The MPEG rate is the positive root of Easton's valuation equation P₀ = EPS₁ / r + (EPS₂ +
-        r × DPS₁ − (1 + r) × EPS₁) / r², which assumes the abnormal growth in earnings stays
-        constant after the second year; the PEG rate leaves the dividends out (DPS₁ = 0).
+        The first line is the PEG rate, the second the MPEG rate. The MPEG rate is the positive
+        root of Easton's valuation equation P_0 = EPS_1 / r + (EPS_2 + r * DPS_1 - (1 + r) *
+        EPS_1) / r^2, which assumes the abnormal growth in earnings stays constant after the
+        second year; the PEG rate leaves the dividends out (DPS_1 = 0).
 
         The formula for the Gebhardt, Lee and Swaminathan model is as follows:
 
-            - P₀ = B₀ + Σ (FROEₜ − r) × Bₜ₋₁ / (1 + r)ᵗ for t = 1 to 11 + (FROE₁₂ − r) × B₁₁ / (r × (1 + r)¹¹)
-            - FROEₜ = EPSₜ / Bₜ₋₁ for t = 1 to 3
-            - FROEₜ = FROE₃ + (t − 3) / 9 × (Target ROE − FROE₃) for t = 4 to 12
-            - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+            - P_0 = B_0 + sum(t=1..11, (FROE_t - r) * B(t-1) / (1 + r)^t) + (FROE_12 - r) * B_11 / (r * (1 + r)^11)
+            - FROE_t = EPS_t / B(t-1) if t <= 3
+            - FROE_t = FROE_3 + (t - 3) / 9 * (Target ROE - FROE_3) if t >= 4
+            - B_t = B(t-1) + FROE_t * B(t-1) * (1 - Payout Ratio)
+
+        FROE_t is the forecast return on equity of year t, up to year 12.
 
         The formula for the Claus and Thomas model is as follows:
 
-            - P₀ = B₀ + Σ AEₜ / (1 + r)ᵗ for t = 1 to 5 + AE₅ × (1 + g) / ((r − g) × (1 + r)⁵)
-            - AEₜ = EPSₜ − r × Bₜ₋₁, with Bₜ as above
-            - g = Risk-Free Rate − 3%
+            - P_0 = B_0 + sum(t=1..5, AE_t / (1 + r)^t) + AE_5 * (1 + g) / ((r - g) * (1 + r)^5)
+            - AE_t = EPS_t - r * B(t-1)
+            - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
+            - g = Risk Free Rate - 0.03
 
         The formula for the Ohlson and Juettner-Nauroth model (as Gode and Mohanram, 2003,
         implement it) is as follows:
 
-            - r = A + √(A² + EPS₁ / P₀ × (g₂ − g))
-            - A = ½ × (g + DPS₁ / P₀), g₂ = (EPS₂ − EPS₁) / EPS₁
-            - g = Risk-Free Rate − 3%
+            - r = A + sqrt(A^2 + EPS_1 / P_0 * (g_2 - g))
+            - where A = 0.5 * (g + DPS_1 / P_0)
+            - where g_2 = (EPS_2 - EPS_1) / EPS_1
+            - g = Risk Free Rate - 0.03
 
         The formula for the Gordon growth model (as Hou, van Dijk and Zhang, 2012, apply it) is
         as follows:
 
-            - r = EPS₁ / P₀
+            - r = EPS_1 / P_0
 
         The average is the mean of the five rates (Easton, Gebhardt-Lee-Swaminathan,
         Claus-Thomas, Ohlson-Juettner-Nauroth and Gordon) that are available for a period.
@@ -1441,10 +1447,11 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - V = B₀ + (FROE₁ − r) × B₀ / (1 + r) + (FROE₂ − r) × B₁ / (1 + r)² + (FROE₃ − r) × B₂ / ((1 + r)² × r)
-            - FROEₜ = EPSₜ / Bₜ₋₁
-            - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
-            - Value to Price = V / P₀
+            - V = B_0 + (FROE_1 - r) * B_0 / (1 + r) + (FROE_2 - r) * B_1 / (1 + r)^2 + (FROE_3 - r) * B_2 /
+              ((1 + r)^2 * r)
+            - FROE_t = EPS_t / B(t-1)
+            - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
+            - Value to Price = V / P_0
 
         Where B₀ is the book value of common equity per share at the end of the period, EPSₜ the
         analyst consensus EPS of the t-th fiscal year after it, P₀ the share price and r the cost
@@ -1599,10 +1606,13 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - ROEₜ = Long-Run ROE + 0.57ᵗ × (ROE₀ − Long-Run ROE)
-            - Growthₜ = Long-Run Growth + 0.24ᵗ × (Growth₀ − Long-Run Growth)
-            - Bₜ = Bₜ₋₁ × (1 + Growthₜ), Eₜ = ROEₜ × Bₜ₋₁, CFₜ = Eₜ − (Bₜ − Bₜ₋₁)
-            - Duration = Σ t × CFₜ / (1 + r)ᵗ / P + (T + (1 + r) / r) × (P − Σ CFₜ / (1 + r)ᵗ) / P
+            - ROE_t = Long Run ROE + 0.57^t * (ROE_0 - Long Run ROE)
+            - Growth_t = Long Run Growth + 0.24^t * (Growth_0 - Long Run Growth)
+            - B_t = B(t-1) * (1 + Growth_t)
+            - E_t = ROE_t * B(t-1)
+            - CF_t = E_t - (B_t - B(t-1))
+            - Duration = sum(t=1..T, t * CF_t / (1 + r)^t) / P + (T + (1 + r) / r) *
+              (P - sum(t=1..T, CF_t / (1 + r)^t)) / P
 
         Where the sums run over the forecast years t = 1 to T, ROE₀ is the Return on Equity of
         the year up to the period (Net Income over the shareholders' equity at its start),
@@ -1749,13 +1759,14 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Short-Term Growth = EPS(FY1) / EPS(FY0) - 1
-            - Long-Term Growth = (EPS(FYn) / EPS(FY1))^(1 / (n - 1)) - 1
-            - Growth Disparity = Long-Term Growth - Short-Term Growth
+            - Short Term Growth = EPS_FY1 / EPS_FY0 - 1
+            - Long Term Growth = (EPS_FYn / EPS_FY1)^(1 / Y) - 1
+            - Growth Disparity = Long Term Growth - Short Term Growth
 
         Where FY0 is the last fiscal year of the statements (its reported EPS), FY1 the year
-        after it and FYn the furthest year whose consensus at least `min_analysts` analysts
-        cover.
+        after it, FYn the furthest year whose consensus at least `min_analysts` analysts
+        cover and Y the years between FY1 and FYn. Short Term Growth is the Short-Term Growth
+        and Long Term Growth the Long-Term Growth.
 
         For more information, see the following papers:
 
@@ -1892,7 +1903,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Forecast Dispersion = (Estimated EPS High − Estimated EPS Low) / |Estimated EPS Average|
+            - Forecast Dispersion = (Estimated EPS High - Estimated EPS Low) / abs(Estimated EPS Average)
 
         and the same with the estimates of the revenue or the EBITDA. Disagreement about the
         revenue separates uncertainty about the business from uncertainty about costs and
@@ -2031,12 +2042,12 @@ class ValuationModels:
             - Invested Capital = Total Equity + Total Debt
             - Return on Invested Capital = NOPAT / Invested Capital
             - EVA Spread = Return on Invested Capital - Weighted Average Cost of Capital
-            - EVA = NOPAT - (Weighted Average Cost of Capital * Invested Capital) = EVA Spread * Invested Capital
+            - EVA = NOPAT - Weighted Average Cost of Capital * Invested Capital
 
         EVA is mostly used to compare value creation across business units or companies and over time, and
-        as a basis for management compensation. It is equivalent to (Return on Invested Capital - WACC) *
-        Invested Capital, so a company with a high return on capital but a small capital base can create
-        less EVA than a larger, less profitable one.
+        as a basis for management compensation. It equals EVA Spread * Invested Capital, that is (Return on
+        Invested Capital - WACC) * Invested Capital, so a company with a high return on capital but a small
+        capital base can create less EVA than a larger, less profitable one.
 
         The EVA Spread, the return on capital above its cost (Stewart, 1991), compares value creation
         between companies of different sizes.
@@ -2389,11 +2400,11 @@ class ValuationModels:
         ROIIC measures the return on the newest investments, which shows whether growth creates
         value: growth adds value only while the ROIIC exceeds the cost of capital.
 
-        The formula is as follows, with n the number of years:
+        The formula is as follows, with n the number of years and t the year:
 
             - NOPAT = EBIT * (1 - Tax Rate)
             - Invested Capital = Total Equity + Total Debt
-            - ROIIC (t) = (NOPAT (t) - NOPAT (t - n)) / (Invested Capital (t - 1) - Invested Capital (t - 1 - n))
+            - ROIIC_t = (NOPAT_t - NOPAT_{t-n}) / (Invested Capital_{t-1} - Invested Capital_{t-1-n})
 
         Following Mauboussin and Callahan, the invested capital is lagged by a year: the capital
         invested in a year earns its profit in the years after. A longer span (`years`, often 3 or
@@ -2531,9 +2542,13 @@ class ValuationModels:
               differ from the free cash flow only by the non-cash items other than depreciation).
             - Greenwald: the capital expenditure minus the growth capital expenditure, the
               investment the growth in revenue required at the company's ratio of property, plant
-              and equipment to revenue a year earlier (Greenwald et al., 2001):
-              Maintenance Capital Expenditure = Capital Expenditure - PP&E / Revenue (t - 1) *
-              max(Change in Revenue, 0), at least 0.
+              and equipment to revenue a year earlier (Greenwald et al., 2001), at least 0.
+
+        The formula for Greenwald's maintenance capital expenditure is as follows, with t-1 a
+        year earlier:
+
+            - Maintenance Capital Expenditure = max(Capital Expenditure - PPE(t-1) / Revenue(t-1) *
+              max(Change in Revenue, 0), 0)
 
         For more information, see the following sources:
 
@@ -3257,9 +3272,9 @@ class ValuationModels:
         averaged over an industry and relevered at a company's own leverage (Damodaran's
         bottom-up beta, see `wacc_model.get_relevered_beta`).
 
-        The formula is as follows:
+        The Levered Beta is the regression beta of the shares against the benchmark over the
+        period. With the default method (Hamada) and debt beta (0), the formula is as follows:
 
-            - Levered Beta = the regression beta of the shares against the benchmark over the period
             - Debt to Equity = Total Debt / Market Value of Equity
             - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt to Equity)
 
@@ -3267,14 +3282,15 @@ class ValuationModels:
         tax shields (Fernandez, 2004). Hamada's holds for a fixed amount of debt. A company that
         keeps its debt at a target share of its value, as most valuations assume, has tax shields
         as risky as its assets, which Harris and Pringle's formula gives, and when it rebalances
-        once a year, Miles and Ezzell's. With a debt beta β_D (and β_D = 0 by default):
+        once a year, Miles and Ezzell's. The formula of each method, with a debt beta beta_D (0 by
+        default) and D / E the Debt to Equity, is as follows:
 
-            - Hamada = (Levered Beta + β_D * (1 - Tax Rate) * D/E) / (1 + (1 - Tax Rate) * D/E)
-            - Harris-Pringle = (Levered Beta + β_D * D/E) / (1 + D/E)
-            - Miles-Ezzell = (Levered Beta + β_D * x * D/E) / (1 + x * D/E), with
-              x = 1 - Tax Rate * Cost of Debt / (1 + Cost of Debt)
+            - Hamada = (Levered Beta + beta_D * (1 - Tax Rate) * D / E) / (1 + (1 - Tax Rate) * D / E)
+            - Harris Pringle = (Levered Beta + beta_D * D / E) / (1 + D / E)
+            - Miles Ezzell = (Levered Beta + beta_D * x * D / E) / (1 + x * D / E)
+            - where x = 1 - Tax Rate * Cost of Debt / (1 + Cost of Debt)
 
-        Harris-Pringle with β_D = 0 is Fernandez's "practitioners'" formula. A debt beta above zero
+        Harris-Pringle with beta_D = 0 is Fernandez's "practitioners'" formula. A debt beta above zero
         suits companies whose debt trades well below investment grade, as its holders then share
         the business risk.
 
@@ -3414,13 +3430,14 @@ class ValuationModels:
         company's current debt to equity gives the beta of its business at its leverage today
         (Damodaran, Investment Valuation, chapter 8).
 
+        The Industry Unlevered Beta is Damodaran's unlevered beta of the industry, corrected for
+        cash: the average regression beta unlevered at the industry's debt to equity, divided by
+        one minus the industry's cash over firm value.
+
         The formula is as follows:
 
-            - Industry Unlevered Beta = Damodaran's unlevered beta of the industry, corrected for cash
-            (the average regression beta unlevered at the industry's debt to equity, divided by one
-            minus the industry's cash over firm value)
             - Debt to Equity = Total Debt / Market Value of Equity
-            - Bottom-Up Beta = Industry Unlevered Beta * (1 + (1 - Tax Rate) * Debt to Equity)
+            - Bottom Up Beta = Industry Unlevered Beta * (1 + (1 - Tax Rate) * Debt to Equity)
 
         The industry of each company and its region are those Damodaran assigns it in his list of
         companies, found by its listing (or, for a share class or listing the list does not hold,
@@ -3664,11 +3681,15 @@ class ValuationModels:
         load positively on the size (SMB) and value (HML) factors and get a higher cost of equity
         than their market beta alone gives; large growth companies a lower one.
 
+        The regression runs over the `window` months up to the period end. The premium lambda_F of
+        each factor F is its average monthly return R_{F,m} over the N months from the start of the
+        factor file (July 1963) up to the period end, times 12.
+
         The formula is as follows:
 
-            - Rᵢ − R_f = α + β_M × (R_M − R_f) + β_SMB × SMB + β_HML × HML + ε, over the `window` months up to the period end
-            - λ = the average monthly return of each factor times 12, from the start of the factor file (July 1963) up to the period end
-            - Cost of Equity = Risk-Free Rate + β_M × λ_M + β_SMB × λ_SMB + β_HML × λ_HML
+            - R_i - R_f = alpha + beta_M * (R_M - R_f) + beta_SMB * SMB + beta_HML * HML + epsilon
+            - lambda_F = 12 * sum(m=1..N, R_{F,m}) / N
+            - Cost of Equity = Risk Free Rate + beta_M * lambda_M + beta_SMB * lambda_SMB + beta_HML * lambda_HML
 
         The monthly returns are compounded from the daily returns of the stock and of the factors
         of Kenneth French's data library (the market's total return and the one-month Treasury
@@ -3850,16 +3871,20 @@ class ValuationModels:
         which changes the operating income, the net income, the book equity, the invested
         capital and with them the return on capital of research-intensive companies.
 
+        RD is the research and development expense, RD(t-k) that of k years before year t, and
+        Adjusted Invested Capital(t-1) the Adjusted Invested Capital at the beginning of the
+        period (a year earlier).
+
         The formula is as follows, with n the amortizable life in years:
 
-            - Research Asset (t) = Σ (k = 0 .. n - 1) R&D (t - k) * (n - k) / n
-            - Amortization (t) = Σ (k = 1 .. n) R&D (t - k) / n
-            - Adjusted Operating Income = Operating Income + R&D - Amortization
-            - Adjusted Net Income = Net Income + R&D - Amortization
+            - Research Asset = sum(k=0..n-1, RD(t-k) * (n - k) / n)
+            - Amortization = sum(k=1..n, RD(t-k) / n)
+            - Adjusted Operating Income = Operating Income + RD - Amortization
+            - Adjusted Net Income = Net Income + RD - Amortization
             - Adjusted Total Equity = Total Equity + Research Asset
             - Adjusted Invested Capital = Total Equity + Total Debt + Research Asset
             - Adjusted Return on Invested Capital = Adjusted Operating Income * (1 - Tax Rate) /
-              Adjusted Invested Capital at the beginning of the period
+              Adjusted Invested Capital(t-1)
 
         The expense of the current year is not amortized yet, and that of n years ago is written
         off in full this year, as in Damodaran's R&D converter.
@@ -4030,14 +4055,17 @@ class ValuationModels:
         as is done for physical capital, and find that companies with more organization capital relative
         to their assets earn higher returns, as the key talent that embodies it can leave.
 
+        SGA_t is the selling, general and administrative expense of period t, CPI_t the consumer
+        price index (1 without `inflation_adjusted`) and period 0 the first year with expenses.
+
         The formula is as follows:
 
-            - Organization Capital (first year) = SG&A / (g + δ)
-            - Organization Capital (t) = (1 - δ) * Organization Capital (t - 1) + SG&A (t) / CPI (t)
-            - Organization Capital in Money (t) = Organization Capital (t) * CPI (t)
+            - Organization Capital_0 = SGA_0 / CPI_0 / (g + delta)
+            - Organization Capital_t = (1 - delta) * Organization Capital(t-1) + SGA_t / CPI_t
+            - Organization Capital in Money_t = Organization Capital_t * CPI_t
             - Organization Capital to Assets = Organization Capital in Money / Total Assets
 
-        The paper uses a depreciation δ of 15% a year and starts the stock at its steady state for a growth
+        The paper uses a depreciation delta of 15% a year and starts the stock at its steady state for a growth
         g of 10%. The expenses are deflated by the US consumer price index (CPI-U, all items, as the Bank for
         International Settlements publishes it) of the month the fiscal period ends in, and the stock is
         shown in the money of each period, so it compares with the total assets of the same date.
@@ -4216,17 +4244,20 @@ class ValuationModels:
         book values, the CFROI compares cash flows with the original cost of the assets, which
         makes companies with old and new assets comparable.
 
+        The Depreciating Assets are the gross property, plant and equipment (Gross PPE), or the
+        net property, plant and equipment where the gross amount is not reported. N is the Asset
+        Life, a fractional life taking the annuity formula for the sum.
+
         The formula is as follows, solved for the CFROI:
 
             - Gross Cash Flow = Net Income + Depreciation and Amortization + Interest Expense
-            - Depreciating Assets = Gross Property, Plant and Equipment (Net Property, Plant and
-              Equipment where the gross amount is not reported)
-            - Non-Depreciating Assets = Total Current Assets - (Total Current Liabilities - Short
+            - Depreciating Assets = Gross PPE
+            - Non Depreciating Assets = Total Current Assets - (Total Current Liabilities - Short
               Term Debt)
-            - Gross Investment = Depreciating Assets + Non-Depreciating Assets
+            - Gross Investment = Depreciating Assets + Non Depreciating Assets
             - Asset Life = Depreciating Assets / Depreciation and Amortization
-            - Gross Investment = Σ (t = 1 .. Asset Life) Gross Cash Flow / (1 + CFROI)^t +
-              Non-Depreciating Assets / (1 + CFROI)^Asset Life
+            - Gross Investment = sum(t=1..N, Gross Cash Flow / (1 + CFROI)^t) +
+              Non Depreciating Assets / (1 + CFROI)^N
 
         This is the simplified, nominal form of Madden's model that the statements allow. HOLT's
         CFROI also restates the gross investment and the cash flows for inflation (a real
@@ -4384,18 +4415,21 @@ class ValuationModels:
         tool in finance and investment analysis, providing a systematic way to assess the
         present value of future cash flows while considering the time value of money.
 
+        Cash Flow Projection_0 is the base cash flow and N the number of projection periods
+        (`periods`).
+
         The formula is as follows:
 
-            - Cash Flow Projection_t = Cash Flow_t-1 * (1 + Growth Rate)
-            - Terminal Value = Last Cash Flow Projection * (1 + Perpetual Growth Rate) /
-            (Weighted Average Cost of Capital — Perpetual Growth Rate)
-            - Present Value of Cash Flows = Sum of Cash Flow Projection_t / (1 + Weighted Average
-            Cost of Capital)^t for t = 1 to Periods
+            - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Growth Rate)
+            - Terminal Value = Cash Flow Projection_N * (1 + Perpetual Growth Rate) /
+              (Weighted Average Cost of Capital - Perpetual Growth Rate)
+            - Present Value of Cash Flows = sum(t=1..N, Cash Flow Projection_t / (1 + Weighted
+              Average Cost of Capital)^t)
             - Present Value of Terminal Value = Terminal Value / (1 + Weighted Average Cost of
-            Capital)^Periods
+              Capital)^N
             - Enterprise Value = Present Value of Cash Flows + Present Value of Terminal Value
-            - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments —
-            Total Debt — Minority Interest — Preferred Stock
+            - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments -
+              Total Debt - Minority Interest - Preferred Stock
             - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
 
         The base cash flow is by default the Free Cash Flow to the Firm (see `get_free_cash_flow_to_firm`),
@@ -4404,11 +4438,12 @@ class ValuationModels:
 
         The Free Cash Flow to Equity (see `get_free_cash_flow_to_equity`) is the cash flow left for the
         shareholders after the debt holders are paid, so it is discounted at the Cost of Equity and gives
-        the Equity Value directly (Damodaran, Investment Valuation, chapter 14):
+        the Equity Value directly (Damodaran, Investment Valuation, chapter 14). The formula for the Free
+        Cash Flow to Equity is as follows, with the FCFE Projections discounted at the Cost of Equity:
 
-            - Equity Value = Present Value of FCFE Projections + Present Value of Terminal Value, with the
-            Terminal Value = Last FCFE Projection * (1 + Perpetual Growth Rate) / (Cost of Equity —
-            Perpetual Growth Rate)
+            - Terminal Value = FCFE Projection_N * (1 + Perpetual Growth Rate) / (Cost of Equity -
+              Perpetual Growth Rate)
+            - Equity Value = Present Value of FCFE Projections + Present Value of Terminal Value
             - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
 
         For more information, see the following book:
@@ -4423,12 +4458,14 @@ class ValuationModels:
         formula ties the growth to the reinvestment it needs at a return on new capital (RONIC), so
         growth only adds value when RONIC exceeds the WACC. The exit multiple, common in banking and
         private equity, values the company at the end of the projection at a multiple of its EBITDA,
-        which puts the market's pricing into the terminal value:
+        which puts the market's pricing into the terminal value. NOPAT_{N+1} is the NOPAT of the first
+        year after the projection, and the RONIC equals the WACC unless one is given. The formula for
+        these terminal values is as follows:
 
-            - Value Driver Terminal Value = NOPAT_(T+1) * (1 - Perpetual Growth Rate / RONIC) / (Weighted
-            Average Cost of Capital - Perpetual Growth Rate), with NOPAT_(T+1) = NOPAT * (1 + Growth
-            Rate)^Periods * (1 + Perpetual Growth Rate)
-            - Exit Multiple Terminal Value = EBITDA * (1 + Growth Rate)^Periods * Exit Multiple
+            - NOPAT_{N+1} = NOPAT * (1 + Growth Rate)^N * (1 + Perpetual Growth Rate)
+            - Value Driver Terminal Value = NOPAT_{N+1} * (1 - Perpetual Growth Rate / RONIC) / (Weighted
+              Average Cost of Capital - Perpetual Growth Rate)
+            - Exit Multiple Terminal Value = EBITDA * (1 + Growth Rate)^N * Exit Multiple
 
         The economic profit valuation of McKinsey (Koller, Goedhart and Wessels, 2020, chapter 10) gives
         the same value as a DCF with the same assumptions, but splits it into the capital invested in the
@@ -5471,7 +5508,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-        - Intrinsic Value = (Dividends Per Share * (1 + Growth Rate)) / (Rate of Return — Growth Rate)
+            - Intrinsic Value = (Dividends Per Share * (1 + Growth Rate)) / (Rate of Return - Growth Rate)
 
         The formula essentially discounts the future expected dividends to their present value, taking into account
         the required rate of return and the growth rate. The numerator represents the expected dividend in the
@@ -5495,17 +5532,20 @@ class ValuationModels:
         percentage point on either rate then moves it by about 5%.
 
         Companies return much of their cash through buybacks instead of dividends, so the total payout
-        model values the dividends plus the net buybacks per share (Damodaran's augmented dividends):
+        model values the dividends plus the net buybacks per share (Damodaran's augmented dividends). The
+        cash flow statement reports the Common Stock Purchased as a negative amount, hence its size.
+        The formula for the total payout model is as follows:
 
-            - Total Payout per Share = Dividends Per Share + (Common Stock Purchased - Common Stock Issued) /
-            Weighted Average Shares Diluted
-            - Intrinsic Value = (Total Payout per Share * (1 + Growth Rate)) / (Rate of Return — Growth Rate)
+            - Total Payout per Share = Dividends Per Share + (abs(Common Stock Purchased) - Common Stock
+              Issued) / Weighted Average Shares Diluted
+            - Intrinsic Value = (Total Payout per Share * (1 + Growth Rate)) / (Rate of Return - Growth Rate)
 
         Walter's model values the dividend and the retained earnings apart, with the retained earnings
         earning the company's return on equity (r) forever. Retaining earnings adds value when r exceeds
-        the rate of return (k) and destroys it when r is below k:
+        the rate of return (k) and destroys it when r is below k. The formula for Walter's model is as
+        follows:
 
-            - Intrinsic Value = (Dividends Per Share + (r / k) * (EPS — Dividends Per Share)) / k
+            - Intrinsic Value = (Dividends Per Share + (r / k) * (EPS - Dividends Per Share)) / k
             - r = Net Income / Total Equity
 
         For more information, see the following sources:
@@ -5705,15 +5745,17 @@ class ValuationModels:
         then values everything from the end of that phase onward as a perpetuity growing at a
         lower, more sustainable stable rate (a Gordon Growth terminal value).
 
+        N is the number of high-growth periods (`high_growth_periods`) and t runs from 1 to N.
+
         The formula is as follows:
 
             - Dividend Projection_t = Dividends Per Share * (1 + High Growth Rate)^t
-            - High-Growth Phase Present Value = Sum of Dividend Projection_t / (1 + Rate of
-            Return)^t, for t = 1, ..., High Growth Periods
-            - Terminal Value = Last Dividend Projection * (1 + Stable Growth Rate) /
-            (Rate of Return - Stable Growth Rate)
-            - Intrinsic Value = High-Growth Phase Present Value +
-            (Terminal Value / (1 + Rate of Return)^High Growth Periods)
+            - High Growth Phase Present Value = sum(t=1..N, Dividend Projection_t / (1 + Rate of
+              Return)^t)
+            - Terminal Value = Dividend Projection_N * (1 + Stable Growth Rate) /
+              (Rate of Return - Stable Growth Rate)
+            - Intrinsic Value = High Growth Phase Present Value +
+              Terminal Value / (1 + Rate of Return)^N
 
         With transition periods it becomes the Three-Stage Dividend Discount Model: between
         the high-growth and the stable phase, the growth rate declines in equal steps from the
@@ -6038,15 +6080,17 @@ class ValuationModels:
 
         The formula is as follows:
 
-        - Growth Rate = Return on Equity * (1 - Payout Ratio)
-        - Justified Trailing P/E = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
-        - Justified Leading P/E = Payout Ratio / (Rate of Return - Growth Rate)
-        - Justified P/B = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
-        - Net Profit Margin = Net Income / Revenue
-        - Justified P/S = Net Profit Margin * Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
-        - Price-to-Earnings Ratio = Share Price / (Net Income / Weighted Average Shares)
-        - Price-to-Book Ratio = Share Price / (Total Shareholder Equity / Weighted Average Shares)
-        - Price-to-Sales Ratio = Share Price / (Revenue / Weighted Average Shares)
+            - Growth Rate = Return on Equity * (1 - Payout Ratio)
+            - Justified Trailing PE = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
+            - Justified Leading PE = Payout Ratio / (Rate of Return - Growth Rate)
+            - Justified PB = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
+            - Net Profit Margin = Net Income / Revenue
+            - Justified PS = Net Profit Margin * Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
+            - Price to Earnings Ratio = Share Price / (Net Income / Weighted Average Shares)
+            - Price to Book Ratio = Share Price / (Total Shareholder Equity / Weighted Average Shares)
+            - Price to Sales Ratio = Share Price / (Revenue / Weighted Average Shares)
+
+        Justified PE, PB and PS are the justified P/E, P/B and P/S.
 
         The Growth Rate is the sustainable growth rate above unless a growth rate is given.
 
@@ -6373,7 +6417,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - PVGO = Stock Price — Earnings Per Share / Cost of Equity
+            - PVGO = Close Price - Earnings per Share / Cost of Equity
 
         Also known as: PVGO, growth value.
 
@@ -6554,7 +6598,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-        - Graham Number = √(22.5 x Earnings per Share x Book Value per Share)
+            - Graham Number = sqrt(22.5 * Earnings per Share * Book Value per Share)
 
         The constant 22.5 is Graham's limit of a price-to-earnings ratio of 15 times a
         price-to-book ratio of 1.5, so the Graham Number is the price at which the product of
@@ -6686,14 +6730,16 @@ class ValuationModels:
         Y, with 4.4 the average yield of AAA corporate bonds in 1962 and Y their current yield,
         so that the value falls when interest rates rise.
 
-        The formula is as follows:
-
-        - Intrinsic Value = Earnings per Share x (8.5 + 2 x g) x 4.4 / Y
-
         Graham wrote g and Y in percent (5 for 5%). The growth rate and the bond yield of this
         method are decimals like every rate in the Finance Toolkit (0.05 for 5%), and the
         formula multiplies them by 100 before it applies Graham's constants, so the value is
-        Graham's. The bond yield is Moody's seasoned Aaa corporate bond yield, the yield to
+        Graham's.
+
+        The formula is as follows:
+
+            - Intrinsic Value = Earnings per Share * (8.5 + 2 * g * 100) * 4.4 / (Y * 100)
+
+        The bond yield is Moody's seasoned Aaa corporate bond yield, the yield to
         maturity of bonds with 20 years or more to maturity that Moody's publishes on their
         semi-annual coupon basis, used as published, as Graham's 4.4 was.
 
@@ -7008,13 +7054,15 @@ class ValuationModels:
         The growth of each company's operating income that its reinvestment supports, the
         growth rate of the discounted cash flow valuations when none is given (Damodaran,
         Investment Valuation, chapter 11): Reinvestment Rate x Return on Invested Capital,
-        which equals the reinvestment per year as a share of the invested capital.
+        which equals the reinvestment per year as a share of the invested capital. The
+        Reinvestment is the capital expenditure above the depreciation and amortization, plus the
+        increase in working capital, and the Invested Capital the Total Shareholder Equity plus the
+        Total Debt, as in the Return on Invested Capital.
 
-        - Reinvestment = NOPAT - Free Cash Flow to Firm (the capital expenditure above the
-          depreciation and amortization, plus the increase in working capital)
-        - Growth = Sum of Reinvestment / Number of Years / Average Invested Capital, with the
-          Invested Capital the Total Shareholder Equity plus the Total Debt, as in the Return
-          on Invested Capital
+        The formula is as follows:
+
+            - Reinvestment = NOPAT - Free Cash Flow to Firm
+            - Growth = Sum of Reinvestment / Number of Years / Average Invested Capital
 
         Reinvestment is lumpy, so each period (column) takes it over all the periods up to
         and including it, from at least a year of data; it never uses later periods. A company
@@ -7276,21 +7324,23 @@ class ValuationModels:
         and the tax savings on the interest at the cost of debt, as they are as risky as the
         debt. It suits companies whose leverage changes, such as leveraged buyouts.
 
+        Cash Flow Projection_0 is the Free Cash Flow to Firm, N the number of projection periods
+        (`periods`) and g the Perpetual Growth Rate.
+
         The formula is as follows:
 
-            - Cash Flow Projection_t = Free Cash Flow to Firm_t-1 * (1 + Growth Rate)
-            - Unlevered Firm Value = Sum of Cash Flow Projection_t / (1 + Unlevered Cost of Capital)^t for t = 1
-            to Periods + Last Projection * (1 + Perpetual Growth Rate) / (Unlevered Cost of Capital — Perpetual
-            Growth Rate) / (1 + Unlevered Cost of Capital)^Periods
+            - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Growth Rate)
+            - Unlevered Firm Value = sum(t=1..N, Cash Flow Projection_t / (1 + Unlevered Cost of Capital)^t) +
+              Cash Flow Projection_N * (1 + g) / (Unlevered Cost of Capital - g) / (1 + Unlevered Cost of
+              Capital)^N
             - Tax Shield = Tax Rate * Cost of Debt * Total Debt
-            - Present Value of Tax Shields = Sum of Tax Shield / (1 + Cost of Debt)^t for t = 1 to Periods + Tax
-            Shield * (1 + Perpetual Growth Rate) / (Cost of Debt — Perpetual Growth Rate) / (1 + Cost of
-            Debt)^Periods
+            - Present Value of Tax Shields = sum(t=1..N, Tax Shield / (1 + Cost of Debt)^t) + Tax
+              Shield * (1 + g) / (Cost of Debt - g) / (1 + Cost of Debt)^N
             - Adjusted Present Value = Unlevered Firm Value + Present Value of Tax Shields
-            - Equity Value = Adjusted Present Value + Cash and Cash Equivalents + Short Term Investments —
-            Total Debt — Minority Interest — Preferred Stock
+            - Equity Value = Adjusted Present Value + Cash and Cash Equivalents + Short Term Investments -
+              Total Debt - Minority Interest - Preferred Stock
             - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
-            - Unlevered Cost of Capital = Risk-Free Rate + Unlevered Beta * Equity Risk Premium
+            - Unlevered Cost of Capital = Risk Free Rate + Unlevered Beta * Equity Risk Premium
 
         The debt is kept at its current level over the projection periods and grows at the
         perpetual growth rate after them, with the company. The rates are yearly rates,
@@ -7508,13 +7558,16 @@ class ValuationModels:
         company has achieved signals optimism.
 
         The DCF is the same as in `get_intrinsic_valuation`, by default on the Free Cash
-        Flow to the Firm:
+        Flow to the Firm, with Cash Flow Projection_0 the base cash flow and N the number of
+        projection periods. The Implied Growth Rate is the growth rate that solves the last line.
 
-            - Cash Flow Projection_t = Cash Flow_t-1 * (1 + Implied Growth Rate)
-            - Terminal Value = Last Projection * (1 + Perpetual Growth Rate) / (WACC - Perpetual Growth Rate)
-            - Equity Value = Present Value of Projections and Terminal Value + Cash + Short Term
-              Investments - Total Debt - Minority Interest - Preferred Stock
-            - Implied Growth Rate solves Equity Value / Shares Outstanding = Share Price
+        The formula is as follows:
+
+            - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Implied Growth Rate)
+            - Terminal Value = Cash Flow Projection_N * (1 + Perpetual Growth Rate) / (WACC - Perpetual Growth Rate)
+            - Equity Value = sum(t=1..N, Cash Flow Projection_t / (1 + WACC)^t) + Terminal Value / (1 + WACC)^N +
+              Cash + Short Term Investments - Total Debt - Minority Interest - Preferred Stock
+            - Equity Value / Shares Outstanding = Share Price
 
         The market-implied competitive advantage period of Mauboussin and Johnson (1997) asks instead
         how long the company must keep investing at a return above its cost of capital for the share
@@ -7738,6 +7791,8 @@ class ValuationModels:
         Bruce Greenwald uses it to separate what is known (today's earnings power) from what is
         speculative (growth): the operating margin is averaged over several years and applied to
         the latest yearly revenue, taxed, and capitalized at the cost of capital.
+
+        The formula is as follows:
 
             - Normalized Operating Income = Average Operating Margin * Latest Revenue
             - NOPAT = Normalized Operating Income * (1 - Average Tax Rate)

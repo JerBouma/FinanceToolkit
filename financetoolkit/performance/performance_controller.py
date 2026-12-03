@@ -12318,6 +12318,155 @@ class Performance:
         )
 
     @handle_errors
+    def get_momentum(
+        self,
+        method: Literal[
+            "twelve_minus_one",
+            "six_minus_one",
+            "intermediate",
+            "short_term_reversal",
+            "medium_term_reversal",
+            "long_term_reversal",
+            "seasonal",
+            "off_season",
+        ] = "twelve_minus_one",
+        years: tuple[int, int] = (2, 5),
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the price momentum and reversal signals of the asset pricing literature: each ticker's return over
+        a window of past months, or its average return in the same calendar month of earlier years.
+
+        Stocks that rose most over the past year, leaving out the most recent month, kept outperforming over the
+        next months (momentum, Jegadeesh and Titman, 1993), while the winners of the last month (Jegadeesh, 1990)
+        and of the three to five years before the last (De Bondt and Thaler, 1985) underperformed (reversal).
+        Novy-Marx (2012) found that the return of months 12 to 7 drives most of the momentum, and Heston and Sadka
+        (2008) that a stock's return in a calendar month repeats in that month of later years (seasonality), while
+        its return in the other months reverses.
+
+        With month t the month the signal predicts, the month after the last one used, the formula is as follows:
+
+            - Return(a, b) = PRODUCT(1 + Monthly Return) - 1 over months t-a to t-b
+            - Momentum 12-2 = Return(12, 2), Momentum 6-2 = Return(6, 2)
+            - Intermediate Momentum = Return(12, 7)
+            - Short-Term Reversal = Return(1, 1)
+            - Medium-Term Reversal = Return(18, 13), Long-Term Reversal = Return(60, 13)
+            - Seasonal = MEAN(Monthly Return of months t-12k), for k from the first to the last year
+            - Off-Season = MEAN(Monthly Return of the other months of those years)
+
+        The value of a month is the signal at its end, which predicts the next month's return.
+
+        For more information, see the following sources:
+
+        - Jegadeesh, N. and Titman, S. (1993). "Returns to Buying Winners and Selling Losers: Implications for Stock
+          Market Efficiency." The Journal of Finance, 48(1), 65-91.
+        - Jegadeesh, N. (1990). "Evidence of Predictable Behavior of Security Returns." The Journal of Finance,
+          45(3), 881-898.
+        - Novy-Marx, R. (2012). "Is Momentum Really Momentum?" Journal of Financial Economics, 103(3), 429-453.
+        - De Bondt, W.F.M. and Thaler, R. (1985). "Does the Stock Market Overreact?" The Journal of Finance, 40(3),
+          793-805.
+        - Heston, S.L. and Sadka, R. (2008). "Seasonality in the Cross-Section of Stock Returns." Journal of
+          Financial Economics, 87(2), 418-445.
+        - Chen, A.Y. and Zimmermann, T. (2022). "Open Source Cross-Sectional Asset Pricing." Critical Finance
+          Review, 11(2), 207-264.
+
+        Also known as: momentum, 12-1 momentum, 2-12 momentum, price momentum, intermediate momentum, echo
+        momentum, short-term reversal, long-term reversal, return seasonality, Heston-Sadka seasonality.
+
+        Args:
+            method (str, optional): The signal. Options are: "twelve_minus_one" (momentum 12-2), "six_minus_one"
+                (momentum 6-2), "intermediate" (12-7), "short_term_reversal" (1-1), "medium_term_reversal" (18-13),
+                "long_term_reversal" (60-13), "seasonal" (the same calendar month), "off_season" (the other months).
+                Defaults to "twelve_minus_one".
+            years (tuple[int, int], optional): The first and last year back of the seasonal and off-season averages,
+                such as (1, 1) for the last year or (6, 10). Defaults to (2, 5), the years of Heston and Sadka's
+                main result.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+                which uses the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When combined with
+                growth=True, standardizes the growth values instead of the raw values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The signal per month (rows) and ticker (columns).
+
+        Notes:
+        - The monthly returns compound the daily returns of the dividend-adjusted close within each calendar month.
+        A month is NaN until every month of its window has a return, so the long-term reversal needs five years of
+        data before its first value and the seasonal signal of years 2 to 5 as well: set start_date that far back.
+        The first month of the data is a part month when start_date is not the first trading day of a month.
+        - The windows follow the papers, which count back from the month the signal predicts, so the 12-2 momentum
+        skips the last month of the data. Momentum and reversal are cross-sectional signals: compare the tickers
+        with each other in the same month (standardize or rank them across tickers) rather than over time.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "NVDA", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2024-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.performance.get_momentum().tail()
+        ```
+
+        Which returns:
+
+        | Date    |    AAPL |   MSFT |   NVDA |      KO |     XOM |
+        |:--------|--------:|-------:|-------:|--------:|--------:|
+        | 2025-08 | -0.0904 | 0.2864 | 0.4905 | -0.0358 | -0.0282 |
+        | 2025-09 |  0.0009 | 0.1864 | 0.4346 | -0.0186 |  0.0103 |
+        | 2025-10 |  0.1324 | 0.2842 | 0.4058 |  0.046  |  0.0004 |
+        | 2025-11 |  0.1433 | 0.2295 | 0.4651 |  0.0992 | -0.0037 |
+        | 2025-12 |  0.1186 | 0.1759 | 0.3183 |  0.2006 |  0.1172 |
+        """
+        check_option(
+            "method",
+            method,
+            (*characteristics_model.MOMENTUM_WINDOWS, "seasonal", "off_season"),
+        )
+        # Named Date here, as the monthly data is named so only once the daily data was retrieved.
+        momentum = characteristics_model.get_momentum(
+            self._get_column("monthly", "Return", within_period=False),
+            method=method,
+            years=years,
+        ).rename_axis("Date")
+
+        return finalize_dataset(
+            dataset=momentum,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
     def get_trailing_returns(
         self, rounding: int | None = None, show_columns: str | list[str] | None = None
     ):

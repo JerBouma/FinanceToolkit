@@ -168,3 +168,63 @@ def test_frazzini_pedersen_beta_shrinks_the_correlation_beta_towards_one(returns
     # At least 750 three-day returns for the correlation.
     assert beta.iloc[:751].isna().all().all()
     assert beta.iloc[752:].notna().all().all()
+
+
+def monthly_returns_for_momentum():
+    months = pd.period_range("2015-01", periods=72, freq="M")
+    generator = np.random.default_rng(7)
+    return pd.DataFrame(
+        generator.normal(0.01, 0.06, size=(72, 2)), index=months, columns=["A", "B"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("method", "first", "last"),
+    [
+        ("twelve_minus_one", 12, 2),
+        ("six_minus_one", 6, 2),
+        ("intermediate", 12, 7),
+        ("short_term_reversal", 1, 1),
+        ("medium_term_reversal", 18, 13),
+        ("long_term_reversal", 60, 13),
+    ],
+)
+def test_the_momentum_windows_count_back_from_the_month_they_predict(
+    method, first, last
+):
+    returns = monthly_returns_for_momentum()
+
+    momentum = characteristics_model.get_momentum(returns, method=method)
+
+    # The signal at the end of the last month predicts month t, the month after it: months t-a to t-b are
+    # positions -a to -b from the end of the data plus one.
+    window = returns.iloc[len(returns) - first : len(returns) - last + 1]
+    assert momentum.iloc[-1].to_numpy() == pytest.approx(
+        ((1 + window).prod() - 1).to_numpy()
+    )
+    assert momentum.iloc[: first - 1].isna().all().all()
+    assert momentum.iloc[first - 1].notna().all()
+
+
+def test_the_seasonal_momentum_averages_the_same_calendar_month():
+    returns = monthly_returns_for_momentum()
+
+    seasonal = characteristics_model.get_momentum(returns, method="seasonal")
+    off_season = characteristics_model.get_momentum(returns, method="off_season")
+    last_year = characteristics_model.get_momentum(
+        returns, method="seasonal", years=(1, 1)
+    )
+
+    # The last month of the data is 2020-12, so the signal predicts January: the Januaries 2 to 5 years back.
+    januaries = returns.loc[["2016-01", "2017-01", "2018-01", "2019-01"]]
+    assert seasonal.iloc[-1].to_numpy() == pytest.approx(januaries.mean().to_numpy())
+    other_months = returns.loc["2016-01":"2019-12"].drop(index=januaries.index)
+    assert len(other_months) == 44
+    assert off_season.iloc[-1].to_numpy() == pytest.approx(
+        other_months.mean().to_numpy()
+    )
+    assert last_year.iloc[-1].to_numpy() == pytest.approx(
+        returns.loc["2020-01"].to_numpy()
+    )
+    with pytest.raises(ValueError):
+        characteristics_model.get_momentum(returns, method="seasonal", years=(0, 3))

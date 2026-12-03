@@ -28,6 +28,7 @@ AAPL,Net Operating Assets,,0.3865,0.3488,0.3166
 AAPL,Abnormal Capital Investment,,,,0.0202
 AAPL,Investment to Assets,,0.0207,0.0039,0.0091
 AAPL,Operating Leverage,0.585,0.6694,0.7049,0.6781
+AAPL,Net Long-Term Asset Turnover,,2.5358,2.3823,2.3416
 AAPL,Current Ratio,1.3636,1.0746,0.8794,0.988
 AAPL,Quick Ratio,1.0159,0.7086,0.4967,0.6267
 AAPL,Cash Ratio,0.8629,0.4992,0.3137,0.4236
@@ -36,6 +37,8 @@ AAPL,Operating Cash Flow Ratio,0.7655,0.8291,0.7933,0.7607
 AAPL,Operating Cash Flow to Sales Ratio,0.2939,0.2844,0.3098,0.2884
 AAPL,Short Term Coverage Ratio,5.8591,6.6635,5.7864,6.9933
 AAPL,Defensive Interval Ratio,198.106,132.1855,105.7444,129.0971
+AAPL,Cash to Assets,0.2808,0.1785,0.1369,0.1746
+AAPL,Asset Tangibility,0.4452,0.3691,0.3478,0.3906
 AAPL,Gross Margin,0.3823,0.4178,0.4331,0.4413
 AAPL,Operating Margin,0.2415,0.2978,0.3029,0.2982
 AAPL,Net Profit Margin,0.2091,0.2588,0.2531,0.2531
@@ -66,6 +69,9 @@ AAPL,Cash Return on Invested Capital,,0.4801,0.5823,0.5589
 AAPL,Free Cash Flow Conversion,1.2779,0.9818,1.1166,1.0267
 AAPL,Free Cash Flow to EBITDA,0.9486,0.7731,0.8537,0.7915
 AAPL,Percent Accruals,-0.4052,-0.0988,-0.2239,-0.1397
+AAPL,Tax to Book Income,0.8207,0.9707,0.8782,0.8219
+AAPL,Tax Expense Surprise,,0.015,0.0136,-0.0073
+AAPL,Dirty Surplus,,0.0368,-0.1265,0.1392
 AAPL,Debt-to-Assets Ratio,0.3775,0.3889,0.3756,0.3151
 AAPL,Asset Coverage Ratio,1.8995,1.7663,1.6597,2.0082
 AAPL,Debt-to-Equity Ratio,1.8714,2.1639,2.6145,1.7875
@@ -131,6 +137,8 @@ AAPL,Price-to-Tangible-Book,35.5962,47.4672,41.8617,
 AAPL,Net Share Issuance,,-0.0382,-0.0295,-0.0295
 AAPL,Composite Equity Issuance,,,,
 AAPL,Net External Financing,,-0.2763,-0.2966,-0.2906
+AAPL,Cash Productivity,23.098,43.9472,38.6597,
+AAPL,Enterprise Book-to-Price,0.041,0.0446,0.0611,
 MSFT,Days of Inventory Outstanding,,15.8314,18.5792,17.296
 MSFT,Days of Sales Outstanding,,76.0605,75.7577,80.0472
 MSFT,Operating Cycle,,91.8919,94.3369,97.3431
@@ -160,6 +168,7 @@ MSFT,Net Operating Assets,,0.2319,0.3343,0.3898
 MSFT,Abnormal Capital Investment,,,,0.1332
 MSFT,Investment to Assets,,0.0619,0.0535,0.0581
 MSFT,Operating Leverage,0.2349,0.2321,0.2477,0.2335
+MSFT,Net Long-Term Asset Turnover,,2.0425,1.6854,1.3802
 MSFT,Current Ratio,2.5158,2.08,1.7846,1.7692
 MSFT,Quick Ratio,2.3308,1.8983,1.5672,1.5357
 MSFT,Cash Ratio,1.8881,1.4692,1.1017,1.0682
@@ -168,6 +177,8 @@ MSFT,Operating Cash Flow Ratio,0.8391,0.8656,0.9364,0.8409
 MSFT,Operating Cash Flow to Sales Ratio,0.4243,0.4565,0.4491,0.4133
 MSFT,Short Term Coverage Ratio,16.1843,9.5069,32.3881,16.6918
 MSFT,Defensive Interval Ratio,796.2253,710.2784,541.574,532.9958
+MSFT,Cash to Assets,0.4531,0.3902,0.2871,0.2701
+MSFT,Asset Tangibility,0.6264,0.5895,0.5078,0.5007
 MSFT,Gross Margin,0.6778,0.6893,0.684,0.6892
 MSFT,Operating Margin,0.3703,0.4159,0.4206,0.4177
 MSFT,Net Profit Margin,0.3096,0.3645,0.3669,0.3415
@@ -198,6 +209,9 @@ MSFT,Cash Return on Invested Capital,,0.2812,0.2978,0.2408
 MSFT,Free Cash Flow Conversion,1.0215,0.9159,0.8957,0.8219
 MSFT,Free Cash Flow to EBITDA,0.6879,0.6877,0.6659,0.5809
 MSFT,Percent Accruals,-0.3702,-0.2525,-0.2241,-0.2103
+MSFT,Tax to Book Income,1.3308,0.7757,1.092,1.5142
+MSFT,Tax Expense Surprise,,0.0036,0.0034,0.0164
+MSFT,Dirty Surplus,,0.0391,0.0057,0.045
 MSFT,Debt-to-Assets Ratio,0.2356,0.2031,0.1679,0.1456
 MSFT,Asset Coverage Ratio,2.5685,2.8872,3.1612,3.9327
 MSFT,Debt-to-Equity Ratio,0.6001,0.4773,0.3679,0.2908
@@ -263,3 +277,5 @@ MSFT,Price-to-Tangible-Book,25.1616,30.289,20.6138,
 MSFT,Net Share Issuance,,-0.0083,-0.0068,-0.0067
 MSFT,Composite Equity Issuance,,,,
 MSFT,Net External Financing,,-0.1447,-0.1661,-0.1105
+MSFT,Cash Productivity,10.746,17.4657,14.2286,
+MSFT,Enterprise Book-to-Price,0.0321,0.0319,0.0697,

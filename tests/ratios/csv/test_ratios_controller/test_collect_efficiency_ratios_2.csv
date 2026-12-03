@@ -86,6 +86,9 @@ AAPL,Investment to Assets,Lag 3,,,,
 AAPL,Operating Leverage,Lag 1,,0.1442,0.053,-0.038
 AAPL,Operating Leverage,Lag 2,,,0.2049,0.013
 AAPL,Operating Leverage,Lag 3,,,,0.1591
+AAPL,Net Long-Term Asset Turnover,Lag 1,,,-0.0605,-0.0171
+AAPL,Net Long-Term Asset Turnover,Lag 2,,,,-0.0766
+AAPL,Net Long-Term Asset Turnover,Lag 3,,,,
 MSFT,Days of Inventory Outstanding,Lag 1,,,0.1736,-0.0691
 MSFT,Days of Inventory Outstanding,Lag 2,,,,0.0925
 MSFT,Days of Inventory Outstanding,Lag 3,,,,
@@ -173,3 +176,6 @@ MSFT,Investment to Assets,Lag 3,,,,
 MSFT,Operating Leverage,Lag 1,,-0.0122,0.0675,-0.0574
 MSFT,Operating Leverage,Lag 2,,,0.0544,0.0062
 MSFT,Operating Leverage,Lag 3,,,,-0.0061
+MSFT,Net Long-Term Asset Turnover,Lag 1,,,-0.1749,-0.1811
+MSFT,Net Long-Term Asset Turnover,Lag 2,,,,-0.3243
+MSFT,Net Long-Term Asset Turnover,Lag 3,,,,

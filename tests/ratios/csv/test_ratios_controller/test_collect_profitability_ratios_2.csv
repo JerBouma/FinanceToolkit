@@ -89,6 +89,15 @@ AAPL,Free Cash Flow to EBITDA,Lag 3,,,,-0.1656
 AAPL,Percent Accruals,Lag 1,,0.7561,-1.2655,0.3762
 AAPL,Percent Accruals,Lag 2,,,0.4474,-0.4132
 AAPL,Percent Accruals,Lag 3,,,,0.6553
+AAPL,Tax to Book Income,Lag 1,,0.1828,-0.0954,-0.0641
+AAPL,Tax to Book Income,Lag 2,,,0.07,-0.1533
+AAPL,Tax to Book Income,Lag 3,,,,0.0014
+AAPL,Tax Expense Surprise,Lag 1,,,-0.0913,-1.5335
+AAPL,Tax Expense Surprise,Lag 2,,,,-1.4848
+AAPL,Tax Expense Surprise,Lag 3,,,,
+AAPL,Dirty Surplus,Lag 1,,,-4.4369,2.1009
+AAPL,Dirty Surplus,Lag 2,,,,2.7836
+AAPL,Dirty Surplus,Lag 3,,,,
 MSFT,Gross Margin,Lag 1,,0.0169,-0.0076,0.0076
 MSFT,Gross Margin,Lag 2,,,0.0092,-0.0001
 MSFT,Gross Margin,Lag 3,,,,0.0168
@@ -179,3 +188,12 @@ MSFT,Free Cash Flow to EBITDA,Lag 3,,,,-0.1556
 MSFT,Percent Accruals,Lag 1,,0.3181,0.1126,0.0612
 MSFT,Percent Accruals,Lag 2,,,0.3948,0.1668
 MSFT,Percent Accruals,Lag 3,,,,0.4318
+MSFT,Tax to Book Income,Lag 1,,-0.4171,0.4077,0.3866
+MSFT,Tax to Book Income,Lag 2,,,-0.1794,0.952
+MSFT,Tax to Book Income,Lag 3,,,,0.1378
+MSFT,Tax Expense Surprise,Lag 1,,,-0.0377,3.7634
+MSFT,Tax Expense Surprise,Lag 2,,,,3.5837
+MSFT,Tax Expense Surprise,Lag 3,,,,
+MSFT,Dirty Surplus,Lag 1,,,-0.8548,6.9322
+MSFT,Dirty Surplus,Lag 2,,,,0.1515
+MSFT,Dirty Surplus,Lag 3,,,,

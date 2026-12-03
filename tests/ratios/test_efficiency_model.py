@@ -241,3 +241,85 @@ def test_operating_leverage_is_operating_costs_over_assets():
     )
 
     assert result.iloc[0, 0] == pytest.approx(0.4)
+
+
+def _yearly(*rows):
+    return pd.DataFrame(
+        list(rows),
+        index=["A", "B"][: len(rows)],
+        columns=pd.period_range("2019", periods=len(rows[0]), freq="Y"),
+    )
+
+
+def test_fixed_asset_age_per_method():
+    arguments = {
+        "depreciation_and_amortization": pd.Series([10.0, 0.0]),
+        "property_plant_and_equipment": pd.Series([50.0, 50.0]),
+        "accumulated_depreciation": pd.Series([30.0, 30.0]),
+        "gross_property_plant_and_equipment": pd.Series([80.0, 80.0]),
+    }
+
+    for method, expected in [
+        ("depreciation_rate", 0.2),
+        ("average_age", 3.0),
+        ("useful_life", 8.0),
+        ("remaining_life", 5.0),
+    ]:
+        result = efficiency_model.get_fixed_asset_age(**arguments, method=method)
+        assert result.iloc[0] == pytest.approx(expected)
+        assert np.isnan(result.iloc[1]) or method == "depreciation_rate"
+
+
+def test_net_long_term_asset_turnover():
+    assert efficiency_model.get_net_long_term_asset_turnover(
+        pd.Series([300.0, 300.0]), pd.Series([150.0, -10.0])
+    ).iloc[0] == pytest.approx(2.0)
+
+
+def test_fundamental_signals_against_the_average_of_two_years():
+    revenue = _yearly([100.0, 100.0, 120.0, 132.0])
+    inventory = _yearly([10.0, 10.0, 15.0, 15.0])
+    signals = efficiency_model.get_fundamental_signals(
+        inventory=inventory,
+        receivables=inventory,
+        revenue=revenue,
+        gross_profit=_yearly([40.0, 40.0, 44.0, 48.0]),
+        selling_general_and_administrative_expenses=_yearly([20.0, 20.0, 20.0, 22.0]),
+        effective_tax_rate=_yearly([0.30, 0.20, 0.25, 0.15]),
+        earnings_per_share=_yearly([1.0, 1.0, 1.0, 2.0]),
+        share_price=_yearly([10.0, 10.0, 10.0, 20.0]),
+    )
+
+    # 2021: expected revenue (100 + 100) / 2 = 100, so %Δrevenue = 20%; %Δinventory = 50%.
+    assert signals.loc[("A", "Inventory"), "2021"] == pytest.approx(0.3)
+    assert signals.loc[("A", "Gross Margin"), "2021"] == pytest.approx(0.2 - 0.1)
+    assert signals.loc[("A", "Selling and Administrative"), "2021"] == pytest.approx(
+        -0.2
+    )
+    # 2022: expected revenue (100 + 120) / 2 = 110, so %Δrevenue = 20%; expected
+    # inventory 12.5, so %Δinventory = 20%.
+    assert signals.loc[("A", "Inventory"), "2022"] == pytest.approx(0.0)
+    # 2022: mean ETR of 2019-2021 = 0.25, minus 0.15, times ΔEPS 1 over price 10.
+    assert signals.loc[("A", "Effective Tax Rate"), "2022"] == pytest.approx(0.01)
+    assert np.isnan(signals.loc[("A", "Effective Tax Rate"), "2021"])
+    # One year back: the expectation is that year.
+    assert signals.loc[("A", "Inventory"), "2020"] == pytest.approx(0.0)
+
+
+def test_research_and_development_capital_and_surprise():
+    research = _yearly([10.0, 10.0, 10.0, 10.0, 10.0, 12.0])
+    total_assets = _yearly([100.0] * 6)
+
+    capital = efficiency_model.get_research_and_development_capital(
+        research, total_assets
+    )
+    # 12 + 0.8 * 10 + 0.6 * 10 + 0.4 * 10 + 0.2 * 10 = 32.
+    assert capital.iloc[0, -1] == pytest.approx(0.32)
+    assert capital.iloc[0, :4].isna().all()
+
+    surprise = efficiency_model.get_research_and_development_surprise(
+        research, _yearly([100.0] * 6), total_assets
+    )
+    # R&D grew 20% and stays 12% of sales and assets; flat R&D is no surprise.
+    assert surprise.iloc[0].tolist()[1:] == [0.0, 0.0, 0.0, 0.0, 1.0]
+    assert np.isnan(surprise.iloc[0, 0])

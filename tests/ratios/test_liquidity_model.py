@@ -68,3 +68,33 @@ def test_get_short_term_coverage_ratio(recorder):
             short_term_debt=pd.Series([60, 135, 70, 147, 100]),
         )
     )
+
+
+def test_cash_to_assets_and_asset_liquidity():
+    assert (
+        liquidity_model.get_cash_to_assets_ratio(
+            pd.Series([20.0, 5.0]), pd.Series([100.0, 0.0])
+        ).tolist()[0]
+        == 0.2
+    )
+
+    args = {
+        "cash_and_short_term_investments": pd.Series([100.0]),
+        "receivables": pd.Series([200.0]),
+        "inventory": pd.Series([100.0]),
+        "property_plant_and_equipment": pd.Series([400.0]),
+        "total_current_assets": pd.Series([450.0]),
+        "goodwill_and_intangible_assets": pd.Series([150.0]),
+        "total_assets": pd.Series([1000.0]),
+        "scale": pd.Series([1000.0]),
+    }
+    # Berger, Ofek and Swary: 100 + 0.715 * 200 + 0.547 * 100 + 0.535 * 400 = 511.7.
+    assert abs(liquidity_model.get_asset_liquidity(**args).iloc[0] - 0.5117) < 1e-12
+    # Gopalan, Kadan and Pevzner: 100 + 0.75 * 350 + 0.5 * (1000 - 450 - 150) = 562.5.
+    assert (
+        abs(
+            liquidity_model.get_asset_liquidity(**args, method="liquidity").iloc[0]
+            - 0.5625
+        )
+        < 1e-12
+    )

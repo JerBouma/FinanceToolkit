@@ -7,6 +7,8 @@ AAPL,Operating Cash Flow Ratio,,-0.0021,0.0902
 AAPL,Operating Cash Flow to Sales Ratio,,0.0315,0.0056
 AAPL,Short Term Coverage Ratio,,-0.0943,0.3739
 AAPL,Defensive Interval Ratio,,-0.2666,-0.0102
+AAPL,Cash to Assets,,-0.3073,-0.012
+AAPL,Asset Tangibility,,-0.1164,0.03
 MSFT,Current Ratio,,-0.1532,-0.0781
 MSFT,Quick Ratio,,-0.1747,-0.102
 MSFT,Cash Ratio,,-0.2283,-0.1523
@@ -15,3 +17,5 @@ MSFT,Operating Cash Flow Ratio,,0.1249,-0.0273
 MSFT,Operating Cash Flow to Sales Ratio,,0.0244,-0.0484
 MSFT,Short Term Coverage Ratio,,2.5423,-0.4418
 MSFT,Defensive Interval Ratio,,-0.1747,-0.1332
+MSFT,Cash to Assets,,-0.1992,-0.1734
+MSFT,Asset Tangibility,,-0.0991,-0.0783

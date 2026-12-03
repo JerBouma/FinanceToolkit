@@ -5,6 +5,7 @@ __docformat__ = "google"
 
 from collections.abc import Callable
 from functools import cached_property
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -55,6 +56,9 @@ from financetoolkit.utilities.statistics_model import (
 )
 
 logger = logger_model.get_logger()
+
+# The window after an initial public offering that counts as a recent listing (Ritter, 1991).
+RECENT_IPO_YEARS = (0.5, 3)
 
 # The ratios per collection that get_factor_analysis compares across tickers. Per-share figures
 # and currency amounts (earnings per share, enterprise value, working capital) are left out:
@@ -1393,6 +1397,9 @@ class Ratios:
             )
             efficiency_ratios_dict["Operating Leverage"] = self.get_operating_leverage(
                 trailing=trailing
+            )
+            efficiency_ratios_dict["Net Long-Term Asset Turnover"] = (
+                self.get_net_long_term_asset_turnover(trailing=trailing)
             )
         finally:
             self._rounding = toolkit_rounding
@@ -3059,6 +3066,7 @@ class Ratios:
     @handle_errors
     def get_working_capital_turnover_ratio(
         self,
+        method: Literal["total", "operating"] = "total",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -3090,7 +3098,22 @@ class Ratios:
         suppliers, show a negative ratio that reflects their business model rather than
         weak efficiency.
 
+        The formula for the operating working capital turnover of Palepu, Healy and Peek is as follows:
+
+        - Operating Working Capital = (Total Current Assets - Cash and Short Term Investments) - (Total
+          Current Liabilities - Short Term Debt)
+        - Operating Working Capital Turnover = Revenue / Average Operating Working Capital
+
+        The operating working capital leaves out the cash and the short-term debt, which are financing
+        rather than operating items, so it measures the working capital the business itself ties up
+        (Palepu, K. G., P. M. Healy and E. Peek, "Business Analysis and Valuation: IFRS Edition", Cengage,
+        chapter 5).
+
+        Also known as: working capital turnover, operating working capital turnover.
+
         Args:
+            method (str, optional): The working capital. Options are: "total" (the working capital turnover
+                ratio), "operating" (the operating working capital turnover). Defaults to "total".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -3150,9 +3173,27 @@ class Ratios:
         | GWW  | 5.2497 | 5.5883 | 5.1413 | 4.9943 | 5.1439 |
         | MSM  | 4.1018 | 4.7031 | 5.397  | 6.1099 | 6.9814 |
         """
+        check_option("method", method, ("total", "operating"))
+
+        current_assets = self._balance_sheet_statement.loc[:, "Total Current Assets", :]
+        current_liabilities = self._balance_sheet_statement.loc[
+            :, "Total Current Liabilities", :
+        ]
+
+        if method == "operating":
+            # Cash and short-term debt are financing items, so they are left out.
+            current_assets = (
+                current_assets - self._get_cash_and_short_term_investments()
+            )
+            current_liabilities = (
+                current_liabilities
+                - self._balance_sheet_statement.loc[:, "Short Term Debt", :]
+                .reindex_like(current_liabilities)
+                .fillna(0)
+            )
+
         working_capital = liquidity_model.get_working_capital(
-            self._balance_sheet_statement.loc[:, "Total Current Assets", :],
-            self._balance_sheet_statement.loc[:, "Total Current Liabilities", :],
+            current_assets, current_liabilities
         )
 
         # The balances are averaged over the period ends that open and close the trailing
@@ -3313,6 +3354,9 @@ class Ratios:
     @handle_errors
     def get_research_and_development_ratio(
         self,
+        method: Literal[
+            "revenue", "market_cap", "capital_to_assets", "surprise"
+        ] = "revenue",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -3341,9 +3385,42 @@ class Ratios:
         while US GAAP expenses nearly all of them, so a company reporting under IFRS
         can show a lower ratio for the same spending.
 
-        Also known as: R&D intensity, R&D to sales ratio.
+        The formula for the R&D to market cap of Chan, Lakonishok and Sougiannis (2001) is as follows:
+
+        - R&D to Market Cap = Research and Development Expenses / Market Cap
+
+        The formula for the R&D capital to assets of Li (2011) is as follows:
+
+        - R&D Capital = R&D_t + 0.8 * R&D_(t-1) + 0.6 * R&D_(t-2) + 0.4 * R&D_(t-3) + 0.2 * R&D_(t-4)
+        - R&D Capital to Assets = R&D Capital / Total Assets
+
+        The formula for the R&D surprise of Eberhart, Maxwell and Siddique (2004) is as follows:
+
+        - R&D Surprise = 1 when R&D / Revenue > 5%, R&D / Total Assets > 5%, the growth of R&D > 5% and the
+          growth of R&D / Total Assets > 5% over the year, else 0
+
+        Chan, Lakonishok and Sougiannis find that companies with much R&D relative to their market value
+        earn higher returns, as the market does not price the future benefit of the research. Li finds that
+        R&D capital predicts higher returns mostly for financially constrained companies. Eberhart, Maxwell
+        and Siddique find positive abnormal returns after an unexpected, economically large R&D increase.
+        These are annual measures: with quarterly data the expenses are those of the trailing twelve months
+        and the comparisons are with a year earlier. The market cap is the one of get_market_cap at the end
+        of each fiscal period, the total assets those at the end of the period.
+
+        - Chan, L. K. C., J. Lakonishok and T. Sougiannis (2001). "The Stock Market Valuation of Research and
+          Development Expenditures." The Journal of Finance, 56(6), 2431-2456.
+        - Li, D. (2011). "Financial Constraints, R&D Investment, and Stock Returns." Review of Financial
+          Studies, 24(9), 2974-3007.
+        - Eberhart, A. C., W. F. Maxwell and A. R. Siddique (2004). "An Examination of Long-Term Abnormal
+          Stock Returns and Operating Performance Following R&D Increases." The Journal of Finance, 59(2),
+          623-650.
+
+        Also known as: R&D intensity, R&D to sales ratio, R&D to market value, RD, RDcap, SurpriseRD.
 
         Args:
+            method (str, optional): The measure. Options are: "revenue" (the R&D intensity ratio),
+                "market_cap" (the R&D to market cap), "capital_to_assets" (the R&D capital to assets),
+                "surprise" (the R&D surprise). Defaults to "revenue".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -3401,7 +3478,43 @@ class Ratios:
         | INTC | 0.1922 | 0.278  | 0.2959 | 0.3116 | 0.2606 |
         | NVDA | 0.1957 | 0.2721 | 0.1424 | 0.099  | 0.0857 |
         """
-        if trailing:
+        check_option(
+            "method", method, ("revenue", "market_cap", "capital_to_assets", "surprise")
+        )
+
+        if method != "revenue":
+            # These are annual measures, so quarterly data uses the trailing twelve months.
+            year = 4 if self._quarterly else 1
+            research_and_development = trailing_sum(
+                self._income_statement.loc[:, "Research and Development Expenses", :],
+                self._get_valuation_trailing(trailing),
+            )
+            total_assets = self._balance_sheet_statement.loc[
+                :, "Total Assets", :
+            ].reindex_like(research_and_development)
+
+            if method == "market_cap":
+                market_cap = self.get_market_cap()
+                require_input(market_cap, "market cap")
+                rd_ratio = efficiency_model.get_research_and_development_ratio(
+                    research_and_development,
+                    market_cap.reindex_like(research_and_development),
+                )
+            elif method == "capital_to_assets":
+                rd_ratio = efficiency_model.get_research_and_development_capital(
+                    research_and_development, total_assets, year
+                )
+            else:
+                rd_ratio = efficiency_model.get_research_and_development_surprise(
+                    research_and_development,
+                    trailing_sum(
+                        self._income_statement.loc[:, "Revenue", :],
+                        self._get_valuation_trailing(trailing),
+                    ),
+                    total_assets,
+                    year,
+                )
+        elif trailing:
             rd_ratio = efficiency_model.get_research_and_development_ratio(
                 trailing_sum(
                     self._income_statement.loc[
@@ -5332,6 +5445,441 @@ class Ratios:
             transform=transform,
         )
 
+    @handle_portfolio
+    @handle_errors
+    def get_fixed_asset_age(
+        self,
+        method: Literal[
+            "depreciation_rate", "average_age", "useful_life", "remaining_life"
+        ] = "depreciation_rate",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate how fast a company writes off its fixed assets and how old they are: the depreciation rate,
+        and the average age, useful life and remaining life of its property, plant and equipment in years.
+
+        The ratios show whether a company keeps its assets up to date or lets them age, which postpones
+        capital expenditure and flatters the free cash flow for a while. A low depreciation rate can also be
+        an accounting choice of long useful lives, which raises earnings: Holthausen and Larcker (1992)
+        include it among the accounting ratios that predict returns.
+
+        The formula is as follows:
+
+        - Depreciation Rate = Depreciation and Amortization / Property, Plant and Equipment
+
+        The formula for the average age is as follows:
+
+        - Average Age = Accumulated Depreciation / Depreciation and Amortization
+
+        The formula for the useful life is as follows:
+
+        - Useful Life = Gross Property, Plant and Equipment / Depreciation and Amortization
+
+        The formula for the remaining life is as follows:
+
+        - Remaining Life = Property, Plant and Equipment / Depreciation and Amortization
+
+        The property, plant and equipment is the net amount at the end of the period and the depreciation
+        that of the year (the trailing twelve months with quarterly data). The depreciation and amortization
+        of the cash flow statement includes the amortization of intangible assets, which shortens the ages
+        and lives of companies with many acquired intangibles. The accumulated depreciation and the gross
+        property, plant and equipment are reported by Yahoo Finance statements only, so the average age and
+        useful life are NaN with FinancialModelingPrep data. A depreciation of zero or less gives NaN.
+
+        - Holthausen, R. W. and D. F. Larcker (1992). "The Prediction of Stock Returns Using Financial
+          Statement Information." Journal of Accounting and Economics, 15(2-3), 373-411.
+        - CFA Institute (2020). "International Financial Statement Analysis", 4th edition, Wiley, chapter
+          "Long-Lived Assets" (average age and useful life of PP&E).
+
+        Also known as: depreciation rate, depr, average age of PP&E, asset age, useful life, remaining
+        useful life.
+
+        Args:
+            method (str, optional): The measure. Options are: "depreciation_rate" (the depreciation rate),
+                "average_age" (the average age), "useful_life" (the useful life), "remaining_life" (the
+                remaining life). Defaults to "depreciation_rate".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The depreciation rate as a decimal or the age or life in years.
+
+        Notes:
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_fixed_asset_age(method="remaining_life")
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |   2023 |
+        |:-----|-------:|-------:|-------:|-------:|
+        | AAPL | 4.1006 | 4.3891 | 4.7311 | 4.7205 |
+        | MSFT | 4.1344 | 6.0588 | 6.0544 | 7.935  |
+        """
+        check_option(
+            "method",
+            method,
+            ("depreciation_rate", "average_age", "useful_life", "remaining_life"),
+        )
+
+        balance = self._balance_sheet_statement
+        rows = balance.index.get_level_values(1)
+        property_plant_and_equipment = balance.loc[
+            :, "Property, Plant and Equipment", :
+        ]
+
+        def optional(row: str) -> pd.DataFrame:
+            return (
+                balance.loc[:, row, :].reindex_like(property_plant_and_equipment)
+                if row in rows
+                else property_plant_and_equipment * np.nan
+            )
+
+        fixed_asset_age = efficiency_model.get_fixed_asset_age(
+            depreciation_and_amortization=trailing_sum(
+                self._cash_flow_statement.loc[:, "Depreciation and Amortization", :],
+                self._get_valuation_trailing(None),
+            ).reindex_like(property_plant_and_equipment),
+            property_plant_and_equipment=property_plant_and_equipment,
+            accumulated_depreciation=optional("Accumulated Depreciation"),
+            gross_property_plant_and_equipment=optional(
+                "Gross Property, Plant and Equipment"
+            ),
+            method=method,
+        )
+
+        return finalize_dataset(
+            dataset=fixed_asset_age,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_net_long_term_asset_turnover(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the net long-term asset turnover: the revenue a company makes per unit of long-term assets,
+        net of the long-term liabilities that bear no interest.
+
+        Palepu, Healy and Peek split the asset turnover into the turnover of the operating working capital
+        and of the net long-term assets, so a change can be traced to the working capital or to the fixed
+        assets, goodwill and other long-term investments.
+
+        The formula is as follows:
+
+        - Net Long-Term Assets = (Total Assets - Total Current Assets) - (Total Non Current Liabilities -
+          Long Term Debt)
+        - Net Long-Term Asset Turnover = Revenue / Average Net Long-Term Assets
+
+        The non-interest-bearing long-term liabilities are the non-current liabilities other than the
+        long-term debt (deferred taxes, provisions, other liabilities). Average net long-term assets of
+        zero or less give NaN.
+
+        - Palepu, K. G., P. M. Healy and E. Peek (2013). "Business Analysis and Valuation: IFRS Edition",
+          3rd edition, Cengage, chapter 5 (asset management ratios).
+
+        Also known as: net long-term asset turnover, NLTA turnover.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int, optional): The number of periods to sum flows (income and cash flow
+                statement items) over, with balance sheet items averaged over the trailing + 1
+                period ends that open and close those periods, so trailing=1 equals the default
+                average of the opening and closing balance. E.g. 4 with quarterly data gives the
+                trailing twelve months (TTM) and 3 with annual data a three-year cumulative figure.
+                The window counts calendar periods, so a period without a report makes it NaN.
+                Defaults to None, which uses single-period flows (per quarter and not annualized
+                with quarterly data).
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Net long-term asset turnover values.
+
+        Notes:
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+        - The average of the first period needs the balance of the period before it, so set an earlier
+        start date to obtain it.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_net_long_term_asset_turnover()
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |   2023 |
+        |:-----|-------:|-------:|-------:|-------:|
+        | AAPL |    nan | 2.5358 | 2.3823 | 2.3416 |
+        | MSFT |    nan | 2.0425 | 1.6854 | 1.3802 |
+        """
+        balance = self._balance_sheet_statement
+        net_long_term_assets = (
+            balance.loc[:, "Total Assets", :]
+            - balance.loc[:, "Total Current Assets", :]
+            - balance.loc[:, "Total Non Current Liabilities", :]
+            + balance.loc[:, "Long Term Debt", :]
+        )
+
+        # The balances are averaged over the period ends that open and close the trailing
+        # periods, as the default averages the opening and closing balance of one period.
+        net_long_term_asset_turnover = (
+            efficiency_model.get_net_long_term_asset_turnover(
+                trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
+                trailing_mean(net_long_term_assets, (trailing or 1) + 1),
+            )
+        )
+
+        return finalize_dataset(
+            dataset=net_long_term_asset_turnover,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_fundamental_signals(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the fundamental signals of Lev and Thiagarajan (1993) as Abarbanell and Bushee (1997)
+        define them: whether the inventory, receivables, gross margin, overhead and tax rate of a company
+        point to earnings that will not last.
+
+        Lev and Thiagarajan collected the signals analysts use to judge the quality of earnings; Abarbanell
+        and Bushee show that they predict the change in earnings of the next year, and in a later paper
+        (1998) that a strategy on them earns abnormal returns. Each signal is positive for bad news:
+
+        - Inventory: inventory growing faster than sales points to slowing demand and coming write-downs.
+        - Receivables: receivables growing faster than sales point to sales pushed on credit.
+        - Gross Margin: a gross margin growing slower than sales points to pressure on prices or costs.
+        - Selling and Administrative: overhead growing faster than sales points to a loss of cost control.
+        - Effective Tax Rate: earnings raised by a tax rate below its recent average are unlikely to last.
+
+        The formula is as follows:
+
+        - %ΔX = (X_t - E[X_t]) / E[X_t], with E[X_t] = (X_(t-1) + X_(t-2)) / 2
+        - Inventory = %ΔInventory - %ΔRevenue
+        - Receivables = %ΔNet Receivables - %ΔRevenue
+        - Gross Margin = %ΔRevenue - %ΔGross Profit
+        - Selling and Administrative = %ΔSelling, General and Administrative Expenses - %ΔRevenue
+        - Effective Tax Rate = (Mean ETR_(t-1 .. t-3) - ETR_t) * (EPS_t - EPS_(t-1)) / Price_(t-1)
+        - ETR = Income Tax Expense / Income Before Tax
+
+        The expectation is the average of the two years before, or the year before when only that is known;
+        an expectation of zero or less gives NaN. The EPS is the net income over the weighted average diluted
+        shares and the price the close at the end of the fiscal year before. The signals that need the order backlog, the LIFO reserve, the audit
+        opinion or the industry capital expenditure are left out (not in the statements), as is the labor
+        force signal, which is the change of get_revenue_per_employee.
+
+        - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting
+          Research, 31(2), 190-215.
+        - Abarbanell, J. S. and B. J. Bushee (1997). "Fundamental Analysis, Future Earnings, and Stock
+          Prices." Journal of Accounting Research, 35(1), 1-24.
+        - Abarbanell, J. S. and B. J. Bushee (1998). "Abnormal Returns to a Fundamental Analysis Strategy."
+          The Accounting Review, 73(1), 19-45.
+
+        Also known as: Abarbanell-Bushee signals, Lev-Thiagarajan signals, GrSaleToGrInv,
+        GrSaleToGrReceivables, GrGMToGrSales, GrSaleToGrOverhead, ETR.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The signals per ticker and signal (rows) and period (columns).
+
+        Notes:
+        - These are annual measures: with quarterly data the flows are those of the trailing twelve months
+        and the comparisons with the same quarters of the years before.
+        - The first years need two (three for the tax rate) earlier years of statements, so set an earlier
+        start date to obtain them.
+        - When growth is requested, the method calculates the growth of each signal over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2018-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_fundamental_signals()
+        ```
+
+        Which returns:
+
+        |                                        |   2020 |     2021 |     2022 |    2023 |
+        |:---------------------------------------|-------:|---------:|---------:|--------:|
+        | ('AAPL', 'Inventory')                  |    nan |   0.2877 |  -0.302  |  0.0901 |
+        | ('AAPL', 'Receivables')                |    nan |   0.0429 |   0.1384 |  0.0763 |
+        | ('AAPL', 'Gross Margin')               |    nan |  -0.1236 |  -0.0933 | -0.0369 |
+        | ('AAPL', 'Selling and Administrative') |    nan |  -0.2293 |  -0.0335 |  0.051  |
+        | ('AAPL', 'Effective Tax Rate')         |    nan | nan      | nan      |  0      |
+        | ('MSFT', 'Inventory')                  |    nan |   0.2157 |   0.3771 | -0.3729 |
+        | ('MSFT', 'Receivables')                |    nan |   0.0131 |  -0.011  |  0.0263 |
+        | ('MSFT', 'Gross Margin')               |    nan |  -0.0199 |   0      | -0.0047 |
+        | ('MSFT', 'Selling and Administrative') |    nan |  -0.1545 |  -0.1641 | -0.0111 |
+        | ('MSFT', 'Effective Tax Rate')         |    nan | nan      | nan      |  0      |
+        """
+        trailing = self._get_valuation_trailing(None)
+        year = 4 if self._quarterly else 1
+        income = self._income_statement
+        balance = self._balance_sheet_statement
+        revenue = trailing_sum(income.loc[:, "Revenue", :], trailing)
+
+        def flow(row: str) -> pd.DataFrame:
+            return trailing_sum(income.loc[:, row, :], trailing).reindex_like(revenue)
+
+        def stock(row: str) -> pd.DataFrame:
+            return balance.loc[:, row, :].reindex_like(revenue)
+
+        income_before_tax = flow("Income Before Tax")
+        periods = pd.PeriodIndex(self._historical_data.index)
+        share_prices = self._get_share_prices(str(periods[0]), str(periods[-1]))
+
+        fundamental_signals = efficiency_model.get_fundamental_signals(
+            inventory=stock("Inventory"),
+            receivables=stock("Net Receivables"),
+            revenue=revenue,
+            gross_profit=flow("Gross Profit"),
+            selling_general_and_administrative_expenses=flow(
+                "Selling, General and Administrative Expenses"
+            ),
+            effective_tax_rate=flow("Income Tax Expense")
+            / income_before_tax.where(income_before_tax > 0),
+            earnings_per_share=flow("Net Income")
+            / income.loc[:, "Weighted Average Shares Diluted", :].reindex_like(revenue),
+            share_price=share_prices.reindex(
+                index=revenue.index, columns=revenue.columns
+            ),
+            year=year,
+        )
+
+        return finalize_dataset(
+            dataset=fundamental_signals,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
     @handle_errors
     def collect_liquidity_ratios(
         self,
@@ -5434,6 +5982,12 @@ class Ratios:
             )
             liquidity_ratios_dict["Defensive Interval Ratio"] = (
                 self.get_defensive_interval_ratio(trailing=trailing)
+            )
+            liquidity_ratios_dict["Cash to Assets"] = self.get_cash_to_assets_ratio(
+                trailing=trailing
+            )
+            liquidity_ratios_dict["Asset Tangibility"] = self.get_asset_liquidity(
+                trailing=trailing
             )
         finally:
             self._rounding = toolkit_rounding
@@ -6513,6 +7067,284 @@ class Ratios:
             transform=transform,
         )
 
+    @handle_portfolio
+    @handle_errors
+    def get_cash_to_assets_ratio(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the cash to assets ratio: the share of a company's assets held as cash and short-term
+        investments.
+
+        Companies hold cash as a buffer against shortfalls in their cash flow when raising money is costly.
+        Palazzo (2012) shows that companies whose cash flow moves most with the economy hold the most cash,
+        and that the cash to assets ratio predicts higher returns, as it reflects that risk.
+
+        The formula is as follows:
+
+        - Cash to Assets = Cash and Short Term Investments / Total Assets
+
+        Both are at the end of the period. Total assets of zero or less give NaN.
+
+        - Palazzo, B. (2012). "Cash Holdings, Risk, and Expected Returns." Journal of Financial Economics,
+          104(1), 162-185.
+
+        Also known as: cash holdings, cash to total assets, Cash.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int, optional): The number of period ends to average the balance sheet items
+                over. The window counts calendar periods, so a period without a report makes it NaN.
+                Defaults to None, which uses the balances at the end of each period.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Cash to assets ratio values.
+
+        Notes:
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_cash_to_assets_ratio()
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |   2023 |
+        |:-----|-------:|-------:|-------:|-------:|
+        | AAPL | 0.2808 | 0.1785 | 0.1369 | 0.1746 |
+        | MSFT | 0.4531 | 0.3902 | 0.2871 | 0.2701 |
+        """
+        cash_to_assets_ratio = liquidity_model.get_cash_to_assets_ratio(
+            trailing_mean(self._get_cash_and_short_term_investments(), trailing),
+            trailing_mean(
+                self._balance_sheet_statement.loc[:, "Total Assets", :], trailing
+            ),
+        )
+
+        return finalize_dataset(
+            dataset=cash_to_assets_ratio,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_asset_liquidity(
+        self,
+        method: Literal["tangibility", "book", "market"] = "tangibility",
+        diluted: bool = True,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the liquidation value of a company's assets as a share of its assets: how much its creditors
+        could recover by selling them, which is how much debt the assets can carry.
+
+        Almeida and Campello (2007) measure it with the tangibility of Berger, Ofek and Swary (1996): the
+        cents per dollar a company's cash, receivables, inventory and fixed assets fetched in liquidations.
+        Gopalan, Kadan and Pevzner (2012) weigh the cash, the other current assets and the tangible fixed
+        assets, and find that companies with more liquid assets have more liquid shares.
+
+        The formula for the asset tangibility is as follows:
+
+        - Tangibility = (Cash and Short Term Investments + 0.715 * Net Receivables + 0.547 * Inventory +
+          0.535 * Property, Plant and Equipment) / Total Assets
+
+        The formula for the asset liquidity is as follows:
+
+        - Asset Liquidity = (Cash and Short Term Investments + 0.75 * (Total Current Assets - Cash and Short
+          Term Investments) + 0.5 * (Total Assets - Total Current Assets - Goodwill and Intangible Assets)) /
+          Total Assets at the start of the period
+
+        The formula for the asset liquidity at market value is as follows:
+
+        - Asset Liquidity at Market Value = the same liquidation value / (Total Assets + Market Cap - Total
+          Shareholder Equity) at the start of the period
+
+        The tangibility uses the total assets of the same date; the asset liquidity those at the start of
+        the period (a year earlier with quarterly data), as Gopalan, Kadan and Pevzner do, and its market
+        version the market value of the assets then. A company without an inventory or intangibles row
+        counts them as zero. A scale of zero or less gives NaN.
+
+        - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate
+          Investment." Review of Financial Studies, 20(5), 1429-1460.
+        - Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment Option."
+          Journal of Financial Economics, 42(2), 257-287.
+        - Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity." Journal of
+          Financial and Quantitative Analysis, 47(2), 333-364.
+        - Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the Cross-Section of Stock
+          Returns." The Journal of Finance, 64(2), 891-921.
+
+        Also known as: tangibility, asset tangibility, liquidation value, asset liquidity, tang,
+        AssetLiquidityBook, AssetLiquidityMarket.
+
+        Args:
+            method (str, optional): The measure. Options are: "tangibility" (the asset tangibility), "book"
+                (the asset liquidity), "market" (the asset liquidity at market value). Defaults to
+                "tangibility".
+            diluted (bool, optional): Whether to use diluted shares in the market cap of the market version.
+                Defaults to True.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int, optional): The number of period ends to average the balance sheet items
+                over. The window counts calendar periods, so a period without a report makes it NaN.
+                Defaults to None, which uses the balances at the end of each period.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Asset tangibility or liquidity values.
+
+        Notes:
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_asset_liquidity()
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |   2023 |
+        |:-----|-------:|-------:|-------:|-------:|
+        | AAPL | 0.4452 | 0.3691 | 0.3478 | 0.3906 |
+        | MSFT | 0.6264 | 0.5895 | 0.5078 | 0.5007 |
+        """
+        check_option("method", method, ("tangibility", "book", "market"))
+
+        balance = self._balance_sheet_statement
+        rows = balance.index.get_level_values(1)
+        total_assets = balance.loc[:, "Total Assets", :]
+
+        def item(row: str) -> pd.DataFrame:
+            return balance.loc[:, row, :].reindex_like(total_assets).fillna(0)
+
+        goodwill_and_intangible_assets = (
+            item("Goodwill and Intangible Assets")
+            if "Goodwill and Intangible Assets" in rows
+            else total_assets * 0
+        )
+        year = 4 if self._quarterly else 1
+
+        if method == "tangibility":
+            scale = total_assets
+        elif method == "book":
+            scale = shift_periods(total_assets, year)
+        else:
+            market_cap = self.get_market_cap(diluted=diluted)
+            require_input(market_cap, "market cap")
+            market_value_of_assets = (
+                total_assets
+                + market_cap.reindex_like(total_assets)
+                - balance.loc[:, "Total Shareholder Equity", :]
+            )
+            scale = shift_periods(market_value_of_assets, year)
+
+        def average(values: pd.DataFrame) -> pd.DataFrame:
+            return trailing_mean(values, trailing)
+
+        asset_liquidity = liquidity_model.get_asset_liquidity(
+            cash_and_short_term_investments=average(
+                self._get_cash_and_short_term_investments()
+            ),
+            receivables=average(item("Net Receivables")),
+            inventory=average(
+                item("Inventory") if "Inventory" in rows else total_assets * 0
+            ),
+            property_plant_and_equipment=average(item("Property, Plant and Equipment")),
+            total_current_assets=average(balance.loc[:, "Total Current Assets", :]),
+            goodwill_and_intangible_assets=average(goodwill_and_intangible_assets),
+            total_assets=average(total_assets),
+            scale=average(scale),
+            method="tangibility" if method == "tangibility" else "liquidity",
+        )
+
+        return finalize_dataset(
+            dataset=asset_liquidity,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
     @handle_errors
     def collect_profitability_ratios(
         self,
@@ -6704,6 +7536,13 @@ class Ratios:
             profitability_ratios_dict["Percent Accruals"] = self.get_percent_accruals(
                 trailing=trailing
             )
+            profitability_ratios_dict["Tax to Book Income"] = (
+                self.get_tax_to_book_income_ratio(trailing=trailing)
+            )
+            profitability_ratios_dict["Tax Expense Surprise"] = (
+                self.get_tax_expense_surprise()
+            )
+            profitability_ratios_dict["Dirty Surplus"] = self.get_dirty_surplus()
         finally:
             self._rounding = toolkit_rounding
 
@@ -9897,6 +10736,7 @@ class Ratios:
     @handle_errors
     def get_operating_profitability(
         self,
+        method: Literal["fama_french", "ball"] = "fama_french",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -9931,9 +10771,26 @@ class Ratios:
         Operating profitability is an annual measure, so with quarterly data the profit is
         that of the trailing twelve months by default.
 
-        Also known as: OP, RMW, robust minus weak, Fama-French profitability.
+        The formula for the operating profitability of Ball, Gerakos, Linnainmaa and Nikolaev (2015) is as
+        follows:
+
+        - Operating Profitability = (Revenue - Cost of Goods Sold - (Selling, General and Administrative
+          Expenses - Research and Development Expenses)) / Total Assets
+
+        Ball et al. scale by the total assets, so financing does not move the measure, and add back the
+        research and development (an investment rather than a cost of the period's sales). The statements
+        here report the selling, general and administrative expenses without research and development, so
+        only those are deducted. The total assets are those at the end of the fiscal year: Ball, R., J.
+        Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2015). "Deflating Profitability." Journal of
+        Financial Economics, 117(2), 225-248.
+
+        Also known as: OP, RMW, robust minus weak, Fama-French profitability, Ball operating profitability,
+        R&D-adjusted operating profitability.
 
         Args:
+            method (str, optional): The definition. Options are: "fama_french" (Fama and French, on book
+                equity), "ball" (Ball, Gerakos, Linnainmaa and Nikolaev, on total assets). Defaults to
+                "fama_french".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -9999,16 +10856,26 @@ class Ratios:
         def flow(row: str) -> pd.DataFrame:
             return trailing_sum(self._income_statement.loc[:, row, :], trailing)
 
-        operating_profitability = profitability_model.get_operating_profitability(
-            flow("Revenue"),
-            flow("Cost of Goods Sold"),
-            flow("Selling, General and Administrative Expenses"),
-            flow("Research and Development Expenses"),
-            flow("Interest Expense"),
-            self._balance_sheet_statement.loc[:, "Total Shareholder Equity", :],
-            self._balance_sheet_statement.loc[:, "Deferred Tax Liabilities", :],
-            self._balance_sheet_statement.loc[:, "Preferred Stock", :],
-        )
+        check_option("method", method, ("fama_french", "ball"))
+
+        if method == "ball":
+            operating_profitability = profitability_model.get_research_and_development_adjusted_operating_profitability(  # noqa: E501
+                flow("Revenue"),
+                flow("Cost of Goods Sold"),
+                flow("Selling, General and Administrative Expenses"),
+                self._balance_sheet_statement.loc[:, "Total Assets", :],
+            )
+        else:
+            operating_profitability = profitability_model.get_operating_profitability(
+                flow("Revenue"),
+                flow("Cost of Goods Sold"),
+                flow("Selling, General and Administrative Expenses"),
+                flow("Research and Development Expenses"),
+                flow("Interest Expense"),
+                self._balance_sheet_statement.loc[:, "Total Shareholder Equity", :],
+                self._balance_sheet_statement.loc[:, "Deferred Tax Liabilities", :],
+                self._balance_sheet_statement.loc[:, "Preferred Stock", :],
+            )
 
         return finalize_dataset(
             dataset=operating_profitability,
@@ -10645,6 +11512,380 @@ class Ratios:
 
         return finalize_dataset(
             dataset=percent_accruals,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_tax_to_book_income_ratio(
+        self,
+        statutory_tax_rate: float = 0.21,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the taxable income to book income ratio of Lev and Nissim (2004): the income a company
+        reports to the tax authority against the net income it reports to shareholders.
+
+        Managers have more room to raise the book income than the taxable income, so a low ratio points to
+        earnings that rest on accounting choices. Lev and Nissim find that the ratio predicts earnings growth
+        and returns.
+
+        The formula is as follows:
+
+        - Taxable Income = (Income Tax Expense - Deferred Income Tax) / Statutory Tax Rate
+        - Tax to Book Income = Taxable Income / Net Income
+
+        The current tax expense, the income tax expense without its deferred part (the deferred income tax
+        of the cash flow statement), is grossed up by the statutory rate to estimate the taxable income. A
+        net income of zero or less gives NaN.
+
+        - Lev, B. and D. Nissim (2004). "Taxable Income, Future Earnings, and Equity Values." The Accounting
+          Review, 79(4), 1039-1074.
+
+        Also known as: tax-to-book income ratio, taxable income to book income, Tax.
+
+        Args:
+            statutory_tax_rate (float, optional): The statutory corporate income tax rate, as a decimal.
+                Defaults to 0.21 (the US federal rate since 2018).
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int, optional): The number of periods to sum the flows over, e.g. 3 with
+                annual data for a three-year cumulative allocation. The window counts calendar
+                periods, so a period without a report makes it NaN. Defaults to None, which uses
+                single-period flows.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Tax to book income ratio values.
+
+        Notes:
+        - A company that pays tax in several countries has a blend of statutory rates: set the one that
+        fits it.
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_tax_to_book_income_ratio()
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |   2023 |
+        |:-----|-------:|-------:|-------:|-------:|
+        | AAPL | 0.8207 | 0.9707 | 0.8782 | 0.8219 |
+        | MSFT | 1.3308 | 0.7757 | 1.092  | 1.5142 |
+        """
+
+        def flow(statement: pd.DataFrame, row: str) -> pd.DataFrame:
+            return trailing_sum(statement.loc[:, row, :], trailing)
+
+        net_income = flow(self._income_statement, "Net Income")
+
+        tax_to_book_income_ratio = profitability_model.get_tax_to_book_income_ratio(
+            flow(self._income_statement, "Income Tax Expense"),
+            flow(self._cash_flow_statement, "Deferred Income Tax").reindex_like(
+                net_income
+            ),
+            net_income,
+            statutory_tax_rate,
+        )
+
+        return finalize_dataset(
+            dataset=tax_to_book_income_ratio,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_tax_expense_surprise(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the tax expense surprise of Thomas and Zhang (2011): the change in a company's income tax
+        expense against the same period a year earlier, scaled by its total assets then.
+
+        A rising tax expense signals a rise in the taxable income, which is harder to manage than the book
+        income. Thomas and Zhang find that the tax expense surprise predicts higher returns, also after
+        controlling for the earnings surprise.
+
+        The formula is as follows:
+
+        - Tax Expense Surprise = (Income Tax Expense_t - Income Tax Expense_(t - 1 year)) / Total
+          Assets_(t - 1 year)
+
+        Thomas and Zhang use quarterly data, comparing a quarter with the same quarter a year earlier; with
+        annual data the years are compared. Total assets of zero or less give NaN.
+
+        - Thomas, J. and F. X. Zhang (2011). "Tax Expense Momentum." Journal of Accounting Research, 49(3),
+          791-821.
+
+        Also known as: tax expense momentum, ChTax, Tes.
+
+        Args:
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Tax expense surprise values.
+
+        Notes:
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+        - The first year has no tax expense a year earlier and is NaN, so set an earlier start date to obtain
+        it.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_tax_expense_surprise()
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |    2023 |
+        |:-----|-------:|-------:|-------:|--------:|
+        | AAPL |    nan | 0.015  | 0.0136 | -0.0073 |
+        | MSFT |    nan | 0.0036 | 0.0034 |  0.0164 |
+        """
+        year = 4 if self._quarterly else 1
+        income_tax_expense = self._income_statement.loc[:, "Income Tax Expense", :]
+        total_assets = self._balance_sheet_statement.loc[
+            :, "Total Assets", :
+        ].reindex_like(income_tax_expense)
+
+        tax_expense_surprise = profitability_model.get_tax_expense_surprise(
+            income_tax_expense,
+            shift_periods(income_tax_expense, year),
+            shift_periods(total_assets, year),
+        )
+
+        return finalize_dataset(
+            dataset=tax_expense_surprise,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_dirty_surplus(
+        self,
+        method: Literal["total", "comprehensive_income"] = "total",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the dirty surplus: the change in a company's book equity that the net income and the
+        transactions with its shareholders do not explain, relative to the book equity at the start of the
+        period.
+
+        Under clean surplus accounting the book equity grows by the net income less the net payout to
+        shareholders. The rest bypasses the income statement, mostly through other comprehensive income:
+        currency translation, pension remeasurements and hedging and securities gains and losses. Landsman,
+        Miller, Peasnell and Shu (2011) find that the dirty surplus from share transactions at prices other
+        than the market price predicts returns, and the residual income valuation of get_residual_income
+        assumes clean surplus.
+
+        The formula is as follows:
+
+        - Dirty Surplus = (ΔTotal Shareholder Equity - (Net Income - |Dividends Paid| + Common Stock Issued -
+          |Common Stock Repurchased|)) / Total Shareholder Equity_(t-1)
+
+        The formula for the other comprehensive income is as follows:
+
+        - Other Comprehensive Income = ΔAccumulated Other Comprehensive Income / Total Shareholder
+          Equity_(t-1)
+
+        The changes are over a year (four quarters with quarterly data) with the flows of that year. A book
+        equity of zero or less gives NaN.
+
+        - Landsman, W. R., B. L. Miller, K. Peasnell and S. Shu (2011). "Do Investors Understand Really Dirty
+          Surplus?" The Accounting Review, 86(1), 237-258.
+        - Ohlson, J. A. (1995). "Earnings, Book Values, and Dividends in Equity Valuation." Contemporary
+          Accounting Research, 11(2), 661-687.
+
+        Also known as: dirty surplus accounting, clean surplus violation, other comprehensive income to
+        equity, RDS.
+
+        Args:
+            method (str, optional): The measure. Options are: "total" (the dirty surplus),
+                "comprehensive_income" (the other comprehensive income). Defaults to "total".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Dirty surplus values.
+
+        Notes:
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_dirty_surplus()
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |    2022 |   2023 |
+        |:-----|-------:|-------:|--------:|-------:|
+        | AAPL |    nan | 0.0368 | -0.1265 | 0.1392 |
+        | MSFT |    nan | 0.0391 |  0.0057 | 0.045  |
+        """
+        check_option("method", method, ("total", "comprehensive_income"))
+
+        year = 4 if self._quarterly else 1
+        trailing = self._get_valuation_trailing(None)
+        book_equity = self._balance_sheet_statement.loc[
+            :, "Total Shareholder Equity", :
+        ]
+        previous_book_equity = shift_periods(book_equity, year)
+
+        def flow(row: str) -> pd.DataFrame:
+            return trailing_sum(self._cash_flow_statement.loc[:, row, :], trailing)
+
+        if method == "comprehensive_income":
+            other_comprehensive_income = self._balance_sheet_statement.loc[
+                :, "Accumulated Other Comprehensive Income", :
+            ].reindex_like(book_equity)
+            dirty_surplus = profitability_model.get_dirty_surplus(
+                other_comprehensive_income
+                - shift_periods(other_comprehensive_income, year),
+                0,
+                0,
+                0,
+                previous_book_equity,
+            )
+        else:
+            dirty_surplus = profitability_model.get_dirty_surplus(
+                book_equity - previous_book_equity,
+                trailing_sum(
+                    self._income_statement.loc[:, "Net Income", :], trailing
+                ).reindex_like(book_equity),
+                flow("Dividends Paid").reindex_like(book_equity),
+                (
+                    flow("Common Stock Issued") + flow("Common Stock Purchased")
+                ).reindex_like(book_equity),
+                previous_book_equity,
+            )
+
+        return finalize_dataset(
+            dataset=dirty_surplus,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
@@ -14445,6 +15686,12 @@ class Ratios:
             valuation_ratios_dict["Net External Financing"] = (
                 self.get_net_external_financing(trailing=trailing)
             )
+            valuation_ratios_dict["Cash Productivity"] = self.get_cash_productivity(
+                diluted=diluted
+            )
+            valuation_ratios_dict["Enterprise Book-to-Price"] = (
+                self.get_enterprise_book_to_price(diluted=diluted)
+            )
         finally:
             self._rounding = toolkit_rounding
 
@@ -17275,6 +18522,9 @@ class Ratios:
         self,
         show_daily: bool = False,
         diluted: bool = True,
+        method: Literal[
+            "operating_cash_flow", "earnings_plus_depreciation"
+        ] = "operating_cash_flow",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -17296,7 +18546,16 @@ class Ratios:
 
         - Price to Cash Flow Ratio = Share Price / Cash Flow from Operations per Share
 
-        Also known as: P/CF ratio.
+        The formula for the price to cash flow of Lakonishok, Shleifer and Vishny (1994) is as follows:
+
+        - Price to Cash Flow = Market Cap / (Net Income + Depreciation and Amortization)
+
+        Lakonishok, Shleifer and Vishny measure the cash flow as the earnings plus depreciation, which leaves
+        out the swings of the working capital; their value stocks, with a high cash flow to price, earned
+        higher returns: Lakonishok, J., A. Shleifer and R. W. Vishny (1994). "Contrarian Investment,
+        Extrapolation, and Risk." The Journal of Finance, 49(5), 1541-1578.
+
+        Also known as: P/CF ratio, cash flow to price (its inverse), CF/P.
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -17304,6 +18563,9 @@ class Ratios:
                 that day (also when it ended before the start date), so no figures are used before
                 their period closes. Defaults to False.
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
+            method (str, optional): The cash flow. Options are: "operating_cash_flow" (the price to cash flow
+                ratio), "earnings_plus_depreciation" (the price to cash flow of Lakonishok, Shleifer and
+                Vishny). Defaults to "operating_cash_flow".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -17372,8 +18634,21 @@ class Ratios:
 
         # The flows are summed over the trailing periods first and only then spread over the
         # days, so a trailing window always covers periods and never days.
-        cash_flow_from_operations = trailing_sum(
-            self._cash_flow_statement.loc[:, "Cash Flow from Operations", :], trailing
+        check_option(
+            "method", method, ("operating_cash_flow", "earnings_plus_depreciation")
+        )
+
+        cash_flow_from_operations = (
+            trailing_sum(
+                self._cash_flow_statement.loc[:, "Cash Flow from Operations", :],
+                trailing,
+            )
+            if method == "operating_cash_flow"
+            else trailing_sum(self._income_statement.loc[:, "Net Income", :], trailing)
+            + trailing_sum(
+                self._cash_flow_statement.loc[:, "Depreciation and Amortization", :],
+                trailing,
+            )
         )
 
         if show_daily:
@@ -20685,6 +21960,680 @@ class Ratios:
             rounding=rounding,
             standardize=standardize,
             transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_cash_productivity(
+        self,
+        diluted: bool = True,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the cash productivity of Chandrashekar and Rao (2009): the value the market gives a company
+        beyond its assets, per unit of cash it holds.
+
+        Companies that turn their cash into more value are worth more per dollar of cash. Chandrashekar and
+        Rao find that the cash productivity predicts lower returns, as the market overvalues the companies
+        that seem to use their cash best.
+
+        The formula is as follows:
+
+        - Cash Productivity = (Market Cap + Long Term Debt - Total Assets) / Cash and Short Term Investments
+
+        The market cap is the one of get_market_cap at the end of each fiscal period and the balance sheet
+        items are those of the same date. Cash and short-term investments of zero or less give NaN.
+
+        - Chandrashekar, S. and R. K. S. Rao (2009). "The Productivity of Corporate Cash Holdings and the
+          Cross-Section of Expected Stock Returns." Working paper, University of Texas at Austin.
+
+        Also known as: CashProd.
+
+        Args:
+            diluted (bool, optional): Whether to use diluted shares in the market cap. Defaults to True.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Cash productivity values.
+
+        Notes:
+        - The Open Source Asset Pricing replication leaves the long-term debt out of the numerator.
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_cash_productivity()
+        ```
+
+        Which returns:
+
+        |      |   2020 |    2021 |    2022 |   2023 |
+        |:-----|-------:|--------:|--------:|-------:|
+        | AAPL | 23.098 | 43.9472 | 38.6597 |    nan |
+        | MSFT | 10.746 | 17.4657 | 14.2286 |    nan |
+        """
+        self._load_statements()
+
+        market_cap = self.get_market_cap(diluted=diluted, rounding=15)
+        require_input(market_cap, "market cap")
+
+        total_assets = self._balance_sheet_statement.loc[:, "Total Assets", :]
+
+        cash_productivity = valuation_model.get_cash_productivity(
+            market_cap.reindex_like(total_assets),
+            self._balance_sheet_statement.loc[:, "Long Term Debt", :].reindex_like(
+                total_assets
+            ),
+            total_assets,
+            self._get_cash_and_short_term_investments().reindex_like(total_assets),
+        )
+
+        return finalize_dataset(
+            dataset=cash_productivity,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_enterprise_book_to_price(
+        self,
+        method: Literal[
+            "enterprise", "leverage_component", "net_debt_to_price", "assets_to_market"
+        ] = "enterprise",
+        diluted: bool = True,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the enterprise book-to-price of Penman, Richardson and Tuna (2007): the book-to-price of
+        the operations, the net operating assets against the market value of the whole firm.
+
+        Penman, Richardson and Tuna split the book-to-price into the enterprise book-to-price and a leverage
+        component, and find that the first predicts higher returns while the leverage component predicts
+        lower ones, which the book-to-price alone mixes up. Fama and French (1992) use the assets to market
+        as their market leverage.
+
+        The formula is as follows:
+
+        - Net Debt = Total Debt + Preferred Stock - Cash and Short Term Investments
+        - Enterprise Book-to-Price = (Total Shareholder Equity + Net Debt) / (Market Cap + Net Debt)
+
+        The formula for the leverage component is as follows:
+
+        - Leverage Component = Total Shareholder Equity / Market Cap - Enterprise Book-to-Price
+
+        The formula for the net debt to price is as follows:
+
+        - Net Debt to Price = Net Debt / Market Cap
+
+        The formula for the assets to market is as follows:
+
+        - Assets to Market = Total Assets / Market Cap
+
+        The book equity plus the net debt is the net operating assets. The market cap is the one of
+        get_market_cap at the end of each fiscal period. A market cap (or market cap plus net debt) of zero
+        or less gives NaN.
+
+        - Penman, S. H., S. A. Richardson and I. Tuna (2007). "The Book-to-Price Effect in Stock Returns:
+          Accounting for Leverage." Journal of Accounting Research, 45(2), 427-467.
+        - Fama, E. F. and K. R. French (1992). "The Cross-Section of Expected Stock Returns." The Journal of
+          Finance, 47(2), 427-465.
+
+        Also known as: EBP, enterprise book-to-price, BPEBM, NetDebtPrice, A/M, assets to market.
+
+        Args:
+            method (str, optional): The measure. Options are: "enterprise" (the enterprise book-to-price),
+                "leverage_component" (the leverage component), "net_debt_to_price" (the net debt to price),
+                "assets_to_market" (the assets to market). Defaults to "enterprise".
+            diluted (bool, optional): Whether to use diluted shares in the market cap. Defaults to True.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Enterprise book-to-price values.
+
+        Notes:
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_enterprise_book_to_price()
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |   2023 |
+        |:-----|-------:|-------:|-------:|-------:|
+        | AAPL | 0.041  | 0.0446 | 0.0611 |    nan |
+        | MSFT | 0.0321 | 0.0319 | 0.0697 |    nan |
+        """
+        check_option(
+            "method",
+            method,
+            (
+                "enterprise",
+                "leverage_component",
+                "net_debt_to_price",
+                "assets_to_market",
+            ),
+        )
+        self._load_statements()
+
+        market_cap = self.get_market_cap(diluted=diluted, rounding=15)
+        require_input(market_cap, "market cap")
+
+        balance = self._balance_sheet_statement
+        total_assets = balance.loc[:, "Total Assets", :]
+        preferred_stock = (
+            balance.loc[:, "Preferred Stock", :].reindex_like(total_assets).fillna(0)
+            if "Preferred Stock" in balance.index.get_level_values(1)
+            else total_assets * 0
+        )
+        net_debt = (
+            balance.loc[:, "Total Debt", :]
+            + preferred_stock
+            - self._get_cash_and_short_term_investments()
+        )
+
+        enterprise_book_to_price = valuation_model.get_enterprise_book_to_price(
+            balance.loc[:, "Total Shareholder Equity", :],
+            net_debt,
+            market_cap.reindex_like(total_assets),
+            total_assets,
+            method=method,
+        )
+
+        return finalize_dataset(
+            dataset=enterprise_book_to_price,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_revenue_growth_rank(
+        self,
+        years: int = 5,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the weighted revenue growth rank of Lakonishok, Shleifer and Vishny (1994): how a company's
+        revenue growth ranked among the Toolkit's companies over the past years, the latest weighted most.
+
+        Lakonishok, Shleifer and Vishny find that investors extrapolate past growth: companies with a long
+        record of high sales growth (glamour stocks) earn lower returns afterwards than those with low growth
+        (value stocks).
+
+        The formula is as follows:
+
+        - Rank_t = percentile rank of the revenue growth of year t among the companies
+        - Revenue Growth Rank = Σ (k = 0 .. n - 1) (n - k) * Rank_(t - k) / Σ (k = 1 .. n) k
+
+        With n = 5 the weights are 5, 4, 3, 2 and 1 over 15. The percentile ranks run from 1 / N to 1 for N
+        companies with a growth that year. A company without a growth in one of the years is NaN. With
+        quarterly data the growth is that of the trailing twelve months over a year earlier, ranked every
+        quarter.
+
+        - Lakonishok, J., A. Shleifer and R. W. Vishny (1994). "Contrarian Investment, Extrapolation, and
+          Risk." The Journal of Finance, 49(5), 1541-1578.
+
+        Also known as: MeanRankRevGrowth, weighted sales growth rank, past sales growth rank.
+
+        Args:
+            years (int, optional): The number of years n the ranks are weighted over. Defaults to 5.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The weighted rank, between 0 and 1.
+
+        Notes:
+        - The ranks are relative to the Toolkit's tickers, so they need many companies (hundreds, such as an
+        index's constituents) to mean what they mean in the paper.
+        - The first years need n years of revenue growth before them, so set an earlier start date.
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO", "XOM", "NVDA", "PG"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2018-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_revenue_growth_rank(years=3)
+        ```
+
+        Which returns:
+
+        |      |   2020 |   2021 |   2022 |   2023 |
+        |:-----|-------:|-------:|-------:|-------:|
+        | AAPL |    nan |    nan |    nan | 0.5833 |
+        | MSFT |    nan |    nan |    nan | 0.9167 |
+        """
+        validate_window("years", years, minimum=1)
+
+        year = 4 if self._quarterly else 1
+        revenue = trailing_sum(
+            self._income_statement.loc[:, "Revenue", :],
+            self._get_valuation_trailing(None),
+        ).reindex(self._tickers_without_portfolio)
+        previous_revenue = shift_periods(revenue, year)
+
+        revenue_growth_rank = valuation_model.get_revenue_growth_rank(
+            revenue / previous_revenue.where(previous_revenue > 0) - 1, year, years
+        )
+
+        return finalize_dataset(
+            dataset=revenue_growth_rank,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_firm_age(
+        self,
+        method: Literal["years", "recent_ipo"] = "years",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the age of a company since its listing: the years since its initial public offering at the
+        end of each period, or whether it listed recently.
+
+        Young companies are riskier and less known: Barry and Brown (1984) find that returns depend on how
+        long information about a company has been available, and Ritter (1991) that companies underperform
+        in the three years after their initial public offering.
+
+        The formula is as follows:
+
+        - Firm Age = (Period End - IPO Date) / 365.25 days
+
+        The formula for the recent IPO flag is as follows:
+
+        - Recent IPO = 1 when the IPO took place 6 to 36 months before the period end, else 0
+
+        The IPO date is the one of the company profile; the period end is the end of the fiscal period. A
+        period that ends before the listing, or a company without an IPO date, is NaN.
+
+        - Barry, C. B. and S. J. Brown (1984). "Differential Information and the Small Firm Effect." Journal
+          of Financial Economics, 13(2), 283-294.
+        - Ritter, J. R. (1991). "The Long-Run Performance of Initial Public Offerings." The Journal of
+          Finance, 46(1), 3-27.
+
+        Also known as: firm age, years listed, age since IPO, FirmAge, IndIPO.
+
+        Args:
+            method (str, optional): The measure. Options are: "years" (the firm age), "recent_ipo" (the
+                recent IPO flag). Defaults to "years".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The firm age in years or the recent IPO flag.
+
+        Notes:
+        - The IPO date of a company that listed again (after a spin-off, a merger or a move of exchange) is
+        that of its latest listing, so it can understate the age of an older business.
+        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "ABNB", "SNOW"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_firm_age()
+        ```
+
+        Which returns:
+
+        |      |    2020 |    2021 |    2022 |    2023 |
+        |:-----|--------:|--------:|--------:|--------:|
+        | AAPL | 40.052  | 41.0513 | 42.0507 | 43.05   |
+        | MSFT | 34.8036 | 35.8029 | 36.8022 | 37.8015 |
+        """
+        check_option("method", method, ("years", "recent_ipo"))
+
+        profile = (
+            self._profile_source()
+            if callable(self._profile_source)
+            else self._profile_source
+        )
+        if profile is None or profile.empty or "IPO Date" not in profile.index:
+            logger.warning(
+                "The firm age needs the IPO dates of the company profiles, which are not "
+                "available (they come from FinancialModelingPrep), so it is NaN."
+            )
+            profile = pd.DataFrame(index=["IPO Date"])
+        listing_dates = pd.to_datetime(
+            profile.loc["IPO Date"]
+            .reindex(self._tickers_without_portfolio)
+            .replace("", np.nan),
+            errors="coerce",
+        )
+
+        columns = self._balance_sheet_statement.columns
+        label_ends = pd.DataFrame(
+            [columns.to_timestamp(how="end").normalize()] * len(listing_dates),
+            index=listing_dates.index,
+            columns=columns,
+        )
+        period_end_dates = self._period_end_dates
+        period_ends = (
+            label_ends
+            if period_end_dates is None or period_end_dates.empty
+            else period_end_dates.reindex_like(label_ends)
+            .apply(pd.to_datetime)
+            .fillna(label_ends)
+        )
+
+        firm_age = valuation_model.get_firm_age(listing_dates, period_ends)
+
+        if method == "recent_ipo":
+            first, last = RECENT_IPO_YEARS
+            firm_age = (
+                ((firm_age >= first) & (firm_age <= last))
+                .astype(float)
+                .where(firm_age.notna())
+            )
+
+        return finalize_dataset(
+            dataset=firm_age,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_dividend_events(
+        self,
+        method: Literal[
+            "initiation", "expected_month", "omission", "expected_yield"
+        ] = "initiation",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        compound: bool = False,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the dividend events of each month: dividend initiations, the months in which a dividend is
+        expected, omitted dividends and the expected dividend yield.
+
+        Each event moves prices: Michaely, Thaler and Womack (1995) find that prices keep rising for a year
+        after a dividend initiation and keep falling after an omission; Hartzmark and Solomon (2013) that
+        shares earn abnormal returns in the months a dividend is expected; and Litzenberger and Ramaswamy
+        (1979) relate the returns of a month to the dividend yield expected in it.
+
+        The definitions are as follows:
+
+        - Months Between Payments k = the gap between the last two months with a dividend, rounded to 1, 3, 6
+          or 12 months
+        - Initiation = 1 when a dividend is paid after none in the 24 months before, else 0
+        - Expected Month = 1 when the last dividend was paid k months earlier, else 0
+        - Omission = 1 in an expected month without a dividend, else 0
+        - Expected Yield = Last Dividend per Share / Close at the end of the month before, in an expected
+          month, else 0
+
+        The dividends are those of the price data (by ex-dividend date, adjusted for splits), summed per
+        month. A month without enough history (24 months for the initiation, two dividends for the others)
+        is NaN.
+
+        - Michaely, R., R. H. Thaler and K. L. Womack (1995). "Price Reactions to Dividend Initiations and
+          Omissions: Overreaction or Drift?" The Journal of Finance, 50(2), 573-608.
+        - Hartzmark, S. M. and D. H. Solomon (2013). "The Dividend Month Premium." Journal of Financial
+          Economics, 109(3), 640-660.
+        - Litzenberger, R. H. and K. Ramaswamy (1979). "The Effect of Personal Taxes and Dividends on
+          Capital Asset Prices: Theory and Empirical Evidence." Journal of Financial Economics, 7(2),
+          163-195.
+
+        Also known as: DivInit, DivOmit, DivSeason, DivYieldST, dividend month premium, dividend
+        initiation, dividend omission.
+
+        Args:
+            method (str, optional): The event. Options are: "initiation" (a dividend initiation),
+                "expected_month" (a month with an expected dividend), "omission" (an omitted dividend),
+                "expected_yield" (the expected dividend yield). Defaults to "initiation".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            compound (bool, optional): Whether the growth is the compound annual growth rate over
+                the lag (e.g. lag=5 for the five-year CAGR) instead of the total change. Defaults to False.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The events (1 or 0) or the expected yield per month (rows) and ticker (columns).
+
+        Notes:
+        - The prices start a year before the start date, so the initiations of the first year need an
+        earlier start date to have 24 months of history.
+        - An ex-dividend date that moves into the next month shows as an omission followed by a payment.
+        - When growth is requested, the method calculates the growth of the values over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2023-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.ratios.get_dividend_events(method="expected_yield").tail(6)
+        ```
+
+        Which returns:
+
+        | Date    |   AAPL |   MSFT |
+        |:--------|-------:|-------:|
+        | 2022-07 | 0      | 0      |
+        | 2022-08 | 0.0014 | 0.0022 |
+        | 2022-09 | 0      | 0      |
+        | 2022-10 | 0      | 0      |
+        | 2022-11 | 0.0015 | 0.0027 |
+        | 2022-12 | 0      | 0      |
+        """
+        check_option(
+            "method",
+            method,
+            ("initiation", "expected_month", "omission", "expected_yield"),
+        )
+
+        daily = self._daily_historical_data
+        daily = daily.set_axis(
+            (
+                daily.index.to_timestamp()
+                if isinstance(daily.index, pd.PeriodIndex)
+                else pd.DatetimeIndex(daily.index)
+            ).to_period("M")
+        )
+        tickers = self._tickers_without_portfolio
+
+        dividend_events = valuation_model.get_dividend_events(
+            daily["Dividends"]
+            .reindex(columns=tickers)
+            .groupby(level=0)
+            .sum(min_count=1)
+            .fillna(0),
+            daily["Close"].reindex(columns=tickers).groupby(level=0).last(),
+            method=method,
+        )
+
+        return finalize_dataset(
+            dataset=dividend_events,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            compound=compound,
+            rounding=rounding,
+            standardize=standardize,
+            transform=transform,
+            axis="rows",
+            row_slice=True,
         )
 
     @handle_errors

@@ -86,6 +86,9 @@ AAPL,Investment to Assets,Lag 3,,,,
 AAPL,Operating Leverage,Lag 1,,0.1442,0.053,-0.038
 AAPL,Operating Leverage,Lag 2,,,0.2049,0.013
 AAPL,Operating Leverage,Lag 3,,,,0.1591
+AAPL,Net Long-Term Asset Turnover,Lag 1,,,-0.0605,-0.0171
+AAPL,Net Long-Term Asset Turnover,Lag 2,,,,-0.0766
+AAPL,Net Long-Term Asset Turnover,Lag 3,,,,
 AAPL,Current Ratio,Lag 1,,-0.212,-0.1817,0.1236
 AAPL,Current Ratio,Lag 2,,,-0.3551,-0.0805
 AAPL,Current Ratio,Lag 3,,,,-0.2754
@@ -110,6 +113,12 @@ AAPL,Short Term Coverage Ratio,Lag 3,,,,0.1936
 AAPL,Defensive Interval Ratio,Lag 1,,-0.3328,-0.2,0.2208
 AAPL,Defensive Interval Ratio,Lag 2,,,-0.4662,-0.0234
 AAPL,Defensive Interval Ratio,Lag 3,,,,-0.3483
+AAPL,Cash to Assets,Lag 1,,-0.3644,-0.2327,0.2749
+AAPL,Cash to Assets,Lag 2,,,-0.5123,-0.0217
+AAPL,Cash to Assets,Lag 3,,,,-0.3782
+AAPL,Asset Tangibility,Lag 1,,-0.1709,-0.0578,0.1231
+AAPL,Asset Tangibility,Lag 2,,,-0.2188,0.0581
+AAPL,Asset Tangibility,Lag 3,,,,-0.1227
 AAPL,Gross Margin,Lag 1,,0.0927,0.0366,0.019
 AAPL,Gross Margin,Lag 2,,,0.1328,0.0563
 AAPL,Gross Margin,Lag 3,,,,0.1543
@@ -200,6 +209,15 @@ AAPL,Free Cash Flow to EBITDA,Lag 3,,,,-0.1656
 AAPL,Percent Accruals,Lag 1,,0.7561,-1.2655,0.3762
 AAPL,Percent Accruals,Lag 2,,,0.4474,-0.4132
 AAPL,Percent Accruals,Lag 3,,,,0.6553
+AAPL,Tax to Book Income,Lag 1,,0.1828,-0.0954,-0.0641
+AAPL,Tax to Book Income,Lag 2,,,0.07,-0.1533
+AAPL,Tax to Book Income,Lag 3,,,,0.0014
+AAPL,Tax Expense Surprise,Lag 1,,,-0.0913,-1.5335
+AAPL,Tax Expense Surprise,Lag 2,,,,-1.4848
+AAPL,Tax Expense Surprise,Lag 3,,,,
+AAPL,Dirty Surplus,Lag 1,,,-4.4369,2.1009
+AAPL,Dirty Surplus,Lag 2,,,,2.7836
+AAPL,Dirty Surplus,Lag 3,,,,
 AAPL,Debt-to-Assets Ratio,Lag 1,,0.0302,-0.0344,-0.1611
 AAPL,Debt-to-Assets Ratio,Lag 2,,,-0.0052,-0.1899
 AAPL,Debt-to-Assets Ratio,Lag 3,,,,-0.1655
@@ -395,6 +413,12 @@ AAPL,Composite Equity Issuance,Lag 3,,,,
 AAPL,Net External Financing,Lag 1,,,-0.0736,0.0203
 AAPL,Net External Financing,Lag 2,,,,-0.0518
 AAPL,Net External Financing,Lag 3,,,,
+AAPL,Cash Productivity,Lag 1,,0.9026,-0.1203,
+AAPL,Cash Productivity,Lag 2,,,0.6737,
+AAPL,Cash Productivity,Lag 3,,,,
+AAPL,Enterprise Book-to-Price,Lag 1,,0.0884,0.3698,
+AAPL,Enterprise Book-to-Price,Lag 2,,,0.4909,
+AAPL,Enterprise Book-to-Price,Lag 3,,,,
 MSFT,Days of Inventory Outstanding,Lag 1,,,0.1736,-0.0691
 MSFT,Days of Inventory Outstanding,Lag 2,,,,0.0925
 MSFT,Days of Inventory Outstanding,Lag 3,,,,
@@ -482,6 +506,9 @@ MSFT,Investment to Assets,Lag 3,,,,
 MSFT,Operating Leverage,Lag 1,,-0.0122,0.0675,-0.0574
 MSFT,Operating Leverage,Lag 2,,,0.0544,0.0062
 MSFT,Operating Leverage,Lag 3,,,,-0.0061
+MSFT,Net Long-Term Asset Turnover,Lag 1,,,-0.1749,-0.1811
+MSFT,Net Long-Term Asset Turnover,Lag 2,,,,-0.3243
+MSFT,Net Long-Term Asset Turnover,Lag 3,,,,
 MSFT,Current Ratio,Lag 1,,-0.1732,-0.142,-0.0087
 MSFT,Current Ratio,Lag 2,,,-0.2906,-0.1494
 MSFT,Current Ratio,Lag 3,,,,-0.2968
@@ -506,6 +533,12 @@ MSFT,Short Term Coverage Ratio,Lag 3,,,,0.0314
 MSFT,Defensive Interval Ratio,Lag 1,,-0.1079,-0.2375,-0.0158
 MSFT,Defensive Interval Ratio,Lag 2,,,-0.3198,-0.2496
 MSFT,Defensive Interval Ratio,Lag 3,,,,-0.3306
+MSFT,Cash to Assets,Lag 1,,-0.1387,-0.2643,-0.0594
+MSFT,Cash to Assets,Lag 2,,,-0.3664,-0.308
+MSFT,Cash to Assets,Lag 3,,,,-0.404
+MSFT,Asset Tangibility,Lag 1,,-0.0589,-0.1386,-0.014
+MSFT,Asset Tangibility,Lag 2,,,-0.1893,-0.1507
+MSFT,Asset Tangibility,Lag 3,,,,-0.2007
 MSFT,Gross Margin,Lag 1,,0.0169,-0.0076,0.0076
 MSFT,Gross Margin,Lag 2,,,0.0092,-0.0001
 MSFT,Gross Margin,Lag 3,,,,0.0168
@@ -596,6 +629,15 @@ MSFT,Free Cash Flow to EBITDA,Lag 3,,,,-0.1556
 MSFT,Percent Accruals,Lag 1,,0.3181,0.1126,0.0612
 MSFT,Percent Accruals,Lag 2,,,0.3948,0.1668
 MSFT,Percent Accruals,Lag 3,,,,0.4318
+MSFT,Tax to Book Income,Lag 1,,-0.4171,0.4077,0.3866
+MSFT,Tax to Book Income,Lag 2,,,-0.1794,0.952
+MSFT,Tax to Book Income,Lag 3,,,,0.1378
+MSFT,Tax Expense Surprise,Lag 1,,,-0.0377,3.7634
+MSFT,Tax Expense Surprise,Lag 2,,,,3.5837
+MSFT,Tax Expense Surprise,Lag 3,,,,
+MSFT,Dirty Surplus,Lag 1,,,-0.8548,6.9322
+MSFT,Dirty Surplus,Lag 2,,,,0.1515
+MSFT,Dirty Surplus,Lag 3,,,,
 MSFT,Debt-to-Assets Ratio,Lag 1,,-0.1383,-0.1729,-0.1333
 MSFT,Debt-to-Assets Ratio,Lag 2,,,-0.2873,-0.2832
 MSFT,Debt-to-Assets Ratio,Lag 3,,,,-0.3823
@@ -791,3 +833,9 @@ MSFT,Composite Equity Issuance,Lag 3,,,,
 MSFT,Net External Financing,Lag 1,,,-0.1474,0.3345
 MSFT,Net External Financing,Lag 2,,,,0.2364
 MSFT,Net External Financing,Lag 3,,,,
+MSFT,Cash Productivity,Lag 1,,0.6253,-0.1853,
+MSFT,Cash Productivity,Lag 2,,,0.3241,
+MSFT,Cash Productivity,Lag 3,,,,
+MSFT,Enterprise Book-to-Price,Lag 1,,-0.0082,1.1894,
+MSFT,Enterprise Book-to-Price,Lag 2,,,1.1714,
+MSFT,Enterprise Book-to-Price,Lag 3,,,,

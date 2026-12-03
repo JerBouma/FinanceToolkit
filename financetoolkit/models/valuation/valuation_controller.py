@@ -2,12 +2,15 @@
 
 __docformat__ = "google"
 
+from datetime import datetime
 from functools import cache
 from typing import Literal
 
 import numpy as np
 import pandas as pd
+import requests
 
+from financetoolkit.economics.sources import bis_model
 from financetoolkit.helpers import (
     calendar_periods,
     check_trailing,
@@ -64,6 +67,10 @@ LONG_RUN_GROWTH_RATE = 0.025
 # The highest growth rate in Graham's table of the multiples his growth formula gives (The
 # Intelligent Investor, chapter 11), the limit of the growth rate the formula takes by default.
 GRAHAM_MAXIMUM_GROWTH_RATE = 0.20
+
+# The number of days the consumer price index of a month may lie before a fiscal period end, so
+# a period that ends after the latest published month uses that month.
+PRICE_LEVEL_TOLERANCE_DAYS = 400
 
 
 @check_trailing
@@ -2912,6 +2919,195 @@ class ValuationModels:
 
         return self._finalize_components(
             components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    @handle_errors
+    def get_organization_capital(
+        self,
+        depreciation_rate: float = 0.15,
+        growth_rate: float = 0.10,
+        inflation_adjusted: bool = True,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the organization capital of Eisfeldt and Papanikolaou (2013): the stock of know-how,
+        processes and talent a company builds with its selling, general and administrative expenses, as an
+        amount and against its total assets.
+
+        Accounting expenses this spending, while much of it builds lasting capabilities that the balance
+        sheet does not show. Eisfeldt and Papanikolaou accumulate it with the perpetual inventory method,
+        as is done for physical capital, and find that companies with more organization capital relative
+        to their assets earn higher returns, as the key talent that embodies it can leave.
+
+        The formula is as follows:
+
+            - Organization Capital (first year) = SG&A / (g + δ)
+            - Organization Capital (t) = (1 - δ) * Organization Capital (t - 1) + SG&A (t) / CPI (t)
+            - Organization Capital in Money (t) = Organization Capital (t) * CPI (t)
+            - Organization Capital to Assets = Organization Capital in Money / Total Assets
+
+        The paper uses a depreciation δ of 15% a year and starts the stock at its steady state for a growth
+        g of 10%. The expenses are deflated by the US consumer price index (CPI-U, all items, as the Bank for
+        International Settlements publishes it) of the month the fiscal period ends in, and the stock is
+        shown in the money of each period, so it compares with the total assets of the same date.
+
+        For more information, see the following sources:
+
+        - Eisfeldt, A. L. and D. Papanikolaou (2013). "Organization Capital and the Cross-Section of Expected
+          Returns." The Journal of Finance, 68(4), 1365-1406.
+        - Lev, B. and S. Radhakrishnan (2005). "The Valuation of Organization Capital." In Measuring Capital
+          in the New Economy, University of Chicago Press, 73-110.
+
+        Also known as: OrgCap, organizational capital, capitalized SG&A.
+
+        Args:
+            depreciation_rate (float, optional): The yearly depreciation δ of the organization capital, as
+                a decimal. Defaults to 0.15.
+            growth_rate (float, optional): The yearly growth g of the expenses before the first year, which
+                sets the starting stock, as a decimal. Defaults to 0.10.
+            inflation_adjusted (bool, optional): Whether to deflate the expenses by the consumer price
+                index before accumulating them. Defaults to True.
+            rounding (int, optional): The number of decimals to round the results to. Defaults to None.
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Selling, General and Administrative Expenses, the Organization
+            Capital and the Organization Capital to Assets.
+
+        Notes:
+        - The stock starts in the first period with statements, so its level depends on the start date for
+        the first years; an earlier start date gives a stock closer to the paper's, which starts with the
+        first year in Compustat.
+        - A period without expenses between the first and the last reported one counts as zero.
+        - With quarterly data the expenses are those of each quarter and both rates are converted to
+        quarterly rates.
+        - The paper standardizes the ratio within industries before sorting on it; compare companies of the
+        same industry.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2015-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_organization_capital().loc["MSFT"].iloc[:, -4:]
+        ```
+
+        Which returns:
+
+        |                                              |       2020 |        2021 |        2022 |        2023 |
+        |:---------------------------------------------|-----------:|------------:|------------:|------------:|
+        | Selling, General and Administrative Expenses | 2.4709e+10 | 2.5224e+10  | 2.7725e+10  | 3.0334e+10  |
+        | Organization Capital                         | 9.8836e+10 | 1.15146e+11 | 1.31916e+11 | 1.46221e+11 |
+        | Organization Capital to Assets               | 0.328      | 0.345       | 0.3616      | 0.3549      |
+        """
+        if not 0 < depreciation_rate < 1:
+            raise InvalidArgumentError(
+                f"depreciation_rate is the yearly depreciation as a decimal between 0 and 1, not "
+                f"{depreciation_rate!r}. Please pass a value such as 0.15."
+            )
+        if growth_rate + depreciation_rate <= 0:
+            raise InvalidArgumentError(
+                f"growth_rate plus depreciation_rate must be positive to start the stock, not "
+                f"{growth_rate + depreciation_rate!r}. Please pass a growth_rate such as 0.10."
+            )
+
+        expenses = self._rows(
+            self._income_statement, "Selling, General and Administrative Expenses"
+        )
+        price_level = (
+            self._consumer_price_level()
+            if inflation_adjusted
+            else pd.DataFrame(1.0, index=expenses.index, columns=expenses.columns)
+        )
+
+        organization_capital = eva_model.get_organization_capital(
+            selling_general_and_administrative_expenses=expenses,
+            price_level=price_level.reindex_like(expenses),
+            depreciation_rate=depreciation_rate,
+            growth_rate=growth_rate,
+            periods_per_year=4 if self._quarterly else 1,
+        )
+        total_assets = self._rows(self._balance_sheet_statement, "Total Assets")
+
+        components = {
+            "Selling, General and Administrative Expenses": expenses,
+            "Organization Capital": organization_capital,
+            "Organization Capital to Assets": organization_capital
+            / total_assets.where(total_assets > 0),
+        }
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    def _consumer_price_level(self) -> pd.DataFrame:
+        """
+        The US consumer price index (CPI-U, all items, not seasonally adjusted, as the Bank for
+        International Settlements publishes it) of the month every ticker's fiscal period ends in,
+        per ticker (rows) and period (columns), and for a month it has not published yet the latest
+        published month. NaN, with a warning, when the index cannot be retrieved.
+        """
+        market_dates = self._market_dates()
+        unavailable = pd.DataFrame(
+            float("nan"), index=market_dates.index, columns=market_dates.columns
+        )
+        earliest = market_dates.min().min()
+        start_year = earliest.year - 1 if pd.notna(earliest) else 2000
+
+        try:
+            prices = bis_model.get_consumer_prices(
+                "consumer_price_index",
+                f"{start_year}-01-01",
+                datetime.today().strftime("%Y-%m-%d"),
+            )
+        except (requests.RequestException, ValueError) as error:
+            logger.warning(
+                "The US consumer price index could not be retrieved (%s), so the organization "
+                "capital is NaN. Pass inflation_adjusted=False to accumulate the expenses "
+                "without deflating them.",
+                error,
+            )
+            return unavailable
+
+        if prices.empty or "United States" not in prices.columns:
+            logger.warning(
+                "The US consumer price index could not be retrieved, so the organization "
+                "capital is NaN. Pass inflation_adjusted=False to accumulate the expenses "
+                "without deflating them."
+            )
+            return unavailable
+
+        price_level = prices["United States"].dropna().to_timestamp()
+
+        return helpers.values_on_or_before(
+            pd.DataFrame({ticker: price_level for ticker in market_dates.index}),
+            market_dates,
+            tolerance=PRICE_LEVEL_TOLERANCE_DAYS,
         )
 
     @handle_errors

@@ -1175,3 +1175,237 @@ def get_net_net_working_capital_per_share(
         + inventory_weight * inventory
         - total_liabilities
     ) / shares_outstanding
+
+
+def get_cash_productivity(
+    market_cap: pd.Series | pd.DataFrame,
+    long_term_debt: pd.Series | pd.DataFrame,
+    total_assets: pd.Series | pd.DataFrame,
+    cash_and_short_term_investments: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the cash productivity of Chandrashekar and Rao (2009): the value the market gives a company beyond its
+    assets, per unit of cash it holds.
+
+    The formula is as follows:
+
+        Cash Productivity = (Market Cap + Long Term Debt - Total Assets) / Cash and Short
+            Term Investments
+
+    Cash and short-term investments of zero or less give NaN.
+
+    Also known as: CashProd.
+
+    Args:
+        market_cap (float or pd.Series): Market capitalization.
+        long_term_debt (float or pd.Series): Long-term debt.
+        total_assets (float or pd.Series): Total assets.
+        cash_and_short_term_investments (float or pd.Series): Cash and short-term investments.
+
+    Returns:
+        float | pd.Series: The cash productivity.
+    """
+    return (market_cap + long_term_debt - total_assets) / (
+        cash_and_short_term_investments.where(cash_and_short_term_investments > 0)
+    )
+
+
+def get_enterprise_book_to_price(
+    book_equity: pd.Series | pd.DataFrame,
+    net_debt: pd.Series | pd.DataFrame,
+    market_cap: pd.Series | pd.DataFrame,
+    total_assets: pd.Series | pd.DataFrame,
+    method: str = "enterprise",
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the enterprise book-to-price of Penman, Richardson and Tuna (2007) and its companions: the book-to-price
+    split into an operating part and a leverage part.
+
+    The formulas are as follows:
+
+        Enterprise Book-to-Price = (Book Equity + Net Debt) / (Market Cap + Net Debt)
+
+        Leverage Component = Book Equity / Market Cap - Enterprise Book-to-Price
+
+        Net Debt to Price = Net Debt / Market Cap
+
+        Assets to Market = Total Assets / Market Cap
+
+    The book equity plus the net debt is the net operating assets. A market cap (or market
+    cap plus net debt) of zero or less gives NaN.
+
+    Also known as: EBP, BPEBM, NetDebtPrice, A/M.
+
+    Args:
+        book_equity (float or pd.Series): Book equity.
+        net_debt (float or pd.Series): Total debt plus preferred stock minus cash and
+            short-term investments.
+        market_cap (float or pd.Series): Market capitalization.
+        total_assets (float or pd.Series): Total assets.
+        method (str, optional): The measure. Options are: "enterprise", "leverage_component",
+            "net_debt_to_price", "assets_to_market". Defaults to "enterprise".
+
+    Returns:
+        float | pd.Series: The ratio.
+    """
+    market_cap = market_cap.where(market_cap > 0)
+    enterprise_value = market_cap + net_debt
+    enterprise_book_to_price = (book_equity + net_debt) / enterprise_value.where(
+        enterprise_value > 0
+    )
+
+    if method == "leverage_component":
+        return book_equity / market_cap - enterprise_book_to_price
+    if method == "net_debt_to_price":
+        return net_debt / market_cap
+    if method == "assets_to_market":
+        return total_assets / market_cap
+
+    return enterprise_book_to_price
+
+
+def get_firm_age(listing_dates: pd.Series, period_ends: pd.DataFrame) -> pd.DataFrame:
+    """
+    Calculate the age of a company since its listing in years at the end of each period.
+
+    The formula is as follows:
+
+        Firm Age = (Period End - Listing Date) / 365.25 days
+
+    A period that ends before the listing gives NaN.
+
+    Also known as: firm age, years listed, age since IPO.
+
+    Args:
+        listing_dates (pd.Series): The listing (IPO) date per ticker.
+        period_ends (pd.DataFrame): The end date of each period per ticker (rows) and period
+            (columns).
+
+    Returns:
+        pd.DataFrame: The age in years.
+    """
+    ends = period_ends.apply(pd.to_datetime)
+    listed = pd.to_datetime(listing_dates).reindex(ends.index)
+    age = ends.sub(listed, axis=0) / pd.Timedelta(days=365.25)
+
+    return age.where(age >= 0)
+
+
+def get_revenue_growth_rank(
+    revenue_growth: pd.DataFrame, year: int = 1, years: int = 5
+) -> pd.DataFrame:
+    """
+    Calculate the weighted revenue growth rank of Lakonishok, Shleifer and Vishny (1994): the ranks of a company's
+    revenue growth among the companies in each of the past years, the latest weighted most.
+
+    The formula is as follows:
+
+        Rank_t = percentile rank of the revenue growth of year t across the companies
+
+        Revenue Growth Rank = Σ (k = 0 .. n - 1) (n - k) * Rank_(t - k) / Σ (k = 1 .. n) k
+
+    The percentile ranks run from 1 / N to 1 for N companies with a growth. A company
+    without a growth in one of the years gives NaN.
+
+    Also known as: MeanRankRevGrowth, weighted sales growth rank.
+
+    Args:
+        revenue_growth (pd.DataFrame): Revenue growth per ticker (rows) and period (columns).
+        year (int, optional): The number of periods in a year (4 for quarterly data with
+            year-over-year growth). Defaults to 1.
+        years (int, optional): The number of years n. Defaults to 5.
+
+    Returns:
+        pd.DataFrame: The weighted rank, between 0 and 1.
+    """
+    ranks = revenue_growth.rank(axis=0, pct=True)
+    weights = range(years, 0, -1)
+
+    return sum(
+        weight * shift_periods(ranks, year * lag) for lag, weight in enumerate(weights)
+    ) / sum(weights)
+
+
+DIVIDEND_FREQUENCIES = (1, 3, 6, 12)
+MINIMUM_DIVIDEND_PAYMENTS = 2
+
+
+def get_dividend_events(
+    monthly_dividends: pd.DataFrame,
+    monthly_prices: pd.DataFrame,
+    method: str = "initiation",
+    history: int = 24,
+) -> pd.DataFrame:
+    """
+    Calculate the dividend events of a month: a dividend initiation, a month in which a dividend is expected, an
+    omitted dividend or the expected dividend yield.
+
+    The definitions are as follows:
+
+        - Months Between Payments k = the gap between the last two months with a dividend,
+          rounded to 1, 3, 6 or 12 months
+        - Expected Month = 1 when the last dividend was paid k months earlier, else 0
+        - Initiation = 1 when a dividend is paid after none in the `history` months before,
+          else 0
+        - Omission = 1 in an expected month without a dividend, else 0
+        - Expected Yield = Last Dividend per Share / Price at the end of the month before, in
+          an expected month, else 0
+
+    A month without enough history (`history` months for the initiation, two payments for
+    the others) is NaN.
+
+    Also known as: DivInit, DivOmit, DivSeason, DivYieldST, dividend month.
+
+    Args:
+        monthly_dividends (pd.DataFrame): Dividends per share paid per month (rows) and ticker
+            (columns), 0 in a month without one.
+        monthly_prices (pd.DataFrame): Close at the end of each month.
+        method (str, optional): The event. Options are: "initiation", "expected_month",
+            "omission", "expected_yield". Defaults to "initiation".
+        history (int, optional): The months without a dividend before an initiation.
+            Defaults to 24.
+
+    Returns:
+        pd.DataFrame: The events (1 or 0) or the expected yield per month and ticker.
+    """
+    paid = monthly_dividends > 0
+
+    if method == "initiation":
+        earlier = paid.shift(1).rolling(history).sum()
+        return (paid & (earlier == 0)).astype(float).where(earlier.notna())
+
+    events = pd.DataFrame(np.nan, index=monthly_dividends.index, columns=paid.columns)
+
+    for ticker in paid.columns:
+        paid_months = paid[ticker].to_numpy()
+        dividends = monthly_dividends[ticker].to_numpy()
+        prices = monthly_prices[ticker].reindex(monthly_dividends.index).to_numpy()
+        payments = np.flatnonzero(paid_months)
+        values = np.full(len(paid_months), np.nan)
+
+        for current in range(len(paid_months)):
+            before = payments[payments < current]
+            # The months between payments need two payments before the month.
+            if len(before) < MINIMUM_DIVIDEND_PAYMENTS:
+                continue
+            gap = before[-1] - before[-2]
+            months = DIVIDEND_FREQUENCIES[
+                int(
+                    np.argmin(
+                        [abs(frequency - gap) for frequency in DIVIDEND_FREQUENCIES]
+                    )
+                )
+            ]
+            expected = current - before[-1] == months
+            if method == "expected_month":
+                values[current] = float(expected)
+            elif method == "omission":
+                values[current] = float(expected and not paid_months[current])
+            elif not expected:
+                values[current] = 0.0
+            elif current > 0 and prices[current - 1] > 0:
+                values[current] = dividends[before[-1]] / prices[current - 1]
+
+        events[ticker] = values
+
+    return events

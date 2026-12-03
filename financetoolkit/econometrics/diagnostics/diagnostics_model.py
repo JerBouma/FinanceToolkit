@@ -1757,7 +1757,10 @@ def get_gmm_moment_test(
 
 
 def get_level_significance(
-    levels: pd.Series, level: float | None = None, difference: bool = False
+    levels: pd.Series,
+    level: float | None = None,
+    difference: bool = False,
+    bins: list[float] | None = None,
 ) -> pd.Series:
     """
     Calculate how unusual the latest value of a series is compared with its own history: the
@@ -1793,6 +1796,16 @@ def get_level_significance(
     - Last At Or Below Level: the last date s < T with x(s) <= level.
     - Observations Above Level: the number of s <= T with x(s) > level.
     - Observations At Or Below Level: the number of s <= T with x(s) <= level.
+
+    With bins b_1 < b_2 < ... < b_k, the observations are counted per range between them:
+
+    - Observations At Or Below b_1: the number of s <= T with x(s) <= b_1.
+    - Observations Above b_i To b_(i+1): the number of s <= T with b_i < x(s) <= b_(i+1).
+    - Observations Above b_k: the number of s <= T with x(s) > b_k.
+
+    The ranges hold every observation, the latest included, so the counts add up to
+    the Observations: a distribution of the series over the bins, such as how many days the
+    %B of the Bollinger Bands closed below 0, between 0 and 0.5, between 0.5 and 1 and above 1.
 
     As differences, the changes are in the unit of the series
     (percentage points for a rate): Change Since Start = x(T) - x(0), Change From Highest =
@@ -1832,6 +1845,9 @@ def get_level_significance(
         difference (bool, optional): Whether the changes are differences (points) rather
             than relative changes, for rates and other series where a relative change has
             no meaning. Defaults to False.
+        bins (list[float] | None, optional): The edges of the ranges to count the observations
+            in, in any order; duplicates are left out. Defaults to None, which leaves out the
+            counts per range.
 
     Returns:
         pd.Series: The Start Date, Start Value, Observations, Latest Date, Latest Value, Change
@@ -1841,8 +1857,9 @@ def get_level_significance(
         decimal), Drawdown Peak Date (the last date at the peak before the trough), Drawdown
         Trough Date and Recovery Date, and with a level
         the Level, First Above Level, Above Level Since, Last Above Level, Last At Or Below
-        Level, Observations Above Level and Observations At Or Below Level, the dates as
-        text.
+        Level, Observations Above Level and Observations At Or Below Level, and with bins
+        the Observations At Or Below the first edge, Above each edge To the next and Above
+        the last edge, the dates as text.
     """
     observed = levels.dropna()
 
@@ -1933,6 +1950,20 @@ def get_level_significance(
             "Observations At Or Below Level": int(below.size),
         }
 
+    per_bin = {}
+    if bins:
+        edges = sorted(set(float(edge) for edge in bins))
+        # The same rounding tolerance as the level: a value at an edge falls in the range below it.
+        at_or_below = [compare_with_level(values, edge) <= 0 for edge in edges]
+        per_bin[f"Observations At Or Below {edges[0]:g}"] = int(at_or_below[0].sum())
+        for lower, upper, below_lower, below_upper in zip(
+            edges, edges[1:], at_or_below, at_or_below[1:]
+        ):
+            per_bin[f"Observations Above {lower:g} To {upper:g}"] = int(
+                (~below_lower & below_upper).sum()
+            )
+        per_bin[f"Observations Above {edges[-1]:g}"] = int((~at_or_below[-1]).sum())
+
     def change(start: float) -> float:
         # In points, or relative to the absolute start (NaN from zero).
         if difference:
@@ -1967,6 +1998,7 @@ def get_level_significance(
             "Change From Lowest": change(lowest),
             **drawdown,
             **above_level,
+            **per_bin,
         },
         dtype=object,
     )

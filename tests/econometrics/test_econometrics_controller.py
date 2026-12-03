@@ -1033,6 +1033,20 @@ def test_level_significance_measures_the_ratio_of_two_series():
     assert significance.loc["Exports / GDP", "Latest Value"] == pytest.approx(0.2)
 
 
+def test_level_significance_takes_the_bins_as_text():
+    from financetoolkit import Econometrics
+
+    days = pd.bdate_range("2026-01-01", periods=6)
+    data = pd.DataFrame({"Percent B": [-0.1, 0.2, 0.6, 0.9, 1.2, 0.4]}, index=days)
+
+    significance = Econometrics(data=data).get_level_significance(bins="0, 0.5, 1")
+
+    assert significance.loc["Percent B", "Observations At Or Below 0"] == 1
+    assert significance.loc["Percent B", "Observations Above 0 To 0.5"] == 2
+    assert significance.loc["Percent B", "Observations Above 0.5 To 1"] == 2
+    assert significance.loc["Percent B", "Observations Above 1"] == 1
+
+
 def test_get_move_significance_measures_yield_moves_in_points():
     from financetoolkit import Econometrics
 

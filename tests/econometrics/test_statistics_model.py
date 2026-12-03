@@ -221,3 +221,14 @@ def test_a_missing_price_leaves_its_windows_empty():
     ):
         assert result.iloc[40:45].isna().all()
         assert result.iloc[46:].notna().all()
+
+
+def test_get_cross_correlation():
+    generator = np.random.default_rng(0)
+    leader = pd.Series(generator.standard_normal(300))
+    follower = 0.8 * leader.shift(2) + 0.2 * pd.Series(generator.standard_normal(300))
+    result = statistics_model.get_cross_correlation(leader, follower, lags=4)
+    assert list(result.index) == list(range(-4, 5))
+    assert result.idxmax() == 2
+    pair = pd.concat([leader, follower.shift(-2)], axis=1).dropna()
+    assert result[2] == pytest.approx(np.corrcoef(pair.T)[0, 1])

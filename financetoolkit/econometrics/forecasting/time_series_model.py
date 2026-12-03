@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 import math
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -12,7 +13,8 @@ from financetoolkit.econometrics.helpers import import_optional
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.econometrics.regression import regression_model
 from financetoolkit.econometrics.stationarity import cointegration_model
-from financetoolkit.utilities.error_model import InvalidArgumentError
+from financetoolkit.econometrics.stationarity.unitroot_model import get_kpss_test
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # A margin beyond the estimated parameters, guarding against a degenerate fit.
 MINIMUM_ARIMA_OBSERVATIONS_BUFFER = 5
@@ -61,6 +63,147 @@ def arima_summary_table(result: dict) -> pd.DataFrame:
     return pd.DataFrame(
         {"Coefficient": coefficients, "Standard Error": standard_errors}, index=names
     )
+
+
+# The Hyndman-Khandakar search: the largest p + q, the largest number of differences and the
+# starting models (p, q) of the stepwise search.
+ARIMA_MAX_ORDER = 5
+ARIMA_MAX_DIFFERENCES = 2
+ARIMA_STARTING_ORDERS = ((2, 2), (1, 0), (0, 1), (1, 1))
+ARIMA_NEIGHBOURS = (
+    (1, 0),
+    (-1, 0),
+    (0, 1),
+    (0, -1),
+    (1, 1),
+    (-1, -1),
+    (1, -1),
+    (-1, 1),
+)
+
+
+def get_arima_trend(d: int, add_constant: bool) -> str | list[int]:
+    """
+    Return the statsmodels trend of an ARIMA(p, d, q) with or without a constant: the mean for
+    d = 0 and the drift of the d-times differenced series otherwise.
+
+    Args:
+        d (int): The number of differences.
+        add_constant (bool): Whether the model has a constant.
+
+    Returns:
+        str | list[int]: The trend argument of statsmodels' ARIMA.
+    """
+    if not add_constant:
+        return "n"
+
+    return "c" if d == 0 else [0] * d + [1]
+
+
+def get_arima_aicc(
+    series: pd.Series, p: int, d: int, q: int, add_constant: bool
+) -> float:
+    """
+    Calculate the corrected Akaike information criterion of an ARIMA(p, d, q) fit:
+    AICc = -2·ln L + 2m + 2m(m + 1) / (n - m - 1), with m the estimated parameters (with the
+    variance) and n the observations.
+
+    Args:
+        series (pd.Series): The series, without missing values.
+        p (int): The AR order.
+        d (int): The number of differences.
+        q (int): The MA order.
+        add_constant (bool): Whether the model has a constant.
+
+    Returns:
+        float: The AICc, infinite when the fit fails.
+    """
+    arima = import_optional("statsmodels.tsa.arima.model", "The ARIMA order selection")
+
+    try:
+        with warnings.catch_warnings():
+            # A candidate that does not converge is simply a worse candidate.
+            warnings.simplefilter("ignore")
+            # The innovations algorithm gives the same likelihood as the state space fit of
+            # get_arima_forecast at a fraction of the time.
+            result = arima.ARIMA(
+                series.to_frame(),
+                order=(p, d, q),
+                trend=get_arima_trend(d, add_constant),
+            ).fit(method="innovations_mle")
+    except (ValueError, np.linalg.LinAlgError):
+        return np.inf
+
+    return float(result.aicc) if np.isfinite(result.aicc) else np.inf
+
+
+def get_arima_order(
+    series: pd.Series, add_constant: bool = True
+) -> tuple[int, int, int]:
+    """
+    Select the order of an ARIMA(p, d, q) with the stepwise search of Hyndman and
+    Khandakar (2008): the number of differences by repeated KPSS tests and the AR and MA
+    orders by the lowest AICc.
+
+    The procedure is as follows:
+
+    - d: difference the series until the KPSS test no longer rejects stationarity at 5%, at
+      most twice
+    - Fit ARIMA(2, d, 2), ARIMA(1, d, 0), ARIMA(0, d, 1) and ARIMA(1, d, 1) and keep the lowest AICc
+    - Move p and/or q of the best model by ±1 (eight neighbours) and keep the best neighbour while
+      it lowers the AICc, with p + q between 1 and 5
+    - The constant (mean or drift) is in every model when `add_constant` is True and d ≤ 1, as in
+      Hyndman and Khandakar
+
+    For more information, see the following paper:
+
+    - Hyndman, R.J. and Khandakar, Y. (2008). "Automatic Time Series Forecasting: The
+    forecast Package for R." Journal of Statistical Software, 27(3), 1-22.
+
+    Args:
+        series (pd.Series): The series.
+        add_constant (bool, optional): Whether the models have a constant when d ≤ 1.
+            Defaults to True.
+
+    Returns:
+        tuple[int, int, int]: The order (p, d, q).
+    """
+    values = series.dropna()
+    differenced = values
+    d = 0
+    while (
+        d < ARIMA_MAX_DIFFERENCES
+        and get_kpss_test(differenced)["Reject Stationarity (5%)"]
+    ):
+        differenced = differenced.diff().dropna()
+        d += 1
+
+    constant = add_constant and d <= 1
+    scores: dict[tuple[int, int], float] = {}
+    for p, q in ARIMA_STARTING_ORDERS:
+        scores[p, q] = get_arima_aicc(values, p, d, q, constant)
+    best = min(scores, key=scores.get)
+
+    improved = True
+    while improved:
+        improved = False
+        for step_p, step_q in ARIMA_NEIGHBOURS:
+            candidate = (best[0] + step_p, best[1] + step_q)
+            if (
+                min(candidate) < 0
+                or not 1 <= sum(candidate) <= ARIMA_MAX_ORDER
+                or candidate in scores
+            ):
+                continue
+            scores[candidate] = get_arima_aicc(
+                values, candidate[0], d, candidate[1], constant
+            )
+        challenger = min(scores, key=scores.get)
+        if scores[challenger] < scores[best]:
+            best = challenger
+            improved = True
+
+    return best[0], d, best[1]
 
 
 def get_arima_forecast(
@@ -182,13 +325,8 @@ def get_arima_forecast(
             f"{d}, {q}) model -- need more than {minimum_observations}."
         )
 
-    if not add_constant:
-        trend = "n"
-    elif d == 0:
-        trend = "c"
-    else:
-        # A trend polynomial of order d is statsmodels' drift on the differenced series.
-        trend = [0] * d + [1]
+    # A trend polynomial of order d is statsmodels' drift on the differenced series.
+    trend = get_arima_trend(d, add_constant)
 
     arima = import_optional("statsmodels.tsa.arima.model", "The ARIMA forecast")
 
@@ -481,6 +619,234 @@ def get_var_forecast(data: pd.DataFrame, lags: int, forecast_steps: int = 1) -> 
         "n_observations": len(design),
         "variable_names": variable_names,
     }
+
+
+VAR_LAG_CRITERIA = ("aic", "bic", "hq", "fpe")
+
+
+def get_var_lag_order(data: pd.DataFrame, max_lags: int = 10) -> pd.DataFrame:
+    """
+    Calculate the information criteria of a VAR for every lag order up to `max_lags`: the
+    lag length the data supports, trading the fit against the number of coefficients.
+
+    Every order is fitted on the same observations (those after the first `max_lags`), so the
+    criteria are comparable. The formula is as follows, with k the series, T the observations
+    used, p the lag order and Σ̂ₚ = E'E / T the residual covariance of the VAR(p) with a constant:
+
+    - AIC(p) = ln|Σ̂ₚ| + 2·m / T, with m = p·k² + k the coefficients
+    - BIC(p) = ln|Σ̂ₚ| + ln(T)·m / T
+    - HQ(p) = ln|Σ̂ₚ| + 2·ln(ln(T))·m / T
+    - FPE(p) = ((T + k·p + 1) / (T - k·p - 1))^k·|Σ̂ₚ|
+
+    The BIC and HQ are consistent (they pick the true order as T grows); the AIC and FPE
+    tend to pick longer lags, which suits forecasting.
+
+    For more information, see the following books and papers:
+
+    - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis." Springer,
+    section 4.3.
+    - Akaike, H. (1974). "A New Look at the Statistical Model Identification." IEEE
+    Transactions on Automatic Control, 19(6), 716-723.
+    - Schwarz, G. (1978). "Estimating the Dimension of a Model." Annals of Statistics, 6(2),
+    461-464.
+    - Hannan, E.J. and Quinn, B.G. (1979). "The Determination of the Order of an
+    Autoregression." Journal of the Royal Statistical Society, Series B, 41(2), 190-195.
+
+    Referenced against:
+    - statsmodels, VAR.select_order: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.select_order.html
+
+    Args:
+        data (pd.DataFrame): The series, one per column.
+        max_lags (int, optional): The largest lag order. Defaults to 10.
+
+    Returns:
+        pd.DataFrame: The AIC, BIC, HQ and FPE per lag order from 0 to `max_lags`.
+    """
+    aligned = data.dropna()
+    k = aligned.shape[1]
+    if max_lags < 1:
+        raise ValueError("max_lags must be a positive integer.")
+    if len(aligned) - max_lags <= k * max_lags + 1 + MINIMUM_VAR_OBSERVATIONS_BUFFER:
+        raise ValueError(
+            f"Not enough observations ({len(aligned)}) for VAR lag orders up to {max_lags}."
+        )
+
+    values = aligned.to_numpy(dtype=float)
+    observations = len(values) - max_lags
+    target = values[max_lags:]
+
+    rows = {}
+    for order in range(max_lags + 1):
+        design = np.column_stack(
+            [np.ones(observations)]
+            + [
+                values[max_lags - lag : len(values) - lag]
+                for lag in range(1, order + 1)
+            ]
+        )
+        residuals = target - design @ np.linalg.lstsq(design, target, rcond=None)[0]
+        log_determinant = np.linalg.slogdet(residuals.T @ residuals / observations)[1]
+        penalty = (order * k**2 + k) / observations
+        parameters = k * order + 1
+        rows[order] = {
+            "AIC": log_determinant + 2 * penalty,
+            "BIC": log_determinant + np.log(observations) * penalty,
+            "HQ": log_determinant + 2 * np.log(np.log(observations)) * penalty,
+            "FPE": ((observations + parameters) / (observations - parameters)) ** k
+            * np.exp(log_determinant),
+        }
+
+    return pd.DataFrame(rows).T.rename_axis("Lags")
+
+
+def get_var_lags(data: pd.DataFrame, lags: int | str, max_lags: int = 10) -> int:
+    """
+    Resolve the lag order of a VAR: the number given, or the order with the lowest
+    information criterion up to `max_lags`, see `get_var_lag_order`.
+
+    Args:
+        data (pd.DataFrame): The series, one per column.
+        lags (int | str): The lag order, or the criterion that selects it. Options are: "aic"
+            (Akaike), "bic" (Schwarz), "hq" (Hannan-Quinn), "fpe" (final prediction error).
+        max_lags (int, optional): The largest order the criterion considers. Defaults to 10.
+
+    Returns:
+        int: The lag order, at least 1.
+    """
+    if not isinstance(lags, str):
+        return lags
+
+    check_option("lags", lags, VAR_LAG_CRITERIA)
+    criteria = get_var_lag_order(data, max_lags)
+
+    return max(int(criteria[lags.upper()].idxmin()), 1)
+
+
+def get_var_diagnostics(
+    var_result: dict, lags: int = 10, arch_lags: int = 5
+) -> pd.Series:
+    """
+    Calculate the diagnostics of a fitted VAR: whether it is stable and whether its residuals
+    are free of autocorrelation, normal and without volatility clustering.
+
+    The formula is as follows, with k the series, T the observations of the fit, p its lags,
+    uₜ its residuals and Cⱼ = Σₜ uₜuₜ₋ⱼ' / T their autocovariances:
+
+    - Stability: the moduli of the eigenvalues of the companion matrix [[A₁ ... Aₚ], [I 0]]; the VAR
+      is stable when the largest is below 1
+    - Portmanteau (Hosking): Q = T²·Σ(j=1..h) tr(Cⱼ'C₀⁻¹CⱼC₀⁻¹) / (T - j), chi-squared with
+      k²·(h - p) degrees of freedom, h = `lags`
+    - Normality (Lütkepohl): wₜ = P⁻¹(uₜ - ū) with PP' = Σₜ(uₜ - ū)(uₜ - ū)' / T, b₁ and b₂ the
+      skewness and excess kurtosis of every component of w, and JB = T·b₁'b₁ / 6 + T·b₂'b₂ / 24,
+      chi-squared with 2k degrees of freedom
+    - ARCH (multivariate LM): regress vech(uₜuₜ') on a constant and its own q = `arch_lags` lags,
+      R²ₘ = 1 - 2·tr(Ω̂Ω̂₀⁻¹) / (k(k + 1)) with Ω̂ and Ω̂₀ the residual covariances of that regression
+      and of the constant only, and LM = T'·k(k + 1)·R²ₘ / 2 over its T' observations, chi-squared with
+      q·k²(k + 1)² / 4 degrees of freedom
+
+    For more information, see the following books and papers:
+
+    - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis." Springer,
+    sections 2.1.1, 4.4 and 4.5, and 16.5 for the ARCH test.
+    - Hosking, J.R.M. (1980). "The Multivariate Portmanteau Statistic." Journal of the
+    American Statistical Association, 75(371), 602-608.
+    - Doornik, J.A. and Hendry, D.F. (1997). "Modelling Dynamic Systems Using PcFiml 9.0 for
+    Windows." International Thomson Business Press.
+
+    Referenced against:
+    - statsmodels, VARResults.is_stable, test_whiteness and test_normality: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.html
+
+    Args:
+        var_result (dict): A fitted VAR, as `get_var_forecast` returns it.
+        lags (int, optional): The autocorrelation lags h of the portmanteau test, more than the
+            lags of the VAR. Defaults to 10.
+        arch_lags (int, optional): The lags q of the ARCH test. Defaults to 5.
+
+    Returns:
+        pd.Series: The largest root modulus and whether the VAR is stable, then the statistic,
+        degrees of freedom and p-value of the portmanteau, normality and ARCH tests.
+    """
+    _require_var_result(var_result)
+    order = var_result["lags"]
+    if lags <= order:
+        raise ValueError(
+            f"The portmanteau lags ({lags}) must exceed the lags of the VAR ({order})."
+        )
+
+    names = var_result["variable_names"]
+    k = len(names)
+    residuals = var_result["residuals"][names].to_numpy(dtype=float)
+    observations = len(residuals)
+
+    companion = np.zeros((k * order, k * order))
+    companion[:k] = np.hstack(
+        [
+            var_result["coefficient_matrices"][lag].loc[names, names].to_numpy()
+            for lag in range(1, order + 1)
+        ]
+    )
+    companion[k:, :-k] = np.eye(k * (order - 1))
+    largest_root = float(np.max(np.abs(np.linalg.eigvals(companion))))
+
+    centred = residuals - residuals.mean(axis=0)
+    inverse_zero = np.linalg.inv(centred.T @ centred / observations)
+    portmanteau = 0.0
+    for lag in range(1, lags + 1):
+        autocovariance = centred[lag:].T @ centred[:-lag] / observations
+        portmanteau += np.trace(
+            autocovariance.T @ inverse_zero @ autocovariance @ inverse_zero
+        ) / (observations - lag)
+    portmanteau *= observations**2
+    portmanteau_df = k**2 * (lags - order)
+
+    standardized = np.linalg.solve(
+        np.linalg.cholesky(centred.T @ centred / observations), centred.T
+    )
+    skewness = np.mean(standardized**3, axis=1)
+    excess_kurtosis = np.mean(standardized**4, axis=1) - 3
+    normality = observations * (
+        skewness @ skewness / 6 + excess_kurtosis @ excess_kurtosis / 24
+    )
+
+    rows, columns = np.triu_indices(k)
+    products = residuals[:, rows] * residuals[:, columns]
+    dimension = products.shape[1]
+    arch_target = products[arch_lags:]
+    arch_observations = len(arch_target)
+    arch = np.nan
+    # The regression of vech(uₜuₜ') on its lags needs more observations than coefficients.
+    if arch_observations > 2 * (1 + arch_lags * dimension):
+        arch_design = np.column_stack(
+            [np.ones(arch_observations)]
+            + [products[arch_lags - lag : -lag] for lag in range(1, arch_lags + 1)]
+        )
+        arch_residuals = (
+            arch_target
+            - arch_design @ np.linalg.lstsq(arch_design, arch_target, rcond=None)[0]
+        )
+        demeaned = arch_target - arch_target.mean(axis=0)
+        explained = 1 - 2 / (k * (k + 1)) * np.trace(
+            arch_residuals.T @ arch_residuals @ np.linalg.pinv(demeaned.T @ demeaned)
+        )
+        arch = arch_observations * k * (k + 1) * explained / 2
+    arch_df = arch_lags * dimension**2
+
+    return pd.Series(
+        {
+            "Largest Root Modulus": largest_root,
+            "Stable": bool(largest_root < 1),
+            "Portmanteau Statistic": float(portmanteau),
+            "Portmanteau Degrees of Freedom": portmanteau_df,
+            "Portmanteau P-Value": float(stats.chi2.sf(portmanteau, portmanteau_df)),
+            "Normality Statistic": float(normality),
+            "Normality Degrees of Freedom": 2 * k,
+            "Normality P-Value": float(stats.chi2.sf(normality, 2 * k)),
+            "ARCH Statistic": float(arch),
+            "ARCH Degrees of Freedom": arch_df,
+            "ARCH P-Value": float(stats.chi2.sf(arch, arch_df)),
+        },
+        dtype=object,
+    )
 
 
 def _wold_ma_matrices(

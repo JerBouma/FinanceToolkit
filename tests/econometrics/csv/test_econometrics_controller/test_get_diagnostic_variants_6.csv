@@ -1,0 +1,8 @@
+,AAPL,MSFT
+CUSUM Statistic,2.4982,2.5005
+P-Value,7.592e-06,7.413e-06
+Observations,757,757
+Critical Value 1%,1.63,1.63
+Critical Value 5%,1.36,1.36
+Critical Value 10%,1.22,1.22
+Reject Stability (5%),True,True

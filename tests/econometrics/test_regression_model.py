@@ -4,6 +4,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from financetoolkit.econometrics.regression import regression_model
 
@@ -405,3 +406,48 @@ def test_perfect_separation_is_reported_once(caplog):
             with caplog.at_level("WARNING", logger="financetoolkit"):
                 regression(y, x)
         assert caplog.text.count("separates the outcomes perfectly") == 1
+
+
+def test_robust_regression_matches_statsmodels():
+    statsmodels_api = pytest.importorskip("statsmodels.api")
+    generator = np.random.default_rng(0)
+    x = generator.standard_normal((1000, 2)) * 0.01
+    y = 0.0005 + x @ np.array([1.2, -0.4]) + generator.standard_t(3, 1000) * 0.01
+    for method, norm in (
+        ("huber", statsmodels_api.robust.norms.HuberT()),
+        ("bisquare", statsmodels_api.robust.norms.TukeyBiweight()),
+    ):
+        ours = regression_model.get_robust_regression(y, x, method=method)
+        reference = statsmodels_api.RLM(
+            y, statsmodels_api.add_constant(x), M=norm
+        ).fit()
+        np.testing.assert_allclose(ours["coefficients"], reference.params, rtol=1e-8)
+        np.testing.assert_allclose(ours["standard_errors"], reference.bse, rtol=1e-8)
+        np.testing.assert_allclose(ours["p_values"], reference.pvalues, rtol=1e-6)
+
+
+def test_rolling_and_expanding_ols_match_statsmodels():
+    statsmodels_api = pytest.importorskip("statsmodels.api")
+    rolling = pytest.importorskip("statsmodels.regression.rolling")
+    generator = np.random.default_rng(1)
+    x = pd.DataFrame({"B": generator.standard_normal(400) * 0.01})
+    y = pd.Series(
+        0.001
+        + np.linspace(0.5, 1.5, 400) * x["B"]
+        + generator.standard_normal(400) * 0.01
+    )
+    design = statsmodels_api.add_constant(x)
+
+    ours = regression_model.get_rolling_ols(y, x, window=60)
+    reference = rolling.RollingOLS(y, design, window=60).fit()
+    np.testing.assert_allclose(ours.iloc[:, :2], reference.params, rtol=1e-8)
+    np.testing.assert_allclose(ours.iloc[:, 2:], reference.bse, rtol=1e-8)
+
+    # An expanding window from the 60th observation is statsmodels' window over the whole
+    # sample with 60 observations at least.
+    ours = regression_model.get_rolling_ols(y, x, window=60, expanding=True)
+    reference = rolling.RollingOLS(
+        y, design, window=400, min_nobs=60, expanding=True
+    ).fit()
+    np.testing.assert_allclose(ours.iloc[:, :2], reference.params, rtol=1e-8)
+    assert ours.iloc[:59].isna().all().all()

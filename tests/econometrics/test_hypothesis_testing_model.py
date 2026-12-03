@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import stats
 
 from financetoolkit.econometrics.regression import regression_model
@@ -494,3 +495,78 @@ def test_the_grs_test_rejects_zero_alphas_at_its_size():
             "GRS Statistic"
         ]
     )
+
+
+def test_two_sample_nonparametric_tests_match_scipy():
+    generator = np.random.default_rng(3)
+    sample_a = np.round(generator.standard_t(4, 300) * 0.01, 3)
+    sample_b = np.round(generator.standard_t(4, 250) * 0.012 + 0.002, 3)
+
+    mann_whitney = hypothesis_testing_model.get_two_sample_location_test(
+        sample_a, sample_b, method="mann_whitney"
+    )
+    reference = stats.mannwhitneyu(sample_a, sample_b, method="asymptotic")
+    np.testing.assert_allclose(
+        [mann_whitney["Mann-Whitney U Statistic"], mann_whitney["P-Value"]],
+        [reference.statistic, reference.pvalue],
+        rtol=1e-10,
+    )
+    kolmogorov = hypothesis_testing_model.get_two_sample_location_test(
+        sample_a, sample_b, method="kolmogorov_smirnov"
+    )
+    reference = stats.ks_2samp(sample_a, sample_b, method="asymp")
+    np.testing.assert_allclose(
+        [kolmogorov["Kolmogorov-Smirnov Statistic"], kolmogorov["P-Value"]],
+        [reference.statistic, reference.pvalue],
+        rtol=1e-10,
+    )
+    wilcoxon = hypothesis_testing_model.get_two_sample_location_test(
+        sample_a[:250], sample_b, method="wilcoxon_signed_rank"
+    )
+    reference = stats.wilcoxon(
+        sample_a[:250], sample_b, method="approx", correction=False
+    )
+    np.testing.assert_allclose(
+        [wilcoxon["Wilcoxon Signed-Rank Statistic"], wilcoxon["P-Value"]],
+        [reference.statistic, reference.pvalue],
+        rtol=1e-10,
+    )
+
+    for method, reference in (
+        ("levene", stats.levene(sample_a, sample_b, center="mean")),
+        ("brown_forsythe", stats.levene(sample_a, sample_b, center="median")),
+        ("bartlett", stats.bartlett(sample_a, sample_b)),
+    ):
+        ours = hypothesis_testing_model.get_two_sample_dispersion_test(
+            sample_a, sample_b, method=method
+        )
+        np.testing.assert_allclose(
+            ours.iloc[:2].to_numpy(dtype=float),
+            [reference.statistic, reference.pvalue],
+            rtol=1e-10,
+        )
+
+
+def test_multiple_testing_adjustment_matches_statsmodels():
+    multitest = pytest.importorskip("statsmodels.stats.multitest")
+    p_values = np.random.default_rng(0).uniform(size=30) ** 3
+    for method, reference_method in (
+        ("bonferroni", "bonferroni"),
+        ("holm", "holm"),
+        ("hochberg", "simes-hochberg"),
+        ("benjamini_hochberg", "fdr_bh"),
+        ("benjamini_yekutieli", "fdr_by"),
+    ):
+        np.testing.assert_allclose(
+            hypothesis_testing_model.get_multiple_testing_adjustment(p_values, method),
+            multitest.multipletests(p_values, method=reference_method)[1],
+            atol=1e-14,
+        )
+
+    # NaN values stay NaN and are left out of the count; the shape is kept.
+    frame = pd.DataFrame({"A": [0.01, np.nan], "B": [0.02, 0.04]})
+    adjusted = hypothesis_testing_model.get_multiple_testing_adjustment(
+        frame, "bonferroni"
+    )
+    assert np.isnan(adjusted.loc[1, "A"])
+    assert adjusted.loc[0, "B"] == pytest.approx(0.06)

@@ -786,6 +786,9 @@ class HistoryEconomics(PricesEconomics):
     @handle_errors
     def get_excess_cape_yield(
         self,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -817,6 +820,11 @@ class HistoryEconomics(PricesEconomics):
         Also known as: ECY, excess CAPE yield, CAPE yield spread, real equity risk premium.
 
         Args:
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -869,6 +877,9 @@ class HistoryEconomics(PricesEconomics):
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
             rounding=rounding,
             axis="rows",
             row_slice=True,
@@ -878,6 +889,9 @@ class HistoryEconomics(PricesEconomics):
     @handle_errors
     def get_equity_bond_yield_gap(
         self,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -905,6 +919,11 @@ class HistoryEconomics(PricesEconomics):
         Also known as: Fed model, equity risk premium proxy, earnings yield gap, yield gap.
 
         Args:
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -958,6 +977,9 @@ class HistoryEconomics(PricesEconomics):
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
             rounding=rounding,
             axis="rows",
             row_slice=True,

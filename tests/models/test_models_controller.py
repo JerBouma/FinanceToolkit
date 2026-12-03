@@ -3364,6 +3364,41 @@ def test_get_value_score_ranks_the_cheapest_highest():
     assert "Shareholder Yield" in scores.index.get_level_values(1)
 
 
+def test_get_accrual_components(recorder, models_module):
+    recorder.capture(models_module.get_accrual_components())
+
+
+def test_accrual_components_add_up_to_the_total_accruals(models_module):
+    components = models_module.get_accrual_components(rounding=10)
+    for ticker in ("AAPL", "MSFT"):
+        rows = components.loc[ticker]
+        assert (
+            rows.loc["Change in Working Capital"]
+            + rows.loc["Change in Net Non-Current Operating Assets"]
+            + rows.loc["Change in Net Financial Assets"]
+        ).to_numpy() == pytest.approx(rows.loc["Total Accruals"].to_numpy())
+
+
+def test_get_accounting_conservatism(recorder, models_module):
+    recorder.capture(models_module.get_accounting_conservatism())
+    recorder.capture(models_module.get_accounting_conservatism(years=1))
+
+
+def test_get_benford_score(recorder, models_module):
+    recorder.capture(models_module.get_benford_score())
+
+
+def test_get_earnings_consistency(recorder, models_module):
+    recorder.capture(models_module.get_earnings_consistency())
+    recorder.capture(models_module.get_earnings_consistency(window=2, diluted=False))
+
+
+def test_get_earnings_attributes_leuz(recorder, models_module):
+    recorder.capture(models_module.get_earnings_attributes(method="leuz", window=3))
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_earnings_attributes(method="dechow")
+
+
 def test_get_merton_distance_to_default_methods(recorder, models_module):
     for method in ("iterative", "naive", "black_cox", "creditgrades"):
         recorder.capture(models_module.get_merton_distance_to_default(method=method))

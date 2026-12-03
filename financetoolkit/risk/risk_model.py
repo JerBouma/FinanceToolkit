@@ -320,6 +320,7 @@ def get_ui(
     rolling: int | None = 14,
     method: str = "return",
     compound_returns: bool = True,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Ulcer Index (UI): how deep and how long the declines from a high are, the
@@ -374,16 +375,39 @@ def get_ui(
         returns into the wealth path; without compounding the drawdowns are the absolute
         declines of the summed returns from their peak (Riskfolio-Lib's UCI_Abs with
         rolling=None). Defaults to True.
+        window_size (int | None, optional): The number of returns of a rolling window the
+        Ulcer Index is measured over, at least 1, each window starting from a wealth of 1
+        (method "return" only); `rolling` still sets the trailing high within it. Defaults to
+        None, which measures it over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: UI values as a float if returns is a pd.Series, as
         a pd.Series indexed by column if returns is a single index pd.DataFrame, or as
-        a pd.DataFrame with the sub-periods as index if returns has a multi-index.
+        a pd.DataFrame with the sub-periods as index if returns has a multi-index, or at the
+        end of every window.
 
     Raises:
         ValueError: If `method` is not one of "return" or "level".
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        if method == "level":
+            raise ValueError(
+                'A rolling window of the Ulcer Index takes returns, so use method="return".'
+            )
+
+        return apply_to_observations(
+            returns,
+            lambda samples: np.sqrt(
+                (drawdowns_of_windows(samples, rolling, compound_returns) ** 2).mean(
+                    axis=1
+                )
+            ),
+            window_size,
+            1,
+        )
 
     if (
         isinstance(returns, pd.DataFrame)
@@ -479,9 +503,47 @@ def get_ui(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
+def drawdowns_of_windows(
+    windows: np.ndarray, rolling: int | None = None, compound_returns: bool = True
+) -> np.ndarray:
+    """
+    Calculate the drawdowns of every row of returns, those the Ulcer Index (`get_ui`) and the
+    Pain Index (`get_pain_index`) of a rolling window take: each row starts from a wealth of 1
+    and its drawdowns are measured from the high so far, or from the high of the last `rolling`
+    observations, the starting wealth included while the trailing window reaches back to it.
+
+    Args:
+        windows (np.ndarray): One window of returns per row.
+        rolling (int | None, optional): The trailing window of the high. Defaults to None, the
+            high since the start of the row.
+        compound_returns (bool, optional): Whether to compound the returns. Defaults to True.
+
+    Returns:
+        np.ndarray: The drawdowns, of the same shape, 0 at a high and negative below it.
+    """
+    wealth = (
+        np.cumprod(1 + windows, axis=1)
+        if compound_returns
+        else 1 + np.cumsum(windows, axis=1)
+    )
+
+    if rolling is None:
+        high = np.maximum(np.maximum.accumulate(wealth, axis=1), 1)
+    else:
+        # The starting wealth of 1 in front of every row, so the first rolling - 1 highs hold it.
+        padded = np.pad(wealth, ((0, 0), (rolling - 1, 0)), constant_values=1.0)
+        high = sliding_window_view(padded, rolling, axis=1).max(axis=2)
+
+    drawdowns = (wealth - high) / (high if compound_returns else 1)
+
+    # A path back at its old high lands within rounding of it, see get_wealth_and_peak.
+    return np.where(drawdowns > -PEAK_TOLERANCE, 0.0, drawdowns)
+
+
 @by_own_trading_days
 def get_pain_index(
     returns: pd.Series | pd.DataFrame,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Pain Index of returns: the average depth below the running peak over every
@@ -511,13 +573,25 @@ def get_pain_index(
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns.
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+            1, each window starting from a wealth of 1. Defaults to None, which measures it over
+            all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: Pain Index values as positive decimals, one per
         period with a "within period" Multi Index and otherwise one per column (or one for a
-        Series). The rows before a ticker's first and after its last return are no
-        observations of it.
+        Series), or at the end of every window. The rows before a ticker's first and after its
+        last return are no observations of it.
     """
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        return apply_to_observations(
+            returns,
+            lambda samples: np.abs(drawdowns_of_windows(samples)).mean(axis=1),
+            window_size,
+            1,
+        )
     if (
         isinstance(returns, pd.DataFrame)
         and returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
@@ -705,10 +779,11 @@ def get_variance(
         index.
     """
     validate_window("window", window, 2)
-    validate_period(period)
 
     if window is not None:
         return returns.rolling(window=window).var()
+
+    validate_period(period)
 
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
@@ -772,10 +847,11 @@ def get_volatility(
         index.
     """
     validate_window("window", window, 2)
-    validate_period(period)
 
     if window is not None:
         return returns.rolling(window=window).std()
+
+    validate_period(period)
 
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
@@ -1061,6 +1137,7 @@ def _drawdown_trough(
 def get_max_drawdown_duration(
     returns: pd.Series | pd.DataFrame,
     method: str = "return",
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the duration of the Maximum Drawdown: how many periods the largest drawdown took
@@ -1075,6 +1152,9 @@ def get_max_drawdown_duration(
         level version when `returns` is not a genuine percentage return (e.g. a series
         that can be zero or negative, where the percentage-decline ratio can pick the
         wrong trough entirely). Defaults to "return".
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        1, each window starting from a wealth of 1 (method "return" only). Defaults to None,
+        which measures the duration over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: Maximum Drawdown Duration values, in number of periods, as
@@ -1084,6 +1164,23 @@ def get_max_drawdown_duration(
         ValueError: If `method` is not one of "return" or "level".
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        if method == "level":
+            raise ValueError(
+                'A rolling window of the drawdown duration takes returns, so use method="return".'
+            )
+
+        # The windows as the columns of one DataFrame, all measured at once below.
+        return apply_to_observations(
+            returns,
+            lambda samples: get_max_drawdown_duration(
+                pd.DataFrame(samples.T)
+            ).to_numpy(),
+            window_size,
+            1,
+        )
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -1153,6 +1250,7 @@ def get_max_drawdown_duration(
 def get_max_drawdown_recovery_time(
     returns: pd.Series | pd.DataFrame,
     method: str = "return",
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Recovery Time of the Maximum Drawdown: how many periods the cumulative
@@ -1169,6 +1267,9 @@ def get_max_drawdown_recovery_time(
         level version when `returns` is not a genuine percentage return (e.g. a series
         that can be zero or negative, where the percentage-decline ratio can pick the
         wrong trough entirely). Defaults to "return".
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        1, each window starting from a wealth of 1 (method "return" only). Defaults to None,
+        which measures the recovery time over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: Maximum Drawdown Recovery Time values, in number of periods,
@@ -1178,6 +1279,23 @@ def get_max_drawdown_recovery_time(
         ValueError: If `method` is not one of "return" or "level".
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        if method == "level":
+            raise ValueError(
+                'A rolling window of the drawdown recovery time takes returns, so use method="return".'
+            )
+
+        # The windows as the columns of one DataFrame, all measured at once below.
+        return apply_to_observations(
+            returns,
+            lambda samples: get_max_drawdown_recovery_time(
+                pd.DataFrame(samples.T)
+            ).to_numpy(),
+            window_size,
+            1,
+        )
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -1770,6 +1888,7 @@ def get_mean_absolute_deviation(
     returns: pd.Series | pd.DataFrame,
     period: str,
     groups: pd.Series | np.ndarray | None = None,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Mean Absolute Deviation (MAD) of returns for a given period from the daily
@@ -1793,14 +1912,28 @@ def get_mean_absolute_deviation(
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
         DatetimeIndex/PeriodIndex (e.g. a plain Series of simulated outcomes).
         Defaults to None, which requires a DatetimeIndex/PeriodIndex on `returns`.
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        2, with the returns of the period they are given in; `period` and `groups` then do not
+        apply. Defaults to None, which calculates the MAD per period from the daily returns.
 
     Returns:
         pd.Series | pd.DataFrame: MAD values with time (or `groups`) as the index.
     """
-    validate_period(period)
-
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    validate_window("window_size", window_size, 2)
+
+    if window_size is not None:
+        return apply_to_observations(
+            returns,
+            lambda samples: np.abs(samples - samples.mean(axis=1, keepdims=True)).mean(
+                axis=1
+            ),
+            window_size,
+        )
+
+    validate_period(period)
 
     dates = (
         groups
@@ -1815,6 +1948,7 @@ def get_coefficient_of_variation(
     returns: pd.Series | pd.DataFrame,
     period: str,
     groups: pd.Series | np.ndarray | None = None,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Coefficient of Variation (CV) of returns for a given period from the daily
@@ -1836,15 +1970,27 @@ def get_coefficient_of_variation(
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
         DatetimeIndex/PeriodIndex (e.g. a plain Series of simulated outcomes).
         Defaults to None, which requires a DatetimeIndex/PeriodIndex on `returns`.
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        2, with the returns of the period they are given in; `period` and `groups` then do not
+        apply. Defaults to None, which calculates the CV per period from the daily returns.
 
     Returns:
         pd.Series | pd.DataFrame: Coefficient of Variation values with time (or
         `groups`) as the index.
     """
-    validate_period(period)
-
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    validate_window("window_size", window_size, 2)
+
+    if window_size is not None:
+        return apply_to_observations(
+            returns,
+            lambda samples: samples.std(axis=1, ddof=1) / samples.mean(axis=1),
+            window_size,
+        )
+
+    validate_period(period)
 
     dates = (
         groups

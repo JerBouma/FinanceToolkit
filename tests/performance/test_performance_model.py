@@ -2989,3 +2989,111 @@ def test_autocorrelation_penalty_of_two_returns_does_not_warn():
         penalty = performance_model.get_autocorrelation_penalty(returns, window=2)
 
     assert len(penalty) == len(returns)
+
+
+def _returns_with_a_gap() -> tuple[pd.DataFrame, pd.Series]:
+    """Two tickers and a benchmark, the second ticker without a return on one date."""
+    rng = np.random.default_rng(11)
+    dates = pd.period_range("2020-01-01", periods=300, freq="D")
+    returns = pd.DataFrame(
+        rng.normal(0.0005, 0.02, (300, 2)), index=dates, columns=["A", "B"]
+    )
+    returns.iloc[100, 1] = np.nan
+    benchmark = pd.Series(rng.normal(0.0004, 0.015, 300), index=dates, name="Benchmark")
+
+    return returns, benchmark
+
+
+@pytest.mark.parametrize(
+    ("name", "measure"),
+    [
+        ("kappa", lambda r, **w: performance_model.get_kappa_ratio(r, 3, **w)),
+        (
+            "gain to pain",
+            lambda r, **w: performance_model.get_gain_to_pain_ratio(r, 0.001, **w),
+        ),
+        ("d", performance_model.get_d_ratio),
+        ("prospect", performance_model.get_prospect_ratio),
+        ("rachev", lambda r, **w: performance_model.get_rachev_ratio(r, 0.1, **w)),
+        (
+            "stability",
+            performance_model.get_stability_of_returns,
+        ),
+        (
+            "variability weighted return",
+            lambda r, **w: performance_model.get_variability_weighted_return(
+                r, pd.Series({"A": 252.0, "B": 365.0}), **w
+            ),
+        ),
+        (
+            "average largest drawdown",
+            lambda r, **w: performance_model.get_average_largest_drawdown(r, 3, **w),
+        ),
+        (
+            "burke drawdown measure",
+            performance_model.get_burke_drawdown_measure,
+        ),
+        *[
+            (
+                f"risk measure {risk_measure}",
+                lambda r, risk_measure=risk_measure, **w: (
+                    performance_model.get_risk_measure(r, risk_measure, 0.1, **w)
+                ),
+            )
+            for risk_measure in performance_model.RISK_MEASURES
+        ],
+        (
+            "risk measure ratio",
+            lambda r, **w: performance_model.get_risk_measure_ratio(
+                r - 0.0001, r, "cdar", 0.1, **w
+            ),
+        ),
+    ],
+)
+def test_the_last_rolling_window_is_the_measure_of_the_last_returns(name, measure):
+    returns, _ = _returns_with_a_gap()
+    window = 40
+
+    rolling = measure(returns, window=window)
+
+    # Each ticker's last window holds its own last returns, the gap of B left out.
+    for column in returns.columns:
+        last_returns = returns[[column]].dropna().iloc[-window:]
+        assert rolling[column].iloc[-1] == pytest.approx(
+            float(np.asarray(measure(last_returns))[0]), rel=1e-10
+        ), name
+    # B has one window fewer before its gap is behind it, not every window after it lost.
+    assert rolling["B"].notna().sum() == returns["B"].count() - window + 1
+
+
+def test_the_rolling_returns_and_win_rate_are_those_of_the_last_returns():
+    returns, benchmark = _returns_with_a_gap()
+    window = 40
+    last = returns.iloc[-window:]
+
+    pd.testing.assert_series_equal(
+        performance_model.get_returns(returns, "yearly", window=window).iloc[-1],
+        (1 + last).prod() - 1,
+        check_names=False,
+    )
+    for market in ("all", "up", "down"):
+        pd.testing.assert_series_equal(
+            performance_model.get_win_rate(
+                returns, benchmark, market, window=window
+            ).iloc[-1],
+            performance_model.get_win_rate(last, benchmark.iloc[-window:], market),
+            check_names=False,
+        )
+
+
+def test_the_average_largest_drawdown_of_windows_counts_each_episode_once():
+    # Two drawdowns of -10% and -5% (the second one deeper below the start than its own peak).
+    returns = np.array([[0.1, -0.1, 0.2, -0.05, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0]])
+
+    result = performance_model.average_largest_drawdown_of_windows(returns, 3)
+
+    assert result[0] == pytest.approx((-0.1 - 0.05) / 2)
+    assert result[1] == 0.0
+    assert performance_model.average_largest_drawdown_of_windows(returns, 1)[
+        0
+    ] == pytest.approx(-0.1)

@@ -22,6 +22,9 @@ AAPL,(EBITDA - CapEx) Interest Coverage,,0.6928,-0.0092,-0.2857
 AAPL,Cash Interest Coverage,,0.5841,0.0265,-0.3069
 AAPL,FFO to Debt,,0.2505,0.2063,0.1623
 AAPL,DCF to Debt,,0.4872,1.9913,0.1609
+AAPL,FOCF to Debt,,0.1348,0.2355,0.0657
+AAPL,Short-Term Debt Ratio,,0.0156,0.3933,-0.107
+AAPL,Debt to Enterprise Value,,-0.1424,0.3502,
 AAPL,Degree of Operating Leverage,,,-0.3617,0.2432
 AAPL,Degree of Financial Leverage,,,-0.4428,0.164
 AAPL,Degree of Total Leverage,,,-0.6443,0.4471
@@ -48,6 +51,9 @@ MSFT,(EBITDA - CapEx) Interest Coverage,,0.3386,0.3792,0.0528
 MSFT,Cash Interest Coverage,,,,
 MSFT,FFO to Debt,,,,
 MSFT,DCF to Debt,,0.7945,0.2969,0.2438
+MSFT,FOCF to Debt,,0.2996,0.2842,-0.0672
+MSFT,Short-Term Debt Ratio,,1.2555,-0.6233,0.9502
+MSFT,Debt to Enterprise Value,,-0.3716,0.2787,
 MSFT,Degree of Operating Leverage,,,-0.4126,-0.165
 MSFT,Degree of Financial Leverage,,,-0.1892,-1.0865
 MSFT,Degree of Total Leverage,,,-0.5238,-1.0723

@@ -14,6 +14,7 @@ from financetoolkit.econometrics.testing import hypothesis_testing_model
 from financetoolkit.helpers import LazyDict, handle_portfolio
 from financetoolkit.performance import characteristics_model, performance_model
 from financetoolkit.performance.helpers import determine_within_dataset
+from financetoolkit.risk.drawdown import drawdown_model
 from financetoolkit.risk.helpers import (
     check_rolling,
     determine_within_historical_data,
@@ -433,6 +434,43 @@ class Performance:
         return observations_per_year.reindex(columns).fillna(
             float(PERIODS_PER_YEAR["daily"])
         )
+
+    def _get_window_return(
+        self,
+        returns: pd.DataFrame,
+        period: str,
+        rolling: int,
+        excess: bool = False,
+        annualized: bool = False,
+    ) -> pd.DataFrame:
+        """
+        The return compounded over every rolling window of `rolling` returns of `period`, each
+        ticker over its own returns: less the risk free return compounded over the same
+        periods with `excess`, the way the return of a period is less that of the risk free
+        rate, and annualized with the periods in a year with `annualized`.
+        """
+        window_return = performance_model.get_returns(returns, period, window=rolling)
+
+        if excess:
+            # The risk free rate only of the periods the ticker has a return, so both windows hold the same periods.  # noqa: E501
+            risk_free_rate = (
+                self._risk_free_rate_data[period][returns.columns]
+                .reindex(returns.index)
+                .where(returns.notna())
+            )
+            window_return = window_return - performance_model.get_returns(
+                risk_free_rate, period, window=rolling
+            )
+
+        if annualized:
+            window_return = (1 + window_return) ** (
+                self._get_ratio_observations_per_year(
+                    period, rolling, returns.columns
+                ).to_numpy()
+                / rolling
+            ) - 1
+
+        return window_return
 
     def _get_whole_sample_returns(
         self, benchmark: bool = False
@@ -4334,6 +4372,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         method: Literal["standard", "annualized"] = "standard",
         rounding: int | None = None,
         growth: bool = False,
@@ -4365,6 +4404,11 @@ class Performance:
         the observations per year are 252 (365 for a ticker that trades on weekends, such as a
         cryptocurrency). Young (1991) measured it over the last 36 months.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns. The return is that of the window,
+        compounded, and the drawdowns are measured from a wealth of 1 at the start of every window. The
+        annualized ratio then annualizes the return of every window.
+
         See definition: https://en.wikipedia.org/wiki/Calmar_ratio
 
         For more information, see the following source:
@@ -4391,6 +4435,9 @@ class Performance:
             specified period or for the entire period. Thus whether to look at the Maximum Drawdown
             within a specific year (if period = 'yearly') or look at the entirety of all years.
             Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Calmar Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             method (str, optional): The ratio. Options are: "standard" (the ratio per period),
                 "annualized" (the annualized return over the whole date range divided by the Maximum
                 Drawdown over it, one value per ticker; `period` and `within_period` are then not used).
@@ -4452,7 +4499,7 @@ class Performance:
         """
         check_option("method", method, ("standard", "annualized"))
 
-        if method == "annualized":
+        if method == "annualized" and not rolling:
             daily_returns, annualized_return = self._get_whole_sample_returns()
 
             return finalize_dataset(
@@ -4468,16 +4515,28 @@ class Performance:
             )
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
+        check_rolling(rolling, self._historical_data, period)
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        if rolling:
+            period_returns = self._get_column(period, "Return", within_period=False)
+            calmar_ratio = performance_model.get_calmar_ratio(
+                self._get_window_return(
+                    period_returns, period, rolling, annualized=method == "annualized"
+                ),
+                drawdown_model.get_maximum_drawdown(
+                    period_returns, window_size=rolling
+                ),
+            )
+        else:
+            returns = self._get_column(period, "Return", within_period=within_period)
 
-        maximum_drawdown = get_max_drawdown(returns)
+            maximum_drawdown = get_max_drawdown(returns)
 
-        period_returns = self._get_column(period, "Return", within_period=False)
+            period_returns = self._get_column(period, "Return", within_period=False)
 
-        calmar_ratio = performance_model.get_calmar_ratio(
-            period_returns, maximum_drawdown
-        )
+            calmar_ratio = performance_model.get_calmar_ratio(
+                period_returns, maximum_drawdown
+            )
 
         return finalize_dataset(
             dataset=calmar_ratio,
@@ -4500,6 +4559,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         adjustment: float = 0.1,
         largest_drawdowns: int = 3,
         method: Literal["standard", "annualized"] = "standard",
@@ -4547,6 +4607,11 @@ class Performance:
         plus 10%: an average of annual maxima, one per year, where D_Lar averages the deepest drawdowns
         wherever they fall (two of them can lie in the same year).
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns. The return is that of the window,
+        compounded, and the drawdowns are measured from a wealth of 1 at the start of every window. The
+        annualized ratio then annualizes the return of every window.
+
         For more information, see the following sources:
 
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
@@ -4570,6 +4635,9 @@ class Performance:
             each period, or on the period returns of the whole history, one D_Lar for every period. Thus
             whether to look at the drawdowns within a specific year (if period = 'yearly') or at the
             entirety of all years. Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Sterling Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             adjustment (float, optional): The fixed adjustment added to the Average Largest Drawdown,
             conventionally 0.1 (10%). Defaults to 0.1.
             largest_drawdowns (int, optional): The number d of deepest drawdowns averaged into D_Lar;
@@ -4634,7 +4702,7 @@ class Performance:
         """
         check_option("method", method, ("standard", "annualized"))
 
-        if method == "annualized":
+        if method == "annualized" and not rolling:
             daily_returns, annualized_return = self._get_whole_sample_returns()
 
             return finalize_dataset(
@@ -4654,18 +4722,31 @@ class Performance:
             )
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
+        check_rolling(rolling, self._historical_data, period)
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        if rolling:
+            period_returns = self._get_column(period, "Return", within_period=False)
+            sterling_ratio = performance_model.get_sterling_ratio(
+                self._get_window_return(
+                    period_returns, period, rolling, annualized=method == "annualized"
+                ),
+                performance_model.get_average_largest_drawdown(
+                    period_returns, largest_drawdowns, window=rolling
+                ),
+                adjustment,
+            )
+        else:
+            returns = self._get_column(period, "Return", within_period=within_period)
 
-        average_largest_drawdown = performance_model.get_average_largest_drawdown(
-            returns, largest_drawdowns
-        )
+            average_largest_drawdown = performance_model.get_average_largest_drawdown(
+                returns, largest_drawdowns
+            )
 
-        period_returns = self._get_column(period, "Return", within_period=False)
+            period_returns = self._get_column(period, "Return", within_period=False)
 
-        sterling_ratio = performance_model.get_sterling_ratio(
-            period_returns, average_largest_drawdown, adjustment
-        )
+            sterling_ratio = performance_model.get_sterling_ratio(
+                period_returns, average_largest_drawdown, adjustment
+            )
 
         return finalize_dataset(
             dataset=sterling_ratio,
@@ -4688,6 +4769,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         modified: bool = False,
         rounding: int | None = None,
         growth: bool = False,
@@ -4719,6 +4801,12 @@ class Performance:
 
         - Modified Burke Ratio = (Return — Risk-Free Rate) / SQRT(SUM(Drawdown_d^2) / N) = Burke Ratio * SQRT(N)
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns. The excess return is the return of the
+        window, compounded, less the risk free rate compounded over the same periods, and the drawdowns are
+        measured from a wealth of 1 at the start of every window. The modified ratio then takes the `rolling`
+        returns of the window as the number of observations.
+
         For more information, see the following sources:
 
         - Burke, G. (1994). "A Sharper Sharpe Ratio." Futures, 23(3), 56.
@@ -4735,6 +4823,9 @@ class Performance:
                 quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the drawdowns within the specified
             period or for the entire period. Thus whether to look at the drawdowns within a specific
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Burke Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             year (if period = 'yearly') or look at the entirety of all years. Defaults to True.
             modified (bool, optional): Whether to return the modified Burke ratio, the Burke ratio
             times the square root of the number of observations the drawdowns are measured over.
@@ -4797,25 +4888,43 @@ class Performance:
         | 2025   |  0.1202 | -0.0134 |  1.0514 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
+        check_rolling(rolling, self._historical_data, period)
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        if rolling:
+            period_returns = self._get_column(period, "Return", within_period=False)
+            burke_ratio = performance_model.get_burke_ratio(
+                self._get_window_return(period_returns, period, rolling, excess=True),
+                performance_model.get_burke_drawdown_measure(
+                    period_returns, window=rolling
+                ),
+                n_observations=rolling if modified else None,
+            )
+        else:
+            returns = self._get_column(period, "Return", within_period=within_period)
 
-        burke_drawdown_measure = performance_model.get_burke_drawdown_measure(returns)
+            burke_drawdown_measure = performance_model.get_burke_drawdown_measure(
+                returns
+            )
 
-        period_returns = self._get_column(period, "Return", within_period=False)
-        excess_return = performance_model.get_excess_return(
-            period_returns, self._risk_free_rate_data[period][period_returns.columns]
-        )
+            period_returns = self._get_column(period, "Return", within_period=False)
+            excess_return = performance_model.get_excess_return(
+                period_returns,
+                self._risk_free_rate_data[period][period_returns.columns],
+            )
 
-        burke_ratio = performance_model.get_burke_ratio(
-            excess_return,
-            burke_drawdown_measure,
-            n_observations=(
-                (returns.groupby(level=0).count() if within_period else returns.count())
-                if modified
-                else None
-            ),
-        )
+            burke_ratio = performance_model.get_burke_ratio(
+                excess_return,
+                burke_drawdown_measure,
+                n_observations=(
+                    (
+                        returns.groupby(level=0).count()
+                        if within_period
+                        else returns.count()
+                    )
+                    if modified
+                    else None
+                ),
+            )
 
         return finalize_dataset(
             dataset=burke_ratio,
@@ -4838,6 +4947,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -4873,6 +4983,11 @@ class Performance:
         uses the period's own (not annualized) excess return, as the Ulcer Performance Index
         and the Burke Ratio do.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns. The excess return is the return of the
+        window, compounded, less the risk free rate compounded over the same periods, and the drawdowns are
+        measured from a wealth of 1 at the start of every window.
+
         For more information, see the following source:
 
         - Bacon, C.R. (2013). "Practical Risk-Adjusted Performance Measurement." John Wiley &
@@ -4890,6 +5005,9 @@ class Performance:
                 within each period (if period = 'yearly', a Pain Index per year) or from the drawdowns of the
                 `period` returns over the full history (one Pain Index from the yearly returns of all years).
                 Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Pain Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -4945,17 +5063,26 @@ class Performance:
         | 2025   | -1.3355 | -0.4223 | -1.0867 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
+        check_rolling(rolling, self._historical_data, period)
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        if rolling:
+            period_returns = self._get_column(period, "Return", within_period=False)
+            pain_ratio = performance_model.get_pain_ratio(
+                self._get_window_return(period_returns, period, rolling, excess=True),
+                get_pain_index(period_returns, window_size=rolling),
+            )
+        else:
+            returns = self._get_column(period, "Return", within_period=within_period)
 
-        pain_index = get_pain_index(returns)
+            pain_index = get_pain_index(returns)
 
-        period_returns = self._get_column(period, "Return", within_period=False)
-        excess_return = performance_model.get_excess_return(
-            period_returns, self._risk_free_rate_data[period][period_returns.columns]
-        )
+            period_returns = self._get_column(period, "Return", within_period=False)
+            excess_return = performance_model.get_excess_return(
+                period_returns,
+                self._risk_free_rate_data[period][period_returns.columns],
+            )
 
-        pain_ratio = performance_model.get_pain_ratio(excess_return, pain_index)
+            pain_ratio = performance_model.get_pain_ratio(excess_return, pain_index)
 
         return finalize_dataset(
             dataset=pain_ratio,
@@ -5965,6 +6092,7 @@ class Performance:
     def get_win_rate(
         self,
         period: str | None = None,
+        rolling: int | None = None,
         market: str = "all",
         rounding: int | None = None,
         growth: bool = False,
@@ -5994,6 +6122,10 @@ class Performance:
         - Up Market Win Rate = (Number of Days with Asset Return > Benchmark Return and Benchmark Return > 0) /
           (Number of Days with Benchmark Return > 0)
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the share is
+        computed over a rolling window of `rolling` such returns both the ticker and the benchmark have, of
+        which the counted ones (every one, up or down markets) give it.
+
         For more information, see the following source:
 
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
@@ -6012,6 +6144,9 @@ class Performance:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
                 quarterly=True, otherwise "yearly".
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Win Rate is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             market (str, optional): The days counted. Options are: "all" (every day), "up" (the benchmark
                 rose), "down" (the benchmark fell). Defaults to "all".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -6069,13 +6204,14 @@ class Performance:
         | 2025   | 0.472  | 0.484  |  0.564  |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
-        returns = self._get_column(period, "Return", within_period=True)
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._get_column(period, "Return", within_period=not rolling)
         benchmark_returns = self._get_column(
-            period, "Return", within_period=True, benchmark=True
+            period, "Return", within_period=not rolling, benchmark=True
         )
 
         win_rate = performance_model.get_win_rate(
-            returns, benchmark_returns, market=market
+            returns, benchmark_returns, market=market, window=rolling
         )
 
         return finalize_dataset(
@@ -6515,6 +6651,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -6539,6 +6676,9 @@ class Performance:
         tear sheets; the Toolkit applies it to the returns of each ticker and period.
 
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the stability
+        is computed over a rolling window of `rolling` such returns.
+
         Also known as: stability of timeseries, R-squared of the equity curve.
 
         Referenced against:
@@ -6554,6 +6694,9 @@ class Performance:
             within_period (bool, optional): Whether to calculate the stability from the daily returns within each
                 period or from the period returns of the entirety of all periods, one value per ticker.
                 Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                stability is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -6606,9 +6749,12 @@ class Performance:
         | 2025   | 0.3558 | 0.6004 | 0.2276 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
-        returns = self._get_column(period, "Return", within_period=within_period)
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._get_column(
+            period, "Return", within_period=within_period and not rolling
+        )
 
-        stability = performance_model.get_stability_of_returns(returns)
+        stability = performance_model.get_stability_of_returns(returns, window=rolling)
 
         return finalize_dataset(
             dataset=stability,
@@ -6621,7 +6767,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
-            apply_slice=within_period,
+            apply_slice=bool(rolling) or within_period,
             dropna=True,
             transform=transform,
         )
@@ -7209,6 +7355,7 @@ class Performance:
     def get_kappa_ratio(
         self,
         period: str | None = None,
+        rolling: int | None = None,
         order: int = 3,
         rounding: int | None = None,
         growth: bool = False,
@@ -7238,6 +7385,11 @@ class Performance:
         - Kappa Ratio = MEAN(Daily Excess Return) / LPM^(1/Order), per period and not annualized, with Order
           defaulting to 3
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns, the risk free rate subtracted from each:
+
+            - Kappa Ratio = Average Rolling Excess Return / Rolling LPM_order^(1/order)
+
         Shares similar logic:
         - PerformanceAnalytics (R), Kappa: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Kappa.R#L52
 
@@ -7245,6 +7397,9 @@ class Performance:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
                 quarterly=True, otherwise "yearly".
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Kappa Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             order (int, optional): The order of the lower partial moment used in the denominator.
             Defaults to 3.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7304,9 +7459,23 @@ class Performance:
         | 2025   | 0.0513 |  0.0194 |  0.0639 |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
-        excess_return = self._get_column(period, "Excess Return", within_period=True)
+        check_rolling(rolling, self._historical_data, period)
 
-        kappa_ratio = performance_model.get_kappa_ratio(excess_return, order)
+        if rolling:
+            period_returns = self._get_column(period, "Return", within_period=False)
+            excess_return = performance_model.get_excess_return(
+                period_returns,
+                self._risk_free_rate_data[period][period_returns.columns],
+            )
+            kappa_ratio = performance_model.get_kappa_ratio(
+                excess_return, order, window=rolling
+            )
+        else:
+            excess_return = self._get_column(
+                period, "Excess Return", within_period=True
+            )
+
+            kappa_ratio = performance_model.get_kappa_ratio(excess_return, order)
 
         return finalize_dataset(
             dataset=kappa_ratio,
@@ -7753,6 +7922,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         minimum_acceptable_return: float = 0.0,
         rounding: int | None = None,
         growth: bool = False,
@@ -7778,6 +7948,9 @@ class Performance:
 
         - Omega-Sharpe Ratio = SUM(Returns − MAR) / SUM(MAX(MAR − Returns, 0)) = Omega Ratio − 1
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns.
+
         For more information, see the following sources:
 
         - Schwager, J.D. (2012). "Hedge Fund Market Wizards: How Winning Traders Win." John Wiley &
@@ -7799,6 +7972,9 @@ class Performance:
             specified period or for the entire period. Thus whether to look at the Gain-to-Pain Ratio
             within a specific year (if period = 'yearly') or look at the entirety of all years.
             Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Gain-to-Pain Ratio is calculated over a rolling window of this many periods across the full
+                return history instead of per `period`. At least 2. Defaults to None.
             minimum_acceptable_return (float, optional): The minimum acceptable return (MAR) per
             daily return (per period return with within_period=False), which turns the ratio into
             the Omega-Sharpe ratio. Defaults to 0.0.
@@ -7857,10 +8033,13 @@ class Performance:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._get_column(
+            period, "Return", within_period=within_period and not rolling
+        )
 
         gain_to_pain_ratio = performance_model.get_gain_to_pain_ratio(
-            returns, minimum_acceptable_return
+            returns, minimum_acceptable_return, window=rolling
         )
 
         return finalize_dataset(
@@ -7874,7 +8053,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
-            apply_slice=within_period,
+            apply_slice=bool(rolling) or within_period,
             transform=transform,
         )
 
@@ -7884,6 +8063,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -7904,6 +8084,9 @@ class Performance:
         of the losses and gains. Lower is better: 0 means there was no loss at all, and a value
         above 1 means the losses weigh more than the gains.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns.
+
         For more information, see the following source:
 
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
@@ -7919,6 +8102,9 @@ class Performance:
             within_period (bool, optional): Whether to calculate the ratio from the daily returns
             within each period or from the period returns of the entirety of all periods, one value
             per ticker. Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the d
+                Ratio is calculated over a rolling window of this many periods across the full return history
+                instead of per `period`. At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -7972,9 +8158,12 @@ class Performance:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._get_column(
+            period, "Return", within_period=within_period and not rolling
+        )
 
-        d_ratio = performance_model.get_d_ratio(returns)
+        d_ratio = performance_model.get_d_ratio(returns, window=rolling)
 
         return finalize_dataset(
             dataset=d_ratio,
@@ -7987,7 +8176,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
-            apply_slice=within_period,
+            apply_slice=bool(rolling) or within_period,
             dropna=True,
             transform=transform,
         )
@@ -7998,6 +8187,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         minimum_acceptable_return: float = 0.0,
         loss_aversion: float = 2.25,
         rounding: int | None = None,
@@ -8021,6 +8211,9 @@ class Performance:
         per day and λ the loss aversion (2.25, Tversky and Kahneman, 1992). Like the Sortino ratio it
         is a per-observation ratio, not annualized.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns.
+
         For more information, see the following sources:
 
         - Watanabe, Y. (2006). "Is Sharpe Ratio Still Effective?" Journal of Performance Measurement,
@@ -8040,6 +8233,9 @@ class Performance:
             within_period (bool, optional): Whether to calculate the ratio from the daily returns
             within each period or from the period returns of the entirety of all periods, one value
             per ticker. Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Prospect Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             minimum_acceptable_return (float, optional): The minimum acceptable return (MAR) per daily
             return (per period return with within_period=False). Defaults to 0.0.
             loss_aversion (float, optional): The weight λ of the losses relative to the gains.
@@ -8100,10 +8296,13 @@ class Performance:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._get_column(
+            period, "Return", within_period=within_period and not rolling
+        )
 
         prospect_ratio = performance_model.get_prospect_ratio(
-            returns, minimum_acceptable_return, loss_aversion
+            returns, minimum_acceptable_return, loss_aversion, window=rolling
         )
 
         return finalize_dataset(
@@ -8117,7 +8316,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
-            apply_slice=within_period,
+            apply_slice=bool(rolling) or within_period,
             dropna=True,
             transform=transform,
         )
@@ -9632,6 +9831,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         alpha: float = 0.05,
         rounding: int | None = None,
         growth: bool = False,
@@ -9655,6 +9855,11 @@ class Performance:
 
         - STARR Ratio = Excess Return / |CVaR(alpha)|
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns: the excess return of the window, compounded
+        and less the risk free rate compounded over the same periods, over the CVaR of its returns scaled to
+        the window with the square root of `rolling`.
+
         See definition: https://en.wikipedia.org/wiki/Expected_shortfall
 
         Also known as: Stable Tail Adjusted Return Ratio, Conditional Sharpe Ratio.
@@ -9668,6 +9873,9 @@ class Performance:
                 quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the CVaR within the specified
             period or for the entire period. Thus whether to look at the CVaR within a specific
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                STARR Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             year (if period = 'yearly') or look at the entirety of all years. Defaults to True.
             alpha (float, optional): The confidence level used for the CVaR calculation (e.g. 0.05
             for the worst 5% of outcomes). Defaults to 0.05.
@@ -9730,15 +9938,27 @@ class Performance:
         validate_alpha(alpha)
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        check_rolling(rolling, self._historical_data, period)
         period_returns = self._get_column(period, "Return", within_period=False)
-        risk_free_rate = self._risk_free_rate_data[period][period_returns.columns]
 
-        excess_return = performance_model.get_excess_return(
-            period_returns, risk_free_rate
-        )
+        if rolling:
+            starr_ratio = performance_model.get_starr_ratio(
+                self._get_window_return(period_returns, period, rolling, excess=True),
+                period_returns,
+                alpha,
+                window=rolling,
+            )
+        else:
+            returns = self._get_column(period, "Return", within_period=within_period)
+            risk_free_rate = self._risk_free_rate_data[period][period_returns.columns]
 
-        starr_ratio = performance_model.get_starr_ratio(excess_return, returns, alpha)
+            excess_return = performance_model.get_excess_return(
+                period_returns, risk_free_rate
+            )
+
+            starr_ratio = performance_model.get_starr_ratio(
+                excess_return, returns, alpha
+            )
 
         return finalize_dataset(
             dataset=starr_ratio,
@@ -9761,6 +9981,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         alpha: float = 0.05,
         rounding: int | None = None,
         growth: bool = False,
@@ -9785,6 +10006,9 @@ class Performance:
 
         - Rachev Ratio = ES_right(alpha) / ES_left(alpha)
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns.
+
         Also known as: R-Ratio.
 
         Shares similar logic:
@@ -9798,6 +10022,9 @@ class Performance:
             specified period or for the entire period. Thus whether to look at the return
             distribution within a specific year (if period = 'yearly') or look at the entirety of
             all years. Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Rachev Ratio is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             alpha (float, optional): The confidence level used for both tails (e.g. 0.05 for the
             best/worst 5% of outcomes). Defaults to 0.05.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -9854,9 +10081,14 @@ class Performance:
         validate_alpha(alpha)
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        returns = self._get_column(period, "Return", within_period=within_period)
+        check_rolling(rolling, self._historical_data, period)
+        returns = self._get_column(
+            period, "Return", within_period=within_period and not rolling
+        )
 
-        rachev_ratio = performance_model.get_rachev_ratio(returns, alpha)
+        rachev_ratio = performance_model.get_rachev_ratio(
+            returns, alpha, window=rolling
+        )
 
         return finalize_dataset(
             dataset=rachev_ratio,
@@ -9869,7 +10101,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
-            apply_slice=within_period,
+            apply_slice=bool(rolling) or within_period,
             dropna=True,
             transform=transform,
         )
@@ -10969,6 +11201,7 @@ class Performance:
     def get_serenity_index(
         self,
         period: str | None = None,
+        rolling: int | None = None,
         alpha: float = 0.05,
         rounding: int | None = None,
         growth: bool = False,
@@ -10995,6 +11228,12 @@ class Performance:
         counts how many standard deviations the worst drawdowns reach. Two assets with the same Ulcer
         Performance Index get a lower Serenity Index when one of them has the deeper tail of drawdowns.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the index is
+        computed over a rolling window of `rolling` such returns: the excess return of the window, compounded
+        and less the risk free rate compounded over the same periods, the Ulcer Index and Conditional Drawdown
+        at Risk of the window (from a wealth of 1 at its start) and the Volatility of its returns scaled to
+        the window with the square root of `rolling`.
+
         For more information, see the following sources:
 
         - KeyQuant (2017). "Assessing Performance Through Risk: Part 1." KeyQuant white paper (the Serenity
@@ -11012,6 +11251,9 @@ class Performance:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
                 quarterly=True, otherwise "yearly".
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Serenity Index is calculated over a rolling window of this many periods across the full return
+                history instead of per `period`. At least 2. Defaults to None.
             alpha (float, optional): The share of the worst drawdowns the Conditional Drawdown at Risk averages.
                 Defaults to 0.05.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -11071,20 +11313,32 @@ class Performance:
         validate_alpha(alpha)
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        returns = self._get_column(period, "Return", within_period=True)
+        check_rolling(rolling, self._historical_data, period)
         period_returns = self._get_column(period, "Return", within_period=False)
-        excess_return = performance_model.get_excess_return(
-            period_returns, self._risk_free_rate_data[period][period_returns.columns]
-        )
 
-        serenity_index = performance_model.get_serenity_index(
-            excess_return,
-            get_ui(returns, rolling=None),
-            get_conditional_drawdown_at_risk(returns, alpha),
-            get_volatility(
-                self._get_column("daily", "Return", within_period=False), period
-            ),
-        )
+        if rolling:
+            serenity_index = performance_model.get_serenity_index(
+                self._get_window_return(period_returns, period, rolling, excess=True),
+                get_ui(period_returns, rolling=None, window_size=rolling),
+                get_conditional_drawdown_at_risk(period_returns, alpha, window=rolling),
+                # The Volatility over the window, as that of a period from its daily returns.
+                get_volatility(period_returns, period, window=rolling)
+                * np.sqrt(rolling),
+            )
+        else:
+            returns = self._get_column(period, "Return", within_period=True)
+            excess_return = performance_model.get_excess_return(
+                period_returns,
+                self._risk_free_rate_data[period][period_returns.columns],
+            )
+            serenity_index = performance_model.get_serenity_index(
+                excess_return,
+                get_ui(returns, rolling=None),
+                get_conditional_drawdown_at_risk(returns, alpha),
+                get_volatility(
+                    self._get_column("daily", "Return", within_period=False), period
+                ),
+            )
 
         return finalize_dataset(
             dataset=serenity_index,
@@ -11108,6 +11362,7 @@ class Performance:
         period: str | None = None,
         risk_measure: str = "cvar",
         within_period: bool = True,
+        rolling: int | None = None,
         alpha: float = 0.05,
         rounding: int | None = None,
         growth: bool = False,
@@ -11146,6 +11401,10 @@ class Performance:
         the returns of `period` over the whole history give one ratio per ticker. The drawdowns compound the
         returns and start from a wealth of 1 at the start of each period.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns: the average excess return of the window over
+        the risk measure of its returns.
+
         For more information, see the following sources:
 
         - Cajas, D. (2021). "Riskfolio-Lib: Portfolio Optimization in Python", the risk-adjusted return
@@ -11174,6 +11433,9 @@ class Performance:
             within_period (bool, optional): Whether to calculate the ratio from the daily returns within each
                 period, or from the returns of `period` over the whole history (one value per ticker).
                 Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                ratio is calculated over a rolling window of this many periods across the full return history
+                instead of per `period`. At least 2. Defaults to None.
             alpha (float, optional): The tail probability of the VaR, CVaR, EVaR, ERM, DaR, CDaR and EDaR.
                 Defaults to 0.05.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -11239,7 +11501,9 @@ class Performance:
         validate_alpha(alpha)
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        if within_period:
+        check_rolling(rolling, self._historical_data, period)
+
+        if within_period and not rolling:
             returns = self._get_column(period, "Return", within_period=True)
             excess_returns = self._get_column(
                 period, "Excess Return", within_period=True
@@ -11251,7 +11515,7 @@ class Performance:
             )
 
         risk_measure_ratio = performance_model.get_risk_measure_ratio(
-            excess_returns, returns, risk_measure, alpha
+            excess_returns, returns, risk_measure, alpha, window=rolling
         )
 
         return finalize_dataset(
@@ -11265,7 +11529,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
-            apply_slice=within_period,
+            apply_slice=bool(rolling) or within_period,
             dropna=True,
             transform=transform,
         )
@@ -12702,6 +12966,7 @@ class Performance:
         self,
         period: str | None = None,
         within_period: bool = True,
+        rolling: int | None = None,
         tau: float = 2.0,
         maximum_deviation: float = 0.2,
         rounding: int | None = None,
@@ -12734,6 +12999,10 @@ class Performance:
         return, which equals the compounded annual growth over the returns.
 
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the return is
+        computed over a rolling window of `rolling` such returns, annualized with the number of such returns
+        in a year.
+
         Also known as: Variability-Weighted Return, VWR, log return Sharpe alternative.
 
         Shares similar logic:
@@ -12746,6 +13015,9 @@ class Performance:
             within_period (bool, optional): Whether to calculate the VWR from the daily returns within each
                 period (e.g. each year if period = 'yearly') or from the returns of the periods themselves over
                 the whole history. Defaults to True.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Variability-Weighted Return is calculated over a rolling window of this many periods across
+                the full return history instead of per `period`. At least 2. Defaults to None.
             tau (float, optional): The exponent of the penalty for variability: higher values spare small
                 deviations and punish large ones. Defaults to 2.0.
             maximum_deviation (float, optional): The standard deviation of the deviations from the steady path
@@ -12808,20 +13080,25 @@ class Performance:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
+        check_rolling(rolling, self._historical_data, period)
+        within_period = within_period and not rolling
         returns = self._get_column(period, "Return", within_period=within_period)
         periods_per_year = self._get_ratio_observations_per_year(
-            period, rolling=None if within_period else 1, columns=returns.columns
+            period,
+            rolling=None if within_period else rolling or 1,
+            columns=returns.columns,
         )
 
         variability_weighted_return = performance_model.get_variability_weighted_return(
             (
                 returns
-                if within_period
+                if within_period or rolling
                 else returns.loc[self._start_date : self._end_date]
             ),
             periods_per_year,
             tau,
             maximum_deviation,
+            window=rolling,
         )
 
         return finalize_dataset(
@@ -12835,7 +13112,7 @@ class Performance:
             standardize=standardize,
             axis="rows",
             row_slice=True,
-            apply_slice=within_period,
+            apply_slice=bool(rolling) or within_period,
             transform=transform,
         )
 

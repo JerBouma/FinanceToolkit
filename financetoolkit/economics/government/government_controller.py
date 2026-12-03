@@ -1877,6 +1877,9 @@ class GovernmentEconomics:
         self,
         countries: list[str] | str | None = None,
         level: str = "general",
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -1921,6 +1924,11 @@ class GovernmentEconomics:
                 Global Macro Database's combination of general and central government figures, with the longest
                 history), "general" (general government: central, state and local government and social security,
                 as the interest expenditure covers), "central" (central government only). Defaults to "general".
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1991,25 +1999,26 @@ class GovernmentEconomics:
         dynamics = {}
         for country in interest_to_gdp.columns.intersection(debt_to_gdp.columns):
             previous_debt_to_gdp = debt_to_gdp[country].shift(1)
-            growth = nominal_gdp_growth.get(country)
+            country_growth = nominal_gdp_growth.get(country)
 
-            if growth is None:
+            if country_growth is None:
                 continue
 
             effective_interest_rate = debt_dynamics_model.get_effective_interest_rate(
-                interest_to_gdp[country], previous_debt_to_gdp, growth
+                interest_to_gdp[country], previous_debt_to_gdp, country_growth
             )
             primary_balance = balance_to_gdp.get(country) + interest_to_gdp[country]
             stabilizing_primary_balance = (
                 debt_dynamics_model.get_debt_stabilizing_primary_balance(
-                    effective_interest_rate, growth, previous_debt_to_gdp
+                    effective_interest_rate, country_growth, previous_debt_to_gdp
                 )
             )
             dynamics[country] = pd.DataFrame(
                 {
                     "Effective Interest Rate": effective_interest_rate,
-                    "Nominal GDP Growth": growth,
-                    "Interest-Growth Differential": effective_interest_rate - growth,
+                    "Nominal GDP Growth": country_growth,
+                    "Interest-Growth Differential": effective_interest_rate
+                    - country_growth,
                     "Debt to GDP Ratio": debt_to_gdp[country],
                     "Primary Balance": primary_balance,
                     "Debt-Stabilizing Primary Balance": stabilizing_primary_balance,
@@ -2033,6 +2042,9 @@ class GovernmentEconomics:
             default_rounding=self._rounding,
             indicator_name="Government Debt Dynamics",
             countries=countries,
+            transform=transform,
+            growth=growth,
+            lag=lag,
             rounding=rounding,
             axis="rows",
             row_slice=True,

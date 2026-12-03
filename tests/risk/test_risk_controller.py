@@ -2212,3 +2212,92 @@ def test_systemic_risk_measures_need_two_tickers(risk_module, monkeypatch):
     monkeypatch.setattr(risk, "_tickers", ["AAPL", "Benchmark"])
 
     assert risk.get_absorption_ratio().empty
+
+
+@pytest.mark.parametrize(
+    ("name", "kwargs", "expected"),
+    [
+        (
+            "get_pain_index",
+            {},
+            risk_model.get_pain_index,
+        ),
+        (
+            "get_ulcer_index",
+            {"window": 3},
+            lambda r: risk_model.get_ui(r, 3),
+        ),
+        (
+            "get_mean_absolute_deviation",
+            {},
+            lambda r: (r - r.mean()).abs().mean(),
+        ),
+        (
+            "get_coefficient_of_variation",
+            {},
+            lambda r: r.std() / r.mean(),
+        ),
+        (
+            "get_maximum_drawdown_duration",
+            {},
+            risk_model.get_max_drawdown_duration,
+        ),
+        (
+            "get_maximum_drawdown_recovery_time",
+            {},
+            risk_model.get_max_drawdown_recovery_time,
+        ),
+    ],
+)
+def test_the_last_rolling_value_is_the_risk_measure_of_the_last_returns(
+    risk_module, name, kwargs, expected
+):
+    rolling = getattr(risk_module, name)(
+        period="monthly", rolling=12, rounding=10, **kwargs
+    )
+    returns = risk_module._historical_data["monthly"]["Return"]
+    last_returns = returns.loc[: rolling.index[-1]].dropna().iloc[-12:]
+
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        expected(last_returns).astype(float).round(10),
+        check_names=False,
+    )
+
+
+def test_the_last_rolling_amihud_illiquidity_is_that_of_the_last_returns(risk_module):
+    rolling = risk_module.get_amihud_illiquidity(period="monthly", rolling=12)
+    monthly = risk_module._historical_data["monthly"]
+    last = monthly.loc[: rolling.index[-1]].iloc[-12:]
+
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        (
+            (last["Return"].abs() / (last["Close"] * last["Volume"])).mean() * 1_000_000
+        ).round(4),
+        check_names=False,
+    )
+
+
+@pytest.mark.parametrize(("period", "rolling"), [("monthly", 6), ("daily", 63)])
+def test_the_rolling_drawdowns_and_dispersion_of_a_stock_ignore_a_cryptocurrency_next_to_it(
+    period, rolling
+):
+    mixed = _weekend_risk()
+    alone = _weekend_risk(tickers=("SPY",))
+
+    for name in (
+        "get_pain_index",
+        "get_ulcer_index",
+        "get_mean_absolute_deviation",
+        "get_coefficient_of_variation",
+        "get_maximum_drawdown_duration",
+        "get_maximum_drawdown_recovery_time",
+    ):
+        result = getattr(mixed, name)(period=period, rolling=rolling)["SPY"].dropna()
+        assert not result.empty, name
+        pd.testing.assert_series_equal(
+            result,
+            getattr(alone, name)(period=period, rolling=rolling)["SPY"].dropna(),
+            rtol=1e-12,
+        )

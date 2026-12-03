@@ -16,6 +16,7 @@ AAPL,Earnings Yield,,0.0508,0.0917,
 AAPL,Dividend Payout Ratio,,0.1877,0.1507,0.1518
 AAPL,Dividend Yield,,0.0196,0.0137,
 AAPL,Weighted Dividend Yield,,0.0095,0.0138,
+AAPL,Dividend Growth,,-0.6692,0.052,
 AAPL,Price-to-Cash-Flow,,16.2128,9.3781,
 AAPL,Price-to-Free-Cash-Flow,,18.0059,10.378,
 AAPL,Price-to-Sales,,4.6768,2.7905,
@@ -37,6 +38,7 @@ AAPL,EV-to-Invested-Capital,24.3825,22.4029,16.3546,
 AAPL,Price-to-Tangible-Book,35.5962,47.4672,41.8617,
 AAPL,Net Share Issuance,,,-0.0677,-0.059
 AAPL,Composite Equity Issuance,,,-0.0797,
+AAPL,Composite Debt Issuance,,,,
 AAPL,Net External Financing,,,-0.584,-0.588
 MSFT,Earnings per Share,,13.8738,17.7731,19.419
 MSFT,Revenue per Share,,40.8916,48.5886,54.8963
@@ -55,6 +57,7 @@ MSFT,Earnings Yield,,0.0413,0.0741,
 MSFT,Dividend Payout Ratio,,0.2999,0.2586,0.2614
 MSFT,Dividend Yield,,0.0131,0.0202,
 MSFT,Weighted Dividend Yield,,0.0124,0.0192,
+MSFT,Dividend Growth,,0.1005,0.1043,
 MSFT,Price-to-Cash-Flow,,18.6204,10.9078,
 MSFT,Price-to-Free-Cash-Flow,,25.2459,14.9113,
 MSFT,Price-to-Sales,,8.2247,4.9357,
@@ -76,4 +79,5 @@ MSFT,EV-to-Invested-Capital,31.1383,31.3965,14.3403,
 MSFT,Price-to-Tangible-Book,25.1616,30.289,20.6138,
 MSFT,Net Share Issuance,,,-0.0151,-0.0135
 MSFT,Composite Equity Issuance,,,-0.0328,
+MSFT,Composite Debt Issuance,,,,
 MSFT,Net External Financing,,,-0.3122,-0.2707

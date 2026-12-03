@@ -104,6 +104,7 @@ _MODULES = {
     "financetoolkit.risk.risk_model": [
         "apply_to_observations",
         "apply_to_stacked_windows",
+        "drawdowns_of_windows",
         "get_autocorrelation",
         "get_coefficient_of_variation",
         "get_compounded_volatility",
@@ -242,6 +243,7 @@ _MODULES = {
 __all__ = [
     "apply_to_observations",
     "apply_to_stacked_windows",
+    "drawdowns_of_windows",
     "egarch_log_maximization",
     "fit_generalized_pareto",
     "fit_gpd_tail",
@@ -532,6 +534,7 @@ if TYPE_CHECKING:
     from financetoolkit.risk.risk_model import (
         apply_to_observations,
         apply_to_stacked_windows,
+        drawdowns_of_windows,
         get_autocorrelation,
         get_coefficient_of_variation,
         get_compounded_volatility,

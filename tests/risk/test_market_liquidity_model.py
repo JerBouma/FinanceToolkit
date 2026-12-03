@@ -864,3 +864,33 @@ def test_get_vpin_bucket_volume_has_no_look_ahead():
             bars["Close"], bars["Volume"], 20, bars["Volume"].iloc[:20].mean(), 20
         ),
     )
+
+
+def test_the_rolling_amihud_illiquidity_is_that_of_the_last_returns():
+    rng = np.random.default_rng(3)
+    returns = pd.DataFrame(rng.normal(0, 0.02, (60, 2)), columns=["A", "B"])
+    dollar_volume = pd.DataFrame(rng.uniform(1e6, 2e6, (60, 2)), columns=["A", "B"])
+    # A day without volume has no ratio, so B's last window reaches one day further back.
+    dollar_volume.iloc[-5, 1] = 0.0
+
+    rolling = market_liquidity_model.get_amihud_illiquidity(
+        returns, dollar_volume, window_size=20
+    )
+
+    pd.testing.assert_series_equal(
+        rolling["A"].iloc[-1:],
+        pd.Series(
+            [
+                market_liquidity_model.get_amihud_illiquidity(
+                    returns["A"].iloc[-20:], dollar_volume["A"].iloc[-20:]
+                )
+            ],
+            index=[59],
+        ),
+        check_names=False,
+    )
+    assert rolling.loc[59, "B"] == pytest.approx(
+        market_liquidity_model.get_amihud_illiquidity(
+            returns["B"].iloc[-21:], dollar_volume["B"].iloc[-21:]
+        )
+    )

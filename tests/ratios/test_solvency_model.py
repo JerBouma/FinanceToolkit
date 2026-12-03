@@ -264,3 +264,61 @@ def test_long_term_debt_to_capitalization_debt_to_market_cap_and_solvency_ratio(
     assert solvency_model.get_solvency_ratio(
         99803.0, 11104.0, 302083.0
     ) == pytest.approx(0.367141, abs=1e-6)
+
+
+def test_cash_dividend_coverage_and_short_term_debt_ratio():
+    coverage = solvency_model.get_cash_dividend_coverage_ratio(
+        pd.Series([120.0, 50.0]), pd.Series([-40.0, 0.0])
+    )
+    # The magnitude of the dividends paid; no dividends gives NaN.
+    assert coverage.iloc[0] == pytest.approx(3.0)
+    assert pd.isna(coverage.iloc[1])
+
+    ratio = solvency_model.get_short_term_debt_ratio(
+        pd.Series([25.0, 10.0]), pd.Series([100.0, 0.0])
+    )
+    assert ratio.iloc[0] == pytest.approx(0.25)
+    assert pd.isna(ratio.iloc[1])
+
+
+def test_debt_to_enterprise_value_and_free_operating_cash_flow_to_debt():
+    debt = pd.Series([400.0, 400.0])
+    enterprise_value = pd.Series([2000.0, -10.0])
+    assert solvency_model.get_debt_to_enterprise_value_ratio(
+        debt, enterprise_value
+    ).iloc[0] == pytest.approx(0.2)
+    net = solvency_model.get_debt_to_enterprise_value_ratio(
+        debt, enterprise_value, pd.Series([600.0, 0.0])
+    )
+    assert net.iloc[0] == pytest.approx(-0.1)
+    assert pd.isna(net.iloc[1])
+
+    # S&P: FOCF = CFO - capex = 500 - 200, over a debt of 1,000.
+    focf = solvency_model.get_free_operating_cash_flow_to_debt_ratio(
+        pd.Series([500.0, 500.0]), pd.Series([-200.0, -200.0]), pd.Series([1000.0, 0.0])
+    )
+    assert focf.iloc[0] == pytest.approx(0.3)
+    assert pd.isna(focf.iloc[1])
+
+
+def test_get_funds_from_operations_interest_coverage_ratio():
+    # FFO = 800 + 150 + 50 - 100 - 200 = 700, so (700 + 100) / 100 = 8.
+    coverage = solvency_model.get_funds_from_operations_interest_coverage_ratio(
+        pd.Series([800.0, 800.0]),
+        pd.Series([150.0, 150.0]),
+        pd.Series([50.0, 50.0]),
+        pd.Series([100.0, 0.0]),
+        pd.Series([200.0, 200.0]),
+    )
+    assert coverage.iloc[0] == pytest.approx(8.0)
+    assert pd.isna(coverage.iloc[1])
+    # The same FFO as the FFO to debt ratio uses.
+    ffo_to_debt = solvency_model.get_funds_from_operations_to_debt_ratio(
+        800.0 * pd.Series([1.0]),
+        pd.Series([150.0]),
+        pd.Series([50.0]),
+        pd.Series([100.0]),
+        pd.Series([200.0]),
+        pd.Series([1000.0]),
+    )
+    assert ffo_to_debt.iloc[0] == pytest.approx(0.7)

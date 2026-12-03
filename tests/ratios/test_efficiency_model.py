@@ -241,3 +241,62 @@ def test_operating_leverage_is_operating_costs_over_assets():
     )
 
     assert result.iloc[0, 0] == pytest.approx(0.4)
+
+
+def test_get_inventory_investment_and_cash_turnover():
+    inventory = pd.DataFrame([[100.0, 130.0]], columns=["2021", "2022"])
+    total_assets = pd.DataFrame([[1000.0, 1400.0]], columns=["2021", "2022"])
+    # Thomas and Zhang: (130 - 100) / ((1,000 + 1,400) / 2).
+    investment = efficiency_model.get_inventory_investment(inventory, total_assets)
+    assert investment.iloc[0, 1] == pytest.approx(0.025)
+    assert pd.isna(investment.iloc[0, 0])
+
+    turnover = efficiency_model.get_cash_turnover_ratio(
+        pd.Series([500.0, 500.0]), pd.Series([250.0, 0.0])
+    )
+    assert turnover.iloc[0] == pytest.approx(2.0)
+    assert pd.isna(turnover.iloc[1])
+
+
+def _frame(values):
+    return pd.DataFrame(values, index=["A", "B"], columns=["2021", "2022"])
+
+
+def test_get_capital_allocation():
+    allocation = efficiency_model.get_capital_allocation(
+        capital_expenditure=_frame([[-100.0, -100.0], [-50.0, np.nan]]),
+        research_and_development=_frame([[50.0, 50.0], [np.nan, 10.0]]),
+        acquisitions=_frame([[-50.0, 20.0], [0.0, 0.0]]),
+        change_in_working_capital=_frame([[-25.0, 30.0], [0.0, 0.0]]),
+        dividends=_frame([[-25.0, -25.0], [0.0, 0.0]]),
+        repurchase_of_common_stock=_frame([[-250.0, -325.0], [-50.0, 0.0]]),
+    )
+
+    # 100 + 50 + 50 + 25 + 25 + 250 = 500 in 2021; the disposals and the release of
+    # working capital in 2022 count as zero, so 100 + 50 + 25 + 325 = 500.
+    assert allocation.loc[("A", "Share Repurchases"), "2021"] == pytest.approx(0.5)
+    assert allocation.loc[("A", "Acquisitions"), "2022"] == 0.0
+    assert allocation.loc[("A", "Share Repurchases"), "2022"] == pytest.approx(0.65)
+    assert allocation.loc["A"].sum().tolist() == pytest.approx([1.0, 1.0])
+    # An item that is not reported counts as zero; a period without capex is NaN.
+    assert allocation.loc[("B", "Capital Expenditure"), "2021"] == pytest.approx(0.5)
+    assert allocation.loc["B", "2022"].isna().all()
+    assert allocation.index.get_level_values(1)[:6].tolist() == [
+        "Capital Expenditure",
+        "Research and Development",
+        "Acquisitions",
+        "Working Capital",
+        "Dividends",
+        "Share Repurchases",
+    ]
+
+    amounts = efficiency_model.get_capital_allocation(
+        capital_expenditure=_frame([[-100.0, -100.0], [-50.0, np.nan]]),
+        research_and_development=_frame([[50.0, 50.0], [np.nan, 10.0]]),
+        acquisitions=_frame([[-50.0, 20.0], [0.0, 0.0]]),
+        change_in_working_capital=_frame([[-25.0, 30.0], [0.0, 0.0]]),
+        dividends=_frame([[-25.0, -25.0], [0.0, 0.0]]),
+        repurchase_of_common_stock=_frame([[-250.0, -325.0], [-50.0, 0.0]]),
+        relative=False,
+    )
+    assert amounts.loc[("A", "Share Repurchases"), "2022"] == 325.0

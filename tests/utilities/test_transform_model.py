@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import statsmodels.api as sm
+from scipy import stats
 from statsmodels.tsa.filters.bk_filter import bkfilter
 from statsmodels.tsa.filters.cf_filter import cffilter
 from statsmodels.tsa.filters.hp_filter import hpfilter
@@ -361,3 +362,84 @@ def test_the_periods_a_transform_needs_add_up_over_its_steps():
     assert transform_model.periods_needed(data, [("hp_trend", None)]) == 1
     assert transform_model.periods_needed(data, [("hamilton_cycle", None)]) == 36
     assert transform_model.periods_needed(data, [("bk_cycle", None)]) == 73
+
+
+def test_the_added_rolling_steps_match_their_definitions():
+    rng = np.random.default_rng(1)
+    values = 100 + np.cumsum(rng.normal(0, 1, 40))
+    data = monthly(list(values))
+    last = values[-20:]
+
+    weighted = transform_model.apply_transform(data, "wma:4").iloc[-1, 0]
+    assert weighted == pytest.approx(values[-4:] @ np.arange(1, 5) / 10)
+    assert transform_model.apply_transform(data, "skew:20").iloc[
+        -1, 0
+    ] == pytest.approx(stats.skew(last, bias=False))
+    assert transform_model.apply_transform(data, "kurt:20").iloc[
+        -1, 0
+    ] == pytest.approx(stats.kurtosis(last, bias=False))
+    assert transform_model.apply_transform(data, "minmax:20").iloc[
+        -1, 0
+    ] == pytest.approx((last[-1] - last.min()) / (last.max() - last.min()))
+    # A window without a range has no position in it.
+    assert np.isnan(
+        transform_model.apply_transform(monthly([5.0] * 4), "minmax:3").iloc[-1, 0]
+    )
+
+
+def test_the_added_level_steps_follow_their_definitions():
+    returns = monthly([0.1, -0.05, np.nan, 0.02])
+    levels = monthly([100.0, 120.0, 90.0, 130.0, 117.0])
+    rates = monthly([0.03 + 0.001 * month for month in range(14)])
+
+    assert transform_model.apply_transform(returns, "compound").iloc[:, 0].round(
+        6
+    ).tolist()[:2] == [0.1, 0.045]
+    assert transform_model.apply_transform(returns, "compound").iloc[
+        -1, 0
+    ] == pytest.approx(1.1 * 0.95 * 1.02 - 1)
+    assert transform_model.apply_transform(levels, "drawdown").iloc[
+        :, 0
+    ].tolist() == pytest.approx([0, 0, -0.25, 0, -0.1])
+    assert transform_model.apply_transform(rates, "yoy_diff").iloc[
+        -1, 0
+    ] == pytest.approx(0.012)
+    assert transform_model.apply_transform(levels, "shift:2").iloc[-1, 0] == 90
+    assert transform_model.apply_transform(
+        monthly([20.0, 0.0, -5.0]), "reciprocal"
+    ).iloc[:, 0].tolist() == pytest.approx([0.05, np.nan, -0.2], nan_ok=True)
+
+
+def test_the_seasonal_adjustment_matches_statsmodels_stl():
+    months = np.arange(96)
+    rng = np.random.default_rng(2)
+    values = 100 + 0.5 * months + 10 * np.sin(months * 2 * np.pi / 12)
+    values = values + rng.normal(0, 1, 96)
+    data = monthly(list(values))
+    fit = sm.tsa.STL(values, period=12, robust=True).fit()
+
+    seasonal = transform_model.apply_transform(data, "stl_seasonal").iloc[:, 0]
+    adjusted = transform_model.apply_transform(data, "deseasonalize").iloc[:, 0]
+    trend = transform_model.apply_transform(data, "stl_trend").iloc[:, 0]
+
+    assert seasonal.to_numpy() == pytest.approx(fit.seasonal)
+    assert adjusted.to_numpy() == pytest.approx(values - fit.seasonal)
+    assert trend.to_numpy() == pytest.approx(fit.trend)
+    # Fewer than two years have no season to estimate.
+    assert (
+        transform_model.apply_transform(monthly(list(values[:20])), "deseasonalize")
+        .iloc[:, 0]
+        .isna()
+        .all()
+    )
+    with pytest.raises(InvalidArgumentError, match="no season"):
+        transform_model.apply_transform(
+            pd.DataFrame(
+                {"A": [1.0, 2.0]}, index=pd.period_range("2020", periods=2, freq="Y")
+            ),
+            "deseasonalize",
+        )
+    assert (
+        transform_model.periods_needed(data, [("deseasonalize", None)])
+        == 24  # noqa: PLR2004
+    )

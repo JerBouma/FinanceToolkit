@@ -631,12 +631,16 @@ def get_var_lag_order(data: pd.DataFrame, max_lags: int = 10) -> pd.DataFrame:
 
     Every order is fitted on the same observations (those after the first `max_lags`), so the
     criteria are comparable. The formula is as follows, with k the series, T the observations
-    used, p the lag order and Σ̂ₚ = E'E / T the residual covariance of the VAR(p) with a constant:
+    used, p the lag order, E the residuals of the VAR(p) with a constant and m its coefficients:
 
-    - AIC(p) = ln|Σ̂ₚ| + 2·m / T, with m = p·k² + k the coefficients
-    - BIC(p) = ln|Σ̂ₚ| + ln(T)·m / T
-    - HQ(p) = ln|Σ̂ₚ| + 2·ln(ln(T))·m / T
-    - FPE(p) = ((T + k·p + 1) / (T - k·p - 1))^k·|Σ̂ₚ|
+    - where Sigma_p = E' * E / T
+    - m = p * k^2 + k
+    - AIC = ln(Det(Sigma_p)) + 2 * m / T
+    - BIC = ln(Det(Sigma_p)) + ln(T) * m / T
+    - HQ = ln(Det(Sigma_p)) + 2 * ln(ln(T)) * m / T
+    - FPE = ((T + k * p + 1) / (T - k * p - 1))^k * Det(Sigma_p)
+
+    Det is the determinant and Sigma_p the residual covariance of the VAR(p).
 
     The BIC and HQ are consistent (they pick the true order as T grows); the AIC and FPE
     tend to pick longer lags, which suits forecasting.

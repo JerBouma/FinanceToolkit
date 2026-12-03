@@ -1044,13 +1044,19 @@ def get_hong_li_test(
     [-1, 1], K_h its boundary-modified version (see the notes) and h = S_U n^(-1/6) the bandwidth,
     with S_U the standard deviation of U (ddof=1):
 
-    - g_j(x_1, x_2) = Σ_(t=j+1..n) K_h(x_1, U_t) K_h(x_2, U_(t-j)) / (n - j)
-    - M(j) = ∫_0^1 ∫_0^1 (g_j(x_1, x_2) - 1)^2 dx_1 dx_2
-    - A_h = [(h^-1 - 2) ∫ k^2(u) du + 2 ∫_0^1 ∫_(-1)^b k_b^2(u) du db]^2 - 1, with k_b = k / ∫_(-1)^b k(v) dv
-    - V_0 = 2 [∫_(-1)^1 (∫_(-1)^1 k(u + v) k(v) dv)^2 du]^2
-    - Q(j) = h ((n - j) M(j) - A_h) / √V_0, standard normal under the null as n grows
-    - W = Σ_(j=1..p) Q(j) / √p, the portmanteau statistic over p = `lags` lags, standard normal
-      under the null as n grows
+    - g_j(x_1, x_2) = sum(t=j+1..n, K_h(x_1, U_t) * K_h(x_2, U(t-j))) / (n - j)
+    - M(j) = Integral((g_j(x_1, x_2) - 1)^2)
+    - A_h = ((1 / h - 2) * Integral(k(u)^2) + 2 * Integral(k_b(u)^2))^2 - 1
+    - where k_b(u) = k(u) / Integral(k(v))
+    - V_0 = 2 * Integral(Integral(k(u + v) * k(v))^2)^2
+    - Q(j) = h * ((n - j) * M(j) - A_h) / sqrt(V_0)
+    - W = sum(j=1..p, Q(j)) / sqrt(p)
+
+    The Integral of M(j) runs over x_1 and x_2 from 0 to 1. In A_h the first Integral runs
+    over u from -1 to 1 and the second over u from -1 to b and over b from 0 to 1, with the
+    Integral of k_b over v from -1 to b. Both Integrals of V_0 run from -1 to 1, the inner one
+    over v and the outer one over u. Q(j) and the portmanteau statistic W over p = `lags`
+    lags are standard normal under the null as n grows.
 
     Only large values reject (the upper tail). The standard normal distribution is reached
     slowly, so the p-values come from the distribution of the statistics simulated under the
@@ -1536,9 +1542,10 @@ def get_stationary_bootstrap_variance(
 
     The formula is as follows:
 
-    - ω² = γ₀ + 2 Σᵢ κ(n, i)·γᵢ, over the lags i = 1, ..., n - 1
-    - κ(n, i) = (1 - i / n)·(1 - q)^i + (i / n)·(1 - q)^(n - i), with q = 1 / block_size
-    - γᵢ = (1 / n) Σₜ (dₜ - d̄)(dₜ₊ᵢ - d̄), over t = 1, ..., n - i
+    - omega^2 = gamma_0 + 2 * sum(i=1..n-1, kappa(n, i) * gamma_i)
+    - kappa(n, i) = (1 - i / n) * (1 - q)^i + (i / n) * (1 - q)^(n - i)
+    - q = 1 / `block_size`
+    - gamma_i = sum(t=1..n-i, (d_t - bar(d)) * (d(t+i) - bar(d))) / n
 
     Where κ(n, i) is the weight the stationary bootstrap with an average block length of
     1 / q gives to the autocovariance γᵢ of lag i (Politis and Romano, 1994).
@@ -1598,24 +1605,41 @@ def get_data_snooping_test(
 
     The formula for the Reality Check is as follows:
 
-    - V = maxₖ √n·d̄ₖ, with d̄ₖ the average differential of strategy k over the n periods
-    - V*_b = maxₖ √n·(d̄*ₖ,b - d̄ₖ), with d̄*ₖ,b the average of the b-th bootstrap resample
-    - P-Value = (1 / B) Σ_b 1{V*_b > V}
+    - V = max(sqrt(n) * bar(d_k))
+    - V_b = max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)))
+    - I_b = 1 if V_b > V
+    - I_b = 0 if V_b <= V
+    - P Value = sum(b=1..B, I_b) / B
+
+    with bar(d_k) the average differential of strategy k over the n periods, bar(d_{k,b}) the
+    average of the b-th bootstrap resample and the maximum over the strategies k.
 
     The formula for the SPA test is as follows:
 
-    - T = max(maxₖ √n·d̄ₖ / ω̂ₖ, 0), with ω̂ₖ² the stationary bootstrap variance of √n·d̄ₖ (see
-      `get_stationary_bootstrap_variance`)
-    - T*_b = max(maxₖ √n·(d̄*ₖ,b - μ̂ₖ) / ω̂ₖ, 0) and P-Value = (1 / B) Σ_b 1{T*_b > T}
-    - Lower: μ̂ₖ = max(d̄ₖ, 0); Consistent: μ̂ₖ = d̄ₖ when d̄ₖ >= -√(ω̂ₖ² / n · 2·ln(ln(n))), else 0;
-      Upper: μ̂ₖ = d̄ₖ
+    - T = max(max(sqrt(n) * bar(d_k) / hat(omega_k)), 0)
+    - T_b = max(max(sqrt(n) * (bar(d_{k,b}) - hat(mu_k)) / hat(omega_k)), 0)
+    - I_b = 1 if T_b > T
+    - I_b = 0 if T_b <= T
+    - P Value = sum(b=1..B, I_b) / B
+    - hat(mu_k) = max(bar(d_k), 0)
+    - hat(mu_k) = bar(d_k) if bar(d_k) >= -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+    - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+    - hat(mu_k) = bar(d_k)
+
+    with hat(omega_k)^2 the stationary bootstrap variance of sqrt(n) * bar(d_k) (see
+    `get_stationary_bootstrap_variance`) and the inner maximum over the strategies k.
+    hat(mu_k) is max(bar(d_k), 0) for the Lower test, the two piecewise lines for the
+    Consistent test and bar(d_k) for the Upper test.
 
     The formula for the StepM test is as follows:
 
-    - tₖ = √n·d̄ₖ / ω̂ₖ, and every strategy starts out active
-    - c = the 1 - alpha quantile of maxₖ √n·(d̄*ₖ,b - d̄ₖ) / ω̂ₖ over the active strategies
-    - every active strategy with tₖ > c beats the benchmark and is no longer active; the step is
-      repeated until it finds no further strategy
+    - t_k = sqrt(n) * bar(d_k) / hat(omega_k)
+    - c = Q_{1-alpha}(max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)) / hat(omega_k)))
+
+    with Q_{1-alpha} the 1 - alpha quantile over the B resamples and the maximum over the
+    active strategies; every strategy starts out active. Every active strategy with t_k > c
+    beats the benchmark and is no longer active; the step is repeated until it finds no
+    further strategy.
 
     The Reality Check recenters every strategy at its average, as if each were as good as the
     benchmark, so a strategy far worse than the benchmark still widens the distribution of the
@@ -1781,11 +1805,15 @@ def get_mincer_zarnowitz_test(
 
     The formula is as follows:
 
-    - yₜ = a + b·ŷₜ + eₜ, fitted by least squares
-    - W = (Rβ̂ - r)'(R·Cov(β̂)·R')⁻¹(Rβ̂ - r), with β̂ = (a, b)', R = I₂ and r = (0, 1)'
-    - F = W / 2, F-distributed with 2 and n - 2 degrees of freedom
-    - Cov(β̂) is the ordinary least squares covariance, or the Newey-West covariance with
-      `lags` lags, which an h-step forecast needs (h - 1 lags) as its errors overlap
+    - y_t = a + b * hat(y_t) + e_t
+    - W = D' * (R * cov(hat(beta)) * R')^(-1) * D
+    - where D = R * hat(beta) - r
+    - F = W / 2
+
+    with the regression fitted by least squares, hat(beta) = (a, b)', R the 2 x 2 identity
+    matrix and r = (0, 1)'. F is F-distributed with 2 and n - 2 degrees of freedom.
+    cov(hat(beta)) is the ordinary least squares covariance, or the Newey-West covariance
+    with `lags` lags, which an h-step forecast needs (h - 1 lags) as its errors overlap.
 
     For more information, see the following paper:
 
@@ -1872,12 +1900,18 @@ def get_clark_west_test(
 
     The formula is as follows:
 
-    - ê₁,ₜ = yₜ - ŷ₁,ₜ (the smaller, restricted model) and ê₂,ₜ = yₜ - ŷ₂,ₜ (the larger model)
-    - fₜ = ê₁,ₜ² - (ê₂,ₜ² - (ŷ₁,ₜ - ŷ₂,ₜ)²)
-    - CW = mean(f) / SE(mean(f)), with SE the standard error of a regression of fₜ on a
-      constant: s / √n (ddof = 1), or its Newey-West version with `lags` lags for an h-step
-      forecast (h - 1 lags)
-    - P-Value = 1 - Φ(CW), one-sided: a positive CW favours the larger model
+    - e_{1,t} = y_t - hat(y_{1,t})
+    - e_{2,t} = y_t - hat(y_{2,t})
+    - f_t = e_{1,t}^2 - (e_{2,t}^2 - (hat(y_{1,t}) - hat(y_{2,t}))^2)
+    - CW = mean(f) / SE(mean(f))
+    - SE(mean(f)) = s / sqrt(n)
+    - P Value = 1 - Phi(CW)
+
+    with model 1 the smaller, restricted model and model 2 the larger one. SE is the standard
+    error of a regression of f_t on a constant, with s the standard deviation of f (ddof = 1),
+    or its Newey-West version with `lags` lags for an h-step forecast (h - 1 lags). The
+    p-value is one-sided, with Phi the standard normal distribution function: a positive CW
+    favours the larger model.
 
     For more information, see the following paper:
 

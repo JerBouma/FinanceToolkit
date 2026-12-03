@@ -969,6 +969,50 @@ def test_get_idiosyncratic_volatility(recorder, risk_module, monkeypatch):
         )
     )
 
+    # The q-factors of global-q.org in the same way.
+    q_factors = factors.rename(columns={"Mkt-RF": "MKT", "SMB": "ME", "HML": "IA"})
+    q_factors["ROE"] = rng.normal(0, 0.01, len(dates))
+    monkeypatch.setattr(
+        "financetoolkit.performance.factor_data_model.obtain_q_factor_dataset",
+        lambda: q_factors,
+    )
+    recorder.capture(risk_module.get_idiosyncratic_volatility(model="q"))
+
+    with pytest.raises(InvalidArgumentError, match="US stocks only"):
+        risk_module.get_idiosyncratic_volatility(model="q", region="Japan")
+
+
+def test_get_idiosyncratic_skewness(recorder, risk_module, monkeypatch):
+    dates = risk_module._historical_data["daily"].index
+    rng = np.random.default_rng(12)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 4)),
+        index=dates,
+        columns=["Mkt-RF", "SMB", "HML", "RF"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        "financetoolkit.performance.performance_model."
+        "obtain_fama_and_french_three_factor_dataset",
+        lambda region="United States": factors,
+    )
+
+    skewness = risk_module.get_idiosyncratic_skewness(rounding=10)
+    recorder.capture(skewness)
+    recorder.capture(risk_module.get_idiosyncratic_skewness(model="capm"))
+
+    # The skewness of the residuals of the regression of one month.
+    returns = risk_module._historical_data["daily"]["Return"]["AAPL"]
+    month = returns.index.asfreq("M") == pd.Period("2021-06", "M")
+    design = np.column_stack(
+        [np.ones(month.sum()), factors.loc[month, ["Mkt-RF", "SMB", "HML"]]]
+    )
+    target = (returns - 0.0001)[month]
+    residuals = target - design @ np.linalg.lstsq(design, target, rcond=None)[0]
+    assert np.isclose(
+        skewness.loc["2021-06", "AAPL"], pd.Series(residuals).skew(), atol=1e-8
+    )
+
 
 def test_var_backtest_window_defaults_to_a_year_of_each_period(risk_module):
     # Daily keeps 252 returns, the other periods a year of them with a minimum of 20.

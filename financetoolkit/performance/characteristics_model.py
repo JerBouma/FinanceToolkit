@@ -5,6 +5,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.performance.helpers import get_rolling_factor_slope
 from financetoolkit.utilities.error_model import validate_window
 from financetoolkit.utilities.statistics_model import (
     PERIOD_TRANSLATION,
@@ -390,3 +391,105 @@ def get_momentum(
     )
 
     return sum(returns.shift(lag) for lag in lags) / len(lags)
+
+
+def get_liquidity_beta(
+    excess_returns: pd.Series | pd.DataFrame,
+    factors: pd.DataFrame,
+    liquidity_factor: pd.Series,
+    window: int = 60,
+    minimum_observations: int = 36,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the Liquidity Beta of Pastor and Stambaugh (2003): how much an asset's return moves
+    with shocks to the liquidity of the whole stock market, holding the market, size and value
+    factors fixed.
+
+    The formula is as follows:
+
+        - Excess Return_t = β_0 + β_L * L_t + β_M * MKT_t + β_S * SMB_t + β_H * HML_t + ε_t
+        - Liquidity Beta = β_L
+
+    Where L_t is the innovation in aggregate liquidity (or the traded liquidity factor) and the
+    regression is ordinary least squares on the monthly returns of the last `window` months, with
+    at least `minimum_observations` of them, as the paper estimates historical liquidity betas
+    from five years of monthly returns, requiring three. Stocks whose returns fall when market
+    liquidity dries up (a high beta) earned about 7.5% a year more than those with a low beta,
+    a premium for bearing liquidity risk.
+
+    For more information, see the following paper:
+
+    - Pastor, L. and Stambaugh, R. F. (2003). "Liquidity Risk and Expected Stock Returns." Journal
+    of Political Economy, 111(3), 642-685.
+
+    Args:
+        excess_returns (pd.Series | pd.DataFrame): The monthly returns in excess of the risk free
+            rate (one column per asset), with a monthly PeriodIndex.
+        factors (pd.DataFrame): The monthly market, size and value factors (or any other control
+            factors) on the same months.
+        liquidity_factor (pd.Series): The monthly liquidity factor on the same months.
+        window (int, optional): The number of months of each regression. Defaults to 60.
+        minimum_observations (int, optional): The fewest months with a return and every factor
+            a regression runs on. Defaults to 36.
+
+    Returns:
+        pd.Series | pd.DataFrame: The Liquidity Beta per month (and asset), NaN for a window with
+        too few months.
+    """
+    validate_window("window", window, factors.shape[1] + 3)
+    regressors = pd.concat([liquidity_factor.rename("Liquidity"), factors], axis=1)
+
+    return get_rolling_factor_slope(
+        excess_returns, regressors, "Liquidity", window, minimum_observations
+    )
+
+
+def get_intermediary_beta(
+    excess_returns: pd.Series | pd.DataFrame,
+    leverage_factor: pd.Series,
+    window: int = 40,
+    minimum_observations: int = 20,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the Intermediary (Broker-Dealer Leverage) Beta of Adrian, Etula and Muir (2014): how
+    much an asset's return moves with the leverage of securities broker-dealers, the risk appetite
+    of the financial intermediaries that set prices.
+
+    The formula is as follows:
+
+        - Excess Return_t = c + β_Lev * Leverage Factor_t + ε_t
+        - Intermediary Beta = β_Lev
+
+    Where the leverage factor is the seasonally adjusted log change in broker-dealer leverage (see
+    `get_leverage_factor`) and the regression is ordinary least squares on the quarterly returns of
+    the last `window` quarters, with at least `minimum_observations` of them. When broker-dealers
+    are forced to deleverage, their marginal value of wealth is high, so assets that fall in those
+    quarters (a high beta) are risky and earn a premium: in the paper the single leverage factor
+    prices the size, book-to-market, momentum and bond portfolios with a positive price of risk.
+
+    For more information, see the following paper:
+
+    - Adrian, T., Etula, E. and Muir, T. (2014). "Financial Intermediaries and the Cross-Section
+    of Asset Returns." Journal of Finance, 69(6), 2557-2596.
+
+    Args:
+        excess_returns (pd.Series | pd.DataFrame): The quarterly returns in excess of the risk free
+            rate (one column per asset), with a quarterly PeriodIndex.
+        leverage_factor (pd.Series): The leverage factor on the same quarters.
+        window (int, optional): The number of quarters of each regression. Defaults to 40.
+        minimum_observations (int, optional): The fewest quarters with a return and a leverage
+            factor a regression runs on. Defaults to 20.
+
+    Returns:
+        pd.Series | pd.DataFrame: The Intermediary Beta per quarter (and asset), NaN for a window
+        with too few quarters.
+    """
+    validate_window("window", window, 3)
+
+    return get_rolling_factor_slope(
+        excess_returns,
+        leverage_factor.rename("Leverage Factor").to_frame(),
+        "Leverage Factor",
+        window,
+        minimum_observations,
+    )

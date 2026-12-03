@@ -1252,8 +1252,8 @@ class TestingEconometrics:
 
         |                         |   J t-Statistic |   P-Value | Reject Tested Model (5%)   |
         |:------------------------|----------------:|----------:|:---------------------------|
-        | Model A against Model B |         -7.295  |         0 | True                       |
-        | Model B against Model A |         33.2092 |         0 | True                       |
+        | Model A against Model B |         -7.3058 |         0 | True                       |
+        | Model B against Model A |         33.215  |         0 | True                       |
         """
         check_option("method", method, ("j_test", "encompassing", "cox"))
 

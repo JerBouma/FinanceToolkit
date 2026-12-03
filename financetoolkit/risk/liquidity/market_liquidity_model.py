@@ -9,6 +9,7 @@ from scipy import stats
 
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.helpers import (
+    apply_per_column,
     average_two_day_spreads,
     get_corwin_schultz_pairs,
     get_days_per_period,
@@ -1574,3 +1575,716 @@ def get_vpin(
         .reindex(prices.index)
         .rename(prices.name)
     )
+
+
+# Pastor and Stambaugh (2003) require at least 15 consecutive pairs of days within a month.
+MINIMUM_PASTOR_STAMBAUGH_OBSERVATIONS = 15
+
+# Liu (2006) deflates the reciprocal of the turnover so that it stays below 1 and only breaks
+# ties between stocks with the same number of zero-volume days: 480,000 for the one-month and
+# 11,000 for the six- and twelve-month measure. The measure is standardized to 21 trading days
+# a month.
+LIU_DEFLATORS = {1: 480_000, "longer": 11_000}
+LIU_TRADING_DAYS_PER_MONTH = 21
+
+# Hou and Moskowitz (2005) regress the weekly returns on the market's of the same week and of
+# the four weeks before.
+PRICE_DELAY_LAGS = 4
+
+
+def get_amivest_liquidity(
+    returns: pd.Series | pd.DataFrame,
+    dollar_volume: pd.Series | pd.DataFrame,
+    period: str = "monthly",
+    rolling: int | None = None,
+    scale: float = 1e-6,
+) -> pd.Series | pd.DataFrame:
+    """
+    The Amivest liquidity ratio: the dollar volume traded per unit of absolute return, the
+    sum over the days of a period. A high ratio is a liquid asset, which absorbs a lot of
+    trading for a given price move (the opposite direction of the Amihud ratio).
+
+    - Amivest Liquidity = Σ DV_t / Σ |r_t|
+
+    - Cooper, S.K., Groth, J.C. and Avera, W.E. (1985). "Liquidity, Exchange Listing, and
+      Common Stock Performance." Journal of Economics and Business, 37(1), 19-33.
+    - Amihud, Y., Mendelson, H. and Lauterbach, B. (1997). "Market Microstructure and
+      Securities Values: Evidence from the Tel Aviv Stock Exchange." Journal of Financial
+      Economics, 45(3), 365-390.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The daily returns.
+        dollar_volume (pd.Series | pd.DataFrame): The daily dollar volume on the same days.
+        period (str, optional): The period summed over: weekly, monthly, quarterly or yearly.
+            Defaults to "monthly".
+        rolling (int | None, optional): Sum over the last `rolling` periods instead. Defaults
+            to None.
+        scale (float, optional): A multiplier for readability. Defaults to 1e-6 (millions of
+            dollars per unit of absolute return).
+
+    Returns:
+        pd.Series | pd.DataFrame: The ratio with the periods as the index; NaN for a period
+        without a price move.
+    """
+    validate_period(period)
+
+    if isinstance(returns, pd.DataFrame):
+        return apply_per_column(
+            get_amivest_liquidity, returns, dollar_volume, period, rolling, scale
+        )
+
+    data = pd.concat([returns.abs(), dollar_volume], axis=1).dropna()
+    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    sums = sum_per_period(
+        pd.DataFrame(data.to_numpy(), index=periods, columns=["Move", "Dollars"]),
+        rolling,
+    )
+
+    if sums.empty:
+        return pd.Series(dtype=float, name=returns.name)
+
+    return (sums["Dollars"] / sums["Move"].where(sums["Move"] > 0) * scale).rename(
+        returns.name
+    )
+
+
+def get_return_to_turnover(
+    returns: pd.Series | pd.DataFrame,
+    turnover: pd.Series | pd.DataFrame,
+    period: str = "monthly",
+    rolling: int | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    The return-to-turnover ratio of Florackis, Gregoriou and Kostakis (2011): the Amihud
+    ratio with the turnover of the day in place of its dollar volume, so that it does not
+    rise with a smaller market capitalization by construction.
+
+    - Return-to-Turnover = mean over the days of |r_t| / TO_t, with TO_t = Volume_t / Shares
+      Outstanding_t
+
+    - Florackis, C., Gregoriou, A. and Kostakis, A. (2011). "Trading Frequency and Asset
+      Pricing on the London Stock Exchange: Evidence from a New Price Impact Ratio." Journal
+      of Banking & Finance, 35(12), 3335-3350.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The daily returns.
+        turnover (pd.Series | pd.DataFrame): The daily turnover on the same days.
+        period (str, optional): The period averaged over. Defaults to "monthly".
+        rolling (int | None, optional): Average over the last `rolling` periods. Defaults to
+            None.
+
+    Returns:
+        pd.Series | pd.DataFrame: The ratio with the periods as the index; days without
+        turnover are left out.
+    """
+    validate_period(period)
+
+    if isinstance(returns, pd.DataFrame):
+        return apply_per_column(
+            get_return_to_turnover, returns, turnover, period, rolling
+        )
+
+    ratio = drop_non_finite(returns.abs() / turnover.where(turnover > 0)).dropna()
+    periods = to_period_index(ratio.index).asfreq(PERIOD_TRANSLATION[period])
+    sums = sum_per_period(
+        pd.DataFrame({"Ratio": ratio.to_numpy(), "Days": 1.0}, index=periods), rolling
+    )
+
+    if sums.empty:
+        return pd.Series(dtype=float, name=returns.name)
+
+    return (sums["Ratio"] / sums["Days"].where(sums["Days"] > 0)).rename(returns.name)
+
+
+def get_invariance_illiquidity(
+    returns: pd.Series | pd.DataFrame,
+    dollar_volume: pd.Series | pd.DataFrame,
+    period: str = "monthly",
+    rolling: int | None = None,
+    scale: float = 1.0,
+) -> pd.Series | pd.DataFrame:
+    """
+    The illiquidity implied by the market microstructure invariance of Kyle and Obizhaeva
+    (2016): the cost of trading grows with the volatility and falls with the dollar volume,
+    in the proportion that makes the risk transferred per bet the same in every asset.
+
+    - Invariance Illiquidity = (σ² / (P V))^(1/3)
+
+    with σ the standard deviation of the daily returns of the period (ddof = 1) and P V the
+    mean daily dollar volume. Kyle and Obizhaeva's 1/L multiplies this by calibration
+    constants that are the same for every asset, so the measure ranks assets and periods as
+    theirs does.
+
+    - Kyle, A.S. and Obizhaeva, A.A. (2016). "Market Microstructure Invariance: Empirical
+      Hypotheses." Econometrica, 84(4), 1345-1404.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The daily returns.
+        dollar_volume (pd.Series | pd.DataFrame): The daily dollar volume on the same days.
+        period (str, optional): The period the volatility and volume are measured over.
+            Defaults to "monthly".
+        rolling (int | None, optional): Measure over the last `rolling` periods. Defaults to
+            None.
+        scale (float, optional): A multiplier for readability. Defaults to 1.
+
+    Returns:
+        pd.Series | pd.DataFrame: The measure with the periods as the index; NaN with fewer
+        than two days or no dollar volume.
+    """
+    validate_period(period)
+
+    if isinstance(returns, pd.DataFrame):
+        return apply_per_column(
+            get_invariance_illiquidity, returns, dollar_volume, period, rolling, scale
+        )
+
+    data = pd.concat([returns, dollar_volume], axis=1).dropna()
+    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    values = data.iloc[:, 0].to_numpy()
+    sums = sum_per_period(
+        pd.DataFrame(
+            {
+                "Return": values,
+                "Squared": values**2,
+                "Dollars": data.iloc[:, 1].to_numpy(),
+                "Days": 1.0,
+            },
+            index=periods,
+        ),
+        rolling,
+    )
+
+    if sums.empty:
+        return pd.Series(dtype=float, name=returns.name)
+
+    days = sums["Days"].where(sums["Days"] >= 2)  # noqa: PLR2004
+    variance = (sums["Squared"] - sums["Return"] ** 2 / days) / (days - 1)
+    mean_dollar_volume = sums["Dollars"] / days
+
+    return (
+        np.cbrt(
+            variance.clip(lower=0) / mean_dollar_volume.where(mean_dollar_volume > 0)
+        )
+        * scale
+    ).rename(returns.name)
+
+
+def get_martin_liquidity(
+    close_prices: pd.Series | pd.DataFrame,
+    volume: pd.Series | pd.DataFrame,
+    period: str = "monthly",
+    rolling: int | None = None,
+    scale: float = 1_000_000,
+) -> pd.Series | pd.DataFrame:
+    """
+    The Martin (1975) liquidity index: the squared price changes of the days per share
+    traded, summed over the period. A high index is an illiquid asset.
+
+    - Martin Index = Σ (C_t - C_(t-1))² / V_t
+
+    - Martin, P. (1975). "Analysis of the Impact of Competitive Rates on the Liquidity of
+      NYSE Stocks." Economic Staff Paper 75-3, Securities and Exchange Commission.
+
+    Args:
+        close_prices (pd.Series | pd.DataFrame): The daily close prices.
+        volume (pd.Series | pd.DataFrame): The daily volume on the same days.
+        period (str, optional): The period summed over. Defaults to "monthly".
+        rolling (int | None, optional): Sum over the last `rolling` periods. Defaults to None.
+        scale (float, optional): A multiplier for readability. Defaults to 1,000,000 (the
+            squared price change per million shares).
+
+    Returns:
+        pd.Series | pd.DataFrame: The index with the periods as the index; days without
+        volume are left out.
+    """
+    validate_period(period)
+
+    if isinstance(close_prices, pd.DataFrame):
+        return apply_per_column(
+            get_martin_liquidity, close_prices, volume, period, rolling, scale
+        )
+
+    data = pd.concat([close_prices, volume], axis=1).dropna()
+    data = data[(data.iloc[:, 0] > 0) & (data.iloc[:, 1] > 0)]
+    daily = (data.iloc[:, 0].diff() ** 2 / data.iloc[:, 1]).dropna()
+    periods = to_period_index(daily.index).asfreq(PERIOD_TRANSLATION[period])
+    sums = sum_per_period(
+        pd.DataFrame({"Index": daily.to_numpy()}, index=periods), rolling
+    )
+
+    if sums.empty:
+        return pd.Series(dtype=float, name=close_prices.name)
+
+    return (sums["Index"] * scale).rename(close_prices.name)
+
+
+def get_hui_heubel_liquidity(
+    high_prices: pd.Series | pd.DataFrame,
+    low_prices: pd.Series | pd.DataFrame,
+    close_prices: pd.Series | pd.DataFrame,
+    volume: pd.Series | pd.DataFrame,
+    shares_outstanding: pd.Series | pd.DataFrame,
+    period: str = "weekly",
+) -> pd.Series | pd.DataFrame:
+    """
+    The Hui-Heubel liquidity ratio: the price range of a period over its turnover. A high
+    ratio is an illiquid asset, whose price swings widely for the shares that change hands.
+
+    - Hui-Heubel Ratio = [(P_max - P_min) / P_min] / [Σ C_t V_t / (S × P̄)]
+
+    with P_max and P_min the highest high and lowest low of the period, S the shares
+    outstanding and P̄ the mean close of the period. Hui and Heubel use five trading days,
+    the weekly period.
+
+    - Hui, B. and Heubel, B. (1984). "Comparative Liquidity Advantages Among Major U.S.
+      Stock Markets." DRI Financial Information Group Study Series 84081.
+
+    Args:
+        high_prices (pd.Series | pd.DataFrame): The daily high prices.
+        low_prices (pd.Series | pd.DataFrame): The daily low prices.
+        close_prices (pd.Series | pd.DataFrame): The daily close prices.
+        volume (pd.Series | pd.DataFrame): The daily volume.
+        shares_outstanding (pd.Series | pd.DataFrame): The shares outstanding on each day.
+        period (str, optional): The period measured over. Defaults to "weekly".
+
+    Returns:
+        pd.Series | pd.DataFrame: The ratio with the periods as the index; NaN without
+        trading or a share count.
+    """
+    validate_period(period)
+
+    if isinstance(close_prices, pd.DataFrame):
+        return apply_per_column(
+            get_hui_heubel_liquidity,
+            high_prices,
+            low_prices,
+            close_prices,
+            volume,
+            shares_outstanding,
+            period,
+        )
+
+    data = pd.concat(
+        [high_prices, low_prices, close_prices, volume, shares_outstanding], axis=1
+    ).dropna()
+    data.columns = ["High", "Low", "Close", "Volume", "Shares"]
+    data = data[(data["Low"] > 0) & (data["Shares"] > 0)]
+    data["Dollars"] = data["Close"] * data["Volume"]
+    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    grouped = data.groupby(periods)
+    price_range = grouped["High"].max() / grouped["Low"].min() - 1
+    turnover = grouped["Dollars"].sum() / (
+        grouped["Shares"].mean() * grouped["Close"].mean()
+    )
+
+    return (price_range / turnover.where(turnover > 0)).rename(close_prices.name)
+
+
+def get_pastor_stambaugh_liquidity(
+    returns: pd.Series | pd.DataFrame,
+    market_returns: pd.Series,
+    dollar_volume: pd.Series | pd.DataFrame,
+    period: str = "monthly",
+    rolling: int | None = None,
+    scale: float = 1_000_000_000,
+) -> pd.Series | pd.DataFrame:
+    """
+    The liquidity of Pastor and Stambaugh (2003): how much of a day's order flow, signed by
+    the day's excess return, reverses the next day. In an illiquid asset a day of heavy
+    buying pushes the price above its value and it falls back, so γ is negative and larger
+    in size the less liquid the asset.
+
+    The regression over the pairs of consecutive days within the period is
+
+    - r^e_(t+1) = θ + φ r_t + γ sign(r^e_t) DV_t + ε_(t+1)
+
+    with r_t the return, r^e_t = r_t - r_m,t the excess return over the market and DV_t the
+    dollar volume of day t, and the liquidity is γ (per `scale` dollars).
+
+    - Pastor, L. and Stambaugh, R.F. (2003). "Liquidity Risk and Expected Stock Returns."
+      Journal of Political Economy, 111(3), 642-685.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The daily returns.
+        market_returns (pd.Series): The daily returns of the market on the same days.
+        dollar_volume (pd.Series | pd.DataFrame): The daily dollar volume.
+        period (str, optional): The period each regression runs within. Defaults to
+            "monthly".
+        rolling (int | None, optional): Regress on the pairs of the last `rolling` periods.
+            Defaults to None.
+        scale (float, optional): The dollar volume unit: γ is the reversal per `scale`
+            dollars traded. Defaults to 1,000,000,000; the paper's dollar volume is in
+            millions (1,000,000), which gives a γ of large caps that rounds to zero.
+
+    Returns:
+        pd.Series | pd.DataFrame: γ with the periods as the index; NaN with fewer than 15
+        pairs of days.
+    """
+    validate_period(period)
+
+    if isinstance(returns, pd.DataFrame):
+        return apply_per_column(
+            get_pastor_stambaugh_liquidity,
+            returns,
+            market_returns,
+            dollar_volume,
+            period,
+            rolling,
+            scale,
+        )
+
+    data = pd.concat(
+        [returns, market_returns.reindex(returns.index), dollar_volume / scale], axis=1
+    ).dropna()
+    excess = (data.iloc[:, 0] - data.iloc[:, 1]).to_numpy()
+    current = data.iloc[:, 0].to_numpy()
+    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    # A pair is a day and the trading day after it within the same period.
+    same_period = np.asarray(periods[1:] == periods[:-1])
+    regressors = np.column_stack(
+        [
+            np.ones(len(data) - 1),
+            current[:-1],
+            np.sign(excess[:-1]) * data.iloc[:-1, 2].to_numpy(),
+        ]
+    )[same_period]
+    dependent = excess[1:][same_period]
+
+    products = {
+        f"X{i}X{j}": regressors[:, i] * regressors[:, j]
+        for i in range(3)
+        for j in range(i, 3)
+    }
+    products |= {f"X{i}Y": regressors[:, i] * dependent for i in range(3)}
+    sums = sum_per_period(
+        pd.DataFrame(products, index=periods[1:][same_period]), rolling
+    )
+
+    if sums.empty:
+        return pd.Series(dtype=float, name=returns.name)
+
+    cross = np.empty((len(sums), 3, 3))
+    for i in range(3):
+        for j in range(i, 3):
+            cross[:, i, j] = cross[:, j, i] = sums[f"X{i}X{j}"].to_numpy()
+    target = sums[[f"X{i}Y" for i in range(3)]].to_numpy()
+    gamma = np.full(len(sums), np.nan)
+    estimable = (sums["X0X0"].to_numpy() >= MINIMUM_PASTOR_STAMBAUGH_OBSERVATIONS) & (
+        np.isfinite(cross).all(axis=(1, 2))
+    )
+    for row in np.flatnonzero(estimable):
+        # A period whose regressors are collinear (no volume, or every sign the same with
+        # the dollar volume constant) has no γ.
+        if np.linalg.matrix_rank(cross[row]) == 3:  # noqa: PLR2004
+            gamma[row] = np.linalg.solve(cross[row], target[row])[2]
+
+    return pd.Series(gamma, index=sums.index, name=returns.name)
+
+
+def get_fong_holden_trzcinka_spread(
+    returns: pd.Series | pd.DataFrame,
+    period: str = "monthly",
+    rolling: int | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    The effective spread of Fong, Holden and Trzcinka (2017) from the share of days without
+    a price change and the volatility: a price only moves once its change crosses the
+    spread, so a wider spread leaves more days unchanged.
+
+    - FHT Spread = 2 σ Φ^(-1)((1 + z) / 2)
+
+    with z the share of the period's days with a return of zero and σ the standard deviation
+    of the daily returns (ddof = 1).
+
+    - Fong, K.Y.L., Holden, C.W. and Trzcinka, C.A. (2017). "What Are the Best Liquidity
+      Proxies for Global Research?" Review of Finance, 21(4), 1355-1401.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The daily returns.
+        period (str, optional): The period measured over. Defaults to "monthly".
+        rolling (int | None, optional): Measure over the last `rolling` periods. Defaults to
+            None.
+
+    Returns:
+        pd.Series | pd.DataFrame: The spread as a decimal of the price with the periods as
+        the index; 0 for a period without a day unchanged, NaN with fewer than two days.
+    """
+    validate_period(period)
+
+    if isinstance(returns, pd.DataFrame):
+        return apply_per_column(
+            get_fong_holden_trzcinka_spread, returns, period, rolling
+        )
+
+    values = returns.dropna()
+    periods = to_period_index(values.index).asfreq(PERIOD_TRANSLATION[period])
+    array = values.to_numpy()
+    sums = sum_per_period(
+        pd.DataFrame(
+            {
+                "Return": array,
+                "Squared": array**2,
+                "Zero": (array == 0).astype(float),
+                "Days": 1.0,
+            },
+            index=periods,
+        ),
+        rolling,
+    )
+
+    if sums.empty:
+        return pd.Series(dtype=float, name=returns.name)
+
+    days = sums["Days"].where(sums["Days"] >= 2)  # noqa: PLR2004
+    volatility = np.sqrt(
+        ((sums["Squared"] - sums["Return"] ** 2 / days) / (days - 1)).clip(lower=0)
+    )
+    zero_share = sums["Zero"] / days
+
+    return (2 * volatility * stats.norm.ppf((1 + zero_share) / 2)).rename(returns.name)
+
+
+def get_zero_trading_days(
+    returns: pd.Series | pd.DataFrame,
+    volume: pd.Series | pd.DataFrame,
+    turnover: pd.Series | pd.DataFrame | None = None,
+    method: str = "zero_return",
+    period: str = "monthly",
+    rolling: int | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    How often an asset does not trade or its price does not move: the share of the days of
+    a period with a return of zero (Lesmond, Ogden and Trzcinka, 1999) or without volume,
+    or Liu's (2006) turnover-adjusted number of zero-volume days.
+
+    - Zero Return Days = #(r_t = 0) / N
+    - Zero Volume Days = #(V_t = 0) / N
+    - Liu's LM_x = [#(V_t = 0) + (1 / TO_x) / Deflator] × 21 x / N
+
+    with N the trading days of the x months, TO_x the sum of the daily turnover over them and
+    the Deflator 480,000 for one month and 11,000 for longer.
+
+    - Lesmond, D.A., Ogden, J.P. and Trzcinka, C.A. (1999). "A New Estimate of Transaction
+      Costs." The Review of Financial Studies, 12(5), 1113-1141.
+    - Liu, W. (2006). "A Liquidity-Augmented Capital Asset Pricing Model." Journal of
+      Financial Economics, 82(3), 631-671.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The daily returns.
+        volume (pd.Series | pd.DataFrame): The daily volume on the same days.
+        turnover (pd.Series | pd.DataFrame | None, optional): The daily turnover, needed for
+            Liu's measure. Defaults to None.
+        method (str, optional): "zero_return", "zero_volume" or "liu". Defaults to
+            "zero_return".
+        period (str, optional): The period counted over; Liu's measure is monthly. Defaults
+            to "monthly".
+        rolling (int | None, optional): Count over the last `rolling` periods (the x months of
+            Liu's measure). Defaults to None (one period).
+
+    Returns:
+        pd.Series | pd.DataFrame: The share of days (or Liu's measure) with the periods as the
+        index.
+    """
+    validate_period(period)
+
+    if isinstance(returns, pd.DataFrame):
+        return apply_per_column(
+            get_zero_trading_days,
+            returns,
+            volume,
+            turnover if turnover is not None else None,
+            method=method,
+            period=period,
+            rolling=rolling,
+        )
+
+    data = pd.concat(
+        [
+            returns,
+            volume,
+            (
+                turnover
+                if turnover is not None
+                else pd.Series(np.nan, index=returns.index)
+            ),
+        ],
+        axis=1,
+    )
+    # The asset's trading days: a price on the day (a day without volume still has a close).
+    data = data[data.iloc[:, 0].notna()]
+    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    sums = sum_per_period(
+        pd.DataFrame(
+            {
+                "Zero Return": (data.iloc[:, 0] == 0).astype(float).to_numpy(),
+                "Zero Volume": (data.iloc[:, 1].fillna(0) == 0)
+                .astype(float)
+                .to_numpy(),
+                "Turnover": data.iloc[:, 2].to_numpy(),
+                "Missing Turnover": data.iloc[:, 2].isna().astype(float).to_numpy(),
+                "Days": 1.0,
+            },
+            index=periods,
+        ),
+        rolling,
+    )
+
+    if sums.empty:
+        return pd.Series(dtype=float, name=returns.name)
+
+    days = sums["Days"].where(sums["Days"] > 0)
+
+    if method == "zero_return":
+        return (sums["Zero Return"] / days).rename(returns.name)
+    if method == "zero_volume":
+        return (sums["Zero Volume"] / days).rename(returns.name)
+
+    months = rolling or 1
+    deflator = LIU_DEFLATORS[1] if months == 1 else LIU_DEFLATORS["longer"]
+    turnover_sum = sums["Turnover"].where(
+        (sums["Missing Turnover"] == 0) & (sums["Turnover"] > 0)
+    )
+
+    return (
+        (sums["Zero Volume"] + (1 / turnover_sum) / deflator)
+        * LIU_TRADING_DAYS_PER_MONTH
+        * months
+        / days
+    ).rename(returns.name)
+
+
+def get_turnover_variability(
+    turnover: pd.Series | pd.DataFrame,
+    window: int = 36,
+    method: str = "volatility",
+) -> pd.Series | pd.DataFrame:
+    """
+    The variability of the trading activity of Chordia, Subrahmanyam and Anshuman (2001):
+    the standard deviation of the turnover of the periods over a window (ddof = 1), or that
+    over its mean. Stocks whose trading activity varies more earn lower returns.
+
+    - Turnover Volatility = σ(TO) over the last `window` periods
+    - Turnover Coefficient of Variation = σ(TO) / mean(TO) over the same periods
+
+    - Chordia, T., Subrahmanyam, A. and Anshuman, V.R. (2001). "Trading Activity and
+      Expected Stock Returns." Journal of Financial Economics, 59(1), 3-32.
+
+    Args:
+        turnover (pd.Series | pd.DataFrame): The turnover per period.
+        window (int, optional): The number of periods; the paper uses 36 months. Defaults to
+            36.
+        method (str, optional): "volatility" or "coefficient_of_variation". Defaults to
+            "volatility".
+
+    Returns:
+        pd.Series | pd.DataFrame: The variability at the end of every window; NaN where a
+        period of the window has no turnover.
+    """
+    validate_window("window", window, 2)
+    full_range = pd.period_range(
+        turnover.index.min(),
+        turnover.index.max(),
+        freq=turnover.index.freq,
+        name=turnover.index.name,
+    )
+    turnover = turnover.reindex(full_range)
+    deviation = turnover.rolling(window).std()
+
+    if method == "volatility":
+        return deviation
+
+    mean = turnover.rolling(window).mean()
+
+    return deviation / mean.where(mean > 0)
+
+
+def get_price_delay(
+    returns: pd.Series | pd.DataFrame,
+    market_returns: pd.Series,
+    period: str = "yearly",
+    method: str = "d1",
+) -> pd.Series | pd.DataFrame:
+    """
+    The price delay of Hou and Moskowitz (2005): how much of the market's news an asset's
+    price takes up only in the weeks after. The weekly returns of a period are regressed on
+    the market's of the same week and of the four weeks before:
+
+    - r_t = α + β r_m,t + Σ δ_n r_m,t-n + ε_t, n = 1, ..., 4
+    - D1 = 1 - R²(δ_n = 0) / R², the share of the explained variation that only the lags
+      explain
+    - D2 = Σ n δ_n / (β + Σ δ_n), the lags weighted by how late they are
+    - D3 = Σ n (δ_n / se(δ_n)) / (β / se(β) + Σ δ_n / se(δ_n)), D2 with the coefficients over
+      their standard errors
+
+    A delay near 0 is a price that reacts in the same week; delayed firms are small, little
+    followed and earn a premium.
+
+    - Hou, K. and Moskowitz, T.J. (2005). "Market Frictions, Price Delay, and the
+      Cross-Section of Expected Returns." The Review of Financial Studies, 18(3), 981-1020.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The weekly returns.
+        market_returns (pd.Series): The weekly returns of the market on the same weeks.
+        period (str, optional): The period each regression runs over: quarterly or yearly.
+            Defaults to "yearly".
+        method (str, optional): "d1", "d2" or "d3". Defaults to "d1".
+
+    Returns:
+        pd.Series | pd.DataFrame: The delay with the periods as the index; NaN with fewer
+        weeks than twice the six coefficients.
+    """
+    validate_period(period)
+
+    if isinstance(returns, pd.DataFrame):
+        return apply_per_column(
+            get_price_delay, returns, market_returns, period=period, method=method
+        )
+
+    market = market_returns.reindex(returns.index)
+    lagged = pd.concat(
+        [market.shift(lag) for lag in range(PRICE_DELAY_LAGS + 1)], axis=1
+    )
+    data = pd.concat([returns, lagged], axis=1).dropna()
+    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    delay = {}
+
+    for label in periods.unique():
+        sample = data[periods == label].to_numpy()
+        observations = len(sample)
+        coefficients = 2 + PRICE_DELAY_LAGS
+        if observations < 2 * coefficients:
+            delay[label] = np.nan
+            continue
+        y = sample[:, 0]
+        design = np.column_stack([np.ones(observations), sample[:, 1:]])
+        estimate, *_ = np.linalg.lstsq(design, y, rcond=None)
+        residuals = y - design @ estimate
+        total = ((y - y.mean()) ** 2).sum()
+        if total == 0:
+            delay[label] = np.nan
+            continue
+        weights = np.arange(1, PRICE_DELAY_LAGS + 1)
+
+        if method == "d1":
+            restricted = design[:, :2]
+            restricted_estimate, *_ = np.linalg.lstsq(restricted, y, rcond=None)
+            r_squared = 1 - (residuals**2).sum() / total
+            restricted_r_squared = (
+                1 - ((y - restricted @ restricted_estimate) ** 2).sum() / total
+            )
+            delay[label] = (
+                1 - restricted_r_squared / r_squared if r_squared > 0 else np.nan
+            )
+            continue
+
+        slopes = estimate[1:]
+        if method == "d3":
+            variance = (residuals**2).sum() / (observations - coefficients)
+            covariance = variance * np.linalg.pinv(design.T @ design)
+            slopes = slopes / np.sqrt(np.diag(covariance)[1:])
+        denominator = slopes.sum()
+        delay[label] = (
+            (weights * slopes[1:]).sum() / denominator if denominator != 0 else np.nan
+        )
+
+    return pd.Series(delay, dtype=float, name=returns.name)

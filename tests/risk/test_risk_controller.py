@@ -1762,10 +1762,14 @@ def test_get_value_at_risk_filtered_historic(recorder, risk_module):
     assert (cvar < var).all()
     recorder.capture(var)
     recorder.capture(cvar)
+    # The empirical quantile of the standardized residuals can move to a neighbouring
+    # observation when another libm or BLAS tips the GARCH fit, hence two decimals.
     recorder.capture(
         risk_module.get_value_at_risk(
             method="filtered_historic", alpha=0.01, rolling=200, refit_every=63
-        ).iloc[::21]
+        )
+        .iloc[::21]
+        .round(2)
     )
 
 

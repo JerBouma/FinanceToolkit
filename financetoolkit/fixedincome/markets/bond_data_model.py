@@ -315,8 +315,8 @@ def get_bill_price(years_to_maturity: float, yield_to_maturity: float) -> float:
 
     The formula is as follows:
 
-    - Price = 100 / (1 + y * t), for half a year (182.5 days) or less
-    - Price = 100 / ((1 + y / 2) * (1 + y * (t - 0.5))), beyond half a year
+    - Price = 100 / (1 + y * t) if t <= 0.5
+    - Price = 100 / ((1 + y / 2) * (1 + y * (t - 0.5))) if t > 0.5
 
     where y is the bond-equivalent yield and t the days to maturity divided by 365. Up to
     half a year the yield is simple interest; beyond it an equivalent note would have paid
@@ -353,16 +353,16 @@ def get_bill_measures(years_to_maturity: float, yield_to_maturity: float) -> dic
 
     The formula is as follows:
 
-    - Macaulay's Duration = t
-    - Modified Duration = -dP/dy / P = t / (1 + y t) up to half a year, and
-      0.5 / (1 + y / 2) + (t - 0.5) / (1 + y (t - 0.5)) beyond it
+    - Macaulay Duration = t
+    - Modified Duration = t / (1 + y * t) if t <= 0.5
+    - Modified Duration = 0.5 / (1 + y / 2) + (t - 0.5) / (1 + y * (t - 0.5)) if t > 0.5
     - Effective Duration = (P(y - 0.01) - P(y + 0.01)) / (2 * P * 0.01)
     - Dollar Duration = Modified Duration * P / 100
-    - DV01 = (P(y - 0.0001) - P(y + 0.0001)) / 2
+    - DV_01 = (P(y - 0.0001) - P(y + 0.0001)) / 2
     - Convexity = (P(y + 0.0001) + P(y - 0.0001) - 2 * P) / (P * 0.0001^2)
 
-    where P is get_bill_price, y the bond-equivalent yield and t the days to maturity
-    divided by 365.
+    where the modified duration is -dP/dy / P, DV_01 is the DV01, P is get_bill_price, y the bond-equivalent yield and
+    t the days to maturity divided by 365.
 
     Referenced against:
     - QuantLib, ZeroCouponBond: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_bond.html
@@ -496,9 +496,9 @@ def get_spreads_at_maturities(
 
     The formula is as follows:
 
-    - Spread (issuer, T) = s(a) + (s(b) - s(a)) * (T - a) / (b - a)
+    - Spread(T) = s(a) + (s(b) - s(a)) * (T - a) / (b - a)
 
-    Where a and b are the years to maturity of the issuer's bonds closest below and above
+    for each issuer, where a and b are the years to maturity of the issuer's bonds closest below and above
     T and s their G-Spreads; bonds of the same maturity count with their average spread.
     A maturity outside the range of the issuer's bonds has no spread, as a spread curve is
     not extrapolated.

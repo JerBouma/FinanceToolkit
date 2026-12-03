@@ -790,6 +790,13 @@ class Ratios:
         Collect all the efficiency, liquidity, profitability, solvency and valuation ratios of every ticker in one
         table.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapters 18 to 20.
+
         Args:
             include_dividends (bool, optional): Whether to deduct preferred dividends from net income in the
                 earnings-based ratios. Defaults to False.
@@ -1225,6 +1232,13 @@ class Ratios:
         Collect all the efficiency ratios of every ticker in one table: how well each company turns its assets,
         inventory and receivables into revenue and cash.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 19.1 "What Is
+          Working Capital?".
+
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
                 None, which uses 365 for annual data and 365 / 4 for quarterly data, multiplied by
@@ -1509,6 +1523,11 @@ class Ratios:
 
         Also known as: asset efficiency, revenue per asset.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -1652,6 +1671,13 @@ class Ratios:
 
         Also known as: stock turnover ratio, sales to inventory, inventory turnover at sales.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Ou, J. A. and S. H. Penman (1989). "Financial Statement Analysis and the Prediction of Stock Returns." Journal
+          of Accounting and Economics, 11(4), 295-329.
+
         Args:
             method (str, optional): The flow the inventory is compared with. Options are: "cost_of_goods_sold"
                 (the inventory turnover ratio), "revenue" (the sales to inventory ratio). Defaults to
@@ -1782,6 +1808,11 @@ class Ratios:
 
         Also known as: sales to cash, revenue to cash, cash turnover.
 
+        For more information, see the following sources:
+
+        - Ou, J. A. and S. H. Penman (1989). "Financial Statement Analysis and the Prediction of Stock Returns." Journal
+          of Accounting and Economics, 11(4), 295-329.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -1898,6 +1929,11 @@ class Ratios:
         open and close them.
 
         Also known as: DIO, days inventory outstanding.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
@@ -2044,6 +2080,11 @@ class Ratios:
         retailers, who collect within days, and industrial or software suppliers.
 
         Also known as: DSO, days sales outstanding, receivable days.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
@@ -2325,6 +2366,11 @@ class Ratios:
 
         Also known as: payables efficiency, AP turnover.
 
+        For more information, see the following sources:
+
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 19.1 "What Is
+          Working Capital?".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -2455,6 +2501,11 @@ class Ratios:
         open and close them.
 
         Also known as: DPO, days payable outstanding.
+
+        For more information, see the following sources:
+
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 19.1 "What Is
+          Working Capital?".
 
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
@@ -2597,6 +2648,11 @@ class Ratios:
         durable than one from faster-moving inventory.
 
         Also known as: CCC.
+
+        For more information, see the following sources:
+
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 19.1 "What Is
+          Working Capital?".
 
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
@@ -2768,6 +2824,10 @@ class Ratios:
 
         Also known as: CCE, cash efficiency ratio.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -2893,6 +2953,11 @@ class Ratios:
 
         Also known as: receivables efficiency, accounts receivable turnover.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -3012,6 +3077,11 @@ class Ratios:
         SGA Expenses are the selling, general and administrative expenses.
 
         Also known as: SG&A ratio, selling general administrative ratio.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques" (common-size income statement).
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -3137,6 +3207,11 @@ class Ratios:
         averaged over the `trailing` + 1 period ends that open and close them.
 
         Also known as: PP&E turnover, fixed asset utilization.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -3283,6 +3358,13 @@ class Ratios:
         chapter 5).
 
         Also known as: working capital turnover, operating working capital turnover.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Palepu, K. G., P. M. Healy and E. Peek (2013). "Business Analysis and Valuation: IFRS Edition." 3rd edition,
+          Cengage.
 
         Args:
             method (str, optional): The working capital. Options are: "total" (the working capital turnover
@@ -3598,6 +3680,17 @@ class Ratios:
 
         Also known as: R&D intensity, R&D to sales ratio, R&D to market value, RD, RDcap, SurpriseRD.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques" (common-size income statement).
+        - Chan, L. K. C., J. Lakonishok and T. Sougiannis (2001). "The Stock Market Valuation of Research and Development
+          Expenditures." The Journal of Finance, 56(6), 2431-2456.
+        - Li, D. (2011). "Financial Constraints, R&D Investment, and Stock Returns." Review of Financial Studies, 24(9),
+          2974-3007.
+        - Eberhart, A. C., W. F. Maxwell and A. R. Siddique (2004). "An Examination of Long-Term Abnormal Stock Returns
+          and Operating Performance Following R&D Increases." The Journal of Finance, 59(2), 623-650.
+
         Args:
             method (str, optional): The measure. Options are: "revenue" (the R&D intensity ratio),
                 "market_cap" (the R&D to market cap), "capital_to_assets" (the R&D capital to assets),
@@ -3751,6 +3844,11 @@ class Ratios:
 
         Also known as: S&M ratio, sales and marketing intensity.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques" (common-size income statement).
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -3866,6 +3964,11 @@ class Ratios:
         - General and Administrative to Revenue Ratio = General and Administrative Expenses / Revenue
 
         Also known as: G&A ratio, overhead ratio.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques" (common-size income statement).
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -4335,6 +4438,12 @@ class Ratios:
         Depreciation and amortization of zero or less gives NaN.
 
         Also known as: capex to D&A, capex to depreciation, maintenance capex ratio.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -4921,6 +5030,12 @@ class Ratios:
 
         Also known as: net capex, net investment, growth capex, capex minus depreciation.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -5042,6 +5157,13 @@ class Ratios:
         assets of zero or less give NaN.
 
         Also known as: total asset growth, investment, CMA investment, ASSETG.
+
+        For more information, see the following sources:
+
+        - Cooper, M. J., H. Gulen and M. J. Schill (2008). "Asset Growth and the Cross-Section of Stock Returns." The
+          Journal of Finance, 63(4), 1609-1651.
+        - Fama, E. F. and K. R. French (2015). "A Five-Factor Asset Pricing Model." Journal of Financial Economics,
+          116(1), 1-22.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -5169,6 +5291,11 @@ class Ratios:
 
         Also known as: NOA, scaled net operating assets, balance sheet bloat.
 
+        For more information, see the following sources:
+
+        - Hirshleifer, D., K. Hou, S. H. Teoh and Y. Zhang (2004). "Do Investors Overvalue Firms with Bloated Balance
+          Sheets?" Journal of Accounting and Economics, 38, 297-331.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -5285,6 +5412,11 @@ class Ratios:
         - Abnormal Capital Investment = CE / ((CE(t-1) + CE(t-2) + CE(t-3)) / 3) - 1
 
         Also known as: abnormal capital expenditure, abnormal investment, CI.
+
+        For more information, see the following sources:
+
+        - Titman, S., K. C. J. Wei and F. Xie (2004). "Capital Investments and Stock Returns." Journal of Financial and
+          Quantitative Analysis, 39(4), 677-700.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -5414,6 +5546,13 @@ class Ratios:
         of Accounting Studies, 7(2-3), 163-187.
 
         Also known as: I/A, investment-to-assets, physical investment, inventory changes, ChInv.
+
+        For more information, see the following sources:
+
+        - Lyandres, E., L. Sun and L. Zhang (2008). "The New Issues Puzzle: Testing the Investment-Based Explanation."
+          Review of Financial Studies, 21(6), 2825-2855.
+        - Thomas, J. K. and H. Zhang (2002). "Inventory Changes and Future Returns." Review of Accounting Studies, 7(2-3),
+          163-187.
 
         Args:
             method (str, optional): The investment. Options are: "physical" (the investment-to-assets),
@@ -5577,6 +5716,13 @@ class Ratios:
 
         Also known as: uses of capital, capital deployment, cash deployment.
 
+        For more information, see the following sources:
+
+        - Mauboussin, M. J. and D. Callahan (2014). "Capital Allocation: Evidence, Analytical Methods, and Assessment
+          Guidance." Journal of Applied Corporate Finance, 26(4), 48-74.
+        - Mauboussin, M. J. and D. Callahan (2015). "Capital Allocation, Updated: Evidence, Analytical Methods, and
+          Assessment Guidance." Credit Suisse Global Financial Strategies.
+
         Args:
             relative (bool, optional): Whether to show each use as a share of the sum of the uses (decimals that
                 add up to 1) instead of the amounts. Defaults to True.
@@ -5715,6 +5861,10 @@ class Ratios:
         SGA Expenses are the selling, general and administrative expenses.
 
         Also known as: OL, operating leverage (Novy-Marx), operating costs to assets.
+
+        For more information, see the following sources:
+
+        - Novy-Marx, R. (2011). "Operating Leverage." Review of Finance, 15(1), 103-134.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -5865,6 +6015,13 @@ class Ratios:
         Also known as: depreciation rate, depr, average age of PP&E, asset age, useful life, remaining
         useful life.
 
+        For more information, see the following sources:
+
+        - Holthausen, R. W. and D. F. Larcker (1992). "The Prediction of Stock Returns Using Financial Statement
+          Information." Journal of Accounting and Economics, 15(2-3), 373-411.
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Long-Lived
+          Assets" (average age and useful life of PP&E).
+
         Args:
             method (str, optional): The measure. Options are: "depreciation_rate" (the depreciation rate),
                 "average_age" (the average age), "useful_life" (the useful life), "remaining_life" (the
@@ -6002,6 +6159,11 @@ class Ratios:
           3rd edition, Cengage, chapter 5 (asset management ratios).
 
         Also known as: net long-term asset turnover, NLTA turnover.
+
+        For more information, see the following sources:
+
+        - Palepu, K. G., P. M. Healy and E. Peek (2013). "Business Analysis and Valuation: IFRS Edition." 3rd edition,
+          Cengage.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -6149,6 +6311,15 @@ class Ratios:
         Also known as: Abarbanell-Bushee signals, Lev-Thiagarajan signals, GrSaleToGrInv,
         GrSaleToGrReceivables, GrGMToGrSales, GrSaleToGrOverhead, ETR.
 
+        For more information, see the following sources:
+
+        - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting Research, 31(2),
+          190-215.
+        - Abarbanell, J. S. and B. J. Bushee (1997). "Fundamental Analysis, Future Earnings, and Stock Prices." Journal of
+          Accounting Research, 35(1), 1-24.
+        - Abarbanell, J. S. and B. J. Bushee (1998). "Abnormal Returns to a Fundamental Analysis Strategy." The Accounting
+          Review, 73(1), 19-45.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -6270,6 +6441,12 @@ class Ratios:
         """
         Collect all the liquidity ratios of every ticker in one table: whether each company can meet its short-term
         obligations.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Mills, J. R. and J. H. Yamamura (1998). "The Power of Cash Flow Ratios." Journal of Accountancy, October 1998.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -6470,6 +6647,11 @@ class Ratios:
 
         Also known as: short-term liquidity, working capital ratio.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -6591,6 +6773,11 @@ class Ratios:
         - Quick Ratio = (Cash and Cash Equivalents + Short Term Investments + Accounts Receivable) / Current Liabilities
 
         Also known as: acid-test ratio, liquid ratio.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -6722,6 +6909,11 @@ class Ratios:
 
         Also known as: most conservative liquidity ratio.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -6846,6 +7038,11 @@ class Ratios:
 
         Also known as: net current assets, operating liquidity.
 
+        For more information, see the following sources:
+
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 19.1 "What Is
+          Working Capital?".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -6967,6 +7164,10 @@ class Ratios:
 
         Also known as: OCF ratio, cash liquidity.
 
+        For more information, see the following sources:
+
+        - Mills, J. R. and J. H. Yamamura (1998). "The Power of Cash Flow Ratios." Journal of Accountancy, October 1998.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -7076,6 +7277,10 @@ class Ratios:
         - Operating Cash Flow to Sales Ratio = Cash Flow from Operations / Revenue
 
         Also known as: cash flow to sales ratio.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7316,6 +7521,11 @@ class Ratios:
 
         Also known as: defensive interval period, basic defense interval.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             days (int | float, optional): The number of days in the window the expenses cover, used
                 to turn them into daily expenditures. Defaults to None, which uses 365 for annual data
@@ -7475,6 +7685,11 @@ class Ratios:
 
         Also known as: cash holdings, cash to total assets, Cash.
 
+        For more information, see the following sources:
+
+        - Palazzo, B. (2012). "Cash Holdings, Risk, and Expected Returns." Journal of Financial Economics, 104(1),
+          162-185.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -7598,7 +7813,7 @@ class Ratios:
         - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate
           Investment." Review of Financial Studies, 20(5), 1429-1460.
         - Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment Option."
-          Journal of Financial Economics, 42(2), 257-287.
+          Journal of Financial Economics, 42(2), 259-287.
         - Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity." Journal of
           Financial and Quantitative Analysis, 47(2), 333-364.
         - Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the Cross-Section of Stock
@@ -7606,6 +7821,17 @@ class Ratios:
 
         Also known as: tangibility, asset tangibility, liquidation value, asset liquidity, tang,
         AssetLiquidityBook, AssetLiquidityMarket.
+
+        For more information, see the following sources:
+
+        - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate Investment." Review
+          of Financial Studies, 20(5), 1429-1460.
+        - Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment Option." Journal of Financial
+          Economics, 42(2), 259-287.
+        - Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity." Journal of Financial and
+          Quantitative Analysis, 47(2), 333-364.
+        - Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the Cross-Section of Stock Returns." The
+          Journal of Finance, 64(2), 891-921.
 
         Args:
             method (str, optional): The measure. Options are: "tangibility" (the asset tangibility), "book"
@@ -7741,6 +7967,12 @@ class Ratios:
         """
         Collect all the profitability ratios of every ticker in one table: how much profit each company earns on its
         revenue, assets and capital.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -8033,6 +8265,11 @@ class Ratios:
 
         Also known as: gross profit margin, gross profit percentage.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -8165,6 +8402,11 @@ class Ratios:
 
         Also known as: operating income margin, operating profit margin, EBIT margin, EBIT to revenue.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -8275,6 +8517,11 @@ class Ratios:
         - Net Profit Margin Ratio = Net Income / Revenue
 
         Also known as: net margin, bottom line margin, net income margin.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -8628,6 +8875,11 @@ class Ratios:
 
         Also known as: interest burden, DuPont interest burden, EBT to EBIT ratio, EBT/EBIT, pre-tax income to EBIT.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -8738,6 +8990,11 @@ class Ratios:
         - Pretax Profit Margin = Income Before Tax / Revenue
 
         Also known as: pretax margin, EBT margin.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -8862,6 +9119,11 @@ class Ratios:
 
         Also known as: ETR, actual tax rate.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -8983,6 +9245,11 @@ class Ratios:
         different returns on assets.
 
         Also known as: ROA, asset profitability.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -9108,6 +9375,11 @@ class Ratios:
 
         Also known as: OROA, operating ROA, EBIT to average total assets.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -9229,6 +9501,10 @@ class Ratios:
         open and close them.
 
         Also known as: cash ROA.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -9371,6 +9647,11 @@ class Ratios:
 
         Also known as: ROE, shareholders equity return, equity profitability.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -9499,6 +9780,10 @@ class Ratios:
 
         Also known as: cash ROE, cash flow return on equity.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -9622,6 +9907,12 @@ class Ratios:
         leverage than ROE.
 
         Also known as: ROIC, return on capital (ROC).
+
+        For more information, see the following sources:
+
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -9795,6 +10086,11 @@ class Ratios:
 
         Also known as: RNOA, return on operating assets.
 
+        For more information, see the following sources:
+
+        - Nissim, D. and S. H. Penman (2001). "Ratio Analysis and Equity Valuation: From Research to Practice." Review of
+          Accounting Studies, 6(1), 109-154.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -9956,6 +10252,11 @@ class Ratios:
         liabilities and the minority interest).
 
         Also known as: NBC, after-tax cost of net debt, effective interest rate, pre-tax interest rate.
+
+        For more information, see the following sources:
+
+        - Nissim, D. and S. H. Penman (2001). "Ratio Analysis and Equity Valuation: From Research to Practice." Review of
+          Accounting Studies, 6(1), 109-154.
 
         Args:
             method (str, optional): The measure to calculate. Options are: "net" (the net borrowing cost of Nissim
@@ -10121,6 +10422,11 @@ class Ratios:
         liabilities and the minority interest).
 
         Also known as: FLEV, net financial leverage.
+
+        For more information, see the following sources:
+
+        - Nissim, D. and S. H. Penman (2001). "Ratio Analysis and Equity Valuation: From Research to Practice." Review of
+          Accounting Studies, 6(1), 109-154.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -10874,6 +11180,11 @@ class Ratios:
 
         Also known as: tax efficiency ratio, net income per EBT, net income to pre-tax income.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -11227,6 +11538,11 @@ class Ratios:
 
         Also known as: GP/A, gross profits to assets, gross profitability premium, Novy-Marx profitability.
 
+        For more information, see the following sources:
+
+        - Novy-Marx, R. (2013). "The Other Side of Value: The Gross Profitability Premium." Journal of Financial
+          Economics, 108(1), 1-28.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -11365,6 +11681,13 @@ class Ratios:
 
         Also known as: OP, RMW, robust minus weak, Fama-French profitability, Ball operating profitability,
         R&D-adjusted operating profitability.
+
+        For more information, see the following sources:
+
+        - Fama, E. F. and K. R. French (2015). "A Five-Factor Asset Pricing Model." Journal of Financial Economics,
+          116(1), 1-22.
+        - Ball, R., J. Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2015). "Deflating Profitability." Journal of
+          Financial Economics, 117(2), 225-248.
 
         Args:
             method (str, optional): The definition. Options are: "fama_french" (Fama and French, on book
@@ -11513,6 +11836,13 @@ class Ratios:
         twelve months by default.
 
         Also known as: CbOP, cash operating profitability, cash-based profitability, accrual-free profitability.
+
+        For more information, see the following sources:
+
+        - Ball, R., J. Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2016). "Accruals, Cash Flows, and Operating
+          Profitability in the Cross Section of Stock Returns." Journal of Financial Economics, 121(1), 28-45.
+        - Ball, R., J. Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2015). "Deflating Profitability." Journal of
+          Financial Economics, 117(2), 225-248.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -12023,6 +12353,13 @@ class Ratios:
 
         Also known as: percent operating accruals, PctAcc, accruals to earnings.
 
+        For more information, see the following sources:
+
+        - Hafzalla, N., R. Lundholm and E. M. Van Winkle (2011). "Percent Accruals." The Accounting Review, 86(1),
+          209-236.
+        - Sloan, R. G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and Cash Flows about Future
+          Earnings?" The Accounting Review, 71(3), 289-315.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -12142,6 +12479,11 @@ class Ratios:
 
         Also known as: tax-to-book income ratio, taxable income to book income, Tax.
 
+        For more information, see the following sources:
+
+        - Lev, B. and D. Nissim (2004). "Taxable Income, Future Earnings, and Equity Values." The Accounting Review,
+          79(4), 1039-1074.
+
         Args:
             statutory_tax_rate (float, optional): The statutory corporate income tax rate, as a decimal.
                 Defaults to 0.21 (the US federal rate since 2018).
@@ -12260,6 +12602,10 @@ class Ratios:
           791-821.
 
         Also known as: tax expense momentum, ChTax, Tes.
+
+        For more information, see the following sources:
+
+        - Thomas, J. and F. X. Zhang (2011). "Tax Expense Momentum." Journal of Accounting Research, 49(3), 791-821.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -12385,6 +12731,13 @@ class Ratios:
         Also known as: dirty surplus accounting, clean surplus violation, other comprehensive income to
         equity, RDS.
 
+        For more information, see the following sources:
+
+        - Landsman, W. R., B. L. Miller, K. Peasnell and S. Shu (2011). "Do Investors Understand Really Dirty Surplus?"
+          The Accounting Review, 86(1), 237-258.
+        - Ohlson, J. A. (1995). "Earnings, Book Values, and Dividends in Equity Valuation." Contemporary Accounting
+          Research, 11(2), 661-687.
+
         Args:
             method (str, optional): The measure. Options are: "total" (the dirty surplus),
                 "comprehensive_income" (the other comprehensive income). Defaults to "total".
@@ -12502,6 +12855,12 @@ class Ratios:
         """
         Collect all the solvency ratios of every ticker in one table: whether each company can carry its debt and meet
         its long-term obligations.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
 
         Args:
             diluted (bool, optional): Whether to use diluted shares for the calculation. Defaults to True.
@@ -12778,6 +13137,17 @@ class Ratios:
 
         Also known as: asset leverage, debt ratio, TLTA, total liabilities to total assets.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Ohlson, J. A. (1980). "Financial Ratios and the Probabilistic Prediction of Bankruptcy." Journal of Accounting
+          Research, 18(1), 109-131.
+        - Zmijewski, M. E. (1984). "Methodological Issues Related to the Estimation of Financial Distress Prediction
+          Models." Journal of Accounting Research, 22, 59-82.
+        - Shumway, T. (2001). "Forecasting Bankruptcy More Accurately: A Simple Hazard Model." The Journal of Business,
+          74(1), 101-124.
+
         Args:
             method (str, optional): The claims compared with the total assets. Options are: "total_debt" (the
                 debt to assets ratio), "total_liabilities" (the total liabilities to total assets ratio).
@@ -13036,6 +13406,11 @@ class Ratios:
 
         Also known as: D/E ratio, leverage ratio, gearing ratio.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -13155,6 +13530,13 @@ class Ratios:
         reported, which is often a gap in the reported data rather than an absence of debt.
 
         Also known as: times interest earned (TIE), EBIT interest coverage.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 6.4 "Solvency
+          Ratios".
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -13277,6 +13659,11 @@ class Ratios:
         debt but also from buybacks that shrink equity.
 
         Also known as: financial leverage multiplier.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -14048,6 +14435,11 @@ class Ratios:
         The total debt is that at the end of the period, set against a year of operating cash
         flow: with quarterly data the trailing twelve months by default.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - Mills, J. R. and J. H. Yamamura (1998). "The Power of Cash Flow Ratios." Journal of Accountancy, October 1998.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -14166,6 +14558,11 @@ class Ratios:
         disposals as reported; a net inflow from disposals counts as zero.
 
         Also known as: capital expenditure coverage, reinvestment ratio.
+
+        For more information, see the following sources:
+
+        - Mills, J. R. and J. H. Yamamura (1998). "The Power of Cash Flow Ratios." Journal of Accountancy, October 1998.
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
 
         Args:
             method (str, optional): The investment the cash flow from operations is compared with. Options
@@ -14466,6 +14863,13 @@ class Ratios:
 
         Also known as: capitalization ratio, debt weight, D/(D+E), market leverage.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+
         Args:
             method (str, optional): The value of the equity. Options are: "book" (the debt to capital ratio),
                 "market" (the debt to capital ratio at market value). Defaults to "book".
@@ -14717,6 +15121,13 @@ class Ratios:
 
         Also known as: debt to market value of equity, market debt to equity, D/E at market value,
         market leverage, liabilities to market value of equity.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+        - Bhandari, L. C. (1988). "Debt/Equity Ratio and Expected Common Stock Returns: Empirical Evidence." The Journal
+          of Finance, 43(2), 507-528.
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -15206,6 +15617,10 @@ class Ratios:
 
         Also known as: EBITDA to interest, EBITDA coverage, EBITDA/interest, EBITDA interest cover.
 
+        For more information, see the following sources:
+
+        - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -15461,6 +15876,12 @@ class Ratios:
         Also known as: cash flow interest coverage, CFO interest coverage, cash coverage ratio, FFO cash
         interest coverage, FFO interest coverage.
 
+        For more information, see the following sources:
+
+        - Mills, J. R. and J. H. Yamamura (1998). "The Power of Cash Flow Ratios." Journal of Accountancy, October 1998.
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
+
         Args:
             method (str, optional): The cash flow that covers the interest. Options are: "operating_cash_flow"
                 (the cash interest coverage ratio), "funds_from_operations" (the FFO cash interest coverage).
@@ -15608,6 +16029,10 @@ class Ratios:
 
         Also known as: FFO/debt, FFO to total debt, funds from operations to debt.
 
+        For more information, see the following sources:
+
+        - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -15747,6 +16172,10 @@ class Ratios:
 
         Also known as: DCF/debt, discretionary cash flow to debt.
 
+        For more information, see the following sources:
+
+        - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -15876,6 +16305,10 @@ class Ratios:
 
         Also known as: FOCF/debt, free operating cash flow to debt.
 
+        For more information, see the following sources:
+
+        - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -15995,6 +16428,11 @@ class Ratios:
 
         Also known as: debt maturity, short-term debt share, current debt to total debt.
 
+        For more information, see the following sources:
+
+        - Barclay, M. J. and C. W. Smith (1995). "The Maturity Structure of Corporate Debt." The Journal of Finance,
+          50(2), 609-631.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -16107,6 +16545,10 @@ class Ratios:
           value).
 
         Also known as: debt to firm value, market value debt ratio, net debt to EV.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley.
 
         Args:
             method (str, optional): The debt. Options are: "gross" (the debt to enterprise value), "net" (the
@@ -16551,6 +16993,12 @@ class Ratios:
         Collect all the valuation ratios of every ticker in one table: how the market values each company against its
         earnings, book value, cash flow and revenue.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapters 18 to 20.
+
         Args:
             include_dividends (bool, optional): Whether to deduct preferred dividends from net income in the
                 earnings-based ratios. Defaults to False.
@@ -16965,6 +17413,12 @@ class Ratios:
 
         Also known as: EPS, net income per share.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 6.5 "Market
+          Value Ratios".
+
         Args:
             include_dividends (bool, optional): Whether to deduct the preferred dividends paid from net income.
                 Defaults to False.
@@ -17197,6 +17651,12 @@ class Ratios:
         negative or extreme P/E that should be left out of averages.
 
         Also known as: PE ratio, P/E ratio, price-earnings ratio, earnings multiple.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 6.5 "Market
+          Value Ratios".
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -17569,6 +18029,11 @@ class Ratios:
 
         Also known as: PEG ratio, price earnings growth.
 
+        For more information, see the following sources:
+
+        - Lynch, P. (1989). "One Up On Wall Street." Simon & Schuster.
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+
         Args:
             use_ebitda_growth_rate (bool, optional): Whether to use EBITDA growth rate for the calculation.
                 Defaults to False.
@@ -17715,6 +18180,10 @@ class Ratios:
         yield.
 
         Also known as: PEGY ratio, dividend-adjusted PEG ratio, yield-adjusted PEG, Lynch ratio.
+
+        For more information, see the following sources:
+
+        - Lynch, P. (1989). "One Up On Wall Street." Simon & Schuster.
 
         Args:
             include_dividends (bool, optional): Whether to deduct preferred dividends from net income, in both
@@ -17908,6 +18377,10 @@ class Ratios:
 
         Also known as: forward P/E, projected P/E.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+
         Args:
             min_analysts (int | None, optional): The minimum number of analysts behind the EPS
                 consensus of a period; periods covered by fewer are NaN. The number per period is
@@ -18055,6 +18528,10 @@ class Ratios:
         initialization or on any other ratio.
 
         Also known as: forward PEG, PEG on forward growth.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
 
         Args:
             min_analysts (int | None, optional): The minimum number of analysts behind the EPS
@@ -18296,6 +18773,12 @@ class Ratios:
 
         Also known as: BVPS, net asset value per share.
 
+        For more information, see the following sources:
+
+        - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 6.5 "Market
+          Value Ratios".
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -18408,6 +18891,10 @@ class Ratios:
         The book value per share is that at the end of the period, the date of the close.
 
         Also known as: P/B ratio.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 19 (book value multiples).
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -18791,6 +19278,11 @@ class Ratios:
         basic ones otherwise.
 
         Also known as: cash flow per share, CFPS, operating cash flow per share.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -19410,6 +19902,11 @@ class Ratios:
 
         Also known as: annual dividend yield, income yield.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
                 against the dividends paid in the 365 calendar days up to that day (or the
@@ -19718,6 +20215,12 @@ class Ratios:
 
         Also known as: dividend growth rate, DPS CAGR, dividend streak, consecutive dividend increases.
 
+        For more information, see the following sources:
+
+        - Lintner, J. (1956). "Distribution of Incomes of Corporations Among Dividends, Retained Earnings, and Taxes." The
+          American Economic Review, 46(2), 97-113.
+        - S&P Dow Jones Indices. "S&P Dividend Aristocrats Methodology."
+
         Args:
             method (str, optional): The measure. Options are: "growth" (the dividend growth), "streak" (the
                 dividend streak). Defaults to "growth".
@@ -19839,6 +20342,13 @@ class Ratios:
         Extrapolation, and Risk." The Journal of Finance, 49(5), 1541-1578.
 
         Also known as: P/CF ratio, cash flow to price (its inverse), CF/P.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Lakonishok, J., A. Shleifer and R. W. Vishny (1994). "Contrarian Investment, Extrapolation, and Risk." The
+          Journal of Finance, 49(5), 1541-1578.
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -20126,6 +20636,12 @@ class Ratios:
         - Price to Sales Ratio = Market Cap / Revenue
 
         Also known as: P/S ratio, sales multiple.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 20 (revenue multiples).
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -20425,6 +20941,10 @@ class Ratios:
         Also known as: Buffett indicator, market cap to GDP, stock market capitalization to GDP,
         basket market cap to GDP.
 
+        For more information, see the following sources:
+
+        - Buffett, W. E. and C. J. Loomis (2001). "Warren Buffett on the Stock Market." Fortune, December 10, 2001.
+
         Args:
             country (str, optional): The country whose GDP the basket is divided by. Options are the
                 countries of toolkit.economics.get_gross_domestic_product (the Global Macro Database), by
@@ -20578,6 +21098,12 @@ class Ratios:
 
         Also known as: EV, total enterprise value.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
                 against the statement figures of the latest period that has ended on or before
@@ -20706,6 +21232,10 @@ class Ratios:
         - Enterprise Value to Sales Ratio = Enterprise Value / Total Revenue
 
         Also known as: EV/Sales.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 20 (revenue multiples).
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -20841,6 +21371,12 @@ class Ratios:
         measure value.
 
         Also known as: EV/EBITDA.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -21115,6 +21651,11 @@ class Ratios:
 
         Also known as: E/P ratio, inverse PE ratio.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
                 against the statement figures of the latest period that has ended on or before
@@ -21268,6 +21809,14 @@ class Ratios:
 
         Also known as: payout ratio, total payout ratio, dividend and buyback payout ratio.
 
+        For more information, see the following sources:
+
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - Grullon, G. and R. Michaely (2002). "Dividends, Share Repurchases, and the Substitution Hypothesis." The Journal
+          of Finance, 57(4), 1649-1684.
+        - Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the Importance of Measuring Payout Yield:
+          Implications for Empirical Asset Pricing." The Journal of Finance, 62(2), 877-915.
+
         Args:
             method (str, optional): The payout. Options are: "dividends" (the dividend payout ratio), "total"
                 (the total payout ratio), "net_total" (the net total payout ratio). Defaults to "dividends".
@@ -21398,6 +21947,12 @@ class Ratios:
         Models module.
 
         Also known as: plowback ratio, retention rate, earnings retention ratio.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -21607,6 +22162,10 @@ class Ratios:
         both are Benjamin Graham value-investing metrics, but NCAV is a liquidation-value estimate while
         the Graham Number is a fair-value price estimate based on earnings and book value.
 
+        For more information, see the following sources:
+
+        - Graham, B. and D. L. Dodd (1934). "Security Analysis." McGraw-Hill.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -21732,6 +22291,10 @@ class Ratios:
         period ends, as for the book value per share.
 
         Also known as: Graham net-net, NNWC, net-net working capital, net-net value per share.
+
+        For more information, see the following sources:
+
+        - Graham, B. and D. L. Dodd (1934). "Security Analysis." McGraw-Hill.
 
         Args:
             receivables_weight (float, optional): The share of the net receivables counted.
@@ -22145,6 +22708,11 @@ class Ratios:
 
         Also known as: net repurchase yield.
 
+        For more information, see the following sources:
+
+        - Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the Importance of Measuring Payout Yield:
+          Implications for Empirical Asset Pricing." The Journal of Finance, 62(2), 877-915.
+
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -22274,6 +22842,11 @@ class Ratios:
 
         Also known as: total shareholder yield, total return of capital, net payout yield, gross payout
         yield, payout yield.
+
+        For more information, see the following sources:
+
+        - Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the Importance of Measuring Payout Yield:
+          Implications for Empirical Asset Pricing." The Journal of Finance, 62(2), 877-915.
 
         Args:
             method (str, optional): The repurchases. Options are: "net" (the shareholder yield, repurchases
@@ -22658,6 +23231,12 @@ class Ratios:
 
         Also known as: EV/IC, enterprise value to invested capital, firm market-to-book.
 
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 19 (book value multiples).
+        - Koller, T., M. Goedhart and D. Wessels (2020). "Valuation: Measuring and Managing the Value of Companies." 7th
+          edition, Wiley.
+
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
                 against the balance sheet of the latest period that has ended on or before that
@@ -22938,6 +23517,11 @@ class Ratios:
 
         Also known as: share issuance, ISSUE, net stock issues, change in shares outstanding.
 
+        For more information, see the following sources:
+
+        - Pontiff, J. and A. Woodgate (2008). "Share Issuance and Cross-Sectional Returns." The Journal of Finance, 63(2),
+          921-945.
+
         Args:
             diluted (bool, optional): Whether to use the diluted weighted average shares instead of
                 the basic ones. Defaults to False, as the dilution from options and convertibles
@@ -23067,6 +23651,11 @@ class Ratios:
         20 quarters with quarterly data, unless `trailing` says otherwise.
 
         Also known as: CEI, iota, composite issuance, composite share issuance.
+
+        For more information, see the following sources:
+
+        - Daniel, K. and S. Titman (2006). "Market Reactions to Tangible and Intangible Information." The Journal of
+          Finance, 61(4), 1605-1643.
 
         Args:
             diluted (bool, optional): Whether to use the diluted weighted average shares instead of
@@ -23218,6 +23807,11 @@ class Ratios:
 
         Also known as: debt growth, composite debt issuance, CDI.
 
+        For more information, see the following sources:
+
+        - Lyandres, E., L. Sun and L. Zhang (2008). "The New Issues Puzzle: Testing the Investment-Based Explanation."
+          Review of Financial Studies, 21(6), 2825-2855.
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -23355,6 +23949,11 @@ class Ratios:
 
         Also known as: XFIN, ΔXFIN, net financing, external financing, ΔEQUITY, ΔDEBT, net equity finance, net
         debt finance.
+
+        For more information, see the following sources:
+
+        - Bradshaw, M. T., S. A. Richardson and R. G. Sloan (2006). "The Relation between Corporate Financing Activities,
+          Analysts' Forecasts and Stock Returns." Journal of Accounting and Economics, 42(1-2), 53-85.
 
         Args:
             method (str, optional): The financing. Options are: "total" (the net external financing), "equity"
@@ -23497,6 +24096,11 @@ class Ratios:
 
         Also known as: CashProd.
 
+        For more information, see the following sources:
+
+        - Chandrashekar, S. and R. K. S. Rao (2009). "The Productivity of Corporate Cash Holdings and the Cross-Section of
+          Expected Stock Returns." Working paper, University of Texas at Austin.
+
         Args:
             diluted (bool, optional): Whether to use diluted shares in the market cap. Defaults to True.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -23630,6 +24234,13 @@ class Ratios:
           Finance, 47(2), 427-465.
 
         Also known as: EBP, enterprise book-to-price, BPEBM, NetDebtPrice, A/M, assets to market.
+
+        For more information, see the following sources:
+
+        - Penman, S. H., S. A. Richardson and I. Tuna (2007). "The Book-to-Price Effect in Stock Returns: Accounting for
+          Leverage." Journal of Accounting Research, 45(2), 427-467.
+        - Fama, E. F. and K. R. French (1992). "The Cross-Section of Expected Stock Returns." The Journal of Finance,
+          47(2), 427-465.
 
         Args:
             method (str, optional): The measure. Options are: "enterprise" (the enterprise book-to-price),
@@ -23769,6 +24380,11 @@ class Ratios:
 
         Also known as: MeanRankRevGrowth, weighted sales growth rank, past sales growth rank.
 
+        For more information, see the following sources:
+
+        - Lakonishok, J., A. Shleifer and R. W. Vishny (1994). "Contrarian Investment, Extrapolation, and Risk." The
+          Journal of Finance, 49(5), 1541-1578.
+
         Args:
             years (int, optional): The number of years n the ranks are weighted over. Defaults to 5.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -23892,6 +24508,13 @@ class Ratios:
           Finance, 46(1), 3-27.
 
         Also known as: firm age, years listed, age since IPO, FirmAge, IndIPO.
+
+        For more information, see the following sources:
+
+        - Barry, C. B. and S. J. Brown (1984). "Differential Information and the Small Firm Effect." Journal of Financial
+          Economics, 13(2), 283-294.
+        - Ritter, J. R. (1991). "The Long-Run Performance of Initial Public Offerings." The Journal of Finance, 46(1),
+          3-27.
 
         Args:
             method (str, optional): The measure. Options are: "years" (the firm age), "recent_ipo" (the
@@ -24058,6 +24681,15 @@ class Ratios:
 
         Also known as: DivInit, DivOmit, DivSeason, DivYieldST, dividend month premium, dividend
         initiation, dividend omission.
+
+        For more information, see the following sources:
+
+        - Michaely, R., R. H. Thaler and K. L. Womack (1995). "Price Reactions to Dividend Initiations and Omissions:
+          Overreaction or Drift?" The Journal of Finance, 50(2), 573-608.
+        - Hartzmark, S. M. and D. H. Solomon (2013). "The Dividend Month Premium." Journal of Financial Economics, 109(3),
+          640-660.
+        - Litzenberger, R. H. and K. Ramaswamy (1979). "The Effect of Personal Taxes and Dividends on Capital Asset
+          Prices: Theory and Empirical Evidence." Journal of Financial Economics, 7(2), 163-195.
 
         Args:
             method (str, optional): The event. Options are: "initiation" (a dividend initiation),

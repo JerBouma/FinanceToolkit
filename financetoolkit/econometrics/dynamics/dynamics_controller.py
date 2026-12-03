@@ -12,7 +12,10 @@ from financetoolkit.econometrics.dynamics import (
     regime_model,
     state_space_model,
 )
-from financetoolkit.econometrics.helpers import BENCHMARK_TICKER
+from financetoolkit.econometrics.helpers import (
+    BENCHMARK_TICKER,
+    get_observations_per_year,
+)
 from financetoolkit.econometrics.regression import regression_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -28,6 +31,9 @@ from financetoolkit.utilities.transform_model import transform_result
 
 logger = get_logger()
 
+# The business cycle of Harvey and Jaeger (1993) and statsmodels: 1.5 to 12 years.
+BUSINESS_CYCLE_YEARS = (1.5, 12)
+
 # ruff: noqa: E501
 
 
@@ -35,7 +41,7 @@ logger = get_logger()
 @track_sources
 class DynamicsEconometrics:
     """
-    Regimes and changing relationships: Markov regime switching, structural breaks, PELT change points, the time-varying beta, DCC-GARCH, pairs trading and optimal trading rules on an Ornstein-Uhlenbeck process.
+    Regimes and changing relationships: Markov regime switching (also autoregressive), the unobserved components model, structural breaks, PELT change points, the time-varying beta, DCC-GARCH, pairs trading and optimal trading rules on an Ornstein-Uhlenbeck process.
     """
 
     @handle_errors
@@ -45,6 +51,7 @@ class DynamicsEconometrics:
         column: str = "Return",
         regimes: int = 2,
         switching_variance: bool = True,
+        ar_order: int = 0,
         probabilities: bool = False,
         include_benchmark: bool = False,
         rounding: int | None = None,
@@ -86,13 +93,21 @@ class DynamicsEconometrics:
           Share = the fraction of dates where regime j has the highest smoothed probability; Current
           Regime = that regime on the last date, with its smoothed probability
 
+        The formula for the Markov switching autoregression (`ar_order` p above 0) is as follows:
+
+        - yₜ - μ_Sₜ = φ₁·(yₜ₋₁ - μ_Sₜ₋₁) + ... + φₚ·(yₜ₋ₚ - μ_Sₜ₋ₚ) + σ_Sₜ·εₜ, the deviations from the
+          mean of the regime of each date follow an AR(p) whose coefficients every regime shares,
+          the model of Hamilton (1989) for the growth of GNP (p = 4), fitted with statsmodels'
+          MarkovAutoregression; a shift of the regime moves the mean at once, while a shock fades
+          with the autoregression
+
         For more information, see the following paper:
 
         - Hamilton, J.D. (1989). "A New Approach to the Economic Analysis of Nonstationary
           Time Series and the Business Cycle." Econometrica, 57(2), 357-384.
 
         Also known as: Markov switching model, hidden Markov model, regime detection,
-        bull and bear regimes.
+        bull and bear regimes, MS-AR, Markov switching autoregression.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -101,6 +116,9 @@ class DynamicsEconometrics:
             regimes (int, optional): The number of regimes. Defaults to 2.
             switching_variance (bool, optional): Whether the volatility switches with the
                 regime as well as the mean. Defaults to True.
+            ar_order (int, optional): The order p of the autoregression of the deviations from
+                the regime mean, as in Hamilton (1989), which has p = 4 for quarterly GNP growth.
+                Defaults to 0, which has none.
             probabilities (bool, optional): Whether to return the smoothed probability of
                 every regime per date instead of the summary. Defaults to False.
             include_benchmark (bool, optional): Whether to include "Benchmark" among the
@@ -114,8 +132,9 @@ class DynamicsEconometrics:
 
         Returns:
             pd.DataFrame: Per asset the Mean, Volatility, Probability of Staying, Expected
-            Duration and Share of every regime, and the Current Regime with its probability;
-            or, with probabilities=True, the probability of every regime per date.
+            Duration and Share of every regime, the AR coefficients with an autoregression, and
+            the Current Regime with its probability; or, with probabilities=True, the probability
+            of every regime per date.
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -163,7 +182,10 @@ class DynamicsEconometrics:
         for ticker in data.columns:
             try:
                 fits[ticker] = regime_model.get_markov_regime_switching(
-                    data[ticker], regimes=regimes, switching_variance=switching_variance
+                    data[ticker],
+                    regimes=regimes,
+                    switching_variance=switching_variance,
+                    ar_order=ar_order,
                 )
             except InvalidArgumentError:
                 # A mistake in the call is not a reason to skip a ticker.
@@ -187,6 +209,159 @@ class DynamicsEconometrics:
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_unobserved_components(
+        self,
+        period: str | None = None,
+        column: str = "Adj Close",
+        trend: str = "local_linear_trend",
+        cycle: bool = True,
+        cycle_period_bounds: list[float] | None = None,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Decompose every series into a stochastic trend, a cycle and noise with an unobserved
+        components model: where the series is heading, how far it is above or below that path
+        in its cycle, and how certain the trend is.
+
+        The structural time series model of Harvey (1989) writes the series as the sum of
+        components that are not observed, each a simple stochastic process, and estimates them
+        with the Kalman filter and smoother. Unlike the Hodrick-Prescott filter, the
+        smoothness of the trend and the length of the cycle are estimated from the data, and
+        the trend comes with a standard error, so a band of ±1.96 standard errors shows how
+        uncertain it is. A business cycle of GDP or industrial production, or a long swing in
+        an asset price, shows up as the cycle.
+
+        The formula is as follows:
+
+        - yₜ = μₜ + ψₜ + εₜ, with yₜ the `column` series (Adj Close by default), μₜ the trend, ψₜ the
+          cycle and εₜ ~ N(0, σ²ε) the irregular noise
+        - Local level: μₜ₊₁ = μₜ + ηₜ
+        - Local linear trend: μₜ₊₁ = μₜ + βₜ + ηₜ and βₜ₊₁ = βₜ + ζₜ, a level and a slope that drift
+        - Smooth trend: μₜ₊₁ = μₜ + βₜ and βₜ₊₁ = βₜ + ζₜ, an integrated random walk
+        - Cycle: ψₜ₊₁ = ρ·(cos λ·ψₜ + sin λ·ψ*ₜ) + κₜ and ψ*ₜ₊₁ = ρ·(-sin λ·ψₜ + cos λ·ψ*ₜ) + κ*ₜ, a
+          damped (0 < ρ < 1) stochastic cycle with a period of 2π / λ
+        - The variances, ρ and λ are fitted by Maximum Likelihood with the Kalman filter, and the
+          components are the smoothed estimates given the whole sample; the Trend Standard Error
+          is the square root of the smoothed variance of μₜ, and the Irregular is yₜ - μₜ - ψₜ
+
+        For more information, see the following sources:
+
+        - Harvey, A.C. (1989). "Forecasting, Structural Time Series Models and the Kalman
+          Filter." Cambridge University Press.
+        - Harvey, A.C. and Jaeger, A. (1993). "Detrending, Stylized Facts and the Business
+          Cycle." Journal of Applied Econometrics, 8(3), 231-247.
+
+        Also known as: UCM, structural time series model, local level model, local linear trend,
+        trend-cycle decomposition, output gap.
+
+        Shares similar logic:
+        - statsmodels, UnobservedComponents: https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.structural.UnobservedComponents.html
+
+        Args:
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to decompose. Defaults to "Adj Close".
+            trend (str, optional): The trend. Options are: "local_level" (local level, a random walk),
+                "local_linear_trend" (local linear trend), "smooth_trend" (smooth trend, an integrated
+                random walk). Defaults to "local_linear_trend".
+            cycle (bool, optional): Whether the model has a cycle. Defaults to True.
+            cycle_period_bounds (list[float] | None, optional): The shortest and longest
+                period of the cycle, in periods. Defaults to None, which takes the business cycle
+                of 1.5 to 12 years for monthly, quarterly and yearly observations (by the spacing
+                of the dates), and 2 periods without an upper bound for daily and weekly ones.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset and date the Trend, the Trend Standard Error, the Cycle (with a
+            cycle), the Irregular part and the Cycle Period (in periods, the estimated length of
+            the cycle, the same on every date).
+
+        Notes:
+        - The smoothed components use the whole sample, so the latest values move as new data
+          arrives.
+        - A variance estimated at zero makes its component deterministic: a trend whose standard
+          error is zero follows the data exactly, with nothing left as noise.
+        - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+
+        As an example:
+
+        ```python
+        import numpy as np
+
+        from financetoolkit import Economics, Econometrics
+
+        economics = Economics(start_date="1990-01-01", end_date="2025-12-31")
+
+        production = np.log(economics.get_industrial_production_index())
+
+        econometrics = Econometrics(data=production)
+
+        econometrics.get_unobserved_components(period="quarterly")["United States"].tail(8)
+        ```
+
+        Which returns:
+
+        |        |   Trend |   Trend Standard Error |   Cycle |   Irregular |   Cycle Period |
+        |:-------|--------:|-----------------------:|--------:|------------:|---------------:|
+        | 2024Q1 |  4.6134 |                 0.0111 | -0.0037 |           0 |        14.6433 |
+        | 2024Q2 |  4.6154 |                 0.0111 | -0.0013 |           0 |        14.6433 |
+        | 2024Q3 |  4.6126 |                 0.0111 | -0.0094 |           0 |        14.6433 |
+        | 2024Q4 |  4.6143 |                 0.0112 | -0.0058 |           0 |        14.6433 |
+        | 2025Q1 |  4.6162 |                 0.0116 | -0.0007 |           0 |        14.6433 |
+        | 2025Q2 |  4.6173 |                 0.0124 |  0.0025 |           0 |        14.6433 |
+        | 2025Q3 |  4.618  |                 0.0137 |  0.0038 |           0 |        14.6433 |
+        | 2025Q4 |  4.6177 |                 0.0156 |  0.0023 |           0 |        14.6433 |
+        """
+        check_option(
+            "trend", trend, list(state_space_model.UNOBSERVED_COMPONENTS_TRENDS)
+        )
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        components = {}
+        for ticker in data.columns:
+            series = data[ticker].dropna()
+            observations = get_observations_per_year(series.index)
+            try:
+                components[ticker] = state_space_model.get_unobserved_components(
+                    series,
+                    trend=trend,
+                    cycle=cycle,
+                    cycle_period_bounds=(
+                        cycle_period_bounds
+                        if cycle_period_bounds is not None
+                        or observations > 12  # noqa: PLR2004
+                        else (
+                            BUSINESS_CYCLE_YEARS[0] * observations,
+                            BUSINESS_CYCLE_YEARS[1] * observations,
+                        )
+                    ),
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning("No unobserved components fit for %s: %s", ticker, error)
+
+        if not components:
+            raise ValueError("None of the assets has enough data for the model.")
+
+        return apply_rounding(
+            pd.concat(components, axis=1).reindex(data.index),
+            rounding if rounding is not None else self._rounding,
         )
 
     @handle_errors

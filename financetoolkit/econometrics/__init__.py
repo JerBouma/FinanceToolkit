@@ -80,6 +80,7 @@ _MODULES = {
     "financetoolkit.econometrics.dynamics.state_space_model": [
         "get_dcc_garch",
         "get_time_varying_beta",
+        "get_unobserved_components",
     ],
     "financetoolkit.econometrics.forecasting.forecast_evaluation_model": [
         "get_berkowitz_test",
@@ -98,6 +99,10 @@ _MODULES = {
         "get_rmse",
         "get_stationary_bootstrap_variance",
         "get_volatility_forecast",
+    ],
+    "financetoolkit.econometrics.forecasting.smoothing_model": [
+        "get_exponential_smoothing_forecast",
+        "get_seasonal_decomposition",
     ],
     "financetoolkit.econometrics.forecasting.time_series_model": [
         "arima_summary_table",
@@ -193,6 +198,12 @@ _MODULES = {
         "get_fractional_weights",
         "get_minimum_fractional_difference",
     ],
+    "financetoolkit.econometrics.stationarity.long_memory_model": [
+        "get_local_whittle_objective",
+        "get_long_memory_test",
+        "get_modified_rescaled_range_probability",
+        "get_periodogram_ordinates",
+    ],
     "financetoolkit.econometrics.stationarity.unitroot_model": [
         "default_max_lag",
         "get_adf_regression",
@@ -227,6 +238,13 @@ _MODULES = {
         "get_share_entropy",
         "get_spectral_entropy",
         "get_svd_entropy",
+    ],
+    "financetoolkit.econometrics.statistics.spectral_model": [
+        "get_coherence",
+        "get_cross_spectrum",
+        "get_periodogram",
+        "get_segment_length",
+        "get_spectral_density",
     ],
     "financetoolkit.econometrics.statistics.statistics_model": [
         "get_correlation",
@@ -307,10 +325,12 @@ __all__ = [
     "get_chow_dickey_fuller_test",
     "get_chow_test",
     "get_clark_west_test",
+    "get_coherence",
     "get_cointegrating_regression_result",
     "get_connectedness",
     "get_correlation",
     "get_cross_correlation",
+    "get_cross_spectrum",
     "get_cusum_test",
     "get_dagostino_pearson_test",
     "get_data_snooping_test",
@@ -327,6 +347,7 @@ __all__ = [
     "get_ers_critical_values",
     "get_ers_point_optimal_test",
     "get_event_study",
+    "get_exponential_smoothing_forecast",
     "get_f_test",
     "get_fama_macbeth_regression",
     "get_feasible_weights",
@@ -368,7 +389,9 @@ __all__ = [
     "get_linear_regression",
     "get_ljung_box_test",
     "get_local_projections",
+    "get_local_whittle_objective",
     "get_logistic_regression",
+    "get_long_memory_test",
     "get_long_run_covariance",
     "get_mae",
     "get_markov_regime_switching",
@@ -377,6 +400,7 @@ __all__ = [
     "get_minimum_fractional_difference",
     "get_minimum_window",
     "get_model_confidence_set",
+    "get_modified_rescaled_range_probability",
     "get_multiple_testing_adjustment",
     "get_ng_perron_test",
     "get_non_nested_test",
@@ -392,6 +416,8 @@ __all__ = [
     "get_pearson_goodness_of_fit_test",
     "get_percent_rank",
     "get_percentile",
+    "get_periodogram",
+    "get_periodogram_ordinates",
     "get_permutation_entropy",
     "get_phillips_ouliaris_cointegration",
     "get_phillips_ouliaris_residual_statistics",
@@ -425,12 +451,15 @@ __all__ = [
     "get_runs_test",
     "get_runs_test_statistics",
     "get_sample_entropy",
+    "get_seasonal_decomposition",
+    "get_segment_length",
     "get_shannon_entropy",
     "get_shapiro_wilk_test",
     "get_share_entropy",
     "get_sign_bias_test",
     "get_signals",
     "get_slope",
+    "get_spectral_density",
     "get_spectral_entropy",
     "get_standard_error",
     "get_stationary_bootstrap_variance",
@@ -443,6 +472,7 @@ __all__ = [
     "get_two_sample_dispersion_test",
     "get_two_sample_location_test",
     "get_two_sample_t_test",
+    "get_unobserved_components",
     "get_var_diagnostics",
     "get_var_forecast",
     "get_var_lag_order",
@@ -546,6 +576,7 @@ if TYPE_CHECKING:
     from financetoolkit.econometrics.dynamics.state_space_model import (
         get_dcc_garch,
         get_time_varying_beta,
+        get_unobserved_components,
     )
     from financetoolkit.econometrics.forecasting.forecast_evaluation_model import (
         get_berkowitz_test,
@@ -564,6 +595,10 @@ if TYPE_CHECKING:
         get_rmse,
         get_stationary_bootstrap_variance,
         get_volatility_forecast,
+    )
+    from financetoolkit.econometrics.forecasting.smoothing_model import (
+        get_exponential_smoothing_forecast,
+        get_seasonal_decomposition,
     )
     from financetoolkit.econometrics.forecasting.time_series_model import (
         arima_summary_table,
@@ -659,6 +694,12 @@ if TYPE_CHECKING:
         get_fractional_weights,
         get_minimum_fractional_difference,
     )
+    from financetoolkit.econometrics.stationarity.long_memory_model import (
+        get_local_whittle_objective,
+        get_long_memory_test,
+        get_modified_rescaled_range_probability,
+        get_periodogram_ordinates,
+    )
     from financetoolkit.econometrics.stationarity.unitroot_model import (
         default_max_lag,
         get_adf_regression,
@@ -693,6 +734,13 @@ if TYPE_CHECKING:
         get_share_entropy,
         get_spectral_entropy,
         get_svd_entropy,
+    )
+    from financetoolkit.econometrics.statistics.spectral_model import (
+        get_coherence,
+        get_cross_spectrum,
+        get_periodogram,
+        get_segment_length,
+        get_spectral_density,
     )
     from financetoolkit.econometrics.statistics.statistics_model import (
         get_correlation,

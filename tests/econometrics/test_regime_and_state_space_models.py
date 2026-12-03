@@ -430,3 +430,204 @@ def test_ornstein_uhlenbeck_fit_of_a_constant_series_raises():
     # algebra library, so the series itself is checked.
     with pytest.raises(ValueError, match="constant"):
         pairs_trading_model.get_ornstein_uhlenbeck_fit(pd.Series(np.full(400, 50.0)))
+
+
+# The growth of US real GNP in percent, 1951Q2 to 1984Q4, the data of Hamilton (1989).
+HAMILTON_GNP_GROWTH = [
+    2.593164,
+    2.202171,
+    0.458276,
+    0.968744,
+    -0.241308,
+    0.896475,
+    2.053932,
+    1.733536,
+    0.938713,
+    -0.464778,
+    -0.809834,
+    -1.397637,
+    -0.398861,
+    1.191842,
+    1.456200,
+    2.118082,
+    1.089579,
+    1.323903,
+    0.872964,
+    -0.197733,
+    0.454202,
+    0.072219,
+    1.103036,
+    0.820975,
+    -0.057958,
+    0.584478,
+    -1.561927,
+    -2.050410,
+    0.536372,
+    2.336768,
+    2.340146,
+    1.233926,
+    1.886965,
+    -0.459208,
+    0.849405,
+    1.701398,
+    -0.287563,
+    0.095946,
+    -0.860803,
+    1.034471,
+    1.236859,
+    1.420045,
+    2.224106,
+    1.302102,
+    1.035177,
+    0.925343,
+    -0.165600,
+    1.344438,
+    1.375001,
+    1.732222,
+    0.716056,
+    2.210321,
+    0.853330,
+    1.002388,
+    0.427254,
+    2.143683,
+    1.437892,
+    1.579599,
+    2.274698,
+    1.959627,
+    0.259924,
+    1.019469,
+    0.490164,
+    0.563634,
+    0.595955,
+    1.430829,
+    0.562301,
+    1.153884,
+    1.687228,
+    0.774382,
+    -0.096470,
+    1.396001,
+    0.136468,
+    0.552237,
+    -0.399449,
+    -0.616711,
+    -0.087226,
+    1.210184,
+    -0.907298,
+    2.649162,
+    -0.008069,
+    0.511119,
+    -0.004014,
+    2.168214,
+    1.925867,
+    1.035047,
+    1.858972,
+    2.320049,
+    0.255708,
+    -0.098553,
+    0.890737,
+    -0.558965,
+    0.283503,
+    -1.311554,
+    -0.882788,
+    -1.974549,
+    1.012753,
+    1.682647,
+    1.382713,
+    1.860736,
+    0.444738,
+    0.414490,
+    0.992023,
+    1.362836,
+    1.599705,
+    1.988458,
+    -0.256842,
+    0.877869,
+    3.109565,
+    0.853245,
+    1.233373,
+    0.003143,
+    -0.094334,
+    0.898833,
+    -0.190366,
+    0.997724,
+    -2.391201,
+    0.066497,
+    1.261360,
+    1.916378,
+    -0.334803,
+    0.442071,
+    -1.406649,
+    -1.521299,
+    0.299199,
+    -0.801974,
+    0.152048,
+    0.985850,
+    2.130346,
+    1.343979,
+    1.615505,
+    2.709301,
+    1.244614,
+    0.508355,
+    0.148022,
+]
+
+
+def test_markov_switching_autoregression_matches_hamilton():
+    # Hamilton (1989), Table I: μ₁ = 1.163, μ₀ = -0.359, φ = (0.013, -0.058, -0.247, -0.213),
+    # σ = 0.769, p₁₁ = 0.904 and p₀₀ = 0.755, with GNP growth in percent.
+    summary, probabilities = regime_model.get_markov_regime_switching(
+        pd.Series(HAMILTON_GNP_GROWTH) / 100,
+        regimes=2,
+        switching_variance=False,
+        ar_order=4,
+    )
+
+    assert summary["Regime 1 Mean"] * 100 == pytest.approx(-0.359, abs=2e-3)
+    assert summary["Regime 2 Mean"] * 100 == pytest.approx(1.163, abs=2e-3)
+    assert summary["Regime 1 Volatility"] * 100 == pytest.approx(0.769, abs=2e-3)
+    assert summary["Regime 1 Probability of Staying"] == pytest.approx(0.755, abs=2e-3)
+    assert summary["Regime 2 Probability of Staying"] == pytest.approx(0.904, abs=2e-3)
+    assert [summary[f"AR({lag})"] for lag in range(1, 5)] == pytest.approx(
+        [0.013, -0.058, -0.247, -0.213], abs=2e-3
+    )
+    # The probabilities start after the first four values the autoregression conditions on.
+    assert len(probabilities) == len(HAMILTON_GNP_GROWTH) - 4
+
+
+def test_unobserved_components_add_up_and_find_the_cycle():
+    rng = np.random.default_rng(1)
+    count = 200
+    cycle = np.zeros(count)
+    for t in range(2, count):
+        cycle[t] = (
+            2 * 0.9 * np.cos(2 * np.pi / 20) * cycle[t - 1]
+            - 0.81 * cycle[t - 2]
+            + rng.normal(0, 0.5)
+        )
+    series = pd.Series(
+        np.cumsum(rng.normal(0.2, 0.3, count)) + cycle + rng.normal(0, 0.2, count)
+    )
+
+    components = state_space_model.get_unobserved_components(
+        series, cycle_period_bounds=(6, 64)
+    )
+    total = components["Trend"] + components["Cycle"] + components["Irregular"]
+
+    assert total.to_numpy() == pytest.approx(series.to_numpy())
+    assert np.corrcoef(components["Cycle"], cycle)[0, 1] > 0.8  # noqa: PLR2004
+    assert components["Cycle Period"].iloc[0] == pytest.approx(20, abs=4)
+    assert (components["Trend Standard Error"] >= 0).all()
+
+
+def test_the_local_level_model_of_the_nile():
+    # Durbin and Koopman (2012), chapter 2: the local level model of the Nile's flow,
+    # 1871-1970, has σ²ε = 15,099 and σ²η = 1,469.1, a smoothed level that ends near 798 and a
+    # smoothed state variance of about 2,300 in the middle of the sample (Figure 2.2), a
+    # standard error of about 48.
+    nile = pytest.importorskip("statsmodels.datasets.nile").load_pandas().data["volume"]
+    components = state_space_model.get_unobserved_components(
+        nile, trend="local_level", cycle=False
+    )
+
+    assert components["Trend Standard Error"].iloc[50] == pytest.approx(48, abs=2)
+    assert components["Trend"].iloc[-1] == pytest.approx(798, abs=5)

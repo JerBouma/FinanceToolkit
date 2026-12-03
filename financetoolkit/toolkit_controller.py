@@ -1850,6 +1850,10 @@ class Toolkit:
 
         Also known as: company description, sector, industry, CEO, employee count.
 
+        Data source:
+        - FinancialModelingPrep, Company Profile Data (profile):
+          https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -1930,6 +1934,9 @@ class Toolkit:
         exchange and the time of the quote.
 
         Also known as: real-time price, current stock price, live quote.
+
+        Data source:
+        - FinancialModelingPrep, Stock Quote (quote): https://site.financialmodelingprep.com/developer/docs/stable/quote
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2028,6 +2035,10 @@ class Toolkit:
         - Price to Book (PB)
 
         Also known as: stock rating, fundamental score, quantitative rating.
+
+        Data source:
+        - FinancialModelingPrep, Historical Ratings (ratings-historical):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-ratings
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2131,6 +2142,10 @@ class Toolkit:
         Note that this information requires a Premium FMP subscription.
 
         Also known as: earnings estimates, revenue estimates, analyst consensus.
+
+        Data source:
+        - FinancialModelingPrep, Financial Estimates (analyst-estimates):
+          https://site.financialmodelingprep.com/developer/docs/stable/financial-estimates
 
         Args:
             overwrite (bool, optional): Defines whether to overwrite the existing data. Defaults to False.
@@ -2280,6 +2295,10 @@ class Toolkit:
         estimate and to the guidance given on the call rather than to a beat as such.
 
         Also known as: earnings dates, earnings schedule, reporting date.
+
+        Data source:
+        - FinancialModelingPrep, Earnings Report (earnings):
+          https://site.financialmodelingprep.com/developer/docs/stable/earnings-company
 
         Args:
             actual_dates (bool): Defines whether to return the actual dates or the corresponding quarters. Defaults to
@@ -2432,6 +2451,25 @@ class Toolkit:
         earnings, SUE, earnings reaction, post-earnings announcement drift (PEAD), analyst
         optimism, forecast error, forecast accuracy, earnings streak, beat streak.
 
+        For more information, see the following papers:
+
+        - Livnat, J., and Mendenhall, R. R. (2006). "Comparing the Post-Earnings Announcement Drift for Surprises
+          Calculated from Analyst and Time Series Forecasts." Journal of Accounting Research, 44(1), 177-205.
+        - Bernard, V. L., and Thomas, J. K. (1989). "Post-Earnings-Announcement Drift: Delayed Price Response or Risk
+          Premium?" Journal of Accounting Research, 27 (Supplement), 1-36.
+        - Loh, R. K., and Warachka, M. (2012). "Streaks in Earnings Surprises and the Cross-Section of Stock Returns."
+          Management Science, 58(7), 1305-1321.
+
+        Data source:
+        - FinancialModelingPrep, Earnings Report (earnings):
+          https://site.financialmodelingprep.com/developer/docs/stable/earnings-company
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             window (int, optional): The trading days before and after the announcement the
                 reaction covers. Defaults to 1, the three days -1, 0 and +1.
@@ -2572,6 +2610,14 @@ class Toolkit:
 
         Also known as: ticker news, company news feed, crypto news, forex news.
 
+        Data source:
+        - FinancialModelingPrep, Search Stock News (news/stock):
+          https://site.financialmodelingprep.com/developer/docs/stable/search-stock-news
+        - FinancialModelingPrep, Search Crypto News (news/crypto):
+          https://site.financialmodelingprep.com/developer/docs/stable/search-crypto-news
+        - FinancialModelingPrep, Search Forex News (news/forex):
+          https://site.financialmodelingprep.com/developer/docs/stable/search-forex-news
+
         Args:
             pages (int, optional): The number of pages to collect per news feed, each page is a
                 separate API call, e.g. pages=5 makes 5 calls. Defaults to 1.
@@ -2684,6 +2730,10 @@ class Toolkit:
 
         Also known as: corporate announcements, company press release feed.
 
+        Data source:
+        - FinancialModelingPrep, Search Press Releases (news/press-releases):
+          https://site.financialmodelingprep.com/developer/docs/stable/search-press-releases
+
         Args:
             pages (int, optional): The number of pages to collect, each page is a
                 separate API call, e.g. pages=5 makes 5 calls. Defaults to 1.
@@ -2748,6 +2798,10 @@ class Toolkit:
         Note that this information requires a Premium FMP subscription.
 
         Also known as: revenue by region, geographic revenue breakdown.
+
+        Data source:
+        - FinancialModelingPrep, Revenue Geographic Segments (revenue-geographic-segmentation):
+          https://site.financialmodelingprep.com/developer/docs/stable/revenue-geographic-segments
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -2850,6 +2904,10 @@ class Toolkit:
         Note that this information requires a Premium FMP subscription.
 
         Also known as: revenue by product, product segment revenue.
+
+        Data source:
+        - FinancialModelingPrep, Revenue Product Segmentation (revenue-product-segmentation):
+          https://site.financialmodelingprep.com/developer/docs/stable/revenue-product-segmentation
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -2983,6 +3041,16 @@ class Toolkit:
         data collection fails from FinancialModelingPrep it automatically reverts back to YahooFinance.
 
         Also known as: OHLCV, price history, open high low close volume.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             enforce_source (str, optional): The historical source to enforce. Options are:
@@ -3248,6 +3316,20 @@ class Toolkit:
 
         Also known as: tick data, minute data, intraday price history.
 
+        Data source:
+        - FinancialModelingPrep, 1 Min Interval Stock Chart (historical-chart/1min):
+          https://site.financialmodelingprep.com/developer/docs/stable/intraday-1-min
+        - FinancialModelingPrep, 5 Min Interval Stock Chart (historical-chart/5min):
+          https://site.financialmodelingprep.com/developer/docs/stable/intraday-5-min
+        - FinancialModelingPrep, 15 Min Interval Stock Chart (historical-chart/15min):
+          https://site.financialmodelingprep.com/developer/docs/stable/intraday-15-min
+        - FinancialModelingPrep, 30 Min Interval Stock Chart (historical-chart/30min):
+          https://site.financialmodelingprep.com/developer/docs/stable/intraday-30-min
+        - FinancialModelingPrep, 1 Hour Interval Stock Chart (historical-chart/1hour):
+          https://site.financialmodelingprep.com/developer/docs/stable/intraday-1-hour
+        - FinancialModelingPrep, 4 Hour Interval Stock Chart (historical-chart/4hour):
+          https://site.financialmodelingprep.com/developer/docs/stable/intraday-4-hour
+
         Args:
             period (str, optional): The intraday interval to fetch. Options are: "1min" (1 minute), "5min"
                 (5 minutes), "15min" (15 minutes), "30min" (30 minutes), "1hour" (1 hour). Defaults to "1hour".
@@ -3414,6 +3496,10 @@ class Toolkit:
 
         Also known as: dividend dates, ex-dividend date, dividend history.
 
+        Data source:
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
@@ -3564,6 +3650,10 @@ class Toolkit:
 
         Also known as: environmental social governance, sustainability, ESG rating.
 
+        Data source:
+        - FinancialModelingPrep, ESG Investment Search (esg-disclosures):
+          https://site.financialmodelingprep.com/developer/docs/stable/esg-search
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
@@ -3671,6 +3761,10 @@ class Toolkit:
 
         Also known as: ESG rating, ESG risk rating, sustainability rating, ESG industry rank.
 
+        Data source:
+        - FinancialModelingPrep, ESG Ratings (esg-ratings):
+          https://site.financialmodelingprep.com/developer/docs/stable/esg-ratings
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -3756,6 +3850,10 @@ class Toolkit:
         often weighted by where the revenue comes from rather than by where the company is listed.
 
         Also known as: country risk premium, Damodaran equity risk premium.
+
+        Data source:
+        - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
+          https://site.financialmodelingprep.com/developer/docs/stable/market-risk-premium
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -3967,6 +4065,10 @@ class Toolkit:
         Also known as: COT report, CFTC positioning data, speculator/hedger positioning, net
         speculative position, managed money positioning.
 
+        Data source:
+        - FinancialModelingPrep, COT Report (commitment-of-traders-report):
+          https://site.financialmodelingprep.com/developer/docs/stable/cot-report
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
@@ -4079,6 +4181,10 @@ class Toolkit:
 
         Also known as: management team, company officers, leadership.
 
+        Data source:
+        - FinancialModelingPrep, Company Executives (key-executives):
+          https://site.financialmodelingprep.com/developer/docs/stable/company-executives
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -4160,6 +4266,10 @@ class Toolkit:
 
         Also known as: executive pay, management compensation, proxy statement compensation.
 
+        Data source:
+        - FinancialModelingPrep, Executive Compensation (governance-executive-compensation):
+          https://site.financialmodelingprep.com/developer/docs/stable/executive-compensation
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -4237,6 +4347,10 @@ class Toolkit:
         shares of preferred stock, so it shows which debt a company has listed rather than what is outstanding today.
 
         Also known as: listed debt, bonds issued, debt securities.
+
+        Data source:
+        - FinancialModelingPrep, Company Notes (company-notes):
+          https://site.financialmodelingprep.com/developer/docs/stable/company-notes
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -4316,6 +4430,10 @@ class Toolkit:
         Automatically filtered to this Toolkit instance's start and end date.
 
         Also known as: headcount, number of employees, workforce size.
+
+        Data source:
+        - FinancialModelingPrep, Historical Employee Count (historical-employee-count):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-employee-count
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -4417,6 +4535,10 @@ class Toolkit:
 
         Also known as: free float, float shares, public float, share liquidity.
 
+        Data source:
+        - FinancialModelingPrep, Company Share Float and Liquidity (shares-float):
+          https://site.financialmodelingprep.com/developer/docs/stable/shares-float
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -4484,6 +4606,12 @@ class Toolkit:
         Automatically filtered to this Toolkit instance's start and end date.
 
         Also known as: M&A, acquisitions, mergers, takeovers.
+
+        Data source:
+        - FinancialModelingPrep, Search Mergers & Acquisitions (mergers-acquisitions-search):
+          https://site.financialmodelingprep.com/developer/docs/stable/search-mergers-acquisitions
+        - FinancialModelingPrep, Company Profile Data (profile):
+          https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -4571,6 +4699,10 @@ class Toolkit:
         Automatically filtered to this Toolkit instance's start and end date.
 
         Also known as: share splits, reverse splits, split history.
+
+        Data source:
+        - FinancialModelingPrep, Stock Split Details (splits):
+          https://site.financialmodelingprep.com/developer/docs/stable/splits-company
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -4661,6 +4793,10 @@ class Toolkit:
         Automatically filtered to this Toolkit instance's start and end date.
 
         Also known as: insider trading, insider transactions, Form 4 statistics.
+
+        Data source:
+        - FinancialModelingPrep, Insider Trade Statistics (insider-trading/statistics):
+          https://site.financialmodelingprep.com/developer/docs/stable/insider-trade-statistics
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -4771,6 +4907,13 @@ class Toolkit:
 
         Also known as: 13F holdings, institutional holders, institutional investors, ownership
         concentration.
+
+        Data source:
+        - FinancialModelingPrep, Positions Summary (institutional-ownership/symbol-positions-summary):
+          https://site.financialmodelingprep.com/developer/docs/stable/positions-summary
+        - FinancialModelingPrep, Filings Extract With Analytics By Holder
+          (institutional-ownership/extract-analytics/holder):
+          https://site.financialmodelingprep.com/developer/docs/stable/filings-extract-with-analytics-by-holder
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -4887,6 +5030,12 @@ class Toolkit:
         Automatically filtered to this Toolkit instance's start and end date, by the transaction date.
 
         Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
+
+        Data source:
+        - FinancialModelingPrep, Senate Trading Activity (senate-trades):
+          https://site.financialmodelingprep.com/developer/docs/stable/senate-trading
+        - FinancialModelingPrep, U.S. House Trades (house-trades):
+          https://site.financialmodelingprep.com/developer/docs/stable/house-trading
 
         Args:
             chamber (str): The chamber whose members' trades to get. Options are: "senate" (the Senate), "house" (the
@@ -5007,6 +5156,10 @@ class Toolkit:
 
         Also known as: 13D filings, 13G filings, major holders, 5% holders, blockholders, activist stakes.
 
+        Data source:
+        - FinancialModelingPrep, Acquisition Ownership (acquisition-of-beneficial-ownership):
+          https://site.financialmodelingprep.com/developer/docs/stable/acquisition-ownership
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
@@ -5098,6 +5251,10 @@ class Toolkit:
         is the date of the positions, which differs between funds.
 
         Also known as: fund holders, mutual fund ownership, N-PORT holdings.
+
+        Data source:
+        - FinancialModelingPrep, Mutual Fund & ETF Disclosure (funds/disclosure-holders-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/latest-disclosures
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -5212,6 +5369,10 @@ class Toolkit:
 
         Also known as: short sale volume, short volume ratio, daily short volume, Reg SHO
         short volume.
+
+        Data source:
+        - FINRA, Daily Short Sale Volume Files, Consolidated NMS (CNMSshvol):
+          https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data/daily-short-sale-volume-files
 
         Args:
             history_days (int | None): The number of calendar days before the Toolkit's end date to
@@ -5504,6 +5665,10 @@ class Toolkit:
 
         Also known as: analyst ratings, upgrades and downgrades, analyst grades.
 
+        Data source:
+        - FinancialModelingPrep, Stock Grades (grades):
+          https://site.financialmodelingprep.com/developer/docs/stable/grades
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -5622,6 +5787,15 @@ class Toolkit:
 
         Also known as: analyst price target, consensus price target, target upside, stale
         price targets.
+
+        Data source:
+        - FinancialModelingPrep, Price Target Consensus (price-target-consensus):
+          https://site.financialmodelingprep.com/developer/docs/stable/price-target-consensus
+        - FinancialModelingPrep, Price Target Summary (price-target-summary):
+          https://site.financialmodelingprep.com/developer/docs/stable/price-target-summary
+        - FinancialModelingPrep, Price Target News (price-target-news):
+          https://site.financialmodelingprep.com/developer/docs/stable/price-target-news
+        - FinancialModelingPrep, Stock Quote (quote): https://site.financialmodelingprep.com/developer/docs/stable/quote
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -5754,6 +5928,10 @@ class Toolkit:
 
         Also known as: price target changes, analyst target revisions, price target news.
 
+        Data source:
+        - FinancialModelingPrep, Price Target News (price-target-news):
+          https://site.financialmodelingprep.com/developer/docs/stable/price-target-news
+
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
             rounding (int): Defines the number of decimal places to round the data to. Defaults to None, which uses the
@@ -5865,6 +6043,15 @@ class Toolkit:
         Automatically filtered to this Toolkit instance's start and end date.
 
         Also known as: analyst consensus, buy/hold/sell ratings, recommendation trends.
+
+        For more information, see the following paper:
+
+        - Barber, B., Lehavy, R., McNichols, M., and Trueman, B. (2001). "Can Investors Profit from the Prophets? Security
+          Analyst Recommendations and Stock Returns." Journal of Finance, 56(2), 531-563.
+
+        Data source:
+        - FinancialModelingPrep, Historical Stock Grades (grades-historical):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-grades
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -5978,6 +6165,15 @@ class Toolkit:
         - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
 
         Also known as: analyst ratings, consensus rating, buy/hold/sell counts, street consensus.
+
+        For more information, see the following paper:
+
+        - Barber, B., Lehavy, R., McNichols, M., and Trueman, B. (2001). "Can Investors Profit from the Prophets? Security
+          Analyst Recommendations and Stock Returns." Journal of Finance, 56(2), 531-563.
+
+        Data source:
+        - FinancialModelingPrep, Stock Grades Summary (grades-consensus):
+          https://site.financialmodelingprep.com/developer/docs/stable/grades-summary
 
         Args:
             overwrite (bool): Defines whether to overwrite the existing data. Defaults to False.
@@ -6124,6 +6320,12 @@ class Toolkit:
 
         Also known as: earnings call, conference call transcript, earnings transcript.
 
+        Data source:
+        - FinancialModelingPrep, Search Transcripts (earning-call-transcript):
+          https://site.financialmodelingprep.com/developer/docs/stable/search-transcripts
+        - FinancialModelingPrep, Transcripts Dates By Symbol (earning-call-transcript-dates):
+          https://site.financialmodelingprep.com/developer/docs/stable/transcripts-dates-by-symbol
+
         Args:
             latest (bool): Whether to only retrieve the most recent transcript. When False,
                 every transcript between the start_date and end_date is retrieved. Defaults to True.
@@ -6222,6 +6424,12 @@ class Toolkit:
 
         Also known as: listing details, instrument information, exchange and currency.
 
+        Data source:
+        - Yahoo Finance, history metadata (Ticker.get_history_metadata):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_history_metadata.html
+        - FinancialModelingPrep, Company Profile Data (profile):
+          https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -6294,6 +6502,12 @@ class Toolkit:
         the period rather than where the yield happened to close at its end.
 
         Also known as: US Treasury yields, yield curve, treasury rates.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             period (str): The interval at which the treasury data should be returned. Options are: "daily"
@@ -6517,6 +6731,12 @@ class Toolkit:
         data collection fails from FinancialModelingPrep it automatically reverts back to YahooFinance.
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             period (str): The interval at which the exchange rates should be returned. Options are: "daily"
@@ -6855,6 +7075,21 @@ class Toolkit:
 
         Also known as: assets, liabilities, shareholders equity, financial position.
 
+        For more information, see the following source:
+
+        - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
+          paragraphs 39-40. IFRS Foundation.
+
+        Data source:
+        - FinancialModelingPrep, Balance Sheet Statement (balance-sheet-statement):
+          https://site.financialmodelingprep.com/developer/docs/stable/balance-sheet-statement
+        - Yahoo Finance, balance sheet (Ticker.get_balance_sheet):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_balance_sheet.html
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             enforce_source (str | None, optional): Forces this specific call to use a given
                 source. Options are: "FinancialModelingPrep" (Financial Modeling Prep),
@@ -7073,6 +7308,21 @@ class Toolkit:
         Diluted are converted as well; share counts and ratios are not.
 
         Also known as: profit and loss, revenue, net income, earnings, P&L statement.
+
+        For more information, see the following source:
+
+        - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
+          paragraphs 39-40. IFRS Foundation.
+
+        Data source:
+        - FinancialModelingPrep, Income Statement (income-statement):
+          https://site.financialmodelingprep.com/developer/docs/stable/income-statement
+        - Yahoo Finance, income statement (Ticker.get_income_stmt):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_income_stmt.html
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
             enforce_source (str | None, optional): Forces this specific call to use a given
@@ -7318,6 +7568,22 @@ class Toolkit:
 
         Also known as: operating cash flow, investing activities, financing activities.
 
+        For more information, see the following sources:
+
+        - International Accounting Standards Board. IAS 7 "Statement of Cash Flows", paragraphs 25-28. IFRS Foundation.
+        - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
+          paragraphs 39-40. IFRS Foundation.
+
+        Data source:
+        - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
+          https://site.financialmodelingprep.com/developer/docs/stable/cashflow-statement
+        - Yahoo Finance, cash flow statement (Ticker.get_cashflow):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_cashflow.html
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             enforce_source (str | None, optional): Forces this specific call to use a given
                 source. Options are: "FinancialModelingPrep" (Financial Modeling Prep),
@@ -7559,6 +7825,20 @@ class Toolkit:
         API call. This is done to reduce the number of API calls to FinancialModelingPrep.
 
         Also known as: filing details, reporting metadata, reported currency.
+
+        Data source:
+        - FinancialModelingPrep, Balance Sheet Statement (balance-sheet-statement):
+          https://site.financialmodelingprep.com/developer/docs/stable/balance-sheet-statement
+        - FinancialModelingPrep, Income Statement (income-statement):
+          https://site.financialmodelingprep.com/developer/docs/stable/income-statement
+        - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
+          https://site.financialmodelingprep.com/developer/docs/stable/cashflow-statement
+        - Yahoo Finance, balance sheet (Ticker.get_balance_sheet):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_balance_sheet.html
+        - Yahoo Finance, income statement (Ticker.get_income_stmt):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_income_stmt.html
+        - Yahoo Finance, cash flow statement (Ticker.get_cashflow):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_cashflow.html
 
         Args:
             enforce_source (str | None, optional): Forces this specific call to use a given

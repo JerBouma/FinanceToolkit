@@ -1998,3 +1998,58 @@ def test_get_local_projections_invalid_arguments(econometrics_module):
         econometrics_module.get_local_projections(independent_ticker="XYZ")
     with pytest.raises(InvalidArgumentError, match="confidence"):
         econometrics_module.get_local_projections(confidence=95)
+
+
+def test_get_unit_root_test_gls_methods(recorder, econometrics_module):
+    for method in ["dickey_fuller_gls", "ers_point_optimal", "ng_perron"]:
+        recorder.capture(
+            econometrics_module.get_unit_root_test(period="weekly", method=method)
+        )
+        recorder.capture(
+            econometrics_module.get_unit_root_test(
+                period="monthly", method=method, regression="ct"
+            )
+        )
+
+
+def test_get_engle_granger_cointegration_methods(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_engle_granger_cointegration(
+            period="weekly", method="phillips_ouliaris"
+        )
+    )
+    gregory_hansen = econometrics_module.get_engle_granger_cointegration(
+        period="monthly", method="gregory_hansen", regression="cs"
+    )
+    assert "Break Date" in gregory_hansen.columns
+    recorder.capture(gregory_hansen.drop(columns="Break Date"))
+
+
+def test_get_cointegrating_regression(recorder, econometrics_module):
+    for method in [
+        "dynamic_ols",
+        "fully_modified_ols",
+        "canonical_cointegrating_regression",
+    ]:
+        recorder.capture(
+            econometrics_module.get_cointegrating_regression(
+                period="weekly", method=method
+            )
+        )
+    with pytest.raises(InvalidArgumentError, match="method"):
+        econometrics_module.get_cointegrating_regression(method="ols")
+
+
+def test_get_ardl_bounds_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_ardl_bounds_test(period="weekly"))
+    recorder.capture(
+        econometrics_module.get_ardl_bounds_test(
+            period="monthly", regression="ct", lags=2, exogenous_lags=1
+        )
+    )
+
+
+def test_get_johansen_restriction_test(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_johansen_restriction_test(period="weekly", rank=1)
+    )

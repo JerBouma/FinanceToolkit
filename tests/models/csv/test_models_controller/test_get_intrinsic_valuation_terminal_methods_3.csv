@@ -1,0 +1,15 @@
+,,Periods = 5
+AAPL,Terminal Value,1926980954325.0005
+AAPL,Cash Flow Projection,116728503245.5816
+AAPL,Present Value of Cash Flows,420573255961.9103
+AAPL,Present Value of Terminal Value,1311470858517.6611
+AAPL,Enterprise Value,1732044114479.5713
+AAPL,Equity Value,1682511114479.5713
+AAPL,Intrinsic Value,106.4035
+MSFT,Terminal Value,1610258921775.0005
+MSFT,Cash Flow Projection,70308502669.7878
+MSFT,Present Value of Cash Flows,253321811446.7564
+MSFT,Present Value of Terminal Value,1095915165033.7535
+MSFT,Enterprise Value,1349236976480.51
+MSFT,Equity Value,1400527976480.51
+MSFT,Intrinsic Value,187.4368

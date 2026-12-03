@@ -2301,3 +2301,75 @@ def test_the_rolling_drawdowns_and_dispersion_of_a_stock_ignore_a_cryptocurrency
             getattr(alone, name)(period=period, rolling=rolling)["SPY"].dropna(),
             rtol=1e-12,
         )
+
+
+def test_get_price_impact_liquidity_measures(recorder, risk_module):
+    for method in (
+        "pastor_stambaugh",
+        "amivest",
+        "return_to_turnover",
+        "invariance",
+        "martin",
+        "hui_heubel",
+    ):
+        recorder.capture(risk_module.get_price_impact(method=method))
+    recorder.capture(
+        risk_module.get_price_impact(
+            method="pastor_stambaugh", period="quarterly", rolling=2
+        )
+    )
+    with pytest.raises(InvalidArgumentError):
+        risk_module.get_price_impact(method="hui_heubel", rolling=2)
+
+
+def test_the_amivest_ratio_is_the_dollar_volume_per_absolute_return(risk_module):
+    amivest = risk_module.get_price_impact(method="amivest", scale=1, rounding=10)
+    returns = risk_module._historical_data["daily"]["Return"]["AAPL"]
+    dollar_volume = (
+        risk_module._historical_data["daily"]["Close"]["AAPL"]
+        * risk_module._historical_data["daily"]["Volume"]["AAPL"]
+    )
+    month = returns.index.asfreq("M") == pd.Period("2021-03", "M")
+    expected = dollar_volume[month & returns.notna()].sum() / returns[month].abs().sum()
+
+    assert amivest.loc[pd.Period("2021-03", "M"), "AAPL"] == pytest.approx(expected)
+
+
+def test_get_bid_ask_spread_fong_holden_trzcinka(recorder, risk_module):
+    recorder.capture(risk_module.get_bid_ask_spread(method="fong_holden_trzcinka"))
+    recorder.capture(
+        risk_module.get_bid_ask_spread(
+            method="fong_holden_trzcinka", period="quarterly", rolling=2
+        )
+    )
+
+
+def test_get_amihud_illiquidity_up_and_down(recorder, risk_module):
+    for method in ("up", "down"):
+        recorder.capture(
+            risk_module.get_amihud_illiquidity(
+                period="monthly", method=method, scale=1e12
+            )
+        )
+    recorder.capture(
+        risk_module.get_amihud_illiquidity(method="down", rolling=20, scale=1e12)
+    )
+
+
+def test_get_share_turnover_variability(recorder, risk_module):
+    for method in ("volatility", "coefficient_of_variation"):
+        recorder.capture(risk_module.get_share_turnover(method=method, window=6))
+
+
+def test_get_zero_trading_days(recorder, risk_module):
+    for method in ("zero_return", "zero_volume", "liu"):
+        recorder.capture(risk_module.get_zero_trading_days(method=method))
+    recorder.capture(
+        risk_module.get_zero_trading_days(method="liu", period="monthly", rolling=12)
+    )
+
+
+def test_get_price_delay(recorder, risk_module):
+    for method in ("d1", "d2", "d3"):
+        recorder.capture(risk_module.get_price_delay(method=method))
+    recorder.capture(risk_module.get_price_delay(period="quarterly"))

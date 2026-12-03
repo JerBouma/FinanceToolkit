@@ -1,0 +1,9 @@
+,AAPL,MSFT
+DF-GLS Statistic,-0.46,-0.5478
+P-Value,0.5125,0.4764
+Lags Used,0,0
+Observations,156,156
+Critical Value 1%,-2.5802,-2.5802
+Critical Value 5%,-1.9429,-1.9429
+Critical Value 10%,-1.6152,-1.6152
+Reject Unit Root (5%),False,False

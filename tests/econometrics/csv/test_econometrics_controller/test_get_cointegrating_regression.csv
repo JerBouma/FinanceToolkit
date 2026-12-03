@@ -1,0 +1,3 @@
+Dependent,Independent,Intercept,Slope,Intercept Standard Error,Slope Standard Error,Slope t-Statistic,Slope P-Value,Long-Run Variance,Leads and Lags,Bandwidth
+AAPL,MSFT,-13.1525,0.5911,16.2412,0.0668,8.8537,0.0,1531.0461,0.0,14.0
+MSFT,AAPL,56.8896,1.4217,21.7306,0.1655,8.5918,0.0,3893.0728,0.0,14.0

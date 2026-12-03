@@ -211,3 +211,280 @@ def test_the_tests_run_without_the_mackinnon_functions_in_stattools(monkeypatch)
         cointegration_model.get_engle_granger_cointegration(series_a, series_b),
         expected_engle_granger,
     )
+
+
+def simulated_cointegrated_pair(seed: int = 2, observations: int = 400):
+    rng = np.random.default_rng(seed)
+    shocks = rng.multivariate_normal([0, 0], [[1, 0.5], [0.5, 1]], size=observations)
+    independent = np.cumsum(shocks[:, 1])
+    errors = np.zeros(observations)
+    for t in range(1, observations):
+        errors[t] = 0.6 * errors[t - 1] + shocks[t, 0]
+    return pd.Series(1 + 2 * independent + errors), pd.Series(independent)
+
+
+def test_get_phillips_ouliaris_cointegration_matches_arch():
+    # P̂u and P̂z equal arch's; for Ẑt and Ẑα arch scales some sample moments by T where the paper's
+    # formulas use T - 1, which moves them by up to about 0.3%.
+    cointegration = pytest.importorskip("arch.unitroot.cointegration")
+    dependent, independent = simulated_cointegrated_pair()
+    result = cointegration_model.get_phillips_ouliaris_cointegration(
+        dependent, independent, lags=5
+    )
+    for name, test_type, tolerance in [
+        ("Phillips-Ouliaris Statistic", "Zt", 4e-3),
+        ("Z-Alpha Statistic", "Za", 4e-3),
+        ("Pu Statistic", "Pu", 1e-10),
+        ("Pz Statistic", "Pz", 1e-10),
+    ]:
+        reference = cointegration.phillips_ouliaris(
+            dependent, independent, trend="c", test_type=test_type, bandwidth=5
+        )
+        assert result[name] == pytest.approx(reference.stat, rel=tolerance)
+    assert result["Cointegrated (5%)"]
+
+
+def test_get_phillips_ouliaris_cointegration_null_quantiles():
+    # Two independent random walks give the 5% critical values of Phillips and Ouliaris (1990) for
+    # Ẑα, P̂u and P̂z within the simulation error.
+    rng = np.random.default_rng(1)
+    draws = []
+    for _ in range(300):
+        result = cointegration_model.get_phillips_ouliaris_cointegration(
+            pd.Series(np.cumsum(rng.standard_normal(400))),
+            pd.Series(np.cumsum(rng.standard_normal(400))),
+            lags=4,
+        )
+        draws.append(
+            [
+                result["Z-Alpha Statistic"],
+                result["Pu Statistic"],
+                result["Pz Statistic"],
+            ]
+        )
+    draws = np.array(draws)
+    assert np.quantile(draws[:, 0], 0.05) == pytest.approx(-20.4935, rel=0.12)
+    assert np.quantile(draws[:, 1], 0.95) == pytest.approx(33.7130, rel=0.12)
+    assert np.quantile(draws[:, 2], 0.95) == pytest.approx(55.2202, rel=0.12)
+
+
+def test_get_gregory_hansen_cointegration_finds_a_shifted_relation(recorder):
+    # A cointegrated pair whose level shifts halfway: the Engle-Granger test misses it, the
+    # Gregory-Hansen level-shift test finds it with the break at the shift.
+    rng = np.random.default_rng(4)
+    observations = 300
+    independent = np.cumsum(rng.standard_normal(observations))
+    shift = np.where(np.arange(observations) >= 150, 8.0, 0.0)
+    dependent = 1 + independent + shift + 0.5 * rng.standard_normal(observations)
+    index = pd.date_range("2020-01-01", periods=observations, freq="D")
+    dependent, independent = pd.Series(dependent, index), pd.Series(independent, index)
+
+    engle_granger = cointegration_model.get_engle_granger_cointegration(
+        dependent, independent
+    )
+    result = cointegration_model.get_gregory_hansen_cointegration(
+        dependent, independent
+    )
+    assert not engle_granger["Cointegrated (5%)"]
+    assert result["Cointegrated (5%)"]
+    assert abs(index.get_loc(result["Break Date"]) - 150) <= 2  # noqa: PLR2004
+    recorder.capture(result.drop("Break Date").astype(float).round(4))
+    for regression in ["ct", "cs"]:
+        recorder.capture(
+            cointegration_model.get_gregory_hansen_cointegration(
+                dependent, independent, regression=regression
+            )
+            .drop("Break Date")
+            .astype(float)
+            .round(4)
+        )
+
+
+def test_get_gregory_hansen_cointegration_invalid_arguments():
+    dependent, independent = simulated_cointegrated_pair()
+    with pytest.raises(ValueError, match="regression"):
+        cointegration_model.get_gregory_hansen_cointegration(
+            dependent, independent, regression="t"
+        )
+    with pytest.raises(ValueError, match="trim"):
+        cointegration_model.get_gregory_hansen_cointegration(
+            dependent, independent, trim=0.6
+        )
+
+
+def test_cointegrating_regressions_match_arch():
+    cointegration = pytest.importorskip("arch.unitroot.cointegration")
+    dependent, independent = simulated_cointegrated_pair()
+    y, x = dependent.to_numpy(), independent.to_numpy()
+
+    dynamic = cointegration_model.get_dynamic_ols(
+        dependent, independent, leads_lags=2, bandwidth=6
+    )
+    reference = cointegration.DynamicOLS(y, x, trend="c", lags=2, leads=2).fit(
+        kernel="bartlett", bandwidth=6
+    )
+    np.testing.assert_allclose(
+        dynamic[["Slope", "Intercept"]].to_numpy(dtype=float),
+        reference.params.to_numpy()[:2],
+        rtol=1e-10,
+    )
+    np.testing.assert_allclose(
+        dynamic[["Slope Standard Error", "Intercept Standard Error"]].to_numpy(
+            dtype=float
+        ),
+        reference.std_errors.to_numpy()[:2],
+        rtol=1e-8,
+    )
+
+    for method, estimator in [
+        ("fully_modified_ols", cointegration.FullyModifiedOLS),
+        ("canonical_cointegrating_regression", cointegration.CanonicalCointegratingReg),
+    ]:
+        result = cointegration_model.get_fully_modified_ols(
+            dependent, independent, method=method, bandwidth=6
+        )
+        reference = estimator(y, x, trend="c").fit(kernel="bartlett", bandwidth=6)
+        np.testing.assert_allclose(
+            result[["Slope", "Intercept"]].to_numpy(dtype=float),
+            reference.params.to_numpy(),
+            rtol=1e-10,
+        )
+        np.testing.assert_allclose(
+            result[["Slope Standard Error", "Intercept Standard Error"]].to_numpy(
+                dtype=float
+            ),
+            reference.std_errors.to_numpy(),
+            rtol=1e-8,
+        )
+
+
+def test_get_dynamic_ols_chooses_leads_and_lags(recorder):
+    dependent, independent = simulated_cointegrated_pair()
+    result = cointegration_model.get_dynamic_ols(dependent, independent)
+    assert 0 <= result["Leads and Lags"] <= int(400 ** (1 / 3))
+    assert result["Slope"] == pytest.approx(2, abs=0.05)
+    recorder.capture(result.round(4))
+
+
+def test_get_ardl_bounds_test_matches_statsmodels():
+    ardl = pytest.importorskip("statsmodels.tsa.ardl")
+    rng = np.random.default_rng(5)
+    observations = 300
+    x = np.cumsum(rng.standard_normal(observations))
+    y = np.zeros(observations)
+    for t in range(1, observations):
+        y[t] = (
+            y[t - 1]
+            - 0.2 * (y[t - 1] - 1 - 0.8 * x[t - 1])
+            + 0.3 * (x[t] - x[t - 1])
+            + rng.standard_normal()
+        )
+    dependent, independent = pd.Series(y), pd.Series(x)
+    for regression, case in [("c", 3), ("ct", 5)]:
+        result = cointegration_model.get_ardl_bounds_test(
+            dependent, independent, regression=regression, lags=3, exogenous_lags=2
+        )
+        model = ardl.UECM(
+            dependent, 3, pd.DataFrame({"x": independent}), 2, trend=regression
+        ).fit()
+        assert result["F Statistic"] == pytest.approx(
+            model.bounds_test(case=case).stat, rel=1e-10
+        )
+        assert result["Speed of Adjustment"] == pytest.approx(
+            model.params["y.L1"], rel=1e-10
+        )
+        assert result["Long-Run Coefficient"] == pytest.approx(
+            -model.params["x.L1"] / model.params["y.L1"], rel=1e-10
+        )
+        assert result["Bounds Decision (5%)"] == "Cointegrated"
+
+
+def test_get_ardl_bounds_test_independent_walks(recorder):
+    rng = np.random.default_rng(6)
+    dependent = pd.Series(np.cumsum(rng.standard_normal(300)))
+    independent = pd.Series(np.cumsum(rng.standard_normal(300)))
+    result = cointegration_model.get_ardl_bounds_test(dependent, independent)
+    assert result["Bounds Decision (5%)"] != "Cointegrated"
+    recorder.capture(result.drop("Bounds Decision (5%)").astype(float).round(4))
+    with pytest.raises(ValueError, match="regression"):
+        cointegration_model.get_ardl_bounds_test(dependent, independent, regression="n")
+
+
+def test_get_johansen_restriction_test_matches_the_restricted_likelihood(recorder):
+    # The LR statistics equal twice the drop of the VECM log-likelihood, maximised numerically with
+    # the row of β (exclusion) or α (weak exogeneity) set to zero.
+    optimize = pytest.importorskip("scipy.optimize")
+    rng = np.random.default_rng(7)
+    observations = 300
+    leader = np.cumsum(rng.standard_normal(observations))
+    follower = np.zeros(observations)
+    unrelated = np.cumsum(rng.standard_normal(observations))
+    for t in range(1, observations):
+        follower[t] = (
+            follower[t - 1]
+            - 0.3 * (follower[t - 1] - leader[t - 1])
+            + rng.standard_normal()
+        )
+    data = pd.DataFrame(
+        {"leader": leader, "follower": follower, "unrelated": unrelated}
+    )
+    result = cointegration_model.get_johansen_restriction_test(data, rank=1)
+
+    s00, s01, s11, n = cointegration_model.get_johansen_moments(data.to_numpy(), 0, 1)
+    eigenvalues = cointegration_model.get_reduced_rank_eigenvalues(s00, s01, s11)
+    unrestricted = np.linalg.slogdet(s00)[1] + np.log(1 - eigenvalues[0])
+
+    def log_determinant(parameters, beta_mask, alpha_mask):
+        alpha = parameters[:3].reshape(3, 1) * alpha_mask
+        beta = parameters[3:].reshape(3, 1) * beta_mask
+        covariance = (
+            s00
+            - alpha @ beta.T @ s01.T
+            - s01 @ beta @ alpha.T
+            + alpha @ beta.T @ s11 @ beta @ alpha.T
+        )
+        return np.linalg.slogdet(covariance)[1]
+
+    for position, name in enumerate(data.columns):
+        mask = np.ones((3, 1))
+        mask[position] = 0
+        for column, masks in [
+            ("Exclusion Statistic", (mask, np.ones((3, 1)))),
+            ("Weak Exogeneity Statistic", (np.ones((3, 1)), mask)),
+        ]:
+            best = min(
+                optimize.minimize(
+                    log_determinant, rng.standard_normal(6), args=masks, method="BFGS"
+                ).fun
+                for _ in range(5)
+            )
+            assert result.loc[name, column] == pytest.approx(
+                n * (best - unrestricted), rel=1e-4, abs=1e-4
+            )
+
+    assert not result.loc["leader", "Reject Weak Exogeneity (5%)"]
+    assert result.loc["follower", "Reject Weak Exogeneity (5%)"]
+    assert not result.loc["unrelated", "Reject Exclusion (5%)"]
+    recorder.capture(result.astype(float).round(4))
+
+
+def test_get_johansen_moments_match_statsmodels_eigenvalues():
+    vecm = pytest.importorskip("statsmodels.tsa.vector_ar.vecm")
+    rng = np.random.default_rng(8)
+    data = np.cumsum(rng.standard_normal((250, 3)), axis=0)
+    for det_order in [-1, 0]:
+        eigenvalues = cointegration_model.get_reduced_rank_eigenvalues(
+            *cointegration_model.get_johansen_moments(data, det_order, 2)[:3]
+        )
+        np.testing.assert_allclose(
+            eigenvalues, np.real(vecm.coint_johansen(data, det_order, 2).eig), rtol=1e-8
+        )
+
+
+def test_get_johansen_restriction_test_needs_a_rank():
+    rng = np.random.default_rng(9)
+    data = pd.DataFrame(np.cumsum(rng.standard_normal((200, 2)), axis=0))
+    with pytest.raises(ValueError, match="rank"):
+        cointegration_model.get_johansen_restriction_test(data, rank=0)
+    with pytest.raises(ValueError, match="det_order"):
+        cointegration_model.get_johansen_restriction_test(data, rank=1, det_order=2)

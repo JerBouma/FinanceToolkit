@@ -1,0 +1,3 @@
+Dependent,Independent,F Statistic,F Lower Bound 5%,F Upper Bound 5%,t Statistic,t Lower Bound 5%,t Upper Bound 5%,Bounds Decision (5%),Speed of Adjustment,Long-Run Coefficient,Lags (Dependent),Lags (Independent)
+AAPL,MSFT,3.3893,6.56,7.3,-2.3474,-3.41,-3.69,Not Cointegrated,-0.3834,0.5106,2,1
+MSFT,AAPL,0.5812,6.56,7.3,-0.751,-3.41,-3.69,Not Cointegrated,-0.1002,0.7201,2,1

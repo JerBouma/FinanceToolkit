@@ -30,6 +30,9 @@ AAPL,Cash Return on Invested Capital,,1.075,1.1386
 AAPL,Free Cash Flow Conversion,1.0935,1.051,1.0723
 AAPL,Free Cash Flow to EBITDA,0.8418,0.8151,0.8232
 AAPL,Percent Accruals,-0.2145,-0.163,-0.1824
+AAPL,Tax to Book Income,0.9141,0.9232,0.8504
+AAPL,Tax Expense Surprise,0.015,0.0136,-0.0073
+AAPL,Dirty Surplus,0.0368,-0.1265,0.1392
 MSFT,Gross Margin,0.684,0.6864,0.6867
 MSFT,Operating Margin,0.395,0.4184,0.4191
 MSFT,Net Profit Margin,0.3393,0.3658,0.3537
@@ -61,3 +64,6 @@ MSFT,Cash Return on Invested Capital,,0.5803,0.5312
 MSFT,Free Cash Flow Conversion,0.9602,0.9049,0.8589
 MSFT,Free Cash Flow to EBITDA,0.6878,0.6758,0.6224
 MSFT,Percent Accruals,-0.3019,-0.237,-0.2172
+MSFT,Tax to Book Income,1.0086,0.9474,1.3025
+MSFT,Tax Expense Surprise,0.0036,0.0034,0.0164
+MSFT,Dirty Surplus,0.0391,0.0057,0.045

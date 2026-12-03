@@ -212,6 +212,7 @@ _MODULES = {
         "get_invested_capital",
         "get_market_value_added",
         "get_net_operating_profit_after_taxes",
+        "get_organization_capital",
         "get_research_and_development_asset",
         "get_return_on_incremental_invested_capital",
     ],
@@ -392,6 +393,7 @@ __all__ = [
     "get_ohlson_juettner_nauroth_cost_of_capital",
     "get_ohlson_o_score",
     "get_operating_cashflow_criteria",
+    "get_organization_capital",
     "get_owner_earnings",
     "get_peer_comparison",
     "get_piotroski_score",
@@ -652,6 +654,7 @@ if TYPE_CHECKING:
         get_invested_capital,
         get_market_value_added,
         get_net_operating_profit_after_taxes,
+        get_organization_capital,
         get_research_and_development_asset,
         get_return_on_incremental_invested_capital,
     )

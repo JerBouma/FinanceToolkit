@@ -3606,3 +3606,39 @@ def test_altman_rating_equivalents(models_module):
     )
     with pytest.raises(InvalidArgumentError):
         models_module.get_altman_z_score(rating=True)
+
+
+def test_get_organization_capital(recorder, constraints_module):
+    recorder.capture(constraints_module.get_organization_capital())
+
+
+def test_organization_capital_without_inflation_builds_up_the_expenses(models_module):
+    result = models_module.get_organization_capital(
+        inflation_adjusted=False, rounding=8
+    )
+    expenses = result.loc[("AAPL", "Selling, General and Administrative Expenses")]
+    capital = result.loc[("AAPL", "Organization Capital")]
+
+    assert capital.iloc[0] == pytest.approx(expenses.iloc[0] / 0.25)
+    assert capital.iloc[1] == pytest.approx(0.85 * capital.iloc[0] + expenses.iloc[1])
+
+
+def test_organization_capital_is_nan_without_the_price_index(
+    models_module, monkeypatch, caplog
+):
+    from financetoolkit.economics.sources import bis_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        bis_model, "get_consumer_prices", lambda *args, **kwargs: pd.DataFrame()
+    )
+    result = models_module.get_organization_capital()
+
+    assert result.loc[("AAPL", "Organization Capital")].isna().all()
+    assert "consumer price index could not be retrieved" in caplog.text
+
+
+def test_organization_capital_rejects_a_depreciation_rate_outside_zero_and_one(
+    models_module,
+):
+    with pytest.raises(InvalidArgumentError, match="depreciation_rate"):
+        models_module.get_organization_capital(depreciation_rate=1.5)

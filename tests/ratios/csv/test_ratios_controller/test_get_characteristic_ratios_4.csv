@@ -1,0 +1,11 @@
+,,2020,2021,2022,2023
+AAPL,Inventory,,0.2877,-0.302,0.0901
+AAPL,Receivables,,0.0429,0.1384,0.0763
+AAPL,Gross Margin,,-0.1236,-0.0933,-0.0369
+AAPL,Selling and Administrative,,-0.2293,-0.0335,0.051
+AAPL,Effective Tax Rate,,,,0.0
+MSFT,Inventory,,0.2157,0.3771,-0.3729
+MSFT,Receivables,,0.0131,-0.011,0.0263
+MSFT,Gross Margin,,-0.0199,0.0,-0.0047
+MSFT,Selling and Administrative,,-0.1545,-0.1641,-0.0111
+MSFT,Effective Tax Rate,,,,0.0

@@ -46,6 +46,7 @@ EIOPA = "EIOPA"
 INTERNATIONAL_MONETARY_FUND = "IMF"
 SHILLER = "Shiller"
 WORLD_BANK = "WorldBank"
+INTERNATIONAL_LABOUR_ORGANIZATION = "ILO"
 IMF_PORTWATCH = "IMFPortWatch"
 CBOE = "Cboe"
 STOXX = "STOXX"
@@ -334,6 +335,8 @@ POLICIES: dict[str, CachePolicy] = {
     # of economies and aggregates rarely changes.
     f"{WORLD_BANK}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     f"{WORLD_BANK}.economies": CachePolicy(ttl_seconds=30 * DAY),
+    # The ILO modelled estimates are yearly, re-estimated a few times a year.
+    f"{INTERNATIONAL_LABOUR_ORGANIZATION}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     # PortWatch adds the latest days once a week, on Tuesdays, and the chokepoints rarely.
     f"{IMF_PORTWATCH}.chokepoint_transits": CachePolicy(ttl_seconds=DAY),
     f"{IMF_PORTWATCH}.chokepoints": CachePolicy(ttl_seconds=30 * DAY),

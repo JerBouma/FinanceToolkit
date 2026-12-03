@@ -58,6 +58,7 @@ from financetoolkit.economics.sources import (
     freddie_mac_model,
     gmdb_model,
     ibge_model,
+    ilo_model,
     imf_model,
     macrohistory_model,
     mof_model,
@@ -180,6 +181,18 @@ SOURCES = {
         lambda: eurostat_model.get_job_vacancy_rate(YEARLY_START, END),
         "Euro Area",
         "quarterly",
+    ),
+    "Eurostat labour cost index": (
+        lambda: eurostat_model.get_labour_cost_index(YEARLY_START, END),
+        "Euro Area",
+        "quarterly",
+        (80, 200),
+    ),
+    "BLS average hourly earnings": (
+        bls_model.get_average_hourly_earnings,
+        "United States",
+        "monthly",
+        (20, 100),
     ),
     "Eurostat capacity utilisation": (
         lambda: eurostat_model.get_capacity_utilization(START, END),
@@ -947,6 +960,18 @@ STATIC_SOURCES = {
         lambda: world_bank_model.get_indicator("FI.RES.TOTL.CD", "total reserves"),
         "United States",
         (1e10, 1e13),
+    ),
+    "World Bank labour force participation rate": (
+        lambda: world_bank_model.get_indicator(
+            "SL.TLF.CACT.ZS", "labour force participation rate"
+        ),
+        "United States",
+        (40, 80),
+    ),
+    "ILO labour income share": (
+        ilo_model.get_labour_income_share,
+        "United States",
+        (0.3, 0.8),
     ),
     "World Bank reserves in months of imports": (
         lambda: world_bank_model.get_indicator(

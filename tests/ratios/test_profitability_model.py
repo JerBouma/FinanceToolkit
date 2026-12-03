@@ -300,3 +300,9 @@ def test_operating_return_on_assets_and_continuing_operations_margin():
     assert profitability_model.get_continuing_operations_profit_margin(
         99803.0, 394328.0
     ) == pytest.approx(0.253096, abs=1e-6)
+
+
+def test_get_cash_return_on_equity():
+    assert profitability_model.get_cash_return_on_equity(
+        pd.Series([300.0]), pd.Series([1200.0])
+    ).iloc[0] == pytest.approx(0.25)

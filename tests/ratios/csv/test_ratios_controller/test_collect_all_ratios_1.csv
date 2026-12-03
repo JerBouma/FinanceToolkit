@@ -7,6 +7,7 @@ AAPL,Cash Conversion Cycle,,,-0.1803,-0.1359
 AAPL,Cash Conversion Efficiency,,-0.0323,0.0892,-0.069
 AAPL,Receivables Turnover,,,-0.1608,-0.0824
 AAPL,Inventory Turnover Ratio,,,-0.031,-0.0209
+AAPL,Cash Turnover Ratio,,,0.4922,-0.0184
 AAPL,Accounts Payable Turnover Ratio,,,-0.143,-0.1014
 AAPL,SGA-to-Revenue Ratio,,-0.1721,0.0595,0.0222
 AAPL,Fixed Asset Turnover,,,0.0019,-0.0721
@@ -48,6 +49,7 @@ AAPL,Effective Tax Rate,,-0.078,0.2182,-0.0917
 AAPL,Return on Assets,,,0.0109,-0.0303
 AAPL,Operating Return on Assets,,,0.0513,-0.0451
 AAPL,Cash Return on Assets,,,0.1259,-0.0971
+AAPL,Cash Return on Equity,,,0.3255,-0.0875
 AAPL,Return on Equity,,,0.19,-0.02
 AAPL,Return on Invested Capital,,,0.0719,0.046
 AAPL,Return on Net Operating Assets,,,-0.777,-0.1062
@@ -89,6 +91,9 @@ AAPL,(EBITDA - CapEx) Interest Coverage,,0.6928,-0.0092,-0.2857
 AAPL,Cash Interest Coverage,,0.5841,0.0265,-0.3069
 AAPL,FFO to Debt,,0.2505,0.2063,0.1623
 AAPL,DCF to Debt,,0.4872,1.9913,0.1609
+AAPL,FOCF to Debt,,0.1348,0.2355,0.0657
+AAPL,Short-Term Debt Ratio,,0.0156,0.3933,-0.107
+AAPL,Debt to Enterprise Value,,-0.1424,0.3502,
 AAPL,Degree of Operating Leverage,,,-0.3617,0.2432
 AAPL,Degree of Financial Leverage,,,-0.4428,0.164
 AAPL,Degree of Total Leverage,,,-0.6443,0.4471
@@ -109,6 +114,7 @@ AAPL,Earnings Yield,,0.2808,0.4882,
 AAPL,Dividend Payout Ratio,,-0.377,-0.0268,0.0417
 AAPL,Dividend Yield,,-0.7528,0.4378,
 AAPL,Weighted Dividend Yield,,-0.2021,0.4483,
+AAPL,Dividend Growth,,,1.0777,
 AAPL,Price-to-Cash-Flow,,-0.0016,-0.3967,
 AAPL,Price-to-Free-Cash-Flow,,0.0163,-0.4092,
 AAPL,Price-to-Sales,,-0.0338,-0.3429,
@@ -130,6 +136,7 @@ AAPL,EV-to-Invested-Capital,,-0.0812,-0.27,
 AAPL,Price-to-Tangible-Book,,0.3335,-0.1181,
 AAPL,Net Share Issuance,,,0.2286,-0.0011
 AAPL,Composite Equity Issuance,,,,
+AAPL,Composite Debt Issuance,,,,
 AAPL,Net External Financing,,,-0.0736,0.0203
 MSFT,Days of Inventory Outstanding,,,0.1736,-0.0691
 MSFT,Days of Sales Outstanding,,,-0.004,0.0566
@@ -139,6 +146,7 @@ MSFT,Cash Conversion Cycle,,,-0.0641,-0.0508
 MSFT,Cash Conversion Efficiency,,0.0761,-0.0164,-0.0797
 MSFT,Receivables Turnover,,,0.004,-0.0536
 MSFT,Inventory Turnover Ratio,,,-0.1479,0.0742
+MSFT,Cash Turnover Ratio,,,0.3391,0.1628
 MSFT,Accounts Payable Turnover Ratio,,,-0.0277,-0.0318
 MSFT,SGA-to-Revenue Ratio,,-0.1314,-0.0682,0.0237
 MSFT,Fixed Asset Turnover,,,-0.0785,-0.1432
@@ -180,6 +188,7 @@ MSFT,Effective Tax Rate,,-0.1624,-0.0516,0.4473
 MSFT,Return on Assets,,,0.0792,-0.1053
 MSFT,Operating Return on Assets,,,0.0842,-0.0452
 MSFT,Cash Return on Assets,,,0.0547,-0.1153
+MSFT,Cash Return on Equity,,,-0.0212,-0.1858
 MSFT,Return on Equity,,,0.0015,-0.1766
 MSFT,Return on Invested Capital,,,0.0967,-0.1231
 MSFT,Return on Net Operating Assets,,,-0.2308,-0.2856
@@ -221,6 +230,9 @@ MSFT,(EBITDA - CapEx) Interest Coverage,,0.3386,0.3792,0.0528
 MSFT,Cash Interest Coverage,,,,
 MSFT,FFO to Debt,,,,
 MSFT,DCF to Debt,,0.7945,0.2969,0.2438
+MSFT,FOCF to Debt,,0.2996,0.2842,-0.0672
+MSFT,Short-Term Debt Ratio,,1.2555,-0.6233,0.9502
+MSFT,Debt to Enterprise Value,,-0.3716,0.2787,
 MSFT,Degree of Operating Leverage,,,-0.4126,-0.165
 MSFT,Degree of Financial Leverage,,,-0.1892,-1.0865
 MSFT,Degree of Total Leverage,,,-0.5238,-1.0723
@@ -241,6 +253,7 @@ MSFT,Earnings Yield,,-0.0759,0.6799,
 MSFT,Dividend Payout Ratio,,-0.2112,-0.0754,0.0975
 MSFT,Dividend Yield,,-0.2722,0.5487,
 MSFT,Weighted Dividend Yield,,-0.2711,0.5533,
+MSFT,Dividend Growth,,,0.0385,
 MSFT,Price-to-Cash-Flow,,0.1839,-0.3909,
 MSFT,Price-to-Free-Cash-Flow,,0.2069,-0.3913,
 MSFT,Price-to-Sales,,0.274,-0.4009,
@@ -262,4 +275,5 @@ MSFT,EV-to-Invested-Capital,,0.0083,-0.5433,
 MSFT,Price-to-Tangible-Book,,0.2038,-0.3194,
 MSFT,Net Share Issuance,,,0.1843,0.013
 MSFT,Composite Equity Issuance,,,,
+MSFT,Composite Debt Issuance,,,,
 MSFT,Net External Financing,,,-0.1474,0.3345

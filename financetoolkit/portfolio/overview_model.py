@@ -1432,14 +1432,20 @@ def get_turnover(
 ) -> pd.DataFrame:
     """
     The turnover of a portfolio per day, the value traded as a share of the value held, as
-    defined in pyfolio (Quantopian) by get_turnover:
+    defined in pyfolio (Quantopian) by get_turnover.
 
-    - Traded Value_t = Σ |volume × price| of the day's transactions
-    - Gross Value_t = Σ_i |value of position i| (pyfolio's "actual gross book")
-    - Turnover_t = Traded Value_t / ((Gross Value_t + Gross Value_t-1) / 2), the average of
-      the gross value of the day and the day before (half the gross value on the first
-      day), or Traded Value_t / Net Value_t over the net value (pyfolio's
-      "portfolio_value"), Net Value_t = Σ_i value of position i.
+    The formula is as follows, with Volume_k and Price_k the units and price of each of the K
+    transactions of the day and Value_i the value of each of the N positions:
+
+    - Traded Value_t = sum(k=1..K, abs(Volume_k * Price_k))
+    - Gross Value_t = sum(i=1..N, abs(Value_i))
+    - Net Value_t = sum(i=1..N, Value_i)
+    - Turnover_t = Traded Value_t / ((Gross Value_t + Gross Value_{t-1}) / 2)
+    - Turnover_t = Traded Value_t / Net Value_t
+
+    The first turnover divides by the average of the gross value (pyfolio's "actual gross
+    book") of the day and the day before, half the gross value on the first day; the second
+    by the net value (pyfolio's "portfolio_value").
 
     A purchase of a whole portfolio in one day is a turnover of 2 on that day, as the
     gross value averages to half its size.
@@ -1477,9 +1483,10 @@ def get_gross_leverage(position_values: pd.DataFrame) -> pd.DataFrame:
     The gross leverage of a portfolio per day: its long and short positions together as a
     multiple of its net value.
 
-    It is defined in pyfolio (Quantopian) by gross_lev:
+    It is defined in pyfolio (Quantopian) by gross_lev. The formula is as follows, with
+    Value_i the value of each of the N positions:
 
-    - Gross Leverage_t = Σ_i |value of position i| / Σ_i value of position i
+    - Gross Leverage_t = sum(i=1..N, abs(Value_i)) / sum(i=1..N, Value_i)
 
     A portfolio of long positions has a gross leverage of 1; short positions raise it (a
     130/30 portfolio has 1.6). The positions hold no cash, so the net value is that of the

@@ -164,9 +164,10 @@ def get_hodrick_prescott_trend(series: pd.Series, smoothing: float) -> pd.Series
     of a linear system with a banded matrix. The filter is two-sided: every value of the trend
     uses observations after it, so the last values change as new data arrives.
 
-    The formula is as follows:
+    The formula is as follows, with τ the trend, y the series, I the identity and D the
+    (n - 2) by n second-difference matrix:
 
-    - (I + λ D'D) τ = y, with D the (n - 2) x n second-difference matrix
+    - (I + lambda * D' * D) * tau = y
 
     Reference: Hodrick, R. J., & Prescott, E. C. (1997). "Postwar U.S. Business Cycles: An
     Empirical Investigation." Journal of Money, Credit and Banking, 29(1), 1-16. The smoothing
@@ -241,12 +242,15 @@ def get_hamilton_trend(series: pd.Series, horizon: int, lags: int) -> pd.Series:
     looks back, so the trend at a date uses no later values, apart from the coefficients that
     every new observation re-estimates.
 
-    The formula is as follows:
+    The formula is as follows, with h = `horizon` and p = `lags`:
 
-    - yₜ₊ₕ = β₀ + β₁·yₜ + β₂·yₜ₋₁ + ... + βₚ·yₜ₋ₚ₊₁ + vₜ₊ₕ, fitted by least squares
-    - Trend at t + h: the fitted value, and the cycle vₜ₊ₕ the residual; the first h + p - 1
-      dates have none
-    - h = 8 and p = 4 for quarterly data, two years ahead from the last year of values
+    - y_{t+h} = beta_0 + sum(j=1..p, beta_j * y_{t-j+1}) + v_{t+h}
+    - Trend_{t+h} = hat(y_{t+h})
+    - Cycle_{t+h} = v_{t+h}
+
+    The first line is fitted by least squares, the trend is its fitted value and the cycle
+    its residual; the first h + p - 1 dates have none. For quarterly data h = 8 and p = 4,
+    two years ahead from the last year of values.
 
     Reference: Hamilton, J.D. (2018). "Why You Should Never Use the Hodrick-Prescott Filter."
     The Review of Economics and Statistics, 100(5), 831-843.
@@ -295,16 +299,24 @@ def get_beveridge_nelson_trend(
     autoregressive coefficients, which turns the small and noisy cycle of a freely estimated
     autoregression into a persistent one of business cycle size (the "BN filter").
 
-    The formula is as follows:
+    The formula is as follows, with μ the average growth, δ the signal-to-noise ratio,
+    X_t = (x_t, ..., x_t-p+1)' and F the companion matrix of the autoregression:
 
-    - xₜ = Δyₜ - μ, the growth minus its average μ, with the values before the first one backcast
-      at the average (xₜ = 0), as Kamber, Morley and Wong (2018) do
-    - Without δ: xₜ = φ₁·xₜ₋₁ + ... + φₚ·xₜ₋ₚ + eₜ, fitted by least squares
-    - With δ: ρ = φ₁ + ... + φₚ = 1 - 1 / √δ, and xₜ - ρ·xₜ₋₁ = φ*₁·Δxₜ₋₁ + ... + φ*ₚ₋₁·Δxₜ₋ₚ₊₁ + eₜ
-      (the Dickey-Fuller form) fitted by least squares, with φ*ⱼ = -(φⱼ₊₁ + ... + φₚ)
-    - Cycle: cₜ = -e₁'·F·(I - F)⁻¹·Xₜ, with Xₜ = (xₜ, ..., xₜ₋ₚ₊₁)' and F the companion matrix of the
-      autoregression, minus the expected growth above average over every later period
-    - Trend: τₜ = yₜ - cₜ, missing on the first date, which has no growth
+    - x_t = Delta y_t - mu
+    - x_t = sum(j=1..p, phi_j * x_{t-j}) + e_t
+    - x_t - rho * x_{t-1} = sum(j=1..p-1, psi_j * Delta x_{t-j}) + e_t
+    - rho = 1 - 1 / sqrt(delta)
+    - rho = sum(j=1..p, phi_j)
+    - psi_j = -sum(i=j+1..p, phi_i)
+    - Cycle_t = -e_1' * F * (I - F)^(-1) * X_t
+    - Trend_t = y_t - Cycle_t
+
+    The values of x before the first one are backcast at the average (x_t = 0), as Kamber,
+    Morley and Wong (2018) do. Without δ the second line is fitted by least squares; with δ
+    the third (the Dickey-Fuller form) is, with ρ set by the fourth line, and the fifth and
+    sixth lines give the coefficients φ_j back. The cycle is minus the expected growth above
+    average over every later period, and the trend is missing on the first date, which has
+    no growth.
 
     References:
     - Beveridge, S. and Nelson, C.R. (1981). "A New Approach to Decomposition of Economic Time
@@ -403,12 +415,15 @@ def get_baxter_king_cycle(
     shifted so they add up to zero, which removes a trend up to a quadratic one. The first and
     last `each_side` dates have no cycle.
 
-    The formula is as follows:
+    The formula is as follows, with K = `each_side` and B_j the ideal band-pass weights (see
+    `get_band_pass_weights`):
 
-    - cₜ = Σ(j=-K..K) aⱼ·yₜ₋ⱼ, with K = `each_side`
-    - aⱼ = Bⱼ - θ, with θ = Σ(j=-K..K) Bⱼ / (2K + 1), and B₋ⱼ = Bⱼ the ideal band-pass weights
-      (see `get_band_pass_weights`)
-    - 6 to 32 quarters with K = 12 for quarterly data
+    - Cycle_t = sum(j=-K..K, a_j * y_{t-j})
+    - a_j = B_j - theta
+    - theta = sum(j=-K..K, B_j) / (2 * K + 1)
+    - B_{-j} = B_j
+
+    For quarterly data the cycles kept are 6 to 32 quarters with K = 12.
 
     Reference: Baxter, M. and King, R.G. (1999). "Measuring Business Cycles: Approximate
     Band-Pass Filters for Economic Time Series." The Review of Economics and Statistics,
@@ -454,13 +469,18 @@ def get_christiano_fitzgerald_cycle(
     every date (unlike Baxter-King) at the cost of revisions to the last values. The drift is
     removed first, as Christiano and Fitzgerald recommend for a random walk with drift.
 
-    The formula is as follows:
+    The formula is as follows, for t = 1 to T, with z the series without its drift, B_j the
+    ideal band-pass weights (see `get_band_pass_weights`) and C the weights of the first and
+    last values:
 
-    - ỹₜ = yₜ - (t - 1)·(y_T - y₁) / (T - 1), the series without its drift, t = 1..T
-    - cₜ = B₀ỹₜ + Σ(j=1..T-t-1) Bⱼỹₜ₊ⱼ + B̃_T-t·ỹ_T + Σ(j=1..t-2) Bⱼỹₜ₋ⱼ + B̃ₜ₋₁·ỹ₁
-    - B̃_T-t = -B₀ / 2 - Σ(j=1..T-t-1) Bⱼ, and B̃ₜ₋₁ such that all weights add up to zero
-    - Bⱼ the ideal band-pass weights (see `get_band_pass_weights`), 6 to 32 quarters for
-      quarterly data
+    - z_t = y_t - (t - 1) * (y_T - y_1) / (T - 1)
+    - Cycle_t = B_0 * z_t + sum(j=1..T-t-1, B_j * z_{t+j}) + C_{T-t} * z_T + sum(j=1..t-2, B_j * z_{t-j}) +
+      C_{t-1} * z_1
+    - C_{T-t} = -B_0 / 2 - sum(j=1..T-t-1, B_j)
+    - C_{t-1} = -(B_0 + sum(j=1..T-t-1, B_j) + C_{T-t} + sum(j=1..t-2, B_j))
+
+    The last line makes all weights add up to zero. For quarterly data the cycles kept are 6
+    to 32 quarters.
 
     Reference: Christiano, L.J. and Fitzgerald, T.J. (2003). "The Band Pass Filter."
     International Economic Review, 44(2), 435-465.
@@ -959,7 +979,7 @@ def apply_transform(
     so the first window - 1 periods and the periods after a gap are missing, as are logs of
     values that are not positive.
 
-    The steps are as follows:
+    The steps are:
 
     - sma:n, ema:n, wma:n, median:n: the simple (equally weighted), exponential (seeded with
       the simple average of the first n values), weighted (linear weights n for the latest

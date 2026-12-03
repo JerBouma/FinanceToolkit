@@ -23,14 +23,15 @@ def get_normalized_earnings(
     growth of the company over the cycle. Graham and Dodd (1934) valued shares on the average earnings
     of seven to ten years for the same reason.
 
-    The formula is as follows:
+    The formula is as follows, with Earnings_t and Scale_t those of the N = `window` periods up to the
+    current one and Scale the current scale:
 
-        - Average earnings: Normalized Earnings = Average of Earnings over the window
-        - Average margin or return: Normalized Earnings = Average of (Earnings / Scale) over the
-          window * Current Scale
+    - Normalized Earnings = sum(t=1..N, Earnings_t) / N
+    - Normalized Earnings = sum(t=1..N, Earnings_t / Scale_t) / N * Scale
 
-    with the Scale the revenue (for the margin) or the capital at the start of each period (for the
-    return on capital).
+    The first line is the average earnings, the second the average margin or return, with the Scale
+    the revenue (for the margin) or the capital at the start of each period (for the return on
+    capital). The averages take the periods with a value, at least `min_periods` of them.
 
     Args:
         income (pd.DataFrame): The earnings per ticker (rows) and period (columns), such as the

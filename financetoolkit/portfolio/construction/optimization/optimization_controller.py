@@ -1600,16 +1600,19 @@ class OptimizationConstruction:
         of each half with a share γ of what the other half tells about it, and then splits as
         HRP does on the augmented blocks.
 
-        For a cluster split into halves with covariance blocks A and D and the block B
-        between them, the formula is as follows:
+        For a cluster split into halves with covariance blocks A and D and the block B between
+        them, M the step-up matrix that spreads the assets of the other half over those of this
+        one (the identity for halves of equal size), 1 a vector of ones and Var_IV the variance
+        of the inverse variance portfolio of a block, the formula is as follows:
 
-        - A_c = A - γ B D⁻¹ B'
-        - Ã = (I - γ B D⁻¹ M')⁻¹ A_c, made symmetric, with M the step-up matrix that spreads
-          the assets of the other half over those of this one (the identity for halves of
-          equal size), so that Ã⁻¹1 = A_c⁻¹(1 - γ B D⁻¹ M'1), the minimum variance
-          weights of the half up to a scale.
-        - α = 1 - ν(Ã) / (ν(Ã) + ν(D̃)), the share of the first half, with ν the
-          variance of the inverse variance portfolio of a block.
+        - A_c = A - gamma * B * D^(-1) * B'
+        - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
+        - A_tilde^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
+        - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
+
+        A_tilde is made symmetric, and by the third line its inverse gives the minimum variance
+        weights of the half up to a scale. D_tilde is the same for the other half and α is the
+        share of the first half.
 
         The halves are then split further on Ã and D̃. The assets are clustered and
         ordered as in Hierarchical Risk Parity, so γ = 0 gives its weights.
@@ -1784,17 +1787,18 @@ class OptimizationConstruction:
         CVaR guards the tail); stacking combines them by how they hold up rather than choosing
         one.
 
-        The formula is as follows:
+        The formula is as follows, with W the N by K matrix whose column k holds the weights of
+        method k optimized on all periods, and v the weights the final method gives the K
+        portfolios:
 
-        - w = W v, with W the N × K matrix whose column k holds the weights of method k
-          optimized on all periods, and v the weights the final method gives the K
-          portfolios.
-        - The final method is optimized on the returns of the K portfolios. With folds,
-          the periods are cut into that many consecutive blocks; for each block the
-          methods are optimized on the other periods and their portfolios earn the
-          block's returns, so every return the final method sees is out of sample (a
-          K-fold cross-validation without shuffling). Without folds it uses the
-          in-sample returns R W, which favours the methods that fit the past best.
+        - w = W * v
+
+        The final method is optimized on the returns of the K portfolios. With folds,
+        the periods are cut into that many consecutive blocks; for each block the
+        methods are optimized on the other periods and their portfolios earn the
+        block's returns, so every return the final method sees is out of sample (a
+        K-fold cross-validation without shuffling). Without folds it uses the
+        in-sample returns R W, which favours the methods that fit the past best.
 
         For more information, see the following sources:
 
@@ -2861,7 +2865,7 @@ class OptimizationConstruction:
         The drawdowns D_t = u_t - Y_t are those of the uncompounded cumulative return
         Y_t = Σ_(s≤t) X_s below its running peak u_t = max(0, max_(s≤t) Y_s), from u_0 = 0.
 
-        The objectives are:
+        There are two objectives.
 
         - The minimum risk: minimize ρ(w), at the target return μ'w = target when given.
         - The maximum ratio: maximize (μ - r_f)'w / ρ(w) with the Charnes-Cooper
@@ -3151,10 +3155,10 @@ class OptimizationConstruction:
         of the risk aversion). The algorithm starts at the portfolio with the highest
         expected return (λ = ∞) and lowers λ. For the assets strictly between their bounds
         (the free assets F, the others B are at a bound) the first-order conditions are a
-        linear system:
+        linear system. The formula is as follows, with e a vector of ones:
 
-        - Σ_FF w_F + γ 1 = λ μ_F - Σ_FB w_B
-        - 1'w_F = 1 - 1'w_B
+        - Sigma_FF * w_F + gamma * e = lambda * mu_F - Sigma_FB * w_B
+        - e' * w_F = 1 - e' * w_B
 
         so the weights are affine in λ until a free asset reaches a bound or the gradient
         (Σw)_j - λ μ_j + γ of a bound asset changes sign, which frees it. That λ is a corner.
@@ -3319,16 +3323,22 @@ class OptimizationConstruction:
         expected returns are the noisiest input of a mean-variance optimization, and the worst
         case penalizes the portfolios whose return rests most on them.
 
-        With μ the annualized expected returns, Σ the annualized covariance matrix,
-        Σ_μ = Σ × (periods per year) / T the covariance of the annualized average over T
-        periods and α the confidence level, the worst-case return R(w) is:
+        With μ the annualized expected returns, Σ the annualized covariance matrix, P the
+        periods per year, Σ_μ the covariance of the annualized average over T periods, α the
+        confidence level and n the number of assets, the formula of the worst-case return R(w)
+        is as follows:
 
-        - An ellipsoid: μ'w - κ √(w'Σ_μ w) with κ² = χ²_n(α), the lowest return over the
-          joint confidence ellipsoid of the n expected returns (Goldfarb and Iyengar,
-          2003).
-        - A box: μ'w - δ'|w| with δ_i = z_(1+α)/2 √(Σ_μ,ii), the lowest return when each
-          expected return can lie anywhere in its own confidence interval (Tütüncü and
-          Koenig, 2004).
+        - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
+        - Box Return = mu' * w - delta' * abs(w)
+        - where Sigma_mu = Sigma * P / T
+        - where kappa^2 = Chi Sq Inv(alpha, n)
+        - where delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
+
+        The ellipsoid gives the lowest return over the joint confidence ellipsoid of the n
+        expected returns (Goldfarb and Iyengar, 2003), the box the lowest return when each
+        expected return can lie anywhere in its own confidence interval (Tütüncü and Koenig,
+        2004). Chi Sq Inv(α, n) is the α quantile of the chi-squared distribution with n degrees
+        of freedom and Phi_inv the inverse of the standard normal distribution function.
 
         The objectives replace the expected return μ'w by R(w):
 

@@ -487,10 +487,11 @@ class ETF:
         them. That says, for example, how many of the smallest holdings weigh as much as the
         largest one.
 
-        The formula is as follows:
+        The formula is as follows, with the N lines of a fund ranked from the largest (1) to the smallest (N) and
+        Smallest Weight_n the weight of the n smallest:
 
-        - Cumulative Weight i = Σ Weight j over the holdings j at least as large as holding i
-        - Weight of the n smallest = Total Weight - Cumulative Weight of the (n + 1)th smallest
+        - Cumulative Weight_i = sum(j=1..i, Weight_j)
+        - Smallest Weight_n = Total Weight - Cumulative Weight_{N-n}
 
         Also known as: fund holdings, ETF constituents, fund portfolio.
 
@@ -1273,10 +1274,10 @@ class ETF:
         Also known as: fund concentration, top 10 weight, Herfindahl index, effective number of
         holdings.
 
-        The formula for the Herfindahl-Hirschman index is as follows:
+        The formula for the Herfindahl-Hirschman index is as follows, with w_i the weight of each of the N holdings:
 
-        - Herfindahl-Hirschman Index = Σ (w / Σ w)², with w the weight of every holding
-        - Effective Number of Holdings = 1 / Herfindahl-Hirschman Index
+        - Herfindahl Hirschman Index = sum(i=1..N, (w_i / sum(j=1..N, w_j))^2)
+        - Effective Number of Holdings = 1 / Herfindahl Hirschman Index
 
         Args:
             merge_share_classes (bool, optional): Whether to merge the share classes of one issuer
@@ -1418,9 +1419,9 @@ class ETF:
 
         Also known as: active share, portfolio difference, deviation from the benchmark.
 
-        The formula is as follows:
+        The formula is as follows, over the N holdings of either fund:
 
-        - Active Share = 1/2 * SUM(|Weight Fund i - Weight Other Fund i|)
+        - Active Share = 1 / 2 * sum(i=1..N, abs(Weight Fund_i - Weight Other Fund_i))
 
         For more information, see the following paper:
 

@@ -725,10 +725,10 @@ class StabilityEconomics:
         - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
           No. 218.
 
-        The formula is as follows:
+        The formula is as follows, with X(t-4) the value four quarters earlier:
 
-        - New Credit (t) = Credit (t) - Credit (t - 4 quarters)
-        - Credit Impulse (t) = New Credit (t) / GDP (t) - New Credit (t - 4 quarters) / GDP (t - 4 quarters)
+        - New Credit = Credit - Credit(t-4)
+        - Credit Impulse = New Credit / GDP - New Credit(t-4) / GDP(t-4)
 
         The new credit is that of the last year, against the GDP of that year, and the impulse compares it with the
         year before, the year-over-year impulse of Biggs. Credit is the Bank for International Settlements' total
@@ -1554,12 +1554,14 @@ class StabilityEconomics:
 
         Davis, S. J. (2016). An Index of Global Economic Policy Uncertainty. Macroeconomic Review, October.
 
-        The formula is as follows:
+        The Share is that of each newspaper and month, with Articles the articles about the economy, policy and
+        uncertainty; the Scaled Share divides it by the newspaper's standard deviation of the share over the base period
+        (Share Deviation); Average Scaled Share is the average over the newspapers and Base Average its average over the
+        base period. The formula is as follows:
 
-        - Share = Articles about the Economy, Policy and Uncertainty / All Articles, per newspaper and month
-        - Scaled Share = Share / Standard Deviation of the Share over the Base Period, per newspaper
-        - Economic Policy Uncertainty = 100 × Average Scaled Share / Average of the Average Scaled Share over the
-          Base Period
+        - Share = Articles / All Articles
+        - Scaled Share = Share / Share Deviation
+        - Economic Policy Uncertainty = 100 * Average Scaled Share / Base Average
 
         Several national indices are built by other authors with the same method, as cited in
         the data file (such as Arbatli, Davis, Ito and Miake (2019) for Japan and Davis, Liu and
@@ -1669,11 +1671,13 @@ class StabilityEconomics:
         Caldara, D., & Iacoviello, M. (2022). Measuring Geopolitical Risk. American Economic Review, 112(4),
         1194-1225.
 
-        The formula is as follows:
+        The Share is that of each month, with Articles the articles about geopolitical risk, Base Average the average
+        share over 1985 to 2019 and Country Articles the articles about geopolitical risk that mention the country. The
+        formula is as follows:
 
-        - Share = Articles about Geopolitical Risk / All Articles, per month
-        - Geopolitical Risk Index = 100 × Share / Average Share over 1985 to 2019
-        - Country Share = Articles about Geopolitical Risk that mention the Country / All Articles
+        - Share = Articles / All Articles
+        - Geopolitical Risk Index = 100 * Share / Base Average
+        - Country Share = Country Articles / All Articles
 
         The data is downloaded from https://www.matteoiacoviello.com/gpr.htm and is open access
         under the Creative Commons BY license, crediting the authors and the website.

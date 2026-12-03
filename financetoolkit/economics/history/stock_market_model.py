@@ -24,12 +24,12 @@ def get_excess_cape_yield(
     - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project Syndicate,
       November 2020.
 
-    The formula is as follows:
+    The formula is as follows, with CPI(t-k) the index of k = 12 * `inflation_years` months earlier:
 
-    - CAPE Yield (t) = 1 / CAPE (t)
-    - Trailing Inflation (t) = (CPI (t) / CPI (t - 120 months)) ^ (1 / 10) - 1
-    - Real Bond Yield (t) = Long Interest Rate (t) - Trailing Inflation (t)
-    - Excess CAPE Yield (t) = CAPE Yield (t) - Real Bond Yield (t)
+    - CAPE Yield = 1 / CAPE
+    - Trailing Inflation = (CPI / CPI(t-k))^(1 / `inflation_years`) - 1
+    - Real Bond Yield = Long Interest Rate - Trailing Inflation
+    - Excess CAPE Yield = CAPE Yield - Real Bond Yield
 
     Args:
         cape (pd.Series): The CAPE ratio, indexed by consecutive months.
@@ -72,10 +72,11 @@ def get_equity_bond_yield_gap(
 
     - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
 
-    The formula is as follows:
+    The earnings are those of the twelve months up to the period. The formula is as follows, with Equity Bond Yield
+    Gap the column Equity-Bond Yield Gap:
 
-    - Earnings Yield (t) = Earnings (t) / Price (t), with the earnings of the twelve months up to t
-    - Equity-Bond Yield Gap (t) = Earnings Yield (t) - Long Interest Rate (t)
+    - Earnings Yield = Earnings / Price
+    - Equity Bond Yield Gap = Earnings Yield - Long Interest Rate
 
     Args:
         price (pd.Series): The stock market index level.

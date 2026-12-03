@@ -282,7 +282,7 @@ class ProfitabilityModels:
             - ATO = Revenue / Average Net Operating Assets
             - RNOA = PM * ATO
 
-        The balance sheet is split into operating and financial items as follows:
+        The balance sheet is split into operating and financial items:
 
             - Financial assets: the cash and cash equivalents, the short term investments and the
             long term investments. Nissim and Penman treat the marketable securities as financial;

@@ -231,6 +231,26 @@ class PricesEconomics:
         Also known as: CPI, cost of living index, core CPI, CPI components, energy prices,
         food prices, shelter costs.
 
+        Data source:
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - OECD, Key economic indicators, consumer price index (DSD_KEI@DF_KEI, CP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_KEI%40DF_KEI&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -504,6 +524,32 @@ class PricesEconomics:
         inflation, energy inflation, food inflation, services inflation, shelter inflation, PCE
         inflation, core PCE, PCE deflator, three-month annualized inflation, inflation momentum.
 
+        Data source:
+        - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI annual rate 00: all items (D7G7):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - International Monetary Fund, Consumer Price Index, year-over-year change (CPI, YOY_PCH_PA_PT):
+          https://data.imf.org/en/datasets/IMF.STA:CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and core, seasonally adjusted (CPIAUCSL, CPILFESL):
+          https://fred.stlouisfed.org/series/CPIAUCSL
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and core, seasonally adjusted (CUSR0000SA0, CUSR0000SA0L1E):
+          https://data.bls.gov/timeseries/CUSR0000SA0
+        - U.S. Bureau of Economic Analysis, PCE and core PCE price indices (DPCERG, DPCCRG):
+          https://apps.bea.gov/national/Release/TXT/NipaDataM.txt
+        - Global Macro Database, Inflation rate (infl):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data), "yearly"
@@ -666,6 +712,14 @@ class PricesEconomics:
 
         Also known as: median CPI, trimmed-mean CPI, Cleveland Fed median CPI, underlying inflation, trend inflation.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Median Consumer Price Index (Federal Reserve Bank of Cleveland)
+          (MEDCPIM094SFRBCLE):
+          https://fred.stlouisfed.org/series/MEDCPIM094SFRBCLE
+        - FRED (Federal Reserve Bank of St. Louis), 16% Trimmed-Mean Consumer Price Index (Federal Reserve Bank of
+          Cleveland) (TRMMEANCPIM094SFRBCLE):
+          https://fred.stlouisfed.org/series/TRMMEANCPIM094SFRBCLE
+
         Args:
             change (str, optional): The change of the index. Options are: "year_over_year" (the change on the same
                 month a year earlier), "monthly" (the change on the month before, the figure the Cleveland Fed leads
@@ -793,6 +847,32 @@ class PricesEconomics:
 
         Also known as: real value of money, value of money, real value of cash, real return
         on cash, inflation erosion.
+
+        Data source:
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
+        - European Central Bank, Euro short-term rate (€STR) (EST/B.EU000A2X2A25.WT):
+          https://data.ecb.europa.eu/data/datasets/EST
+        - Bank of England, Sterling Overnight Index Average (SONIA) (IUDSOIA):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Bank of Japan, Uncollateralized overnight call rate (TONA) (FM01, STRDCLUCON):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Federal Reserve Bank of New York, Secured Overnight Financing Rate (SOFR):
+          https://www.newyorkfed.org/markets/reference-rates/sofr
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data.
@@ -954,6 +1034,16 @@ class PricesEconomics:
 
         Also known as: PPI, wholesale prices, factory gate prices, upstream inflation.
 
+        Data source:
+        - Eurostat, Producer prices in industry, domestic market, monthly data (sts_inppd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Producer price index, United States (PPIFID):
+          https://fred.stlouisfed.org/series/PPIFID
+        - U.S. Bureau of Labor Statistics, Producer price index, United States (WPUFD4):
+          https://data.bls.gov/timeseries/WPUFD4
+        - Bank of Japan, Corporate Goods Price Index, producer price index (PR01, PRCG20_2200000000):
+          https://www.stat-search.boj.or.jp/index_en.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -1087,6 +1177,16 @@ class PricesEconomics:
 
         Also known as: export prices, XPI, trade prices.
 
+        Data source:
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
+          https://fred.stlouisfed.org/series/IQ
+        - U.S. Bureau of Labor Statistics, Export price index, United States (EIUIQ):
+          https://data.bls.gov/timeseries/EIUIQ
+        - Bank of Japan, Corporate Goods Price Index, export price index (PR01, PRCG20_2400000000):
+          https://www.stat-search.boj.or.jp/index_en.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -1218,6 +1318,16 @@ class PricesEconomics:
         See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: import prices, MPI, trade prices.
+
+        Data source:
+        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
+          https://fred.stlouisfed.org/series/IR
+        - U.S. Bureau of Labor Statistics, Import price index, United States (EIUIR):
+          https://data.bls.gov/timeseries/EIUIR
+        - Bank of Japan, Corporate Goods Price Index, import price index (PR01, PRCG20_2600000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1379,6 +1489,8 @@ class PricesEconomics:
         gains when oil prices rise, an energy importer such as the euro area loses, as in 2022. They move the current
         account and, for commodity exporters, the exchange rate.
 
+        For more information, see the following source:
+
         - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
           "Terms of Trade and Real Gross Domestic Income".
 
@@ -1399,6 +1511,24 @@ class PricesEconomics:
         See definition: https://www.imf.org/external/np/sta/tegeipi/
 
         Also known as: terms of trade index, TOT, export to import price ratio, net barter terms of trade.
+
+        Data source:
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
+          https://fred.stlouisfed.org/series/IQ
+        - U.S. Bureau of Labor Statistics, Export price index, United States (EIUIQ):
+          https://data.bls.gov/timeseries/EIUIQ
+        - Bank of Japan, Corporate Goods Price Index, export price index (PR01, PRCG20_2400000000):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
+          https://fred.stlouisfed.org/series/IR
+        - U.S. Bureau of Labor Statistics, Import price index, United States (EIUIR):
+          https://data.bls.gov/timeseries/EIUIR
+        - Bank of Japan, Corporate Goods Price Index, import price index (PR01, PRCG20_2600000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1549,6 +1679,15 @@ class PricesEconomics:
 
         Also known as: real estate prices, property prices, housing index, price to income ratio, price to rent
         ratio, housing affordability, housing valuation.
+
+        Data source:
+        - OECD, Analytical house prices indicators, nominal and real house prices and the price-to-income and
+          price-to-rent ratios (DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, HPI, RHP, HPI_YDH, HPI_RPI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_AN_HOUSE_PRICES%40DF_HOUSE_PRICES&df[ag]=OECD.ECO.MPD
+        - Bank for International Settlements, Selected residential property prices, China (WS_SPP):
+          https://data.bis.org/topics/RPP
+        - Global Macro Database, House price index, nominal and real (HPI, rHPI):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1719,6 +1858,10 @@ class PricesEconomics:
 
         Also known as: rental prices, housing costs, rent index.
 
+        Data source:
+        - OECD, Analytical house prices indicators, rent prices (DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, RPI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_AN_HOUSE_PRICES%40DF_HOUSE_PRICES&df[ag]=OECD.ECO.MPD
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             quarterly (bool | None, optional): Whether to return the quarterly data (True) or the
@@ -1837,6 +1980,12 @@ class PricesEconomics:
         https://fred.stlouisfed.org/series/COMREPUSQ159N
 
         Also known as: commercial property price index, CRE price index.
+
+        Data source:
+        - Bank for International Settlements, Commercial property prices (WS_CPP):
+          https://data.bis.org/topics/CPP
+        - FRED (Federal Reserve Bank of St. Louis), Commercial Real Estate Prices for United States (COMREPUSQ159N):
+          https://fred.stlouisfed.org/series/COMREPUSQ159N
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1992,6 +2141,26 @@ class PricesEconomics:
         Also known as: Pink Sheet, commodity price history, long-run gold price, real gold
         price, real oil price, inflation-adjusted commodity prices, oil price in euros, gold
         price in local currency.
+
+        Data source:
+        - World Bank, Commodity Price Data (The Pink Sheet), monthly prices (CMO-Historical-Data-Monthly):
+          https://www.worldbank.org/en/research/commodity-markets
+        - Bank for International Settlements, US dollar exchange rates, monthly averages (WS_XRU):
+          https://data.bis.org/topics/XRU
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
 
         Args:
             commodity (str | list[str] | None, optional): The commodities, e.g. "Gold" or

@@ -136,6 +136,10 @@ class JobsEconomics:
 
         Also known as: household savings ratio, personal savings rate.
 
+        Data source:
+        - OECD, Household dashboard, household net saving rate (DSD_HHDASH@DF_HHDASH_INDIC, B8GS1M_B6GA):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC&df[ag]=OECD.SDD.NAD
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             quarterly (bool | None, optional): Whether to return the quarterly data (True) or the
@@ -249,6 +253,10 @@ class JobsEconomics:
         See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
 
         Also known as: household leverage ratio, debt-to-income ratio.
+
+        Data source:
+        - OECD, Household dashboard, household debt to net disposable income (DSD_HHDASH@DF_HHDASH_INDIC, LES1M_FD4):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC&df[ag]=OECD.SDD.NAD
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -401,6 +409,8 @@ class JobsEconomics:
         quarters; it needs a FRED API key, and other countries, which have no such published estimate, are left out
         with a warning (transform "hp_cycle" gives the deviation from a statistical trend for any country).
 
+        For more information, see the following papers:
+
         - Shackleton, R. (2018). "Estimating and Projecting Potential Output Using CBO's Forecasting Growth Model."
           Congressional Budget Office Working Paper 2018-03.
         - Staiger, D., Stock, J. H., & Watson, M. W. (1997). "The NAIRU, Unemployment and Monetary Policy." Journal
@@ -412,6 +422,22 @@ class JobsEconomics:
 
         Also known as: jobless rate, labor market, unemployment level, unemployment gap, labour market slack, NAIRU
         gap.
+
+        Data source:
+        - Eurostat, Unemployment by sex and age, monthly data (une_rt_m):
+          https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table
+        - Office for National Statistics, Unemployment rate, aged 16 and over, seasonally adjusted (MGSX):
+          https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms
+        - IBGE (Brazilian Institute of Geography and Statistics), PNAD Contínua unemployment rate (6381, 4099):
+          https://sidra.ibge.gov.br/tabela/6381
+        - OECD, Infra-annual labour statistics, unemployment rate (DSD_LFS@DF_IALFS_UNE_M, UNE_LF_M):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_LFS%40DF_IALFS_UNE_M&df[ag]=OECD.SDD.TPS
+        - U.S. Bureau of Labor Statistics, Unemployment rate, seasonally adjusted (LNS14000000):
+          https://data.bls.gov/timeseries/LNS14000000
+        - Global Macro Database, Unemployment rate (unemp):
+          https://www.globalmacrodata.com/documentation.html
+        - FRED (Federal Reserve Bank of St. Louis), Noncyclical Rate of Unemployment (CBO) (NROU):
+          https://fred.stlouisfed.org/series/NROU
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -609,6 +635,8 @@ class JobsEconomics:
         outside recessions over that period. The rule was calibrated on the United States; for other countries it is
         a gauge of how fast unemployment rises, and a threshold that fits their labour markets may differ.
 
+        For more information, see the following paper:
+
         - Sahm, C. (2019). "Direct Stimulus Payments to Individuals." In Recession Ready: Fiscal Policies to
           Stabilize the American Economy, The Hamilton Project and the Washington Center for Equitable Growth.
 
@@ -636,6 +664,18 @@ class JobsEconomics:
         published each month, which differ from the revised ones by up to a few hundredths of a percentage point.
 
         Also known as: Sahm recession indicator, real-time recession signal, unemployment trigger.
+
+        Data source:
+        - Eurostat, Unemployment by sex and age, monthly data (une_rt_m):
+          https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table
+        - Office for National Statistics, Unemployment rate, aged 16 and over, seasonally adjusted (MGSX):
+          https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms
+        - IBGE (Brazilian Institute of Geography and Statistics), PNAD Contínua unemployment rate (6381, 4099):
+          https://sidra.ibge.gov.br/tabela/6381
+        - OECD, Infra-annual labour statistics, unemployment rate (DSD_LFS@DF_IALFS_UNE_M, UNE_LF_M):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_LFS%40DF_IALFS_UNE_M&df[ag]=OECD.SDD.TPS
+        - U.S. Bureau of Labor Statistics, Unemployment rate, seasonally adjusted (LNS14000000):
+          https://data.bls.gov/timeseries/LNS14000000
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
@@ -872,6 +912,14 @@ class JobsEconomics:
 
         Also known as: vacancy rate, job openings rate, JOLTS, labour demand.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Job Openings: Total Nonfarm, rate (JTSJOR):
+          https://fred.stlouisfed.org/series/JTSJOR
+        - U.S. Bureau of Labor Statistics, JOLTS job openings rate, total nonfarm (JTS000000000000000JOR):
+          https://data.bls.gov/timeseries/JTS000000000000000JOR
+        - Eurostat, Job vacancy statistics by NACE Rev. 2, quarterly data (jvs_q_r21, JVR):
+          https://ec.europa.eu/eurostat/databrowser/view/jvs_q_r21/default/table
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -1016,6 +1064,8 @@ class JobsEconomics:
         institutions of each country. The growth at which the unemployment rate is unchanged is an estimate of the
         potential growth of the economy.
 
+        For more information, see the following papers:
+
         - Okun, A. M. (1962). "Potential GNP: Its Measurement and Significance." Proceedings of the Business and
           Economic Statistics Section of the American Statistical Association, 98-104.
         - Ball, L., Leigh, D., & Loungani, P. (2017). "Okun's Law: Fit at 50?" Journal of Money, Credit and Banking,
@@ -1037,6 +1087,20 @@ class JobsEconomics:
 
         Also known as: Okun's coefficient, Okun's law, unemployment-output relationship, growth-unemployment
         trade-off.
+
+        Data source:
+        - OECD, Infra-annual labour statistics, unemployment rate (DSD_LFS@DF_IALFS_UNE_M, UNE_LF_M):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_LFS%40DF_IALFS_UNE_M&df[ag]=OECD.SDD.TPS
+        - Eurostat, GDP and main components, quarterly, chain linked volumes (namq_10_gdp, B1GQ):
+          https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table
+        - Office for National Statistics, GDP quarter on quarter growth, chained volume measures (IHYQ):
+          https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyq/qna
+        - Office for National Statistics, GDP year on year growth, chained volume measures (IHYR):
+          https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyr/qna
+        - OECD, Quarterly GDP growth, expenditure approach (DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD, B1GQ):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NAMAIN1%40DF_QNA_EXPENDITURE_GROWTH_OECD&df[ag]=OECD.SDD.NAD
+        - Global Macro Database, Unemployment rate and real GDP (unemp, rGDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1176,6 +1240,8 @@ class JobsEconomics:
         Barlevy, Faberman, Hobijn and Şahin (2024) show how the Beveridge curve, vacancies against unemployment,
         shifted in the recovery from the pandemic.
 
+        For more information, see the following sources:
+
         - Beveridge, W. H. (1944). Full Employment in a Free Society. George Allen & Unwin.
         - Barlevy, G., Faberman, R. J., Hobijn, B., & Şahin, A. (2024). "The Shifting Reasons for Beveridge Curve
           Shifts." Journal of Economic Perspectives, 38(2), 83-106.
@@ -1197,6 +1263,24 @@ class JobsEconomics:
 
         Also known as: V/U ratio, vacancies to unemployment, job openings per unemployed, Beveridge curve, labor
         market tightness.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Job Openings: Total Nonfarm, rate (JTSJOR):
+          https://fred.stlouisfed.org/series/JTSJOR
+        - U.S. Bureau of Labor Statistics, JOLTS job openings rate, total nonfarm (JTS000000000000000JOR):
+          https://data.bls.gov/timeseries/JTS000000000000000JOR
+        - Eurostat, Job vacancy statistics by NACE Rev. 2, quarterly data (jvs_q_r21, JVR):
+          https://ec.europa.eu/eurostat/databrowser/view/jvs_q_r21/default/table
+        - Eurostat, Unemployment by sex and age, monthly data (une_rt_m):
+          https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table
+        - Office for National Statistics, Unemployment rate, aged 16 and over, seasonally adjusted (MGSX):
+          https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms
+        - IBGE (Brazilian Institute of Geography and Statistics), PNAD Contínua unemployment rate (6381, 4099):
+          https://sidra.ibge.gov.br/tabela/6381
+        - OECD, Infra-annual labour statistics, unemployment rate (DSD_LFS@DF_IALFS_UNE_M, UNE_LF_M):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_LFS%40DF_IALFS_UNE_M&df[ag]=OECD.SDD.TPS
+        - U.S. Bureau of Labor Statistics, Unemployment rate, seasonally adjusted (LNS14000000):
+          https://data.bls.gov/timeseries/LNS14000000
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1350,6 +1434,21 @@ class JobsEconomics:
 
         Also known as: wage inflation, earnings growth, pay growth, real wages, average hourly earnings, labour cost
         index, compensation growth.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Average Hourly Earnings of All Employees, Total Private
+          (CES0500000003):
+          https://fred.stlouisfed.org/series/CES0500000003
+        - U.S. Bureau of Labor Statistics, Average hourly earnings of all employees, total private (CES0500000003):
+          https://data.bls.gov/timeseries/CES0500000003
+        - Eurostat, Labour cost index, wages and salaries, quarterly data (lc_lci_r2_q, D11):
+          https://ec.europa.eu/eurostat/databrowser/view/lc_lci_r2_q/default/table
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items, not seasonally adjusted (CUUR0000SA0):
+          https://data.bls.gov/timeseries/CUUR0000SA0
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1545,6 +1644,13 @@ class JobsEconomics:
         Also known as: participation rate, labor force participation, LFPR, employment rate, employment to population
         ratio, EPOP, labour supply.
 
+        Data source:
+        - World Bank, Labor force participation rate, total (% of total population ages 15+, modeled ILO estimate)
+          (SL.TLF.CACT.ZS):
+          https://data.worldbank.org/indicator/SL.TLF.CACT.ZS
+        - World Bank, Employment to population ratio, 15+, total (%, modeled ILO estimate) (SL.EMP.TOTL.SP.ZS):
+          https://data.worldbank.org/indicator/SL.EMP.TOTL.SP.ZS
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             measure (str, optional): The measure. Options are: "participation" (the labour force participation rate),
@@ -1646,6 +1752,8 @@ class JobsEconomics:
         International Labour Organization adds the part of the self-employed's mixed income that pays for their work,
         imputed from the earnings of employees with similar characteristics.
 
+        For more information, see the following source:
+
         - International Labour Organization (2019). "The Global Labour Income Share and Distribution." ILO Department
           of Statistics, Methodological description.
 
@@ -1660,6 +1768,11 @@ class JobsEconomics:
         See definition: https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-income-share-and-distribution/
 
         Also known as: labour share, labor share of income, wage share, factor shares, labour income share.
+
+        Data source:
+        - International Labour Organization (ILOSTAT), Labour income share as a percent of GDP, ILO modelled estimates
+          (LAP_2GDP_NOC_RT_A):
+          https://rplumber.ilo.org/data/indicator/?id=LAP_2GDP_NOC_RT_A&format=.csv
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1762,6 +1875,12 @@ class JobsEconomics:
         popularized by economist Arthur Okun.
 
         Also known as: economic discomfort index, Okun's misery index.
+
+        Data source:
+        - Global Macro Database, Inflation rate and unemployment rate (infl, unemp):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Infra-annual labour statistics, unemployment rate (DSD_LFS@DF_IALFS_UNE_M, UNE_LF_M):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_LFS%40DF_IALFS_UNE_M&df[ag]=OECD.SDD.TPS
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1896,6 +2015,10 @@ class JobsEconomics:
 
         Also known as: labor productivity, output per worker.
 
+        Data source:
+        - OECD, Productivity database, GDP per hour worked (DSD_PDB@DF_PDB, GDPHRS):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_PDB%40DF_PDB&df[ag]=OECD.SDD.TPS
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -2010,6 +2133,10 @@ class JobsEconomics:
 
         Also known as: unit labor costs, ULC, labour cost per unit of output.
 
+        Data source:
+        - OECD, Unit labour costs, quarterly (DSD_PDB@DF_PDB_ULC_Q, ULCE):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_PDB%40DF_PDB_ULC_Q&df[ag]=OECD.SDD.TPS
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -2119,6 +2246,10 @@ class JobsEconomics:
         See definition: https://data.oecd.org/inequality/income-inequality.htm
 
         Also known as: Gini coefficient, income distribution.
+
+        Data source:
+        - OECD, Income Distribution Database, Gini coefficient of disposable income (DSD_WISE_IDD@DF_IDD, INC_DISP_GINI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_WISE_IDD%40DF_IDD&df[ag]=OECD.WISE.INE
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -2242,6 +2373,12 @@ class JobsEconomics:
         See definition: https://data.oecd.org/pop/population.htm
 
         Also known as: demographic data, census data.
+
+        Data source:
+        - Global Macro Database, Population (pop):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Historical population data (DSD_POPULATION@DF_POP_HIST, POP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_POPULATION%40DF_POP_HIST&df[ag]=OECD.ELS.SAE
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -2367,6 +2504,10 @@ class JobsEconomics:
 
         Also known as: poverty rate, income poverty.
 
+        Data source:
+        - OECD, Income Distribution Database, poverty rate after taxes and transfers (DSD_WISE_IDD@DF_IDD, PR_INC_DISP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_WISE_IDD%40DF_IDD&df[ag]=OECD.WISE.INE
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -2476,6 +2617,12 @@ class JobsEconomics:
         See definition: https://fred.stlouisfed.org/series/PAYEMS
 
         Also known as: NFP, nonfarm employment, the "jobs report".
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), All Employees, Total Nonfarm (PAYEMS):
+          https://fred.stlouisfed.org/series/PAYEMS
+        - U.S. Bureau of Labor Statistics, All employees, total nonfarm, seasonally adjusted (CES0000000001):
+          https://data.bls.gov/timeseries/CES0000000001
 
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
@@ -2691,6 +2838,12 @@ class JobsEconomics:
         Also known as: initial claims, new unemployment claims, jobless claims, monthly
         average of initial claims.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Initial Claims (ICSA):
+          https://fred.stlouisfed.org/series/ICSA
+        - U.S. Department of Labor, Unemployment Insurance Weekly Claims, initial claims (ETA 539):
+          https://oui.doleta.gov/unemploy/wkclaims/report.asp
+
         Args:
             period (str | None, optional): The frequency of the data. Options are: "weekly" (weekly data), "monthly"
                 (monthly data), "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is
@@ -2819,6 +2972,12 @@ class JobsEconomics:
         Also known as: continuing claims, continued claims, insured unemployment, ongoing
         jobless claims.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Continued Claims (Insured Unemployment) (CCSA):
+          https://fred.stlouisfed.org/series/CCSA
+        - U.S. Department of Labor, Unemployment Insurance Weekly Claims, continued claims (ETA 539):
+          https://oui.doleta.gov/unemploy/wkclaims/report.asp
+
         Args:
             period (str | None, optional): The frequency of the data. Options are: "weekly" (weekly data), "monthly"
                 (monthly data), "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is
@@ -2941,6 +3100,12 @@ class JobsEconomics:
 
         Also known as: IUR, insured unemployment rate, covered unemployment rate.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Insured Unemployment Rate (IURSA):
+          https://fred.stlouisfed.org/series/IURSA
+        - U.S. Department of Labor, Unemployment Insurance Weekly Claims, insured unemployment rate (ETA 539):
+          https://oui.doleta.gov/unemploy/wkclaims/report.asp
+
         Args:
             period (str | None, optional): The frequency of the data. Options are: "weekly" (weekly data), "monthly"
                 (monthly data), "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is
@@ -3045,6 +3210,10 @@ class JobsEconomics:
         Human Mortality Database long national histories (with free registration).
 
         Also known as: mortality table, qx table, survival table, actuarial table.
+
+        Data source:
+        - Eurostat, Life table by age and sex (demo_mlifetable):
+          https://ec.europa.eu/eurostat/databrowser/view/demo_mlifetable/default/table
 
         Args:
             countries (list[str] | str | None, optional): The countries to include, e.g.

@@ -288,6 +288,14 @@ class RatesEconomics:
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
 
+        Data source:
+        - Bank for International Settlements, US dollar exchange rates (WS_XRU):
+          https://data.bis.org/topics/XRU
+        - Global Macro Database, Exchange rate against the US dollar (USDfx):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, exchange rates (DSD_STES@DF_FINMARK, CC):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "daily" (daily data),
@@ -449,6 +457,10 @@ class RatesEconomics:
 
         Also known as: REER, trade-weighted exchange rate, currency competitiveness index.
 
+        Data source:
+        - Global Macro Database, Real effective exchange rate (REER):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -569,6 +581,8 @@ class RatesEconomics:
         the P-star model of Hallman, Porter and Small (1991) reads as pressure on the price level. Nominal GDP is the
         Global Macro Database's, in the same national currency.
 
+        For more information, see the following papers:
+
         - Friedman, M. (1956). "The Quantity Theory of Money: A Restatement." In Studies in the Quantity Theory of
           Money, University of Chicago Press.
         - Hallman, J. J., Porter, R. D., & Small, D. H. (1991). "Is the Price Level Tied to the M2 Monetary Aggregate
@@ -581,6 +595,10 @@ class RatesEconomics:
 
         Also known as: M1, M2, M3, monetary aggregate, velocity of money, income velocity, money velocity, excess
         money growth, quantity theory of money.
+
+        Data source:
+        - Global Macro Database, Money supply and nominal GDP (M0, M1, M2, M3, M4, nGDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -800,6 +818,16 @@ class RatesEconomics:
 
         Also known as: policy rate, benchmark rate, base rate.
 
+        Data source:
+        - Bank for International Settlements, Central bank policy rates (WS_CBPOL):
+          https://data.bis.org/topics/CBPOL
+        - Bank of England, Official Bank Rate (IUDBEDR):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - European Central Bank, Deposit facility rate (FM/D.U2.EUR.4F.KR.DFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+        - Global Macro Database, Central bank policy rate (cbrate):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "daily" (daily data),
@@ -935,6 +963,12 @@ class RatesEconomics:
         when it is the source.
 
         Also known as: 3-month rate, money market rate, short-term yield.
+
+        Data source:
+        - Global Macro Database, Short-term interest rate (strate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, 3-month interbank rate (DSD_STES@DF_FINMARK, IR3TIB):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1106,6 +1140,21 @@ class RatesEconomics:
         Prazo), the long-term lending rate of the national development bank BNDES.
 
         Also known as: 10-year yield, government bond rate, long-term yield.
+
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - Bank of England, 10 year nominal par yield (IUDMNPY):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Japan Ministry of Finance, Interest Rate of Japanese Government Bonds, 10-year (jgbcme):
+          https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/
+        - European Central Bank, Euro area yield curve, 10-year spot rate of all central government bonds
+          (YC/B.U2.EUR.4F.G_N_C.SV_C_YM.SR_10Y):
+          https://data.ecb.europa.eu/data/datasets/YC
+        - Global Macro Database, Long-term interest rate (ltrate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, long-term government bond yield (DSD_STES@DF_FINMARK, IRLT):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1291,6 +1340,16 @@ class RatesEconomics:
 
         Also known as: €STR, ESTR, SONIA, TONA, SOFR, overnight interbank rate, risk-free
         rate.
+
+        Data source:
+        - European Central Bank, Euro short-term rate (€STR) (EST/B.EU000A2X2A25.WT):
+          https://data.ecb.europa.eu/data/datasets/EST
+        - Bank of England, Sterling Overnight Index Average (SONIA) (IUDSOIA):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Bank of Japan, Uncollateralized overnight call rate (TONA) (FM01, STRDCLUCON):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Federal Reserve Bank of New York, Secured Overnight Financing Rate (SOFR):
+          https://www.newyorkfed.org/markets/reference-rates/sofr
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1493,6 +1552,8 @@ class RatesEconomics:
         policy rate minus expected inflation (a moving average of past core inflation), where this one subtracts the
         inflation of the same year, so the two differ when inflation turns.
 
+        For more information, see the following paper:
+
         - Holston, K., Laubach, T., & Williams, J. C. (2017). Measuring the Natural Rate of Interest: International
           Trends and Determinants. Journal of International Economics, 108, S59-S75.
 
@@ -1501,6 +1562,43 @@ class RatesEconomics:
         - Real Interest Rate Gap = Real Interest Rate - Natural Rate of Interest
 
         Also known as: real yield, inflation-adjusted interest rate, real rate gap, policy stance, r-star gap.
+
+        Data source:
+        - Bank for International Settlements, Central bank policy rates (WS_CBPOL):
+          https://data.bis.org/topics/CBPOL
+        - Bank of England, Official Bank Rate (IUDBEDR):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - European Central Bank, Deposit facility rate (FM/D.U2.EUR.4F.KR.DFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+        - Global Macro Database, Short-term interest rate (strate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, 3-month interbank rate (DSD_STES@DF_FINMARK, IR3TIB):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Long-term interest rate (ltrate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, long-term government bond yield (DSD_STES@DF_FINMARK, IRLT):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Central bank policy rate and inflation rate (cbrate, infl):
+          https://www.globalmacrodata.com/documentation.html
+        - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI annual rate 00: all items (D7G7):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - International Monetary Fund, Consumer Price Index, year-over-year change (CPI, YOY_PCH_PA_PT):
+          https://data.imf.org/en/datasets/IMF.STA:CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - Federal Reserve Bank of New York, Holston-Laubach-Williams and Laubach-Williams estimates of the natural rate of
+          interest (Holston_Laubach_Williams_current_estimates, Laubach_Williams_current_estimates):
+          https://www.newyorkfed.org/research/policy/rstar
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1707,6 +1805,16 @@ class RatesEconomics:
 
         Also known as: term spread, 10Y-3M spread, curve inversion, inverted yield curve.
 
+        Data source:
+        - Global Macro Database, Long-term interest rate (ltrate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, long-term government bond yield (DSD_STES@DF_FINMARK, IRLT):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Short-term interest rate (strate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, 3-month interbank rate (DSD_STES@DF_FINMARK, IR3TIB):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -1847,6 +1955,8 @@ class RatesEconomics:
         the Federal Reserve Board shows it, moves the policy rate only part of the way from where it was to the
         balanced-approach rate, as central banks adjust gradually.
 
+        For more information, see the following sources:
+
         - Taylor, J. B. (1993). "Discretion versus Policy Rules in Practice." Carnegie-Rochester Conference Series
           on Public Policy, 39, 195-214.
         - Yellen, J. L. (2012). "Perspectives on Monetary Policy." Speech at the Boston Economic Club, 6 June 2012.
@@ -1880,6 +1990,18 @@ class RatesEconomics:
         2%. The rule has no lower bound, so it can call for a negative policy rate.
 
         Also known as: Taylor rule, monetary policy rule, rule-implied policy rate, balanced-approach rule.
+
+        Data source:
+        - Global Macro Database, Inflation rate (infl):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Economic Outlook, output gap of the total economy (DSD_EO@DF_EO, GAP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_EO%40DF_EO&df[ag]=OECD.ECO.MAD
+        - Bank for International Settlements, Central bank policy rates (WS_CBPOL):
+          https://data.bis.org/topics/CBPOL
+        - Bank of England, Official Bank Rate (IUDBEDR):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - European Central Bank, Deposit facility rate (FM/D.U2.EUR.4F.KR.DFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
@@ -2054,6 +2176,8 @@ class RatesEconomics:
         Trubin, 2006), with an intercept of -0.5333 and a slope of -0.6330 on the spread in percentage points, the
         coefficients that reproduce every probability of its published file.
 
+        For more information, see the following papers:
+
         - Estrella, A. and Mishkin, F. S. (1996). "The Yield Curve as a Predictor of U.S. Recessions." Current
           Issues in Economics and Finance, 2(7), Federal Reserve Bank of New York.
         - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
@@ -2082,6 +2206,15 @@ class RatesEconomics:
 
         Also known as: recession probability, yield curve model, term spread probit, New York Fed recession
         probability.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity
+          (GS10):
+          https://fred.stlouisfed.org/series/GS10
+        - FRED (Federal Reserve Bank of St. Louis), 3-Month Treasury Bill Secondary Market Rate, Discount Basis (TB3MS):
+          https://fred.stlouisfed.org/series/TB3MS
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
 
         Args:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
@@ -2224,6 +2357,13 @@ class RatesEconomics:
         See definition: https://fred.stlouisfed.org/series/MORTGAGE30US
 
         Also known as: 30-year mortgage rate, Freddie Mac PMMS rate.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
 
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
@@ -2647,6 +2787,14 @@ class RatesEconomics:
         Also known as: TIPS yield curve, real Treasury yield curve, index-linked gilt curve,
         Bund linker real yields, inflation-linked bond yields.
 
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Real Yield Curve Rates (par-real-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve
+        - Bank of England, UK real and implied inflation spot curves (yield curve archive):
+          https://www.bankofengland.co.uk/statistics/yield-curves
+        - Deutsche Bundesbank, yields of inflation-linked federal securities and the term structure (BBSIS, BBSSY):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
                 "United States", "United Kingdom" and "Germany". Defaults to None, which
@@ -2794,6 +2942,16 @@ class RatesEconomics:
         Also known as: breakeven inflation rate, market-implied inflation expectations, UK
         implied inflation, euro area breakeven inflation, Bund linker breakeven.
 
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - U.S. Department of the Treasury, Daily Treasury Par Real Yield Curve Rates (par-real-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve
+        - Bank of England, UK real and implied inflation spot curves (yield curve archive):
+          https://www.bankofengland.co.uk/statistics/yield-curves
+        - Deutsche Bundesbank, yields of inflation-linked federal securities and the term structure (BBSIS, BBSSY):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
                 "United States", "United Kingdom" and "Germany". Defaults to None, which
@@ -2931,6 +3089,16 @@ class RatesEconomics:
 
         Also known as: real yield and breakeven split, nominal yield decomposition,
         inflation compensation, real rate versus inflation.
+
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - U.S. Department of the Treasury, Daily Treasury Par Real Yield Curve Rates (par-real-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve
+        - Bank of England, UK real and implied inflation spot curves (yield curve archive):
+          https://www.bankofengland.co.uk/statistics/yield-curves
+        - Deutsche Bundesbank, yields of inflation-linked federal securities and the term structure (BBSIS, BBSSY):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
 
         Args:
             countries (list[str] | str | None, optional): The countries, from the United
@@ -3091,6 +3259,11 @@ class RatesEconomics:
         Also known as: Cleveland Fed inflation expectations, model-based inflation expectations, expected inflation
         term structure.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Expected Inflation, 1 to 30 years (Federal Reserve Bank of Cleveland)
+          (EXPINF1YR to EXPINF30YR):
+          https://fred.stlouisfed.org/series/EXPINF1YR
+
         Args:
             maturity_years (list[int] | str | None, optional): The horizons in years, from 1 to 30, e.g. [1, 5, 10]
                 (or "1,5,10"). Defaults to None, which retrieves 1, 2, 5, 10, 20 and 30 years.
@@ -3228,6 +3401,13 @@ class RatesEconomics:
 
         Also known as: survey-based inflation expectations, long-term inflation expectations,
         Consensus Economics inflation forecasts, Survey of Professional Forecasters.
+
+        Data source:
+        - Deutsche Bundesbank, survey-based inflation expectations (BBSEI):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        - European Central Bank, Survey of Professional Forecasters, longer-term HICP inflation expectations
+          (SPF/Q.U2.HICP.POINT.LT.Q.AVG):
+          https://data.ecb.europa.eu/data/datasets/SPF
 
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
@@ -3392,6 +3572,20 @@ class RatesEconomics:
 
         Also known as: central bank assets, Fed balance sheet, WALCL, H.4.1, Eurosystem balance sheet, quantitative
         easing, quantitative tightening.
+
+        Data source:
+        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
+          https://www.federalreserve.gov/releases/h41/
+        - European Central Bank, Eurosystem weekly financial statement, total assets (ILM/W.U2.C.T000000.Z5.Z01):
+          https://data.ecb.europa.eu/data/datasets/ILM
+        - Bank of Japan, Bank of Japan Accounts, total assets (BS01, MABJMTA):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Bank of England, Bank of England balance sheet, total assets (RPQB75A):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Bank of Canada, Assets and liabilities, total assets (V36610):
+          https://www.bankofcanada.ca/valet/observations/V36610/json
+        - Reserve Bank of Australia, Reserve Bank of Australia Liabilities and Assets, total assets (A1, ARBAATAW):
+          https://www.rba.gov.au/statistics/tables/csv/a1-data.csv
 
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from "United States", "Euro Area",
@@ -3567,6 +3761,15 @@ class RatesEconomics:
         Also known as: Fed net liquidity, dollar liquidity, liquidity plumbing, TGA, Treasury General Account, ON RRP,
         overnight reverse repo, reverse repurchase agreements, WALCL.
 
+        Data source:
+        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
+          https://www.federalreserve.gov/releases/h41/
+        - U.S. Department of the Treasury, Daily Treasury Statement, Treasury General Account closing balance
+          (operating_cash_balance):
+          https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/
+        - Federal Reserve Bank of New York, Overnight reverse repurchase agreements, amount accepted (rp/results):
+          https://www.newyorkfed.org/markets/desk-operations/reverse-repo
+
         Args:
             period (str | None, optional): The frequency of the data. Options are: "daily" (daily data), "weekly"
                 (weekly data), "monthly" (monthly data), "quarterly" (quarterly data), "yearly" (yearly data).
@@ -3725,6 +3928,11 @@ class RatesEconomics:
         Also known as: r-star, r*, neutral rate of interest, neutral real rate, equilibrium real interest rate,
         Laubach-Williams, Holston-Laubach-Williams, HLW, LW.
 
+        Data source:
+        - Federal Reserve Bank of New York, Holston-Laubach-Williams and Laubach-Williams estimates of the natural rate of
+          interest (Holston_Laubach_Williams_current_estimates, Laubach_Williams_current_estimates):
+          https://www.newyorkfed.org/research/policy/rstar
+
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from "United States", "Canada"
                 and "Euro Area" (only the United States for the Laubach-Williams model). Defaults to None, which
@@ -3867,6 +4075,11 @@ class RatesEconomics:
 
         Also known as: SCE, household inflation expectations, consumer inflation expectations, New York Fed survey,
         expected inflation one year ahead.
+
+        Data source:
+        - Survey of Consumer Expectations, New York Fed, one, three and five-year-ahead inflation expectations
+          (frbny-sce-data):
+          https://www.newyorkfed.org/microeconomics/sce
 
         Args:
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),

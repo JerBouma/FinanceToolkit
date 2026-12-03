@@ -102,6 +102,10 @@ class HistoryEconomics(PricesEconomics):
         Also known as: rate of return on everything, long-run returns, JST macrohistory,
         historical equity premium.
 
+        Data source:
+        - Jordà-Schularick-Taylor Macrohistory Database, JST Macrohistory Database (R6):
+          https://www.macrohistory.net/database/
+
         Args:
             asset_class (str, optional): The asset class. Options are: "equity" (dividends reinvested),
                 "housing" (rental income included), "bonds" (long-term government bonds, coupons included),
@@ -245,6 +249,12 @@ class HistoryEconomics(PricesEconomics):
 
         Also known as: three centuries of macroeconomic data, BoE millennium dataset, long
         run UK data.
+
+        Data source:
+        - Bank of England, A millennium of macroeconomic data for the UK (A1. Headline series):
+          https://www.bankofengland.co.uk/statistics/research-datasets
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             series (list[str] | str | None, optional): The series to include, matched on
@@ -401,6 +411,10 @@ class HistoryEconomics(PricesEconomics):
         Also known as: DNB scenarioset, uniform scenario set, CP2022 scenarios, P-set,
         Q-set, regulatory economic scenario generator.
 
+        Data source:
+        - De Nederlandsche Bank, Scenario set for pension funds, P and Q scenario sets (cp2022 scenarioset-20k):
+          https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/pensioenfondsen/
+
         Args:
             authority (str, optional): The regulator. Options are: "dnb" (De Nederlandsche Bank). Defaults
                 to "dnb".
@@ -553,6 +567,15 @@ class HistoryEconomics(PricesEconomics):
 
         Also known as: private market proxies, listed private equity, alternative asset
         returns, hedge fund replication.
+
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data, PSP, IGF, QAI, MNA, BIZD, VNQ, LQD and HYG
+          (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - Yahoo Finance, historical prices (PSP, IGF, QAI, MNA, BIZD, VNQ, LQD, HYG):
+          https://finance.yahoo.com/quote/PSP/history/
 
         Args:
             asset_classes (list[str] | str | None, optional): The asset classes to include. Options are:
@@ -724,6 +747,10 @@ class HistoryEconomics(PricesEconomics):
 
         Also known as: Shiller data, CAPE, Shiller PE, long-run stock returns.
 
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
@@ -829,6 +856,10 @@ class HistoryEconomics(PricesEconomics):
         See definition: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
 
         Also known as: implied ERP, forward-looking equity risk premium, market risk premium.
+
+        Data source:
+        - Aswath Damodaran (NYU Stern), Implied Equity Risk Premiums for the US market (ERPbymonth, histimpl):
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
 
         Args:
             period (str | None, optional): The frequency. Options are: "monthly" (the start of each month,
@@ -937,6 +968,8 @@ class HistoryEconomics(PricesEconomics):
         years of US stock returns over bonds more closely than the CAPE does. The real bond yield takes the
         annualized inflation of the previous ten years as the expected inflation.
 
+        For more information, see the following source:
+
         - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
           Syndicate, November 2020.
 
@@ -953,6 +986,10 @@ class HistoryEconomics(PricesEconomics):
         file. Every value is a decimal (0.03 for 3%), and the trailing inflation is annually compounded.
 
         Also known as: ECY, excess CAPE yield, CAPE yield spread, real equity risk premium.
+
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
 
         Args:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
@@ -1040,6 +1077,8 @@ class HistoryEconomics(PricesEconomics):
         predict long-term stock returns; the Excess CAPE Yield (`get_excess_cape_yield`) compares with a real bond
         yield instead.
 
+        For more information, see the following paper:
+
         - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
 
         The earnings are those of the twelve months up to the month. The formula is as follows, with Equity Bond Yield Gap
@@ -1053,6 +1092,10 @@ class HistoryEconomics(PricesEconomics):
         Treasury yield (GS10, a monthly average of bond-equivalent yields). Every value is a decimal (0.05 for 5%).
 
         Also known as: Fed model, equity risk premium proxy, earnings yield gap, yield gap.
+
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
 
         Args:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as

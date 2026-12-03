@@ -172,6 +172,10 @@ class CommoditiesEconomics:
         Also known as: futures term structure, forward curve, generic futures, nearby
         futures.
 
+        Data source:
+        - Yahoo Finance, futures contracts on NYMEX, COMEX and CBOT (CL, NG, GC, SI, HG, ZC, ZW, ZS; e.g. CLZ26.NYM):
+          https://finance.yahoo.com/markets/commodities/
+
         Args:
             commodity (str | list[str] | None, optional): The commodity, or a list of them, to retrieve the curve for.
                 Options are: "Crude Oil" (WTI crude oil), "Natural Gas" (Henry Hub natural gas), "Gold" (gold),

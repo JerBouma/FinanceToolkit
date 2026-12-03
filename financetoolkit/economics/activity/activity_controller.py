@@ -78,6 +78,10 @@ class ActivityEconomics:
 
         Also known as: consumer sentiment, spending outlook.
 
+        Data source:
+        - OECD, Consumer confidence indicator (DSD_STES@DF_CLI, CCICP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_CLI&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -175,6 +179,10 @@ class ActivityEconomics:
         See definition: https://data.oecd.org/leadind/business-confidence-index-bci.htm
 
         Also known as: BCI, business sentiment.
+
+        Data source:
+        - OECD, Business confidence indicator (DSD_STES@DF_CLI, BCICP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_CLI&df[ag]=OECD.SDD.STES
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -283,6 +291,10 @@ class ActivityEconomics:
 
         Also known as: CLI, leading economic indicator.
 
+        Data source:
+        - OECD, Composite leading indicator (DSD_STES@DF_CLI, LI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_CLI&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -389,6 +401,10 @@ class ActivityEconomics:
         See definition: https://data.oecd.org/price/share-prices.htm
 
         Also known as: stock market index, equity index, market performance.
+
+        Data source:
+        - OECD, Share prices (DSD_STES@DF_FINMARK, SHARE):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -517,6 +533,16 @@ class ActivityEconomics:
         See definition: https://fred.stlouisfed.org/series/RSAFS
 
         Also known as: retail trade, consumer spending (proxy).
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Advance Retail Sales: Retail Trade and Food Services (RSAFS):
+          https://fred.stlouisfed.org/series/RSAFS
+        - U.S. Census Bureau, Advance Monthly Retail Trade and Food Services (adv44X72):
+          https://www.census.gov/retail/marts/www/adv44X72.txt
+        - U.S. Bureau of Labor Statistics, CPI-U, all items, not seasonally adjusted (CUUR0000SA0):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - Bank for International Settlements, Consumer prices, United States (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
 
         Args:
             inflation_adjusted (bool, optional): Whether to return the sales deflated by the US
@@ -662,6 +688,12 @@ class ActivityEconomics:
 
         Also known as: IP index, industrial output.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Industrial Production: Total Index (INDPRO):
+          https://fred.stlouisfed.org/series/INDPRO
+        - Federal Reserve Board, G.17 Industrial Production, total index (B50001):
+          https://www.federalreserve.gov/releases/g17/Current/ipdisk/ip_sa.txt
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -791,6 +823,12 @@ class ActivityEconomics:
         https://economy-finance.ec.europa.eu/economic-forecast-and-surveys/business-and-consumer-surveys_en
 
         Also known as: capacity utilisation, plant utilization, TCU, industrial slack.
+
+        Data source:
+        - Federal Reserve Board, G.17 Capacity Utilization, total industry (B50001):
+          https://www.federalreserve.gov/releases/g17/Current/ipdisk/utl_sa.txt
+        - Eurostat, Current level of capacity utilization in manufacturing (ei_bsin_q_r2, BS-ICU-PC):
+          https://ec.europa.eu/eurostat/databrowser/view/ei_bsin_q_r2/default/table
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -951,6 +989,12 @@ class ActivityEconomics:
 
         Also known as: new residential construction.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), New Privately-Owned Housing Units Started: Total Units (HOUST):
+          https://fred.stlouisfed.org/series/HOUST
+        - U.S. Census Bureau, New Residential Construction, housing units started (starts_cust):
+          https://www.census.gov/construction/nrc/xls/starts_cust.xlsx
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -1062,6 +1106,12 @@ class ActivityEconomics:
         See definition: https://fred.stlouisfed.org/series/W875RX1
 
         Also known as: RPI less transfers, NBER real income indicator.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Real personal income excluding current transfer receipts (W875RX1):
+          https://fred.stlouisfed.org/series/W875RX1
+        - U.S. Bureau of Economic Analysis, Real personal income excluding current transfer receipts (W875RX):
+          https://apps.bea.gov/national/Release/TXT/NipaDataM.txt
 
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
@@ -1178,6 +1228,12 @@ class ActivityEconomics:
 
         Also known as: USREC, NBER recession dummy, business cycle indicator.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), NBER based Recession Indicators for the United States (USREC):
+          https://fred.stlouisfed.org/series/USREC
+        - National Bureau of Economic Research, US Business Cycle Expansions and Contractions (business_cycle_dates):
+          https://data.nber.org/cycles/business_cycle_dates.json
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -1289,6 +1345,10 @@ class ActivityEconomics:
         Also known as: GSCPI, supply chain pressure, supply chain index, shipping and delivery
         pressure.
 
+        Data source:
+        - Federal Reserve Bank of New York, Global Supply Chain Pressure Index (GSCPI):
+          https://www.newyorkfed.org/research/policy/gscpi
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -1396,6 +1456,15 @@ class ActivityEconomics:
 
         Also known as: CFNAI, CFNAI-MA3, Chicago Fed National Activity Index, national activity.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Activity Index (CFNAI):
+          https://fred.stlouisfed.org/series/CFNAI
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Activity Index: Three Month Moving Average
+          (CFNAIMA3):
+          https://fred.stlouisfed.org/series/CFNAIMA3
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Activity Index: Diffusion Index (CFNAIDIFF):
+          https://fred.stlouisfed.org/series/CFNAIDIFF
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
                 moving average). Defaults to None.
@@ -1500,6 +1569,10 @@ class ActivityEconomics:
         See definition: https://www.atlantafed.org/research-and-data/data/gdpnow
 
         Also known as: GDPNow, GDP nowcast, Atlanta Fed GDPNow, real-time GDP estimate.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), GDPNow (Federal Reserve Bank of Atlanta) (GDPNOW):
+          https://fred.stlouisfed.org/series/GDPNOW
 
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
@@ -1614,6 +1687,11 @@ class ActivityEconomics:
 
         Also known as: shipping traffic, strait of Hormuz tanker traffic, Suez Canal
         transits, Red Sea shipping, maritime trade disruptions, oil flows.
+
+        Data source:
+        - IMF PortWatch (UN Global Platform), Daily Chokepoint Transit Calls and Trade Volume Estimates
+          (Daily_Chokepoints_Data):
+          https://portwatch.imf.org/pages/chokepoints
 
         Args:
             chokepoints (str | list[str] | None, optional): The chokepoints, e.g. "Strait
@@ -1839,6 +1917,10 @@ class ActivityEconomics:
         FinancialModelingPrep API key, passed when initializing.
 
         Also known as: economic calendar, macro calendar, economic releases.
+
+        Data source:
+        - FinancialModelingPrep, Economic Data Releases Calendar (economic-calendar):
+          https://site.financialmodelingprep.com/developer/docs/stable/economics-calendar
 
         Args:
             start_date (str, optional): The start date of the releases. Defaults to None, which

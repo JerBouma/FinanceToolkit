@@ -98,7 +98,13 @@ ___
 <b><div align="center">Find the Documentation, including the Getting Started guides, <a href="https://www.jeroenbouma.com/projects/financetoolkit/docs">here</a>.</div></b>
 ___
 
-The sections below follow one analysis of the semiconductor sector from start to finish, where each step answers the question the previous one raises: which companies make up the sector, how their shares did, what drives their profits, how much risk came with the returns, what the option market expects next, how the economy shaped all of it, whether a fund is the better way in and how the sector fits into a diversified portfolio. Every module of the Finance Toolkit appears once, but each holds far more than shown here: 1400+ methods in total, all described with examples in the [documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs).
+**Documentation:** [Getting Started](https://www.jeroenbouma.com/projects/financetoolkit/docs#getting-started) · [External Datasets](https://www.jeroenbouma.com/projects/financetoolkit/docs/external-datasets) · [Releases](https://www.jeroenbouma.com/projects/financetoolkit/releases) · [MCP Server](https://www.jeroenbouma.com/projects/financetoolkit/mcp)
+
+**Modules:** [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) · [Ratios](https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios) · [Models](https://www.jeroenbouma.com/projects/financetoolkit/docs/models) · [Technicals](https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals) · [Risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk) · [Performance](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance) · [Options](https://www.jeroenbouma.com/projects/financetoolkit/docs/options) · [Economics](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics) · [Fixed Income](https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome) · [Econometrics](https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics) · [ETF](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf) · [Portfolio Optimization](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization) · [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio)
+
+Each method page shows its formula and, where there is one, the paper or library it is checked against. The [project page](https://www.jeroenbouma.com/projects/financetoolkit) shows the analysis below with interactive charts.
+
+The sections below follow one analysis of the semiconductor sector from start to finish, where each step answers the question the previous one raises: which companies make up the sector, how their shares did, what drives their profits, how much risk came with the returns, what the option market expects next, how the economy shaped all of it, whether a fund is the better way in and how the sector fits into a diversified portfolio. Every module of the Finance Toolkit appears once, but each holds far more than shown here: 1400+ methods in total, all described with examples in the [documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs). The full analysis, with the reasoning behind each step, is in the article [Semiconductor Sector Analysis: How NVIDIA Overtook Intel](https://www.jeroenbouma.com/articles/semiconductor-sector-analysis-finance-toolkit).
 
 ## Discovering the Sector
 
@@ -141,6 +147,8 @@ And below all of them are ranked by market cap.
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/discovery-dark.png">
   <img alt="Discovering the Sector" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/discovery-light.png">
 </picture>
+
+More in the [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) documentation, including the methods used here: [`get_stock_screener`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_stock_screener).
 
 ## Following the Market
 
@@ -190,6 +198,8 @@ And below the cumulative returns of all three are plotted against the S&P 500, w
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/historical-dark.png">
   <img alt="Following the Market" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/historical-light.png">
 </picture>
+
+More in the [Toolkit](https://www.jeroenbouma.com/projects/financetoolkit/docs) and [Technicals](https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals) documentation, including the methods used here: [`get_historical_data`](https://www.jeroenbouma.com/projects/financetoolkit/docs#get_historical_data), [`get_relative_strength_index`](https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals#get_relative_strength_index).
 
 ## Zooming in on Competitors
 
@@ -250,6 +260,8 @@ And below each component is shown for every fiscal year, with the latest value o
 
 Other models include the [Weighted Average Cost of Capital](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_weighted_average_cost_of_capital), [Altman Z-Score](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_altman_z_score), [Piotroski F-Score](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_piotroski_score) and [Intrinsic Valuation](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_intrinsic_valuation). Almost every function also accepts `growth=True` for the growth from one period to the next, `trailing=4` for trailing twelve-month figures, `standardize=True` for Z-Scores and `transform=` for time series steps on the result, applied in order, such as `"yoy"`, `"sma:4"`, `"zscore:20"` or `"hp_trend"` (Hodrick-Prescott).
 
+More in the [Ratios](https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios) and [Models](https://www.jeroenbouma.com/projects/financetoolkit/docs/models) documentation, including the methods used here: [`collect_profitability_ratios`](https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios#collect_profitability_ratios), [`get_dupont_analysis`](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_dupont_analysis).
+
 ## Weighing Risk and Return
 
 Strong businesses do not make for smooth shares. The market data feeds the [performance](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance) and [risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk) modules, which calculate their metrics for any period, from intraday to yearly:
@@ -287,6 +299,8 @@ And below both are plotted for each year, the maximum drawdown together with the
 
 Together the two modules cover 140+ metrics, such as [Value at Risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_value_at_risk), [GARCH](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_garch), [L-moments](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_l_moment), [Jensen's Alpha](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_alpha), the [Capital Asset Pricing Model](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_capital_asset_pricing_model) and the [Fama-French factors](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_fama_and_french_model). Most of them also accept `rolling=<n>` for a value that moves through time. With `currency="EUR"` on the Toolkit, they calculate in the currency of the investor, as every other module does: the prices are converted from each ticker's listing currency at each day's exchange rate before the returns are taken.
 
+More in the [Risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk) and [Performance](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance) documentation, including the methods used here: [`get_maximum_drawdown`](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_maximum_drawdown), [`get_sharpe_ratio`](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_sharpe_ratio).
+
 ## What the Option Market Expects
 
 The past shows how much risk came with the returns; the option market puts a price on the risk ahead. The [options](https://www.jeroenbouma.com/projects/financetoolkit/docs/options) module prices options with Black-Scholes, the Binomial Model and others, calculates the Greeks up to the third order and reads the live option chains: the put-call ratio, max pain, dealer gamma exposure, the volatility skew and term structure, the implied move and the risk-neutral skewness and kurtosis, also as a SKEW index for any ticker. As the chains are those of today, the Toolkit below runs up to today, and the numbers are those of the day this README was last updated:
@@ -313,6 +327,8 @@ Options usually price more risk than follows, as their sellers want to be paid f
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/options-market-dark.png">
   <img alt="Implied and Realized Volatility" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/options-market-light.png">
 </picture>
+
+More in the [Options](https://www.jeroenbouma.com/projects/financetoolkit/docs/options) documentation, including the methods used here: [`get_volatility_risk_premium`](https://www.jeroenbouma.com/projects/financetoolkit/docs/options#get_volatility_risk_premium).
 
 ## The Economic Environment
 
@@ -351,6 +367,8 @@ And below the yield curve at the end of each year is plotted. It went from almos
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/economics-dark.png">
   <img alt="US Inflation, Policy Rate and Yield Curve" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/economics-light.png">
 </picture>
+
+More in the [Economics](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics) and [Fixed Income](https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome) documentation, including the methods used here: [`get_inflation_rate`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_inflation_rate), [`get_central_bank_policy_rate`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_central_bank_policy_rate), [`get_treasury_rates`](https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome#get_treasury_rates).
 
 ## Economic Relations
 
@@ -406,6 +424,8 @@ And below each coefficient is shown with its 95% confidence interval. A rise of 
 
 The module also covers unit root and cointegration tests, fractional differentiation, bubble tests (SADF, GSADF) with the dates of each bubble, Granger causality, panel data, causal inference, ARIMA, VAR and VECM forecasts, regime switching, a time-varying beta and pairs trading.
 
+More in the [Economics](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics) and [Econometrics](https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics) documentation, including the methods used here: [`get_real_yield_curve`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_real_yield_curve), [`get_breakeven_inflation_expectations`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_breakeven_inflation_expectations), [`get_ols`](https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics#get_ols).
+
 ## Comparing the Sector's ETFs
 
 Rather than picking three companies, a fund holds the whole industry. The [ETF](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf) module analyzes the holdings, sector and country weightings, tracking, concentration, overlap, valuation and liquidity of any fund. Below it compares six semiconductor funds: three focused on the United States (SOXX, XSD and PSI), one global fund (SMH) and two that hold a single country, China (SMHC) and South Korea (KCHP):
@@ -445,6 +465,8 @@ The three US funds and SMH largely hold the same companies, with SOXX and SMH sh
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/etf-dark.png">
   <img alt="Comparing the Sector's ETFs" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/etf-light.png">
 </picture>
+
+More in the [ETF](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf) documentation, including the methods used here: [`get_country_weightings`](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf#get_country_weightings), [`get_concentration`](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf#get_concentration), [`get_overlap`](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf#get_overlap).
 
 ## Building a Diversified Portfolio
 
@@ -488,6 +510,8 @@ And below the efficient frontier is plotted with both portfolios and each asset 
   <img alt="Building a Diversified Portfolio" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/portfolio-optimization-light.png">
 </picture>
 
+More in the [Portfolio Optimization](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization) documentation, including the methods used here: [`get_efficient_frontier`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization#get_efficient_frontier), [`get_maximum_sharpe_weights`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization#get_maximum_sharpe_weights), [`get_risk_parity_weights`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization#get_risk_parity_weights).
+
 ## Following the Portfolio
 
 Optimal weights on paper still have to be held. The [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio) class follows a portfolio over time, given as weights, as the shares held, as your own transactions or as one of thirteen classic portfolios such as the 60/40 and the All Weather portfolio. Below the risk parity weights are invested at the start of 2021, brought back to their weights every year and followed up to today:
@@ -529,6 +553,8 @@ And below the return of each position is plotted against the return of the bench
 </picture>
 
 With `portfolio.toolkit` the portfolio, the time-weighted sum of all positions, is loaded into the Toolkit, so every metric above can be calculated for it as well.
+
+More in the [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio) documentation, including the methods used here: [`get_portfolio_overview`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio#get_portfolio_overview).
 
 # MCP Server
 
@@ -574,6 +600,8 @@ For manual config, add the following to your client's MCP config file (e.g. `cla
 ```
 
 Alternatively, download the [Finance Toolkit MCPB bundle](https://github.com/JerBouma/FinanceToolkit/releases/latest/download/financetoolkit.mcpb) and open it with Claude Desktop. An installation dialog will prompt for your FMP API key.
+
+To see what the server can do before installing anything, browse example conversations on [MCP Chat](https://www.jeroenbouma.com/projects/mcp-chat). The articles [How to Connect Claude to Live Financial Data for Stock Analysis](https://www.jeroenbouma.com/articles/connect-claude-to-financial-data) and [How I Host the Finance Toolkit MCP Server on a Mini PC](https://www.jeroenbouma.com/articles/hosting-the-finance-toolkit-mcp-server) walk through using and hosting it, and the [MCP architecture](https://www.jeroenbouma.com/projects/financetoolkit/mcp/architecture) page explains how it is built, for those who run their own. AI assistants can read every method with its description and link in [llms-financetoolkit-docs.txt](https://www.jeroenbouma.com/llms-financetoolkit-docs.txt).
 
 # Questions & Answers
 

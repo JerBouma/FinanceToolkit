@@ -590,6 +590,22 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         Also known as: PV, bond pricing, discounted cash flows, theoretical price.
 
+        For more information, see the following book:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+
+        Referenced against:
+        - QuantLib, DiscountingBondEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_discounting_bond_engine.html
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+
         Args:
             bonds (list[str] | str | None, optional): CUSIPs or ISINs, see
                 `collect_bond_statistics`. Defaults to None.
@@ -820,6 +836,21 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         Also known as: YTM, bond return to maturity, redemption yield.
 
+        For more information, see the following books:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+
+        Referenced against:
+        - QuantLib, BondFunctions.yield: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+
         Args:
             bonds (list[str] | str | None, optional): CUSIPs or ISINs, see
                 `collect_bond_statistics`. Defaults to None.
@@ -1043,6 +1074,21 @@ class BondsFixedIncome(MarketsFixedIncome):
         nominal curve. For terms or a curve of your own, use `bond_model.get_key_rate_duration`.
 
         Also known as: partial duration, rate-specific duration, curve risk.
+
+        For more information, see the following sources:
+
+        - Ho, T.S.Y. (1992). "Key Rate Durations: Measures of Interest Rate Risks." The Journal of Fixed Income, 2(2),
+          29-44.
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+        - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
+          https://site.financialmodelingprep.com/developer/docs/stable/holdings
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
 
         Args:
             key_rate_maturity (float | str | list | None, optional): The maturities of the Treasury
@@ -1666,6 +1712,15 @@ class BondsFixedIncome(MarketsFixedIncome):
         yield of your own, use `bond_model.get_bond_equivalent_yield`.
 
         Also known as: BEY, coupon-equivalent yield, investment rate, T-bill yield.
+
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Data source:
+        - U.S. Department of the Treasury, Bureau of the Fiscal Service, FedInvest security prices
+          (selectSecurityPriceDate):
+          https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
 
         Args:
             bonds (list[str] | str | None, optional): The CUSIPs (or US ISINs) of the bills,

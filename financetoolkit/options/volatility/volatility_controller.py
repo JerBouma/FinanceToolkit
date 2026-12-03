@@ -1246,6 +1246,17 @@ class VolatilityOptions:
             underlying market quotes or the SVI fit, which a well-calibrated,
             liquid smile should not produce.
 
+        For more information, see the following papers:
+
+        - Breeden, D.T. and Litzenberger, R.H. (1978). "Prices of State-Contingent Claims Implicit in Option Prices." The
+          Journal of Business, 51(4), 621-651.
+        - Gatheral, J. (2004). "A Parsimonious Arbitrage-Free Implied Volatility Parameterization with Application to the
+          Valuation of Volatility Derivatives." Global Derivatives & Risk Management, Madrid.
+
+        Data source:
+        - Yahoo Finance, option chains (options):
+          https://finance.yahoo.com/quote/AAPL/options/
+
         Args:
             expiration_date (str | None, optional): The expiration date to use.
                 Defaults to None which means it will use the first available
@@ -1865,6 +1876,13 @@ class VolatilityOptions:
         simulation of the risk-neutral process and the Black-Scholes price at α = β = 0.
 
         Also known as: Heston-Nandi model, GARCH option pricing, HN-GARCH.
+
+        For more information, see the following papers:
+
+        - Heston, S.L. and Nandi, S. (2000). "A Closed-Form GARCH Option Valuation Model." The Review of Financial
+          Studies, 13(3), 585-625.
+        - Fang, F. and Oosterlee, C.W. (2008). "A Novel Pricing Method for European Options Based on Fourier-Cosine
+          Series Expansions." SIAM Journal on Scientific Computing, 31(2), 826-848.
 
         Args:
             start_date (str | None, optional): The date whose price, rates and fitted variance the

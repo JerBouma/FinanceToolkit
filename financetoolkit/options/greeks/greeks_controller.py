@@ -107,6 +107,18 @@ class GreeksOptions:
         full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
         the Toolkit's start_date a year or more before the pricing date to avoid this.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -286,6 +298,18 @@ class GreeksOptions:
         there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
         full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
         the Toolkit's start_date a year or more before the pricing date to avoid this.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -513,6 +537,18 @@ class GreeksOptions:
 
         Also known as: option price sensitivity to underlying, hedge ratio.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -704,6 +740,18 @@ class GreeksOptions:
         call, since raising the strike lowers the call's value, and positive for a put.
 
         Also known as: strike delta, binary option delta.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -912,6 +960,18 @@ class GreeksOptions:
 
         Also known as: option sensitivity to volatility changes.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -1113,6 +1173,18 @@ class GreeksOptions:
 
         Also known as: time decay, option time value erosion.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -1308,6 +1380,18 @@ class GreeksOptions:
 
         Also known as: option sensitivity to interest rate.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -1496,6 +1580,18 @@ class GreeksOptions:
         and vice versa.
 
         Also known as: option sensitivity to dividend yield.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -1690,6 +1786,18 @@ class GreeksOptions:
         and vice versa.
 
         Also known as: option elasticity, leverage factor.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -1889,6 +1997,15 @@ class GreeksOptions:
         there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
         full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
         the Toolkit's start_date a year or more before the pricing date to avoid this.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -2117,6 +2234,18 @@ class GreeksOptions:
 
         Also known as: rate of change of delta, option convexity.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
+        Referenced against:
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -2298,6 +2427,15 @@ class GreeksOptions:
         Note that the dual gamma of a call option and put option are equal to each other.
 
         Also known as: strike gamma, binary option gamma.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -2483,6 +2621,15 @@ class GreeksOptions:
         Note that the vanna of a call option and put option are equal to each other.
 
         Also known as: delta-vega cross-derivative.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -2682,6 +2829,15 @@ class GreeksOptions:
 
         Also known as: delta time decay, delta bleed.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -2880,6 +3036,15 @@ class GreeksOptions:
 
         Also known as: volga, vega convexity.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -3076,6 +3241,15 @@ class GreeksOptions:
         Note that the vera of a call option and put option are equal to each other.
 
         Also known as: rho-vega cross-derivative.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -3274,6 +3448,15 @@ class GreeksOptions:
 
         Also known as: vega time decay.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -3458,6 +3641,15 @@ class GreeksOptions:
         derivative of the option price with respect to the strike price.
 
         Also known as: second strike derivative, lognormal risk-neutral density.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -3650,6 +3842,15 @@ class GreeksOptions:
         full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
         the Toolkit's start_date a year or more before the pricing date to avoid this.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -3838,6 +4039,15 @@ class GreeksOptions:
 
         Also known as: gamma rate of change.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -4020,6 +4230,15 @@ class GreeksOptions:
         Note that the zomma of a call option and put option are equal to each other.
 
         Also known as: gamma sensitivity to volatility.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -4215,6 +4434,15 @@ class GreeksOptions:
 
         Also known as: gamma time decay.
 
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -4399,6 +4627,15 @@ class GreeksOptions:
         Note that the ultima of a call option and put option are equal to each other.
 
         Also known as: third-order vega.
+
+        For more information, see the following sources:
+
+        - Black, F. and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+          Economy, 81(3), 637-654.
+        - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
+          4(1), 141-183.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values

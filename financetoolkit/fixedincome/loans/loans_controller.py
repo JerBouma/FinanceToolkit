@@ -115,6 +115,17 @@ class LoansFixedIncome:
         Also known as: mortgage payment, monthly payment, annuity payment, mortgage calculator,
         loan calculator, cost of a mortgage.
 
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
+
         Args:
             principal (float, optional): The amount borrowed, above 0. Defaults to 400,000.
             years (float, optional): The term of the loan in years, above 0. The rate stays the 30-year
@@ -214,6 +225,17 @@ class LoansFixedIncome:
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
         capacity, loan amount from payment.
+
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
 
         Args:
             payment (float | None, optional): The payment per period, above 0. Defaults to None, the
@@ -316,6 +338,17 @@ class LoansFixedIncome:
 
         Also known as: amortization table, mortgage schedule, repayment schedule, interest and
         principal per payment, remaining balance.
+
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
 
         Args:
             principal (float, optional): The amount borrowed, above 0. Defaults to 400,000.

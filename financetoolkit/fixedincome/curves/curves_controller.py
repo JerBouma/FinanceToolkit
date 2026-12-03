@@ -246,6 +246,38 @@ class CurvesFixedIncome:
 
         Also known as: implied forward rate, forward-forward rate.
 
+        For more information, see the following books:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
+
+        Referenced against:
+        - QuantLib, YieldTermStructure.forwardRate: https://www.quantlib.org/reference/class_quant_lib_1_1_yield_term_structure.html
+
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - European Central Bank, Euro area yield curve, spot rates of all central government bonds
+          (YC/B.U2.EUR.4F.G_N_C.SV_C_YM, SR_3M to SR_30Y):
+          https://data.ecb.europa.eu/data/datasets/YC
+        - Deutsche Bundesbank, Term structure of interest rates on listed Federal securities
+          (BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604, R01XX to R30XX):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        - Bank of England, 5, 10 and 20 year nominal par yields (IUDSNPY, IUDMNPY, IUDLNPY):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Japan Ministry of Finance, Interest Rate of Japanese Government Bonds (jgbcme):
+          https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/
+        - Bank of Canada, Treasury bill and benchmark bond yields (V80691342 to V80691346, BD.CDN.2YR.DQ.YLD to
+          BD.CDN.LONG.DQ.YLD):
+          https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/
+        - Sveriges Riksbank, Swedish treasury bills and government bonds (SETB1MBENCHC to SETB12MBENCH, SEGVB2YC to
+          SEGVB10YC):
+          https://www.riksbank.se/en-gb/statistics/interest-rates-and-exchange-rates/
+        - Norges Bank, Generic government bond yields (GOVT_GENERIC_RATES):
+          https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B..GBON.
+        - Reserve Bank of Australia, Capital Market Yields - Government Bonds (F2, FCMYGBAG2D to FCMYGBAG10D):
+          https://www.rba.gov.au/statistics/tables/csv/f2-data.csv
+
         Args:
             near_maturity (float | str | list | None, optional): The nearer maturity (or
                 maturities), in years or as labels such as '6M'. Defaults to None, 1 to 5 years.
@@ -373,6 +405,39 @@ class CurvesFixedIncome:
         bond yield curve. For a curve of your own, use `yieldcurve_model.get_par_yield`.
 
         Also known as: par rate, par coupon rate.
+
+        For more information, see the following books:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
+
+        Referenced against:
+        - QuantLib, Bond.cleanPrice: https://www.quantlib.org/reference/class_quant_lib_1_1_bond.html
+        - QuantLib, BondFunctions.atmRate: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - European Central Bank, Euro area yield curve, spot rates of all central government bonds
+          (YC/B.U2.EUR.4F.G_N_C.SV_C_YM, SR_3M to SR_30Y):
+          https://data.ecb.europa.eu/data/datasets/YC
+        - Deutsche Bundesbank, Term structure of interest rates on listed Federal securities
+          (BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604, R01XX to R30XX):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        - Bank of England, 5, 10 and 20 year nominal par yields (IUDSNPY, IUDMNPY, IUDLNPY):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Japan Ministry of Finance, Interest Rate of Japanese Government Bonds (jgbcme):
+          https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/
+        - Bank of Canada, Treasury bill and benchmark bond yields (V80691342 to V80691346, BD.CDN.2YR.DQ.YLD to
+          BD.CDN.LONG.DQ.YLD):
+          https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/
+        - Sveriges Riksbank, Swedish treasury bills and government bonds (SETB1MBENCHC to SETB12MBENCH, SEGVB2YC to
+          SEGVB10YC):
+          https://www.riksbank.se/en-gb/statistics/interest-rates-and-exchange-rates/
+        - Norges Bank, Generic government bond yields (GOVT_GENERIC_RATES):
+          https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B..GBON.
+        - Reserve Bank of Australia, Capital Market Yields - Government Bonds (F2, FCMYGBAG2D to FCMYGBAG10D):
+          https://www.rba.gov.au/statistics/tables/csv/f2-data.csv
 
         Args:
             years_to_maturity (float | str | list | None, optional): The maturities, in years
@@ -813,6 +878,36 @@ class CurvesFixedIncome:
         Also known as: term spread, yield curve slope, 10Y-2Y spread, 2s10s, 2y-10y spread,
         inverted yield curve, curve inversion, fly, 2s5s10s.
 
+        For more information, see the following sources:
+
+        - Estrella, A. and Hardouvelis, G.A. (1991). "The Term Structure as a Predictor of Real Economic Activity." The
+          Journal of Finance, 46(2), 555-576.
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - European Central Bank, Euro area yield curve, spot rates of all central government bonds
+          (YC/B.U2.EUR.4F.G_N_C.SV_C_YM, SR_3M to SR_30Y):
+          https://data.ecb.europa.eu/data/datasets/YC
+        - Deutsche Bundesbank, Term structure of interest rates on listed Federal securities
+          (BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604, R01XX to R30XX):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        - Bank of England, 5, 10 and 20 year nominal par yields (IUDSNPY, IUDMNPY, IUDLNPY):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Japan Ministry of Finance, Interest Rate of Japanese Government Bonds (jgbcme):
+          https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/
+        - Bank of Canada, Treasury bill and benchmark bond yields (V80691342 to V80691346, BD.CDN.2YR.DQ.YLD to
+          BD.CDN.LONG.DQ.YLD):
+          https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/
+        - Sveriges Riksbank, Swedish treasury bills and government bonds (SETB1MBENCHC to SETB12MBENCH, SEGVB2YC to
+          SEGVB10YC):
+          https://www.riksbank.se/en-gb/statistics/interest-rates-and-exchange-rates/
+        - Norges Bank, Generic government bond yields (GOVT_GENERIC_RATES):
+          https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B..GBON.
+        - Reserve Bank of Australia, Capital Market Yields - Government Bonds (F2, FCMYGBAG2D to FCMYGBAG10D):
+          https://www.rba.gov.au/statistics/tables/csv/f2-data.csv
+
         Args:
             long_maturity (float | str | list | None, optional): The longer maturity (or
                 maturities), in years or as labels such as '10Y'. Defaults to None, 5, 10 and
@@ -1053,6 +1148,17 @@ class CurvesFixedIncome:
 
         Also known as: TIPS breakeven spread, inflation breakeven.
 
+        For more information, see the following papers:
+
+        - Gürkaynak, R.S., Sack, B. and Wright, J.H. (2010). "The TIPS Yield Curve and Inflation Compensation." American
+          Economic Journal: Macroeconomics, 2(1), 70-92.
+
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - U.S. Department of the Treasury, Daily Treasury Par Real Yield Curve Rates (par-real-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve
+
         Args:
             date (str | None, optional): The day (YYYY-MM-DD), or the last business day
                 before it. Defaults to None, the end date.
@@ -1171,6 +1277,12 @@ class CurvesFixedIncome:
         See definition: https://data.oecd.org/interest/short-term-interest-rates.htm
 
         Also known as: treasury yield, bond yield by maturity.
+
+        Data source:
+        - OECD, Long-term interest rates (DSD_STES@DF_FINMARK, IRLT):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+        - OECD, Short-term interest rates, 3-month interbank rate (DSD_STES@DF_FINMARK, IR3TIB):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
 
         Args:
             short_term (bool, optional): Whether to return the short-term interest rate. Defaults to False.
@@ -1316,6 +1428,32 @@ class CurvesFixedIncome:
 
         Also known as: yield curve, term structure of interest rates, sovereign curve,
         treasury curve, bund curve, gilt curve, JGB curve.
+
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - European Central Bank, Euro area yield curve, spot rates of all central government bonds
+          (YC/B.U2.EUR.4F.G_N_C.SV_C_YM, SR_3M to SR_30Y):
+          https://data.ecb.europa.eu/data/datasets/YC
+        - Deutsche Bundesbank, Term structure of interest rates on listed Federal securities
+          (BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604, R01XX to R30XX):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        - Bank of England, 5, 10 and 20 year nominal par yields (IUDSNPY, IUDMNPY, IUDLNPY):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Japan Ministry of Finance, Interest Rate of Japanese Government Bonds (jgbcme):
+          https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/
+        - Bank of Canada, Treasury bill and benchmark bond yields (V80691342 to V80691346, BD.CDN.2YR.DQ.YLD to
+          BD.CDN.LONG.DQ.YLD):
+          https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/
+        - Sveriges Riksbank, Swedish treasury bills and government bonds (SETB1MBENCHC to SETB12MBENCH, SEGVB2YC to
+          SEGVB10YC):
+          https://www.riksbank.se/en-gb/statistics/interest-rates-and-exchange-rates/
+        - Norges Bank, Generic government bond yields (GOVT_GENERIC_RATES):
+          https://data.norges-bank.no/api/data/GOVT_GENERIC_RATES/B..GBON.
+        - Reserve Bank of Australia, Capital Market Yields - Government Bonds (F2, FCMYGBAG2D to FCMYGBAG10D):
+          https://www.rba.gov.au/statistics/tables/csv/f2-data.csv
+        - European Central Bank, Long-term interest rate for convergence purposes (IRS/M..L.L40.CI.0000..N.Z):
+          https://data.ecb.europa.eu/data/datasets/IRS
 
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
@@ -1525,6 +1663,12 @@ class CurvesFixedIncome:
         and 10-year minus 3-month spreads from this curve are the most watched recession indicators.
 
         Also known as: the Treasury yield curve, the risk-free curve.
+
+        Data source:
+        - FinancialModelingPrep, Treasury Rates (treasury-rates):
+          https://site.financialmodelingprep.com/developer/docs/stable/treasury-rates
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
 
         Args:
             maturities (float | str | list | None, optional): The maturities to return, in years
@@ -2549,6 +2693,12 @@ class CurvesFixedIncome:
         Also known as: ACM term premium, Kim-Wright term premium, Treasury term premium,
         risk-neutral yield, expected short rate, bond risk premium.
 
+        Data source:
+        - Federal Reserve Bank of New York, Treasury term premia of the Adrian, Crump and Moench model (ACMTermPremium):
+          https://www.newyorkfed.org/research/data_indicators/term-premia-tabs
+        - Federal Reserve Board, Three-factor nominal term structure model of Kim and Wright (feds200533):
+          https://www.federalreserve.gov/data/three-factor-nominal-term-structure-model.htm
+
         Args:
             method (str, optional): The model. Options are: "acm" (Adrian, Crump and Moench, from the Federal Reserve
                 Bank of New York), "kim_wright" (Kim and Wright, from the Federal Reserve Board). Defaults to "acm".
@@ -2686,6 +2836,12 @@ class CurvesFixedIncome:
         Also known as: GSW yield curve, Gürkaynak-Sack-Wright curve, Fed zero-coupon curve, TIPS real yield curve,
         Svensson curve.
 
+        Data source:
+        - Federal Reserve Board, The U.S. Treasury Yield Curve: 1961 to the Present (feds200628):
+          https://www.federalreserve.gov/data/nominal-yield-curve.htm
+        - Federal Reserve Board, The TIPS Yield Curve and Inflation Compensation (feds200805):
+          https://www.federalreserve.gov/data/tips-yield-curve-and-inflation-compensation.htm
+
         Args:
             curve (str, optional): The curve. Options are: "nominal" (Treasury notes and bonds), "real" (TIPS).
                 Defaults to "nominal".
@@ -2818,6 +2974,12 @@ class CurvesFixedIncome:
 
         Also known as: GSW parameters, Svensson parameters, Nelson-Siegel-Svensson betas, Fed yield curve factors.
 
+        Data source:
+        - Federal Reserve Board, The U.S. Treasury Yield Curve: 1961 to the Present (feds200628):
+          https://www.federalreserve.gov/data/nominal-yield-curve.htm
+        - Federal Reserve Board, The TIPS Yield Curve and Inflation Compensation (feds200805):
+          https://www.federalreserve.gov/data/tips-yield-curve-and-inflation-compensation.htm
+
         Args:
             curve (str, optional): The curve. Options are: "nominal" (Treasury notes and bonds), "real" (TIPS).
                 Defaults to "nominal".
@@ -2925,6 +3087,10 @@ class CurvesFixedIncome:
 
         Also known as: Solvency II discount curve, EIOPA RFR, risk-free rate term structure,
         UFR curve.
+
+        Data source:
+        - EIOPA, Risk-free interest rate term structures (EIOPA_RFR_YYYYMMDD_Term_Structures):
+          https://www.eiopa.europa.eu/tools-and-data/risk-free-interest-rate-term-structures_en
 
         Args:
             countries (list[str] | str | None, optional): The currencies or countries to include,
@@ -3071,6 +3237,10 @@ class CurvesFixedIncome:
 
         Also known as: equity dampener, symmetric adjustment, Solvency II equity charge.
 
+        Data source:
+        - EIOPA, Symmetric adjustment of the equity capital charge (EIOPA_symmetric_adjustment):
+          https://www.eiopa.europa.eu/tools-and-data/symmetric-adjustment-equity-capital-charge_en
+
         Args:
             period (str, optional): The frequency of the data. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
@@ -3173,6 +3343,10 @@ class CurvesFixedIncome:
         See definition: https://www.bankofengland.co.uk/statistics/yield-curves
 
         Also known as: gilt curve, UK spot curve, SONIA OIS curve.
+
+        Data source:
+        - Bank of England, UK nominal government liability and OIS spot curves (glcnominalddata, oisddata):
+          https://www.bankofengland.co.uk/statistics/yield-curves
 
         Args:
             curve (str, optional): The curve. Options are: "nominal" (the gilt spot curve), "ois" (the

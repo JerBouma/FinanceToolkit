@@ -736,6 +736,12 @@ class PricingOptions:
 
         Also known as: binomial tree, stock price tree, stock price path, lattice.
 
+        For more information, see the following sources:
+
+        - Cox, J.C., Ross, S.A. and Rubinstein, M. (1979). "Option Pricing: A Simplified Approach." Journal of Financial
+          Economics, 7(3), 229-263.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 13.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -935,6 +941,12 @@ class PricingOptions:
         Also known as: Put-Call Parity, PCP, the no-arbitrage relationship between calls
         and puts.
 
+        For more information, see the following sources:
+
+        - Stoll, H.R. (1969). "The Relationship Between Put and Call Option Prices." The Journal of Finance, 24(5),
+          801-824.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 11.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -1116,6 +1128,16 @@ class PricingOptions:
 
         Also known as: the Black-Scholes model for currency options, FX option pricing
         model.
+
+        For more information, see the following sources:
+
+        - Garman, M.B. and Kohlhagen, S.W. (1983). "Foreign Currency Option Values." Journal of International Money and
+          Finance, 2(3), 231-237.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 17.
+
+        Referenced against:
+        - QuantLib, GarmanKohlagenProcess: https://www.quantlib.org/reference/class_quant_lib_1_1_garman_kohlagen_process.html
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -1300,6 +1322,16 @@ class PricingOptions:
 
         Also known as: digital option, all-or-nothing option, cash-or-nothing option,
         asset-or-nothing option.
+
+        For more information, see the following sources:
+
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 26.
+
+        Referenced against:
+        - QuantLib, CashOrNothingPayoff (cash-or-nothing): https://www.quantlib.org/reference/class_quant_lib_1_1_cash_or_nothing_payoff.html
+        - QuantLib, AssetOrNothingPayoff (asset-or-nothing): https://www.quantlib.org/reference/class_quant_lib_1_1_asset_or_nothing_payoff.html
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -4535,6 +4567,10 @@ class PricingOptions:
         price of a stock leg. The P&L (PnL) is not discounted.
 
         Also known as: option strategy payoff diagram, P&L profile.
+
+        For more information, see the following book:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 12.
 
         Args:
             legs (list[dict] | None, optional): A list of leg dictionaries as described above. Must

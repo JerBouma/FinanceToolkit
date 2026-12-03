@@ -573,3 +573,23 @@ def test_bond_functions_refuse_a_frequency_below_one(frequency):
     ]:
         with pytest.raises(ValueError, match="frequency must be at least 1"):
             function(*arguments)
+
+
+# A zero curve of nominal semi-annual rates with a node on every cash flow date of a 4.5%
+# semi-annual bond maturing 15 January 2031, settled 15 April 2026 (4.75 years on 30/360).
+SEMI_ANNUAL_SPOT_CURVE = pd.Series(
+    [0.040 + 0.001 * node for node in range(10)],
+    index=[0.25 + 0.5 * node for node in range(10)],
+)
+
+
+def test_bond_price_from_curve_matches_quantlib():
+    # QuantLib 1.44: FixedRateBond on Thirty360(BondBasis) with a DiscountingBondEngine on a
+    # ZeroCurve (Compounded, Semiannual) with those nodes: clean 98.4568626956364, dirty
+    # 99.5818626956364.
+    assert bond_model.get_bond_price_from_curve(
+        100, 0.045, 4.75, SEMI_ANNUAL_SPOT_CURVE, 2
+    ) == pytest.approx(98.4568626956364, abs=1e-10)
+    assert bond_model.get_bond_price_from_curve(
+        100, 0.045, 4.75, SEMI_ANNUAL_SPOT_CURVE, 2, clean=False
+    ) == pytest.approx(99.5818626956364, abs=1e-10)

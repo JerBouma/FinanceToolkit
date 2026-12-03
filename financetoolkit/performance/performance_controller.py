@@ -12,7 +12,11 @@ import pandas as pd
 
 from financetoolkit.econometrics.testing import hypothesis_testing_model
 from financetoolkit.helpers import LazyDict, handle_portfolio
-from financetoolkit.performance import characteristics_model, performance_model
+from financetoolkit.performance import (
+    characteristics_model,
+    factor_data_model,
+    performance_model,
+)
 from financetoolkit.performance.helpers import determine_within_dataset
 from financetoolkit.risk.drawdown import drawdown_model
 from financetoolkit.risk.helpers import (
@@ -41,6 +45,7 @@ from financetoolkit.utilities.error_model import (
     check_period,
     handle_errors,
     validate_alpha,
+    validate_window,
 )
 from financetoolkit.utilities.logger_model import get_logger, log_each_message_once
 from financetoolkit.utilities.sources_model import track_sources
@@ -1474,21 +1479,30 @@ class Performance:
             transform=transform,
         )
 
-    def _get_fama_and_french_dataset(self, region: str) -> pd.DataFrame:
+    def _get_fama_and_french_dataset(
+        self, region: str, model: str = "fama_french"
+    ) -> pd.DataFrame:
         """
-        The Fama and French 5 factors of a region, retrieved once per region.
+        The Fama and French 5 factors of a region, or the q-factors of Hou, Xue and Zhang (US
+        stocks only), retrieved once per region and model.
 
         Args:
             region (str): The region, see performance_model.FACTOR_REGIONS.
+            model (str, optional): "fama_french", or "q" or "q5" for the q-factors. Defaults to
+                "fama_french".
 
         Returns:
             pd.DataFrame: The daily factors as decimals.
         """
-        if region not in self._fama_and_french_datasets:
-            self._fama_and_french_datasets[region] = (
+        key = region if model == "fama_french" else "q-factors"
+
+        if key not in self._fama_and_french_datasets:
+            self._fama_and_french_datasets[key] = (
                 performance_model.obtain_fama_and_french_dataset(region=region)
+                if model == "fama_french"
+                else factor_data_model.obtain_q_factor_dataset()
             )
-        return self._fama_and_french_datasets[region]
+        return self._fama_and_french_datasets[key]
 
     def _get_rolling_factor_model(
         self,
@@ -1850,6 +1864,7 @@ class Performance:
         factors_to_calculate: list[str] | None = None,
         include_daily_residuals: bool = False,
         region: str = "United States",
+        model: str = "fama_french",
         rolling: int | None = None,
         rounding: int | None = None,
         growth: bool = False,
@@ -1913,8 +1928,30 @@ class Performance:
         how much of the daily excess return the factors explain; a low value leaves most of the return to
         stock-specific news.
 
+        The q-factor model of Hou, Xue and Zhang (2015) replaces the factors with those of investment-based asset
+        pricing, and the q5 model of Hou, Mo, Xue and Zhang (2021) adds expected growth:
+
+            - Market (MKT): The excess return of the value-weighted market.
+            - Size (ME): The return of small companies minus big companies.
+            - Investment (IA): The return of companies with a low investment-to-assets ratio minus high.
+            - Return on Equity (ROE): The return of companies with a high quarterly return on equity minus low.
+            - Expected Growth (EG): The return of companies with high expected investment-to-assets growth
+            minus low (q5 only).
+
+        The formula for the q5 model is as follows (the q-factor model leaves out EG):
+
+            - Excess Return = Intercept + Beta1 * MKT + Beta2 * ME + Beta3 * IA + Beta4 * ROE + Beta5 * EG +
+              Residuals
+
+        For more information about the q-factor models, see the following papers:
+
+        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach." Review of
+        Financial Studies, 28(3), 650-705.
+        - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with Expected Growth."
+        Review of Finance, 25(1), 1-41.
+
         Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5,
-        factor model alpha, multi-factor Jensen's alpha.
+        factor model alpha, multi-factor Jensen's alpha, q-factor model, q5 model, Hou-Xue-Zhang model.
 
         Referenced against:
         - pyfolio, rolling_regression: https://github.com/stefan-jansen/pyfolio-reloaded/blob/0.10.2/src/pyfolio/timeseries.py#L550
@@ -1929,7 +1966,9 @@ class Performance:
             method (str, optional): The regression. Options are: "multi" (one regression on all factors
                 together), "simple" (a separate regression per factor). Defaults to "multi".
             factors_to_calculate (list of str, optional): List of factors to calculate scores and residuals for.
-                Defaults to ["Mkt-RF", "SMB", "HML", "RMW", "CMA"].
+                Options are: "Mkt-RF", "SMB", "HML", "RMW", "CMA" for the Fama and French model and "MKT", "ME",
+                "IA", "ROE", "EG" (q5 only) for the q-factor models. Defaults to None, which takes every factor
+                of the model.
             include_daily_residuals (bool, optional): Whether to also return the pointwise (daily)
                 regression residuals as a second DataFrame. Defaults to False.
             region (str, optional): The region whose factors to use (the factors of Ken French's library
@@ -1939,6 +1978,9 @@ class Performance:
                 so a ticker quoted in another currency is best analysed with its U.S. dollar returns;
                 otherwise the exchange rate's moves end up in the factor loadings, mostly the market
                 beta. Defaults to "United States".
+            model (str, optional): The factors. Options are: "fama_french" (the five factors of Fama and French
+                from Ken French's library), "q" (the q-factors of Hou, Xue and Zhang), "q5" (the q-factors and
+                expected growth). The q-factors are of US stocks only, from global-q.org. Defaults to "fama_french".
             rolling (int | None, optional): The number of trading days of a rolling regression: the multi
                 linear regression is fitted on the last `rolling` daily observations at every date instead of
                 once per period, so the factor loadings show how the exposures move over time (e.g. 126 for
@@ -1967,6 +2009,9 @@ class Performance:
 
         Notes:
         - The dataset from Fama and French is not always fully up to date. Therefore, some periods could be excluded.
+        - The q-factors of global-q.org (Hou, Xue and Zhang) are updated once a year, through December of the year
+        before, so the periods of the current year are empty with model="q" or "q5". Their risk-free rate (RF) is
+        the one-month Treasury bill rate as well.
         - Daily Fama and French results is not an option as it would attempt to do a linear regression on a
         single data point which will not give any meaningful results.
         - The method retrieves historical data and calculates regression parameters and residuals for each asset.
@@ -2005,17 +2050,29 @@ class Performance:
         """
         check_rolling(rolling, self._historical_data, "daily")
         check_option("method", method, ["simple", "multi"])
+        check_option("model", model, ["fama_french", "q", "q5"])
+
+        model_factors = (
+            ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+            if model == "fama_french"
+            else factor_data_model.Q_FACTOR_MODELS[model]
+        )
+
+        if model != "fama_french" and region != "United States":
+            raise InvalidArgumentError(
+                f"The q-factors are of US stocks only, so model='{model}' takes region='United States'. "
+                "Please leave out region or use model='fama_french'."
+            )
 
         factors_to_calculate = (
-            factors_to_calculate
-            if factors_to_calculate
-            else ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+            factors_to_calculate if factors_to_calculate else model_factors
         )
 
         for factor in factors_to_calculate:
-            if factor not in ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]:
+            if factor not in model_factors:
                 raise InvalidArgumentError(
-                    f"Factor {factor} is not a valid factor. Please select from: Mkt-RF, SMB, HML, RMW, CMA."
+                    f"Factor {factor} is not a factor of model='{model}'. Please select from: "
+                    f"{', '.join(model_factors)}."
                 )
 
         if rolling:
@@ -2025,7 +2082,7 @@ class Performance:
                 )
 
             return self._get_rolling_factor_model(
-                self._get_fama_and_french_dataset(region),
+                self._get_fama_and_french_dataset(region, model),
                 factors_to_calculate,
                 rolling,
                 rounding=rounding,
@@ -2037,7 +2094,7 @@ class Performance:
         period = period if period else "quarterly" if self._quarterly else "yearly"
         returns = self._get_column(period, "Return", within_period=True)
 
-        fama_and_french_dataset = self._get_fama_and_french_dataset(region)
+        fama_and_french_dataset = self._get_fama_and_french_dataset(region, model)
 
         fama_and_french_period = determine_within_dataset(
             fama_and_french_dataset, period, correlation=False
@@ -12196,6 +12253,42 @@ class Performance:
             transform=transform,
         )
 
+    def _get_three_factors_per_period(
+        self, period: str, region: str = "United States"
+    ) -> pd.DataFrame:
+        """
+        The Fama and French three factors and the risk-free rate per month or quarter, compounded
+        from the daily factors: the market return (Mkt-RF + RF) and RF are compounded and the
+        market excess return is their difference; SMB and HML are compounded as returns.
+
+        Args:
+            period (str): "monthly" or "quarterly".
+            region (str, optional): The region of the factors. Defaults to "United States".
+
+        Returns:
+            pd.DataFrame: The Mkt-RF, SMB, HML and RF columns per period.
+        """
+        daily_factors = performance_model.obtain_fama_and_french_three_factor_dataset(
+            region=region
+        )
+        daily_factors = daily_factors.set_axis(
+            to_period_index(daily_factors.index).asfreq("D"), axis=0
+        )
+
+        risk_free = performance_model.get_returns(daily_factors["RF"], period)
+
+        return pd.DataFrame(
+            {
+                "Mkt-RF": performance_model.get_returns(
+                    daily_factors["Mkt-RF"] + daily_factors["RF"], period
+                )
+                - risk_free,
+                "SMB": performance_model.get_returns(daily_factors["SMB"], period),
+                "HML": performance_model.get_returns(daily_factors["HML"], period),
+                "RF": risk_free,
+            }
+        )
+
     @handle_errors
     def get_residual_momentum(
         self,
@@ -12300,24 +12393,8 @@ class Performance:
         | 2025-05 |  1.8042 | -4.6669 |  1.6358 |
         | 2025-06 | -1.3684 | -1.2424 |  1.9364 |
         """
-        daily_factors = performance_model.obtain_fama_and_french_three_factor_dataset(
-            region=region
-        )
-        daily_factors = daily_factors.set_axis(
-            to_period_index(daily_factors.index).asfreq("D"), axis=0
-        )
-
-        risk_free = performance_model.get_returns(daily_factors["RF"], "monthly")
-        monthly_factors = pd.DataFrame(
-            {
-                "Mkt-RF": performance_model.get_returns(
-                    daily_factors["Mkt-RF"] + daily_factors["RF"], "monthly"
-                )
-                - risk_free,
-                "SMB": performance_model.get_returns(daily_factors["SMB"], "monthly"),
-                "HML": performance_model.get_returns(daily_factors["HML"], "monthly"),
-            }
-        )
+        monthly_factors = self._get_three_factors_per_period("monthly", region)
+        risk_free = monthly_factors.pop("RF")
 
         monthly_returns = self._get_column("monthly", "Return", within_period=False)
         excess_returns = monthly_returns.sub(
@@ -12334,6 +12411,308 @@ class Performance:
 
         return finalize_dataset(
             dataset=residual_momentum,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_liquidity_beta(
+        self,
+        factor: str = "innovation",
+        window: int = 60,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the Liquidity Beta of Pastor and Stambaugh (2003) per ticker and month: how much the ticker's
+        return moves with shocks to the liquidity of the whole US stock market, beyond the market, size and value
+        factors.
+
+        Pastor and Stambaugh measure market liquidity as the average order flow reversal of stocks (how much of a
+        day's volume-signed return reverses the next day) and take its unexpected changes as the liquidity
+        factor. Stocks whose returns fall when liquidity dries up, as it did in 1987, 1998, 2008 and March 2020,
+        are risky for investors who may need to sell then, and in the paper the stocks with the highest liquidity
+        betas earned about 7.5% a year more than those with the lowest, after the market, size, value and
+        momentum factors.
+
+        The formula is as follows:
+
+        - Excess Return_t = β_0 + β_L * L_t + β_M * MKT_t + β_S * SMB_t + β_H * HML_t + ε_t
+        - Liquidity Beta = β_L
+
+        Where L_t is the innovation in aggregate liquidity (the paper's non-traded factor) or the traded
+        liquidity factor, MKT, SMB and HML are the Fama and French three factors and the regression is ordinary
+        least squares on the monthly excess returns of the 60 months up to and including the month shown, with at
+        least 36 of them, as the paper estimates historical liquidity betas.
+
+        For more information, see the following papers:
+
+        - Pastor, L. and Stambaugh, R. F. (2003). "Liquidity Risk and Expected Stock Returns." Journal of
+        Political Economy, 111(3), 642-685.
+        - Fama, E.F. and French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds." Journal of
+        Financial Economics, 33(1), 3-56.
+
+        Also known as: Pastor-Stambaugh liquidity beta, liquidity risk beta, BetaLiquidityPS, LIQ beta.
+
+        Shares similar logic:
+        - statsmodels, RollingOLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
+
+        Args:
+            factor (str, optional): The liquidity factor. Options are: "innovation" (the innovations in aggregate
+                liquidity, the factor of the paper), "traded" (the traded factor, the return of the stocks with the
+                highest historical liquidity betas minus the lowest, from 1968). Defaults to "innovation".
+            window (int, optional): The number of months of each regression; it needs 60% of them (36 of the
+                default 60). At least 6. Defaults to 60.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which
+                uses the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Liquidity Beta. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Liquidity Beta per month, with the tickers as columns.
+
+        Notes:
+        - The liquidity factors come from Lubos Pastor's data page at Chicago Booth, updated through December of
+        the year before (sometimes later in the year), so the most recent months are left out of the regressions.
+        - The monthly excess returns are the Adjusted Close returns minus the one-month Treasury bill rate of the
+        Fama and French dataset, and the monthly Fama and French factors are compounded from their daily
+        returns, the market as the market return minus the risk-free rate.
+        - The liquidity factor is of US stocks, so the betas of other stocks measure their exposure to US market
+        liquidity.
+        - The window counts calendar months: a month without a return is left out but still takes its place.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2015-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.performance.get_liquidity_beta().loc["2025-07":]
+        ```
+
+        Which returns:
+
+        |         |    AAPL |   MSFT |      KO |
+        |:--------|--------:|-------:|--------:|
+        | 2025-07 | -0.0336 | 0.0605 | -0.1607 |
+        | 2025-08 | -0.0313 | 0.0639 | -0.1604 |
+        | 2025-09 | -0.0451 | 0.016  | -0.1714 |
+        | 2025-10 | -0.0431 | 0.0163 | -0.1743 |
+        | 2025-11 | -0.031  | 0.0172 | -0.1755 |
+        | 2025-12 | -0.0294 | 0.0173 | -0.173  |
+        """
+        check_option("factor", factor, ["innovation", "traded"])
+        validate_window("window", window, 6)
+
+        liquidity = factor_data_model.obtain_liquidity_factor_dataset()
+
+        if liquidity.empty:
+            raise ValueError(
+                "The liquidity factors of Pastor and Stambaugh could not be retrieved."
+            )
+
+        monthly_factors = self._get_three_factors_per_period("monthly")
+        risk_free = monthly_factors.pop("RF")
+
+        monthly_returns = self._get_column("monthly", "Return", within_period=False)
+        excess_returns = monthly_returns.sub(
+            risk_free.reindex(monthly_returns.index), axis=0
+        )
+
+        liquidity_beta = characteristics_model.get_liquidity_beta(
+            excess_returns,
+            monthly_factors.reindex(excess_returns.index),
+            liquidity["Innovation" if factor == "innovation" else "Traded"].reindex(
+                excess_returns.index
+            ),
+            window=window,
+            minimum_observations=int(np.ceil(window * 0.6)),
+        )
+
+        return finalize_dataset(
+            dataset=liquidity_beta,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+            transform=transform,
+        )
+
+    @handle_errors
+    def get_intermediary_beta(
+        self,
+        window: int = 40,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the Intermediary (Broker-Dealer Leverage) Beta of Adrian, Etula and Muir (2014) per ticker and
+        quarter: how much the ticker's return moves with the leverage of US securities broker-dealers, the risk
+        appetite of the intermediaries that set asset prices.
+
+        Broker-dealers expand their balance sheets when funding is easy and are forced to deleverage when it
+        tightens, when their marginal value of wealth is high. Assets that fall in the quarters in which
+        broker-dealers deleverage (a high beta) are therefore risky and should earn a premium: in the paper a
+        single factor, the leverage factor, prices the size, book-to-market, momentum and bond portfolios with a
+        positive price of risk and small pricing errors.
+
+        The formula is as follows:
+
+        - Leverage_t = Total Financial Assets_t / (Total Financial Assets_t - Total Liabilities_t)
+        - Leverage Factor_t = ΔLog Leverage_t - MEAN(ΔLog Leverage_s for s ≤ t in the same quarter of the year)
+        - Excess Return_t = c + β_Lev * Leverage Factor_t + ε_t
+        - Intermediary Beta = β_Lev
+
+        Where the total financial assets and liabilities are those of security brokers and dealers in the
+        Financial Accounts of the United States (Z.1) of the Federal Reserve, the log changes are seasonally
+        adjusted with quarterly dummies estimated on the data up to each quarter (in real time, as in the paper)
+        from 1968, and the regression is ordinary least squares on the quarterly excess returns of the 40
+        quarters up to and including the quarter shown, with at least 20 of them.
+
+        For more information, see the following paper:
+
+        - Adrian, T., Etula, E. and Muir, T. (2014). "Financial Intermediaries and the Cross-Section of Asset
+        Returns." Journal of Finance, 69(6), 2557-2596.
+
+        Also known as: broker-dealer leverage beta, leverage factor beta, AEM beta, BetaBDLeverage, intermediary
+        leverage beta.
+
+        Shares similar logic:
+        - statsmodels, RollingOLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
+
+        Args:
+            window (int, optional): The number of quarters of each regression; it needs half of them (20 of the
+                default 40). At least 6. Defaults to 40.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which
+                uses the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Intermediary Beta. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Intermediary Beta per quarter, with the tickers as columns.
+
+        Notes:
+        - The Financial Accounts are published about ten weeks after each quarter and revise earlier quarters, so
+        the betas use today's figures for every quarter (not those known at the time) and the last quarter is
+        left out until it is published.
+        - The quarterly excess returns are the Adjusted Close returns minus the one-month Treasury bill rate of the
+        Fama and French dataset compounded over the quarter.
+        - The leverage factor is of US broker-dealers, so the betas of other assets measure their exposure to US
+        intermediary leverage.
+        - The window counts calendar quarters: a quarter without a return is left out but still takes its place.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2010-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.performance.get_intermediary_beta().loc["2024Q1":]
+        ```
+
+        Which returns:
+
+        |        |    AAPL |    MSFT |      KO |
+        |:-------|--------:|--------:|--------:|
+        | 2024Q1 | -0.4549 | -0.5964 | -0.2158 |
+        | 2024Q2 | -0.4888 | -0.5898 | -0.2292 |
+        | 2024Q3 | -0.4712 | -0.6103 | -0.1928 |
+        | 2024Q4 | -0.4144 | -0.507  | -0.0173 |
+        | 2025Q1 | -0.5827 | -0.5634 |  0.1124 |
+        | 2025Q2 | -0.6406 | -0.4889 |  0.0868 |
+        | 2025Q3 | -0.7561 | -0.522  |  0.1034 |
+        | 2025Q4 | -0.8226 | -0.3202 |  0.125  |
+        """
+        validate_window("window", window, 6)
+
+        balance_sheet = factor_data_model.obtain_broker_dealer_balance_sheet()
+
+        if balance_sheet.empty:
+            raise ValueError(
+                "The broker-dealer balance sheet of the Financial Accounts could not be retrieved."
+            )
+
+        leverage_factor = factor_data_model.get_leverage_factor(
+            factor_data_model.get_broker_dealer_leverage(
+                balance_sheet["Total Financial Assets"],
+                balance_sheet["Total Liabilities"],
+            )
+        )
+
+        risk_free = self._get_three_factors_per_period("quarterly")["RF"]
+        quarterly_returns = self._get_column("quarterly", "Return", within_period=False)
+        excess_returns = quarterly_returns.sub(
+            risk_free.reindex(quarterly_returns.index), axis=0
+        )
+
+        intermediary_beta = characteristics_model.get_intermediary_beta(
+            excess_returns,
+            leverage_factor.reindex(excess_returns.index),
+            window=window,
+            minimum_observations=int(np.ceil(window / 2)),
+        )
+
+        return finalize_dataset(
+            dataset=intermediary_beta,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

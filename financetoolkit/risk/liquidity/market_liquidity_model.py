@@ -13,6 +13,7 @@ from financetoolkit.risk.helpers import (
     average_two_day_spreads,
     get_corwin_schultz_pairs,
     get_days_per_period,
+    get_factor_residuals_per_period,
     get_slope_through_origin,
     sum_per_period,
 )
@@ -937,53 +938,113 @@ def get_idiosyncratic_volatility(
     if not isinstance(excess_returns, pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
-    data = pd.concat(
-        [excess_returns.rename("Excess Return"), factors.reindex(excess_returns.index)],
-        axis=1,
-    ).dropna()
-
-    if data.empty:
-        return pd.Series(dtype=float, name=excess_returns.name)
-
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
-    # The periods run up to the last date of the returns, so the periods after the last
-    # factor return (the Fama-French data lag a month or more, and so does their risk-free
-    # rate the excess returns are taken over) are NaN rows rather than missing, also with a
-    # rolling window that still holds earlier days.
-    last_period = (
-        to_period_index(excess_returns.index).asfreq(PERIOD_TRANSLATION[period]).max()
-    )
-    window = rolling if rolling else 1
     scale = np.sqrt(VOLATILITY_WINDOW_TRANSLATION["yearly" if annualize else period])
-    minimum = max(minimum_observations, factors.shape[1] + 2)
+    residuals = get_factor_residuals_per_period(
+        excess_returns, factors, period, rolling, minimum_observations
+    )
 
-    target = data["Excess Return"].to_numpy()
-    design = np.column_stack([np.ones(len(data)), data[factors.columns].to_numpy()])
+    return pd.Series(
+        {
+            end: np.nan if values is None else values.std(ddof=1) * scale
+            for end, values in residuals.items()
+        },
+        name=excess_returns.name,
+        dtype=float,
+    ).rename_axis(excess_returns.index.name)
 
-    volatility = {}
 
-    # A rolling window starts once it holds `rolling` periods of the asset's history.
-    for end in pd.period_range(
-        periods.min() + window - 1, periods.max(), freq=periods.freq
-    ):
-        rows = np.asarray((periods > end - window) & (periods <= end))
+def get_idiosyncratic_skewness(
+    excess_returns: pd.Series | pd.DataFrame,
+    factors: pd.DataFrame,
+    period: str = "monthly",
+    rolling: int | None = None,
+    minimum_observations: int = MINIMUM_IDIOSYNCRATIC_OBSERVATIONS,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the Idiosyncratic Skewness per period: the skewness of the residuals of a regression
+    of the daily excess returns on the daily factor returns within each period, whether the part of
+    the returns the factors do not explain has a long right tail (lottery-like) or a long left tail.
 
-        if rows.sum() < minimum:
-            volatility[end] = np.nan
-            continue
+    Bali, Engle and Murray (2016) regress the daily excess returns of a stock on the market
+    factor (CAPM) or the Fama and French three factors within each month and take the skewness
+    of the residuals; Boyer, Mitton and Vorkink (2010) find that stocks with a high expected
+    idiosyncratic skewness earn low returns, as investors who like lottery-like payoffs overpay
+    for them:
 
-        coefficients = np.linalg.lstsq(design[rows], target[rows], rcond=None)[0]
-        residuals = target[rows] - design[rows] @ coefficients
-        volatility[end] = residuals.std(ddof=1) * scale
+    - Excess Return_t = α + β_1 * Factor_1,t + ... + β_K * Factor_K,t + ε_t
+    - Idiosyncratic Skewness = n / ((n - 1) * (n - 2)) * Σ (ε_t / Std(ε))^3
 
-    volatility = pd.Series(volatility, name=excess_returns.name, dtype=float)
+    Where n is the number of days and Std the sample standard deviation (with n - 1 in the
+    denominator) of the residuals, whose mean is 0: the bias-adjusted sample skewness (G1) the
+    Skewness of the Risk module uses.
 
-    if last_period > periods.max():
-        volatility = volatility.reindex(
-            pd.period_range(periods.min() + window - 1, last_period, freq=periods.freq)
+    The regression runs on the days on which the asset and every factor have a return, and
+    a period with fewer than `minimum_observations` of those days (or no more than the
+    number of coefficients) is NaN, as is a period whose residuals do not vary. The periods run up to the
+    last date of `excess_returns`, so a period after the last factor return is NaN as well.
+
+    For more information about the method, see the following sources:
+
+    - Bali, T. G., Engle, R. F. and Murray, S. (2016). "Empirical Asset Pricing: The Cross Section of
+    Stock Returns." Wiley, Chapter 13 (Skewness).
+    - Boyer, B., Mitton, T. and Vorkink, K. (2010). "Expected Idiosyncratic Skewness." The Review of
+    Financial Studies, 23(1), 169-202.
+
+    Shares similar logic:
+    - scipy, skew: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.skew.html
+
+    Args:
+        excess_returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily excess
+        returns.
+        factors (pd.DataFrame): The daily factor returns, one column per factor, on the
+        same dates as `excess_returns`.
+        period (str, optional): The period each regression runs within. Options are: "weekly",
+        "monthly", "quarterly", "yearly". Defaults to "monthly".
+        rolling (int | None, optional): Regress on the days of the last `rolling` periods
+        instead of a single period, from the period in which the asset's history first
+        spans `rolling` periods. Defaults to None.
+        minimum_observations (int, optional): The fewest days a regression runs on.
+        Defaults to 15.
+
+    Returns:
+        pd.Series | pd.DataFrame: The Idiosyncratic Skewness with the periods as the
+        index (and the assets as columns for a DataFrame).
+
+    Raises:
+        TypeError: If `excess_returns` is not a pd.Series or pd.DataFrame.
+    """
+    validate_period(period)
+
+    if isinstance(excess_returns, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_idiosyncratic_skewness(
+                    excess_returns[column],
+                    factors,
+                    period,
+                    rolling,
+                    minimum_observations,
+                )
+                for column in excess_returns.columns
+            }
         )
+    if not isinstance(excess_returns, pd.Series):
+        raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
-    return volatility.rename_axis(excess_returns.index.name)
+    residuals = get_factor_residuals_per_period(
+        excess_returns, factors, period, rolling, minimum_observations
+    )
+
+    return pd.Series(
+        {
+            end: (
+                np.nan if values is None else risk_model.get_skewness(pd.Series(values))
+            )
+            for end, values in residuals.items()
+        },
+        name=excess_returns.name,
+        dtype=float,
+    ).rename_axis(excess_returns.index.name)
 
 
 def get_kyle_lambda(

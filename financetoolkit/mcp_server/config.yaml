@@ -464,7 +464,9 @@ instructions: >-
   meant for levels such as prices and indices, not for returns or rates, and is skipped
   with growth=true or standardize=true. Indicators that give a series over time take
   transform= with steps applied in order along the dates, such as 'sma:12' (moving
-  average), 'yoy', 'diff', 'log_diff', 'zscore:60', 'percentile:120', 'hp_trend'
+  average; also 'ema', 'wma'), 'yoy', 'yoy_diff', 'diff', 'log_diff', 'zscore:60',
+  'percentile:120', 'minmax:52', 'skew:60', 'shift:1', 'reciprocal', 'compound' (returns to
+  a cumulative return), 'drawdown', 'deseasonalize' (STL seasonal adjustment), 'hp_trend'
   (Hodrick-Prescott) or the cycle filters 'hamilton_cycle', 'bk_cycle' (Baxter-King) and
   'cf_cycle' (Christiano-Fitzgerald), chained as 'log,hp_cycle'. A table comes as {"columns": [...], "rows":
   [[...], ...]}, each row's values in the order of the columns. Read the _notes of an

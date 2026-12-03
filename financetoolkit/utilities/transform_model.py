@@ -24,6 +24,7 @@ NO_WINDOW = "none"
 TRANSFORM_STEPS: dict[str, object] = {
     "sma": REQUIRED,
     "ema": REQUIRED,
+    "wma": REQUIRED,
     "median": REQUIRED,
     "sum": REQUIRED,
     "std": REQUIRED,
@@ -31,13 +32,24 @@ TRANSFORM_STEPS: dict[str, object] = {
     "max": REQUIRED,
     "zscore": REQUIRED,
     "percentile": REQUIRED,
+    "minmax": REQUIRED,
+    "skew": REQUIRED,
+    "kurt": REQUIRED,
     "annualize": REQUIRED,
     "diff": 1,
     "pct_change": 1,
     "log_diff": 1,
     "yoy": NO_WINDOW,
+    "yoy_diff": NO_WINDOW,
+    "shift": 1,
     "log": NO_WINDOW,
+    "reciprocal": NO_WINDOW,
     "cumsum": NO_WINDOW,
+    "compound": NO_WINDOW,
+    "drawdown": NO_WINDOW,
+    "deseasonalize": NO_WINDOW,
+    "stl_trend": NO_WINDOW,
+    "stl_seasonal": NO_WINDOW,
     "hp_trend": None,
     "hp_cycle": None,
     "hamilton_trend": None,
@@ -456,6 +468,7 @@ def periods_in_a_year(dataset: pd.Series | pd.DataFrame, step: str) -> int:
 ROLLING_STEPS = (
     "sma",
     "ema",
+    "wma",
     "median",
     "sum",
     "std",
@@ -463,6 +476,9 @@ ROLLING_STEPS = (
     "max",
     "zscore",
     "percentile",
+    "minmax",
+    "skew",
+    "kurt",
 )
 GAPS_SHOWN = 3
 
@@ -540,10 +556,12 @@ def periods_needed(dataset: pd.DataFrame, steps: list[tuple[str, float | None]])
     for name, window in steps:
         if name in ROLLING_STEPS or name == "ema":
             needed += int(window or 1) - 1
-        elif name in ("diff", "pct_change", "log_diff"):
+        elif name in ("diff", "pct_change", "log_diff", "shift"):
             needed += int(window or 1)
-        elif name == "yoy":
+        elif name in ("yoy", "yoy_diff"):
             needed += periods_in_a_year(dataset, name)
+        elif name in ("deseasonalize", "stl_trend", "stl_seasonal"):
+            needed += 2 * periods_in_a_year(dataset, name) - 1
         elif name.startswith("hamilton_"):
             per_year = periods_in_a_year(dataset, name)
             needed += int(window or HAMILTON_YEARS_AHEAD * per_year) + per_year - 1
@@ -632,6 +650,55 @@ def log_short_history(
     return named
 
 
+def get_seasonal_decomposition(series: pd.Series, period: int) -> pd.DataFrame:
+    """
+    Decompose a series into its trend, seasonal and remainder parts with STL (Seasonal and
+    Trend decomposition using Loess) and give the seasonally adjusted series, the series
+    without its seasonal part.
+
+    - Cleveland, R.B., Cleveland, W.S., McRae, J.E. and Terpenning, I. (1990). "STL: A
+      Seasonal-Trend Decomposition Procedure Based on Loess." Journal of Official
+      Statistics, 6(1), 3-73.
+
+    The formula is as follows:
+
+    - x(t) = Trend(t) + Seasonal(t) + Remainder(t)
+    - Seasonally Adjusted(t) = x(t) - Seasonal(t)
+
+    The fit is robust (outliers such as the 2020 lockdown months are down-weighted instead
+    of bending the seasonal pattern) with statsmodels' default windows. The values around a
+    gap are decomposed as if they were adjacent, as in the Hodrick-Prescott filter, and a
+    series with fewer than two years of values has no season to estimate, so it is missing.
+
+    Args:
+        series (pd.Series): The values, in time order.
+        period (int): The number of periods in a year (4 for quarterly, 12 for monthly data).
+
+    Returns:
+        pd.DataFrame: The Trend, Seasonal, Remainder and Seasonally Adjusted parts on the
+        dates of the series.
+    """
+    # Imported here: statsmodels takes a second to import and most transforms don't need it.
+    from statsmodels.tsa.seasonal import STL  # noqa: PLC0415
+
+    columns = ["Trend", "Seasonal", "Remainder", "Seasonally Adjusted"]
+    decomposition = pd.DataFrame(np.nan, index=series.index, columns=columns)
+    values = series.dropna()
+
+    if len(values) < 2 * period:
+        return decomposition
+
+    fit = STL(values.to_numpy(dtype=float), period=period, robust=True).fit()
+    decomposition.loc[values.index, "Trend"] = fit.trend
+    decomposition.loc[values.index, "Seasonal"] = fit.seasonal
+    decomposition.loc[values.index, "Remainder"] = fit.resid
+    decomposition.loc[values.index, "Seasonally Adjusted"] = (
+        values.to_numpy(dtype=float) - fit.seasonal
+    )
+
+    return decomposition
+
+
 def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.DataFrame:
     """
     Apply one transform step to every column of a dataset indexed by date.
@@ -655,6 +722,12 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         )
 
         return get_exponential_moving_average(dataset, size)
+    if name == "wma":
+        from financetoolkit.technicals.overlap.overlap_model import (  # noqa: PLC0415
+            get_weighted_moving_average,
+        )
+
+        return get_weighted_moving_average(dataset, size)
     if name == "median":
         return dataset.rolling(size).median()
     if name == "sum":
@@ -670,6 +743,21 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         return (dataset - rolling.mean()) / rolling.std(ddof=1)
     if name == "percentile":
         return dataset.rolling(size).rank(pct=True)
+    if name == "minmax":
+        rolling = dataset.rolling(size)
+        lowest = rolling.min()
+        # A window without a range (every value equal) has no position in it.
+        return (dataset - lowest) / (rolling.max() - lowest).where(
+            lambda span: span > 0
+        )
+    if name == "skew":
+        return dataset.rolling(size).skew()
+    if name == "kurt":
+        return dataset.rolling(size).kurt()
+    if name == "shift":
+        return dataset.shift(size)
+    if name == "yoy_diff":
+        return dataset - dataset.shift(periods_in_a_year(dataset, name))
     if name == "diff":
         return dataset - dataset.shift(size)
     if name in ("pct_change", "yoy"):
@@ -683,8 +771,35 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         return (1 + dataset) ** (periods_in_a_year(dataset, name) / size) - 1
     if name == "log":
         return np.log(dataset.where(dataset > 0))
+    if name == "reciprocal":
+        return 1 / dataset.where(dataset != 0)
     if name == "cumsum":
         return dataset.cumsum(skipna=True).where(dataset.notna())
+    if name == "compound":
+        return ((1 + dataset).cumprod(skipna=True) - 1).where(dataset.notna())
+    if name == "drawdown":
+        levels = dataset.where(dataset > 0)
+        return levels / levels.cummax(skipna=True) - 1
+    if name in ("deseasonalize", "stl_trend", "stl_seasonal"):
+        per_year = periods_in_a_year(dataset, name)
+        if per_year == 1:
+            raise InvalidArgumentError(
+                f"The transform step {name!r} needs quarterly, monthly or weekly periods: "
+                "yearly data has no season to remove."
+            )
+        parts = {
+            column: get_seasonal_decomposition(dataset[column], per_year)
+            for column in dataset.columns
+        }
+        part = {
+            "deseasonalize": "Seasonally Adjusted",
+            "stl_trend": "Trend",
+            "stl_seasonal": "Seasonal",
+        }[name]
+        return pd.DataFrame(
+            {column: decomposition[part] for column, decomposition in parts.items()},
+            index=dataset.index,
+        )
     if name.startswith("hamilton_"):
         per_year = periods_in_a_year(dataset, name)
         horizon = size if window is not None else HAMILTON_YEARS_AHEAD * per_year
@@ -728,19 +843,32 @@ def apply_transform(
 
     The steps are as follows:
 
-    - sma:n, ema:n, median:n: the simple (equally weighted), exponential (seeded with the
-      simple average of the first n values) and median moving average over n periods
+    - sma:n, ema:n, wma:n, median:n: the simple (equally weighted), exponential (seeded with
+      the simple average of the first n values), weighted (linear weights n for the latest
+      value down to 1 for the oldest) and median moving average over n periods
     - sum:n, std:n, min:n, max:n: the rolling sum, standard deviation (ddof = 1), minimum and
       maximum over n periods
     - zscore:n: (x - rolling mean) / rolling standard deviation over n periods
     - percentile:n: the share of the last n values at or below the current one (0 to 1)
+    - minmax:n: (x - rolling minimum) / (rolling maximum - rolling minimum) over n periods,
+      where the value stands in its range (0 at the low, 1 at the high)
+    - skew:n, kurt:n: the rolling skewness and excess kurtosis over n periods (both
+      corrected for the sample size, as Excel's SKEW and KURT)
+    - shift:n: the value of n periods earlier, with n = 1 by default
     - diff:n: x(t) - x(t - n), with n = 1 by default
     - pct_change:n: (x(t) - x(t - n)) / |x(t - n)|, with n = 1 by default
     - yoy: the pct_change over the number of periods in a year (12 for monthly data)
+    - yoy_diff: x(t) - x(t - periods in a year), the change in points over a year (for rates)
     - log_diff:n: ln x(t) - ln x(t - n), with n = 1 by default
     - annualize:n: (1 + x)^(periods per year / n) - 1, for a change over n periods
     - log: ln x
+    - reciprocal: 1 / x (an earnings yield from a P/E), missing where x is 0
     - cumsum: the running total
+    - compound: (1 + x(1)) * ... * (1 + x(t)) - 1, the cumulative return of returns
+    - drawdown: x / the highest x so far - 1, the fall from the running peak of a level
+    - deseasonalize, stl_trend, stl_seasonal: the series without its seasonal part, its trend
+      and its seasonal part from the STL decomposition (Cleveland et al., 1990) with a year of
+      periods as the season (4 quarters, 12 months, 52 weeks), robust to outliers
     - hp_trend:λ, hp_cycle:λ: the Hodrick-Prescott trend and the series minus it, with λ by
       default 6.25, 1,600, 129,600 or 45,697,600 for yearly, quarterly, monthly or weekly data
     - hamilton_trend:h, hamilton_cycle:h: the Hamilton (2018) trend, the prediction of the value

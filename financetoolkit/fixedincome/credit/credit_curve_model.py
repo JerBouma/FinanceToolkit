@@ -119,16 +119,20 @@ def get_default_integrals(
 
     The formula is as follows:
 
-    - Default Value = ∫_start^end P(t) λ(t) Q(t) dt = ∫ P(t) (-dQ(t))
-    - Accrual Value = ∫_start^end (t - accrual_start) P(t) λ(t) Q(t) dt
+    - Default Value = Integral(`start`, `end`, P(t) * lambda(t) * Q(t))
+    - Accrual Value = Integral(`start`, `end`, (t - `accrual_start`) * P(t) * lambda(t) * Q(t))
 
-    Both are exact on the joint grid of the curve maturities, the hazard rate maturities and
-    the two times, with a constant forward rate f and hazard rate λ on every piece [a, b]:
+    where Integral(a, b, f) is the integral of f over t from a to b and lambda(t) the hazard
+    rate, so that lambda(t) * Q(t) * dt = -dQ(t). Both are exact on the joint grid of the curve
+    maturities, the hazard rate maturities and the two times, with a constant forward rate f and
+    hazard rate lambda on every piece from a to b, accrued from s:
 
-    - ∫_a^b P λ Q dt = λ P(a) Q(a) E_1, E_1 = (1 - e^(-kΔ)) / k
-    - ∫_a^b (t - s) P λ Q dt = λ P(a) Q(a) ((a - s) E_1 + E_2), E_2 = (E_1 - Δ e^(-kΔ)) / k
-
-    with k = λ + f and Δ = b - a.
+    - Integral(a, b, P * lambda * Q) = lambda * P(a) * Q(a) * E_1
+    - Integral(a, b, (t - s) * P * lambda * Q) = lambda * P(a) * Q(a) * ((a - s) * E_1 + E_2)
+    - where E_1 = (1 - exp(-k * Delta)) / k
+    - where E_2 = (E_1 - Delta * exp(-k * Delta)) / k
+    - where k = lambda + f
+    - where Delta = b - a
 
     Args:
         zero_curve (pd.Series): The annually compounded zero-coupon rates (decimals),
@@ -199,9 +203,10 @@ def get_risky_bond_price(
 
     The formula is as follows:
 
-    - Price = Par Value * (c / m * SUM(P(t_k) Q(t_k)) + P(T) Q(T) + R * ∫_0^T P(t) (-dQ(t)))
+    - Price = Par Value * (c / m * sum(P(t_k) * Q(t_k)) + P(T) * Q(T) + R * Integral(0, T, P(t) * lambda(t) * Q(t)))
 
-    where c is the coupon rate paid m times a year on the dates t_k counted back from the
+    where Integral(a, b, f) is the integral of f over t from a to b, lambda(t) the hazard rate
+    (lambda(t) * Q(t) * dt = -dQ(t)), c is the coupon rate paid m times a year on the dates t_k counted back from the
     maturity T, P(t) = (1 + r(t))^(-t) the discount factor of the annually compounded zero
     rate r(t), Q(t) the survival probability of the piecewise flat hazard rate curve and R
     the recovery rate. The default integral is exact on the grid of the curve and hazard
@@ -278,13 +283,15 @@ def get_bond_implied_hazard_rates(
 
     The formula is as follows:
 
-    - D_s(t) = P(t) * (1 + s_i / m)^(-m t), the discount factor of the spread curve
-    - c_i = m * (1 - D_s(T_i)) / SUM(D_s(t_k)), the par coupon
-    - Solve λ_i: c_i / m * SUM(P(t_k) Q(t_k)) + P(T_i) Q(T_i) + R ∫_0^T_i P (-dQ) = 1
+    - D_s(t) = P(t) * (1 + s_i / m)^(-m * t)
+    - c_i = m * (1 - D_s(T_i)) / sum(D_s(t_k))
+    - c_i / m * sum(P(t_k) * Q(t_k)) + P(T_i) * Q(T_i) + R * Integral(0, T_i, P(t) * lambda(t) * Q(t)) = 1
 
-    where the spread is compounded m times a year (twice for the semi-annual spreads of US
-    corporate bonds) and P(t) = (1 + r(t))^(-t) is the discount factor of the annually
-    compounded zero curve. The credit triangle λ ≈ s / (1 - R) is the first-order answer.
+    where D_s is the discount factor of the spread curve, c_i the par coupon, the last line is
+    solved for the hazard rate lambda_i up to T_i, Integral(a, b, f) is the integral of f over t
+    from a to b (lambda(t) * Q(t) * dt = -dQ(t)), the spread is compounded m times a year (twice for the semi-annual
+    spreads of US corporate bonds) and P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
+    curve. The credit triangle λ ≈ s / (1 - R) is the first-order answer.
 
     For more information, see the following sources:
 

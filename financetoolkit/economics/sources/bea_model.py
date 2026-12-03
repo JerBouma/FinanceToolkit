@@ -118,3 +118,108 @@ def get_gross_national_product_deflator() -> pd.DataFrame:
         fetch=fetch,
         description=description,
     )
+
+
+# The price indices of personal consumption expenditures (NIPA table 2.8.4, lines 1 and 25,
+# 2017 = 100, seasonally adjusted): all items and excluding food and energy, the sources of
+# FRED's PCEPI and PCEPILFE series.
+PERSONAL_CONSUMPTION_PRICES = {"DPCERG": "pce", "DPCCRG": "core_pce"}
+
+
+def _read_series(url: str, codes: dict[str, str], frequency: str) -> pd.DataFrame:
+    """
+    Reads the rows of some series from one of the BEA's NIPA text files.
+
+    Args:
+        url (str): The monthly (NipaDataM.txt) or quarterly (NipaDataQ.txt) file.
+        codes (dict[str, str]): The column name per series code.
+        frequency (str): "M" for the monthly file or "Q" for the quarterly file.
+
+    Returns:
+        pd.DataFrame: A column per series as published (millions of dollars or index points), indexed by month or
+        quarter.
+
+    Raises:
+        ValueError: When the file has no rows for one of the series, which means its layout changed.
+    """
+    row_pattern = re.compile(
+        rf'^({"|".join(codes)}),(\d{{4}})({frequency}\d{{1,2}}),"?([\d,.\-]+)"?\s*$',
+        re.M,
+    )
+    # The file holds every NIPA series (tens of megabytes), so only the rows of these series
+    # are kept from the text.
+    text = get_request(url, timeout=300, extra_headers=TOOLKIT_HEADERS).text
+    observations: dict[str, dict[pd.Period, float]] = {
+        name: {} for name in codes.values()
+    }
+
+    for code, year, period, value in row_pattern.findall(text):
+        index = (
+            pd.Period(f"{year}-{period[1:]}", freq="M")
+            if frequency == "M"
+            else pd.Period(f"{year}Q{period[1:]}", freq="Q")
+        )
+        observations[codes[code]][index] = float(value.replace(",", ""))
+
+    if missing := [code for code, name in codes.items() if not observations[name]]:
+        raise ValueError(
+            f"BEA's NIPA file has no rows for {', '.join(missing)}, which means its layout changed."
+        )
+
+    return pd.DataFrame(observations).sort_index()
+
+
+def get_personal_consumption_price_index() -> pd.DataFrame:
+    """
+    Retrieves the monthly chain-type price index of personal consumption expenditures (PCE) and of PCE excluding food
+    and energy (core PCE), seasonally adjusted, 2017 = 100, from the U.S. Bureau of Economic Analysis, from 1959.
+
+    Returns:
+        pd.DataFrame: A "pce" and a "core_pce" column, indexed by month.
+    """
+    description = "personal consumption expenditures price index"
+
+    return collect_cached_data(
+        source=policy_model.BUREAU_OF_ECONOMIC_ANALYSIS,
+        dataset="series",
+        entity=",".join(PERSONAL_CONSUMPTION_PRICES),
+        fetch=lambda: _read_series(URL, PERSONAL_CONSUMPTION_PRICES, "M"),
+        description=description,
+    )
+
+
+# Every quarterly series of the National Income and Product Accounts, in the layout of the
+# monthly file: A051RC,2026Q3,"4,915,491".
+QUARTERLY_URL = "https://apps.bea.gov/national/Release/TXT/NipaDataQ.txt"
+
+# Corporate profits with inventory valuation and capital consumption adjustments (NIPA table
+# 1.12, line 13), profits before tax without them (table 1.12, line 43), profits after tax with
+# them (table 1.12, line 15) and gross domestic income (table 1.10, line 1), in millions of
+# dollars at a seasonally adjusted annual rate.
+CORPORATE_PROFITS = {
+    "A051RC": "Corporate Profits",
+    "A053RC": "Profits Before Tax",
+    "A551RC": "Profits After Tax",
+    "A261RC": "Gross Domestic Income",
+}
+
+
+def get_corporate_profits() -> pd.DataFrame:
+    """
+    Retrieves the quarterly US corporate profits with inventory valuation and capital consumption adjustments, the
+    profits before tax without them, the profits after tax with them and the gross domestic income, in billions of
+    dollars at a seasonally adjusted annual rate, from the U.S. Bureau of Economic Analysis, from 1947.
+
+    Returns:
+        pd.DataFrame: A "Corporate Profits", "Profits Before Tax", "Profits After Tax" and "Gross Domestic Income"
+        column, indexed by quarter.
+    """
+    description = "corporate profits"
+
+    return collect_cached_data(
+        source=policy_model.BUREAU_OF_ECONOMIC_ANALYSIS,
+        dataset="series",
+        entity=",".join(CORPORATE_PROFITS),
+        fetch=lambda: _read_series(QUARTERLY_URL, CORPORATE_PROFITS, "Q") / 1000,
+        description=description,
+    )

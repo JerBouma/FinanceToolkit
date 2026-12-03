@@ -418,31 +418,30 @@ class BondsFixedIncome(MarketsFixedIncome):
             - Z-Spread: the spread over that zero-coupon curve that prices the bond at its
                 market price.
 
-        The formula is as follows:
+        The sums run over the remaining payment times t in years, with coupons of 100 * Coupon / 2
+        and the principal repaid with the last coupon. The formula is as follows:
 
-        - PV(t) = Cash Flow(t) / (1 + YTM / 2)^(2t), with coupons of Coupon / 2 per 100 of
-          par and the principal repaid with the last coupon
-        - Dirty Price = SUM(PV(t)) = Price + Accrued Interest, over the remaining payment
-          times t in years
+        - PV(t) = Cash Flow(t) / (1 + YTM / 2)^(2 * t)
+        - Dirty Price = sum(PV(t))
+        - Dirty Price = Price + Accrued Interest
         - Current Yield = Coupon * 100 / Price
-        - Macaulay's Duration = SUM(t * PV(t)) / Dirty Price
-        - Modified Duration = Macaulay's Duration / (1 + YTM / 2)
+        - Macaulay Duration = sum(t * PV(t)) / Dirty Price
+        - Modified Duration = Macaulay Duration / (1 + YTM / 2)
         - Effective Duration = (Dirty Price(YTM - 0.01) - Dirty Price(YTM + 0.01)) / (2 * Dirty Price * 0.01)
         - Dollar Duration = Modified Duration * Dirty Price / 100
-        - DV01 = (Price(YTM - 0.0001) - Price(YTM + 0.0001)) / 2
+        - DV_01 = (Price(YTM - 0.0001) - Price(YTM + 0.0001)) / 2
         - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price * 0.0001^2)
-        - Present Value = SUM(Cash Flow(t) / (1 + Spot Rate(t) / 2)^(2t)) - Accrued Interest
-        - Z-Spread solves Price = SUM(Cash Flow(t) / (1 + (Spot Rate(t) + Z-Spread) / 2)^(2t)) - Accrued Interest
+        - Present Value = sum(Cash Flow(t) / (1 + Spot Rate(t) / 2)^(2 * t)) - Accrued Interest
+        - Price = sum(Cash Flow(t) / (1 + (Spot Rate(t) + Z Spread) / 2)^(2 * t)) - Accrued Interest
 
-        Where Spot Rate(t) is the Treasury zero-coupon rate of `get_zero_coupon_curve`,
-        restated from annual to semi-annual compounding, interpolated linearly between the
-        bills and the half-yearly coupon dates of the bootstrap, on which every par bond of
-        the par yield curve prices at par. Bills pay no coupon and their yield is the
-        bond-equivalent yield (see `get_bond_equivalent_yield`), simple interest up to half a
-        year, so their durations and convexity follow from that pricing: a modified duration
-        of t / (1 + YTM * t) up to half a year rather than t / (1 + YTM / 2). TIPS are priced
-        on their inflation-adjusted principal, so their yield is a real yield and they have
-        no present value or Z-spread on the nominal curve. Floating rate notes are left out.
+        The Z Spread is the spread that solves the last line and DV_01 is the DV01. Spot Rate(t) is the Treasury
+        zero-coupon rate of `get_zero_coupon_curve`, restated from annual to semi-annual compounding, interpolated
+        linearly between the bills and the half-yearly coupon dates of the bootstrap, on which every par bond of the
+        par yield curve prices at par. Bills pay no coupon and their yield is the bond-equivalent yield (see
+        `get_bond_equivalent_yield`), simple interest up to half a year, so their durations and convexity follow from
+        that pricing: a modified duration of t / (1 + YTM * t) up to half a year rather than t / (1 + YTM / 2). TIPS
+        are priced on their inflation-adjusted principal, so their yield is a real yield and they have no present
+        value or Z-spread on the nominal curve. Floating rate notes are left out.
 
         To calculate these statistics for terms of your own, use the functions of
         `financetoolkit.fixedincome.bonds.bond_model` (get_bond_price, get_yield_to_maturity,
@@ -567,12 +566,11 @@ class BondsFixedIncome(MarketsFixedIncome):
         liquidity risk, and the gap with its price is what the Z-spread (`get_z_spread`)
         measures.
 
-        The formula is as follows:
+        The present value is the clean price. The formula is as follows, over the remaining coupons i = 1 to n:
 
-        - Dirty Price = SUM(C / (1 + s(t_i) / 2)^(2 t_i)) + F / (1 + s(t_n) / 2)^(2 t_n), over the
-          remaining coupons i = 1, ..., n
+        - Dirty Price = sum(i=1..n, C / (1 + s(t_i) / 2)^(2 * t_i)) + F / (1 + s(t_n) / 2)^(2 * t_n)
         - Accrued Interest = C * a
-        - Present Value = Dirty Price - Accrued Interest, the clean price
+        - Present Value = Dirty Price - Accrued Interest
 
         where:
 
@@ -687,13 +685,14 @@ class BondsFixedIncome(MarketsFixedIncome):
         same as the dollar duration, the price value of a basis point (PVBP) or the dollar value of a 0.01% change (DV01), which are
         all expressed as a currency amount instead. The DV01 is part of `collect_bond_statistics`.
 
-        The formula is as follows (the default is the modified duration):
+        The sum runs over the remaining payment times t in years on the actual coupon dates, with coupons of
+        100 * Coupon / 2 and the principal repaid with the last coupon. The formula is as follows (the default is
+        the modified duration):
 
-        - PV(t) = Cash Flow(t) / (1 + YTM / 2)^(2t), with coupons of Coupon / 2 per 100 of par and the
-          principal repaid with the last coupon
-        - Dirty Price = SUM(PV(t)), over the remaining payment times t in years on the actual coupon dates
-        - Macaulay's Duration = SUM(t * PV(t)) / Dirty Price
-        - Modified Duration = Macaulay's Duration / (1 + YTM / 2)
+        - PV(t) = Cash Flow(t) / (1 + YTM / 2)^(2 * t)
+        - Dirty Price = sum(PV(t))
+        - Macaulay Duration = sum(t * PV(t)) / Dirty Price
+        - Modified Duration = Macaulay Duration / (1 + YTM / 2)
         - Effective Duration = (Dirty Price(YTM - 0.01) - Dirty Price(YTM + 0.01)) / (2 * Dirty Price * 0.01)
         - Dollar Duration = Modified Duration * Dirty Price / 100
 
@@ -796,10 +795,9 @@ class BondsFixedIncome(MarketsFixedIncome):
         Calculates the yield to maturity of individual bonds from their market price: the internal rate of return of
         the bond, the discount rate that equates the present value of the bond's cash flows to its price.
 
-        The formula is as follows, solved for YTM:
+        The formula is as follows, solved for YTM over the remaining coupons i = 1 to n:
 
-        - Price + C * a = SUM(C / (1 + YTM / 2)^(2 t_i)) + F / (1 + YTM / 2)^(2 t_n), over the remaining coupons
-          i = 1, ..., n
+        - Price + C * a = sum(i=1..n, C / (1 + YTM / 2)^(2 * t_i)) + F / (1 + YTM / 2)^(2 * t_n)
 
         where:
 
@@ -905,7 +903,7 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         The formula is as follows, solved for the Z-Spread with the secant method:
 
-        - Price = SUM(Cash Flow(t) / (1 + (Spot Rate(t) + Z-Spread) / 2)^(2t)) - Accrued Interest
+        - Price = sum(Cash Flow(t) / (1 + (Spot Rate(t) + Z Spread) / 2)^(2 * t)) - Accrued Interest
 
         Where each coupon is 100 * Coupon / 2, the principal is repaid with the last coupon, t is
         each remaining payment time in years on the bond's actual coupon dates and Spot Rate(t) is
@@ -1031,14 +1029,15 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         The formula is as follows:
 
-        - Dirty Price = SUM(Cash Flow(t) / (1 + Spot Rate(t) / 2)^(2t))
-        - Key Rate Duration = -(Dirty Price(Key Rate + Δy) - Dirty Price(Key Rate - Δy)) / (2 * Dirty Price * Δy)
+        - Dirty Price = sum(Cash Flow(t) / (1 + Spot Rate(t) / 2)^(2 * t))
+        - Key Rate Duration = -(Dirty Price(Key Rate + Delta y) - Dirty Price(Key Rate - Delta y)) / (2 * Dirty Price
+          * Delta y)
 
         Where each coupon is 100 * Coupon / 2, the principal is repaid with the last coupon, t is each
         remaining payment time in years on the bond's actual coupon dates, Spot Rate(t) is the Treasury
         zero-coupon rate of the price date (`get_zero_coupon_curve`), restated from annual to
         semi-annual compounding and interpolated linearly between the maturities the Treasury quotes (the
-        key rates), and Δy is the shock applied to the key rate only (1 basis point by default).
+        key rates), and Delta y is the shock applied to the key rate only (1 basis point by default).
 
         The bonds are selected as in `collect_bond_statistics`; TIPS have no key rate durations on the
         nominal curve. For terms or a curve of your own, use `bond_model.get_key_rate_duration`.
@@ -1313,16 +1312,17 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         The formula is as follows:
 
-        - PV(Δ) = SUM(CF(t) * (1 + Zero Rate(t) + Δ)^(-t))
-        - P&L(Δ) = PV(Δ) - PV(0)
-        - Delta = (PV(+h) - PV(-h)) / (2h)
-        - Gamma = (PV(+h) - 2 * PV(0) + PV(-h)) / h^2
+        - PV(Shift) = sum(CF(t) * (1 + Zero Rate(t) + Shift)^(-t))
+        - PL(Shift) = PV(Shift) - PV(0)
+        - Delta = (PV(h) - PV(-h)) / (2 * h)
+        - Gamma = (PV(h) - 2 * PV(0) + PV(-h)) / h^2
 
         Where CF(t) are the bond's coupons (100 * Coupon / 2) and principal on its actual coupon
         dates, Zero Rate(t) is the Treasury zero-coupon curve of the price date (annually compounded,
-        see `get_zero_coupon_curve`, interpolated linearly), so Δ shifts annually compounded zero
-        rates, and h is 1 basis point. Delta and Gamma are per unit of rate, so P&L(Δ) ≈ Delta * Δ +
-        0.5 * Gamma * Δ^2 with Δ as a decimal: a Delta of -700 loses 0.07 for a 1 basis point rise.
+        see `get_zero_coupon_curve`, interpolated linearly), so Shift moves annually compounded zero
+        rates, PL(Shift) is the profit and loss and h is 1 basis point. Delta and Gamma are per unit of
+        rate, so PL(Shift) ≈ Delta * Shift + 0.5 * Gamma * Shift^2 with Shift as a decimal: a Delta of
+        -700 loses 0.07 for a 1 basis point rise.
         The bonds are discounted on the Treasury curve without a spread and selected as in
         `collect_bond_statistics`; TIPS have no ladder on the nominal curve. For cash flows or a curve
         of your own, and the delta and gamma at every shift, use
@@ -1462,15 +1462,15 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         The formula is as follows:
 
-        - Modified Duration = SUM(t * PV(t)) / Dirty Price / (1 + YTM / 2), see `get_duration`
+        - Modified Duration = sum(t * PV(t)) / Dirty Price / (1 + YTM / 2)
         - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price *
           0.0001^2)
-        - %ΔPrice ≈ -Modified Duration * Δy + 0.5 * Convexity * Δy^2
+        - Price Change = -Modified Duration * Delta y + 0.5 * Convexity * Delta y^2
 
-        Where YTM is the bond's yield to maturity at its market price, compounded twice a year (see
-        `get_yield_to_maturity`), Δy is the yield change (0.01 by default) and %ΔPrice is the change of
-        the full (dirty) price as a decimal. The bonds are selected as in `collect_bond_statistics`. For
-        terms of your own, use `bond_model.get_taylor_price_change`.
+        Where the modified duration is that of `get_duration`, YTM is the bond's yield to maturity at its market
+        price, compounded twice a year (see `get_yield_to_maturity`), Delta y is the yield change (0.01 by default)
+        and Price Change is the approximate change of the full (dirty) price as a decimal. The bonds are selected as
+        in `collect_bond_statistics`. For terms of your own, use `bond_model.get_taylor_price_change`.
 
         With a from_date, the Treasuries are selected on from_date (so the benchmark Treasuries are those
         that already traded then) and priced again on the price date (`date`):
@@ -1652,9 +1652,9 @@ class BondsFixedIncome(MarketsFixedIncome):
         The formula is as follows:
 
         - Discount Yield = (100 - Price) / 100 * 360 / Days to Maturity
-        - BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield), for 182.5 days or less
-        - BEY = (-2t + 2 * SQRT(t^2 - (2t - 1) * (1 - 100 / Price))) / (2t - 1), with t = Days to Maturity / 365,
-          for more than 182.5 days
+        - BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield) if Days to Maturity <= 182.5
+        - BEY = (-2 * t + 2 * sqrt(t^2 - (2 * t - 1) * (1 - 100 / Price))) / (2 * t - 1) if Days to Maturity > 182.5
+        - where t = Days to Maturity / 365
 
         A bill with half a year or less remaining takes the simple restatement onto the purchase price and a
         365-day year. Beyond that an equivalent coupon-bearing note would have paid a coupon at the six month

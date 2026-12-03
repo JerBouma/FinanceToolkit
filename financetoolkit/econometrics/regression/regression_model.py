@@ -403,9 +403,12 @@ def get_rolling_ols(
     The formula is as follows, for every date t from the `window`-th observation on, with the
     observations s in the window (t - window + 1..t, or 1..t when expanding):
 
-    - β̂ₜ = (Σₛ xₛxₛ')⁻¹·Σₛ xₛyₛ, with xₛ the regressors and a constant
-    - SE(β̂ₜ) = √diag(σ̂ₜ²·(Σₛ xₛxₛ')⁻¹), with σ̂ₜ² = Σₛ (yₛ - xₛ'β̂ₜ)² / (m - k), m the observations in the
-      window and k the coefficients
+    - hat(beta_t) = sum(x_s * x_s')^(-1) * sum(x_s * y_s)
+    - SE(hat(beta_t)) = sqrt(Diag(hat(sigma_t)^2 * sum(x_s * x_s')^(-1)))
+    - where hat(sigma_t)^2 = sum((y_s - x_s' * hat(beta_t))^2) / (m - k)
+
+    with x_s the regressors and a constant, the sums over the observations s in the window,
+    Diag the diagonal of a matrix, m the observations in the window and k the coefficients.
 
     Every estimate only uses the observations up to its date.
 
@@ -567,13 +570,19 @@ def get_robust_regression(
 
     The formula is as follows, by iteratively reweighted least squares from the OLS fit:
 
-    - s = median(|eₜ|) / 0.6745, the median absolute residual scaled to a standard deviation,
-      updated every iteration
-    - wₜ = ψ(eₜ / s) / (eₜ / s), with ψ of Huber (c = 1.345) or Tukey's bisquare (c = 4.685)
-    - β̂ = (X'WX)⁻¹X'Wy, until the sum of ρ(eₜ / s) stops changing (by less than 10⁻⁸)
-    - Cov(β̂) = K²·s²·(Σψ(uₜ)² / (n - k)) / (Σψ'(uₜ) / n)²·(X'X)⁻¹, with uₜ = eₜ / s and
-      K = 1 + (k / n)·Var(ψ'(u)) / mean(ψ'(u))², Huber's (1981) first covariance
-    - z = β̂ⱼ / SE(β̂ⱼ), with p-values from the standard normal distribution
+    - s = Median(abs(e_t)) / 0.6745
+    - w_t = psi(e_t / s) / (e_t / s)
+    - hat(beta) = (X' * W * X)^(-1) * X' * W * y
+    - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' * X)^(-1)
+    - where u_t = e_t / s
+    - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
+    - z = hat(beta_j) / SE(hat(beta_j))
+
+    with s the median absolute residual scaled to a standard deviation, updated every
+    iteration, psi of Huber (c = 1.345) or Tukey's bisquare (c = 4.685) and psi_d its
+    derivative. The weighted fit repeats until the sum of rho(e_t / s) stops changing (by
+    less than 1e-8). The covariance is Huber's (1981) first covariance, and z has p-values
+    from the standard normal distribution.
 
     For more information, see the following papers:
 

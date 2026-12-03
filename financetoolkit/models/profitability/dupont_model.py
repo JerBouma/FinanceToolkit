@@ -191,18 +191,23 @@ def get_nissim_penman_decomposition(
 
         - Operating Income = Net Income + Net Financial Expense
         - Average Net Operating Assets = Average Net Financial Obligations + Average Common Equity
-        - Return on Net Operating Assets (RNOA) = Operating Income / Average Net Operating Assets
-        - Net Borrowing Cost (NBC) = Net Financial Expense / Average Net Financial Obligations
+        - RNOA = Operating Income / Average Net Operating Assets
+        - NBC = Net Financial Expense / Average Net Financial Obligations
         - Spread = RNOA - NBC
-        - Financial Leverage (FLEV) = Average Net Financial Obligations / Average Common Equity
-        - Leverage Effect = FLEV x Spread
-        - Return on Common Equity (ROCE) = RNOA + Leverage Effect
+        - FLEV = Average Net Financial Obligations / Average Common Equity
+        - Leverage Effect = FLEV * Spread
+        - ROCE = RNOA + Leverage Effect
 
-    With the revenue, the return on net operating assets is split further into the margin and
-    the turnover of the operations, RNOA = PM x ATO (Nissim and Penman, 2001; Soliman, 2008):
+    RNOA is the Return on Net Operating Assets, NBC the Net Borrowing Cost, FLEV the Financial
+    Leverage and ROCE the Return on Common Equity. With the revenue, the return on net operating
+    assets is split further into the margin PM (the Operating Profit Margin) and the turnover ATO
+    (the Net Operating Asset Turnover) of the operations (Nissim and Penman, 2001; Soliman, 2008).
 
-        - Operating Profit Margin (PM) = Operating Income / Revenue
-        - Net Operating Asset Turnover (ATO) = Revenue / Average Net Operating Assets
+    The formula for the margin and the turnover is as follows:
+
+        - PM = Operating Income / Revenue
+        - ATO = Revenue / Average Net Operating Assets
+        - RNOA = PM * ATO
 
     Also known as: Nissim-Penman decomposition, ROCE decomposition, advanced DuPont analysis.
 

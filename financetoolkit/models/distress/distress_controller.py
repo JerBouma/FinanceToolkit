@@ -131,19 +131,27 @@ class DistressModels:
         manufacturers, the Z''-Score for non-manufacturers and the Z''-EM score for emerging
         market companies.
 
+        X_1 is the Working Capital to Total Assets, X_2 the Retained Earnings to Total Assets, X_3 the EBIT to
+        Total Assets, X_4 the Market Value to Total Liabilities in the original model and the Book Value to
+        Total Liabilities in the other models, and X_5 the Sales to Total Assets, which only the original and
+        private models use. Original Z is the original model (Altman 1968), Private Z the private model
+        (Altman 1983), Non Manufacturing Z the non-manufacturing model (Altman, Hartzell and Peck 1995) and
+        Emerging Z the emerging market model (Altman 2005).
+
         The formula is as follows:
 
-            - Working Capital to Total Assets (X1) = Working Capital / Total Assets
-            - Retained Earnings to Total Assets (X2) = Retained Earnings / Total Assets
-            - EBIT to Total Assets (X3) = EBIT / Total Assets
-            - Market Value to Total Liabilities (X4, the original model) = Market Value of
-              Equity / Total Liabilities
-            - Book Value to Total Liabilities (X4, the other models) = Total Shareholder Equity / Total Liabilities
-            - Sales to Total Assets (X5, the original and private models) = Sales / Total Assets
-            - Original (Altman 1968): Z = 1.2 X1 + 1.4 X2 + 3.3 X3 + 0.6 X4 + 1.0 X5
-            - Private (Altman 1983): Z' = 0.717 X1 + 0.847 X2 + 3.107 X3 + 0.420 X4 + 0.998 X5
-            - Non-manufacturing (Altman, Hartzell and Peck 1995): Z'' = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4
-            - Emerging (Altman 2005): Z''-EM = 3.25 + 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4
+            - X_1 = Working Capital / Total Assets
+            - X_2 = Retained Earnings / Total Assets
+            - X_3 = EBIT / Total Assets
+            - X_4 = Market Value of Equity / Total Liabilities
+            - X_4 = Total Shareholder Equity / Total Liabilities
+            - X_5 = Sales / Total Assets
+            - Original Z = 1.2 * X_1 + 1.4 * X_2 + 3.3 * X_3 + 0.6 * X_4 + 1.0 * X_5
+            - Private Z = 0.717 * X_1 + 0.847 * X_2 + 3.107 * X_3 + 0.420 * X_4 + 0.998 * X_5
+            - Non Manufacturing Z = 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+            - Emerging Z = 3.25 + 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+
+        The first X_4 line is that of the original model, the second that of the other three.
 
         The Altman Z-Score can be interpreted with the zones of each model (distress below the lower cut-off,
         grey zone in between, safe above the upper one):
@@ -461,20 +469,27 @@ class DistressModels:
         empirically derived threshold bands, while the O-Score is directly interpretable as a
         probability of bankruptcy once passed through the logistic transform.
 
+        OENEG is 1 when the total liabilities exceed the total assets and 0 otherwise. INTWO is 1 when
+        the net income was negative in both of the last two years and 0 otherwise. Net Income(t-1) is
+        the net income of the year before, on quarterly data that of the same quarter a year earlier.
+        O Score is the O-Score.
+
         The formula is as follows:
 
-            - SIZE = ln(Total Assets / GNP Price-Level Index)
+            - SIZE = ln(Total Assets / GNP Price Level Index)
             - TLTA = Total Liabilities / Total Assets
             - WCTA = Working Capital / Total Assets
             - CLCA = Current Liabilities / Current Assets
-            - OENEG = 1 if Total Liabilities > Total Assets else 0
+            - OENEG = 1 if Total Liabilities > Total Assets
+            - OENEG = 0 if Total Liabilities <= Total Assets
             - NITA = Net Income / Total Assets
             - FUTL = Operating Cash Flow / Total Liabilities
-            - INTWO = 1 if Net Income was negative for the last two years else 0
-            - CHIN = (Net Income (t) - Net Income (t-1)) / (|Net Income (t)| + |Net Income (t-1)|)
-            - O-Score = -1.32 - 0.407 * SIZE + 6.03 * TLTA - 1.43 * WCTA + 0.0757 * CLCA -
+            - INTWO = 1 if max(Net Income, Net Income(t-1)) < 0
+            - INTWO = 0 if max(Net Income, Net Income(t-1)) >= 0
+            - CHIN = (Net Income - Net Income(t-1)) / (abs(Net Income) + abs(Net Income(t-1)))
+            - O Score = -1.32 - 0.407 * SIZE + 6.03 * TLTA - 1.43 * WCTA + 0.0757 * CLCA -
               1.72 * OENEG - 2.37 * NITA - 1.83 * FUTL + 0.285 * INTWO - 0.521 * CHIN
-            - Bankruptcy Probability = 1 / (1 + e^(-O-Score))
+            - Bankruptcy Probability = 1 / (1 + exp(-O Score))
 
         The Ohlson O-Score can be interpreted as follows:
 
@@ -716,7 +731,9 @@ class DistressModels:
             - Current Assets to Current Liabilities = Current Assets / Current Liabilities
             - X = -4.336 - 4.513 * Net Income to Total Assets + 5.679 * Total Liabilities to Total Assets -
               0.004 * Current Assets to Current Liabilities
-            - Bankruptcy Probability = Phi(X), the standard normal cumulative distribution function
+            - Bankruptcy Probability = Phi(X)
+
+        Phi is the standard normal cumulative distribution function.
 
         The Zmijewski Score can be interpreted as follows:
 
@@ -1206,19 +1223,21 @@ class DistressModels:
         and non-failed U.S. companies, using nine financial ratios selected via step-wise
         multiple discriminant analysis.
 
+        Income Before Tax is the EBT, EBIT the reported Operating Income and H Score the H-Score.
+
         The formula is as follows:
 
-        - V1 = Retained Earnings / Total Assets
-        - V2 = Revenue / Total Assets
-        - V3 = Income Before Tax (EBT) / Total Equity
-        - V4 = Operating Cash Flow / Total Liabilities
-        - V5 = Total Debt / Total Assets
-        - V6 = Total Current Liabilities / Total Assets
-        - V7 = ln(Total Assets - Goodwill and Intangible Assets)
-        - V8 = (Total Current Assets - Total Current Liabilities) / Total Liabilities
-        - V9 = ln(EBIT / Interest Expense), with EBIT the reported Operating Income
-        - H-Score = 5.528 * V1 + 0.212 * V2 + 0.073 * V3 + 1.270 * V4 - 0.120 * V5 + 2.335 * V6 + 0.575 * V7 +
-          1.083 * V8 + 0.894 * V9 - 6.075
+        - V_1 = Retained Earnings / Total Assets
+        - V_2 = Revenue / Total Assets
+        - V_3 = Income Before Tax / Total Equity
+        - V_4 = Operating Cash Flow / Total Liabilities
+        - V_5 = Total Debt / Total Assets
+        - V_6 = Total Current Liabilities / Total Assets
+        - V_7 = ln(Total Assets - Goodwill and Intangible Assets)
+        - V_8 = (Total Current Assets - Total Current Liabilities) / Total Liabilities
+        - V_9 = ln(EBIT / Interest Expense)
+        - H Score = 5.528 * V_1 + 0.212 * V_2 + 0.073 * V_3 + 1.270 * V_4 - 0.120 * V_5 + 2.335 * V_6 +
+          0.575 * V_7 + 1.083 * V_8 + 0.894 * V_9 - 6.075
 
         With `trailing`, the flows are summed over the trailing periods and the balance sheet items are those at
         the end of the period, the statement-date balances the score was estimated on.
@@ -1450,15 +1469,19 @@ class DistressModels:
         and Taffler (2007) showed that it kept its predictive ability over 25 years of UK data.
         A negative score places a company in the at-risk region.
 
+        X_1 is the Profit Before Tax to Current Liabilities, X_2 the Current Assets to Total
+        Liabilities, X_3 the Current Liabilities to Total Assets and X_4 the No-Credit Interval in days.
+        Taffler Z is the Taffler z-score.
+
         The formula is as follows:
 
-            - Profit Before Tax to Current Liabilities (X1) = Income Before Tax / Total Current Liabilities
-            - Current Assets to Total Liabilities (X2) = Total Current Assets / Total Liabilities
-            - Current Liabilities to Total Assets (X3) = Total Current Liabilities / Total Assets
+            - X_1 = Income Before Tax / Total Current Liabilities
+            - X_2 = Total Current Assets / Total Liabilities
+            - X_3 = Total Current Liabilities / Total Assets
             - Daily Operating Expenses = (Revenue - Income Before Tax - Depreciation and Amortization) / Days
-            - No-Credit Interval (X4) = (Total Current Assets - Inventory - Total Current Liabilities) /
-            Daily Operating Expenses
-            - Taffler z-score = 3.20 + 12.18 X1 + 2.50 X2 - 10.68 X3 + 0.029 X4
+            - X_4 = (Total Current Assets - Inventory - Total Current Liabilities) /
+              Daily Operating Expenses
+            - Taffler Z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
 
         The Taffler z-score can be interpreted as follows:
 
@@ -1640,20 +1663,25 @@ class DistressModels:
         structural credit model.
 
         Equity is seen as a call option on the company's assets with its debt as strike price:
-        shareholders receive what is left after the debt is repaid. The market value and
-        volatility of the assets, which cannot be observed, are solved from the market value and
-        volatility of the equity:
+        shareholders receive what is left after the debt is repaid. The market value V and
+        volatility sigma_V of the assets, which cannot be observed, are solved from the market
+        value and volatility of the equity with the first two lines.
 
-            - E = V N(d1) - D e^(-rT) N(d2)
-            - σ_E E = N(d1) σ_V V
-            - Distance to Default = (ln(V/D) + (r - σ_V²/2) T) / (σ_V √T)
+        The formula is as follows:
+
+            - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
+            - sigma_E * E = N(d_1) * sigma_V * V
+            - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+            - where d_2 = d_1 - sigma_V * sqrt(T)
+            - Distance to Default = (ln(V / D) + (r - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
             - Probability of Default = N(-Distance to Default)
             - Debt Value = V - E
             - Credit Spread = -ln(Debt Value / D) / T - r
 
-        where E is the market capitalization, σ_E the volatility of the share price over the
+        where E is the market capitalization, sigma_E the volatility of the share price over the
         year before, D the default point (short-term debt plus half of the long-term debt,
-        the KMV convention), r the risk free rate and T the time horizon. The distance to
+        the KMV convention), r the risk free rate, T the time horizon and N the standard normal
+        cumulative distribution function. The distance to
         default is the number of standard deviations the asset value is above the default
         point; it reacts to the share price immediately, long before a rating changes.
         The debt is a risk-free bond with face value D less a put on the assets, so its value
@@ -1662,36 +1690,70 @@ class DistressModels:
 
         With the default method, the Recovery Rate is the average asset value below the default
         point at the horizon as a share of it, and the Expected Loss the probability of default
-        times the share of the default point lost:
+        times the share of the default point lost.
 
-            - Recovery Rate = V e^(rT) N(-d1) / (D N(-d2))
-            - Expected Loss = Probability of Default × (1 - Recovery Rate)
+        The formula for the Recovery Rate and the Expected Loss is as follows:
 
-        The other methods are variants of the model:
+            - Recovery Rate = V * exp(r * T) * N(-d_1) / (D * N(-d_2))
+            - Expected Loss = Probability of Default * (1 - Recovery Rate)
 
-        - Iterative (Crosbie and Bohn, 2003; Vassalou and Xing, 2004): the asset value of every
-          day of the year before follows from that day's market capitalization, and the asset
-          volatility from those asset values, repeated until the volatility changes by less
-          than 0.0001. The distance to default uses the assets' own drift μ (the annualized mean
-          log return of the asset values plus σ_V²/2), so its probability is an actual rather
-          than a risk-neutral one: Distance to Default = (ln(V/D) + (μ - σ_V²/2) T) / (σ_V √T).
-        - Naive (Bharath and Shumway, 2008): no equations are solved. With F the default point,
-          Asset Value = E + F, Asset Volatility = E/(E + F) σ_E + F/(E + F) (0.05 + 0.25 σ_E) and
-          Distance to Default = (ln((E + F)/F) + (μ - σ_V²/2) T) / (σ_V √T), with μ the stock's
-          return over the past year. In the paper it forecasts default as well as the solved model.
-        - Black-Cox (Black and Cox, 1976): the assets of the Merton solution default when they
-          first reach the default point at any time before the horizon, not only at it. With
-          x = ln(V/D) and ν = r - σ_V²/2, Probability of Default = N((-x - νT)/(σ_V √T)) +
-          (D/V)^(2ν/σ_V²) N((-x + νT)/(σ_V √T)), at least the Merton probability. The Distance to
-          Default stays Merton's.
-        - CreditGrades (Finger et al., 2002): a first passage model whose default barrier, the
-          share L of the debt per share D recovered, is uncertain (λ = 0.3, L = 0.5), so short
-          horizons have a spread as well. With S the share price and σ_S its volatility, the asset
-          volatility is σ = σ_S S / (S + L D), d = (S + L D)/(L D) e^(λ²) and A(t)² = σ² t + λ²:
-          Survival(t) = N(-A(t)/2 + ln(d)/A(t)) - d N(-A(t)/2 - ln(d)/A(t)), and the Credit Spread is
-          the premium of a credit default swap to the horizon with a recovery of 0.5,
-          r (1 - R)(1 - Survival(0) + H(t)) / (Survival(0) - Survival(t) e^(-rt) - H(t)), with H(t) as
-          in the technical document. The debt is all of the short- and long-term debt.
+        The other methods are variants of the model.
+
+        Iterative (Crosbie and Bohn, 2003; Vassalou and Xing, 2004): the asset value of every day
+        of the year before follows from that day's market capitalization, and the asset volatility
+        from those asset values, repeated until the volatility changes by less than 0.0001. The
+        distance to default uses the assets' own drift mu (the annualized mean log return of the
+        daily asset values V_t plus sigma_V^2 / 2), so its probability is an actual rather than a
+        risk-neutral one.
+
+        The formula for the iterative method is as follows:
+
+            - sigma_V = sqrt(252) * std(ln(V_t / V_{t-1}))
+            - mu = 252 * mean(ln(V_t / V_{t-1})) + sigma_V^2 / 2
+            - Distance to Default = (ln(V / D) + (mu - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+
+        Naive (Bharath and Shumway, 2008): no equations are solved. F is the default point and mu
+        the stock's return over the past year. In the paper it forecasts default as well as the
+        solved model.
+
+        The formula for the naive method is as follows:
+
+            - Asset Value = E + F
+            - Asset Volatility = E / (E + F) * sigma_E + F / (E + F) * (0.05 + 0.25 * sigma_E)
+            - Distance to Default = (ln((E + F) / F) + (mu - Asset Volatility^2 / 2) * T) /
+              (Asset Volatility * sqrt(T))
+
+        Black-Cox (Black and Cox, 1976): the assets of the Merton solution default when they first
+        reach the default point at any time before the horizon, not only at it, so the probability
+        is at least the Merton probability. The Distance to Default stays Merton's.
+
+        The formula for the Black-Cox method is as follows:
+
+            - x = ln(V / D)
+            - nu = r - sigma_V^2 / 2
+            - Probability of Default = N((-x - nu * T) / (sigma_V * sqrt(T))) +
+              (D / V)^(2 * nu / sigma_V^2) * N((-x + nu * T) / (sigma_V * sqrt(T)))
+
+        CreditGrades (Finger et al., 2002): a first passage model whose default barrier, the share L
+        of the debt per share D recovered, is uncertain (lambda = 0.3, L = 0.5), so short horizons
+        have a spread as well. S is the share price, sigma_S its volatility, sigma the asset
+        volatility and t the horizon. The Credit Spread is the premium of a credit default swap to
+        the horizon with a recovery R of 0.5, and H(t) is that of the technical document. The debt
+        is all of the short- and long-term debt.
+
+        The formula for the CreditGrades method is as follows:
+
+            - sigma = sigma_S * S / (S + L * D)
+            - d = (S + L * D) / (L * D) * exp(lambda^2)
+            - A(t) = sqrt(sigma^2 * t + lambda^2)
+            - Survival(t) = N(-A(t) / 2 + ln(d) / A(t)) - d * N(-A(t) / 2 - ln(d) / A(t))
+            - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) /
+              (Survival(0) - Survival(t) * exp(-r * t) - H(t))
+            - where H(t) = exp(r * xi) * (G(t + xi) - G(xi))
+            - where G(u) = d^(z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) - z * sigma * sqrt(u)) +
+              d^(-z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) + z * sigma * sqrt(u))
+            - where xi = lambda^2 / sigma^2
+            - where z = sqrt(1 / 4 + 2 * r / sigma^2)
 
         The market capitalization, the equity volatility and the risk free rate are measured
         on the last trading day of each fiscal period (the filing day with point_in_time), the
@@ -2050,31 +2112,34 @@ class DistressModels:
         its cash, its market-to-book ratio and its share price. In the paper it predicts failure
         better than Shumway's (2001) model and than the Merton distance to default.
 
-        The model is the 12-month-ahead logit of Table IV, column (3), of the paper:
+        The model is the 12-month-ahead logit of Table IV, column (3), of the paper. MTA is the
+        market value of total assets. NIMTAAVG is the average of NIMTA over four quarters
+        (NIMTA(t-k) is that of k quarters before) and EXRETAVG the average of the monthly EXRET
+        over twelve months (EXRET(t-k) is that of k months before), with weights that halve every
+        quarter. Index Return is the return of the S&P 500 and Index Market Value the total market
+        value of the S&P 500. The Adjusted Book Equity follows Cohen, Polk and Vuolteenaho (2003),
+        and a value that is still not positive becomes 1. SIGMA is the annualized volatility around
+        zero of the N daily returns r_i of the three months before, NaN with fewer than five
+        non-zero returns.
 
-            - LPFD = -9.164 - 20.264 NIMTAAVG + 1.416 TLMTA - 7.129 EXRETAVG + 1.411 SIGMA -
-              0.045 RSIZE - 2.132 CASHMTA + 0.075 MB - 0.058 PRICE
-            - Failure Probability = 1 / (1 + e^(-LPFD))
+        The formula is as follows:
 
-        with:
-
-            - MTA = Market Value of Equity + Total Liabilities (the market value of total
-              assets)
-            - NIMTA = Quarterly Net Income / MTA, and NIMTAAVG its average over four quarters
-              with weights that halve every quarter: (1 - φ³) / (1 - φ¹²) × (NIMTA(t) +
-              φ³ NIMTA(t-1) + φ⁶ NIMTA(t-2) + φ⁹ NIMTA(t-3)), φ = 2^(-1/3)
-            - EXRET = ln(1 + Return) - ln(1 + S&P 500 Return) per month, and EXRETAVG its
-              average over twelve months: (1 - φ) / (1 - φ¹²) × (EXRET(t) + φ EXRET(t-1) +
-              ... + φ¹¹ EXRET(t-11))
+            - LPFD = -9.164 - 20.264 * NIMTAAVG + 1.416 * TLMTA - 7.129 * EXRETAVG + 1.411 * SIGMA -
+              0.045 * RSIZE - 2.132 * CASHMTA + 0.075 * MB - 0.058 * PRICE
+            - Failure Probability = 1 / (1 + exp(-LPFD))
+            - MTA = Market Value of Equity + Total Liabilities
+            - NIMTA = Quarterly Net Income / MTA
+            - NIMTAAVG = (1 - phi^3) / (1 - phi^12) * (NIMTA + phi^3 * NIMTA(t-1) + phi^6 * NIMTA(t-2) +
+              phi^9 * NIMTA(t-3))
+            - EXRET = ln(1 + Return) - ln(1 + Index Return)
+            - EXRETAVG = (1 - phi) / (1 - phi^12) * sum(k=0..11, phi^k * EXRET(t-k))
+            - where phi = 2^(-1 / 3)
             - TLMTA = Total Liabilities / MTA
             - CASHMTA = Cash and Short Term Investments / MTA
-            - MB = Market Value of Equity / Adjusted Book Equity, where Adjusted Book Equity =
-              Book Equity + 0.1 × (Market Value of Equity - Book Equity) (Cohen, Polk and
-              Vuolteenaho, 2003), and a value that is still not positive becomes 1
-            - SIGMA = sqrt(252 / (N - 1) × Σ r²), the annualized volatility around zero of
-              the N daily returns of the three months before, NaN with fewer than five
-              non-zero returns
-            - RSIZE = ln(Market Value of Equity / Total Market Value of the S&P 500)
+            - Adjusted Book Equity = Book Equity + 0.1 * (Market Value of Equity - Book Equity)
+            - MB = Market Value of Equity / Adjusted Book Equity
+            - SIGMA = sqrt(252 / (N - 1) * sum(i=1..N, r_i^2))
+            - RSIZE = ln(Market Value of Equity / Index Market Value)
             - PRICE = ln(min(Share Price, 15))
 
         Book Equity is Total Shareholder Equity plus Deferred Tax Liabilities minus Preferred
@@ -2332,23 +2397,27 @@ class DistressModels:
         uses every year a company is observed rather than one per company, and found that the
         market variables predict bankruptcy better than most accounting ratios.
 
-        The model is Table 6 of the paper, panel B (the combined model) or panel A (the market model):
+        The model is Table 6 of the paper: Combined H is panel B (the combined model) and Market H
+        panel A (the market model), and H in the probability is the score of the chosen model. NITA
+        is the NI/TA and TLTA the TL/TA. EXRET is the return of the shares over the past twelve
+        months, cumulated from the monthly returns Return_m, minus that of the S&P 500 total return
+        index (Index Return_m), and Index Market Value is the total market value of the S&P 500.
+        SIGMA is the standard deviation of the residuals e_m of a regression of the twelve monthly
+        returns of the shares on those of the S&P 500 (the standard error of the regression), a
+        monthly figure.
 
-            - Combined: H = -13.303 - 1.982 NI/TA + 3.593 TL/TA - 0.467 RELSIZE - 1.809 EXRET +
-              5.791 SIGMA
-            - Market: H = -12.027 - 0.503 RELSIZE - 2.072 EXRET + 9.834 SIGMA
-            - Bankruptcy Probability = e^H / (1 + e^H)
+        The formula is as follows:
 
-        with:
-
-            - NI/TA = Net Income / Total Assets
-            - TL/TA = Total Liabilities / Total Assets
-            - RELSIZE = ln(Market Value of Equity / Total Market Value of the S&P 500)
-            - EXRET = the return of the shares over the past twelve months (cumulated from the
-              monthly returns) minus that of the S&P 500 total return index
-            - SIGMA = the standard deviation of the residuals of a regression of the twelve
-              monthly returns of the shares on those of the S&P 500 (the standard error of the
-              regression, sqrt(Σ e² / (12 - 2))), a monthly figure
+            - Combined H = -13.303 - 1.982 * NITA + 3.593 * TLTA - 0.467 * RELSIZE - 1.809 * EXRET +
+              5.791 * SIGMA
+            - Market H = -12.027 - 0.503 * RELSIZE - 2.072 * EXRET + 9.834 * SIGMA
+            - Bankruptcy Probability = exp(H) / (1 + exp(H))
+            - NITA = Net Income / Total Assets
+            - TLTA = Total Liabilities / Total Assets
+            - RELSIZE = ln(Market Value of Equity / Index Market Value)
+            - EXRET = prod(m=1..12, 1 + Return_m) - prod(m=1..12, 1 + Index Return_m)
+            - Return_m = a + b * Index Return_m + e_m
+            - SIGMA = sqrt(sum(m=1..12, e_m^2) / (12 - 2))
 
         The probability is that of a bankruptcy filing in the year after the period, the
         statements and market data being known at its end. For comparison, 300 of the 39,745 firm
@@ -2546,11 +2615,14 @@ class DistressModels:
 
         Most companies have no traded bonds or rating of their own; the coverage ratio is the
         measure that explains ratings best, so it is mapped to the rating that companies with a
-        similar ratio have, and to that rating's default spread over the risk free rate:
+        similar ratio have, and to that rating's default spread over the risk free rate. The Rating
+        and Default Spread come from Damodaran's synthetic rating table, and Pre Tax Cost of Debt is
+        the Pre-tax Cost of Debt.
+
+        The formula is as follows:
 
             - Interest Coverage Ratio = EBIT / Interest Expense
-            - Rating and Default Spread from Damodaran's synthetic rating table
-            - Pre-tax Cost of Debt = Risk Free Rate + Default Spread
+            - Pre Tax Cost of Debt = Risk Free Rate + Default Spread
 
         The table, with this year's default spreads, is read from Damodaran's website. Large
         and small companies use different coverage ranges, as smaller companies need a

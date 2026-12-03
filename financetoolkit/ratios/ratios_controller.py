@@ -9808,6 +9808,7 @@ class Ratios:
     @handle_errors
     def get_net_borrowing_cost(
         self,
+        method: Literal["net", "pre_tax"] = "net",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -9833,12 +9834,21 @@ class Ratios:
         cost. When the net financial obligations are close to zero the ratio is volatile and
         says little.
 
+        The pre-tax cost of borrowing is the gross counterpart: the interest expense over the
+        average total debt, the rate the company pays on its debt before the tax deduction and
+        without netting the interest income and financial assets. It compares with the default
+        spread of a rating or the yield on the company's bonds.
+
         The formula is as follows:
 
         - Net Financial Expense = (Interest Expense - Interest Income) x (1 - Effective Tax Rate)
         - Net Financial Obligations = Total Debt + Preferred Stock - Cash and Short Term Investments -
           Long Term Investments
         - Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
+
+        The formula for the pre-tax cost of borrowing is as follows:
+
+        - Pre-tax Cost of Borrowing = Interest Expense / Average Total Debt
 
         The balance sheet is split into operating and financial items as follows:
 
@@ -9855,9 +9865,11 @@ class Ratios:
         obligations plus the common equity (the operating assets minus the operating
         liabilities and the minority interest).
 
-        Also known as: NBC, after-tax cost of net debt.
+        Also known as: NBC, after-tax cost of net debt, effective interest rate, pre-tax interest rate.
 
         Args:
+            method (str, optional): The measure to calculate. Options are: "net" (the net borrowing cost of Nissim
+                and Penman), "pre_tax" (the pre-tax cost of borrowing on the total debt). Defaults to "net".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -9886,7 +9898,7 @@ class Ratios:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: Net borrowing cost (NBC) values.
+            pd.DataFrame: Net borrowing cost (NBC) values, or the pre-tax cost of borrowing.
 
         Notes:
         - Nissim, D. and S. H. Penman, "Ratio Analysis and Equity Valuation: From Research to
@@ -9904,6 +9916,8 @@ class Ratios:
         operating leases, so the cost of the leases in the Total Debt is understated.
         - The first period has no opening balance and is NaN, so set an earlier start date to
         obtain it.
+        - The pre-tax cost of borrowing is NaN for a period without an interest expense (unknown
+        rather than free) or without debt.
         - When growth is requested, the method calculates the growth of the ratio values
         over the given lag.
 
@@ -9930,12 +9944,24 @@ class Ratios:
         | DUK  | 0.0357 |  0.0354 |  0.039  |   0.0404 |   0.039 |
         | KO   | 0.0765 |  0.0299 |  0.0508 |   0.0497 |   0.057 |
         """
-        _, net_financial_expense, average_nfo, _ = self._get_nissim_penman_inputs(
-            trailing
-        )
-        dataset = profitability_model.get_net_borrowing_cost(
-            net_financial_expense, average_nfo
-        )
+        check_option("method", method, ("net", "pre_tax"))
+
+        if method == "pre_tax":
+            interest_expense = self._income_statement.loc[:, "Interest Expense", :]
+            dataset = profitability_model.get_pre_tax_cost_of_borrowing(
+                trailing_sum(interest_expense.where(interest_expense != 0), trailing),
+                trailing_mean(
+                    self._balance_sheet_statement.loc[:, "Total Debt", :],
+                    trailing + 1 if trailing else 2,
+                ),
+            )
+        else:
+            _, net_financial_expense, average_nfo, _ = self._get_nissim_penman_inputs(
+                trailing
+            )
+            dataset = profitability_model.get_net_borrowing_cost(
+                net_financial_expense, average_nfo
+            )
 
         return finalize_dataset(
             dataset=dataset,

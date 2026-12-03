@@ -8,6 +8,7 @@ from financetoolkit.economics.helpers import (
     aggregate_weekly_series,
     average_monthly_index,
     buffered_start_date,
+    change_over_periods,
     check_period_type,
     extend_with_recent,
     normalize_requested_countries,
@@ -21,11 +22,14 @@ from financetoolkit.economics.sources import (
     fred_model,
     gmdb_model,
     ibge_model,
+    ilo_model,
     oecd_model,
     ons_model,
+    world_bank_model,
 )
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
 )
@@ -45,7 +49,7 @@ logger = get_logger()
 @track_sources
 class JobsEconomics:
     """
-    Labour and society: unemployment, job vacancies, nonfarm payrolls, jobless claims, the misery index, labour productivity, unit labour costs, income inequality, poverty, population, life tables and household savings and debt.
+    Labour and society: unemployment and its gap, job vacancies and labour market tightness, Okun's law, wage growth, participation, the labour share, nonfarm payrolls, jobless claims, the misery index, labour productivity, unit labour costs, income inequality, poverty, population, life tables and household savings and debt.
     """
 
     def _get_oecd_unemployment_rate_with_bls(self) -> pd.DataFrame:
@@ -332,6 +336,7 @@ class JobsEconomics:
         self,
         countries: list[str] | str | None = None,
         period: str | None = None,
+        gap: bool = False,
         gmdb_source: bool | None = None,
         rolling: int | None = None,
         trailing: int | None = None,
@@ -388,7 +393,25 @@ class JobsEconomics:
 
         Both sources return a decimal fraction (0.036 for 3.6%).
 
-        Also known as: jobless rate, labor market, unemployment level.
+        The unemployment gap is the unemployment rate minus its natural rate, the labour market slack that
+        Phillips curves and Taylor rules use: a negative gap means a labour market tighter than its sustainable
+        level. The natural rate is the Congressional Budget Office's noncyclical rate of unemployment (FRED series
+        NROU), the rate that arises from all sources except fluctuations in aggregate demand, which the CBO estimates
+        as part of its potential output (Shackleton, 2018). It is published quarterly for the United States, so each month takes the rate of its quarter and a year the average of its
+        quarters; it needs a FRED API key, and other countries, which have no such published estimate, are left out
+        with a warning (transform "hp_cycle" gives the deviation from a statistical trend for any country).
+
+        - Shackleton, R. (2018). "Estimating and Projecting Potential Output Using CBO's Forecasting Growth Model."
+          Congressional Budget Office Working Paper 2018-03.
+        - Staiger, D., Stock, J. H., & Watson, M. W. (1997). "The NAIRU, Unemployment and Monetary Policy." Journal
+          of Economic Perspectives, 11(1), 33-49.
+
+        The formula for the unemployment gap is as follows:
+
+        - Unemployment Gap = Unemployment Rate - Natural Rate of Unemployment
+
+        Also known as: jobless rate, labor market, unemployment level, unemployment gap, labour market slack, NAIRU
+        gap.
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -397,6 +420,8 @@ class JobsEconomics:
                 Economics class was initialized with quarterly=True and monthly otherwise. Countries the OECD
                 publishes quarterly only, such as New Zealand, are not in the monthly data; a warning names them when
                 they are requested.
+            gap (bool, optional): Whether to return the unemployment gap, the rate minus the Congressional Budget
+                Office's natural rate of unemployment, for the United States with a FRED API key. Defaults to False.
             gmdb_source (bool | None, optional): Whether to get the data from the Global Macro Database (GMDB).
                 Defaults to None, which uses the GMDB for yearly data when gmdb_source is True on the Economics class (its default) and the OECD otherwise.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -448,7 +473,7 @@ class JobsEconomics:
         | 2021Q1 |    0.039  |          0.0623 |  0.0287 |
         | 2021Q2 |    0.037  |          0.0593 |  0.029  |
         | 2021Q3 |    0.0343 |          0.0507 |  0.0277 |
-        | 2021Q4 |    0.0337 |          0.0417 |  0.0273 |
+        | 2021Q4 |    0.034  |          0.0417 |  0.0273 |
         | 2022Q1 |    0.0323 |          0.0387 |  0.027  |
         | 2022Q2 |    0.031  |          0.0363 |  0.026  |
         | 2022Q3 |    0.031  |          0.0353 |  0.0253 |
@@ -464,6 +489,14 @@ class JobsEconomics:
             ["monthly", "quarterly", "yearly"],
             "unemployment rate",
         )
+        if gap and not self._fred_api_key:
+            logger.warning(
+                "The unemployment gap needs a FRED API key: the Congressional Budget Office's natural rate of "
+                "unemployment is retrieved from FRED (series NROU). Obtain a free key at "
+                "https://fred.stlouisfed.org/docs/api/api_key.html."
+            )
+            return pd.DataFrame()
+
         # The GMDB is annual, so a monthly request goes to the monthly sources unless the
         # GMDB is asked for explicitly.
         monthly = period == "monthly" and gmdb_source is not True
@@ -488,12 +521,15 @@ class JobsEconomics:
                 period=period, start_date=self._start_date, end_date=self._end_date
             )
 
+        if gap:
+            unemployment_rate = self._get_unemployment_gap(unemployment_rate, countries)
+
         return finalize_dataset(
             dataset=unemployment_rate,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
-            indicator_name="Unemployment Rate",
+            indicator_name="Unemployment Gap" if gap else "Unemployment Rate",
             countries=countries,
             rolling=rolling,
             transform=transform,
@@ -506,6 +542,52 @@ class JobsEconomics:
             row_slice=True,
             dropna=monthly,
         )
+
+    def _get_unemployment_gap(
+        self, unemployment_rate: pd.DataFrame, countries: list[str] | str | None
+    ) -> pd.DataFrame:
+        """
+        The US unemployment rate minus the Congressional Budget Office's natural rate of unemployment, at the
+        frequency of the unemployment rate: a month takes the rate of its quarter and a year the average of its
+        quarters (complete years only).
+
+        Args:
+            unemployment_rate (pd.DataFrame): The unemployment rate, a column per country.
+            countries (list[str] | str | None): The requested countries, to name the ones left out.
+
+        Returns:
+            pd.DataFrame: The unemployment gap, a single "United States" column.
+        """
+        requested = normalize_requested_countries(countries, unemployment_rate.columns)
+        if other := [
+            country for country in requested or [] if country != "United States"
+        ]:
+            logger.warning(
+                "The unemployment gap is not available for %s: the natural rate of unemployment is published for "
+                "the United States only (the Congressional Budget Office's). Use transform='hp_cycle' for the "
+                "deviation from a statistical trend.",
+                ", ".join(other),
+            )
+        if "United States" not in unemployment_rate.columns or (
+            requested is not None and "United States" not in requested
+        ):
+            return pd.DataFrame()
+
+        natural_rate = fred_model.get_natural_rate_of_unemployment(
+            buffered_start_date(self._start_date, "quarterly"),
+            self._end_date,
+            self._fred_api_key,
+        )["United States"]
+        rate = unemployment_rate["United States"]
+
+        if rate.index.freqstr.startswith("Y"):
+            quarters = natural_rate.groupby(natural_rate.index.asfreq("Y"))
+            natural_rate = quarters.mean().where(quarters.count() == 4)  # noqa: PLR2004
+        else:
+            natural_rate = natural_rate.reindex(rate.index.asfreq("Q"))
+            natural_rate.index = rate.index
+
+        return (rate - natural_rate.reindex(rate.index)).to_frame("United States")
 
     @handle_errors
     def get_sahm_rule(
@@ -685,6 +767,55 @@ class JobsEconomics:
                 ", ".join(quarterly_only),
             )
 
+    def _get_job_vacancy_rate(
+        self, countries: list[str] | str | None, period: str
+    ) -> pd.DataFrame:
+        """
+        The job vacancy rate of every source with the history before the start date: the US monthly (or averaged to
+        quarters) and the countries of Eurostat quarterly.
+
+        Args:
+            countries (list[str] | str | None): The requested countries, so the US source is only asked when the
+                United States is requested.
+            period (str): "monthly" (the United States only) or "quarterly".
+
+        Returns:
+            pd.DataFrame: The job vacancy rate as a decimal, a column per country.
+        """
+        # FRED republishes the JOLTS series in full, so it is used when a key is set; the
+        # keyless BLS API returns about the last three years.
+        united_states = (
+            (
+                lambda: fred_model.get_job_openings_rate(
+                    buffered_start_date(self._start_date, "monthly"),
+                    self._end_date,
+                    self._fred_api_key,
+                )
+            )
+            if self._fred_api_key
+            else bls_model.get_job_openings_rate
+        )
+
+        if period == "monthly":
+            return united_states()
+
+        return self._combine_sources_for(
+            [
+                (
+                    lambda: eurostat_model.get_job_vacancy_rate(
+                        buffered_start_date(self._start_date, "quarterly"),
+                        self._end_date,
+                    ),
+                    None,
+                ),
+                (
+                    lambda: average_monthly_index(united_states(), "quarterly"),
+                    "United States",
+                ),
+            ],
+            countries,
+        )
+
     @handle_errors
     def get_job_vacancy_rate(
         self,
@@ -809,23 +940,9 @@ class JobsEconomics:
             "job vacancy rate",
         )
 
-        # FRED republishes the JOLTS series in full, so it is used when a key is set; the
-        # keyless BLS API returns about the last three years.
-        united_states = (
-            (
-                lambda: fred_model.get_job_openings_rate(
-                    buffered_start_date(self._start_date, "monthly"),
-                    self._end_date,
-                    self._fred_api_key,
-                )
-            )
-            if self._fred_api_key
-            else bls_model.get_job_openings_rate
-        )
+        job_vacancy_rate = self._get_job_vacancy_rate(countries, period)
 
         if period == "monthly":
-            job_vacancy_rate = united_states()
-
             # Every country was requested, so the quarterly ones are left out as well.
             if requested is None:
                 logger.warning(
@@ -840,23 +957,6 @@ class JobsEconomics:
                     "period='quarterly' for it.",
                     ", ".join(other),
                 )
-        else:
-            job_vacancy_rate = self._combine_sources_for(
-                [
-                    (
-                        lambda: eurostat_model.get_job_vacancy_rate(
-                            buffered_start_date(self._start_date, "quarterly"),
-                            self._end_date,
-                        ),
-                        None,
-                    ),
-                    (
-                        lambda: average_monthly_index(united_states(), "quarterly"),
-                        "United States",
-                    ),
-                ],
-                countries,
-            )
 
         if (
             not self._fred_api_key
@@ -889,6 +989,736 @@ class JobsEconomics:
             axis="rows",
             row_slice=True,
             dropna=True,
+        )
+
+    @handle_errors
+    def get_okuns_law(
+        self,
+        countries: list[str] | str | None = None,
+        period: str | None = None,
+        window: int | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get Okun's law of a variety of countries: how many percentage points the unemployment rate moves for each
+        percentage point of real GDP growth, and the growth at which it stays unchanged.
+
+        Okun (1962) found that US unemployment rose by about a third of a point for every point output grew less than
+        its potential. Ball, Leigh and Loungani (2017) estimate the difference version of the law, the change in the
+        unemployment rate on the growth of real GDP, for twenty advanced economies and find it holds in every one of
+        them, with coefficients from about -0.15 (Japan) to -0.85 (Spain) that differ with the labour market
+        institutions of each country. The growth at which the unemployment rate is unchanged is an estimate of the
+        potential growth of the economy.
+
+        - Okun, A. M. (1962). "Potential GNP: Its Measurement and Significance." Proceedings of the Business and
+          Economic Statistics Section of the American Statistical Association, 98-104.
+        - Ball, L., Leigh, D., & Loungani, P. (2017). "Okun's Law: Fit at 50?" Journal of Money, Credit and Banking,
+          49(7), 1413-1441.
+
+        The formula is as follows:
+
+        - Change in Unemployment Rate (t) = Intercept + Okun Coefficient × Real GDP Growth (t) + Error (t)
+        - Potential Growth = - Intercept / Okun Coefficient
+        - R Squared = 1 - Sum of Squared Errors / Sum of Squared Deviations of the Change in Unemployment Rate
+
+        Both changes are over a year: on quarterly data the change of the unemployment rate and the growth of real
+        GDP on the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual changes measured
+        every quarter), on yearly data on the year before. The coefficients are the ordinary least squares estimates
+        on the periods both series have within the date range. Quarterly data comes from get_unemployment_rate (the
+        OECD) and get_gross_domestic_product_growth (year over year), yearly data from the Global Macro Database (the
+        unemployment rate and real GDP).
+
+        Also known as: Okun's coefficient, Okun's law, unemployment-output relationship, growth-unemployment
+        trade-off.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            period (str | None, optional): The frequency of the data. Options are: "quarterly" (quarterly data),
+                "yearly" (yearly data). Defaults to None, which is quarterly.
+            window (int | None, optional): The number of periods of a rolling regression, which estimates the law at
+                every period from the window of periods up to it. Defaults to None, which estimates it once from
+                every period in the date range.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Okun Coefficient, Intercept, Potential Growth, R Squared and Observations per country,
+            or with a window, per period with a (Country, statistic) column each.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2000-01-01', end_date='2019-12-31')
+
+        economics.get_okuns_law(countries=['United States', 'Germany', 'Japan', 'Spain'], period='yearly')
+        ```
+
+        Which returns:
+
+        |               |   Okun Coefficient |   Intercept |   Potential Growth |   R Squared |   Observations |
+        |:--------------|-------------------:|------------:|-------------------:|------------:|---------------:|
+        | United States |            -0.5892 |      0.0124 |             0.0211 |      0.6689 |             20 |
+        | Germany       |            -0.1601 |     -0.0006 |            -0.0035 |      0.2569 |             20 |
+        | Japan         |            -0.1282 |     -0      |            -0      |      0.4795 |             20 |
+        | Spain         |            -0.8619 |      0.0152 |             0.0176 |      0.7144 |             20 |
+        """
+        check_period_type(period)
+        period = validate_period(
+            self._default_period(period, "quarterly"),
+            ["quarterly", "yearly"],
+            "Okun's law",
+        )
+        if (
+            window is not None
+            and window < labour_market_model.MINIMUM_OKUN_OBSERVATIONS
+        ):
+            raise InvalidArgumentError(
+                f"The window of Okun's law must be at least {labour_market_model.MINIMUM_OKUN_OBSERVATIONS} periods "
+                f"for a regression line with a residual, not {window}."
+            )
+
+        # Unrounded; the changes over a year are taken before the date range, on its history.
+        unrounded = 12
+        if period == "quarterly":
+            unemployment_change = self.get_unemployment_rate(
+                countries,
+                period="quarterly",
+                gmdb_source=False,
+                transform="diff:4",
+                rounding=unrounded,
+            )
+            output_growth = self.get_gross_domestic_product_growth(
+                countries, year_over_year=True, rounding=unrounded
+            )
+        else:
+            unemployment_change = self.get_unemployment_rate(
+                countries,
+                period="yearly",
+                gmdb_source=True,
+                transform="diff",
+                rounding=unrounded,
+            )
+            output_growth = self.get_gross_domestic_product(
+                countries,
+                inflation_adjusted=True,
+                transform="pct_change",
+                rounding=unrounded,
+            )
+
+        shared_countries = [
+            country
+            for country in unemployment_change.columns
+            if country in output_growth.columns
+        ]
+        if not shared_countries:
+            raise ValueError(
+                "There is no country with both an unemployment rate and real GDP growth to estimate Okun's law from."
+            )
+
+        okuns_law = {
+            country: labour_market_model.get_okuns_law(
+                unemployment_change[country], output_growth[country], window=window
+            )
+            for country in shared_countries
+        }
+
+        if window is None:
+            # One row per country, as the full sample has one estimate.
+            okuns_law = pd.concat(
+                {
+                    country: estimate.iloc[0]
+                    for country, estimate in okuns_law.items()
+                    if not estimate.empty
+                },
+                axis=1,
+            ).T
+        else:
+            okuns_law = pd.concat(okuns_law, axis=1)
+            okuns_law.columns.names = ["Country", None]
+            okuns_law = okuns_law.dropna(how="all")
+
+        decimals = rounding if rounding is not None else self._rounding
+        return okuns_law if decimals is None else okuns_law.round(decimals)
+
+    @handle_errors
+    def get_labour_market_tightness(
+        self,
+        countries: list[str] | str | None = None,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the labour market tightness of a variety of countries: the number of job vacancies per unemployed person,
+        above one when there are more open jobs than people looking for one.
+
+        The ratio of vacancies to unemployment (V/U) is the measure of tightness of search and matching models and the
+        one the Federal Reserve watches for wage pressure: it peaked at two vacancies per unemployed person in the
+        United States in 2022. Beveridge (1944) defined full employment as more vacant jobs than unemployed persons;
+        Barlevy, Faberman, Hobijn and Şahin (2024) show how the Beveridge curve, vacancies against unemployment,
+        shifted in the recovery from the pandemic.
+
+        - Beveridge, W. H. (1944). Full Employment in a Free Society. George Allen & Unwin.
+        - Barlevy, G., Faberman, R. J., Hobijn, B., & Şahin, A. (2024). "The Shifting Reasons for Beveridge Curve
+          Shifts." Journal of Economic Perspectives, 38(2), 83-106.
+
+        The formula is as follows:
+
+        - Vacancies per Occupied Post = Job Vacancy Rate / (1 - Job Vacancy Rate)
+        - Employed per Unemployed = (1 - Unemployment Rate) / Unemployment Rate
+        - Labour Market Tightness = Vacancies per Occupied Post × Employed per Unemployed
+
+        The job vacancy rate (get_job_vacancy_rate: Eurostat's job vacancy statistics and, for the United States,
+        the JOLTS job openings rate) is the vacancies over the occupied posts plus the vacancies, and the unemployment
+        rate (get_unemployment_rate) the unemployed over the employed plus the unemployed, so their product is the
+        vacancies per unemployed person when the occupied posts equal the employed persons. The occupied posts of the
+        surveys leave out parts of the economy (agriculture, and for Eurostat in some countries the public sector),
+        so the ratio is somewhat lower than the vacancies over the unemployed counted directly; for the United States
+        the two differ by the gap between payroll and household survey employment, a few percent. The quarterly
+        unemployment rate is the average of its months, for complete quarters only.
+
+        Also known as: V/U ratio, vacancies to unemployment, job openings per unemployed, Beveridge curve, labor
+        market tightness.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data, the United
+                States only), "quarterly" (quarterly data). Defaults to None, which is monthly when only the United
+                States is requested and quarterly otherwise (and quarterly when the Economics class was initialized
+                with quarterly=True).
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least two years of monthly and three years of quarterly data before the
+                start date, so a longer window needs an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The job vacancies per unemployed person, a column per country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2024-01-01', end_date='2026-06-30')
+
+        economics.get_labour_market_tightness(countries=['United States', 'Euro Area', 'Germany', 'Netherlands'])
+        ```
+
+        Which returns:
+
+        |        |   United States |   Euro Area |   Germany |   Netherlands |
+        |:-------|----------------:|------------:|----------:|--------------:|
+        | 2024Q1 |          1.3389 |      0.4167 |    1.1059 |        1.2207 |
+        | 2024Q2 |          1.1674 |      0.3904 |    0.9696 |        1.1917 |
+        | 2024Q3 |          1.067  |      0.3814 |    0.9392 |        1.1805 |
+        | 2024Q4 |          1.0929 |      0.4039 |    0.9598 |        1.1694 |
+        | 2025Q1 |          1.059  |      0.3501 |    0.7503 |        1.0998 |
+        | 2025Q2 |          1.0332 |      0.3346 |    0.6948 |        1.0823 |
+        | 2025Q3 |          0.9839 |      0.3346 |    0.682  |        1.0535 |
+        | 2025Q4 |        nan      |      0.3501 |    0.6899 |        1      |
+        | 2026Q1 |          0.9839 |      0.3308 |    0.6578 |      nan      |
+        | 2026Q2 |          1.0491 |      0.3137 |    0.6208 |      nan      |
+        """
+        check_period_type(period)
+
+        requested = normalize_requested_countries(countries, ["United States"])
+        period = validate_period(
+            self._default_period(
+                period,
+                "monthly" if requested == ["United States"] else "quarterly",
+            ),
+            ["monthly", "quarterly"],
+            "labour market tightness",
+        )
+        if period == "monthly" and requested != ["United States"]:
+            logger.warning(
+                "The labour market tightness is monthly for the United States alone, as its job vacancy rate; the "
+                "other countries are quarterly: use period='quarterly' for them."
+            )
+
+        vacancy_rate = self._get_job_vacancy_rate(countries, period)
+        unemployment_rate = average_monthly_index(
+            self._get_monthly_unemployment_rate(countries), period
+        )
+        shared_countries = vacancy_rate.columns.intersection(unemployment_rate.columns)
+
+        labour_market_tightness = labour_market_model.get_labour_market_tightness(
+            vacancy_rate[shared_countries],
+            unemployment_rate[shared_countries].reindex(vacancy_rate.index),
+        )
+
+        return finalize_dataset(
+            dataset=labour_market_tightness,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Labour Market Tightness",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    # The wage measures and the frequencies they are published at.
+    WAGE_MEASURES = {"hourly_earnings": "monthly", "labour_cost": "quarterly"}
+
+    @handle_errors
+    def get_wage_growth(
+        self,
+        countries: list[str] | str | None = None,
+        measure: str = "hourly_earnings",
+        period: str | None = None,
+        real: bool = False,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the wage growth of a variety of countries: how fast pay rises on the same period a year earlier, before or
+        after inflation.
+
+        Wage growth is what central banks watch for second-round effects of inflation: pay rising faster than
+        productivity growth plus the inflation target pushes up unit labour costs (get_unit_labour_costs) and, in
+        time, prices. Real wage growth, after consumer price inflation, shows whether households' purchasing power
+        rises.
+
+        The measures:
+
+        - Average hourly earnings for the United States: the average hourly earnings of all employees on private
+          nonfarm payrolls from the Bureau of Labor Statistics' Current Employment Statistics, monthly and seasonally
+          adjusted (series CES0500000003). The BLS API returns about the last three years; with a FRED API key the
+          history from March 2006 comes from FRED. As an average over all employees it moves with the mix of jobs:
+          it jumped in 2020 when lower-paid jobs were lost first.
+        - The labour cost index for the euro area, the European Union and around 30 European countries: Eurostat's
+          index of wages and salaries per hour worked in industry, construction and services (Regulation (EC) No
+          450/2003), quarterly, seasonally and calendar adjusted, which keeps the mix of industries fixed.
+
+        See definitions: https://www.bls.gov/ces/ and https://ec.europa.eu/eurostat/cache/metadata/en/lci_esms.htm
+
+        The formula is as follows:
+
+        - Wage Growth (t) = Wage (t) / Wage (t - 1 year) - 1
+        - Real Wage Growth (t) = (1 + Wage Growth (t)) / (1 + Inflation Rate (t)) - 1
+
+        The inflation rate is the change of the consumer price index of get_consumer_price_index over the same year
+        (the harmonised index for the countries of Eurostat), averaged to quarters and years from its months for
+        complete periods only. Quarterly and yearly wages are the average of their months (or quarters), for complete
+        periods only. The result is a decimal (0.04 for 4%).
+
+        Also known as: wage inflation, earnings growth, pay growth, real wages, average hourly earnings, labour cost
+        index, compensation growth.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            measure (str, optional): The wage measure. Options are: "hourly_earnings" (average hourly earnings, the
+                United States), "labour_cost" (the labour cost index of wages and salaries, the countries of
+                Eurostat). Defaults to "hourly_earnings".
+            period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data, average
+                hourly earnings only), "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is
+                the highest frequency of the measure: monthly for average hourly earnings and quarterly for the labour
+                cost index (quarterly when the Economics class was initialized with quarterly=True).
+            real (bool, optional): Whether to return the growth after consumer price inflation. Defaults to False.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of monthly and two years of quarterly growth before the
+                start date, so a longer window needs an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The wage growth as a decimal, a column per country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2024-01-01', end_date='2026-06-30')
+
+        economics.get_wage_growth(
+            countries=['Euro Area', 'Germany', 'Netherlands', 'Spain'], measure='labour_cost', real=True
+        )
+        ```
+
+        Which returns:
+
+        |        |   Euro Area |   Germany |   Netherlands |   Spain |
+        |:-------|------------:|----------:|--------------:|--------:|
+        | 2024Q1 |      0.0244 |    0.0382 |        0.027  |  0.0105 |
+        | 2024Q2 |      0.0232 |    0.0269 |        0.0275 |  0.0048 |
+        | 2024Q3 |      0.0242 |    0.0204 |        0.02   |  0.0232 |
+        | 2024Q4 |      0.0213 |    0.02   |        0.0165 |  0.0116 |
+        | 2025Q1 |      0.0107 |    0.0047 |        0.0259 |  0.0073 |
+        | 2025Q2 |      0.0163 |    0.023  |        0.0312 |  0.0128 |
+        | 2025Q3 |      0.0143 |    0.018  |        0.0252 | -0.0052 |
+        | 2025Q4 |      0.0143 |    0.0129 |        0.0176 |  0.0045 |
+        | 2026Q1 |      0.0126 |    0.0098 |        0.0152 |  0.0212 |
+        | 2026Q2 |      0.0014 |    0.0021 |        0.0016 |  0.0062 |
+        """
+        check_period_type(period)
+        check_option("measure", measure, tuple(self.WAGE_MEASURES))
+        period = validate_period(
+            self._default_period(period, self.WAGE_MEASURES[measure]),
+            (
+                ["monthly", "quarterly", "yearly"]
+                if measure == "hourly_earnings"
+                else ["quarterly", "yearly"]
+            ),
+            (
+                "average hourly earnings"
+                if measure == "hourly_earnings"
+                else "labour cost index"
+            ),
+        )
+        periods_per_year = {"monthly": 12, "quarterly": 4, "yearly": 1}[period]
+
+        if measure == "hourly_earnings":
+            # FRED republishes the series in full, so it is used when a key is set; the keyless
+            # BLS API returns about the last three years.
+            wages = (
+                fred_model.get_average_hourly_earnings(
+                    buffered_start_date(self._start_date, "quarterly"),
+                    self._end_date,
+                    self._fred_api_key,
+                )
+                if self._fred_api_key
+                else bls_model.get_average_hourly_earnings()
+            )
+            wages = average_monthly_index(wages, period)
+        else:
+            wages = eurostat_model.get_labour_cost_index(
+                buffered_start_date(self._start_date, "quarterly"), self._end_date
+            )
+            if period == "yearly":
+                quarters = wages.groupby(wages.index.asfreq("Y"))
+                wages = quarters.mean().where(quarters.count() == 4)  # noqa: PLR2004
+
+        wage_growth = change_over_periods(wages, periods_per_year)
+
+        if real and not wage_growth.empty:
+            consumer_prices = average_monthly_index(
+                self._get_monthly_price_data(
+                    "consumer_price_index", list(wage_growth.columns)
+                ),
+                period,
+            )
+            inflation_rate = change_over_periods(consumer_prices, periods_per_year)
+            shared_countries = wage_growth.columns.intersection(inflation_rate.columns)
+            wage_growth = (1 + wage_growth[shared_countries]) / (
+                1 + inflation_rate[shared_countries].reindex(wage_growth.index)
+            ) - 1
+
+        if (
+            measure == "hourly_earnings"
+            and not self._fred_api_key
+            and wages.first_valid_index() is not None
+            and wages.first_valid_index().to_timestamp()
+            # The year before the start date, which the first growth compares with (the
+            # daily buffer is a little over a year).
+            > pd.Timestamp(buffered_start_date(self._start_date, "daily"))
+        ):
+            logger.warning(
+                "Without a FRED API key, the US average hourly earnings start in %s: the keyless BLS API only "
+                "returns about the last three years. Set a FRED API key for the history from March 2006.",
+                wages.first_valid_index(),
+            )
+
+        return finalize_dataset(
+            dataset=wage_growth,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Real Wage Growth" if real else "Wage Growth",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    # The World Development Indicators of the labour force, the ILO modelled estimates.
+    LABOUR_FORCE_MEASURES = {
+        "participation": ("SL.TLF.CACT.ZS", "labour force participation rate"),
+        "employment_to_population": (
+            "SL.EMP.TOTL.SP.ZS",
+            "employment to population ratio",
+        ),
+    }
+
+    @handle_errors
+    def get_labour_force_participation(
+        self,
+        countries: list[str] | str | None = None,
+        measure: str = "participation",
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the labour force participation rate or the employment-to-population ratio of a variety of countries: the
+        share of the working-age population that works or looks for work, or that works.
+
+        The unemployment rate only counts the people looking for work, so it falls when discouraged job seekers stop
+        looking. The participation rate and the employment-to-population ratio show the labour supply itself: an
+        ageing population lowers participation, and the employment-to-population ratio fell in the United States
+        after 2008 while the unemployment rate recovered.
+
+        The data is the International Labour Organization's modelled estimates as the World Bank publishes them in
+        the World Development Indicators, yearly from 1991 for around 190 countries, for the population aged 15 and
+        over. The ILO harmonises national labour force surveys to its definitions and estimates the years and countries
+        without a survey, so the figures are comparable across countries; they differ from national figures with other
+        age limits, such as the US civilian participation rate of the population aged 16 and over.
+
+        The formula is as follows:
+
+        - Labour Force Participation Rate = (Employed + Unemployed) / Population Aged 15 and Over
+        - Employment-to-Population Ratio = Employed / Population Aged 15 and Over
+
+        See definition: https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-force-statistics/
+
+        Also known as: participation rate, labor force participation, LFPR, employment rate, employment to population
+        ratio, EPOP, labour supply.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            measure (str, optional): The measure. Options are: "participation" (the labour force participation rate),
+                "employment_to_population" (the employment-to-population ratio). Defaults to "participation".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods.
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                full history from 1991, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The rate as a decimal (0.62 for 62%), indexed by year with a column per country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2018-01-01', end_date='2025-12-31')
+
+        economics.get_labour_force_participation(countries=['United States', 'Germany', 'Japan', 'India'])
+        ```
+
+        Which returns:
+
+        |      |   United States |   Germany |   Japan |   India |
+        |:-----|----------------:|----------:|--------:|--------:|
+        | 2018 |          0.6259 |    0.6086 |  0.6145 |  0.5248 |
+        | 2019 |          0.6285 |    0.6131 |  0.6201 |  0.5228 |
+        | 2020 |          0.6156 |    0.6048 |  0.6195 |  0.5155 |
+        | 2021 |          0.615  |    0.604  |  0.6205 |  0.5252 |
+        | 2022 |          0.6179 |    0.6084 |  0.625  |  0.5359 |
+        | 2023 |          0.6208 |    0.6105 |  0.629  |  0.547  |
+        | 2024 |          0.6196 |    0.6092 |  0.633  |  0.5564 |
+        | 2025 |          0.617  |    0.6057 |  0.6345 |  0.5566 |
+        """
+        check_option("measure", measure, tuple(self.LABOUR_FORCE_MEASURES))
+        indicator, description = self.LABOUR_FORCE_MEASURES[measure]
+
+        # The World Bank publishes the rates in percent.
+        labour_force = world_bank_model.get_indicator(indicator, description) / 100
+
+        return finalize_dataset(
+            dataset=labour_force,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name=(
+                "Labour Force Participation Rate"
+                if measure == "participation"
+                else "Employment-to-Population Ratio"
+            ),
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_labour_share(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the labour income share of a variety of countries: the part of GDP that goes to labour as wages, salaries
+        and the labour income of the self-employed, rather than to capital.
+
+        A falling labour share means profits and capital income take a larger part of what the economy produces; a
+        rising one squeezes profit margins, often late in a business cycle when the labour market is tight. Counting
+        the compensation of employees alone understates the labour share where many people are self-employed, so the
+        International Labour Organization adds the part of the self-employed's mixed income that pays for their work,
+        imputed from the earnings of employees with similar characteristics.
+
+        - International Labour Organization (2019). "The Global Labour Income Share and Distribution." ILO Department
+          of Statistics, Methodological description.
+
+        The formula is as follows:
+
+        - Labour Income Share = (Compensation of Employees + Labour Income of the Self-Employed) / GDP
+
+        The data is the ILO's modelled estimates (ILOSTAT, indicator LAP_2GDP_NOC_RT_A, yearly from 2004 for around
+        190 countries), GDP at basic prices less taxes on production; the latest years are estimates the ILO revises.
+        Source: ILOSTAT, International Labour Organization, https://ilostat.ilo.org (CC BY 4.0).
+
+        See definition: https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-income-share-and-distribution/
+
+        Also known as: labour share, labor share of income, wage share, factor shares, labour income share.
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                full history from 2004, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The labour income share as a decimal (0.56 for 56% of GDP), indexed by year with a column per
+            country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2018-01-01', end_date='2024-12-31')
+
+        economics.get_labour_share(countries=['United States', 'Germany', 'Japan', 'Mexico'])
+        ```
+
+        Which returns:
+
+        |      |   United States |   Germany |   Japan |   Mexico |
+        |:-----|----------------:|----------:|--------:|---------:|
+        | 2018 |          0.584  |    0.6219 |  0.5436 |   0.3134 |
+        | 2019 |          0.582  |    0.6267 |  0.551  |   0.3218 |
+        | 2020 |          0.5909 |    0.6302 |  0.5632 |   0.3383 |
+        | 2021 |          0.5793 |    0.6146 |  0.5622 |   0.3448 |
+        | 2022 |          0.5616 |    0.6014 |  0.5632 |   0.3546 |
+        | 2023 |          0.5538 |    0.6053 |  0.5435 |   0.3641 |
+        | 2024 |          0.5545 |    0.6204 |  0.5481 |   0.3778 |
+        """
+        labour_share = ilo_model.get_labour_income_share()
+
+        return finalize_dataset(
+            dataset=labour_share,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Labour Share",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
         )
 
     @handle_errors

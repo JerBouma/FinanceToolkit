@@ -631,12 +631,16 @@ def get_var_lag_order(data: pd.DataFrame, max_lags: int = 10) -> pd.DataFrame:
 
     Every order is fitted on the same observations (those after the first `max_lags`), so the
     criteria are comparable. The formula is as follows, with k the series, T the observations
-    used, p the lag order and Σ̂ₚ = E'E / T the residual covariance of the VAR(p) with a constant:
+    used, p the lag order, E the residuals of the VAR(p) with a constant and m its coefficients:
 
-    - AIC(p) = ln|Σ̂ₚ| + 2·m / T, with m = p·k² + k the coefficients
-    - BIC(p) = ln|Σ̂ₚ| + ln(T)·m / T
-    - HQ(p) = ln|Σ̂ₚ| + 2·ln(ln(T))·m / T
-    - FPE(p) = ((T + k·p + 1) / (T - k·p - 1))^k·|Σ̂ₚ|
+    - where Sigma_p = E' * E / T
+    - m = p * k^2 + k
+    - AIC = ln(Det(Sigma_p)) + 2 * m / T
+    - BIC = ln(Det(Sigma_p)) + ln(T) * m / T
+    - HQ = ln(Det(Sigma_p)) + 2 * ln(ln(T)) * m / T
+    - FPE = ((T + k * p + 1) / (T - k * p - 1))^k * Det(Sigma_p)
+
+    Det is the determinant and Sigma_p the residual covariance of the VAR(p).
 
     The BIC and HQ are consistent (they pick the true order as T grows); the AIC and FPE
     tend to pick longer lags, which suits forecasting.
@@ -732,17 +736,23 @@ def get_var_diagnostics(
     The formula is as follows, with k the series, T the observations of the fit, p its lags,
     uₜ its residuals and Cⱼ = Σₜ uₜuₜ₋ⱼ' / T their autocovariances:
 
-    - Stability: the moduli of the eigenvalues of the companion matrix [[A₁ ... Aₚ], [I 0]]; the VAR
-      is stable when the largest is below 1
-    - Portmanteau (Hosking): Q = T²·Σ(j=1..h) tr(Cⱼ'C₀⁻¹CⱼC₀⁻¹) / (T - j), chi-squared with
-      k²·(h - p) degrees of freedom, h = `lags`
-    - Normality (Lütkepohl): wₜ = P⁻¹(uₜ - ū) with PP' = Σₜ(uₜ - ū)(uₜ - ū)' / T, b₁ and b₂ the
-      skewness and excess kurtosis of every component of w, and JB = T·b₁'b₁ / 6 + T·b₂'b₂ / 24,
-      chi-squared with 2k degrees of freedom
-    - ARCH (multivariate LM): regress vech(uₜuₜ') on a constant and its own q = `arch_lags` lags,
-      R²ₘ = 1 - 2·tr(Ω̂Ω̂₀⁻¹) / (k(k + 1)) with Ω̂ and Ω̂₀ the residual covariances of that regression
-      and of the constant only, and LM = T'·k(k + 1)·R²ₘ / 2 over its T' observations, chi-squared with
-      q·k²(k + 1)² / 4 degrees of freedom
+    - Q = T^2 * sum(j=1..h, Tr(C_j' * C_0^(-1) * C_j * C_0^(-1)) / (T - j))
+    - w_t = P^(-1) * (u_t - bar(u))
+    - P * P' = sum(t=1..T, v_t * v_t') / T
+    - where v_t = u_t - bar(u)
+    - JB = T * b_1' * b_1 / 6 + T * b_2' * b_2 / 24
+    - R_m^2 = 1 - 2 * Tr(hat(Omega) * hat(Omega_0)^(-1)) / (k * (k + 1))
+    - LM = T_a * k * (k + 1) * R_m^2 / 2
+
+    The stability check takes the moduli of the eigenvalues of the companion matrix of
+    A_1, ..., A_p: the VAR is stable when the largest is below 1. Q is the portmanteau
+    (Hosking) statistic, chi-squared with k^2 * (h - p) degrees of freedom, h = `lags`, and Tr
+    the trace. The normality (Lütkepohl) test uses b_1 and b_2, the skewness and excess
+    kurtosis of every component of w; JB is chi-squared with 2k degrees of freedom. The ARCH
+    (multivariate LM) test regresses vech(u_t * u_t') on a constant and its own
+    q = `arch_lags` lags, with hat(Omega) and hat(Omega_0) the residual covariances of that
+    regression and of the constant only; LM is over its T_a observations and chi-squared with
+    q * k^2 * (k + 1)^2 / 4 degrees of freedom.
 
     For more information, see the following books and papers:
 
@@ -1219,12 +1229,14 @@ def get_generalized_variance_decomposition(
 
     The formula is as follows:
 
-    - θᵢⱼ(H) = σⱼⱼ⁻¹ · Σ(h=0..H-1) (eᵢ' Ψₕ Σ eⱼ)² / Σ(h=0..H-1) (eᵢ' Ψₕ Σ Ψₕ' eᵢ)
-    - θ̃ᵢⱼ(H) = θᵢⱼ(H) / Σⱼ θᵢⱼ(H)
+    - theta_{i,j}(H) = sum(h=0..H-1, (e_i' * Psi_h * Sigma * e_j)^2) / (sigma_{j,j} * M_i)
+    - where M_i = sum(h=0..H-1, e_i' * Psi_h * Sigma * Psi_h' * e_i)
+    - S_{i,j}(H) = theta_{i,j}(H) / sum(j=1..N, theta_{i,j}(H))
 
-    Where Ψₕ are the moving-average matrices of the VAR (Ψ₀ = I), Σ the residual covariance matrix with
-    diagonal σⱼⱼ, eᵢ the i-th unit vector and H = `periods` the forecast horizon. θ̃ᵢⱼ(H) is the share of
-    variable i's H-step forecast error variance due to shocks to variable j.
+    Where Psi_h are the moving-average matrices of the VAR (Psi_0 = I), Sigma the residual
+    covariance matrix with diagonal sigma_{j,j}, e_i the i-th unit vector, N the number of
+    variables and H = `periods` the forecast horizon. S_{i,j}(H), the normalized share, is
+    the share of variable i's H-step forecast error variance due to shocks to variable j.
 
     For more information about the method, see the following papers:
 
@@ -1323,13 +1335,15 @@ def get_connectedness(var_result: dict, periods: int = 10) -> dict:
 
     The formula is as follows:
 
-    - From Othersᵢ = Σ(j≠i) θ̃ᵢⱼ(H), the share of variable i's forecast error variance from the others
-    - To Othersⱼ = Σ(i≠j) θ̃ᵢⱼ(H), what variable j contributes to the others' forecast error variances
-    - Netᵢ = To Othersᵢ - From Othersᵢ
-    - Total Connectedness = Σ(i≠j) θ̃ᵢⱼ(H) / N
+    - From Others_i = sum(j=1..N, S_{i,j}(H)) - S_{i,i}(H)
+    - To Others_j = sum(i=1..N, S_{i,j}(H)) - S_{j,j}(H)
+    - Net_i = To Others_i - From Others_i
+    - Total Connectedness = sum(i=1..N, From Others_i) / N
 
-    Where θ̃ᵢⱼ(H) is the normalized generalized variance share at horizon H = `periods` and N the number of
-    variables. Every value is a decimal: 0.45 total connectedness means 45% of the forecast error variance
+    Where S_{i,j}(H) is the normalized generalized variance share at horizon H = `periods` and
+    N the number of variables. From Others_i is the share of variable i's forecast error
+    variance from the others and To Others_j what variable j contributes to the others'
+    forecast error variances. Every value is a decimal: 0.45 total connectedness means 45% of the forecast error variance
     comes from shocks to other variables. To Othersⱼ can exceed 1, From Othersᵢ cannot.
 
     For more information about the method, see the following papers:
@@ -1445,11 +1459,11 @@ def get_rolling_connectedness(
 
     The formula is as follows:
 
-    - Total Connectednessₜ = Σ(i≠j) θ̃ᵢⱼ,ₜ(H) / N
-    - Netᵢ,ₜ = Σ(j≠i) θ̃ⱼᵢ,ₜ(H) - Σ(j≠i) θ̃ᵢⱼ,ₜ(H)
+    - Total Connectedness_t = sum(i=1..N, sum(j=1..N, S_{i,j,t}(H)) - S_{i,i,t}(H)) / N
+    - Net_{i,t} = sum(j=1..N, S_{j,i,t}(H) - S_{i,j,t}(H))
 
-    Where θ̃ᵢⱼ,ₜ(H) is the normalized generalized variance share of the VAR fitted on the `window`
-    observations up to t.
+    Where S_{i,j,t}(H) is the normalized generalized variance share of the VAR fitted on the
+    `window` observations up to t and N the number of variables.
 
     For more information about the method, see the following paper:
 
@@ -1783,11 +1797,16 @@ def get_local_projections(
 
     The formula is as follows:
 
-    - yₜ₊ₕ = αₕ + βₕ·sₜ + Σ(l=1..p) (γₕ,ₗ·yₜ₋ₗ + δₕ,ₗ·sₜ₋ₗ) + εₜ₊ₕ for h = 0..H, with p = `lags`
-    - Cumulative response: Σ(j=0..h) yₜ₊ⱼ on the left instead, the response of the level of a
-      series given as changes (returns)
-    - Response at horizon h: βₕ, with the band βₕ ± z·SE(βₕ), z = Φ⁻¹((1 + confidence) / 2) and
-      SE the Newey-West standard error with h + 1 lags (without a small-sample correction)
+    - y(t+h) = alpha_h + beta_h * s_t + sum(l=1..p, gamma_{h,l} * y(t-l) + delta_{h,l} * s(t-l)) + epsilon(t+h)
+    - Y(t+h) = sum(j=0..h, y(t+j))
+    - Lower Band_h = beta_h - z * SE(beta_h)
+    - Upper Band_h = beta_h + z * SE(beta_h)
+    - z = Phi_inv((1 + `confidence`) / 2)
+
+    with h = 0, ..., H, H = `horizons` and p = `lags`. The cumulative response puts Y(t+h) on the left instead
+    of y(t+h), the response of the level of a series given as changes (returns). The response
+    at horizon h is beta_h, with SE the Newey-West standard error with h + 1 lags (without a
+    small-sample correction) and Phi_inv the standard normal quantile function.
 
     For more information, see the following paper:
 

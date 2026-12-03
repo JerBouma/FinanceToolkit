@@ -8,6 +8,8 @@ from financetoolkit.technicals.pattern import pattern_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
+# Every indicator of the module in one call: about a minute, more on a busy machine.
+@pytest.mark.timeout(300)
 def test_collect_all_indicators(recorder, technical_module):
     recorder.capture(technical_module.collect_all_indicators().round(0))
     recorder.capture(technical_module.collect_all_indicators(growth=True).round(0))

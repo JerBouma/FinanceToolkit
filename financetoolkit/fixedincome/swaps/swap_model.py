@@ -72,11 +72,12 @@ def get_swap_rate(
 
     The formula is as follows:
 
-    - Annuity = SUM(τ_i * P(t_i)), over the fixed payment dates t_1, ..., t_n
+    - Annuity = sum(i=1..n, tau_i * P(t_i))
     - Swap Rate = (P(t_0) - P(t_n)) / Annuity
 
     where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
-    rate r(t) of the curve, t_0 = forward_start the start of the swap and τ_i the accrual
+    rate r(t) of the curve, t_1 to t_n the fixed payment dates, t_0 = forward_start the start
+    of the swap and tau_i the accrual
     fraction of the i-th fixed period: 1 / fixed_frequency, apart from a short first period
     when the tenor is not a whole number of periods. The swap rate is a nominal annual
     rate paid fixed_frequency times a year on that accrual basis.
@@ -186,18 +187,21 @@ def get_swap_value(
 
     The formula is as follows:
 
-    - Annuity = SUM(τ_i * P(t_i)), over the remaining fixed payment dates
+    - Annuity = sum(tau_i * P(t_i))
     - Fixed Leg = Notional * Fixed Rate * Annuity
-    - Floating Leg = Notional * ((1 + L * δ) * P(s_1) - P(T)), or Notional * (1 - P(T))
-      when no current fixing is given
-    - Payer Swap Value = Floating Leg - Fixed Leg (the receiver swap is its negative)
+    - Floating Leg = Notional * ((1 + L * delta) * P(s_1) - P(T))
+    - Floating Leg = Notional * (1 - P(T))
+    - Payer Swap Value = Floating Leg - Fixed Leg
     - Par Swap Rate = Floating Leg / (Notional * Annuity)
-    - PV01 = Notional * Annuity * 0.0001
-    - DV01 = (Value(r + 0.0001) - Value(r - 0.0001)) / 2
+    - PV_01 = Notional * Annuity * 0.0001
+    - DV_01 = (Value(r + 0.0001) - Value(r - 0.0001)) / 2
 
-    where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate
-    r(t), T the years to maturity, L the current fixing paid at the next floating payment
-    date s_1 with accrual δ = 1 / float_frequency, and τ_i = 1 / fixed_frequency. The payment
+    where the annuity sums over the remaining fixed payment dates t_i, the second Floating Leg
+    line holds when no current fixing is given, the receiver swap is worth the negative of the
+    payer swap, PV_01 and DV_01 are the PV01 and DV01, P(t) = (1 + r(t))^(-t) is the discount
+    factor of the annually compounded zero rate r(t), T the years to maturity, L the current
+    fixing paid at the next floating payment date s_1 with accrual delta = 1 /
+    float_frequency, and tau_i = 1 / fixed_frequency. The payment
     dates are counted back from maturity in whole periods, so a running swap's first fixed and
     floating payments are full periods. Without a current fixing, the floating leg is valued as
     if it reset today, which is exact on a reset date (a new swap) only.
@@ -301,15 +305,16 @@ def get_asset_swap_spread(
 
     The formula is as follows:
 
-    - Curve Price = 100 * (SUM(c / f * P(t_i)) + P(t_n)), the bond's dirty price on the swap curve
-    - Annuity = SUM(δ_j * P(s_j)), over the floating payment dates s_j
+    - Curve Price = 100 * (sum(c / f * P(t_i)) + P(t_n))
+    - Annuity = sum(delta_j * P(s_j))
     - Par Asset Swap Spread = (Curve Price - Dirty Price) / (100 * Annuity)
     - Market Value Asset Swap Spread = (Curve Price - Dirty Price) / (Dirty Price * Annuity)
 
-    where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded swap zero
+    where the Curve Price is the bond's dirty price on the swap curve, the annuity sums over
+    the floating payment dates s_j, P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded swap zero
     rate r(t), c the coupon rate, f the coupon frequency, t_i the coupon dates counted back
     from maturity, Dirty Price = Clean Price + Accrued Interest (see
-    `bond_model.get_accrued_interest`) per 100 of par, and δ_j the accrual fractions of the
+    `bond_model.get_accrued_interest`) per 100 of par, and delta_j the accrual fractions of the
     floating leg, paid float_frequency times a year from today to maturity with a short first
     period. The spreads are simple annual rates on the floating leg's accrual basis.
 

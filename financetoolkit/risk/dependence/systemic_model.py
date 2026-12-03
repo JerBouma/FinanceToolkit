@@ -24,10 +24,12 @@ def get_absorption_ratio(
 
     The formula is as follows:
 
-        - Absorption Ratio = SUM(σ²_E1, ..., σ²_En) / SUM(σ²_A1, ..., σ²_AN)
+    - Absorption Ratio = sum(i=1..n, sigma_{E,i}^2) / sum(j=1..N, sigma_{A,j}^2)
+    - n = max(1, Round(`fraction` * N))
 
-    Where σ²_Ei is the variance of the i-th eigenvector (its eigenvalue, from the largest down), σ²_Aj the
-    variance of asset j, N the number of assets and n = max(1, ROUND(fraction x N)) the number of eigenvectors.
+    Where sigma_{E,i}^2 is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
+    sigma_{A,j}^2 the variance of asset j, N the number of assets, Round the rounding to the nearest whole
+    number and n the number of eigenvectors.
     The covariance matrix of every date is estimated from the last `window` returns, weighted
     exponentially with a weight that halves every `half_life` returns into the past (the paper uses 500 days
     with a half-life of 250 days and one fifth of the assets).
@@ -90,7 +92,7 @@ def get_absorption_ratio_shift(
 
     The formula is as follows:
 
-        - Standardized Shift = (MEAN(AR, short_window) - MEAN(AR, long_window)) / STDEV(AR, long_window)
+    - Standardized Shift = (SMA(AR, `short_window`) - SMA(AR, `long_window`)) / StdDev(AR, `long_window`)
 
     Where AR is the Absorption Ratio and the means and the standard deviation (with n - 1 in the
     denominator) are taken over its last `short_window` (15 days in the paper) and `long_window` (a year)
@@ -136,11 +138,12 @@ def get_financial_turbulence(
 
     The formula is as follows:
 
-        - Turbulence = (y - μ)' Σ^-1 (y - μ) / N
-        - Magnitude Surprise = (y - μ)' D^-1 (y - μ) / N
-        - Correlation Surprise = Turbulence / Magnitude Surprise
+    - Turbulence = d' * Sigma^(-1) * d / N
+    - Magnitude Surprise = d' * D^(-1) * d / N
+    - Correlation Surprise = Turbulence / Magnitude Surprise
+    - where d = y - mu
 
-    Where y are the returns of the N assets on the date, μ and Σ the mean and the sample covariance matrix
+    Where y are the returns of the N assets on the date, mu and Sigma the mean and the sample covariance matrix
     (with n - 1 in the denominator) of the returns before it and D the diagonal of Σ, the covariance matrix
     without the correlations. The Turbulence is the squared Mahalanobis distance of the returns from their
     mean divided by N, as Kinlaw and Turkington do, so it averages about 1 (Kritzman and Li report it without

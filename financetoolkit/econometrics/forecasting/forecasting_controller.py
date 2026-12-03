@@ -9,9 +9,10 @@ import pandas as pd
 
 from financetoolkit.econometrics.forecasting import (
     forecast_evaluation_model,
+    smoothing_model,
     time_series_model,
 )
-from financetoolkit.econometrics.helpers import BENCHMARK_TICKER
+from financetoolkit.econometrics.helpers import BENCHMARK_TICKER, get_seasonal_periods
 from financetoolkit.helpers import handle_portfolio
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -54,7 +55,7 @@ def _garch_window_size(period: str) -> int:
 @track_sources
 class ForecastingEconometrics:
     """
-    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests, the model confidence set and the data-snooping tests (Reality Check, SPA, StepM).
+    Forecasts and their evaluation: ARIMA, exponential smoothing, Theta, VAR and VECM forecasts, the seasonal decomposition (STL, MSTL, classical), impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests, the model confidence set and the data-snooping tests (Reality Check, SPA, StepM).
     """
 
     @handle_portfolio
@@ -757,6 +758,334 @@ class ForecastingEconometrics:
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_exponential_smoothing_forecast(
+        self,
+        method: Literal["simple", "holt", "damped", "holt_winters", "theta"] = "simple",
+        period: str | None = None,
+        column: str = "Adj Close",
+        forecast_steps: int = 5,
+        seasonal_periods: int | None = None,
+        confidence: float = 0.95,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Forecast every asset with exponential smoothing or the Theta method: a weighted average of
+        its past values, with weights that fall off exponentially, extended with a trend and a
+        season, and the prediction interval around it.
+
+        Exponential smoothing and the Theta method are robust baselines: in the M3 forecasting
+        competition (Makridakis and Hibon, 2000) the Theta method was the most accurate, and
+        damped trend smoothing is hard to beat on business and economic series. The smoothing
+        methods are fitted as ETS state space models with additive errors (Hyndman, Koehler, Ord
+        and Snyder, 2008) by Maximum Likelihood, which gives their prediction intervals in
+        closed form; the Theta method's interval is that of simple exponential smoothing with
+        drift.
+
+        The formula for simple exponential smoothing is as follows:
+
+        - ŷₜ₊ₕ = ℓₜ, with ℓₜ = α·yₜ + (1 - α)·ℓₜ₋₁ and yₜ the `column` series (Adj Close by default)
+
+        The formula for Holt's linear trend is as follows:
+
+        - ŷₜ₊ₕ = ℓₜ + h·bₜ, with ℓₜ = α·yₜ + (1 - α)·(ℓₜ₋₁ + bₜ₋₁) and bₜ = β·(ℓₜ - ℓₜ₋₁) + (1 - β)·bₜ₋₁
+
+        The formula for the damped trend (Gardner and McKenzie, 1985) is as follows:
+
+        - ŷₜ₊ₕ = ℓₜ + (φ + φ² + ... + φʰ)·bₜ, the trend fading by φ (0 < φ < 1) per period
+
+        The formula for Holt-Winters (additive season) is as follows:
+
+        - ŷₜ₊ₕ = ℓₜ + h·bₜ + sₜ₊ₕ₋ₘ, with sₜ = γ·(yₜ - ℓₜ₋₁ - bₜ₋₁) + (1 - γ)·sₜ₋ₘ and m the periods in a
+          season; the seasonal states start from a classical decomposition of the first years
+          (the heuristic of Hyndman et al., 2008)
+
+        The formula for the Theta method (Assimakopoulos and Nikolopoulos, 2000) is as follows:
+
+        - ŷₜ₊ₕ = ℓₜ + b₀·(h - 1 + 1 / α - (1 - α)ᵗ / α) / 2, the simple exponential smoothing
+          forecast plus half the slope b₀ of a linear trend fitted by least squares, simple
+          exponential smoothing with drift (Hyndman and Billah, 2003); the series is
+          deseasonalized first (by a classical decomposition, multiplicative for positive data) when the
+          autocorrelation at the season is significant at 10%, and reseasonalized after
+
+        The parameters α, β, γ and φ and the initial states are fitted by Maximum Likelihood
+        (statsmodels ETSModel and ThetaModel), and the Lower and Upper Bound are the
+        prediction interval at `confidence` (95% by default).
+
+        For more information, see the following sources:
+
+        - Hyndman, R.J., Koehler, A.B., Ord, J.K. and Snyder, R.D. (2008). "Forecasting with
+          Exponential Smoothing: The State Space Approach." Springer.
+        - Gardner, E.S. and McKenzie, E. (1985). "Forecasting Trends in Time Series."
+          Management Science, 31(10), 1237-1246.
+        - Assimakopoulos, V. and Nikolopoulos, K. (2000). "The theta model: a decomposition
+          approach to forecasting." International Journal of Forecasting, 16(4), 521-530.
+        - Hyndman, R.J. and Billah, B. (2003). "Unmasking the Theta method." International
+          Journal of Forecasting, 19(2), 287-290.
+
+        Also known as: ETS, exponential smoothing, simple exponential smoothing, SES, Holt,
+        Holt-Winters, damped trend, Theta method, baseline forecast.
+
+        Shares similar logic:
+        - statsmodels, ETSModel: https://www.statsmodels.org/stable/generated/statsmodels.tsa.exponential_smoothing.ets.ETSModel.html
+        - statsmodels, ThetaModel: https://www.statsmodels.org/stable/generated/statsmodels.tsa.forecasting.theta.ThetaModel.html
+
+        Args:
+            method (str, optional): The method. Options are: "simple" (simple exponential smoothing),
+                "holt" (Holt's linear trend), "damped" (damped trend), "holt_winters" (Holt-Winters additive
+                season), "theta" (Theta method). Defaults to "simple".
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to forecast. Defaults to "Adj Close".
+            forecast_steps (int, optional): The number of periods ahead to forecast. Defaults to 5.
+            seasonal_periods (int | None, optional): The periods in a season of the Holt-Winters
+                and Theta methods. Defaults to None, which takes a year of observations from the
+                spacing of the dates (252 trading days, 52 weeks, 12 months, 4 quarters).
+            confidence (float, optional): The confidence of the prediction interval. Defaults to 0.95.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset the Forecast and the Lower and Upper Bound of its prediction
+            interval, indexed by the steps ahead 1, ..., `forecast_steps`.
+
+        Notes:
+        - Each asset is fitted on its own history; one without enough data (ten values, or two
+          seasons for Holt-Winters) is logged and left out.
+        - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_exponential_smoothing_forecast(method="damped")["AAPL"]
+        ```
+
+        Which returns:
+
+        |   Step |   Forecast |   Lower Bound |   Upper Bound |
+        |-------:|-----------:|--------------:|--------------:|
+        |      1 |    270.916 |       264.906 |       276.926 |
+        |      2 |    270.916 |       262.416 |       279.416 |
+        |      3 |    270.916 |       260.505 |       281.326 |
+        |      4 |    270.916 |       258.895 |       282.937 |
+        |      5 |    270.915 |       257.475 |       284.356 |
+        """
+        check_option(
+            "method", method, ["simple", "holt", "damped", "holt_winters", "theta"]
+        )
+        validate_alpha(1 - confidence)
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        forecasts = {}
+        for ticker in data.columns:
+            series = data[ticker].dropna()
+            try:
+                forecasts[ticker] = smoothing_model.get_exponential_smoothing_forecast(
+                    series,
+                    method=method,
+                    seasonal_periods=(
+                        get_seasonal_periods(series.index, seasonal_periods)
+                        if method in ["holt_winters", "theta"]
+                        else None
+                    ),
+                    forecast_steps=forecast_steps,
+                    confidence=confidence,
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning(
+                    "No exponential smoothing forecast for %s: %s", ticker, error
+                )
+
+        if not forecasts:
+            raise ValueError("None of the assets has enough data for a forecast.")
+
+        return apply_rounding(
+            pd.concat(forecasts, axis=1),
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_seasonal_decomposition(
+        self,
+        method: Literal["stl", "mstl", "classical"] = "stl",
+        period: str | None = None,
+        column: str = "Adj Close",
+        seasonal_periods: int | list[int] | None = None,
+        robust: bool = True,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Decompose every series into its trend, its seasonal pattern and the remainder, and give
+        the seasonally adjusted series: how much of a move is the usual pattern of the time of
+        year (or week) and how much is news.
+
+        Seasonal patterns are strong in macroeconomic series published without seasonal
+        adjustment, such as retail sales, employment, energy demand and prices, and weak in
+        prices of liquid assets. The decomposition is additive, x = Trend + Seasonal +
+        Remainder, so a pattern that grows with the level fits better on the log of the series.
+
+        The formula for STL (Cleveland, Cleveland, McRae and Terpenning, 1990) is as follows:
+
+        - xₜ = Tₜ + Sₜ + Rₜ, with xₜ the `column` series (Adj Close by default)
+        - Inner loop: the series without its trend is smoothed per position in the season by
+          local regression (Loess) into Sₜ, and the series without Sₜ by Loess into Tₜ
+        - Outer loop (robust): observations with a large remainder are down-weighted
+          (bisquare weights) and the inner loop is repeated, so outliers do not bend the
+          season; statsmodels' default spans
+
+        The formula for MSTL (Bandara, Hyndman and Bergmeir, 2021) is as follows:
+
+        - xₜ = Tₜ + S¹ₜ + ... + Sᵏₜ + Rₜ for seasons of m₁ < ... < mₖ periods: STL for each season in
+          turn, from the shortest, on the series without the other seasonal parts, repeated twice
+
+        The formula for the classical decomposition is as follows:
+
+        - Tₜ = the centred moving average over m periods (2 x m for an even m), missing for the
+          first and last ⌊m / 2⌋ dates
+        - Sₜ = the average of xₜ - Tₜ over the dates at the same position in the season, minus the
+          average of those m averages, so the season sums to zero
+        - Rₜ = xₜ - Tₜ - Sₜ
+
+        The Seasonally Adjusted series is xₜ minus every seasonal part.
+
+        For more information, see the following papers:
+
+        - Cleveland, R.B., Cleveland, W.S., McRae, J.E. and Terpenning, I. (1990). "STL: A
+          Seasonal-Trend Decomposition Procedure Based on Loess." Journal of Official
+          Statistics, 6(1), 3-73.
+        - Bandara, K., Hyndman, R.J. and Bergmeir, C. (2021). "MSTL: A Seasonal-Trend
+          Decomposition Algorithm for Time Series with Multiple Seasonal Patterns."
+          arXiv:2107.13462.
+
+        Also known as: seasonal adjustment, deseasonalize, STL, MSTL, classical decomposition,
+        trend and seasonal component.
+
+        Shares similar logic:
+        - statsmodels, STL: https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html
+        - statsmodels, MSTL: https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.MSTL.html
+
+        Referenced against:
+        - statsmodels, seasonal_decompose (classical): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.seasonal_decompose.html
+
+        Args:
+            method (str, optional): The method. Options are: "stl" (STL), "mstl" (MSTL, several seasons),
+                "classical" (classical moving average decomposition). Defaults to "stl".
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to decompose. Defaults to "Adj Close".
+            seasonal_periods (int | list[int] | None, optional): The periods in the season, or a
+                list of them for MSTL (such as [5, 21] for a week and a month of trading days).
+                Defaults to None, which takes a year of observations from the spacing of the
+                dates (252 trading days, 52 weeks, 12 months, 4 quarters).
+            robust (bool, optional): Whether STL and MSTL down-weight outliers. Defaults to True.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset and date the Trend, the Seasonal part (a "Seasonal m" column per
+            season with several MSTL seasons), the Remainder and the Seasonally Adjusted series.
+
+        Notes:
+        - A series needs two full seasons; one with fewer values is logged and left out.
+        - The trend and season near the ends of the sample move as new data arrives.
+        - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics, Econometrics
+
+        economics = Economics(start_date="2015-01-01", end_date="2025-12-31")
+
+        consumer_prices = economics.get_consumer_price_index(
+            countries=["Germany"], period="monthly"
+        )
+
+        econometrics = Econometrics(data=consumer_prices)
+
+        econometrics.get_seasonal_decomposition()["Germany"].tail(12)
+        ```
+
+        Which returns:
+
+        |            |   Trend |   Seasonal |   Remainder |   Seasonally Adjusted |
+        |:-----------|--------:|-----------:|------------:|----------------------:|
+        | 2025-01-31 | 130.613 |    -0.8784 |      0.1653 |               130.778 |
+        | 2025-02-28 | 130.843 |    -0.4037 |      0.0909 |               130.934 |
+        | 2025-03-31 | 131.077 |    -0.1021 |      0.0354 |               131.112 |
+        | 2025-04-30 | 131.312 |     0.3577 |     -0.0193 |               131.292 |
+        | 2025-05-31 | 131.547 |     0.1905 |      0.0228 |               131.57  |
+        | 2025-06-30 | 131.782 |     0.209  |     -0.1206 |               131.661 |
+        | 2025-07-31 | 132.016 |     0.5188 |     -0.155  |               131.861 |
+        | 2025-08-31 | 132.25  |     0.2493 |     -0.0298 |               132.221 |
+        | 2025-09-30 | 132.485 |     0.3737 |     -0.0884 |               132.396 |
+        | 2025-10-31 | 132.719 |     0.4889 |     -0.0378 |               132.681 |
+        | 2025-11-30 | 132.953 |    -0.4441 |      0.1408 |               133.094 |
+        | 2025-12-31 | 133.188 |    -0.4974 |      0.1093 |               133.297 |
+        """
+        check_option("method", method, ["stl", "mstl", "classical"])
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        decompositions = {}
+        for ticker in data.columns:
+            series = data[ticker].dropna()
+            try:
+                decompositions[ticker] = smoothing_model.get_seasonal_decomposition(
+                    series,
+                    seasonal_periods=(
+                        seasonal_periods
+                        if isinstance(seasonal_periods, list)
+                        else get_seasonal_periods(series.index, seasonal_periods)
+                    ),
+                    method=method,
+                    robust=robust,
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning("No seasonal decomposition for %s: %s", ticker, error)
+
+        if not decompositions:
+            raise ValueError("None of the assets has two seasons of data.")
+
+        return apply_rounding(
+            pd.concat(decompositions, axis=1).reindex(data.index),
+            rounding if rounding is not None else self._rounding,
         )
 
     @handle_errors

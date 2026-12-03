@@ -191,6 +191,50 @@ def get_economic_value_added_spread(
     return return_on_invested_capital - weighted_average_cost_of_capital
 
 
+def get_economic_value_added_momentum(
+    economic_value_added: float | pd.Series | pd.DataFrame,
+    prior_economic_value_added: float | pd.Series | pd.DataFrame,
+    prior_revenue: float | pd.Series | pd.DataFrame,
+) -> float | pd.Series | pd.DataFrame:
+    """
+    EVA Momentum shows how fast a company grows its economic profit, scaled by its size: the
+    change in the Economic Value Added over a year as a share of the revenue of the year before.
+
+    Stewart (2009) proposed it as one ratio that rises only when the company creates more value
+    than before, whether by better margins, a more efficient use of capital or profitable growth,
+    and that compares companies of every size because it divides by the revenue rather than by
+    a capital base that can be negative or tiny.
+
+    The formula is as follows:
+
+        - EVA Momentum = (EVA - Prior EVA) / Prior Revenue
+
+    Args:
+        economic_value_added (float | pd.Series | pd.DataFrame): The Economic Value Added.
+        prior_economic_value_added (float | pd.Series | pd.DataFrame): The Economic Value Added of
+            a year earlier.
+        prior_revenue (float | pd.Series | pd.DataFrame): The revenue of that earlier year.
+
+    Returns:
+        float | pd.Series | pd.DataFrame: The EVA Momentum as a decimal, NaN where the prior
+        revenue is not positive.
+
+    References:
+    - Stewart, G. B. (2009). "EVA Momentum: The One Ratio That Tells the Whole Story." Journal
+      of Applied Corporate Finance, 21(2), 74-86.
+    """
+    if not isinstance(prior_revenue, pd.Series | pd.DataFrame):
+        return (
+            (economic_value_added - prior_economic_value_added) / prior_revenue
+            if prior_revenue > 0
+            else np.nan
+        )
+
+    return (economic_value_added - prior_economic_value_added) / prior_revenue.where(
+        prior_revenue > 0
+    )
+
+
 def get_return_on_incremental_invested_capital(
     change_in_net_operating_profit_after_taxes: pd.Series | pd.DataFrame,
     change_in_invested_capital: pd.Series | pd.DataFrame,

@@ -21,6 +21,8 @@ _MODULES = {
         "get_excess_cape_yield",
     ],
     "financetoolkit.economics.jobs.labour_market_model": [
+        "get_labour_market_tightness",
+        "get_okuns_law",
         "get_sahm_rule",
     ],
     "financetoolkit.economics.prices.inflation_model": [
@@ -48,7 +50,9 @@ __all__ = [
     "get_excess_cape_yield",
     "get_excess_money_growth",
     "get_inertial_taylor_rule",
+    "get_labour_market_tightness",
     "get_net_liquidity",
+    "get_okuns_law",
     "get_sahm_rule",
     "get_taylor_rule",
     "get_velocity_of_money",
@@ -65,6 +69,8 @@ if TYPE_CHECKING:
         get_excess_cape_yield,
     )
     from financetoolkit.economics.jobs.labour_market_model import (
+        get_labour_market_tightness,
+        get_okuns_law,
         get_sahm_rule,
     )
     from financetoolkit.economics.prices.inflation_model import (

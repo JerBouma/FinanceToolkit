@@ -443,3 +443,86 @@ def test_the_seasonal_adjustment_matches_statsmodels_stl():
         transform_model.periods_needed(data, [("deseasonalize", None)])
         == 24  # noqa: PLR2004
     )
+
+
+def beveridge_nelson_data() -> pd.DataFrame:
+    rng = np.random.default_rng(3)
+    growth = np.zeros(240)
+    for t in range(1, 240):
+        growth[t] = 0.005 + 0.4 * (growth[t - 1] - 0.005) + rng.normal(0, 0.01)
+    index = pd.period_range("1960Q1", periods=240, freq="Q")
+    return pd.DataFrame({"A": np.cumsum(growth)}, index=index)
+
+
+def test_the_beveridge_nelson_cycle_of_an_ar1():
+    # With xₜ = φ·xₜ₋₁ + eₜ the expected growth above average over every later period is
+    # φ/(1 - φ)·xₜ, so the cycle is -φ/(1 - φ)·xₜ (Beveridge and Nelson, 1981).
+    levels = beveridge_nelson_data()["A"]
+    trend = transform_model.get_beveridge_nelson_trend(levels, None, 1)
+    deviations = np.diff(levels.to_numpy()) - np.diff(levels.to_numpy()).mean()
+    lagged = np.concatenate([[0.0], deviations[:-1]])
+    phi = lagged @ deviations / (lagged @ lagged)
+
+    cycle = (levels - trend).to_numpy()
+    assert np.isnan(cycle[0])
+    assert cycle[1:] == pytest.approx(-phi / (1 - phi) * deviations)
+
+
+@pytest.mark.parametrize("signal_to_noise", [None, 0.25])
+def test_the_beveridge_nelson_cycle_is_the_long_run_forecast(signal_to_noise):
+    # The cycle is minus the sum of the forecasts of the growth above average, here run
+    # forward 3,000 periods instead of in closed form, with the AR(4) fitted by least squares
+    # under the restriction that its coefficients sum to 1 - 1 / √δ (Kamber, Morley and Wong,
+    # 2018), substituted for the first coefficient.
+    levels = beveridge_nelson_data()["A"]
+    lags = 4
+    deviations = np.diff(levels.to_numpy()) - np.diff(levels.to_numpy()).mean()
+    padded = np.concatenate([np.zeros(lags), deviations])
+    design = np.column_stack(
+        [padded[lags - lag : len(padded) - lag] for lag in range(1, lags + 1)]
+    )
+    if signal_to_noise is None:
+        coefficients = np.linalg.lstsq(design, padded[lags:], rcond=None)[0]
+    else:
+        persistence = 1 - 1 / np.sqrt(signal_to_noise)
+        rest = np.linalg.lstsq(
+            design[:, 1:] - design[:, [0]],
+            padded[lags:] - persistence * design[:, 0],
+            rcond=None,
+        )[0]
+        coefficients = np.concatenate([[persistence - rest.sum()], rest])
+        assert coefficients.sum() == pytest.approx(-1)
+
+    expected = []
+    for date in range(len(deviations)):
+        state = list(padded[lags + date :: -1][:lags])
+        total = 0.0
+        for _ in range(3000):
+            forecast = float(np.dot(coefficients, state))
+            total += forecast
+            state = [forecast, *state[:-1]]
+        expected.append(-total)
+
+    trend = transform_model.get_beveridge_nelson_trend(levels, signal_to_noise, lags)
+    assert (levels - trend).to_numpy()[1:] == pytest.approx(
+        np.array(expected), abs=1e-12
+    )
+
+
+def test_the_bn_filter_steps():
+    data = beveridge_nelson_data()
+    trend = transform_model.apply_transform(data, "bn_trend")["A"]
+    cycle = transform_model.apply_transform(data, "bn_cycle:0.25")["A"]
+
+    # Quarterly data takes 12 lags and δ = 0.25 by default.
+    expected = transform_model.get_beveridge_nelson_trend(data["A"], 0.25, 12)
+    assert trend.to_numpy() == pytest.approx(expected.to_numpy(), nan_ok=True)
+    assert (trend + cycle).dropna().to_numpy() == pytest.approx(
+        data["A"][1:].to_numpy()
+    )
+    assert (
+        transform_model.beveridge_nelson_lags(data.resample("Y").last(), "bn_cycle")
+        == 3
+    )
+    with pytest.raises(InvalidArgumentError, match="positive number"):
+        transform_model.parse_transform("bn_cycle:-1")

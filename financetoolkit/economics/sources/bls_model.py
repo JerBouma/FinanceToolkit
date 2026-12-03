@@ -35,6 +35,9 @@ SERIES = {
     # The job openings rate of total nonfarm, seasonally adjusted (Job Openings and Labor
     # Turnover Survey), the source of FRED's JTSJOR series.
     "job_openings_rate": "JTS000000000000000JOR",
+    # Average hourly earnings of all employees on private nonfarm payrolls in dollars,
+    # seasonally adjusted (Current Employment Statistics), the source of FRED's CES0500000003.
+    "average_hourly_earnings": "CES0500000003",
 }
 
 # The Consumer Price Index for All Urban Consumers (CPI-U), U.S. city average, not
@@ -229,6 +232,22 @@ def get_job_openings_rate() -> pd.DataFrame:
     return (
         collect_recent_bls_series(SERIES["job_openings_rate"], "US job openings rate")
         / 100
+    )
+
+
+def get_average_hourly_earnings() -> pd.DataFrame:
+    """
+    Retrieve the latest months of the average hourly earnings of all employees on private nonfarm payrolls, in
+    dollars and seasonally adjusted (series CES0500000003), from the monthly Employment Situation report.
+
+    The BLS API returns about the last three years, so the full history, from March
+    2006, requires a FRED API key.
+
+    Returns:
+        pd.DataFrame: A single "United States" column indexed by month.
+    """
+    return collect_recent_bls_series(
+        SERIES["average_hourly_earnings"], "US average hourly earnings"
     )
 
 

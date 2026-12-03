@@ -54,6 +54,8 @@ TRANSFORM_STEPS: dict[str, object] = {
     "hp_cycle": None,
     "hamilton_trend": None,
     "hamilton_cycle": None,
+    "bn_trend": None,
+    "bn_cycle": None,
     "bk_cycle": NO_WINDOW,
     "cf_cycle": NO_WINDOW,
 }
@@ -65,6 +67,13 @@ HP_QUARTERLY_LAMBDA = 1600
 # Hamilton (2018): the cycle is the error of a forecast two years ahead from the last year of
 # values (8 and 4 quarters, 24 and 12 months), in periods per year.
 HAMILTON_YEARS_AHEAD = 2
+
+# Kamber, Morley and Wong (2018): the BN filter imposes a signal-to-noise ratio of 0.25 (trend
+# shocks explain a quarter of the forecast error variance of quarterly growth) on an AR(12);
+# yearly data takes three years of lags.
+BEVERIDGE_NELSON_SIGNAL_TO_NOISE = 0.25
+BEVERIDGE_NELSON_LAGS = 12
+BEVERIDGE_NELSON_YEARS = 3
 
 # Baxter and King (1999): business cycles last 1.5 to 8 years (6 to 32 quarters), filtered with
 # 3 years of values on each side (12 quarters); yearly data keeps a band of 2 to 8 years.
@@ -126,14 +135,13 @@ def parse_transform(
                     f"The window of the transform step {name!r} must be a number, "
                     f"not {window_text.strip()!r}."
                 ) from error
-            # The Hodrick-Prescott smoothing is a positive number; every other window counts
-            # periods.
-            if window <= 0 or (
-                name not in ("hp_trend", "hp_cycle") and window != int(window)
-            ):
+            # The Hodrick-Prescott smoothing and the Beveridge-Nelson signal-to-noise ratio are
+            # positive numbers; every other window counts periods.
+            fractional = name.startswith(("hp_", "bn_"))
+            if window <= 0 or (not fractional and window != int(window)):
                 raise InvalidArgumentError(
                     f"The window of the transform step {name!r} must be a positive "
-                    f"{'number' if name.startswith('hp_') else 'whole number'}, not {window_text.strip()}."
+                    f"{'number' if fractional else 'whole number'}, not {window_text.strip()}."
                 )
         elif rule == REQUIRED:
             raise InvalidArgumentError(
@@ -268,6 +276,94 @@ def get_hamilton_trend(series: pd.Series, horizon: int, lags: int) -> pd.Series:
     )
     coefficients, *_ = np.linalg.lstsq(design, data[dates + horizon], rcond=None)
     trend.loc[values.index[dates + horizon]] = design @ coefficients
+
+    return trend
+
+
+def get_beveridge_nelson_trend(
+    series: pd.Series, signal_to_noise: float | None, lags: int
+) -> pd.Series:
+    """
+    Calculate the Beveridge-Nelson trend: the level the series is expected to reach once the
+    expected growth above or below its average has played out, so the cycle (the series minus
+    it) is the part expected to disappear.
+
+    Beveridge and Nelson (1981) define the trend as the long-horizon forecast of the series
+    minus the drift; with an autoregression of the growth the forecast follows in closed form.
+    Kamber, Morley and Wong (2018) impose a signal-to-noise ratio δ, the share of the variance
+    of one-period forecast errors that is a shock to the trend, through the sum of the
+    autoregressive coefficients, which turns the small and noisy cycle of a freely estimated
+    autoregression into a persistent one of business cycle size (the "BN filter").
+
+    The formula is as follows:
+
+    - xₜ = Δyₜ - μ, the growth minus its average μ, with the values before the first one backcast
+      at the average (xₜ = 0), as Kamber, Morley and Wong (2018) do
+    - Without δ: xₜ = φ₁·xₜ₋₁ + ... + φₚ·xₜ₋ₚ + eₜ, fitted by least squares
+    - With δ: ρ = φ₁ + ... + φₚ = 1 - 1 / √δ, and xₜ - ρ·xₜ₋₁ = φ*₁·Δxₜ₋₁ + ... + φ*ₚ₋₁·Δxₜ₋ₚ₊₁ + eₜ
+      (the Dickey-Fuller form) fitted by least squares, with φ*ⱼ = -(φⱼ₊₁ + ... + φₚ)
+    - Cycle: cₜ = -e₁'·F·(I - F)⁻¹·Xₜ, with Xₜ = (xₜ, ..., xₜ₋ₚ₊₁)' and F the companion matrix of the
+      autoregression, minus the expected growth above average over every later period
+    - Trend: τₜ = yₜ - cₜ, missing on the first date, which has no growth
+
+    References:
+    - Beveridge, S. and Nelson, C.R. (1981). "A New Approach to Decomposition of Economic Time
+      Series into Permanent and Transitory Components with Particular Attention to Measurement
+      of the 'Business Cycle'." Journal of Monetary Economics, 7(2), 151-174.
+    - Kamber, G., Morley, J. and Wong, B. (2018). "Intuitive and Reliable Estimates of the
+      Output Gap from a Beveridge-Nelson Filter." The Review of Economics and Statistics,
+      100(3), 550-566.
+
+    Kamber, Morley and Wong (2018) estimate the coefficients with a shrinkage prior
+    φ*ⱼ ~ N(0, 0.5 / j²) on the second and later lags; this fit is the least squares (conditional
+    maximum likelihood) estimate the paper names as the alternative, so with many lags on a
+    short series the cycle can be somewhat noisier.
+
+    Args:
+        series (pd.Series): The values, in time order, such as the log of real GDP.
+        signal_to_noise (float | None): The signal-to-noise ratio δ, or None for the
+            autoregression without a restriction.
+        lags (int): The order p of the autoregression of the growth.
+
+    Returns:
+        pd.Series: The trend on the dates with a value.
+    """
+    values = series.dropna()
+    trend = pd.Series(np.nan, index=series.index, dtype=float)
+    growth = np.diff(values.to_numpy(dtype=float))
+
+    # The regression needs more observations than its p coefficients.
+    if len(growth) <= 2 * lags + 1:
+        return trend
+
+    deviations = np.concatenate([np.zeros(lags), growth - growth.mean()])
+    dates = np.arange(lags, len(deviations))
+    lagged = np.column_stack([deviations[dates - lag] for lag in range(1, lags + 1)])
+
+    if signal_to_noise is None:
+        coefficients, *_ = np.linalg.lstsq(lagged, deviations[dates], rcond=None)
+    else:
+        persistence = 1 - 1 / np.sqrt(signal_to_noise)
+        # Δxₜ₋ⱼ = xₜ₋ⱼ - xₜ₋ⱼ₋₁ for j = 1, ..., p - 1, from the lagged columns.
+        changes = lagged[:, :-1] - lagged[:, 1:]
+        differenced, *_ = np.linalg.lstsq(
+            changes, deviations[dates] - persistence * lagged[:, 0], rcond=None
+        )
+        # Back from the Dickey-Fuller form: φ₁ = ρ + φ*₁, φⱼ = φ*ⱼ - φ*ⱼ₋₁ and φₚ = -φ*ₚ₋₁.
+        padded = np.concatenate([[0.0], differenced, [0.0]])
+        coefficients = padded[1:] - padded[:-1]
+        coefficients[0] += persistence
+
+    companion = np.zeros((lags, lags))
+    companion[0] = coefficients
+    companion[1:, :-1] = np.eye(lags - 1)
+    loading = (companion @ np.linalg.inv(np.eye(lags) - companion))[0]
+
+    # Xₜ for every date with a growth value: the current deviation and the p - 1 before it.
+    states = np.column_stack(
+        [deviations[lags - lag : len(deviations) - lag] for lag in range(lags)]
+    )
+    trend.loc[values.index[1:]] = values.to_numpy(dtype=float)[1:] + states @ loading
 
     return trend
 
@@ -483,6 +579,17 @@ ROLLING_STEPS = (
 GAPS_SHOWN = 3
 
 
+def beveridge_nelson_lags(dataset: pd.Series | pd.DataFrame, step: str) -> int:
+    """
+    The autoregressive order of the Beveridge-Nelson filter: 12 periods as in Kamber, Morley and
+    Wong (2018), or three years of periods when that is less (3 for yearly data).
+    """
+    return min(
+        BEVERIDGE_NELSON_LAGS,
+        BEVERIDGE_NELSON_YEARS * periods_in_a_year(dataset, step),
+    )
+
+
 def log_interior_gaps(
     dataset: pd.DataFrame, name: str, size: int, reported: list | None = None
 ) -> None:
@@ -565,6 +672,8 @@ def periods_needed(dataset: pd.DataFrame, steps: list[tuple[str, float | None]])
         elif name.startswith("hamilton_"):
             per_year = periods_in_a_year(dataset, name)
             needed += int(window or HAMILTON_YEARS_AHEAD * per_year) + per_year - 1
+        elif name.startswith("bn_"):
+            needed += 2 * beveridge_nelson_lags(dataset, name) + 2
         elif name == "bk_cycle":
             needed += 2 * BAXTER_KING_YEARS_EACH_SIDE * periods_in_a_year(dataset, name)
 
@@ -805,6 +914,15 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         horizon = size if window is not None else HAMILTON_YEARS_AHEAD * per_year
         trend = dataset.apply(get_hamilton_trend, horizon=horizon, lags=per_year)
         return trend if name == "hamilton_trend" else dataset - trend
+    if name.startswith("bn_"):
+        trend = dataset.apply(
+            get_beveridge_nelson_trend,
+            signal_to_noise=(
+                window if window is not None else BEVERIDGE_NELSON_SIGNAL_TO_NOISE
+            ),
+            lags=beveridge_nelson_lags(dataset, name),
+        )
+        return trend if name == "bn_trend" else dataset - trend
     if name in ("bk_cycle", "cf_cycle"):
         per_year = periods_in_a_year(dataset, name)
         shortest = max(BAND_PASS_SHORTEST_YEARS * per_year, BAND_PASS_SHORTEST_PERIODS)
@@ -874,6 +992,11 @@ def apply_transform(
     - hamilton_trend:h, hamilton_cycle:h: the Hamilton (2018) trend, the prediction of the value
       h periods ahead from the last year of values (4 quarters, 12 months), and the series minus
       it, with h by default two years of periods (8 quarters, 24 months)
+    - bn_trend:δ, bn_cycle:δ: the Beveridge-Nelson trend, the long-run forecast of the level
+      without its drift, and the series minus it (Beveridge and Nelson, 1981), from an
+      autoregression of the growth of 12 lags (3 for yearly data) whose coefficients sum to
+      1 - 1 / √δ, the BN filter of Kamber, Morley and Wong (2018) with the signal-to-noise
+      ratio δ by default 0.25; for the output gap, apply it to the log of the level
     - bk_cycle, cf_cycle: the Baxter-King (1999) and Christiano-Fitzgerald (2003) band-pass
       cycles of 1.5 to 8 years (6 to 32 quarters; 2 to 8 years for yearly data), Baxter-King
       with 3 years of values on each side
@@ -886,7 +1009,12 @@ def apply_transform(
     and Statistics, 100(5), 831-843; Baxter, M. and King, R.G. (1999). "Measuring Business
     Cycles: Approximate Band-Pass Filters for Economic Time Series." The Review of Economics
     and Statistics, 81(4), 575-593; Christiano, L.J. and Fitzgerald, T.J. (2003). "The Band
-    Pass Filter." International Economic Review, 44(2), 435-465.
+    Pass Filter." International Economic Review, 44(2), 435-465; Beveridge, S. and Nelson,
+    C.R. (1981). "A New Approach to Decomposition of Economic Time Series into Permanent and
+    Transitory Components with Particular Attention to Measurement of the 'Business Cycle'."
+    Journal of Monetary Economics, 7(2), 151-174; Kamber, G., Morley, J. and Wong, B. (2018).
+    "Intuitive and Reliable Estimates of the Output Gap from a Beveridge-Nelson Filter." The
+    Review of Economics and Statistics, 100(3), 550-566.
 
     Args:
         dataset (pd.Series | pd.DataFrame): The values.

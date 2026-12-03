@@ -278,3 +278,20 @@ def test_intermediary_beta_equals_the_slope_on_the_leverage_factor():
 
     assert np.isclose(beta.iloc[-1], slope)
     assert beta.first_valid_index() == quarters[19]
+
+
+def test_intermediary_beta_has_no_value_for_a_quarter_the_factor_has_not_reached():
+    rng = np.random.default_rng(5)
+    quarters = pd.period_range("2005Q1", periods=60, freq="Q")
+    leverage_factor = pd.Series(rng.normal(0, 0.07, 60), index=quarters)
+    excess_returns = 0.01 + 0.8 * leverage_factor + rng.normal(0, 0.05, 60)
+
+    # The Financial Accounts of the last two quarters are not published yet.
+    beta = characteristics_model.get_intermediary_beta(
+        excess_returns.rename("A"), leverage_factor.iloc[:-2].reindex(quarters)
+    )
+
+    slope = np.polyfit(leverage_factor.iloc[-42:-2], excess_returns.iloc[-42:-2], 1)[0]
+
+    assert beta.iloc[-2:].isna().all()
+    assert np.isclose(beta.iloc[-3], slope)

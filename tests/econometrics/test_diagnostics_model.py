@@ -1093,3 +1093,101 @@ def test_get_runs_lists_every_run_with_its_peak():
 
     with pytest.raises(ValueError, match="no observations"):
         diagnostics_model.get_runs(pd.Series([np.nan], index=months[:1]))
+
+
+def test_box_pierce_matches_statsmodels():
+    statsmodels_diagnostic = pytest.importorskip("statsmodels.stats.diagnostic")
+    returns = pd.Series(np.random.default_rng(0).standard_t(5, 500))
+    reference = statsmodels_diagnostic.acorr_ljungbox(
+        returns, lags=[10], boxpierce=True
+    ).iloc[0]
+    ours = diagnostics_model.get_ljung_box_test(returns, lags=10, method="box_pierce")
+    np.testing.assert_allclose(
+        [ours["Box-Pierce Statistic"], ours["P-Value"]],
+        [reference["bp_stat"], reference["bp_pvalue"]],
+        rtol=1e-10,
+    )
+
+
+def test_cusum_of_squares_size_and_power():
+    generator = np.random.default_rng(1)
+    # Fat-tailed returns with a constant variance reject about 5% of the time at most.
+    rejections = np.mean(
+        [
+            diagnostics_model.get_cusum_test(
+                pd.Series(generator.standard_t(5, 400)), method="cusum_of_squares"
+            )["Reject Stability (5%)"]
+            for _ in range(200)
+        ]
+    )
+    assert rejections < 0.08
+    doubled = pd.Series(
+        np.r_[generator.standard_normal(200), 2 * generator.standard_normal(200)]
+    )
+    assert diagnostics_model.get_cusum_test(doubled, method="cusum_of_squares")[
+        "Reject Stability (5%)"
+    ]
+
+
+def test_variance_ratio_extensions():
+    generator = np.random.default_rng(2)
+    returns = pd.Series(generator.standard_t(4, 1000))
+    chow_denning = diagnostics_model.get_variance_ratio_test(
+        returns, method="chow_denning"
+    )
+    largest = max(
+        abs(
+            diagnostics_model.get_variance_ratio_test(returns, q=q)[
+                "Robust Variance Ratio Statistic"
+            ]
+        )
+        for q in (2, 4, 8, 16)
+    )
+    assert chow_denning["Chow-Denning Statistic"] == pytest.approx(largest)
+    assert chow_denning["P-Value"] == pytest.approx(
+        1 - (2 * stats.norm.cdf(largest) - 1) ** 4
+    )
+
+    # Wright (2000): under independence the rank statistic is close to standard normal, and
+    # it rejects for an autocorrelated series.
+    simulated = np.array(
+        [
+            diagnostics_model.get_variance_ratio_test(
+                pd.Series(generator.standard_t(3, 300)), method="wright_rank"
+            )["P-Value"]
+            for _ in range(100)
+        ]
+    )
+    assert np.mean(simulated < 0.05) < 0.12
+    autoregressive = np.zeros(500)
+    shocks = generator.standard_normal(500)
+    for t in range(1, 500):
+        autoregressive[t] = 0.3 * autoregressive[t - 1] + shocks[t]
+    for method in ("wright_rank", "wright_rank_score", "wright_sign"):
+        assert (
+            diagnostics_model.get_variance_ratio_test(
+                pd.Series(autoregressive), method=method
+            )["P-Value"]
+            < 0.05
+        )
+
+
+def test_hansen_linear_model_stability_matches_statsmodels():
+    statsmodels_api = pytest.importorskip("statsmodels.api")
+    statsmodels_diagnostic = pytest.importorskip("statsmodels.stats.diagnostic")
+    generator = np.random.default_rng(3)
+    benchmark = generator.standard_normal(600)
+    target = 0.1 + np.r_[0.8 * benchmark[:300], 1.4 * benchmark[300:]]
+    target = target + generator.standard_normal(600)
+    design = np.column_stack([np.ones(600), benchmark])
+    ours = diagnostics_model.get_nyblom_test(
+        diagnostics_model.get_linear_model_scores(target, design),
+        ["Alpha", "Beta", "Variance"],
+    )
+    reference = statsmodels_diagnostic.breaks_hansen(
+        statsmodels_api.OLS(target, design).fit()
+    )[0]
+    assert ours["Joint Statistic"] == pytest.approx(reference, rel=1e-10)
+    # Hansen (1992), Table 1: the 5% critical value of three parameters is 1.01.
+    assert ours["Joint Critical Value (5%)"] == pytest.approx(1.01, abs=0.02)
+    assert ours["Beta P-Value"] < 0.01

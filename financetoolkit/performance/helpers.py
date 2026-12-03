@@ -169,6 +169,12 @@ def get_rolling_factor_slope(
 
         # The first windows hold fewer periods than `window`, so an asset with at least the minimum of history has a slope before a full window has passed.  # noqa: E501
         for end in range(1, len(periods) + 1):
+            # A period without its own return or factor value has no slope: the
+            # window that ends before it would be reported under a later period (a
+            # quarter the Financial Accounts have not published yet).
+            if not complete[end - 1]:
+                continue
+
             start = max(end - window, 0)
             rows = np.flatnonzero(complete[start:end]) + start
 

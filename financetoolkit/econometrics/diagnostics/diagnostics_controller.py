@@ -665,10 +665,12 @@ class DiagnosticsEconometrics:
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
         weighted: bool = False,
+        method: Literal["ljung_box", "box_pierce"] = "ljung_box",
     ) -> pd.DataFrame:
         """
         Calculate the Ljung-Box test: whether every asset's returns are autocorrelated up to a
-        number of lags, or the weighted Ljung-Box test of Fisher and Gallagher (2012).
+        number of lags, the Box-Pierce test it refines, or their weighted versions of Fisher and
+        Gallagher (2012).
 
         The test aggregates the squared Autocorrelation Function up to lag `h` into a single
         statistic that is chi-squared distributed with `h` degrees of freedom under the null
@@ -688,6 +690,15 @@ class DiagnosticsEconometrics:
           the Gamma distribution with shape 3(h + 1)²h / (4(2h² + 3h + 1)) and scale
           2(2h² + 3h + 1) / (3h(h + 1)), which has the mean and variance of Q_W
 
+        The formula for the Box-Pierce test is as follows:
+
+        - Q_BP = n·Σ(k=1..h) ρₖ², chi-squared with h degrees of freedom; the weighted version weights
+          ρₖ² by (h - k + 1) / h with the same Gamma p-value
+
+        The Box-Pierce statistic is the original portmanteau statistic; the Ljung-Box statistic
+        scales each term by (n + 2) / (n - k), which brings its small-sample distribution closer
+        to the chi-squared one (the Box-Pierce test rejects too rarely in short samples).
+
         The weighted test of Fisher and Gallagher (2012) gives the first lags the most
         weight, so a test over many lags is not diluted by the later ones and keeps its power;
         it is the Ljung-Box test R's rugarch reports for a fitted GARCH model.
@@ -696,14 +707,18 @@ class DiagnosticsEconometrics:
 
         - Ljung, G.M., & Box, G.E.P. (1978). "On a Measure of Lack of Fit in Time Series
         Models." Biometrika, 65(2), 297-303.
+        - Box, G.E.P. and Pierce, D.A. (1970). "Distribution of Residual Autocorrelations in
+        Autoregressive-Integrated Moving Average Time Series Models." Journal of the American
+        Statistical Association, 65(332), 1509-1526.
         - Fisher, T.J. and Gallagher, C.M. (2012). "New Weighted Portmanteau Statistics for
         Time Series Goodness of Fit Testing." Journal of the American Statistical
         Association, 107(498), 777-787.
 
-        Also known as: Ljung-Box Q test, portmanteau test, weighted Ljung-Box test.
+        Also known as: Ljung-Box Q test, portmanteau test, weighted Ljung-Box test, Box-Pierce test,
+        Q statistic.
 
         Referenced against:
-        - statsmodels, acorr_ljungbox: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_ljungbox.html
+        - statsmodels, acorr_ljungbox (Ljung-Box and Box-Pierce tests): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_ljungbox.html
         - rugarch (R), Weighted.Box.test: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L1056
 
         Args:
@@ -721,12 +736,14 @@ class DiagnosticsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
-            weighted (bool, optional): Whether to calculate the weighted Ljung-Box test of
-                Fisher and Gallagher (2012). Defaults to False.
+            weighted (bool, optional): Whether to calculate the weighted test of Fisher and
+                Gallagher (2012). Defaults to False.
+            method (str, optional): The statistic. Options are: "ljung_box" (Ljung-Box test),
+                "box_pierce" (Box-Pierce test). Defaults to "ljung_box".
 
         Returns:
-            pd.DataFrame: The Ljung-Box (or weighted Ljung-Box) statistic and its p-value per
-            asset.
+            pd.DataFrame: The Ljung-Box or Box-Pierce statistic (weighted or not) and its p-value
+            per asset.
 
         Notes:
         - The method retrieves historical return data based on the specified `period` and runs the
@@ -772,8 +789,10 @@ class DiagnosticsEconometrics:
             include_benchmark=include_benchmark,
         )
 
+        check_option("method", method, ("ljung_box", "box_pierce"))
+
         result = diagnostics_model.get_ljung_box_test(
-            returns, lags=lags, weighted=weighted
+            returns, lags=lags, weighted=weighted, method=method
         )
 
         return apply_rounding(
@@ -790,10 +809,18 @@ class DiagnosticsEconometrics:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        method: Literal[
+            "lo_mackinlay",
+            "chow_denning",
+            "wright_rank",
+            "wright_rank_score",
+            "wright_sign",
+        ] = "lo_mackinlay",
     ) -> pd.DataFrame:
         """
         Calculate the Lo-MacKinlay Variance Ratio test: whether every asset's returns follow a
-        random walk, or trend (momentum) or mean-revert over several periods.
+        random walk, or trend (momentum) or mean-revert over several periods, or its
+        multiple-horizon (Chow-Denning) and rank and sign (Wright) versions.
 
         The test compares the Variance of `q`-period (overlapping) returns, the sum of `q`
         consecutive returns, to `q` times the Variance of single-period returns. Under the
@@ -818,14 +845,34 @@ class DiagnosticsEconometrics:
           δ(k) = n·Σ(t=k+1..n) (rₜ - μ)²·(rₜ₋ₖ - μ)² / (Σ(t=1..n) (rₜ - μ)²)²
         - P-Value = 2·(1 - Φ(|z|)) for both statistics, with Φ the standard normal CDF
 
-        For more information about the method, see the following paper:
+        The Chow-Denning test reads the horizons 2, 4, 8 and 16 at once without the
+        multiple-testing bias of picking the best one:
+
+        - CD = max over q in (2, 4, 8, 16) of |z*(q)|, with P-Value = 1 - (2·Φ(CD) - 1)⁴, the
+          studentized maximum modulus bound
+
+        Wright's tests replace the returns by their ranks or signs, which makes them exact in
+        finite samples and robust to fat tails:
+
+        - Rank test: r1ₜ = (rank(rₜ) - (n + 1) / 2) / √((n - 1)(n + 1) / 12); rank score test:
+          r2ₜ = Φ⁻¹(rank(rₜ) / (n + 1)); sign test: sₜ = 1 when rₜ > 0 and -1 otherwise
+        - Statistic = (Σ(xₜ + ... + xₜ₋q₊₁)² / (n·q) / (Σxₜ² / n) - 1) / √φ(q), with xₜ the ranks or signs
+        - P-Value: two-sided, from the exact distribution under independence, simulated with 2,000
+          random orderings of the ranks (or random signs) with a fixed seed
+
+        For more information about the methods, see the following papers:
 
         - Lo, A.W., & MacKinlay, A.C. (1988). "Stock Market Prices Do Not Follow Random
         Walks: Evidence from a Simple Specification Test." Review of Financial Studies,
         1(1), 41-66.
+        - Chow, K.V. and Denning, K.C. (1993). "A Simple Multiple Variance Ratio Test."
+        Journal of Econometrics, 58(3), 385-401.
+        - Wright, J.H. (2000). "Alternative Variance-Ratio Tests Using Ranks and Signs."
+        Journal of Business & Economic Statistics, 18(1), 1-9.
 
         Also known as: Lo-MacKinlay test, VR test, random walk test, mean reversion test,
-        trending or mean-reverting.
+        trending or mean-reverting, Chow-Denning test, multiple variance ratio test, Wright
+        rank test, Wright sign test.
 
         Referenced against:
         - arch, VarianceRatio: https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.VarianceRatio.html
@@ -837,7 +884,8 @@ class DiagnosticsEconometrics:
             the entire period. Thus whether to look at the test within a specific year (if period = 'yearly')
             or look at the entirety of all years. Defaults to False. Note that this requires intraday data
             when period = 'daily', since a single day only nests observations when intraday data was fetched.
-            q (int, optional): The number of periods to sum returns over. Defaults to 2.
+            q (int, optional): The number of periods to sum returns over (not used by the
+                Chow-Denning test). Defaults to 2.
             include_benchmark (bool, optional): Whether to include "Benchmark" among the
             assets tested. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
@@ -845,10 +893,16 @@ class DiagnosticsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            method (str, optional): The test. Options are: "lo_mackinlay" (Lo-MacKinlay test),
+                "chow_denning" (Chow-Denning multiple variance ratio test), "wright_rank" (Wright's
+                rank test), "wright_rank_score" (Wright's rank score test), "wright_sign" (Wright's
+                sign test). Defaults to "lo_mackinlay".
 
         Returns:
             pd.DataFrame: The Variance Ratio, the homoskedastic test statistic and its p-value,
-            and the heteroskedasticity-robust test statistic and its p-value per asset.
+            and the heteroskedasticity-robust test statistic and its p-value per asset; the
+            Chow-Denning statistic, its p-value and the horizon behind it; or Wright's variance
+            ratio, statistic and p-value.
 
         Notes:
         - The method retrieves historical return data based on the specified `period` and runs the
@@ -897,7 +951,19 @@ class DiagnosticsEconometrics:
             include_benchmark=include_benchmark,
         )
 
-        result = diagnostics_model.get_variance_ratio_test(returns, q=q)
+        check_option(
+            "method",
+            method,
+            (
+                "lo_mackinlay",
+                "chow_denning",
+                "wright_rank",
+                "wright_rank_score",
+                "wright_sign",
+            ),
+        )
+
+        result = diagnostics_model.get_variance_ratio_test(returns, q=q, method=method)
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding
@@ -912,16 +978,20 @@ class DiagnosticsEconometrics:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
-        method: Literal["ols", "recursive", "chu_stinchcombe_white"] = "ols",
+        method: Literal[
+            "ols", "recursive", "chu_stinchcombe_white", "cusum_of_squares"
+        ] = "ols",
         time_series: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate a CUSUM test: whether the mean of every asset's returns stayed stable over time
         or broke at some point.
 
-        Three CUSUM tests are available: the CUSUM of the OLS residuals of Ploberger and Krämer
-        (1992), the CUSUM of the recursive residuals of Brown, Durbin and Evans (1975) and the
-        CUSUM of the log price of Chu, Stinchcombe and White (1996).
+        Four CUSUM tests are available: the CUSUM of the OLS residuals of Ploberger and Krämer
+        (1992), the CUSUM of the recursive residuals of Brown, Durbin and Evans (1975), the
+        CUSUM of the log price of Chu, Stinchcombe and White (1996) and the CUSUM of squares of
+        Brown, Durbin and Evans (1975), which tests whether the variance, not the mean, stayed
+        stable.
 
         The CUSUM of the OLS residuals fits a constant-mean model to the returns and cumulates the (scaled)
         OLS residuals into a path that behaves like a Brownian Bridge under the null
@@ -955,6 +1025,11 @@ class DiagnosticsEconometrics:
         - Chu-Stinchcombe-White CUSUM: yₜ = Σ ln(1 + rₜ), the log price, Sₙ,ₜ = (yₜ - yₙ) / (σ̂ₜ·√(t - n))
           with σ̂ₜ² the mean of the squared changes of y up to t, CUSUM = max over n < t of Sₙ,ₜ at the
           last date t and its critical value √(4.6 + ln(t - n)) at that n (5%)
+        - CUSUM of squares: with the recursive residuals wₜ (m = n - 1 of them), σ̂² = Σwₜ² / m and
+          η̂² = Σwₜ⁴ / m - σ̂⁴, CUSUM = max over j of |Σ(t≤j) wₜ² - (j / m)·Σwₜ²| / √(m·η̂²), with the p-value
+          of the OLS CUSUM (the supremum of a Brownian Bridge); scaling by η̂² (Sansó, Aragó and Carrion,
+          2004) keeps the test valid for fat-tailed returns, where the normal-error version of Brown,
+          Durbin and Evans rejects far too often
         - Stability is rejected at 5% when the p-value is below 0.05 (or the CUSUM above its
           critical value)
 
@@ -967,6 +1042,9 @@ class DiagnosticsEconometrics:
         Society, Series B, 37(2), 149-192.
         - Chu, C.-S.J., Stinchcombe, M. and White, H. (1996). "Monitoring Structural
         Change." Econometrica, 64(5), 1045-1065.
+        - Sansó, A., Aragó, V. and Carrion, J.L. (2004). "Testing for Changes in the
+        Unconditional Variance of Financial Time Series." Revista de Economía Financiera, 4,
+        32-53.
         - Homm, U. and Breitung, J. (2012). "Testing for Speculative Bubbles in Stock
         Markets: A Comparison of Alternative Methods." Journal of Financial Econometrics,
         10(1), 198-231.
@@ -975,7 +1053,7 @@ class DiagnosticsEconometrics:
 
         Also known as: CUSUM test, CUSUM of OLS residuals test, Ploberger-Kramer test,
         recursive CUSUM test, Brown-Durbin-Evans test, Chu-Stinchcombe-White test, CSW CUSUM,
-        structural break test.
+        CUSUM of squares, CUSUMSQ, variance break test, structural break test.
 
         Referenced against:
         - statsmodels, breaks_cusumolsresid (CUSUM of the OLS residuals): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_cusumolsresid.html
@@ -997,10 +1075,10 @@ class DiagnosticsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
-            method (Literal["ols", "recursive", "chu_stinchcombe_white"], optional): The CUSUM test.
+            method (str, optional): The CUSUM test.
                 Options are: "ols" (CUSUM of the OLS residuals), "recursive" (CUSUM of the recursive
-                residuals), "chu_stinchcombe_white" (Chu-Stinchcombe-White CUSUM of the log price).
-                Defaults to "ols".
+                residuals), "chu_stinchcombe_white" (Chu-Stinchcombe-White CUSUM of the log price),
+                "cusum_of_squares" (CUSUM of squares of the recursive residuals). Defaults to "ols".
             time_series (bool, optional): Whether to return the statistic, its critical value and
                 whether stability is rejected per date (method="chu_stinchcombe_white" only, as the
                 other two scale their path with the whole sample). Defaults to False.
@@ -1357,7 +1435,9 @@ class DiagnosticsEconometrics:
         Calculate the parameter stability test of Nyblom (1989) and Hansen (1992): whether the
         parameters of every asset's GARCH-family model stayed the same over the sample, or the
         volatility process changed (a calmer or more turbulent regime, a
-        change in how quickly shocks fade)?
+        change in how quickly shocks fade)? With method="ols" it is Hansen's test of a linear
+        model: whether every asset's Alpha, Beta against the benchmark and residual variance
+        stayed the same.
 
         At the maximum of the likelihood the scores of every parameter (the derivatives of
         the log-likelihood of each return) sum to zero over the whole sample. When a parameter
@@ -1376,6 +1456,8 @@ class DiagnosticsEconometrics:
         - P-values from the limiting distribution, Σ(j=1..k) ∫ Bⱼ(r)² dr over k independent Brownian
           bridges, with k = 1 for an individual statistic and the number of parameters for the joint
           statistic, by Imhof's (1961) integral
+        - Linear model (method="ols"): rₜ = α + β·bₜ + eₜ by OLS, with bₜ the benchmark returns, and the
+          scores xₜ·eₜ for Alpha and Beta (xₜ = (1, bₜ)) and eₜ² - Σeₜ² / T for the Variance
 
         Large statistics (small p-values) say the parameter is not stable. A parameter that the
         fit leaves on a bound of its search (such as an Omega or Alpha of 0) has scores that do
@@ -1389,7 +1471,11 @@ class DiagnosticsEconometrics:
         of Policy Modeling, 14(4), 517-533.
 
         Also known as: Nyblom test, Hansen stability test, parameter constancy test, parameter
-        instability test, GARCH stability test, structural change in GARCH.
+        instability test, GARCH stability test, structural change in GARCH, Hansen OLS stability
+        test, beta stability test.
+
+        Referenced against:
+        - statsmodels, breaks_hansen (linear model): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_hansen.html
 
         Shares similar logic:
         - rugarch (R), nyblom: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L110
@@ -1397,8 +1483,9 @@ class DiagnosticsEconometrics:
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
                 Defaults to "daily".
-            method (str, optional): The GARCH-family model fitted to the returns, as in
-                `toolkit.risk.get_garch`. Options are: "garch" (GARCH(1, 1)), "gjr" (GJR-GARCH(1, 1, 1)),
+            method (str, optional): The model fitted to the returns: a GARCH-family model, as in
+                `toolkit.risk.get_garch`, or a regression on the benchmark. Options are: "ols"
+                (linear model on the benchmark returns), "garch" (GARCH(1, 1)), "gjr" (GJR-GARCH(1, 1, 1)),
                 "egarch" (EGARCH(1, 1)), "igarch" (IGARCH(1, 1)), "aparch" (APARCH(1, 1)), "tgarch"
                 (TGARCH), "ngarch" (NGARCH), "avgarch" (AVGARCH), "nagarch" (NAGARCH), "component"
                 (component GARCH), "figarch" (FIGARCH(1, d, 1)). Defaults to "garch".
@@ -1469,11 +1556,32 @@ class DiagnosticsEconometrics:
         | Individual Critical Value (5%) |    0.4614 |    0.4614 |
         | Observations                   | 2513      | 2513      |
         """
-        garch_model.validate_garch_family(method, distribution, mean)
-        returns = self._filter_benchmark(
-            self._get_returns(period if period else "daily", within_period=False),
-            include_benchmark=include_benchmark,
+        all_returns = self._get_returns(
+            period if period else "daily", within_period=False
         )
+        returns = self._filter_benchmark(
+            all_returns, include_benchmark=include_benchmark
+        )
+
+        if method == "ols":
+            result = {}
+            for ticker in returns.columns:
+                pair = all_returns[[ticker, "Benchmark"]].dropna()
+                benchmark = pair.iloc[:, 1].to_numpy(dtype=float)
+                design = np.column_stack([np.ones(len(benchmark)), benchmark])
+                result[ticker] = diagnostics_model.get_nyblom_test(
+                    diagnostics_model.get_linear_model_scores(
+                        pair.iloc[:, 0].to_numpy(dtype=float), design
+                    ),
+                    ["Alpha", "Beta", "Variance"],
+                )
+
+            return apply_rounding(
+                pd.DataFrame(result),
+                rounding if rounding is not None else self._rounding,
+            )
+
+        garch_model.validate_garch_family(method, distribution, mean)
         names = garch_model.get_garch_family_parameter_names(method, distribution, mean)
 
         result = {}

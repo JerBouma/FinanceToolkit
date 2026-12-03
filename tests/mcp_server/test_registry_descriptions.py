@@ -1,8 +1,11 @@
 """Registry Description Tests"""
 
 import asyncio
+import importlib
+import inspect
 
 import pandas as pd
+import pytest
 import yaml
 
 from financetoolkit.mcp_server import mcp_controller
@@ -577,7 +580,7 @@ def test_the_tool_listing_stays_small():
     }
 
     assert max(sizes.values()) <= MAXIMUM_TOOL_CHARACTERS, sizes
-    assert sum(sizes.values()) <= 220_000  # noqa: PLR2004
+    assert sum(sizes.values()) <= 240_000  # noqa: PLR2004
 
 
 def test_docstring_arguments_are_read_without_their_defaults():
@@ -678,18 +681,18 @@ def test_the_garch_methods_are_offered_as_one_indicator_with_a_method():
         sys.modules.pop(module, None)
     mcp_controller = importlib.import_module("financetoolkit.mcp_server.mcp_controller")
 
-    risk = next(
+    volatility_models = next(
         tool
         for tool in asyncio.run(mcp_controller.mcp.list_tools())
-        if tool.name == "risk"
+        if tool.name == "volatility_models"
     )
-    indicators = risk.inputSchema["$defs"]["indicator"]["enum"]
+    indicators = volatility_models.inputSchema["$defs"]["indicator"]["enum"]
 
     assert "get_garch" in indicators
     assert not [name for name in indicators if "egarch" in name or "gjr" in name]
     # The method of a GARCH fit is a string like that of every other indicator, not one
     # indicator's own choices; the slow EGARCH is refused by value (test_server_limits).
-    assert "string" in str(risk.inputSchema["properties"]["method"])
+    assert "string" in str(volatility_models.inputSchema["properties"]["method"])
 
 
 def test_the_last_rows_of_stacked_tickers_are_selected_per_ticker():
@@ -852,3 +855,47 @@ def test_a_ranking_takes_labels_in_order_or_scores():
     assert _simplify_annotation(list[str] | dict[str, float]) == labels
     # A mapping alone stays a mapping.
     assert _simplify_annotation(dict[str, float] | None) == (dict[str, float] | None)
+
+
+@pytest.mark.parametrize(
+    ("module_name", "class_path"),
+    [
+        (
+            "econometrics",
+            "financetoolkit.econometrics.econometrics_controller.Econometrics",
+        ),
+        ("risk", "financetoolkit.risk.risk_controller.Risk"),
+    ],
+)
+def test_every_method_of_a_split_module_is_in_one_tool(module_name, class_path):
+    with open("financetoolkit/mcp_server/config.yaml", encoding="utf-8") as file:
+        config = yaml.safe_load(file)
+
+    module_path, class_name = class_path.rsplit(".", 1)
+    module_class = getattr(importlib.import_module(module_path), class_name)
+    listed = [
+        method
+        for tool in config["tool_groups"]
+        if tool.get("module_name") == module_name
+        for method in tool.get("method_override", [])
+    ]
+    methods = {
+        name
+        for name, _ in inspect.getmembers(module_class, inspect.isfunction)
+        if name.startswith("get_") and name not in config["skip_methods"]
+    }
+
+    # The tools of a split module list their methods, so a method in none of them can't
+    # be called through the MCP (the skipped ones aside).
+    assert sorted(listed) == sorted(methods)
+
+
+def test_a_split_tool_shares_the_descriptions_and_defaults_of_its_module():
+    tools = {tool.name: tool for tool in asyncio.run(mcp_controller.mcp.list_tools())}
+
+    # statistical_tests was split from econometrics, whose "econometrics.alpha" it shares.
+    assert (
+        tools["statistical_tests"]
+        .inputSchema["properties"]["alpha"]["description"]
+        .endswith("The tail probability or size of the test, e.g. 0.05.")
+    )

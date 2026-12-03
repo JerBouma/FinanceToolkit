@@ -1508,6 +1508,250 @@ def get_model_confidence_set(
     return result.iloc[::-1]
 
 
+# The data-snooping tests need a few periods to bootstrap, and the consistent p-value of the SPA test
+# needs ln(ln(n)) > 0.
+MINIMUM_OBSERVATIONS_FOR_DATA_SNOOPING = 10
+
+# The data-snooping tests and the name of their result.
+DATA_SNOOPING_TESTS = {
+    "spa": "SPA",
+    "reality_check": "Reality Check",
+    "stepm": "StepM",
+}
+
+
+def get_stationary_bootstrap_variance(
+    values: np.ndarray, block_size: float
+) -> np.ndarray:
+    """
+    Calculate the variance of √n times the mean of every column under the stationary bootstrap:
+    the long-run variance Hansen (2005) studentizes the Superior Predictive Ability test with.
+
+    The formula is as follows:
+
+    - ω² = γ₀ + 2 Σᵢ κ(n, i)·γᵢ, over the lags i = 1, ..., n - 1
+    - κ(n, i) = (1 - i / n)·(1 - q)^i + (i / n)·(1 - q)^(n - i), with q = 1 / block_size
+    - γᵢ = (1 / n) Σₜ (dₜ - d̄)(dₜ₊ᵢ - d̄), over t = 1, ..., n - i
+
+    Where κ(n, i) is the weight the stationary bootstrap with an average block length of
+    1 / q gives to the autocovariance γᵢ of lag i (Politis and Romano, 1994).
+
+    For more information, see the following papers:
+
+    - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the
+    American Statistical Association, 89(428), 1303-1313.
+    - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business &
+    Economic Statistics, 23(4), 365-380.
+
+    Args:
+        values (np.ndarray): The observations, a column per series.
+        block_size (float): The average block length of the stationary bootstrap.
+
+    Returns:
+        np.ndarray: The variance ω² of every column.
+    """
+    values = np.asarray(values, dtype=float)
+    n = values.shape[0]
+    demeaned = values - values.mean(axis=0)
+
+    # Every autocovariance at once from the spectrum of the series padded to twice its length,
+    # so the products do not wrap around from the last observation to the first.
+    spectrum = np.fft.rfft(demeaned, n=2 * n, axis=0)
+    autocovariances = np.fft.irfft(np.abs(spectrum) ** 2, n=2 * n, axis=0)[:n] / n
+
+    lags = np.arange(n)
+    q = 1 / block_size
+    weights = 2 * (
+        (1 - lags / n) * (1 - q) ** lags + (lags / n) * (1 - q) ** (n - lags)
+    )
+    weights[0] = 1.0
+
+    return weights @ autocovariances
+
+
+def get_data_snooping_test(
+    differences: pd.DataFrame,
+    method: str = "spa",
+    alpha: float = 0.05,
+    n_bootstrap: int = 1000,
+    block_size: int | None = None,
+    studentize: bool = True,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """
+    Calculate a data-snooping test: whether the best of many strategies beats the benchmark
+    once the search for it is taken into account, with White's Reality Check, Hansen's test for
+    Superior Predictive Ability (SPA) or the stepwise test (StepM) of Romano and Wolf.
+
+    Testing the best of many strategies on its own overstates its significance: among enough
+    strategies without any edge, one beats the benchmark by chance. These tests judge the best
+    one against the distribution of the best of all of them, drawn with the stationary bootstrap
+    of the performance differentials dₖ,ₜ (the return of strategy k minus that of the
+    benchmark), so the null hypothesis is that no strategy beats the benchmark on average.
+
+    The formula for the Reality Check is as follows:
+
+    - V = maxₖ √n·d̄ₖ, with d̄ₖ the average differential of strategy k over the n periods
+    - V*_b = maxₖ √n·(d̄*ₖ,b - d̄ₖ), with d̄*ₖ,b the average of the b-th bootstrap resample
+    - P-Value = (1 / B) Σ_b 1{V*_b > V}
+
+    The formula for the SPA test is as follows:
+
+    - T = max(maxₖ √n·d̄ₖ / ω̂ₖ, 0), with ω̂ₖ² the stationary bootstrap variance of √n·d̄ₖ (see
+      `get_stationary_bootstrap_variance`)
+    - T*_b = max(maxₖ √n·(d̄*ₖ,b - μ̂ₖ) / ω̂ₖ, 0) and P-Value = (1 / B) Σ_b 1{T*_b > T}
+    - Lower: μ̂ₖ = max(d̄ₖ, 0); Consistent: μ̂ₖ = d̄ₖ when d̄ₖ >= -√(ω̂ₖ² / n · 2·ln(ln(n))), else 0;
+      Upper: μ̂ₖ = d̄ₖ
+
+    The formula for the StepM test is as follows:
+
+    - tₖ = √n·d̄ₖ / ω̂ₖ, and every strategy starts out active
+    - c = the 1 - alpha quantile of maxₖ √n·(d̄*ₖ,b - d̄ₖ) / ω̂ₖ over the active strategies
+    - every active strategy with tₖ > c beats the benchmark and is no longer active; the step is
+      repeated until it finds no further strategy
+
+    The Reality Check recenters every strategy at its average, as if each were as good as the
+    benchmark, so a strategy far worse than the benchmark still widens the distribution of the
+    best one and makes the test conservative. Hansen's SPA test divides every average by its
+    standard deviation, so a volatile strategy does not dominate the maximum, and leaves out
+    the strategies that are clearly worse: the consistent p-value is the one to use, the lower
+    and upper p-values bound it (the upper one is the studentized Reality Check). The StepM
+    test goes further than the question whether any strategy beats the benchmark: it names
+    every strategy that does, holding the probability of naming one that does not at alpha
+    (the familywise error rate).
+
+    For more information, see the following papers:
+
+    - White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
+    - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business &
+    Economic Statistics, 23(4), 365-380.
+    - Romano, J.P. and Wolf, M. (2005). "Stepwise Multiple Testing as Formalized Data Snooping."
+    Econometrica, 73(4), 1237-1282.
+    - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the
+    American Statistical Association, 89(428), 1303-1313.
+
+    Referenced against:
+    - arch, SPA: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
+    - arch, StepM: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.StepM.html
+
+    Args:
+        differences (pd.DataFrame): The performance differential of every strategy (a column)
+            against the benchmark in every period (a row), higher being better, such as the
+            return of each strategy minus that of the benchmark. Periods with a missing
+            differential are left out.
+        method (str, optional): The test. Options are: "spa" (Hansen's Superior Predictive
+            Ability), "reality_check" (White's Reality Check), "stepm" (Romano and Wolf's
+            StepM). Defaults to "spa".
+        alpha (float, optional): The familywise error rate of the StepM test. Defaults to 0.05.
+        n_bootstrap (int, optional): The number of bootstrap resamples B. Defaults to 1000.
+        block_size (int | None, optional): The average block length of the stationary
+            bootstrap. Defaults to None, which uses the cube root of the number of periods,
+            rounded.
+        studentize (bool, optional): Whether the SPA and StepM tests divide every average by
+            ω̂ₖ. Without it, the SPA test is the Reality Check with the lower and consistent
+            p-values and the StepM test that of the averages. The Reality Check is never
+            studentized. Defaults to True.
+        seed (int, optional): The seed of the bootstrap. Defaults to 0.
+
+    Returns:
+        pd.DataFrame: For the Reality Check and the SPA test one column with the Best Strategy
+        (the largest statistic), its Average Excess Return and Statistic, the P-Value (the Lower,
+        Consistent and Upper P-Value for the SPA test), the number of Strategies and
+        Observations. For the StepM test a row per strategy, the largest statistic first, with
+        its Average Excess Return, Statistic, whether it Outperforms the benchmark and the Step
+        at which it was found.
+    """
+    check_option("method", method, tuple(DATA_SNOOPING_TESTS))
+
+    differences = differences.dropna()
+    values = differences.to_numpy(dtype=float)
+    n, m = values.shape
+
+    if m < 1 or n < MINIMUM_OBSERVATIONS_FOR_DATA_SNOOPING:
+        raise ValueError(
+            f"A data-snooping test needs at least one strategy and "
+            f"{MINIMUM_OBSERVATIONS_FOR_DATA_SNOOPING} periods, received {m} and {n}."
+        )
+    if n_bootstrap < 1:
+        raise ValueError("The number of bootstrap resamples must be at least 1.")
+
+    block_size = block_size if block_size else max(int(round(n ** (1 / 3))), 1)
+    indices = estimation_model.get_bootstrap_indices(
+        n, "stationary", block_size, np.random.default_rng(seed), n_bootstrap
+    )
+    average = values.mean(axis=0)
+    # One strategy at a time, so only the resampled periods of one strategy are held at once.
+    bootstrap_average = np.column_stack(
+        [values[:, strategy][indices].mean(axis=1) for strategy in range(m)]
+    )
+    variance = get_stationary_bootstrap_variance(values, block_size)
+    # A differential without variation (a strategy that is the benchmark) has a statistic of 0.
+    deviation = np.where(
+        variance > 0, np.sqrt(np.maximum(variance, 0)), np.finfo(float).eps
+    )
+    scale = np.sqrt(n) / deviation if studentize else np.full(m, np.sqrt(n))
+
+    if method == "reality_check":
+        scale = np.full(m, np.sqrt(n))
+
+    statistic = scale * average
+    simulated = (bootstrap_average - average) * scale
+
+    if method == "stepm":
+        step = np.full(m, np.nan)
+        number = 0
+
+        while np.isnan(step).any():
+            number += 1
+            active = np.isnan(step)
+            critical = np.quantile(simulated[:, active].max(axis=1), 1 - alpha)
+            found = active & (statistic > critical)
+            if not found.any():
+                break
+            step[found] = number
+
+        result = pd.DataFrame(
+            {
+                "Average Excess Return": average,
+                "Statistic": statistic,
+                "Outperforms": ~np.isnan(step),
+                "Step": step,
+            },
+            index=differences.columns,
+        )
+
+        return result.sort_values("Statistic", ascending=False)
+
+    best = int(np.argmax(statistic))
+    result = {
+        "Best Strategy": differences.columns[best],
+        "Average Excess Return": average[best],
+    }
+
+    if method == "reality_check":
+        result["Statistic"] = statistic[best]
+        result["P-Value"] = float(np.mean(simulated.max(axis=1) > statistic[best]))
+    else:
+        observed = max(statistic[best], 0.0)
+        threshold = -np.sqrt(variance / n * 2 * np.log(np.log(n)))
+        recentering = {
+            "Lower P-Value": np.maximum(average, 0.0),
+            "Consistent P-Value": np.where(average >= threshold, average, 0.0),
+            "Upper P-Value": average,
+        }
+        result["Statistic"] = observed
+        for name, center in recentering.items():
+            maximum = np.maximum(
+                ((bootstrap_average - center) * scale).max(axis=1), 0.0
+            )
+            result[name] = float(np.mean(maximum > observed))
+
+    result["Strategies"] = m
+    result["Observations"] = n
+
+    return pd.Series(result, name=DATA_SNOOPING_TESTS[method]).to_frame()
+
+
 def _align_forecasts(*series: pd.Series) -> np.ndarray:
     """The values of the series on the dates all of them have, a column per series."""
     return pd.concat(series, axis=1, join="inner").dropna().to_numpy(dtype=float)

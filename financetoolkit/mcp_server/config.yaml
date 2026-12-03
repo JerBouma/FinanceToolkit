@@ -366,7 +366,7 @@ parameter_limits:
     # refit. At most 0.5 (ten and a half years with a refit every 21 returns, 126 refits)
     # keeps them within about 25 seconds per ticker.
     - methods: [get_value_at_risk, get_conditional_value_at_risk, get_var_backtest, get_acerbi_szekely_test]
-      when: {method: [garch]}
+      when: {method: [garch, filtered_historic]}
       parameters: [range_years, "1/refit_every"]
       maximum: 0.5
       hint: "Please use a shorter range (start_date and end_date) or a larger refit_every."
@@ -1097,15 +1097,129 @@ tool_groups:
 
   - tool_name:    "risk"
     display_name: "Risk Metrics"
-    description:  "Risk measures of tickers' returns: VaR and CVaR (historic, gaussian, Cornish-Fisher, Student-t, EVT, kernel and GARCH, and the expectile VaR; spectral CVaR), the EVT tail fit and mean excess, EVaR, entropic risk, VaR backtests (Kupiec, Christoffersen and more; Acerbi-Szekely for the CVaR), GARCH models (get_garch, forecasts, parameters, news impact, simulation; EGARCH, AVGARCH and realized GARCH are not available on this server), drawdowns (maximum, duration, recovery, series, table, statistics, DaR, CDaR, EDaR, Ulcer and Pain index), skewness, kurtosis, downside and upside deviation, partial, central and L-moments, Gini and tail measures (Hill, Pickands and moment tail index), volatility estimators (Parkinson, Garman-Klass, Yang-Zhang and more), excess volatility, idiosyncratic volatility and skewness (model= for the q-factors), memory and chaos measures (Hurst, fractal dimension, Lyapunov), copulas and tail dependence, systemic risk (CoVaR, MES, SRISK, against the benchmark or market_ticker=; the absorption ratio and financial turbulence of the tickers as one set, daily, needing two to three years of history) and market liquidity (Amihud, also over up or down days with method=, price impact (Kyle, Amihud, Hasbrouck, Roll, Pastor-Stambaugh, Amivest, return-to-turnover, invariance, Martin, Hui-Heubel), Roll and bid-ask spreads (EDGE, Corwin-Schultz, Abdi-Ranaldo, Fong-Holden-Trzcinka), turnover and its volatility, zero-return and zero-volume days and Liu's measure, Hou-Moskowitz price delay, VPIN). VaR, CVaR, drawdowns and worst realizations are returns, negative for a loss. Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history. get_factor_analysis measures the predictive power of risk metrics across ten or more tickers (a negative IC for volatility is the low-volatility anomaly). How unusual a move is: the econometrics tool's get_move_significance. get_srisk is meant for financial firms; get_vpin is daily (limit=-1 for the latest)."
+    description:  "Risk measures of tickers' returns: VaR and CVaR (historic, gaussian, Cornish-Fisher, Student-t, EVT, kernel, GARCH and filtered historic, and the expectile VaR; spectral CVaR), the EVT tail fit and mean excess, EVaR, entropic risk, VaR backtests (Kupiec, Christoffersen and more; Acerbi-Szekely for the CVaR), drawdowns (maximum, duration, recovery, series, table, statistics, DaR, CDaR, EDaR, Ulcer and Pain index), skewness, kurtosis, partial, central and L-moments, Gini and tail measures (Hill, Pickands and moment tail index), memory and chaos measures (Hurst, fractal dimension, Lyapunov). VaR, CVaR, drawdowns and worst realizations are returns, negative for a loss. Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history. get_factor_analysis measures the predictive power of risk metrics across ten or more tickers (a negative IC for volatility is the low-volatility anomaly). Volatility and GARCH models are in volatility_models, market liquidity and idiosyncratic risk in market_liquidity, copulas and systemic risk in systemic_risk. How unusual a move is: the econometrics tool's get_move_significance. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "risk"
     category:     "ticker"
     risk_free_rate: true
     currency:     true
+    # The market liquidity and dependence measures are the market_liquidity and
+    # systemic_risk tools, so each tool stays within the size of one tool in the listing;
+    # a new method goes in one of the three lists.
+    method_override:
+      - "get_acerbi_szekely_test"
+      - "get_autocorrelation"
+      - "get_average_drawdown"
+      - "get_central_moment"
+      - "get_coefficient_of_variation"
+      - "get_component_value_at_risk"
+      - "get_conditional_drawdown_at_risk"
+      - "get_conditional_expected_drawdown"
+      - "get_conditional_value_at_risk"
+      - "get_correlation_dimension"
+      - "get_drawdown_at_risk"
+      - "get_drawdown_series"
+      - "get_drawdown_statistics"
+      - "get_drawdown_table"
+      - "get_entropic_drawdown_at_risk"
+      - "get_entropic_risk_measure"
+      - "get_entropic_value_at_risk"
+      - "get_expected_quadratic_shortfall"
+      - "get_factor_analysis"
+      - "get_fractal_dimension"
+      - "get_generalized_pareto_fit"
+      - "get_gini_mean_difference"
+      - "get_higher_moment_coherent_risk"
+      - "get_hill_estimator"
+      - "get_hurst_exponent"
+      - "get_kurtosis"
+      - "get_l_moment"
+      - "get_l_moment_risk_measure"
+      - "get_lyapunov_exponent"
+      - "get_marginal_value_at_risk"
+      - "get_maximum_drawdown"
+      - "get_maximum_drawdown_duration"
+      - "get_maximum_drawdown_recovery_time"
+      - "get_mean_absolute_deviation"
+      - "get_mean_excess_function"
+      - "get_pain_index"
+      - "get_partial_moment"
+      - "get_return_distribution"
+      - "get_risk_range"
+      - "get_skewness"
+      - "get_skewness_kurtosis_ratio"
+      - "get_tail_gini"
+      - "get_tail_ratio"
+      - "get_ulcer_index"
+      - "get_value_at_risk"
+      - "get_var_backtest"
+      - "get_variance"
+      - "get_worst_realization"
+
+  - tool_name:    "market_liquidity"
+    display_name: "Market Liquidity"
+    description:  "Market liquidity and idiosyncratic risk of tickers from their prices and volumes: Amihud, also over up or down days with method=, price impact (Kyle, Amihud, Hasbrouck, Roll, Pastor-Stambaugh, Amivest, return-to-turnover, invariance, Martin, Hui-Heubel), Roll and bid-ask spreads (EDGE, Corwin-Schultz, Abdi-Ranaldo, Fong-Holden-Trzcinka), turnover and its volatility, zero-return and zero-volume days and Liu's measure, Hou-Moskowitz price delay, VPIN, and idiosyncratic volatility and skewness against the Fama-French, CAPM or q-factor models (model=). Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history. get_vpin is daily (limit=-1 for the latest)."
+    module_name:  "risk"
+    index_category: "risk"
+    category:     "ticker"
+    risk_free_rate: true
+    currency:     true
+    method_override:
+      - "get_amihud_illiquidity"
+      - "get_price_impact"
+      - "get_roll_spread"
+      - "get_bid_ask_spread"
+      - "get_bekker_parkinson_volatility"
+      - "get_share_turnover"
+      - "get_idiosyncratic_skewness"
+      - "get_idiosyncratic_volatility"
+      - "get_vpin"
+      - "get_zero_trading_days"
+      - "get_price_delay"
+
+  - tool_name:    "volatility_models"
+    display_name: "Volatility Models"
+    description:  "Volatility of tickers' returns: GARCH models (get_garch, forecasts, parameters, news impact, simulation; EGARCH, AVGARCH and realized GARCH are not available on this server), realized variance and jump tests, the HAR-RV forecast, EWMA volatility, volatility estimators (Parkinson, Garman-Klass, Yang-Zhang and more), downside and upside deviation, excess volatility and the skewness of volatility. Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history."
+    module_name:  "risk"
+    index_category: "risk"
+    category:     "ticker"
+    risk_free_rate: true
+    currency:     true
+    method_override:
+      - "get_garch"
+      - "get_garch_forecast"
+      - "get_garch_parameters"
+      - "get_news_impact_curve"
+      - "get_garch_simulation"
+      - "get_volatility"
+      - "get_har_rv_forecast"
+      - "get_excess_volatility"
+      - "get_downside_deviation"
+      - "get_upside_deviation"
+      - "get_volatility_skewness"
+      - "get_ewma_volatility"
+
+  - tool_name:    "systemic_risk"
+    display_name: "Systemic Risk"
+    description:  "Dependence and systemic risk of tickers' returns: copulas (parameters, best fit, simulation) and tail dependence, CoVaR, marginal expected shortfall and SRISK against the benchmark or market_ticker=, and the absorption ratio and financial turbulence of the tickers as one set (daily, needing two to three years of history). Requires tickers='AAPL,MSFT'. get_srisk is meant for financial firms."
+    module_name:  "risk"
+    index_category: "risk"
+    category:     "ticker"
+    risk_free_rate: true
+    currency:     true
+    method_override:
+      - "get_tail_dependence_coefficient"
+      - "get_copula_parameters"
+      - "get_copula_simulation"
+      - "get_best_fitting_copula"
+      - "get_covar"
+      - "get_marginal_expected_shortfall"
+      - "get_srisk"
+      - "get_absorption_ratio"
+      - "get_financial_turbulence"
 
   - tool_name:    "econometrics"
     display_name: "Econometrics"
-    description:  "Econometric models of any series: regressions (OLS to panels, IV, Fama-MacBeth, cointegrating), VAR, VECM and ARIMA forecasts, local projections, regimes, connectedness, entropy, pairs trading and how unusual a value or move is: get_move_significance ('the biggest fall since'), get_level_significance (percentile, highest since, drawdown) and get_streaks (runs=true: all runs). Hypothesis tests are in the statistical_tests tool, causal designs in causal_inference. Requires tickers='AAPL,MSFT', or series= for other tools' indicators: tool:indicator:tickers-or-countries[:column] split by ';', e.g. 'rates:get_government_bond_yield_curve:United States:10Y', named after each ticker or country. changes='difference' suits rates. get_move_significance needs a start_date over a year back. spread_over= subtracts one series from the others."
+    description:  "Econometric models of any series: regressions (OLS to panels, IV, Fama-MacBeth, cointegrating), VAR (with lag selection), VECM and ARIMA forecasts, local projections, regimes, connectedness, entropy, pairs trading and how unusual a value or move is: get_move_significance ('the biggest fall since'), get_level_significance (percentile, highest since, drawdown) and get_streaks (runs=true: all runs). Hypothesis tests are in the statistical_tests tool, causal designs in causal_inference. Requires tickers='AAPL,MSFT', or series= for other tools' indicators: tool:indicator:tickers-or-countries[:column] split by ';', e.g. 'rates:get_government_bond_yield_curve:United States:10Y', named after each ticker or country. changes='difference' suits rates. get_move_significance needs a start_date over a year back. spread_over= subtracts one series from the others."
     module_name:  "econometrics"
     category:     "ticker"
     basket:       true
@@ -1149,6 +1263,7 @@ tool_groups:
       - "get_streaks"
       - "get_time_varying_beta"
       - "get_var_forecast"
+      - "get_var_lag_order"
       - "get_variance_decomposition"
       - "get_vecm_forecast"
       - "get_vif"
@@ -1158,7 +1273,7 @@ tool_groups:
 
   - tool_name:    "statistical_tests"
     display_name: "Statistical Tests"
-    description:  "Hypothesis tests on any series: unit root (ADF to DF-GLS and Ng-Perron, KPSS), bubble and cointegration tests (Engle-Granger, Gregory-Hansen, Johansen and its restrictions, ARDL bounds), Granger causality, normality, runs, BDS and variance ratio tests, autocorrelation, heteroskedasticity and ARCH, specification (RESET, Hausman, Wald, F, likelihood ratio), stability and breaks (Chow, CUSUM, Nyblom, structural breaks, change points), forecast comparison (Diebold-Mariano, Clark-West, Mincer-Zarnowitz, model confidence set) and two-sample tests. Requires tickers='AAPL,MSFT', or series= for other tools' indicators: tool:indicator:tickers-or-countries[:column] split by ';', e.g. 'rates:get_government_bond_yield_curve:United States:10Y', named after each ticker or country. changes='difference' suits rates."
+    description:  "Hypothesis tests on any series: unit root (ADF to DF-GLS and Ng-Perron, KPSS), bubble and cointegration tests (Engle-Granger, Gregory-Hansen, Johansen and its restrictions, ARDL bounds), Granger causality, normality, runs, BDS and variance ratio tests, autocorrelation, heteroskedasticity and ARCH, specification (RESET, Hausman, Wald, F, likelihood ratio, non-nested J, Cox and encompassing), VAR residual diagnostics, stability and breaks (Chow, CUSUM, Nyblom, structural breaks, change points), forecast comparison (Diebold-Mariano, Clark-West, Mincer-Zarnowitz, model confidence set), data snooping of the tickers against the benchmark (Reality Check, SPA, StepM) and two-sample tests. Requires tickers='AAPL,MSFT', or series= for other tools' indicators: tool:indicator:tickers-or-countries[:column] split by ';', e.g. 'rates:get_government_bond_yield_curve:United States:10Y', named after each ticker or country. changes='difference' suits rates."
     module_name:  "econometrics"
     index_category: "econometrics"
     category:     "ticker"
@@ -1175,6 +1290,7 @@ tool_groups:
       - "get_chow_test"
       - "get_clark_west_test"
       - "get_cusum_test"
+      - "get_data_snooping_test"
       - "get_diebold_mariano_test"
       - "get_directional_accuracy_test"
       - "get_durbin_watson_test"
@@ -1205,6 +1321,8 @@ tool_groups:
       - "get_unit_root_test"
       - "get_variance_ratio_test"
       - "get_wald_test"
+      - "get_var_diagnostics"
+      - "get_non_nested_test"
 
   - tool_name:    "causal_inference"
     display_name: "Causal Inference"
@@ -1762,7 +1880,8 @@ blocked_periods:
 # question gets a focused, token-friendly answer. An explicit value always wins, and
 # the Python methods keep their own defaults. lookback_days/lookahead_days replace the
 # tool's default date range (five years) when the caller left both dates unset. A
-# "tool.*" key applies to every indicator of that tool that takes the parameter.
+# "tool.*" key applies to every indicator of that tool that takes the parameter. A tool
+# split from another (index_category naming it) shares that tool's keys.
 # ──────────────────────────────────────────────────────────────────────────────
 method_defaults:
   # A risk measure per week, month, quarter or year, as the risk tool describes period,

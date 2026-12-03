@@ -54,7 +54,7 @@ def _garch_window_size(period: str) -> int:
 @track_sources
 class ForecastingEconometrics:
     """
-    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests and the model confidence set.
+    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests, the model confidence set and the data-snooping tests (Reality Check, SPA, StepM).
     """
 
     @handle_portfolio
@@ -608,6 +608,7 @@ class ForecastingEconometrics:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        select_order: bool = False,
     ) -> pd.DataFrame:
         """
         Fit an ARIMA(p, d, q) model to every ticker's price series and forecast it: the future
@@ -615,7 +616,8 @@ class ForecastingEconometrics:
 
         The model is fitted with statsmodels' ARIMA.
 
-        Also known as: Box-Jenkins model, autoregressive integrated moving average.
+        Also known as: Box-Jenkins model, autoregressive integrated moving average, auto ARIMA,
+        automatic ARIMA order selection.
 
         An ARIMA(p, d, q) model differences the series `d` times to remove a
         (stochastic) trend, then fits an autoregressive-moving-average model to the
@@ -630,6 +632,21 @@ class ForecastingEconometrics:
           mean (d = 0) or drift (d ≥ 1) of y'ₜ when a constant is added, and μ = 0 otherwise
         - Fitted by exact Maximum Likelihood via the Kalman filter (statsmodels ARIMA)
         - Forecast: the conditional mean E[Y_T+h | Y_1..Y_T] for h = 1..`forecast_steps`, in levels
+
+        With `select_order`, every ticker gets its own order from the stepwise search of
+        Hyndman and Khandakar (2008), as R's auto.arima does without seasonality:
+
+        - d: the series is differenced until the KPSS test no longer rejects stationarity at 5%, at most
+          twice
+        - p and q: from the lowest AICc = -2·ln L + 2m + 2m(m + 1) / (n - m - 1), m the parameters, of
+          ARIMA(2, d, 2), (1, d, 0), (0, d, 1) and (1, d, 1), then moving p and/or q by ±1 while that
+          lowers the AICc, with 1 ≤ p + q ≤ 5
+        - The constant is kept only for d ≤ 1
+
+        For more information about the order selection, see the following paper:
+
+        - Hyndman, R.J. and Khandakar, Y. (2008). "Automatic Time Series Forecasting: The
+        forecast Package for R." Journal of Statistical Software, 27(3), 1-22.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -653,6 +670,8 @@ class ForecastingEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            select_order (bool, optional): Whether to choose p, d and q per ticker with the
+            Hyndman-Khandakar search, ignoring `p`, `d` and `q`. Defaults to False.
 
         Returns:
             pd.DataFrame: The `forecast_steps`-ahead forecast, one column per ticker,
@@ -666,6 +685,8 @@ class ForecastingEconometrics:
         - See `time_series_model.get_arima_forecast`'s `Notes` for this estimator's
         practical limitations (in particular, keep `p + q` small).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+        - The order search fits 10 to 30 models per ticker and takes several seconds per ticker
+          of daily data; the order chosen for every ticker is logged.
 
         As an example:
 
@@ -709,13 +730,21 @@ class ForecastingEconometrics:
             # Each ticker is fitted on its own history; one without enough data of its
             # own gets an empty column instead of failing the other tickers.
             try:
+                order = (p, d, q)
+                constant = add_constant
+                if select_order:
+                    order = time_series_model.get_arima_order(
+                        prices[ticker], add_constant=add_constant
+                    )
+                    constant = add_constant and order[1] <= 1
+                    logger.info("ARIMA%s selected for %s.", order, ticker)
                 forecasts[ticker] = time_series_model.get_arima_forecast(
                     prices[ticker],
-                    p=p,
-                    d=d,
-                    q=q,
+                    p=order[0],
+                    d=order[1],
+                    q=order[2],
                     forecast_steps=forecast_steps,
-                    add_constant=add_constant,
+                    add_constant=constant,
                 )["forecast"]
             except ValueError as error:
                 logger.warning("No ARIMA forecast for %s: %s", ticker, error)
@@ -735,7 +764,7 @@ class ForecastingEconometrics:
         self,
         period: str | None = None,
         column: str = "Return",
-        lags: int = 1,
+        lags: int | str = 1,
         forecast_steps: int = 5,
         include_benchmark: bool = False,
         rounding: int | None = None,
@@ -781,7 +810,9 @@ class ForecastingEconometrics:
                 "daily".
             column (str, optional): The historical data column to model. Defaults to
             "Return".
-            lags (int, optional): The VAR order. Defaults to 1.
+            lags (int | str, optional): The VAR order, or the information criterion that
+            selects it from 1 to 10 (see `get_var_lag_order`): "aic" (Akaike), "bic"
+            (Schwarz), "hq" (Hannan-Quinn), "fpe" (final prediction error). Defaults to 1.
             forecast_steps (int, optional): The number of periods ahead to forecast.
             Defaults to 5.
             include_benchmark (bool, optional): Whether to include "Benchmark" among
@@ -851,11 +882,231 @@ class ForecastingEconometrics:
         returns = self._get_series_column(period, column, tickers)
 
         result = time_series_model.get_var_forecast(
-            returns[tickers], lags=lags, forecast_steps=forecast_steps
+            returns[tickers],
+            lags=time_series_model.get_var_lags(returns[tickers], lags),
+            forecast_steps=forecast_steps,
         )
 
         return result["forecast"].pipe(
             apply_rounding, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_var_lag_order(
+        self,
+        period: str | None = None,
+        column: str = "Return",
+        max_lag: int = 10,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the information criteria of a Vector Autoregression (VAR) across every ticker
+        for every lag order: how many past periods the VAR of `get_var_forecast` needs.
+
+        More lags always fit the sample better but cost k² coefficients each, with k the number
+        of tickers. The criteria weigh the fit against those coefficients; the order with the
+        lowest value is the one to use, and `get_var_forecast(lags="bic")` picks it directly.
+
+        The formula is as follows, with every order fitted on the same T observations (those
+        after the first `max_lag`) and Σ̂ₚ = E'E / T the residual covariance of the VAR(p) with a
+        constant on every ticker's `column` (Return by default):
+
+        - AIC(p) = ln|Σ̂ₚ| + 2·m / T, with m = p·k² + k the coefficients
+        - BIC(p) = ln|Σ̂ₚ| + ln(T)·m / T
+        - HQ(p) = ln|Σ̂ₚ| + 2·ln(ln(T))·m / T
+        - FPE(p) = ((T + k·p + 1) / (T - k·p - 1))^k·|Σ̂ₚ|
+
+        The BIC and HQ pick the true order as the sample grows; the AIC and FPE tend to pick
+        longer lags, which can suit forecasting.
+
+        For more information about the method, see the following books and papers:
+
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis."
+        Springer, section 4.3.
+        - Akaike, H. (1974). "A New Look at the Statistical Model Identification." IEEE
+        Transactions on Automatic Control, 19(6), 716-723.
+        - Schwarz, G. (1978). "Estimating the Dimension of a Model." Annals of Statistics,
+        6(2), 461-464.
+        - Hannan, E.J. and Quinn, B.G. (1979). "The Determination of the Order of an
+        Autoregression." Journal of the Royal Statistical Society, Series B, 41(2), 190-195.
+
+        Also known as: VAR lag selection, lag order selection, VARselect, information criteria.
+
+        Referenced against:
+        - statsmodels, VAR.select_order: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.select_order.html
+
+        Args:
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to model. Defaults to "Return".
+            max_lag (int, optional): The largest lag order. Defaults to 10.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the tickers
+            modeled jointly. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+            Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The AIC, BIC, HQ and FPE per lag order from 0 to `max_lag`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^VIX", "^VIX3M"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_var_lag_order(column="Adj Close", max_lag=5)
+        ```
+
+        Which returns:
+
+        |   Lags |     AIC |     BIC |      HQ |     FPE |
+        |-------:|--------:|--------:|--------:|--------:|
+        |      0 |  3.7466 |  3.7549 |  3.7497 | 42.3787 |
+        |      1 | -1.6974 | -1.6728 | -1.6882 |  0.1832 |
+        |      2 | -1.7054 | -1.6644 | -1.69   |  0.1817 |
+        |      3 | -1.7018 | -1.6443 | -1.6802 |  0.1824 |
+        |      4 | -1.6974 | -1.6235 | -1.6696 |  0.1832 |
+        |      5 | -1.6945 | -1.6042 | -1.6605 |  0.1837 |
+        """
+        period = period if period else "daily"
+        tickers = self._get_tickers(include_benchmark=include_benchmark)
+        returns = self._get_series_column(period, column, tickers)
+
+        return apply_rounding(
+            time_series_model.get_var_lag_order(returns[tickers], max_lags=max_lag),
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_var_diagnostics(
+        self,
+        period: str | None = None,
+        column: str = "Return",
+        lags: int | str = 1,
+        max_lag: int = 10,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series:
+        """
+        Calculate the diagnostics of a Vector Autoregression (VAR) across every ticker: whether
+        the VAR of `get_var_forecast` is stable and whether its residuals are free of
+        autocorrelation, normal and without volatility clustering.
+
+        A VAR whose largest root reaches 1 explodes or wanders instead of returning to its
+        mean, so its forecasts and impulse responses do not settle. Autocorrelated residuals
+        say it needs more lags; non-normal residuals and volatility clustering, which daily
+        returns nearly always have, leave the coefficients valid but make the classical
+        standard errors and forecast intervals too narrow.
+
+        The formula is as follows, with k the tickers, T the observations of the fit, p its lags
+        and uₜ its residuals, Cⱼ = Σₜ uₜuₜ₋ⱼ' / T their autocovariances:
+
+        - Stability: the moduli of the eigenvalues of the companion matrix [[A₁ ... Aₚ], [I 0]], stable
+          when the largest is below 1
+        - Portmanteau (Hosking): Q = T²·Σ(j=1..h) tr(Cⱼ'C₀⁻¹CⱼC₀⁻¹) / (T - j), chi-squared with k²·(h - p)
+          degrees of freedom, h = `max_lag` (10 by default)
+        - Normality (Lütkepohl): wₜ = P⁻¹(uₜ - ū) with PP' the residual covariance, b₁ and b₂ the skewness
+          and excess kurtosis of every component of w, JB = T·b₁'b₁ / 6 + T·b₂'b₂ / 24, chi-squared with 2k
+          degrees of freedom
+        - ARCH (multivariate LM): vech(uₜuₜ') regressed on a constant and its q = 5 lags, R²ₘ = 1 - 2·tr(Ω̂Ω̂₀⁻¹) / (k(k + 1)) with Ω̂ and Ω̂₀ the residual covariances of that
+          regression and of the constant only, LM = T'·k(k + 1)·R²ₘ / 2 over its T' observations,
+          chi-squared with q·k²(k + 1)² / 4 degrees of freedom
+
+        For more information about the method, see the following books and papers:
+
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis."
+        Springer, sections 2.1.1, 4.4, 4.5 and 16.5.
+        - Hosking, J.R.M. (1980). "The Multivariate Portmanteau Statistic." Journal of the
+        American Statistical Association, 75(371), 602-608.
+
+        Also known as: VAR stability, VAR roots, multivariate portmanteau test, multivariate
+        Ljung-Box test, multivariate Jarque-Bera test, multivariate ARCH test, VAR residual
+        diagnostics.
+
+        Referenced against:
+        - statsmodels, VARResults.is_stable, test_whiteness and test_normality: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.html
+
+        Args:
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to model. Defaults to "Return".
+            lags (int | str, optional): The VAR order, or the information criterion that selects
+            it, as in `get_var_forecast`. Defaults to 1.
+            max_lag (int, optional): The autocorrelation lags h of the portmanteau test, more
+            than the VAR order. Defaults to 10.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the tickers
+            modeled jointly. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+            Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.Series: The largest root modulus and whether the VAR is stable, then the statistic,
+            degrees of freedom and p-value of the portmanteau, normality and ARCH tests.
+
+        Notes:
+        - The ARCH test has 5·k²(k + 1)² / 4 degrees of freedom, 45 for two tickers, so it needs a long
+          sample; without enough observations for the regression it is NaN.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^VIX", "^VIX3M"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_var_diagnostics(lags="bic")
+        ```
+
+        Which returns:
+
+        |                                |         Value |
+        |:-------------------------------|--------------:|
+        | Largest Root Modulus           |     0.1361    |
+        | Stable                         |     1         |
+        | Portmanteau Statistic          |    50.7538    |
+        | Portmanteau Degrees of Freedom |    36         |
+        | Portmanteau P-Value            |     0.0524    |
+        | Normality Statistic            | 18869.1       |
+        | Normality Degrees of Freedom   |     4         |
+        | Normality P-Value              |     0         |
+        | ARCH Statistic                 |   465.623     |
+        | ARCH Degrees of Freedom        |    45         |
+        | ARCH P-Value                   |     2.797e-71 |
+        """
+        period = period if period else "daily"
+        tickers = self._get_tickers(include_benchmark=include_benchmark)
+        returns = self._get_series_column(period, column, tickers)
+
+        var_result = time_series_model.get_var_forecast(
+            returns[tickers],
+            lags=time_series_model.get_var_lags(returns[tickers], lags),
+        )
+        result = time_series_model.get_var_diagnostics(var_result, lags=max_lag)
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
         )
 
     @handle_errors
@@ -2492,6 +2743,176 @@ class ForecastingEconometrics:
             )
 
         result = pd.concat(results, names=["Ticker", "Model"])
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_data_snooping_test(
+        self,
+        period: str | None = None,
+        method: Literal["spa", "reality_check", "stepm"] = "spa",
+        alpha: float = 0.05,
+        n_bootstrap: int = 1000,
+        block_size: int | None = None,
+        studentize: bool = True,
+        seed: int = 0,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate a data-snooping test of the tickers against the benchmark: whether the best of them beats the
+        benchmark once the search for the best is taken into account, with White's Reality Check, Hansen's test for
+        Superior Predictive Ability (SPA) or the stepwise test (StepM) of Romano and Wolf.
+
+        Picking the best of many strategies, funds or trading rules and testing it on its own overstates its
+        significance: among enough of them without any edge, one beats the benchmark by chance. These tests treat
+        the tickers as the strategies searched and judge the best one against the bootstrapped distribution of the
+        best of all of them. The null hypothesis is that no ticker beats the benchmark on average, so a small p-value
+        says that the best one still does after the search. The StepM test names every ticker that beats the
+        benchmark, holding the probability of naming one that does not at alpha.
+
+        The formula is as follows (with the default SPA test):
+
+        - dₖ,ₜ = Returnₖ,ₜ - Benchmark Returnₜ, with d̄ₖ its average over the n periods
+        - T = max(maxₖ √n·d̄ₖ / ω̂ₖ, 0), with ω̂ₖ² the stationary bootstrap variance of √n·d̄ₖ
+        - T*_b = max(maxₖ √n·(d̄*ₖ,b - μ̂ₖ) / ω̂ₖ, 0), with d̄*ₖ,b the average of the b-th bootstrap resample
+        - P-Value = (1 / B) Σ_b 1{T*_b > T}
+        - Lower: μ̂ₖ = max(d̄ₖ, 0); Consistent: μ̂ₖ = d̄ₖ when d̄ₖ >= -√(ω̂ₖ² / n · 2·ln(ln(n))), else 0;
+          Upper: μ̂ₖ = d̄ₖ
+
+        The formula for the Reality Check is as follows:
+
+        - V = maxₖ √n·d̄ₖ and V*_b = maxₖ √n·(d̄*ₖ,b - d̄ₖ), with P-Value = (1 / B) Σ_b 1{V*_b > V}
+
+        The formula for the StepM test is as follows:
+
+        - c = the 1 - alpha quantile of maxₖ √n·(d̄*ₖ,b - d̄ₖ) / ω̂ₖ over the tickers not yet found
+        - every ticker not yet found with √n·d̄ₖ / ω̂ₖ > c outperforms the benchmark; the step is repeated until
+          it finds no further ticker
+
+        The B resamples of the periods are drawn with the stationary bootstrap of Politis and Romano (1994), blocks
+        of a random length with an average of `block_size` periods, which keeps the dependence of the returns over
+        time. ω̂ₖ² = γ₀ + 2 Σᵢ κ(n, i)·γᵢ weighs the autocovariances γᵢ of dₖ as that bootstrap does (Hansen 2005),
+        with κ(n, i) = (1 - i / n)·(1 - q)^i + (i / n)·(1 - q)^(n - i) and q = 1 / `block_size` (see
+        `forecast_evaluation_model.get_stationary_bootstrap_variance`).
+
+        The Reality Check recenters every ticker at its average, as if each were as good as the benchmark, so one
+        far worse than the benchmark still widens the distribution of the best one and makes the test conservative.
+        The SPA test divides every average by its standard deviation, so a volatile ticker does not dominate the
+        maximum, and leaves out the tickers that are clearly worse: the consistent p-value is the one to use, and
+        the lower and upper p-values bound it.
+
+        For more information, see the following papers:
+
+        - White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
+        - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business & Economic
+        Statistics, 23(4), 365-380.
+        - Romano, J.P. and Wolf, M. (2005). "Stepwise Multiple Testing as Formalized Data Snooping."
+        Econometrica, 73(4), 1237-1282.
+        - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the American Statistical
+        Association, 89(428), 1303-1313.
+
+        Also known as: data snooping, Reality Check, White's Reality Check, Superior Predictive Ability, SPA test,
+        Hansen's SPA, StepM, Romano-Wolf, multiple testing of strategies, best strategy test.
+
+        Referenced against:
+        - arch, SPA: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
+        - arch, StepM: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.StepM.html
+
+        Args:
+            period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
+            "quarterly", "yearly". Defaults to "daily".
+            method (str, optional): The test. Options are: "spa" (Hansen's Superior Predictive Ability),
+            "reality_check" (White's Reality Check), "stepm" (Romano and Wolf's StepM). Defaults to "spa".
+            alpha (float, optional): The familywise error rate of the StepM test: the probability of naming a
+            ticker that does not beat the benchmark. Defaults to 0.05.
+            n_bootstrap (int, optional): The number of bootstrap resamples B. Defaults to 1000.
+            block_size (int | None, optional): The average block length of the stationary bootstrap, in periods.
+            Defaults to None, which uses the cube root of the number of periods, rounded.
+            studentize (bool, optional): Whether the SPA and StepM tests divide every average by ω̂ₖ, as Hansen
+            and Romano and Wolf recommend. The Reality Check is never studentized. Defaults to True.
+            seed (int, optional): The seed of the bootstrap. Defaults to 0.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+            which uses the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: For the SPA test and the Reality Check one column with the Best Strategy (the ticker with the
+            largest statistic), its Average Excess Return and Statistic, the P-Value (the Lower, Consistent and
+            Upper P-Value of the SPA test), the number of Strategies and Observations. For the StepM test a row per
+            ticker, the largest statistic first, with its Average Excess Return, Statistic, whether it Outperforms
+            the benchmark and the Step at which it was found.
+
+        Notes:
+        - The tickers are compared on the periods all of them and the benchmark have a return, so a ticker with
+        a short history shortens the sample of every ticker; a ticker without any return in the range is left out.
+        - The Average Excess Return is per period (per day with daily returns), not annualized.
+        - The upper p-value of the unstudentized SPA test is the Reality Check. arch's SPA and StepM do not divide
+        by ω̂ₖ, so they match `studentize=False`; arch's StepM also recenters the consistent way where Romano and
+        Wolf recenter every ticker at its average, which gives the same tickers when no ticker is clearly worse
+        than the benchmark.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_data_snooping_test()
+        ```
+
+        Which returns:
+
+        |                       | SPA    |
+        |:----------------------|:-------|
+        | Best Strategy         | XLK    |
+        | Average Excess Return | 0.0003 |
+        | Statistic             | 3.0024 |
+        | Lower P-Value         | 0.003  |
+        | Consistent P-Value    | 0.005  |
+        | Upper P-Value         | 0.005  |
+        | Strategies            | 9      |
+        | Observations          | 2513   |
+        """
+        validate_alpha(alpha)
+        validate_window("n_bootstrap", n_bootstrap, 1)
+        period = period if period else "daily"
+
+        check_period(period, PERIODS)
+        check_option("method", method, ("spa", "reality_check", "stepm"))
+
+        returns = (
+            self._historical_data[period]["Return"]
+            .loc[self._start_date : self._end_date]
+            .dropna(how="all", axis=1)
+        )
+        if BENCHMARK_TICKER not in returns.columns:
+            raise ValueError(
+                "The data-snooping test compares the tickers against the benchmark, which has no returns in this "
+                "range. Set benchmark_ticker or pass a benchmark with the data."
+            )
+
+        differences = (
+            self._filter_benchmark(returns, include_benchmark=False)
+            .sub(returns[BENCHMARK_TICKER], axis=0)
+            .dropna()
+        )
+
+        result = forecast_evaluation_model.get_data_snooping_test(
+            differences, method, alpha, n_bootstrap, block_size, studentize, seed
+        )
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding

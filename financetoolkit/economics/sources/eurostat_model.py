@@ -503,6 +503,40 @@ def get_job_vacancy_rate(start_date: str, end_date: str) -> pd.DataFrame:
     return job_vacancy_rate / 100
 
 
+# The labour cost index by NACE Rev. 2 activity, quarterly (Regulation (EC) No 450/2003).
+LABOUR_COST_DATASET = "lc_lci_r2_q"
+
+
+def get_labour_cost_index(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieve the quarterly labour cost index of wages and salaries per hour worked in industry, construction and
+    services (NACE Rev. 2 B-S), seasonally and calendar adjusted, 2020 = 100.
+
+    The index covers the euro area, the European Union and the countries Eurostat covers (Regulation (EC) No
+    450/2003); wages and salaries are the labour costs without the employers' social contributions and taxes.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: The index, indexed by quarter with a column per country.
+    """
+    return collect_eurostat_data(
+        LABOUR_COST_DATASET,
+        {
+            "freq": "Q",
+            "s_adj": "SCA",
+            "unit": "I20",
+            "nace_r2": "B-S",
+            "lcstruct": "D11",
+        },
+        "labour cost index",
+        start_date,
+        end_date,
+    )
+
+
 def get_capacity_utilization(start_date: str, end_date: str) -> pd.DataFrame:
     """
     Retrieve the capacity utilisation of manufacturing from the quarterly EU business survey (indicator BS-ICU-PC):

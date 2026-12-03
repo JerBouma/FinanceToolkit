@@ -1155,6 +1155,7 @@ def consensus_estimates(
     analyst_estimates: pd.DataFrame,
     min_analysts: int | None,
     row: str = "Estimated EPS Average",
+    count_row: str = "Number of Analysts EPS",
 ) -> pd.DataFrame:
     """
     Returns an analyst consensus estimate per ticker and estimate period, leaving out the
@@ -1170,6 +1171,8 @@ def consensus_estimates(
         min_analysts (int | None): The minimum number of analysts behind the EPS consensus, or
             None to keep every period.
         row (str, optional): The estimate row to return. Defaults to "Estimated EPS Average".
+        count_row (str, optional): The row with the number of analysts that `min_analysts`
+            applies to. Defaults to "Number of Analysts EPS".
 
     Returns:
         pd.DataFrame: The estimate per ticker (rows) and period (columns), NaN where too few
@@ -1181,8 +1184,8 @@ def consensus_estimates(
         return estimates
 
     analyst_count = (
-        analyst_estimates.loc[:, "Number of Analysts EPS", :]
-        if "Number of Analysts EPS" in analyst_estimates.index.get_level_values(1)
+        analyst_estimates.loc[:, count_row, :]
+        if count_row in analyst_estimates.index.get_level_values(1)
         else pd.DataFrame(np.nan, index=estimates.index, columns=estimates.columns)
     )
 

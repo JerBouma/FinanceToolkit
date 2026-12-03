@@ -2404,6 +2404,13 @@ class Toolkit:
         - The Benchmark Reaction is the benchmark's return between the same dates, and the
           Abnormal Reaction is the Reaction minus the Benchmark Reaction (a market-adjusted
           return). Both need the Toolkit's benchmark_ticker.
+        - The Analyst Optimism is (estimate - reported) / P and the Forecast Error |estimate -
+          reported| / P, with P the share price at the close before day 0 (Frankel and Lee,
+          1998). A positive optimism is a consensus that was too high; scaled by the price, both
+          compare across companies.
+        - The Surprise Streak counts the announcements in a row that beat (+1, +2, ...) or missed
+          (-1, -2, ...) the consensus, the earnings streak of Loh and Warachka (2012), who find
+          that investors underreact to a streak of surprises of the same sign.
 
         The source doesn't say whether a company reported before the open or after the close.
         The default window of 1 covers days -1, 0 and +1, so the reaction is captured either
@@ -2418,7 +2425,8 @@ class Toolkit:
         Note that this information requires a Premium FMP subscription.
 
         Also known as: earnings surprise, earnings beat or miss, standardized unexpected
-        earnings, SUE, earnings reaction, post-earnings announcement drift (PEAD).
+        earnings, SUE, earnings reaction, post-earnings announcement drift (PEAD), analyst
+        optimism, forecast error, forecast accuracy, earnings streak, beat streak.
 
         Args:
             window (int, optional): The trading days before and after the announcement the
@@ -2434,8 +2442,9 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: Per reported announcement the EPS, Estimated EPS, EPS Surprise,
-                Revenue, Estimated Revenue, Revenue Surprise, SUE, Reaction, Benchmark Reaction
-                and Abnormal Reaction. The surprises and reactions are decimals (0.05 is 5%).
+                Revenue, Estimated Revenue, Revenue Surprise, SUE, Reaction, Analyst Optimism,
+                Forecast Error, Surprise Streak, Benchmark Reaction and Abnormal Reaction. The
+                surprises, reactions, optimism and error are decimals (0.05 is 5%).
 
         As an example:
 
@@ -2450,20 +2459,20 @@ class Toolkit:
         )
 
         toolkit.get_earnings_surprise(
-            show_columns=["EPS Surprise", "Revenue Surprise", "SUE", "Reaction", "Abnormal Reaction"]
+            show_columns=["EPS Surprise", "SUE", "Surprise Streak", "Forecast Error", "Abnormal Reaction"]
         )
         ```
 
         Which returns:
 
-        | date                |   EPS Surprise |   Revenue Surprise |    SUE |   Reaction |   Abnormal Reaction |
-        |:--------------------|---------------:|-------------------:|-------:|-----------:|--------------------:|
-        | 2024-08-28 00:00:00 |         0.0543 |             0.0438 | 1.123  |    -0.0701 |             -0.0657 |
-        | 2024-11-20 00:00:00 |         0.08   |             0.0581 | 2.2513 |     0.0466 |              0.0372 |
-        | 2025-02-26 00:00:00 |         0.0495 |             0.0323 | 2.0736 |    -0.0778 |             -0.0574 |
-        | 2025-05-28 00:00:00 |         0.0991 |             0.0168 | 4.8777 |     0.0602 |              0.0413 |
-        | 2025-08-27 00:00:00 |         0.0396 |             0.0151 | 3.3169 |     0.002  |             -0.008  |
-        | 2025-11-19 00:00:00 |         0.0317 |             0.0372 | 3.0966 |    -0.0319 |             -0.0122 |
+        | date                |   EPS Surprise |    SUE |   Surprise Streak |   Forecast Error |   Abnormal Reaction |
+        |:--------------------|---------------:|-------:|------------------:|-----------------:|--------------------:|
+        | 2024-08-28 00:00:00 |         0.0625 | 1.2834 |                 7 |           0.0003 |             -0.0658 |
+        | 2024-11-20 00:00:00 |         0.08   | 2.2478 |                 8 |           0.0004 |              0.0371 |
+        | 2025-02-26 00:00:00 |         0.0495 | 2.1    |                 9 |           0.0003 |             -0.0574 |
+        | 2025-05-28 00:00:00 |         0.0991 | 5.0616 |                10 |           0.0005 |              0.0413 |
+        | 2025-08-27 00:00:00 |         0.0396 | 3.6518 |                11 |           0.0002 |             -0.008  |
+        | 2025-11-19 00:00:00 |         0.0317 | 3.322  |                12 |           0.0002 |             -0.0122 |
         """
         if not self._api_key:
             logger.error(

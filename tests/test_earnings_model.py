@@ -138,3 +138,27 @@ def test_the_toolkit_scales_the_sue_with_reports_before_its_start_date(
     assert result.index.min() >= pd.Timestamp("2024-01-01")
     assert result["SUE"].notna().all()
     assert result["Reaction"].notna().all()
+
+
+def test_the_surprise_streak_counts_beats_and_misses_in_a_row():
+    differences = pd.Series([0.1, 0.2, 0.05, -0.1, -0.3, 0.0, np.nan, 0.2, 0.1])
+
+    streak = earnings_model.get_surprise_streak(differences)
+
+    assert streak.iloc[:6].tolist() == [1, 2, 3, -1, -2, 0]
+    assert np.isnan(streak.iloc[6])
+    assert streak.iloc[7:].tolist() == [1, 2]
+
+
+def test_the_analyst_optimism_and_forecast_error_are_scaled_by_the_price_before():
+    earnings = announcements(["2024-01-10", "2024-04-10"], [1.1, 0.8], [1.0, 1.0])
+    prices = business_day_prices("2024-01-01", np.linspace(100, 120, 100))
+
+    result = earnings_model.get_earnings_surprise(earnings, prices)
+
+    # 2024-01-10 is the eighth business day; the close before it is the seventh price.
+    price = prices.iloc[6]
+    assert result["Analyst Optimism"].iloc[0] == pytest.approx(-0.1 / price)
+    assert result["Forecast Error"].iloc[0] == pytest.approx(0.1 / price)
+    assert result["Analyst Optimism"].iloc[1] > 0
+    assert result["Surprise Streak"].tolist() == [1, -1]

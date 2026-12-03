@@ -112,6 +112,7 @@ _MODULES = {
         "get_nissim_penman_decomposition",
     ],
     "financetoolkit.models.profitability.growth_model": [
+        "get_analyst_growth_forecast",
         "get_fundamental_growth_rate",
         "get_internal_growth_rate",
         "get_present_value_of_growth_opportunities",
@@ -251,6 +252,7 @@ __all__ = [
     "get_adjusted_book_equity",
     "get_adjusted_present_value",
     "get_altman_z_score",
+    "get_analyst_growth_forecast",
     "get_asset_quality_index",
     "get_asset_turnover_ratio_criteria",
     "get_balance_sheet_accruals",
@@ -526,6 +528,7 @@ if TYPE_CHECKING:
         get_nissim_penman_decomposition,
     )
     from financetoolkit.models.profitability.growth_model import (
+        get_analyst_growth_forecast,
         get_fundamental_growth_rate,
         get_internal_growth_rate,
         get_present_value_of_growth_opportunities,

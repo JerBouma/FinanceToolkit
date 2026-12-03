@@ -3332,6 +3332,55 @@ def test_get_analyst_forecast_dispersion(models_module, monkeypatch):
     assert pd.isna(thin.loc["AAPL", pd.Period("2027", "Y")])
 
 
+def test_get_analyst_forecast_dispersion_of_revenue_and_ebitda(
+    models_module, monkeypatch
+):
+    estimates = _synthetic_estimates()
+    for ticker in ("AAPL", "MSFT"):
+        average = estimates.loc[(ticker, "Estimated EPS Average")] * 100
+        for name, spread in {"Revenue": 0.05, "EBITDA": 0.15}.items():
+            estimates.loc[(ticker, f"Estimated {name} Average"), :] = average
+            estimates.loc[(ticker, f"Estimated {name} High"), :] = average * (
+                1 + spread
+            )
+            estimates.loc[(ticker, f"Estimated {name} Low"), :] = average * (1 - spread)
+        estimates.loc[(ticker, "Number of Analysts Revenue"), :] = 10.0
+    # Revenue and EBITDA count the revenue analysts, the EPS its own.
+    estimates.loc[("AAPL", "Number of Analysts Revenue"), pd.Period("2027", "Y")] = 2
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    revenue = models_module.get_analyst_forecast_dispersion(item="revenue")
+    ebitda = models_module.get_analyst_forecast_dispersion(
+        item="ebitda", min_analysts=3
+    )
+    eps = models_module.get_analyst_forecast_dispersion(min_analysts=3)
+
+    assert revenue.loc[:, "2020":].stack().to_numpy() == pytest.approx(0.1)
+    assert ebitda.loc["MSFT", "2020":].to_numpy() == pytest.approx(0.3)
+    assert pd.isna(ebitda.loc["AAPL", pd.Period("2027", "Y")])
+    assert eps.loc["AAPL", pd.Period("2027", "Y")] == pytest.approx(0.2)
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_analyst_forecast_dispersion(item="ebit")
+
+
+def test_get_analyst_growth_forecast(models_module, monkeypatch):
+    estimates = _synthetic_estimates()
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    forecast = models_module.get_analyst_growth_forecast(rounding=10)
+
+    # The estimates after the last reported year (2023) grow 10% a year; the short-term
+    # growth runs from the reported EPS to the first of them.
+    eps_2024 = estimates.loc[("AAPL", "Estimated EPS Average"), pd.Period("2024", "Y")]
+    reported = models_module._income_statement.loc[("AAPL", "EPS"), "2023"]
+    assert forecast.loc["AAPL", "Last Reported Period"] == "2023"
+    assert forecast.loc["AAPL", "Furthest Period"] == "2027"
+    assert forecast.loc["AAPL", "Short-Term Growth"] == pytest.approx(
+        eps_2024 / reported - 1
+    )
+    assert forecast["Long-Term Growth"].to_numpy() == pytest.approx(0.1)
+
+
 def test_get_value_score_ranks_the_cheapest_highest():
     items = growing_company()
     items = {

@@ -346,3 +346,13 @@ def test_research_and_development_adjusted_operating_profitability():
     ] == pytest.approx(
         0.2
     )
+
+
+def test_get_pre_tax_cost_of_borrowing():
+    interest = pd.DataFrame([[40.0, 30.0]], index=["A"])
+    debt = pd.DataFrame([[1000.0, 0.0]], index=["A"])
+
+    rate = profitability_model.get_pre_tax_cost_of_borrowing(interest, debt)
+
+    assert rate.iloc[0, 0] == pytest.approx(0.04)
+    assert pd.isna(rate.iloc[0, 1])

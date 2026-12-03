@@ -2050,6 +2050,22 @@ def test_get_net_borrowing_cost(recorder, ratios_module):
     recorder.capture(ratios_module.get_net_borrowing_cost())
 
 
+def test_get_pre_tax_cost_of_borrowing(recorder, ratios_module):
+    pre_tax = ratios_module.get_net_borrowing_cost(method="pre_tax", rounding=15)
+    recorder.capture(pre_tax.round(4))
+
+    balance = ratios_module._balance_sheet_statement
+    income = ratios_module._income_statement
+    period = pd.Period("2022", freq="Y")
+    debt = balance.loc[("MSFT", "Total Debt")]
+    assert pre_tax.loc["MSFT", period] == pytest.approx(
+        income.loc[("MSFT", "Interest Expense"), period]
+        / ((debt[period] + debt[period - 1]) / 2)
+    )
+    with pytest.raises(ValueError, match="method must be one of"):
+        ratios_module.get_net_borrowing_cost(method="gross")
+
+
 def test_get_financial_leverage(recorder, ratios_module):
     recorder.capture(ratios_module.get_financial_leverage())
 

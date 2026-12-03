@@ -21,6 +21,7 @@ from financetoolkit.helpers import (
     trailing_sum,
 )
 from financetoolkit.models import helpers
+from financetoolkit.models.distress import credit_model
 from financetoolkit.models.profitability import growth_model
 from financetoolkit.models.valuation import (
     cfroi_model,
@@ -462,6 +463,8 @@ class ValuationModels:
         diluted: bool = True,
         trailing: int | None = None,
         market_risk_premium: float | None = None,
+        debt_value: str = "book",
+        debt_maturity: float = 5.0,
     ) -> pd.DataFrame:
         """
         The full results of get_weighted_average_cost_of_capital per ticker and line item,
@@ -475,6 +478,10 @@ class ValuationModels:
                 periods, so a period without a report makes it NaN. Defaults to None.
             market_risk_premium (float | None, optional): The annual equity risk premium.
                 Defaults to None, see get_weighted_average_cost_of_capital.
+            debt_value (str, optional): "book" or "market", see
+                get_weighted_average_cost_of_capital. Defaults to "book".
+            debt_maturity (float, optional): The average maturity of the debt in years, for
+                the market value of the debt. Defaults to 5.0.
 
         Returns:
             pd.DataFrame: The WACC and its components per ticker (rows) and period (columns).
@@ -504,13 +511,21 @@ class ValuationModels:
             risk_free_rate, benchmark_returns, market_risk_premium, trailing
         )
 
+        interest_expense = trailing_sum(
+            self._income_statement.loc[:, "Interest Expense", :], trailing
+        )
+        total_debt = self._balance_sheet_statement.loc[:, "Total Debt", :]
+        market_value_debt = cost_of_debt = None
+        if debt_value == "market":
+            market_value_debt, cost_of_debt = self._market_value_of_debt(
+                interest_expense, total_debt, trailing, debt_maturity
+            )
+
         return wacc_model.get_weighted_average_cost_of_capital(
             share_price=share_prices,
             total_shares_outstanding=average_shares,
-            interest_expense=trailing_sum(
-                self._income_statement.loc[:, "Interest Expense", :], trailing
-            ),
-            total_debt=self._balance_sheet_statement.loc[:, "Total Debt", :],
+            interest_expense=interest_expense,
+            total_debt=total_debt,
             risk_free_rate=risk_free_rate,
             beta=beta,
             benchmark_returns=benchmark_returns,
@@ -520,7 +535,45 @@ class ValuationModels:
             income_before_tax=trailing_sum(
                 self._income_statement.loc[:, "Income Before Tax", :], trailing
             ),
+            market_value_debt=market_value_debt,
+            cost_of_debt=cost_of_debt,
         )
+
+    def _market_value_of_debt(
+        self,
+        interest_expense: pd.DataFrame,
+        total_debt: pd.DataFrame,
+        trailing: int | None,
+        maturity: float,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        The market value of the debt and the pre-tax cost of debt over the span of the flows,
+        from the cost of debt of each period's synthetic credit rating (the risk free rate plus
+        the default spread of the interest coverage ratio's rating, get_synthetic_credit_rating).
+        The debt is valued as one bond with a yearly coupon of the interest expense of a year.
+        """
+        periods_per_year = 4 if self._quarterly else 1
+        span = trailing or 1
+
+        rating = self.get_synthetic_credit_rating(rounding=15)
+        if rating.empty:
+            raise ValueError(
+                "The synthetic credit rating, which sets the cost of debt the market value of "
+                "the debt is discounted at, is not available."
+            )
+        pre_tax_cost_of_debt = (
+            rating.xs("Pre-tax Cost of Debt", level=1)
+            .astype(float)
+            .reindex(index=total_debt.index, columns=total_debt.columns)
+        )
+        market_value_debt = wacc_model.get_market_value_of_debt(
+            interest_expense.abs() * periods_per_year / span,
+            total_debt,
+            pre_tax_cost_of_debt,
+            maturity,
+        )
+
+        return market_value_debt, pre_tax_cost_of_debt / periods_per_year * span
 
     @handle_errors
     def get_weighted_average_cost_of_capital(
@@ -533,6 +586,8 @@ class ValuationModels:
         standardize: bool = False,
         trailing: int | None = None,
         market_risk_premium: float | None = None,
+        debt_value: Literal["book", "market"] = "book",
+        debt_maturity: float = 5.0,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -585,6 +640,19 @@ class ValuationModels:
         the company's debt. Small changes matter: in a DCF with 2.5% perpetual growth, moving the WACC from
         8% to 9% lowers the terminal value by about 15%.
 
+        Most debt is not traded, so the book value of the debt stands in for its market value. Damodaran
+        (2012, chapter 8) values the debt instead as one coupon bond, with the interest expense as its coupon,
+        the book debt as its face value and the average maturity of the debt as its life, discounted at the
+        pre-tax cost of debt of the company's synthetic rating. Debt taken on when rates were lower is then
+        worth less than its book value, and the Cost of Debt is the rate the company would pay today:
+
+            - Market Value of Debt = Interest Expense * (1 - (1 + k_d)^-T) / k_d + Total Debt / (1 + k_d)^T
+            - Cost of Debt = k_d = Risk Free Rate + Default Spread of the synthetic rating
+
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
+
         Also known as: WACC, blended cost of capital, discount rate.
 
         Args:
@@ -604,6 +672,12 @@ class ValuationModels:
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the data.
+            debt_value (str, optional): The value of the debt in the weights. Options are: "book" (the Total Debt,
+                with the Interest Expense over it as the Cost of Debt), "market" (the debt valued as a coupon bond
+                at the pre-tax cost of debt of the synthetic credit rating, which is then the Cost of Debt).
+                Defaults to "book".
+            debt_maturity (float, optional): The average maturity of the debt in years, for the market value
+                of the debt. Defaults to 5.0.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -631,7 +705,10 @@ class ValuationModels:
           are the per-period rates times `trailing` and the Beta is estimated from the daily
           returns of the trailing periods. With quarterly data and four trailing quarters, every
           rate is an annual rate on a year of daily returns.
-        - The Market Value of Debt is approximated as the Total Debt.
+        - The Market Value of Debt is approximated as the Total Debt, unless the debt is valued at market
+        value. Its synthetic rating (see get_synthetic_credit_rating) uses Damodaran's table of this year
+        for every period and the risk free rate of each period, and a period without a rating keeps the
+        book value of its debt with a Cost of Debt and WACC of NaN.
         - The capital weights are taken at the end of the fiscal period, also with `trailing` set: the
         Market Value of Equity is the closing share price on that day times the period's weighted
         average shares, and the debt is the Total Debt on the balance sheet of that day.
@@ -670,10 +747,14 @@ class ValuationModels:
         | TMUS | 0.0469 | 0.0437 | 0.0447 | 0.0425 |
         | VZ   | 0.0304 | 0.0407 | 0.036  | 0.0377 |
         """
+        check_option("debt_value", debt_value, ("book", "market"))
+
         weighted_average_cost_of_capital = self._weighted_average_cost_of_capital(
             diluted=diluted,
             trailing=trailing,
             market_risk_premium=market_risk_premium,
+            debt_value=debt_value,
+            debt_maturity=debt_maturity,
         )
         # The steps run before the growth, as in every other method.
         if transform:
@@ -715,6 +796,197 @@ class ValuationModels:
         return weighted_average_cost_of_capital.loc[
             :, self._start_date : self._end_date
         ]
+
+    @handle_errors
+    def get_optimal_capital_structure(
+        self,
+        firm_type: str = "auto",
+        tax_rate: float | None = None,
+        market_risk_premium: float | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the optimal capital structure: the cost of capital each company would have at debt ratios
+        from 0% to 90%, and the debt ratio at which it is lowest.
+
+        Damodaran's cost of capital approach replaces equity with debt at today's firm value. Debt is cheaper
+        than equity and its interest is tax-deductible, but more of it raises the beta of the equity and, as
+        the interest coverage falls, lowers the rating and raises the cost of the debt. Up to the optimum the
+        first effect wins and the WACC falls; beyond it the second does. At each debt ratio:
+
+        The formula is as follows:
+
+            - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt / Equity) at today's debt and equity
+            - Beta = Unlevered Beta * (1 + (1 - Tax Rate) * Debt / Equity) at the debt ratio (Hamada)
+            - Cost of Equity = Risk Free Rate + Beta * Equity Risk Premium
+            - Interest Expense = Debt * Pre-tax Cost of Debt, with the Pre-tax Cost of Debt the risk free rate
+              plus the default spread of the synthetic rating of the Interest Coverage Ratio = EBIT / Interest
+              Expense, iterated from the best rating until the rating no longer changes
+            - Tax Rate = Tax Rate * min(1, EBIT / Interest Expense), as interest above the EBIT has no income
+              to shield
+            - WACC = Equity / Value * Cost of Equity + Debt / Value * Pre-tax Cost of Debt * (1 - Tax Rate)
+
+        For more information, see the following books and data:
+
+        - Damodaran, A. (2014). "Applied Corporate Finance." Wiley, 4th edition, chapter 8.
+        - Damodaran, A. "Ratings, Interest Coverage Ratios and Default Spread."
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html
+
+        Also known as: optimal debt ratio, target capital structure, WACC-minimizing leverage.
+
+        Args:
+            firm_type (str, optional): The synthetic rating table to use. Options are: "large" (market
+                capitalization above five billion), "small" (smaller and riskier firms), "financial" (banks
+                and other financial firms), "auto" (large or small from the latest market capitalization).
+                Defaults to "auto".
+            tax_rate (float | None, optional): The tax rate the interest saves. Defaults to None, which is
+                the latest effective tax rate of each company (the Corporate Tax Rate of
+                get_weighted_average_cost_of_capital).
+            market_risk_premium (float | None, optional): The annual equity risk premium. Defaults to None,
+                which is the premium of get_weighted_average_cost_of_capital: the equity risk premium of each
+                company's country and, where that is not available, the benchmark's average return above the
+                risk-free rate.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+                which uses the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker and Debt Ratio (rows) the Beta, Cost of Equity, Interest Expense, Interest
+            Coverage Ratio, Rating, Pre-tax Cost of Debt, Tax Rate, After-tax Cost of Debt, Weighted Average
+            Cost of Capital and whether that debt ratio is the Optimal one.
+
+        Notes:
+        - The inputs are the latest of each company: the operating income (of the last four quarters with
+        quarterly data), the market value of the equity, the Total Debt, the Beta of the last period's daily
+        returns, the risk free rate and the tax rate. The operating income is held fixed at every debt ratio,
+        while a lower rating can cost sales and margins as well; Damodaran's indirect bankruptcy costs are
+        not modelled.
+        - The default spreads are those of Damodaran's table of this year, so the optimum is today's.
+        - A company with an operating loss has no coverage at any debt ratio and gets the worst rating for
+        any debt, so its optimum is no debt.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["KO", "PEP"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.models.get_optimal_capital_structure(
+            show_columns=["Rating", "Weighted Average Cost of Capital", "Optimal"]
+        ).loc["KO"]
+        ```
+
+        Which returns:
+
+        |   Debt Ratio | Rating   |   Weighted Average Cost of Capital | Optimal   |
+        |-------------:|:---------|-----------------------------------:|:----------|
+        |          0   |          |                             0.1277 | False     |
+        |          0.1 | AAA      |                             0.1261 | False     |
+        |          0.2 | AA       |                             0.1248 | False     |
+        |          0.3 | A        |                             0.1241 | False     |
+        |          0.4 | A-       |                             0.1232 | False     |
+        |          0.5 | BBB      |                             0.123  | True      |
+        |          0.6 | C        |                             0.2075 | False     |
+        |          0.7 | C        |                             0.222  | False     |
+        |          0.8 | C        |                             0.2366 | False     |
+        |          0.9 | C        |                             0.2511 | False     |
+        """
+        firm_type = firm_type.lower()
+        check_option("firm_type", firm_type, ("auto", "large", "small", "financial"))
+
+        table = damodaran_model.get_synthetic_rating_table()
+        if table.empty:
+            raise ValueError(
+                "Damodaran's synthetic rating table could not be retrieved."
+            )
+
+        # A year of flows and daily returns, so every rate is an annual rate.
+        trailing = 4 if self._quarterly else None
+        frequency = "quarterly" if self._quarterly else "yearly"
+        years = self._cash_flow_statement.columns
+        begin, end = str(years[0]), str(years[-1])
+
+        wacc = self._weighted_average_cost_of_capital(
+            trailing=trailing, market_risk_premium=market_risk_premium
+        )
+        risk_free, market_return = self._capital_asset_pricing_inputs(
+            self._risk_free_rate_data[frequency].loc[begin:end, "Adj Close"],
+            self._historical_data[frequency].loc[begin:end, "Return"][
+                self._benchmark_name
+            ],
+            market_risk_premium,
+            trailing,
+        )
+        premium = market_return.sub(risk_free, axis=0)
+        premium = (
+            premium.ffill().iloc[-1]
+            if isinstance(premium, pd.DataFrame)
+            else pd.Series(premium.dropna().iloc[-1], index=self._tickers)
+        )
+        risk_free_rate = float(risk_free.dropna().iloc[-1])
+
+        beta = self._latest(self._beta_per_period(begin, end, trailing).T)
+        ebit = self._latest(self._earnings_before_interest_and_taxes(trailing))
+        equity = self._latest(wacc.xs("Market Value Equity", level=1))
+        debt = self._latest(wacc.xs("Market Value Debt", level=1))
+        tax = self._latest(wacc.xs("Corporate Tax Rate", level=1))
+
+        frames = {}
+        for ticker in self._tickers:
+            inputs = [
+                ebit.get(ticker),
+                equity.get(ticker),
+                debt.get(ticker),
+                beta.get(ticker),
+            ]
+            if (
+                any(value is None or pd.isna(value) for value in inputs)
+                or equity[ticker] <= 0
+            ):
+                logger.warning(
+                    "The optimal capital structure of %s needs its operating income, market value, "
+                    "debt and beta.",
+                    ticker,
+                )
+                continue
+            kind = firm_type
+            if kind == "auto":
+                kind = (
+                    "large"
+                    if equity[ticker] > credit_model.LARGE_FIRM_MARKET_CAP
+                    else "small"
+                )
+            frames[ticker] = wacc_model.get_optimal_capital_structure(
+                ebit=float(ebit[ticker]),
+                market_value_equity=float(equity[ticker]),
+                market_value_debt=float(debt[ticker]),
+                levered_beta=float(beta[ticker]),
+                tax_rate=float(tax.get(ticker, 0.0)) if tax_rate is None else tax_rate,
+                risk_free_rate=risk_free_rate,
+                equity_risk_premium=float(premium[ticker]),
+                rating_table=table[table["Firm Type"] == kind.capitalize()],
+            )
+
+        if not frames:
+            raise ValueError("No optimal capital structure could be calculated.")
+
+        result = pd.concat(frames)
+        numeric = result.select_dtypes("number").columns.difference(["Optimal"])
+        result[numeric] = apply_rounding(
+            result[numeric], rounding if rounding is not None else self._rounding
+        )
+
+        return result
 
     def _forward_earnings_per_share(
         self, min_analysts: int | None, years: int

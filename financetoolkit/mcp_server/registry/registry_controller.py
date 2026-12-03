@@ -1015,7 +1015,9 @@ def _offer_indicator_list(mcp: Any, tool_name: str) -> None:
 MAXIMUM_TOOL_CHARACTERS = 13_000
 
 
-def _fit_tool_listing(mcp: Any, tool_name: str, parameters: set[str]) -> None:
+def _fit_tool_listing(
+    mcp: Any, tool_name: str, parameters: set[str], scope: str = ""
+) -> None:
     """Drop the schema descriptions of indicators' parameters, the longest first and those
     without words of their own before the others, while the tool is larger than
     MAXIMUM_TOOL_CHARACTERS in the tool listing.
@@ -1028,6 +1030,8 @@ def _fit_tool_listing(mcp: Any, tool_name: str, parameters: set[str]) -> None:
         tool_name (str): The tool whose input schema to trim.
         parameters (set[str]): The parameters of the tool's indicators, whose descriptions
             may go (not those of the tool, such as the dates).
+        scope (str): The tool this tool was split from, whose descriptions it shares.
+            Defaults to "".
     """
     tool_manager = getattr(mcp, "_tool_manager", None)
     tool = tool_manager.get_tool(tool_name) if tool_manager is not None else None
@@ -1054,6 +1058,7 @@ def _fit_tool_listing(mcp: Any, tool_name: str, parameters: set[str]) -> None:
         ),
         key=lambda name: (
             f"{tool_name}.{name}" in _SCHEMA_PARAM_DESCRIPTIONS
+            or f"{scope}.{name}" in _SCHEMA_PARAM_DESCRIPTIONS
             or name in _SCHEMA_PARAM_DESCRIPTIONS,
             -len(properties[name]["description"]),
         ),
@@ -1575,6 +1580,7 @@ def _schema_parameter_description(
     every_indicator: list[str],
     required: list[str],
     documented: str,
+    scope: str = "",
 ) -> str:
     """The short description of an indicator's parameter in the tool schema: which
     indicators take it and, for a parameter several tools share, a few words.
@@ -1588,12 +1594,15 @@ def _schema_parameter_description(
         required (list[str]): The indicators that require it.
         documented (str): The shortest description the indicators' docstrings give, for a
             parameter every indicator takes that has no shared description.
+        scope (str): The tool this tool was split from, whose descriptions it shares
+            ("econometrics" for statistical_tests). Defaults to "".
 
     Returns:
         str: The description.
     """
     shared = (
         _SCHEMA_PARAM_DESCRIPTIONS.get(f"{tool}.{name}")
+        or _SCHEMA_PARAM_DESCRIPTIONS.get(f"{scope}.{name}")
         or _SCHEMA_PARAM_DESCRIPTIONS.get(name)
         or _PARAM_DESCRIPTIONS.get(name, "")
     )
@@ -2408,7 +2417,7 @@ class ToolRegistry:
             tool: frozenset(periods)
             for tool, periods in (blocked_periods or {}).items()
         }
-        self._method_defaults: dict[str, dict[str, Any]] = method_defaults or {}
+        self._method_defaults: dict[str, dict[str, Any]] = dict(method_defaults or {})
         self._noted_defaults: frozenset[str] = frozenset(noted_defaults or [])
         self._countries_optional: frozenset[str] = frozenset(countries_optional or [])
         self._analytics = analytics
@@ -2417,6 +2426,26 @@ class ToolRegistry:
         self._tickers_optional: frozenset[str] = frozenset(tickers_optional or [])
         self._parameter_limits: dict[str, Any] = parameter_limits or {}
         self._undated_methods: frozenset[str] = frozenset(undated_methods or [])
+        # A tool split from another (its index_category names that tool) shares the
+        # other tool's keys ("risk.*", "econometrics.alpha"), so a method moved into it
+        # keeps its defaults, parameter descriptions and undated range.
+        self._key_scopes: dict[str, str] = {
+            group["tool_name"]: group["index_category"]
+            for group in tool_groups
+            if group.get("index_category") not in (None, group["tool_name"])
+        }
+        for tool, scope in self._key_scopes.items():
+            for key in [
+                key for key in self._method_defaults if key.startswith(f"{scope}.")
+            ]:
+                self._method_defaults.setdefault(
+                    f"{tool}.{key.split('.', 1)[1]}", self._method_defaults[key]
+                )
+            self._undated_methods |= {
+                f"{tool}.{key.split('.', 1)[1]}"
+                for key in self._undated_methods
+                if key.startswith(f"{scope}.")
+            }
 
     @staticmethod
     def _resolve_class_map(class_map: dict[str, str]) -> dict[str, type]:
@@ -2683,6 +2712,20 @@ class ToolRegistry:
                     f"{'tool' if reference.tool else 'indicator'}. Use search_metrics to "
                     "find an indicator and its tool."
                 )
+            # A tool split from the named one (or the one it was split from) answers for an
+            # indicator it holds, so a reference written before the split still works.
+            family = self._key_scopes.get(tools[0], tools[0])
+            elsewhere = [
+                tool
+                for tool, routes in self._routes.items()
+                if reference.indicator in routes
+                and self._key_scopes.get(tool, tool) == family
+            ]
+            if (
+                reference.indicator not in self._routes[tools[0]]
+                and len(elsewhere) == 1
+            ):
+                tools = elsewhere
             routes = self._routes[tools[0]]
             if reference.indicator not in routes:
                 raise ValueError(
@@ -2887,7 +2930,10 @@ class ToolRegistry:
         category = spec.category
         inspector = self._inspector
         provider = self._provider
-        blocked_periods_for_tool = self._blocked_periods.get(tool_name, frozenset())
+        blocked_periods_for_tool = self._blocked_periods.get(
+            tool_name,
+            self._blocked_periods.get(self._key_scopes.get(tool_name, ""), frozenset()),
+        )
         max_response_characters = self._max_response_characters
 
         def owning_class(method_name: str) -> type:
@@ -4705,7 +4751,13 @@ class ToolRegistry:
                 default="",
             )
             description = _schema_parameter_description(
-                tool_name, p.name, takers, group_methods, required, documented
+                tool_name,
+                p.name,
+                takers,
+                group_methods,
+                required,
+                documented,
+                self._key_scopes.get(tool_name, ""),
             )
 
             if p.name in disputed_params:
@@ -4841,8 +4893,10 @@ class ToolRegistry:
                     "No class found for module '%s' — skipping", spec.module_name
                 )
                 return False
+            # A method the server skips (config.yaml skip_methods) stays out of a listed
+            # tool too, such as the intraday measures of the risk module.
             group_methods = (
-                list(spec.method_override)
+                [m for m in spec.method_override if m not in self._skip_methods]
                 if spec.method_override is not None
                 else self._inspector.discover_group_methods(
                     cls, spec.collect_method, self._skip_methods
@@ -4991,7 +5045,12 @@ class ToolRegistry:
             )
             _strip_schema_titles(self._mcp, spec.tool_name)
             _offer_indicator_list(self._mcp, spec.tool_name)
-            _fit_tool_listing(self._mcp, spec.tool_name, indicator_parameters)
+            _fit_tool_listing(
+                self._mcp,
+                spec.tool_name,
+                indicator_parameters,
+                self._key_scopes.get(spec.tool_name, ""),
+            )
             keep_unknown_arguments(self._mcp, spec.tool_name)
             if compact:
                 _strip_schema_descriptions(self._mcp, spec.tool_name)

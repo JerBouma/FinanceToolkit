@@ -202,14 +202,15 @@ def test_series_references_are_held_to_the_entity_limit(captured):
 
 def test_series_references_are_held_to_the_limits_of_their_own_tool(captured):
     """An indicator analyzed through series= is refused what its own tool refuses."""
-    # The slow EGARCH fit, which the risk tool refuses by value.
+    # The slow EGARCH fit, which volatility_models refuses by value; the reference names
+    # risk, the tool GARCH was in before the split, which still finds it.
     answer = call(
         "econometrics",
         indicator="get_percentile",
         series="risk:get_garch:AAPL:method=egarch",
     )
     assert "`method='egarch'` is not available on this server" in answer
-    assert "`risk` (`get_garch`) in the series" in answer
+    assert "`volatility_models` (`get_garch`) in the series" in answer
 
     # A forecast far over the maximum horizon.
     answer = call(

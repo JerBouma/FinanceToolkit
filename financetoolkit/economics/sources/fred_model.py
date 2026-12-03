@@ -243,6 +243,63 @@ def get_job_openings_rate(start_date: str, end_date: str, api_key: str) -> pd.Da
     return data / 100
 
 
+def get_average_hourly_earnings(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the average hourly earnings of all employees on private nonfarm payrolls from FRED (series
+    CES0500000003), which republishes the BLS Current Employment Statistics, in dollars and seasonally adjusted, from
+    March 2006.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: A single "United States" column indexed by month.
+    """
+    data = _get_fred_series("CES0500000003", start_date, end_date, api_key)
+
+    if not data.empty:
+        # FRED dates a month on its first day; the other sources index it by month.
+        data.index = data.index.asfreq("M")
+        data.index.name = None
+
+    return data
+
+
+def get_natural_rate_of_unemployment(
+    start_date: str, end_date: str, api_key: str
+) -> pd.DataFrame:
+    """
+    Retrieve the Congressional Budget Office's noncyclical rate of unemployment from FRED (series NROU): the
+    unemployment rate that arises from all sources except fluctuations in aggregate demand, quarterly from 1949 with
+    the CBO's projections ten years ahead.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The rate as a decimal (0.044 for 4.4%), a single "United States" column indexed by quarter.
+    """
+    data = _get_fred_series("NROU", start_date, end_date, api_key)
+
+    if not data.empty:
+        # FRED dates a quarter on its first day.
+        data.index = data.index.asfreq("Q")
+        data.index.name = None
+
+    # FRED publishes the rate in percent.
+    return data / 100
+
+
 def get_initial_jobless_claims(
     start_date: str, end_date: str, api_key: str
 ) -> pd.DataFrame:

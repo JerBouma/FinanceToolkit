@@ -497,11 +497,11 @@ UNIVERSAL_PARAMETERS = (
 
 # The currency of the Toolkit, which the tools on tickers take. It is not a shared
 # description: an indicator of another tool has a currency of its own (the commodity prices),
-# and so has the Portfolio below.
+# and so has the Portfolio below. It repeats in every ticker tool, so it stays short: how
+# prices and statements are converted, and what is not, is in the notes of each answer.
 _TOOLKIT_CURRENCY_DESCRIPTION = (
-    "The investor's currency, e.g. 'EUR', that every amount of money is converted to (prices "
-    "at each day's rate, statements at closing and average rates); rates and option chains "
-    "are not. Empty keeps each ticker's own currency."
+    "The investor's currency, e.g. 'EUR', that amounts of money are converted to; empty keeps each "
+    "ticker's own."
 )
 
 # The indicators of the tools with a currency whose amounts stay as they are published: the

@@ -1,0 +1,3 @@
+,Cox Statistic,P-Value,Reject Tested Model (5%)
+Model A against Model B,-8.7282,0.0,True
+Model B against Model A,-6.3635,0.0,True

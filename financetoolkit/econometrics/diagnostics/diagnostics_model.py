@@ -24,6 +24,15 @@ MULTI_PERIOD_INDEX_LEVELS = 2
 # The Variance Ratio test requires at least a two-period compounding horizon.
 MINIMUM_VARIANCE_RATIO_Q = 2
 
+# The horizons of the Chow-Denning multiple variance ratio test, as in their application.
+CHOW_DENNING_HORIZONS = (2, 4, 8, 16)
+
+# Wright's rank and sign tests and the simulation of their exact distribution: the number of
+# random orderings (or signs) and a fixed seed, so that a result can be reproduced.
+WRIGHT_METHODS = ("wright_rank", "wright_rank_score", "wright_sign")
+WRIGHT_DRAWS = 2000
+WRIGHT_SEED = 0
+
 # Skewness and kurtosis need at least 2 observations.
 MINIMUM_JARQUE_BERA_OBSERVATIONS = 2
 
@@ -39,7 +48,7 @@ CUSUM_CRITICAL_VALUES = {1: 1.63, 5: 1.36, 10: 1.22}
 # ±a(√(n - k) + 2(t - k) / √(n - k)) with that probability (Brown, Durbin and Evans, 1975).
 RECURSIVE_CUSUM_CRITICAL_VALUES = {1: 1.143, 5: 0.948, 10: 0.850}
 
-CUSUM_METHODS = ("ols", "recursive", "chu_stinchcombe_white")
+CUSUM_METHODS = ("ols", "recursive", "chu_stinchcombe_white", "cusum_of_squares")
 
 # b_0.05 of the Chu-Stinchcombe-White boundary √(b + ln(t - n)), from the simulations of
 # Homm and Breitung (2012) as López de Prado (2018) quotes it.
@@ -303,10 +312,11 @@ def get_ljung_box_test(
     lags: int = 10,
     model_df: int = 0,
     weighted: bool = False,
+    method: str = "ljung_box",
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Ljung-Box test: whether a series is autocorrelated up to a number of lags,
-    or the weighted Ljung-Box test of Fisher and Gallagher (2012).
+    the Box-Pierce test it refines, or their weighted versions of Fisher and Gallagher (2012).
 
     The test aggregates the squared Autocorrelation Function up to lag `h` into a
     single statistic that is asymptotically chi-squared distributed with `h - model_df`
@@ -320,12 +330,18 @@ def get_ljung_box_test(
     Where `rho_k` is the Autocorrelation at lag `k` (every autocovariance divided by `n`)
     and `n` is the number of observations.
 
+    The Box-Pierce statistic is the original form, which the Ljung-Box statistic corrects for
+    its small-sample bias (it rejects too rarely in short samples):
+
+    - Q_BP = n * SUM_{k=1}^{h} rho_k^2
+
     The weighted Ljung-Box test weights every squared autocorrelation by (h - k + 1) / h, so the
     first lags count most and a large `h` does not dilute them, and the p-value follows from
     the Gamma distribution with the mean and variance of the weighted statistic (Fisher and
     Gallagher, 2012):
 
-    - Q_W = n * (n + 2) * SUM_{k=1}^{h} ((h - k + 1) / h * rho_k^2 / (n - k))
+    - Q_W = n * (n + 2) * SUM_{k=1}^{h} ((h - k + 1) / h * rho_k^2 / (n - k)), or
+      n * SUM_{k=1}^{h} ((h - k + 1) / h * rho_k^2) for the weighted Box-Pierce test
     - P-Value = P(G > Q_W) for G ~ Gamma(shape, scale), with
       shape = 3/4 * (h + 1)^2 * h / (2h^2 + 3h + 1 - 6hm) and
       scale = 2/3 * (2h^2 + 3h + 1 - 6hm) / (h * (h + 1)), m = `model_df`
@@ -339,11 +355,15 @@ def get_ljung_box_test(
 
     - Ljung, G.M., & Box, G.E.P. (1978). "On a Measure of Lack of Fit in Time Series Models."
     Biometrika, 65(2), 297-303.
+    - Box, G.E.P. and Pierce, D.A. (1970). "Distribution of Residual Autocorrelations in
+    Autoregressive-Integrated Moving Average Time Series Models." Journal of the American
+    Statistical Association, 65(332), 1509-1526.
     - Fisher, T.J. and Gallagher, C.M. (2012). "New Weighted Portmanteau Statistics for
     Time Series Goodness of Fit Testing." Journal of the American Statistical Association,
     107(498), 777-787.
 
-    Also known as: Ljung-Box Q test, portmanteau test, weighted Ljung-Box test.
+    Also known as: Ljung-Box Q test, portmanteau test, weighted Ljung-Box test, Box-Pierce test,
+    Q statistic.
 
     Referenced against:
     - statsmodels, acorr_ljungbox: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_ljungbox.html
@@ -360,11 +380,13 @@ def get_ljung_box_test(
         inflates the degrees of freedom and makes the test conservative (it under-rejects,
         reporting a larger p-value than it should). Pass `p + q` when testing ARIMA/GARCH
         residuals -- see Box, Pierce (1970) and Ljung, Box (1978).
-        weighted (bool, optional): Whether to calculate the weighted Ljung-Box test of Fisher
-        and Gallagher (2012). Defaults to False.
+        weighted (bool, optional): Whether to calculate the weighted test of Fisher and
+        Gallagher (2012). Defaults to False.
+        method (str, optional): The statistic. Options are: "ljung_box" (Ljung-Box test),
+        "box_pierce" (Box-Pierce test). Defaults to "ljung_box".
 
     Returns:
-        pd.Series | pd.DataFrame: The Ljung-Box statistic and its p-value.
+        pd.Series | pd.DataFrame: The Ljung-Box (or Box-Pierce) statistic and its p-value.
 
     Raises:
         TypeError: If `returns` is not a pd.DataFrame or pd.Series.
@@ -374,6 +396,8 @@ def get_ljung_box_test(
     Notes:
         - The weighted test reproduces the published values of the rugarch vignette.
     """
+    if method not in ("ljung_box", "box_pierce"):
+        raise InvalidArgumentError("method must be 'ljung_box' or 'box_pierce'.")
     if model_df < 0:
         raise ValueError(f"model_df must be non-negative, received {model_df}.")
     if model_df >= lags:
@@ -394,6 +418,7 @@ def get_ljung_box_test(
                     lags=lags,
                     model_df=model_df,
                     weighted=weighted,
+                    method=method,
                 )
 
                 if not period_data.empty:
@@ -405,7 +430,11 @@ def get_ljung_box_test(
         return pd.DataFrame(
             {
                 column: get_ljung_box_test(
-                    returns[column], lags=lags, model_df=model_df, weighted=weighted
+                    returns[column],
+                    lags=lags,
+                    model_df=model_df,
+                    weighted=weighted,
+                    method=method,
                 )
                 for column in returns.columns
             }
@@ -414,7 +443,8 @@ def get_ljung_box_test(
         values = returns.dropna()
         n = len(values)
 
-        name = "Weighted Ljung-Box Statistic" if weighted else "Ljung-Box Statistic"
+        label = "Box-Pierce" if method == "box_pierce" else "Ljung-Box"
+        name = f"Weighted {label} Statistic" if weighted else f"{label} Statistic"
 
         array = values.to_numpy(dtype=float)
 
@@ -426,18 +456,16 @@ def get_ljung_box_test(
             return pd.Series({name: np.nan, "P-Value": np.nan})
 
         autocorrelations = get_autocorrelations(array, lags)
+        # Ljung and Box scale each squared autocorrelation by (n + 2) / (n - k), Box and Pierce
+        # by 1.
+        lag_numbers = np.arange(1, lags + 1)
+        scaling = (
+            np.ones(lags) if method == "box_pierce" else (n + 2) / (n - lag_numbers)
+        )
 
         if weighted:
-            lag_numbers = np.arange(1, lags + 1)
-            statistic = (
-                n
-                * (n + 2)
-                * np.sum(
-                    (lags - lag_numbers + 1)
-                    / lags
-                    * autocorrelations**2
-                    / (n - lag_numbers)
-                )
+            statistic = n * np.sum(
+                (lags - lag_numbers + 1) / lags * autocorrelations**2 * scaling
             )
             denominator = 2 * lags**2 + 3 * lags + 1 - 6 * lags * model_df
             if denominator <= 0:
@@ -455,14 +483,12 @@ def get_ljung_box_test(
                 }
             )
 
-        ljung_box_statistic = (
-            n * (n + 2) * np.sum(autocorrelations**2 / (n - np.arange(1, lags + 1)))
-        )
+        statistic = n * np.sum(autocorrelations**2 * scaling)
 
         return pd.Series(
             {
-                "Ljung-Box Statistic": float(ljung_box_statistic),
-                "P-Value": float(stats.chi2.sf(ljung_box_statistic, lags - model_df)),
+                name: float(statistic),
+                "P-Value": float(stats.chi2.sf(statistic, lags - model_df)),
             }
         )
 
@@ -470,11 +496,12 @@ def get_ljung_box_test(
 
 
 def get_variance_ratio_test(
-    returns: pd.Series | pd.DataFrame, q: int = 2
+    returns: pd.Series | pd.DataFrame, q: int = 2, method: str = "lo_mackinlay"
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Lo-MacKinlay Variance Ratio test: whether returns follow a random walk, or
-    trend (momentum) or mean-revert over several periods.
+    trend (momentum) or mean-revert over several periods, or its multiple-horizon (Chow and
+    Denning, 1993) and rank and sign (Wright, 2000) versions.
 
     The test compares the Variance of `q`-period (overlapping) compounded returns to `q` times
     the Variance of single-period returns. Under the random walk hypothesis (i.e. returns have no
@@ -507,24 +534,58 @@ def get_variance_ratio_test(
     significant p-value indicates negative autocorrelation (mean-reversion). For financial
     returns, whose variance is rarely constant, the robust p-value is the safer reading.
 
-    For more information about the method, see the following paper:
+    The Chow-Denning test asks the question for several horizons at once without the
+    multiple-testing bias of reading each one separately: it takes the largest robust statistic
+    over the horizons 2, 4, 8 and 16 and compares it with the studentized maximum modulus
+    distribution (with infinite degrees of freedom):
+
+    - CD = max over q in (2, 4, 8, 16) of |z*(q)|
+    - P-Value = 1 - (2 * Phi(CD) - 1)^4
+
+    Wright's tests replace the returns by their ranks or signs, which makes them exact in
+    finite samples and robust to fat tails. With r(r_t) the rank of r_t among the n returns:
+
+    - Rank R1: r1_t = (r(r_t) - (n + 1) / 2) / SQRT((n - 1) * (n + 1) / 12)
+    - Rank R2: r2_t = Phi^-1(r(r_t) / (n + 1))
+    - Sign S1: s_t = 1 when r_t > 0 and -1 otherwise
+    - Statistic = (SUM_{t=q}^{n}(x_t + ... + x_(t-q+1))^2 / (n * q) / (SUM x_t^2 / n) - 1) / SQRT(phi(q))
+    - P-Value: two-sided, from the exact distribution under independence, simulated with 2,000
+      random orderings of the ranks (R1, R2) or random signs (S1) with a fixed seed
+
+    For more information about the method, see the following papers:
 
     - Lo, A.W., & MacKinlay, A.C. (1988). "Stock Market Prices Do Not Follow Random Walks:
     Evidence from a Simple Specification Test." Review of Financial Studies, 1(1), 41-66.
+    - Chow, K.V. and Denning, K.C. (1993). "A Simple Multiple Variance Ratio Test." Journal of
+    Econometrics, 58(3), 385-401.
+    - Wright, J.H. (2000). "Alternative Variance-Ratio Tests Using Ranks and Signs." Journal
+    of Business & Economic Statistics, 18(1), 1-9.
 
-    Also known as: Lo-MacKinlay test, VR test.
+    Also known as: Lo-MacKinlay test, VR test, Chow-Denning test, multiple variance ratio test,
+    Wright rank test, Wright sign test.
 
     Referenced against:
     - arch, VarianceRatio: https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.VarianceRatio.html
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
-        q (int): The number of periods to compound returns over. Defaults to 2.
+        q (int): The number of periods to compound returns over (not used by "chow_denning").
+            Defaults to 2.
+        method (str, optional): The test. Options are: "lo_mackinlay" (Lo-MacKinlay test),
+            "chow_denning" (Chow-Denning multiple variance ratio test), "wright_rank" (Wright's
+            rank test R1), "wright_rank_score" (Wright's rank score test R2), "wright_sign"
+            (Wright's sign test S1). Defaults to "lo_mackinlay".
 
     Returns:
         pd.Series | pd.DataFrame: The Variance Ratio, the homoskedastic test statistic and its
         p-value, and the heteroskedasticity-robust test statistic and its p-value.
     """
+    check_option(
+        "method",
+        method,
+        ("lo_mackinlay", "chow_denning", *WRIGHT_METHODS),
+    )
+
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             periods = returns.index.get_level_values(0).unique()
@@ -532,7 +593,9 @@ def get_variance_ratio_test(
             valid_periods = []
 
             for sub_period in periods:
-                period_data = get_variance_ratio_test(returns.loc[sub_period], q=q)
+                period_data = get_variance_ratio_test(
+                    returns.loc[sub_period], q=q, method=method
+                )
 
                 if not period_data.empty:
                     period_data_list.append(period_data)
@@ -542,11 +605,16 @@ def get_variance_ratio_test(
 
         return pd.DataFrame(
             {
-                column: get_variance_ratio_test(returns[column], q=q)
+                column: get_variance_ratio_test(returns[column], q=q, method=method)
                 for column in returns.columns
             }
         )
     if isinstance(returns, pd.Series):
+        if method == "chow_denning":
+            return get_chow_denning_test(returns)
+        if method in WRIGHT_METHODS:
+            return get_wright_variance_ratio_test(returns, q=q, method=method)
+
         values = returns.dropna().to_numpy()
         n = len(values)
 
@@ -610,6 +678,119 @@ def get_variance_ratio_test(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
+def get_chow_denning_test(returns: pd.Series) -> pd.Series:
+    """
+    Calculate the Chow-Denning multiple variance ratio test: whether returns follow a random
+    walk at any of the horizons 2, 4, 8 and 16 at once, see `get_variance_ratio_test`.
+
+    Args:
+        returns (pd.Series): The returns.
+
+    Returns:
+        pd.Series: The Chow-Denning statistic, its p-value and the horizon with the largest
+        robust statistic.
+    """
+    statistics = {
+        horizon: get_variance_ratio_test(returns, q=horizon)[
+            "Robust Variance Ratio Statistic"
+        ]
+        for horizon in CHOW_DENNING_HORIZONS
+    }
+    if any(np.isnan(value) for value in statistics.values()):
+        return pd.Series(
+            {"Chow-Denning Statistic": np.nan, "P-Value": np.nan, "Horizon": np.nan}
+        )
+
+    horizon = max(statistics, key=lambda key: abs(statistics[key]))
+    statistic = abs(statistics[horizon])
+    p_value = 1 - (2 * stats.norm.cdf(statistic) - 1) ** len(statistics)
+
+    return pd.Series(
+        {"Chow-Denning Statistic": statistic, "P-Value": p_value, "Horizon": horizon}
+    )
+
+
+def get_wright_statistics(transformed: np.ndarray, q: int) -> np.ndarray:
+    """
+    Calculate Wright's variance ratio statistic for one or more transformed series (ranks or
+    signs), one per row.
+
+    - Statistic = (SUM_{t=q}^{n}(x_t + ... + x_(t-q+1))^2 / (n * q) / (SUM x_t^2 / n) - 1) / SQRT(phi(q)),
+      with phi(q) = 2 * (2q - 1) * (q - 1) / (3 * q * n)
+
+    Args:
+        transformed (np.ndarray): The transformed series, shape `(draws, n)`.
+        q (int): The horizon.
+
+    Returns:
+        np.ndarray: The statistic per row.
+    """
+    n = transformed.shape[1]
+    cumulative = np.concatenate(
+        [np.zeros((transformed.shape[0], 1)), np.cumsum(transformed, axis=1)], axis=1
+    )
+    sums = cumulative[:, q:] - cumulative[:, :-q]
+    ratio = (np.sum(sums**2, axis=1) / (n * q)) / (np.sum(transformed**2, axis=1) / n)
+    phi = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+
+    return (ratio - 1) / np.sqrt(phi)
+
+
+def get_wright_variance_ratio_test(
+    returns: pd.Series, q: int = 2, method: str = "wright_rank"
+) -> pd.Series:
+    """
+    Calculate Wright's rank or sign variance ratio test: whether returns follow a random walk,
+    with the returns replaced by their ranks or signs so that the test is exact in finite
+    samples, see `get_variance_ratio_test`.
+
+    Args:
+        returns (pd.Series): The returns.
+        q (int, optional): The horizon. Defaults to 2.
+        method (str, optional): The test. Options are: "wright_rank" (R1), "wright_rank_score"
+            (R2), "wright_sign" (S1). Defaults to "wright_rank".
+
+    Returns:
+        pd.Series: The variance ratio of the transformed series, the statistic and its
+        simulated two-sided p-value.
+    """
+    values = returns.dropna().to_numpy(dtype=float)
+    n = len(values)
+    name = {
+        "wright_rank": "Wright R1 Statistic",
+        "wright_rank_score": "Wright R2 Statistic",
+        "wright_sign": "Wright S1 Statistic",
+    }[method]
+    if n <= 2 * q or q < MINIMUM_VARIANCE_RATIO_Q:
+        return pd.Series({"Variance Ratio": np.nan, name: np.nan, "P-Value": np.nan})
+
+    generator = np.random.default_rng(WRIGHT_SEED)
+    if method == "wright_sign":
+        transformed = np.where(values > 0, 1.0, -1.0)
+        draws = generator.choice([-1.0, 1.0], size=(WRIGHT_DRAWS, n))
+    else:
+        ranks = stats.rankdata(values)
+        transformed = (
+            (ranks - (n + 1) / 2) / np.sqrt((n - 1) * (n + 1) / 12)
+            if method == "wright_rank"
+            else stats.norm.ppf(ranks / (n + 1))
+        )
+        # Under independence every ordering of the ranks is equally likely.
+        draws = generator.permuted(np.tile(transformed, (WRIGHT_DRAWS, 1)), axis=1)
+
+    statistic = float(get_wright_statistics(transformed[None, :], q)[0])
+    simulated = get_wright_statistics(draws, q)
+    phi = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+
+    return pd.Series(
+        {
+            "Variance Ratio": 1 + statistic * np.sqrt(phi),
+            name: statistic,
+            "P-Value": float(np.mean(np.abs(simulated) >= abs(statistic))),
+        }
+    )
+
+
 def get_cusum_test(
     returns: pd.Series | pd.DataFrame,
     method: str = "ols",
@@ -619,10 +800,11 @@ def get_cusum_test(
     Calculate a CUSUM test: whether the mean of the returns stayed stable over time or broke
     at some point.
 
-    Three CUSUM tests are available: the CUSUM of the OLS residuals (Ploberger and Krämer,
-    1992), the CUSUM of the recursive residuals (Brown, Durbin and Evans, 1975) and the CUSUM
+    Four CUSUM tests are available: the CUSUM of the OLS residuals (Ploberger and Krämer,
+    1992), the CUSUM of the recursive residuals (Brown, Durbin and Evans, 1975), the CUSUM
     of the log price level (Chu, Stinchcombe and White, 1996, as López de Prado, 2018, section
-    17.3.2 defines it).
+    17.3.2 defines it) and the CUSUM of squares (Brown, Durbin and Evans, 1975), which tests
+    the variance instead of the mean.
 
     The CUSUM of the OLS residuals fits a constant-mean model (`returns_t = mu + e_t`) by OLS and cumulates
     the (scaled) OLS residuals into a path that, under the null hypothesis of a stable
@@ -653,6 +835,17 @@ def get_cusum_test(
     - P-Value = 2 * (1 - Phi(3a) + exp(-4a^2) * Phi(a)), the probability that a Brownian motion
       crosses the boundary, with the critical values 1.143, 0.948 and 0.850
 
+    The CUSUM of squares cumulates the squared recursive residuals: their share of the total
+    grows in a straight line when the variance is constant and bends when it changes. The
+    deviation from that line is scaled with the variance of the squared residuals, the form of
+    Sansó, Aragó and Carrion (2004) that stays valid for fat-tailed returns (with normal
+    returns it is the statistic of Brown, Durbin and Evans):
+
+    - w_t = the recursive residuals above, m = n - 1 of them, sigma^2 = SUM(w_t^2) / m
+    - eta^2 = SUM(w_t^4) / m - sigma^4, the variance of the squared residuals
+    - CUSUM = max_j |SUM_{t<=j}(w_t^2) - j / m * SUM(w_t^2)| / sqrt(m * eta^2)
+    - P-Value = P(sup|B(t)| > CUSUM), the Brownian Bridge supremum of the OLS CUSUM
+
     The Chu-Stinchcombe-White CUSUM works on the log price y_t = SUM ln(1 + r_t) (the log of
     the price up to a constant) and asks whether it has risen by more since an earlier date
     than a random walk with the volatility up to that date allows. It is one-sided, a test
@@ -680,13 +873,17 @@ def get_cusum_test(
     Statistical Society, Series B, 37(2), 149-192.
     - Chu, C.-S.J., Stinchcombe, M. and White, H. (1996). "Monitoring Structural Change."
     Econometrica, 64(5), 1045-1065.
+    - Sansó, A., Aragó, V. and Carrion, J.L. (2004). "Testing for Changes in the
+    Unconditional Variance of Financial Time Series." Revista de Economía Financiera, 4,
+    32-53.
     - Homm, U. and Breitung, J. (2012). "Testing for Speculative Bubbles in Stock Markets: A
     Comparison of Alternative Methods." Journal of Financial Econometrics, 10(1), 198-231.
     - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section
     17.3.
 
     Also known as: CUSUM test, CUSUM of OLS residuals test, recursive CUSUM test,
-    Brown-Durbin-Evans test, Chu-Stinchcombe-White test.
+    Brown-Durbin-Evans test, Chu-Stinchcombe-White test, CUSUM of squares test, CUSUMSQ,
+    variance stability test.
 
     Referenced against:
     - statsmodels, breaks_cusumolsresid (CUSUM of the OLS residuals): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_cusumolsresid.html
@@ -698,7 +895,8 @@ def get_cusum_test(
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
         method (str, optional): The CUSUM test. Options are: "ols" (CUSUM of the OLS
             residuals), "recursive" (CUSUM of the recursive residuals), "chu_stinchcombe_white"
-            (Chu-Stinchcombe-White CUSUM of the log price). Defaults to "ols".
+            (Chu-Stinchcombe-White CUSUM of the log price), "cusum_of_squares" (CUSUM of squares
+            of the recursive residuals). Defaults to "ols".
         time_series (bool, optional): Whether to return the statistic, its critical value
             and the verdict per date (Chu-Stinchcombe-White CUSUM only). Defaults to False.
 
@@ -794,6 +992,18 @@ def get_cusum_test(
             cusum_statistic = float(
                 np.max(np.abs(np.cumsum(residuals) / np.sqrt(scaled_sum_of_squares)))
             )
+            p_value = get_kolmogorov_survival(cusum_statistic)
+            critical_values = CUSUM_CRITICAL_VALUES
+        elif method == "cusum_of_squares":
+            earlier = np.arange(1, n)
+            earlier_means = np.cumsum(values)[:-1] / earlier
+            squares = ((values[1:] - earlier_means) / np.sqrt(1 + 1 / earlier)) ** 2
+            count = len(squares)
+            variance = squares.mean()
+            dispersion = np.sqrt(count * (np.mean(squares**2) - variance**2))
+            path = np.cumsum(squares) - np.arange(1, count + 1) / count * squares.sum()
+
+            cusum_statistic = float(np.max(np.abs(path)) / dispersion)
             p_value = get_kolmogorov_survival(cusum_statistic)
             critical_values = CUSUM_CRITICAL_VALUES
         else:
@@ -1284,6 +1494,30 @@ def get_nyblom_test(
     result["Observations"] = observations
 
     return pd.Series(result)
+
+
+def get_linear_model_scores(target: np.ndarray, design: np.ndarray) -> np.ndarray:
+    """
+    Calculate the scores of a linear regression fitted by OLS, the input of the parameter
+    stability test of Hansen (1992) on a linear model.
+
+    The formula is as follows, with eₜ the OLS residuals and xₜ the regressors of observation t:
+
+    - Coefficient scores: xₜ·eₜ
+    - Variance score: eₜ² - Σeₜ² / T, with T the observations
+
+    Args:
+        target (np.ndarray): The dependent variable.
+        design (np.ndarray): The regressors, a column per coefficient (with the constant).
+
+    Returns:
+        np.ndarray: The scores, one row per observation and a column per coefficient followed by
+        one for the variance.
+    """
+    residuals = fit_least_squares(target, design)["residuals"]
+    squared = residuals**2
+
+    return np.column_stack([design * residuals[:, None], squared - squared.mean()])
 
 
 def get_gmm_moment_test(

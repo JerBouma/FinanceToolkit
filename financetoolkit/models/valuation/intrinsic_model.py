@@ -21,6 +21,7 @@ def get_intrinsic_value(
     short_term_investments: float = 0.0,
     minority_interest: float = 0.0,
     preferred_stock: float = 0.0,
+    terminal_value: float | None = None,
 ) -> pd.DataFrame:
     """
     Intrinsic value is a fundamental concept in finance and investing that represents the
@@ -63,6 +64,9 @@ def get_intrinsic_value(
         claim on the Enterprise Value that does not belong to the shareholders. Defaults to 0.0.
         preferred_stock (float, optional): The preferred stock, deducted as a claim senior to the
         common shareholders. Defaults to 0.0.
+        terminal_value (float | None, optional): The value at the end of the projection from
+        another method (a value driver or exit multiple), used instead of the growing perpetuity.
+        Defaults to None.
 
     Returns:
         pd.DataFrame: A DataFrame containing the Terminal Value, Cash Flow Projection (the last
@@ -108,12 +112,13 @@ def get_intrinsic_value(
         projected_cash_flow = projected_cash_flow * (1 + growth_rate)
         cash_flow_projection.append(projected_cash_flow)
 
-    # Calculate the Terminal Value
-    terminal_value = (
-        cash_flow_projection[-1]
-        * (1 + perpetual_growth_rate)
-        / (weighted_average_cost_of_capital - perpetual_growth_rate)
-    )
+    # The growing perpetuity, unless the terminal value comes from another method.
+    if terminal_value is None:
+        terminal_value = (
+            cash_flow_projection[-1]
+            * (1 + perpetual_growth_rate)
+            / (weighted_average_cost_of_capital - perpetual_growth_rate)
+        )
 
     # Calculate the Present Value based on the Discounted Cash Flow Formula
     cash_flow_present_value = [
@@ -1471,3 +1476,88 @@ def get_equity_duration(
         return duration.where(valid)
 
     return float(duration) if valid else np.nan
+
+
+def get_value_driver_terminal_value(
+    net_operating_profit_after_taxes: float,
+    perpetual_growth_rate: float,
+    weighted_average_cost_of_capital: float,
+    return_on_new_invested_capital: float,
+) -> float:
+    """
+    The continuing value of the value driver formula of McKinsey (Koller, Goedhart and Wessels):
+    growth costs the reinvestment it needs, g / RONIC of the profit, so growth only adds value
+    when the new capital earns more than its cost.
+
+    - Terminal Value = NOPAT(T+1) * (1 - g / RONIC) / (WACC - g)
+
+    With RONIC equal to the WACC the growth adds nothing and the value is NOPAT(T+1) / WACC.
+
+    - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the
+      Value of Companies." Wiley, 7th edition, chapter 14.
+
+    Args:
+        net_operating_profit_after_taxes (float): The NOPAT of the first year after the
+            projection.
+        perpetual_growth_rate (float): The growth of the NOPAT from then on.
+        weighted_average_cost_of_capital (float): The discount rate.
+        return_on_new_invested_capital (float): The return on the capital invested from then
+            on.
+
+    Returns:
+        float: The terminal value at the end of the projection; NaN with a RONIC of zero or
+        below, or a WACC at or below the growth.
+    """
+    if (
+        return_on_new_invested_capital <= 0
+        or weighted_average_cost_of_capital <= perpetual_growth_rate
+    ):
+        return np.nan
+
+    return (
+        net_operating_profit_after_taxes
+        * (1 - perpetual_growth_rate / return_on_new_invested_capital)
+        / (weighted_average_cost_of_capital - perpetual_growth_rate)
+    )
+
+
+def get_walter_value(
+    dividends_per_share: float | pd.Series | pd.DataFrame,
+    earnings_per_share: float | pd.Series | pd.DataFrame,
+    return_on_equity: float | pd.Series | pd.DataFrame,
+    rate_of_return: float | pd.Series | pd.DataFrame,
+) -> float | pd.Series | pd.DataFrame:
+    """
+    The value of a share in Walter's (1956) dividend model: the dividend paid as a perpetuity,
+    plus the earnings retained, which earn the company's return on equity forever.
+
+    - Value = (D + (r / k) * (E - D)) / k
+
+    with D the dividend per share, E the earnings per share, r the return on equity and k the
+    rate of return. Retaining earnings adds value when r exceeds k and destroys it when r is
+    below k; with r = k the value is E / k whatever the payout.
+
+    - Walter, J. E. (1956). "Dividend Policies and Common Stock Prices." The Journal of Finance,
+      11(1), 29-41.
+
+    Args:
+        dividends_per_share (float | pd.Series | pd.DataFrame): The dividend per share of a year.
+        earnings_per_share (float | pd.Series | pd.DataFrame): The earnings per share of the year.
+        return_on_equity (float | pd.Series | pd.DataFrame): The return the company earns on its
+            retained earnings.
+        rate_of_return (float | pd.Series | pd.DataFrame): The rate of return the shareholders
+            require.
+
+    Returns:
+        float | pd.Series | pd.DataFrame: The value per share, NaN where the rate of return is not positive.
+    """
+    rate = (
+        rate_of_return.where(rate_of_return > 0)
+        if isinstance(rate_of_return, pd.Series | pd.DataFrame)
+        else (rate_of_return if rate_of_return > 0 else np.nan)
+    )
+
+    return (
+        dividends_per_share
+        + return_on_equity / rate * (earnings_per_share - dividends_per_share)
+    ) / rate

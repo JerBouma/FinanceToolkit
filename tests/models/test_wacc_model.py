@@ -183,3 +183,42 @@ def test_fama_french_cost_of_equity_recovers_the_loadings():
         excess.iloc[:10], factors, premiums, 0.04
     )
     assert np.isnan(short["Cost of Equity"])
+
+
+def test_the_unlevered_beta_methods_by_hand():
+    levered, debt_to_equity, tax, debt_beta, cost_of_debt = 1.2, 0.5, 0.25, 0.2, 0.06
+
+    hamada = wacc_model.get_unlevered_beta(
+        levered, debt_to_equity, tax, debt_beta=debt_beta
+    )
+    harris_pringle = wacc_model.get_unlevered_beta(
+        levered, debt_to_equity, tax, method="harris_pringle", debt_beta=debt_beta
+    )
+    miles_ezzell = wacc_model.get_unlevered_beta(
+        levered,
+        debt_to_equity,
+        tax,
+        method="miles_ezzell",
+        debt_beta=debt_beta,
+        cost_of_debt=cost_of_debt,
+    )
+
+    # The asset beta is the value-weighted beta of equity and debt (Harris-Pringle), with the
+    # debt reduced by its tax shield (Hamada) or the shield of one year (Miles-Ezzell).
+    equity, debt = 1.0, 0.5
+    assert harris_pringle == pytest.approx(
+        (equity * levered + debt * debt_beta) / (equity + debt)
+    )
+    assert hamada == pytest.approx(
+        (equity * levered + debt * (1 - tax) * debt_beta) / (equity + debt * (1 - tax))
+    )
+    shield = 1 - tax * cost_of_debt / (1 + cost_of_debt)
+    assert miles_ezzell == pytest.approx(
+        (equity * levered + debt * shield * debt_beta) / (equity + debt * shield)
+    )
+    # Hamada keeps more of the beta in the equity: the fixed debt's shields are safe.
+    assert hamada > miles_ezzell > harris_pringle
+    with pytest.raises(ValueError):
+        wacc_model.get_unlevered_beta(
+            levered, debt_to_equity, tax, method="miles_ezzell"
+        )

@@ -24,7 +24,9 @@ def get_maximum_daily_return(
 
     The formula is as follows:
 
-        - MAX(top) = MEAN(the top largest daily returns within the period)
+    - MAX(`top`) = sum(k=1..`top`, R_k) / `top`
+
+    Where R_k is the k-th largest daily return within the period.
 
     Investors who like lottery-like payoffs overpay for stocks with extreme positive daily returns, so the stocks
     with the highest MAX in a month earned lower returns in the next month (about 1% a month less for the highest
@@ -67,7 +69,10 @@ def get_52_week_high_ratio(
 
     The formula is as follows:
 
-        - 52-Week High Ratio = Price_t / MAX(Price_(t - window + 1), ..., Price_t)
+    - High Ratio = Price_t / Max(Price, `window`)
+
+    Where High Ratio is the 52-Week High Ratio and Max(Price, `window`) the highest price of the last `window`
+    observations, t included.
 
     Investors anchor on the 52-week high and are reluctant to bid a stock up to it on good news, or let it fall
     far below it on bad news, so the information is absorbed slowly: stocks close to their 52-week high kept
@@ -105,15 +110,15 @@ def get_information_discreteness(
 
     The formula is as follows:
 
-        - PRET = PRODUCT(1 + Return) - 1 over the formation period
-        - Information Discreteness = SIGN(PRET) x (% Negative Days - % Positive Days)
+    - PRET = prod(i=1..W, 1 + Return_i) - 1
+    - Information Discreteness = sign(PRET) * (Negative Share - Positive Share)
 
-    Where the formation period is the `window` trading days up to the date without the last `skip` (the past 12
-    months without the most recent month, as for momentum) and the percentages are the shares of its daily returns
-    below and above zero. A low (negative) value means a past winner rose on many days, or a past loser fell on
-    many days: continuous information. Investors pay less attention to a series of small changes than to a few
-    dramatic ones (the frog in slowly heated water), so momentum was strongest for stocks with continuous
-    information and disappeared for those with discrete information in the paper.
+    Where the product runs over the W daily returns of the formation period, the `window` trading days up to the date
+    without the last `skip` (the past 12 months without the most recent month, as for momentum), and the Negative Share
+    and Positive Share are the shares of its daily returns below and above zero. A low (negative) value means a past
+    winner rose on many days, or a past loser fell on many days: continuous information. Investors pay less attention to
+    a series of small changes than to a few dramatic ones (the frog in slowly heated water), so momentum was strongest
+    for stocks with continuous information and disappeared for those with discrete information in the paper.
 
     For more information, see the following paper:
 
@@ -164,15 +169,17 @@ def get_time_series_momentum(
 
     The formula is as follows:
 
-        - Excess Return = PRODUCT(1 + Return) - PRODUCT(1 + Risk Free Return) over the last `window` days
-        - σ² = periods_per_year x SUM((1 - δ) δ^i (Return_(t - i) - EWMA Mean)²), with δ / (1 - δ) = center_of_mass
-        - Time Series Momentum = SIGN(Excess Return) x Target Volatility / σ
+    - Excess Return = prod(i=1..W, 1 + Return_i) - prod(i=1..W, 1 + Risk Free Return_i)
+    - sigma_t^2 = `periods_per_year` * sum(i=0..Infinity, (1 - delta) * delta^i * (Return(t-i) - EWMA Mean_t)^2)
+    - where delta / (1 - delta) = `center_of_mass`
+    - Time Series Momentum = sign(Excess Return) * `target_volatility` / sigma_t
 
-    Where σ is the annualized exponentially weighted volatility of the daily returns with a center of mass of 60
-    days. A position of 0.5 is a long position of half the capital, -2 a short position of twice the capital.
-    Scaling by volatility gives every asset the same ex ante risk, the 40% target the paper uses for a single
-    futures contract. In the paper the past 12-month excess return of each of 58 futures predicted its own return
-    of the next month, and the strategy did best in extreme up and down markets.
+    Where the products run over the last W = `window` days and sigma_t is the annualized exponentially weighted
+    volatility of the daily returns with a center of mass of 60 days by default. A position of 0.5 is a long position of
+    half the capital, -2 a short position of twice the capital. Scaling by volatility gives every asset the same ex ante
+    risk, the 40% target the paper uses for a single futures contract. In the paper the past 12-month excess return of
+    each of 58 futures predicted its own return of the next month, and the strategy did best in extreme up and down
+    markets.
 
     For more information, see the following paper:
 
@@ -236,12 +243,13 @@ def get_residual_momentum(
 
     The formula is as follows:
 
-        - Excess Return_t = α + β_1 Mkt-RF_t + β_2 SMB_t + β_3 HML_t + ε_t over the last `window` months
-        - Residual Momentum = SUM(ε over the formation months) / STDEV(ε over the formation months)
+    - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * SMB_t + beta_3 * HML_t + epsilon_t
+    - Residual Momentum = sum(s=1..F, epsilon_s) / std(epsilon_s)
 
-    Where the regression is ordinary least squares over the 36 months up to and including the month of the
-    signal and the formation months are the last `formation` months without the most recent `skip` (months t-12
-    up to t-2 for a signal used in month t). The standard deviation has n - 1 in the denominator. Ordinary
+    Where MKT_t is the market factor (Mkt-RF), the regression is ordinary least squares over the last `window`
+    (36) months up to and including the month of the signal and the sum and the standard deviation run over the
+    F formation months, the last `formation` months without the most recent `skip` (months t-12 up to t-2 for a
+    signal used in month t). The standard deviation has n - 1 in the denominator. Ordinary
     momentum loads on the factors that did well, which made it crash when they reversed (as in 2009); ranking
     on the residuals removes those exposures, and in the paper residual momentum earned about the same return
     with half the volatility.
@@ -407,8 +415,8 @@ def get_liquidity_beta(
 
     The formula is as follows:
 
-        - Excess Return_t = β_0 + β_L * L_t + β_M * MKT_t + β_S * SMB_t + β_H * HML_t + ε_t
-        - Liquidity Beta = β_L
+    - Excess Return_t = beta_0 + beta_L * L_t + beta_M * MKT_t + beta_S * SMB_t + beta_H * HML_t + epsilon_t
+    - Liquidity Beta = beta_L
 
     Where L_t is the innovation in aggregate liquidity (or the traded liquidity factor) and the
     regression is ordinary least squares on the monthly returns of the last `window` months, with
@@ -457,8 +465,8 @@ def get_intermediary_beta(
 
     The formula is as follows:
 
-        - Excess Return_t = c + β_Lev * Leverage Factor_t + ε_t
-        - Intermediary Beta = β_Lev
+    - Excess Return_t = c + beta_Lev * Leverage Factor_t + epsilon_t
+    - Intermediary Beta = beta_Lev
 
     Where the leverage factor is the seasonally adjusted log change in broker-dealer leverage (see
     `get_leverage_factor`) and the regression is ordinary least squares on the quarterly returns of

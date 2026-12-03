@@ -58,3 +58,42 @@ def test_a_peer_counts_once_in_any_case():
     assert result.loc["P/E", "Peers"] == 2
     assert result.loc["P/E", "Peer Median"] == 15
     assert result.loc["P/E", "Percentile"] == 1
+
+
+def test_relative_valuation_regression_fits_the_multiple_on_the_fundamentals():
+    import numpy as np
+
+    rng = np.random.default_rng(3)
+    fundamentals = pd.DataFrame(
+        {"Expected Growth": rng.uniform(0, 0.2, 12), "Beta": rng.uniform(0.6, 1.6, 12)},
+        index=[f"T{number}" for number in range(12)],
+    )
+    multiple = (
+        10
+        + 60 * fundamentals["Expected Growth"]
+        - 4 * fundamentals["Beta"]
+        + rng.normal(0, 0.5, 12)
+    )
+    multiple.iloc[0] = np.nan
+
+    predicted, fit = peers_model.get_relative_valuation_regression(
+        multiple, fundamentals
+    )
+
+    design = np.column_stack([np.ones(11), fundamentals.iloc[1:]])
+    expected, *_ = np.linalg.lstsq(design, multiple.iloc[1:].to_numpy(), rcond=None)
+    assert fit[["Intercept", "Expected Growth", "Beta"]].to_numpy() == pytest.approx(
+        expected
+    )
+    assert fit["Observations"] == 11  # noqa: PLR2004
+    assert 0 < fit["R Squared"] <= 1
+    # A company without a multiple still gets the one its fundamentals imply.
+    assert predicted["T0"] == pytest.approx(
+        expected[0] + fundamentals.iloc[0] @ expected[1:]
+    )
+
+    too_few, fit = peers_model.get_relative_valuation_regression(
+        multiple.iloc[1:4], fundamentals.iloc[1:4]
+    )
+    assert too_few.isna().all()
+    assert fit.drop("Observations").isna().all()

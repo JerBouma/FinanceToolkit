@@ -39,16 +39,15 @@ def get_forward_rate_agreement(
 
     The formula is as follows:
 
-    - τ = (end - start) * 365 / Days in Year, the accrual fraction of the day count
-    - FRA Rate = (P(start) / P(end) - 1) / τ
-    - Value = Notional * τ * (FRA Rate - K) * P(end)
+    - tau = (`end` - `start`) * 365 / Days in Year
+    - FRA Rate = (P(`start`) / P(`end`) - 1) / tau
+    - Value = Notional * tau * (FRA Rate - K) * P(`end`)
 
-    where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate
-    r(t) of the curve, interpolated linearly between its maturities. The times are years of
-    365 days, and Days in Year is 360 on ACT/360, the money market day count of USD and EUR
-    interbank and overnight rates, or 365 on ACT/365. The FRA rate is simple interest on
-    that day count. The value is that of a long FRA (paying the fixed rate); a short FRA is
-    worth its negative.
+    where tau is the accrual fraction of the day count, P(t) = (1 + r(t))^(-t) is the discount factor of the annually
+    compounded zero rate r(t) of the curve, interpolated linearly between its maturities. The times are years of 365
+    days, and Days in Year is 360 on ACT/360, the money market day count of USD and EUR interbank and overnight rates,
+    or 365 on ACT/365. The FRA rate is simple interest on that day count. The value is that of a long FRA (paying the
+    fixed rate); a short FRA is worth its negative.
 
     Referenced against:
     - QuantLib, ForwardRateAgreement: https://www.quantlib.org/reference/class_quant_lib_1_1_forward_rate_agreement.html
@@ -115,20 +114,22 @@ def get_futures_convexity_adjustment(
 
     The formula is as follows:
 
-    - Ho-Lee (a = 0): Adjustment = σ² * t1 * t2 / 2
-    - Hull-White: Adjustment = B(t1, t2) / (t2 - t1) * (B(t1, t2) * (1 - e^(-2 * a * t1))
-      + 2 * a * B(0, t1)²) * σ² / (4 * a)
-    - B(t, T) = (1 - e^(-a * (T - t))) / a
+    - Adjustment = sigma^2 * t_1 * t_2 / 2 if a = 0
+    - Adjustment = B(t_1, t_2) / (t_2 - t_1) * (B(t_1, t_2) * (1 - exp(-2 * a * t_1)) + 2 * a * B(0, t_1)^2) *
+      sigma^2 / (4 * a) if a != 0
+    - where B(t, T) = (1 - exp(-a * (T - t))) / a
     - Forward Rate = Futures Rate - Adjustment
 
-    where t1 is the start of the futures period (its last trading day), t2 its end in years,
-    σ the absolute (normal) volatility of the short rate and a its mean reversion. The
+    where the first line is the Ho-Lee model (a mean reversion below 1e-10 counts as zero) and
+    the second the Hull-White model, t_1 is the
+    start of the futures period (its last trading day), t_2 its end in years, sigma the
+    absolute (normal) volatility of the short rate and a its mean reversion. The
     adjustment and both rates are continuously compounded: convert the futures rate
     (100 minus the price, simple interest on ACT/360) to continuous compounding before
     subtracting it.
 
     QuantLib's HullWhite.convexityBias is a different formula: it states the adjustment in
-    simple interest and adds a term for the futures period itself (σ² * t1 * (t2 - t1) / 2
+    simple interest and adds a term for the futures period itself (σ² * t_1 * (t_2 - t_1) / 2
     in Ho-Lee), so it is larger, by about an eighth for a three-month contract two years
     out.
 
@@ -199,7 +200,7 @@ def get_fx_forward_rate(
     The formula is as follows:
 
     - Forward Rate = Spot Rate * ((1 + r_d) / (1 + r_f))^T
-    - Forward Points = (Forward Rate - Spot Rate) * 10,000
+    - Forward Points = (Forward Rate - Spot Rate) * 10000
     - Value = Notional * (Forward Rate - K) / (1 + r_d)^T
 
     where the spot rate is in units of the domestic (quote) currency per unit of the foreign
@@ -264,14 +265,13 @@ def get_equity_forward(
 
     The formula is as follows:
 
-    - Forward Price = (S - PV(D)) * e^((r - q) * T)
-    - PV(D) = SUM(D_i * e^(-r * t_i)), over the cash dividends paid before T
-    - Value = (Forward Price - K) * e^(-r * T)
+    - Forward Price = (S - PV(D)) * exp((r - q) * T)
+    - PV(D) = sum(D_i * exp(-r * t_i))
+    - Value = (Forward Price - K) * exp(-r * T)
 
-    where S is the spot price, r the continuously compounded risk-free rate, q the
-    continuously compounded dividend yield (ln(1 + q) of an annual yield), D_i a cash
-    dividend paid after t_i years and K the delivery price of a long forward. The value of
-    a short forward is its negative.
+    where the sum runs over the cash dividends paid before T, S is the spot price, r the continuously compounded
+    risk-free rate, q the continuously compounded dividend yield (ln(1 + q) of an annual yield), D_i a cash dividend
+    paid after t_i years and K the delivery price of a long forward. The value of a short forward is its negative.
 
     Referenced against:
     - FinancePy, EquityForward: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/equity/equity_forward.py#L19

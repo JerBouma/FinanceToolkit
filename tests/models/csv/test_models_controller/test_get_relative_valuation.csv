@@ -1,0 +1,19 @@
+,,2020,2021,2022,2023
+AAPL,Price-to-Earnings,40.5117,31.6297,21.254,
+AAPL,Expected Growth,,0.3326,0.0779,-0.028
+AAPL,Payout Ratio,0.2453,0.1528,0.1487,0.1549
+AAPL,Beta,1.1579,1.3248,1.3022,
+AAPL,Predicted Price-to-Earnings,,,,
+AAPL,Mispricing,,,,
+MSFT,Price-to-Earnings,38.5911,41.7607,24.8597,
+MSFT,Expected Growth,,0.1753,0.1796,0.0688
+MSFT,Payout Ratio,0.3418,0.2696,0.2493,0.2736
+MSFT,Beta,1.1486,1.1611,1.2789,
+MSFT,Predicted Price-to-Earnings,,,,
+MSFT,Mispricing,,,,
+Regression,Intercept,,,,
+Regression,Expected Growth,,,,
+Regression,Payout Ratio,,,,
+Regression,Beta,,,,
+Regression,R Squared,,,,
+Regression,Observations,0.0,2.0,2.0,0.0

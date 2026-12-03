@@ -530,6 +530,7 @@ class RatesEconomics:
         self,
         countries: list[str] | str | None = None,
         measure: str | None = None,
+        method: Literal["level", "velocity", "excess_growth"] = "level",
         rolling: int | None = None,
         trailing: int | None = None,
         transform: str | list[str] | None = None,
@@ -562,7 +563,24 @@ class RatesEconomics:
         are not comparable across countries with different currencies, but growth rates are.
         Not every country publishes every aggregate; the ones it does not are NaN.
 
-        Also known as: M1, M2, M3, monetary aggregate.
+        The method also turns each aggregate into the velocity of money, nominal GDP over the money supply, how many
+        times a year money turns over (Friedman, 1956), or the excess money growth, the growth of the money supply
+        minus that of nominal GDP: money that is not absorbed by the growth of spending at a stable velocity, which
+        the P-star model of Hallman, Porter and Small (1991) reads as pressure on the price level. Nominal GDP is the
+        Global Macro Database's, in the same national currency.
+
+        - Friedman, M. (1956). "The Quantity Theory of Money: A Restatement." In Studies in the Quantity Theory of
+          Money, University of Chicago Press.
+        - Hallman, J. J., Porter, R. D., & Small, D. H. (1991). "Is the Price Level Tied to the M2 Monetary Aggregate
+          in the Long Run?" American Economic Review, 81(4), 841-858.
+
+        The formula for the velocity of money and the excess money growth is as follows:
+
+        - Velocity of Money = Nominal GDP / Money Supply
+        - Excess Money Growth (t) = Money Supply (t) / Money Supply (t - 1) - Nominal GDP (t) / Nominal GDP (t - 1)
+
+        Also known as: M1, M2, M3, monetary aggregate, velocity of money, income velocity, money velocity, excess
+        money growth, quantity theory of money.
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -570,6 +588,10 @@ class RatesEconomics:
                 bank reserves), "M1" (narrow money), "M2" (M1 plus savings, money market and small time deposits),
                 "M3" (broad money), "M4" (M3 plus all other financial assets). Defaults to None, which returns all
                 five with the aggregate as the first level of the column index.
+            method (str, optional): What to return for each aggregate. Options are: "level" (the money supply in
+                millions of national currency), "velocity" (the velocity of money, nominal GDP over the money supply),
+                "excess_growth" (the growth of the money supply minus the growth of nominal GDP, as a decimal).
+                Defaults to "level".
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
             trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
@@ -628,9 +650,29 @@ class RatesEconomics:
         | 2020 |        974276 | 3.4582e+06 |     1.5425e+07  |
         """
 
-        money_supply = gmdb_model.get_money_supply(
-            gmd_dataset=self._get_gmdb_dataset(gmdb_forecasts=gmdb_forecasts)
-        )
+        check_option("method", method, ("level", "velocity", "excess_growth"))
+        gmdb_dataset = self._get_gmdb_dataset(gmdb_forecasts=gmdb_forecasts)
+        money_supply = gmdb_model.get_money_supply(gmd_dataset=gmdb_dataset)
+
+        if method != "level":
+            # On the years of the money supply, so the growth of both compares the same years.
+            nominal_gdp = gmdb_model.get_nominal_gross_domestic_product(
+                gmd_dataset=gmdb_dataset
+            ).reindex(money_supply.index)
+            money_supply = pd.concat(
+                {
+                    aggregate: (
+                        monetary_policy_model.get_velocity_of_money
+                        if method == "velocity"
+                        else monetary_policy_model.get_excess_money_growth
+                    )(
+                        nominal_gdp.reindex(columns=money_supply[aggregate].columns),
+                        money_supply[aggregate],
+                    )
+                    for aggregate in money_supply.columns.get_level_values(0).unique()
+                },
+                axis=1,
+            ).dropna(axis="columns", how="all")
 
         money_supply = finalize_dataset(
             dataset=money_supply,
@@ -1337,12 +1379,59 @@ class RatesEconomics:
             dropna=True,
         )
 
+    def _get_natural_rate_gap(
+        self, real_interest_rate: pd.DataFrame, countries: list[str] | str | None
+    ) -> pd.DataFrame:
+        """
+        The real interest rate minus the Holston-Laubach-Williams natural rate of interest, at the frequency of the
+        real rate: a month takes the estimate of its quarter and a year the average of its quarters (complete years
+        only).
+
+        Args:
+            real_interest_rate (pd.DataFrame): The real interest rate, a column per country.
+            countries (list[str] | str | None): The requested countries, to name the ones without an estimate.
+
+        Returns:
+            pd.DataFrame: The gap, a column per country the model covers.
+        """
+        covered = NATURAL_RATE_MODELS["holston_laubach_williams"]
+        requested = normalize_requested_countries(countries, dict.fromkeys(covered))
+        if unavailable := [
+            country for country in requested or [] if country not in covered
+        ]:
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No natural rate of interest data is available for %s, so its real interest rate gap is left out. "
+                "The Holston-Laubach-Williams estimates cover %s.",
+                ", ".join(unavailable),
+                ", ".join(covered),
+            )
+
+        natural_rate = nyfed_model.get_natural_rate_of_interest(
+            "holston_laubach_williams"
+        ).xs("Natural Rate", axis=1, level="Component")
+        shared = [
+            country for country in covered if country in real_interest_rate.columns
+        ]
+
+        if real_interest_rate.index.freqstr.startswith("Y"):
+            quarters = natural_rate.groupby(natural_rate.index.asfreq("Y"))
+            natural_rate = quarters.mean().where(quarters.count() == 4)  # noqa: PLR2004
+        else:
+            natural_rate = natural_rate.reindex(real_interest_rate.index.asfreq("Q"))
+            natural_rate.index = real_interest_rate.index
+
+        return real_interest_rate[shared] - natural_rate.reindex(
+            index=real_interest_rate.index, columns=shared
+        )
+
     @handle_errors
     def get_real_interest_rate(
         self,
         countries: list[str] | str | None = None,
         rate_type: str = "long_term",
         period: str | None = None,
+        natural_rate_gap: bool = False,
         gmdb_source: bool | None = None,
         rolling: int | None = None,
         trailing: int | None = None,
@@ -1394,7 +1483,22 @@ class RatesEconomics:
         bonds (get_real_yield_curve) or the nominal rate minus survey or breakeven inflation
         expectations (get_inflation_expectations, get_breakeven_inflation_expectations).
 
-        Also known as: real yield, inflation-adjusted interest rate.
+        The gap to the natural rate of interest (r-star) shows the stance of monetary policy: a real policy rate above
+        the natural rate restrains the economy, one below it stimulates (Holston, Laubach and Williams, 2017). The
+        natural rate is the New York Fed's one-sided Holston-Laubach-Williams estimate (get_natural_rate_of_interest)
+        for the United States, Canada and the euro area, quarterly, so a month takes the estimate of its quarter and
+        a year the average of its quarters; the months after the latest estimate are empty. Their own real rate is the
+        policy rate minus expected inflation (a moving average of past core inflation), where this one subtracts the
+        inflation of the same year, so the two differ when inflation turns.
+
+        - Holston, K., Laubach, T., & Williams, J. C. (2017). Measuring the Natural Rate of Interest: International
+          Trends and Determinants. Journal of International Economics, 108, S59-S75.
+
+        The formula for the gap to the natural rate is as follows:
+
+        - Real Interest Rate Gap = Real Interest Rate - Natural Rate of Interest
+
+        Also known as: real yield, inflation-adjusted interest rate, real rate gap, policy stance, r-star gap.
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1403,6 +1507,9 @@ class RatesEconomics:
                 rate). Defaults to "long_term".
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data), "yearly"
                 (yearly data). Defaults to None, which is the monthly data.
+            natural_rate_gap (bool, optional): Whether to return the real interest rate minus the natural rate of
+                interest of Holston, Laubach and Williams, for the United States, Canada and the euro area. Defaults
+                to False.
             gmdb_source (bool | None, optional): Whether to get the yearly long or short-term
                 rate from the Global Macro Database (GMDB) instead of the OECD. Defaults to
                 None, which falls back to the gmdb_source set on the Economics class (True by
@@ -1533,12 +1640,19 @@ class RatesEconomics:
 
         real_interest_rate = nominal_interest_rate - inflation_rate
 
+        if natural_rate_gap:
+            real_interest_rate = self._get_natural_rate_gap(
+                real_interest_rate, countries
+            )
+
         return finalize_dataset(
             dataset=real_interest_rate,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
-            indicator_name="Real Interest Rate",
+            indicator_name=(
+                "Real Interest Rate Gap" if natural_rate_gap else "Real Interest Rate"
+            ),
             countries=countries,
             rolling=rolling,
             transform=transform,

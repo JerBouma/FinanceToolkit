@@ -32,18 +32,21 @@ def get_intrinsic_value(
     terminal value off the final projection, and discounts every projected cash flow back to
     the present at the weighted average cost of capital.
 
+    Cash Flow Projection_0 is the base cash flow and N the number of periods (`periods`); a
+    `terminal_value` that is given replaces the second line.
+
     The formula is as follows:
 
-        - Cash Flow Projection_t = Cash Flow_t-1 * (1 + Growth Rate)
-        - Terminal Value = Last Cash Flow Projection * (1 + Perpetual Growth Rate) /
-        (Weighted Average Cost of Capital — Perpetual Growth Rate)
-        - Present Value of Cash Flows = Sum of Cash Flow Projection_t / (1 + Weighted Average
-        Cost of Capital)^t for t = 1 to Periods
+        - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Growth Rate)
+        - Terminal Value = Cash Flow Projection_N * (1 + Perpetual Growth Rate) /
+          (Weighted Average Cost of Capital - Perpetual Growth Rate)
+        - Present Value of Cash Flows = sum(t=1..N, Cash Flow Projection_t / (1 + Weighted
+          Average Cost of Capital)^t)
         - Present Value of Terminal Value = Terminal Value / (1 + Weighted Average Cost of
-        Capital)^Periods
+          Capital)^N
         - Enterprise Value = Present Value of Cash Flows + Present Value of Terminal Value
-        - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments —
-        Total Debt — Minority Interest — Preferred Stock
+        - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments -
+          Total Debt - Minority Interest - Preferred Stock
         - Intrinsic Value = Equity Value / Total Shares Outstanding
 
     Args:
@@ -214,6 +217,128 @@ def get_gordon_growth_model(
     return (dividends_per_share * (1 + growth_rate)) / (rate_of_return - growth_rate)
 
 
+def get_economic_profit_value(
+    net_operating_profit_after_taxes: float,
+    invested_capital: float,
+    growth_rate: float,
+    perpetual_growth_rate: float,
+    weighted_average_cost_of_capital: float,
+    return_on_new_invested_capital: float,
+    cash_and_cash_equivalents: float,
+    total_debt: float,
+    shares_outstanding: float,
+    periods: int = 5,
+    short_term_investments: float = 0.0,
+    minority_interest: float = 0.0,
+    preferred_stock: float = 0.0,
+) -> pd.DataFrame:
+    """
+    The economic profit valuation shows a company's value as the capital invested in it plus
+    the present value of the economic profits it will earn on that capital above its cost.
+
+    It is the valuation of Koller, Goedhart and Wessels (2020, chapter 10), equal to a DCF with
+    the same assumptions, but it shows where the value comes from: a company that earns its cost
+    of capital is worth the capital invested in it, and everything above that is the value of its
+    economic profits. The NOPAT and the invested capital grow at the growth rate during the
+    projection, so the return on the capital at the start of each year stays that of the latest
+    year:
+
+        - NOPAT_t = NOPAT * (1 + Growth Rate)^t and Invested Capital_t = Invested Capital * (1 +
+          Growth Rate)^t
+        - Economic Profit_t = NOPAT_t - WACC * Invested Capital_t-1
+        - Continuing Value = Economic Profit_T+1 / WACC + NOPAT_T+1 * (g / RONIC) * (RONIC - WACC) /
+          (WACC * (WACC - g)), with g the Perpetual Growth Rate, NOPAT_T+1 = NOPAT_T * (1 + g) and
+          Economic Profit_T+1 = NOPAT_T+1 - WACC * Invested Capital_T
+        - Enterprise Value = Invested Capital + Sum of Economic Profit_t / (1 + WACC)^t for t = 1 to
+          T + Continuing Value / (1 + WACC)^T
+        - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments -
+          Total Debt - Minority Interest - Preferred Stock
+
+    - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the
+      Value of Companies." Wiley, 7th edition, chapters 10 and 14.
+
+    Args:
+        net_operating_profit_after_taxes (float): The NOPAT of the latest year.
+        invested_capital (float): The invested capital at the end of the latest year.
+        growth_rate (float): The yearly growth during the projection.
+        perpetual_growth_rate (float): The growth after the projection.
+        weighted_average_cost_of_capital (float): The discount rate.
+        return_on_new_invested_capital (float): The return on the new investments after the
+            projection (RONIC).
+        cash_and_cash_equivalents (float): The cash and cash equivalents.
+        total_debt (float): The total debt.
+        shares_outstanding (float): The number of shares outstanding.
+        periods (int, optional): The number of projection years. Defaults to 5.
+        short_term_investments (float, optional): Added with the cash. Defaults to 0.0.
+        minority_interest (float, optional): Deducted with the debt. Defaults to 0.0.
+        preferred_stock (float, optional): Deducted with the debt. Defaults to 0.0.
+
+    Returns:
+        pd.DataFrame: The Invested Capital, the Economic Profit of the last projected year, the
+        Present Value of Economic Profits, the Continuing Value, the Present Value of Continuing
+        Value, the Enterprise Value, the Equity Value and the Intrinsic Value per share, in one
+        column named after the periods.
+
+    Raises:
+        ValueError: When the WACC is not above the perpetual growth rate or the RONIC is not
+            positive.
+    """
+    wacc = weighted_average_cost_of_capital
+    if wacc <= perpetual_growth_rate:
+        raise ValueError(
+            f"The Weighted Average Cost of Capital ({wacc}) must be greater than the Perpetual "
+            f"Growth Rate ({perpetual_growth_rate}): the continuing value is infinite otherwise."
+        )
+    if not return_on_new_invested_capital > 0:
+        raise ValueError(
+            f"The return on new invested capital ({return_on_new_invested_capital}) must be positive."
+        )
+
+    years = np.arange(1, periods + 1)
+    nopat = net_operating_profit_after_taxes * (1 + growth_rate) ** years
+    opening_capital = invested_capital * (1 + growth_rate) ** (years - 1)
+    economic_profits = nopat - wacc * opening_capital
+    present_value = fsum(economic_profits / (1 + wacc) ** years)
+
+    next_nopat = nopat[-1] * (1 + perpetual_growth_rate)
+    next_economic_profit = (
+        next_nopat - wacc * invested_capital * (1 + growth_rate) ** periods
+    )
+    continuing_value = next_economic_profit / wacc + next_nopat * (
+        perpetual_growth_rate / return_on_new_invested_capital
+    ) * (return_on_new_invested_capital - wacc) / (
+        wacc * (wacc - perpetual_growth_rate)
+    )
+    continuing_present_value = continuing_value / (1 + wacc) ** periods
+
+    enterprise_value = invested_capital + present_value + continuing_present_value
+    equity_value = (
+        enterprise_value
+        + cash_and_cash_equivalents
+        + short_term_investments
+        - total_debt
+        - minority_interest
+        - preferred_stock
+    )
+
+    components = {
+        "Invested Capital": invested_capital,
+        "Economic Profit Projection": economic_profits[-1],
+        "Present Value of Economic Profits": present_value,
+        "Continuing Value": continuing_value,
+        "Present Value of Continuing Value": continuing_present_value,
+        "Enterprise Value": enterprise_value,
+        "Equity Value": equity_value,
+        "Intrinsic Value": (
+            equity_value / shares_outstanding if shares_outstanding > 0 else np.nan
+        ),
+    }
+
+    return pd.DataFrame.from_dict(
+        components, orient="index", columns=[f"Periods = {periods}"]
+    )
+
+
 def get_graham_number(
     earnings_per_share: pd.Series | pd.DataFrame,
     book_value_per_share: pd.Series | pd.DataFrame,
@@ -251,14 +376,14 @@ def get_graham_intrinsic_value(
     Calculate the intrinsic value of a share with Benjamin Graham's growth formula, in the
     form he gave it in 1974 with the yield of high grade corporate bonds.
 
-    The formula is as follows:
-
-        Intrinsic Value = Earnings per Share x (8.5 + 2 x g) x 4.4 / Y
-
     Graham wrote g, the expected annual growth rate of the earnings over the next 7 to 10
     years, and Y, the current yield of AAA corporate bonds, in percent (5 for 5%), and 4.4 is
     the average AAA yield of 1962. Here both are decimals (0.05 for 5%), which the formula
     multiplies by 100 before it applies Graham's constants, so the value is the same.
+
+    The formula is as follows:
+
+        - Intrinsic Value = Earnings per Share * (8.5 + 2 * g * 100) * 4.4 / (Y * 100)
 
     Args:
         earnings_per_share (float | pd.Series | pd.DataFrame): The annual earnings per share.
@@ -382,7 +507,7 @@ def get_free_cash_flow_to_equity(
     The formula is as follows:
 
         - FCFE = Net Income + Depreciation and Amortization - Capital Expenditure -
-        Change in Net Working Capital + Net Borrowing
+          Change in Net Working Capital + Net Borrowing
 
     Also known as: FCFE, levered free cash flow.
 
@@ -449,17 +574,20 @@ def get_two_stage_dividend_discount_model(
     dividends settle into perpetual growth at a lower, more sustainable "stable" rate —
     valued with the Gordon Growth Model as a terminal value.
 
+    N is the number of high-growth periods (`high_growth_periods`), t runs from 1 to N, and
+    the formula is that without transition periods. With M transition periods, their
+    dividends are discounted the same way, the Terminal Value grows from the last transition
+    dividend and is discounted over N + M periods.
+
     The formula is as follows:
 
-        - Dividend Projection_t = Dividends Per Share * (1 + High Growth Rate)^t,
-        for t = 1, ..., High Growth Periods
-        - High-Growth Phase Present Value = Sum of Dividend Projection_t / (1 + Rate of
-        Return)^t
-        - Terminal Value = Dividend Projection_(High Growth Periods) * (1 + Stable Growth
-        Rate) / (Rate of Return - Stable Growth Rate)
-        - Terminal Value Present Value = Terminal Value / (1 + Rate of Return)^(High Growth
-        Periods)
-        - Intrinsic Value = High-Growth Phase Present Value + Terminal Value Present Value
+        - Dividend Projection_t = Dividends Per Share * (1 + High Growth Rate)^t
+        - High Growth Phase Present Value = sum(t=1..N, Dividend Projection_t / (1 + Rate of
+          Return)^t)
+        - Terminal Value = Dividend Projection_N * (1 + Stable Growth
+          Rate) / (Rate of Return - Stable Growth Rate)
+        - Terminal Value Present Value = Terminal Value / (1 + Rate of Return)^N
+        - Intrinsic Value = High Growth Phase Present Value + Terminal Value Present Value
 
     Also known as: two-stage DDM, two-stage dividend discount model.
 
@@ -599,12 +727,14 @@ def get_h_model(
     model in one closed-form expression: the Gordon Growth Model at the stable rate, plus
     the value of the extra growth during the decline.
 
+    H is the half-life of the high-growth period.
+
     The formula is as follows:
 
-        - H = High Growth Periods / 2 (the half-life of the high-growth period)
+        - H = High Growth Periods / 2
         - Intrinsic Value = Dividends Per Share * (1 + Stable Growth Rate) / (Rate of Return -
-        Stable Growth Rate) + Dividends Per Share * H * (High Growth Rate - Stable Growth Rate)
-        / (Rate of Return - Stable Growth Rate)
+          Stable Growth Rate) + Dividends Per Share * H * (High Growth Rate - Stable Growth Rate) /
+          (Rate of Return - Stable Growth Rate)
 
     Also known as: H-Model, Fuller-Hsia model.
 
@@ -656,14 +786,14 @@ def get_justified_price_to_earnings(
     leading: bool = False,
 ) -> pd.Series | pd.DataFrame:
     """
-    The justified Price-to-Earnings ratio is the P/E the Gordon Growth Model implies for a
+    The justified Price-to-Earnings ratio is the P/E (PE in the formula) the Gordon Growth Model implies for a
     company that pays out a constant share of its earnings, which grow at a constant rate.
 
     The formula is as follows:
 
-        - Justified Trailing P/E = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth
+        - Justified Trailing PE = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth
         Rate)
-        - Justified Leading P/E = Payout Ratio / (Rate of Return - Growth Rate)
+        - Justified Leading PE = Payout Ratio / (Rate of Return - Growth Rate)
 
     Args:
         payout_ratio (pd.Series | pd.DataFrame): The dividends as a share of the earnings.
@@ -690,12 +820,12 @@ def get_justified_price_to_book(
     growth_rate: pd.Series | pd.DataFrame,
 ) -> pd.Series | pd.DataFrame:
     """
-    The justified Price-to-Book ratio is the P/B the residual income model implies for a
+    The justified Price-to-Book ratio is the P/B (PB in the formula) the residual income model implies for a
     company with a constant Return on Equity whose book value grows at a constant rate.
 
     The formula is as follows:
 
-        - Justified P/B = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
+        - Justified PB = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
 
     Args:
         return_on_equity (pd.Series | pd.DataFrame): The Return on Equity, on the equity at the
@@ -881,6 +1011,110 @@ def get_implied_growth_rate(
         return np.nan
 
     return float(brentq(difference, lower, upper, maxiter=500))
+
+
+def get_competitive_advantage_period(
+    share_price: float,
+    net_operating_profit_after_taxes: float,
+    growth_rate: float,
+    return_on_new_invested_capital: float,
+    weighted_average_cost_of_capital: float,
+    cash_and_cash_equivalents: float,
+    total_debt: float,
+    shares_outstanding: float,
+    short_term_investments: float = 0.0,
+    minority_interest: float = 0.0,
+    preferred_stock: float = 0.0,
+    maximum_years: int = 100,
+) -> tuple[float, float]:
+    """
+    The market-implied competitive advantage period: the number of years of value-creating
+    growth the share price implies.
+
+    Mauboussin and Johnson (1997) split a company's value into the value of its current
+    operations, its NOPAT as a perpetuity without growth, and the value its future investments
+    create while it earns more than its cost of capital on them. The competitive advantage
+    period is how many years of such investments the share price pays for:
+
+        - Steady-State Value = NOPAT / WACC
+        - Investment_t = NOPAT * (1 + g)^(t-1) * g / RONIC
+        - Value Created_t = Investment_t * (RONIC - WACC) / (WACC * (1 + WACC)^t)
+        - Value(T) = (Steady-State Value + Sum of Value Created_t for t = 1 to T + Cash + Short Term
+          Investments - Total Debt - Minority Interest - Preferred Stock) / Shares Outstanding
+        - Competitive Advantage Period = the T at which Value(T) equals the share price
+
+    The period is interpolated within the year in which the value reaches the share price.
+
+    - Mauboussin, M. J. and Johnson, P. (1997). "Competitive Advantage Period: The Neglected
+      Value Driver." Financial Management, 26(2), 67-74.
+    - Rappaport, A. and Mauboussin, M. J. (2001). "Expectations Investing." Harvard Business
+      School Press, chapter 5.
+
+    Args:
+        share_price (float): The current share price.
+        net_operating_profit_after_taxes (float): The NOPAT of the latest year.
+        growth_rate (float): The yearly growth of the NOPAT during the period.
+        return_on_new_invested_capital (float): The return on the new investments (RONIC).
+        weighted_average_cost_of_capital (float): The discount rate.
+        cash_and_cash_equivalents (float): The cash and cash equivalents.
+        total_debt (float): The total debt.
+        shares_outstanding (float): The number of shares outstanding.
+        short_term_investments (float, optional): Added with the cash. Defaults to 0.0.
+        minority_interest (float, optional): Deducted with the debt. Defaults to 0.0.
+        preferred_stock (float, optional): Deducted with the debt. Defaults to 0.0.
+        maximum_years (int, optional): The longest period searched. Defaults to 100.
+
+    Returns:
+        tuple[float, float]: The steady-state value per share and the competitive advantage
+        period in years: 0 when the steady-state value alone reaches the share price, NaN when
+        the growth creates no value (a RONIC at or below the WACC, or no growth) or the share
+        price is not reached within the maximum years.
+    """
+    if not (
+        shares_outstanding > 0
+        and weighted_average_cost_of_capital > 0
+        and return_on_new_invested_capital > 0
+    ):
+        return np.nan, np.nan
+
+    net_cash = (
+        cash_and_cash_equivalents
+        + short_term_investments
+        - total_debt
+        - minority_interest
+        - preferred_stock
+    )
+    wacc = weighted_average_cost_of_capital
+    steady_state = (
+        net_operating_profit_after_taxes / wacc + net_cash
+    ) / shares_outstanding
+
+    if steady_state >= share_price:
+        return steady_state, 0.0
+
+    years = np.arange(1, maximum_years + 1)
+    investment = (
+        net_operating_profit_after_taxes
+        * (1 + growth_rate) ** (years - 1)
+        * growth_rate
+        / return_on_new_invested_capital
+    )
+    created = (
+        investment
+        * (return_on_new_invested_capital - wacc)
+        / (wacc * (1 + wacc) ** years)
+        / shares_outstanding
+    )
+    values = steady_state + np.cumsum(created)
+    reached = np.flatnonzero(values >= share_price)
+
+    if reached.size == 0 or created[reached[0]] <= 0:
+        return steady_state, np.nan
+
+    year = int(reached[0])
+    before = steady_state if year == 0 else values[year - 1]
+
+    return steady_state, float(year + (share_price - before) / created[year])
 
 
 def get_earnings_power_value(
@@ -1126,11 +1360,13 @@ def get_greenwald_maintenance_capital_expenditure(
     It is the capital expenditure minus the investment that the growth in revenue required
     at the company's ratio of fixed assets to revenue (the growth capital expenditure).
 
+    A fall in revenue needs no growth capital expenditure, and the maintenance capital
+    expenditure is at least 0.
+
     The formula is as follows:
 
-        - Growth Capital Expenditure = PP&E / Revenue * Change in Revenue (0 when revenue falls)
-        - Maintenance Capital Expenditure = Capital Expenditure - Growth Capital Expenditure,
-          at least 0
+        - Growth Capital Expenditure = PPE / Revenue * max(Change in Revenue, 0)
+        - Maintenance Capital Expenditure = max(Capital Expenditure - Growth Capital Expenditure, 0)
 
     Args:
         capital_expenditure (pd.Series | pd.DataFrame): The capital expenditure, positive.
@@ -1167,11 +1403,13 @@ def get_present_value_of_tax_shields(
     perpetual growth rate after them, with the firm. The tax shields are as risky as the
     debt that creates them, so Myers discounts them at the cost of debt.
 
+    N is the number of projection periods (`periods`) and g the perpetual growth rate.
+
     The formula is as follows:
 
-        - Tax Shield = Tax Rate × Cost of Debt × Total Debt
-        - Present Value of Tax Shields = Σ Tax Shield / (1 + Cost of Debt)ᵗ for t = 1 to Periods +
-        Tax Shield × (1 + g) / ((Cost of Debt − g) × (1 + Cost of Debt)^Periods)
+        - Tax Shield = Tax Rate * Cost of Debt * Total Debt
+        - Present Value of Tax Shields = sum(t=1..N, Tax Shield / (1 + Cost of Debt)^t) +
+          Tax Shield * (1 + g) / ((Cost of Debt - g) * (1 + Cost of Debt)^N)
 
     With g = 0 it is the Tax Rate × Total Debt of permanent debt (Modigliani and Miller, 1963).
     The rates are yearly rates, annually compounded.
@@ -1230,14 +1468,22 @@ def get_adjusted_present_value(
     a constant debt ratio, the APV values the operations and the financing apart, so it suits
     companies whose leverage changes, such as leveraged buyouts.
 
+    The Unlevered Firm Value is the DCF of the Free Cash Flow to Firm at the Unlevered Cost of
+    Capital (as get_intrinsic_value calculates it), with N the number of projection periods
+    (`periods`) and g the perpetual growth rate; the Present Value of Tax Shields is that of
+    get_present_value_of_tax_shields.
+
     The formula is as follows:
 
-        - Unlevered Firm Value = the DCF of the Free Cash Flow to Firm at the Unlevered Cost of
-        Capital (see get_intrinsic_value)
-        - Present Value of Tax Shields = see get_present_value_of_tax_shields
+        - Cash Flow Projection_t = Cash Flow * (1 + Growth Rate)^t
+        - Unlevered Firm Value = sum(t=1..N, Cash Flow Projection_t / (1 + Unlevered Cost of Capital)^t) +
+          Cash Flow Projection_N * (1 + g) / ((Unlevered Cost of Capital - g) * (1 + Unlevered Cost of Capital)^N)
+        - Tax Shield = Tax Rate * Cost of Debt * Total Debt
+        - Present Value of Tax Shields = sum(t=1..N, Tax Shield / (1 + Cost of Debt)^t) +
+          Tax Shield * (1 + g) / ((Cost of Debt - g) * (1 + Cost of Debt)^N)
         - Adjusted Present Value = Unlevered Firm Value + Present Value of Tax Shields
         - Equity Value = Adjusted Present Value + Cash and Cash Equivalents + Short Term
-        Investments − Total Debt − Minority Interest − Preferred Stock
+          Investments - Total Debt - Minority Interest - Preferred Stock
         - Intrinsic Value = Equity Value / Shares Outstanding
 
     The rates are yearly rates, annually compounded.
@@ -1334,9 +1580,10 @@ def get_frankel_lee_value(
 
     The formula is as follows:
 
-        - V = B₀ + (FROE₁ − r) × B₀ / (1 + r) + (FROE₂ − r) × B₁ / (1 + r)² + (FROE₃ − r) × B₂ / ((1 + r)² × r)
-        - FROEₜ = EPSₜ / Bₜ₋₁
-        - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+        - V = B_0 + (FROE_1 - r) * B_0 / (1 + r) + (FROE_2 - r) * B_1 / (1 + r)^2 + (FROE_3 - r) * B_2 /
+          ((1 + r)^2 * r)
+        - FROE_t = EPS_t / B(t-1)
+        - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
 
     Where B₀ is the book value per share today, EPSₜ the expected earnings per share of year t
     and r the cost of equity, a yearly rate, annually compounded.
@@ -1405,10 +1652,13 @@ def get_equity_duration(
 
     The formula is as follows:
 
-        - ROEₜ = Long-Run ROE + ρ_ROE^t × (ROE₀ − Long-Run ROE)
-        - Growthₜ = Long-Run Growth + ρ_growth^t × (Growth₀ − Long-Run Growth)
-        - Bₜ = Bₜ₋₁ × (1 + Growthₜ), Eₜ = ROEₜ × Bₜ₋₁, CFₜ = Eₜ − (Bₜ − Bₜ₋₁)
-        - Duration = Σ t × CFₜ / (1 + r)ᵗ / P + (T + (1 + r) / r) × (P − Σ CFₜ / (1 + r)ᵗ) / P
+        - ROE_t = Long Run ROE + rho_ROE^t * (ROE_0 - Long Run ROE)
+        - Growth_t = Long Run Growth + rho_Growth^t * (Growth_0 - Long Run Growth)
+        - B_t = B(t-1) * (1 + Growth_t)
+        - E_t = ROE_t * B(t-1)
+        - CF_t = E_t - (B_t - B(t-1))
+        - Duration = sum(t=1..T, t * CF_t / (1 + r)^t) / P + (T + (1 + r) / r) *
+          (P - sum(t=1..T, CF_t / (1 + r)^t)) / P
 
     Where the sums run over the forecast years t = 1 to T, P is the market value of equity and r
     the cost of equity, a yearly rate, annually compounded. The defaults are those of Dechow,
@@ -1437,9 +1687,9 @@ def get_equity_duration(
         long_run_sales_growth (float, optional): The sales growth the forecast reverts to.
             Defaults to 0.06.
         return_on_equity_persistence (float, optional): The yearly autoregressive coefficient of
-            the return on equity (ρ_ROE). Defaults to 0.57.
+            the return on equity (rho_ROE). Defaults to 0.57.
         sales_growth_persistence (float, optional): The yearly autoregressive coefficient of the
-            sales growth (ρ_growth). Defaults to 0.24.
+            sales growth (rho_Growth). Defaults to 0.24.
 
     Returns:
         float | pd.Series | pd.DataFrame: The equity duration in years, NaN where the book or
@@ -1489,9 +1739,14 @@ def get_value_driver_terminal_value(
     growth costs the reinvestment it needs, g / RONIC of the profit, so growth only adds value
     when the new capital earns more than its cost.
 
-    - Terminal Value = NOPAT(T+1) * (1 - g / RONIC) / (WACC - g)
+    NOPAT_{T+1} is the NOPAT of the first year after the projection and g the perpetual growth
+    rate.
 
-    With RONIC equal to the WACC the growth adds nothing and the value is NOPAT(T+1) / WACC.
+    The formula is as follows:
+
+        - Terminal Value = NOPAT_{T+1} * (1 - g / RONIC) / (WACC - g)
+
+    With RONIC equal to the WACC the growth adds nothing and the value is NOPAT_{T+1} / WACC.
 
     - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the
       Value of Companies." Wiley, 7th edition, chapter 14.
@@ -1531,9 +1786,11 @@ def get_walter_value(
     The value of a share in Walter's (1956) dividend model: the dividend paid as a perpetuity,
     plus the earnings retained, which earn the company's return on equity forever.
 
-    - Value = (D + (r / k) * (E - D)) / k
+    The formula is as follows:
 
-    with D the dividend per share, E the earnings per share, r the return on equity and k the
+        - Value = (D + (r / k) * (E - D)) / k
+
+    With D the dividend per share, E the earnings per share, r the return on equity and k the
     rate of return. Retaining earnings adds value when r exceeds k and destroys it when r is
     below k; with r = k the value is E / k whatever the payout.
 

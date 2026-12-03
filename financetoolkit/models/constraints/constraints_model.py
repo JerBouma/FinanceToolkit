@@ -24,12 +24,12 @@ def get_cash_flow_to_capital(
 
     It is the cash flow (income before extraordinary items plus depreciation and
     amortization) relative to the net property, plant and equipment at the start of the
-    period.
+    period (Lagged Net PPE).
 
     The formula is as follows:
 
         - Cash Flow to Capital = (Income Before Extraordinary Items + Depreciation and
-          Amortization) / Lagged Net PP&E
+          Amortization) / Lagged Net PPE
 
     Args:
         income_before_extraordinary_items (pd.Series | pd.DataFrame): The income before
@@ -94,8 +94,8 @@ def get_debt_to_total_capital(
 
     The formula is as follows:
 
-        - Debt to Total Capital = (Long-Term Debt + Short-Term Debt) /
-          (Long-Term Debt + Short-Term Debt + Stockholders' Equity)
+        - Debt to Total Capital = (Long Term Debt + Short Term Debt) /
+          (Long Term Debt + Short Term Debt + Stockholders Equity)
 
     Args:
         short_term_debt (pd.Series | pd.DataFrame): The debt in current liabilities
@@ -120,11 +120,13 @@ def get_dividends_to_capital(
 ) -> pd.Series | pd.DataFrame:
     """
     The dividends to capital of the Kaplan-Zingales index: the common and preferred
-    dividends relative to the net property, plant and equipment at the start of the period.
+    dividends relative to the net property, plant and equipment at the start of the period
+    (Lagged Net PPE). The dividends count by their size, as cash flow statements report
+    the dividends paid as a negative amount.
 
     The formula is as follows:
 
-        - Dividends to Capital = (Common Dividends + Preferred Dividends) / Lagged Net PP&E
+        - Dividends to Capital = abs(Common Dividends + Preferred Dividends) / Lagged Net PPE
 
     Args:
         dividends (pd.Series | pd.DataFrame): The common and preferred dividends (Compustat
@@ -145,11 +147,12 @@ def get_cash_to_capital(
 ) -> pd.Series | pd.DataFrame:
     """
     The cash to capital of the Kaplan-Zingales index: the cash and short-term investments
-    relative to the net property, plant and equipment at the start of the period.
+    relative to the net property, plant and equipment at the start of the period (Lagged Net
+    PPE).
 
     The formula is as follows:
 
-        - Cash to Capital = Cash and Short-Term Investments / Lagged Net PP&E
+        - Cash to Capital = Cash and Short Term Investments / Lagged Net PPE
 
     Args:
         cash_and_short_term_investments (pd.Series | pd.DataFrame): The cash and short-term
@@ -269,7 +272,7 @@ def get_long_term_debt_to_total_assets(
 
     The formula is as follows:
 
-        - TLTD = Long-Term Debt / Total Assets
+        - TLTD = Long Term Debt / Total Assets
 
     Args:
         long_term_debt (pd.Series | pd.DataFrame): The long-term debt.
@@ -291,7 +294,7 @@ def get_log_of_total_assets_in_millions(
 
     The formula is as follows:
 
-        - LNTA = ln(Total Assets / 1,000,000)
+        - LNTA = ln(Total Assets / 1000000)
 
     Args:
         total_assets (pd.Series | pd.DataFrame): The total assets in currency units.
@@ -314,11 +317,12 @@ def get_industry_sales_growth(
 
     Per period, the average sales growth of the firms in each firm's industry, the firm
     itself included. A firm without an industry is its own industry, so it gets its own
-    sales growth.
+    sales growth. ISG_{j,t} is the industry sales growth of industry j in period t, N_{j,t}
+    the number of firms i in industry j with a sales growth in period t.
 
     The formula is as follows:
 
-        - ISG (industry j, period t) = mean of Sales Growth (i, t) over the firms i in j
+        - ISG_{j,t} = sum(i=1..N_{j,t}, Sales Growth_{i,t}) / N_{j,t}
 
     Args:
         sales_growth (pd.DataFrame): The sales growth per ticker (rows) and period
@@ -397,7 +401,7 @@ def get_size_age_size(
 
     The formula is as follows:
 
-        - Size = ln(min(Total Assets / 1,000,000 / Price Level, 4,500))
+        - Size = ln(min(Total Assets / 1000000 / Price Level, 4500))
 
     Args:
         total_assets (pd.Series | pd.DataFrame): The total assets in currency units.

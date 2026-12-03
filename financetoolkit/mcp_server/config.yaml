@@ -431,7 +431,7 @@ hosted_limits:
 # indicator and how to read and narrow the answers before its first call.
 # ──────────────────────────────────────────────────────────────────────────────
 instructions: >-
-  The Finance Toolkit calculates financial data with 1300+ metrics: prices and
+  The Finance Toolkit calculates financial data with 1400+ metrics: prices and
   financial statements, ratios, valuation and risk models, performance, technical
   indicators, options and bonds, econometrics and macroeconomic data by country. Each
   tool groups indicators of one kind; pass the indicator by name (e.g. valuation with
@@ -758,7 +758,7 @@ tool_groups:
 
   - tool_name:      "profitability"
     display_name:   "Profitability Ratios"
-    description:    "Profitability ratios from the financial statements: gross, operating, net, EBITDA, free cash flow and pre-tax margins, ROE, cash ROE, ROA, operating and cash ROA, ROIC, ROCE, cash ROIC, return on tangible assets, effective and cash tax rates, interest coverage, income quality (cash to net or operating income), FCF conversion, the DuPont burdens, the profitability factors (Novy-Marx gross profitability, Fama-French operating profitability, cash-based operating profitability, Ball's R&D-adjusted operating profitability, percent accruals), the tax to book income ratio, tax expense surprise, dirty surplus (other comprehensive income) and the Nissim-Penman ratios (RNOA, net borrowing cost, financial leverage). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='profitability'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Profitability ratios from the financial statements: gross, operating, net, EBITDA, free cash flow and pre-tax margins, ROE, cash ROE, ROA, operating and cash ROA, ROIC, ROCE, cash ROIC, return on tangible assets, effective and cash tax rates, interest coverage, income quality (cash to net or operating income), FCF conversion, the DuPont burdens, the profitability factors (Novy-Marx gross profitability, Fama-French operating profitability, cash-based operating profitability, Ball's R&D-adjusted operating profitability, percent accruals), the tax to book income ratio, tax expense surprise, dirty surplus (other comprehensive income) and the Nissim-Penman ratios (RNOA, net borrowing cost or with method='pre_tax' the interest expense over the average debt, financial leverage). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='profitability'. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "ratios"
     category:       "ticker"
     currency:       true
@@ -1080,12 +1080,126 @@ tool_groups:
   # ── Single-module ticker tools ───────────────────────────────────────────
   - tool_name:    "models"
     display_name: "Financial Models"
-    description:  "Financial models of companies from their statements and prices: WACC, DuPont and Nissim-Penman decompositions, enterprise value breakdown, valuation (DCF with a perpetuity, value driver or exit multiple terminal value and its history, FCFE DCF at the cost of equity with cash_flow_type='Free Cash Flow to Equity', adjusted present value (APV), reverse and Monte Carlo DCF, Gordon growth (dividends, total payout or Walter), H-model, two-stage dividend discount, earnings power value, justified multiples, Graham number and intrinsic value, EVA, PVGO, implied cost of capital (Easton, Gebhardt-Lee-Swaminathan, Claus-Thomas, Ohlson-Juettner-Nauroth, Gordon, average), Frankel-Lee V/P, equity duration, analyst forecast dispersion (EPS, revenue or EBITDA), analyst growth forecast (short and long term), peer comparison), distress and credit (Altman Z with its original, private, non-manufacturing and emerging models, Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default (and its iterative KMV, naive, Black-Cox and CreditGrades variants with method=), Campbell-Hilscher-Szilagyi, Shumway, synthetic credit rating), quality and manipulation scores (Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, value composite score, accruals and their Richardson components, Givoly-Hayn conservatism, Leuz earnings management (get_earnings_attributes method='leuz'), Benford's law FSD score, earnings increase streak and consistency, Graham criteria, magic formula), financial constraints (KZ, WW, SA), growth and capital (sustainable, internal and fundamental growth, ROIIC, unlevered beta (Hamada, Harris-Pringle, Miles-Ezzell), bottom-up beta (Damodaran industry betas), Fama-French three-factor cost of equity, capitalized R&D, organization capital (Eisfeldt-Papanikolaou, capitalized SG&A), CFROI, owner earnings, rule of 40) and return decomposition. The valuation models need no inputs: the discount rates default to each company's cost of equity or WACC and the growth to its own history; rate_of_return=, growth_rate= and the like override them, as one number or per ticker ({'AAPL': 0.08}). The scores that rank tickers against each other (magic formula, Mohanram G, quality and value scores, Whited-Wu) need the peers in tickers=. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_factor_analysis measures the predictive power of the models across ten or more tickers (metrics='scores' by default, or 'all'). Some need history before start_date: get_capitalized_research_and_development (amortization_years), get_accrual_quality (10 years) and get_discretionary_accruals (12 years). get_graham_intrinsic_value needs a FRED API key unless bond_yield= is given; get_implied_cost_of_capital, get_frankel_lee_value, get_analyst_forecast_dispersion and get_analyst_growth_forecast need a Premium FMP subscription (analyst estimates). On quarterly data the distress scores use a trailing year (trailing=1 for single quarters). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Valuation of companies from their statements and prices: DCF with a perpetuity, value driver or exit multiple terminal value and its history, FCFE DCF at the cost of equity with cash_flow_type='Free Cash Flow to Equity', adjusted present value (APV), economic profit valuation (cash_flow_type='Economic Profit'), reverse DCF (implied growth or competitive advantage period with method=) and Monte Carlo DCF, Gordon growth (dividends, total payout or Walter), H-model, two-stage dividend discount, residual income, earnings power value, justified multiples, Graham number and intrinsic value, EVA and EVA momentum, MVA, PVGO, Tobin's q, normalized (mid-cycle) earnings, Lintner dividend model, relative valuation regression of P/E, P/B or P/S across the tickers (needs many peers), Frankel-Lee V/P, equity duration, enterprise value breakdown, free cash flow to the firm and to equity, ROIIC, capitalized R&D, organization capital (Eisfeldt-Papanikolaou, capitalized SG&A), CFROI, owner earnings, analyst forecast dispersion (EPS, revenue or EBITDA), analyst growth forecast (short and long term) and peer comparison. WACC, betas and the cost of equity are in cost_of_capital, distress and credit models in distress_models, quality scores, DuPont and growth rates in quality_models. The valuation models need no inputs: the discount rates default to each company's cost of equity or WACC and the growth to its own history; rate_of_return=, growth_rate= and the like override them, as one number or per ticker ({'AAPL': 0.08}). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_capitalized_research_and_development needs history before start_date (amortization_years). get_graham_intrinsic_value needs a FRED API key unless bond_yield= is given; get_frankel_lee_value, get_analyst_forecast_dispersion and get_analyst_growth_forecast need a Premium FMP subscription (analyst estimates). search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "models"
     category:     "ticker"
     currency:     true
     basket:       true
     risk_free_rate: true
+    # The cost of capital, distress and quality models are tools of their own, so each
+    # tool stays within the size of one tool in the listing; a new method goes in one
+    # of the four lists.
+    method_override:
+      - "get_adjusted_present_value"
+      - "get_analyst_forecast_dispersion"
+      - "get_analyst_growth_forecast"
+      - "get_capitalized_research_and_development"
+      - "get_cash_flow_return_on_investment"
+      - "get_earnings_power_value"
+      - "get_economic_value_added"
+      - "get_enterprise_value_breakdown"
+      - "get_equity_duration"
+      - "get_frankel_lee_value"
+      - "get_free_cash_flow_to_equity"
+      - "get_free_cash_flow_to_firm"
+      - "get_gordon_growth_model"
+      - "get_graham_intrinsic_value"
+      - "get_graham_number"
+      - "get_h_model"
+      - "get_intrinsic_valuation"
+      - "get_justified_multiples"
+      - "get_lintner_dividend_model"
+      - "get_market_value_added"
+      - "get_monte_carlo_intrinsic_valuation"
+      - "get_normalized_earnings"
+      - "get_organization_capital"
+      - "get_owner_earnings"
+      - "get_peer_comparison"
+      - "get_present_value_of_growth_opportunities"
+      - "get_relative_valuation"
+      - "get_residual_income"
+      - "get_return_on_incremental_invested_capital"
+      - "get_reverse_discounted_cash_flow"
+      - "get_tobins_q_ratio"
+      - "get_two_stage_dividend_discount_model"
+
+  - tool_name:    "cost_of_capital"
+    display_name: "Cost of Capital"
+    description:  "Cost of capital of companies from their statements and prices: the weighted average cost of capital (WACC) with its cost of equity and after-tax cost of debt (book debt, or debt_value='market' for the debt valued as a bond at its synthetic rating's cost of debt), the optimal capital structure (the WACC at debt ratios of 0% to 90% with Damodaran's synthetic ratings), unlevered beta (Hamada, Harris-Pringle, Miles-Ezzell), bottom-up beta (Damodaran industry betas), the Fama-French three-factor cost of equity and the implied cost of capital (Easton, Gebhardt-Lee-Swaminathan, Claus-Thomas, Ohlson-Juettner-Nauroth, Gordon, average). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_implied_cost_of_capital needs a Premium FMP subscription (analyst estimates). search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_bottom_up_beta"
+      - "get_fama_french_cost_of_equity"
+      - "get_implied_cost_of_capital"
+      - "get_optimal_capital_structure"
+      - "get_unlevered_beta"
+      - "get_weighted_average_cost_of_capital"
+
+  - tool_name:    "distress_models"
+    display_name: "Distress Models"
+    description:  "Distress, credit and financial constraint models of companies from their statements and prices: Altman Z with its original, private, non-manufacturing and emerging models, Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default (and its iterative KMV, naive, Black-Cox and CreditGrades variants with method=), Campbell-Hilscher-Szilagyi, Shumway, Damodaran's synthetic credit rating, and the financial constraint indexes of Kaplan-Zingales, Whited-Wu and Hadlock-Pierce (size-age). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). On quarterly data the distress scores use a trailing year (trailing=1 for single quarters). The Whited-Wu index ranks tickers against each other, so it needs the peers in tickers=. get_factor_analysis in quality_models measures the predictive power of these scores. search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_altman_z_score"
+      - "get_campbell_hilscher_szilagyi_score"
+      - "get_fulmer_h_score"
+      - "get_grover_score"
+      - "get_kaplan_zingales_index"
+      - "get_merton_distance_to_default"
+      - "get_ohlson_o_score"
+      - "get_shumway_score"
+      - "get_size_age_index"
+      - "get_springate_score"
+      - "get_synthetic_credit_rating"
+      - "get_taffler_z_score"
+      - "get_whited_wu_index"
+      - "get_zmijewski_score"
+
+  - tool_name:    "quality_models"
+    display_name: "Quality Models"
+    description:  "Quality, earnings quality and profitability models of companies from their statements and prices: Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, value composite score, accruals and their Richardson components, accrual quality, discretionary accruals, Givoly-Hayn conservatism, Leuz earnings management (get_earnings_attributes method='leuz'), Benford's law FSD score, earnings increase streak and consistency, Graham criteria, magic formula, the DuPont and Nissim-Penman decompositions of the return on equity, sustainable, internal and fundamental growth, return decomposition (EPS growth and P/E change) and the rule of 40. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). The scores that rank tickers against each other (magic formula, Mohanram G, quality and value scores) need the peers in tickers=. get_accrual_quality needs 10 years of history before start_date and get_discretionary_accruals 12. get_factor_analysis measures the predictive power of the models (of this tool, distress_models and models) across ten or more tickers (metrics='scores' by default, or 'all'). search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_accounting_conservatism"
+      - "get_accrual_components"
+      - "get_accrual_quality"
+      - "get_accruals_ratio"
+      - "get_beneish_m_score"
+      - "get_benford_score"
+      - "get_dechow_f_score"
+      - "get_discretionary_accruals"
+      - "get_dupont_analysis"
+      - "get_earnings_attributes"
+      - "get_earnings_consistency"
+      - "get_factor_analysis"
+      - "get_fundamental_growth_rate"
+      - "get_graham_criteria"
+      - "get_internal_growth_rate"
+      - "get_magic_formula"
+      - "get_mohanram_g_score"
+      - "get_montier_c_score"
+      - "get_nissim_penman_decomposition"
+      - "get_piotroski_score"
+      - "get_quality_score"
+      - "get_return_decomposition"
+      - "get_rule_of_40"
+      - "get_sustainable_growth_rate"
+      - "get_value_score"
 
   - tool_name:    "performance"
     display_name: "Performance Metrics"
@@ -1417,7 +1531,7 @@ tool_groups:
   # confidence indices, house/rent prices, exchange rates, share prices.
   - tool_name:       "macroeconomics"
     display_name:    "General Economy"
-    description:     "Macroeconomic data by country: GDP and its growth, consumption, investment, trade, CPI and inflation (with core and components; Cleveland Fed median and trimmed-mean CPI), producer, export and import prices, purchasing power, confidence, house, rent and commercial real estate prices, exchange rates (each currency per US dollar; for a pair such as EURUSD use market_data), money supply, savings and household debt, output gap, real interest rates, crisis indicators, credit gaps and debt service, international investment position, reserves, capacity utilization, commodity prices, futures curves and term structure, chokepoint transits, implied volatility indices, financial stress (OFR) and conditions (Chicago Fed NFCI, ANFCI) indices, economic policy uncertainty and geopolitical risk indices, regulators' stress test scenarios and a pension scenario set, long-run asset returns, Shiller's data with the Excess CAPE Yield and the equity-bond yield gap (Fed model), the Bank of England's millennium of data, US-only series (industrial production, the Chicago Fed National Activity Index, the Atlanta Fed's GDPNow nowcast, recessions, retail sales, housing starts, real personal income) and the economic calendar (High impact releases from 23 days back to 7 ahead unless impact=, events= or start_date/end_date say otherwise; keep it to a few weeks). Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Every rate and ratio is a decimal fraction, not a percentage: an inflation rate of 4.1% comes back as 0.041; multiply by 100 to present percentages. rolling=N smooths and trailing=N sums the series. Several need no countries (commodity prices and futures, chokepoint transits, Shiller data and the yields from it, supply chain pressure, implied volatility, the OFR, NFCI and national activity indices, GDPNow); the NFCI, national activity index and GDPNow require a FRED API key. get_long_run_asset_returns requires accept_licence=true (non-commercial licence); get_millennium_of_macroeconomic_data needs an early start_date (e.g. '1700-01-01'); the first call of get_scenario_set takes one to two minutes. China's producer prices: get_economic_calendar with events='Producer Price'. point_in_time=true (with a FRED API key) gives the US series of FRED as first published, indexed by the day each was published, for backtests: CPI and inflation, producer, export and import prices, retail sales, industrial production, housing starts, real personal income, the recession indicator, commercial real estate prices, the Chicago Fed indices and GDPNow; other indicators and countries are left out. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Macroeconomic data by country: GDP and its growth, consumption, investment, trade, CPI and inflation (with core and components, US PCE and core PCE, horizon= for 3- or 6-month annualized; Cleveland Fed median and trimmed-mean CPI), producer, export and import prices, terms of trade, purchasing power, confidence, house, rent and commercial real estate prices (price-to-income and price-to-rent with measure=), exchange rates (each currency per US dollar; for a pair such as EURUSD use market_data), money supply (method= velocity or excess growth), savings and household debt, output gap, US corporate profits, real interest rates (natural_rate_gap=true for the gap to r-star), crisis indicators, credit gaps, credit impulse and debt service, international investment position, reserves, capacity utilization, commodity prices, futures curves and term structure, chokepoint transits, implied volatility indices, financial stress (OFR) and conditions (Chicago Fed NFCI, ANFCI) indices, economic policy uncertainty and geopolitical risk indices, regulators' stress test scenarios and a pension scenario set, long-run asset returns, Shiller's data with the Excess CAPE Yield and the equity-bond yield gap (Fed model), Damodaran's implied equity risk premium of the S&P 500 (monthly or yearly), the Bank of England's millennium of data, US-only series (industrial production, the Chicago Fed National Activity Index, the Atlanta Fed's GDPNow nowcast, recessions, retail sales, housing starts, real personal income) and the economic calendar (High impact releases from 23 days back to 7 ahead unless impact=, events= or start_date/end_date say otherwise; keep it to a few weeks). Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Every rate and ratio is a decimal fraction, not a percentage: an inflation rate of 4.1% comes back as 0.041; multiply by 100 to present percentages. rolling=N smooths and trailing=N sums the series. Several need no countries (commodity prices and futures, chokepoint transits, Shiller data and the yields from it, the implied equity risk premium, supply chain pressure, implied volatility, the OFR, NFCI and national activity indices, GDPNow); the NFCI, national activity index and GDPNow require a FRED API key. get_long_run_asset_returns requires accept_licence=true (non-commercial licence); get_millennium_of_macroeconomic_data needs an early start_date (e.g. '1700-01-01'); the first call of get_scenario_set takes one to two minutes. China's producer prices: get_economic_calendar with events='Producer Price'. point_in_time=true (with a FRED API key) gives the US series of FRED as first published, indexed by the day each was published, for backtests: CPI and inflation, producer, export and import prices, retail sales, industrial production, housing starts, real personal income, the recession indicator, commercial real estate prices, the Chicago Fed indices and GDPNow; other indicators and countries are left out. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "economics"
     category:        "standalone"
     index_category:  "macroeconomics"
@@ -1443,6 +1557,7 @@ tool_groups:
       - "get_gross_domestic_product_growth"
       - "get_shiller_stock_market_data"
       - "get_excess_cape_yield"
+      - "get_implied_equity_risk_premium"
       - "get_equity_bond_yield_gap"
       - "get_supply_chain_pressure_index"
       - "get_house_prices"
@@ -1473,6 +1588,9 @@ tool_groups:
       - "get_credit_to_gdp_gap"
       - "get_debt_service_ratio"
       - "get_credit_to_gdp_ratio"
+      - "get_credit_impulse"
+      - "get_terms_of_trade"
+      - "get_corporate_profits"
       - "get_commodity_forward_curve"
       - "get_commodity_prices"
       - "get_chokepoint_transits"
@@ -1541,7 +1659,7 @@ tool_groups:
   # Unemployment, labour productivity, population, poverty, income inequality.
   - tool_name:       "jobs"
     display_name:    "Jobs & Society"
-    description:     "Labour and social data by country: unemployment and job vacancy rates, the Sahm rule recession indicator (monthly, per country), labour productivity, unit labour costs, population, poverty, income inequality and life tables (one or two countries at a time), and US-only series (jobless claims, insured unemployment, nonfarm payrolls) that return a 'United States' column whatever countries= says. Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Rates are decimal fractions. rolling=N smooths and trailing=N sums the series. The US job vacancy and payroll history beyond three years needs a FRED API key. point_in_time=true (with a FRED API key) gives US payrolls, jobless claims, the insured unemployment rate and the job vacancy rate as first published, indexed by the day each was published; other indicators and countries are left out. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Labour and social data by country: unemployment and job vacancy rates, the unemployment gap to the CBO natural rate (gap=true, US, FRED API key), labour market tightness (vacancies per unemployed), Okun's law (window= for a rolling one), wage growth (US hourly earnings, Eurostat labour cost index; real=true after inflation), labour force participation and employment-to-population, the labour income share, the Sahm rule recession indicator (monthly, per country), labour productivity, unit labour costs, population, poverty, income inequality and life tables (one or two countries at a time), and US-only series (jobless claims, insured unemployment, nonfarm payrolls) that return a 'United States' column whatever countries= says. Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Rates are decimal fractions. rolling=N smooths and trailing=N sums the series. The US job vacancy and payroll history beyond three years needs a FRED API key. point_in_time=true (with a FRED API key) gives US payrolls, jobless claims, the insured unemployment rate and the job vacancy rate as first published, indexed by the day each was published; other indicators and countries are left out. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "economics"
     category:        "standalone"
     index_category:  "jobs"
@@ -1555,6 +1673,11 @@ tool_groups:
       - "get_unemployment_rate"
       - "get_sahm_rule"
       - "get_job_vacancy_rate"
+      - "get_labour_market_tightness"
+      - "get_okuns_law"
+      - "get_wage_growth"
+      - "get_labour_force_participation"
+      - "get_labour_share"
       - "get_life_table"
       - "get_nonfarm_payrolls"
       - "get_initial_jobless_claims"
@@ -1859,7 +1982,7 @@ utility_tools:
     description: "List the tools of a category with their indicator and metric counts."
 
   - tool_name: "search_metrics"
-    description: "Fuzzy keyword search across the indicators of all 1300+ available metrics."
+    description: "Fuzzy keyword search across the indicators of all 1400+ available metrics."
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -2152,12 +2275,12 @@ prompts:
       insurers and other financial companies are assessed apart from the rest.
       2. For companies that are not financial, with quarterly=true and limit=-1 unless
       said otherwise:
-      models get_altman_z_score with zone=true and show_columns='Altman Z-Score,Zone', with
+      distress_models get_altman_z_score with zone=true and show_columns='Altman Z-Score,Zone', with
       method='original' for manufacturers and method='non-manufacturing' (Altman's Z'') for
       the rest, as the original was estimated on manufacturers only;
-      models get_piotroski_score with limit=-2 (yearly; nine tests, 8 or 9 strong, 0 to 2
+      quality_models get_piotroski_score with limit=-2 (yearly; nine tests, 8 or 9 strong, 0 to 2
       weak);
-      models get_synthetic_credit_rating (yearly) with
+      distress_models get_synthetic_credit_rating (yearly) with
       show_columns='Rating,Interest Coverage Ratio,Default Spread': Damodaran's rating
       from the interest coverage;
       solvency with indicator=['get_net_debt_to_ebitda_ratio',
@@ -2166,7 +2289,7 @@ prompts:
       are funds from operations to debt and debt to EBITDA (FFO needs the interest paid,
       which not every company reports);
       liquidity with indicator=['get_current_ratio', 'get_quick_ratio'];
-      models get_merton_distance_to_default (yearly) with
+      distress_models get_merton_distance_to_default (yearly) with
       show_columns='Distance to Default': the market's view, in standard deviations of the
       asset value from default (the probabilities it implies are tiny for most large
       companies, so compare the distances).

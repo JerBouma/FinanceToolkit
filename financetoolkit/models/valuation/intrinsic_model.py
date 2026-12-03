@@ -32,18 +32,21 @@ def get_intrinsic_value(
     terminal value off the final projection, and discounts every projected cash flow back to
     the present at the weighted average cost of capital.
 
+    Cash Flow Projection_0 is the base cash flow and N the number of periods (`periods`); a
+    `terminal_value` that is given replaces the second line.
+
     The formula is as follows:
 
-        - Cash Flow Projection_t = Cash Flow_t-1 * (1 + Growth Rate)
-        - Terminal Value = Last Cash Flow Projection * (1 + Perpetual Growth Rate) /
-        (Weighted Average Cost of Capital — Perpetual Growth Rate)
-        - Present Value of Cash Flows = Sum of Cash Flow Projection_t / (1 + Weighted Average
-        Cost of Capital)^t for t = 1 to Periods
+        - Cash Flow Projection_t = Cash Flow Projection(t-1) * (1 + Growth Rate)
+        - Terminal Value = Cash Flow Projection_N * (1 + Perpetual Growth Rate) /
+          (Weighted Average Cost of Capital - Perpetual Growth Rate)
+        - Present Value of Cash Flows = sum(t=1..N, Cash Flow Projection_t / (1 + Weighted
+          Average Cost of Capital)^t)
         - Present Value of Terminal Value = Terminal Value / (1 + Weighted Average Cost of
-        Capital)^Periods
+          Capital)^N
         - Enterprise Value = Present Value of Cash Flows + Present Value of Terminal Value
-        - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments —
-        Total Debt — Minority Interest — Preferred Stock
+        - Equity Value = Enterprise Value + Cash and Cash Equivalents + Short Term Investments -
+          Total Debt - Minority Interest - Preferred Stock
         - Intrinsic Value = Equity Value / Total Shares Outstanding
 
     Args:
@@ -251,14 +254,14 @@ def get_graham_intrinsic_value(
     Calculate the intrinsic value of a share with Benjamin Graham's growth formula, in the
     form he gave it in 1974 with the yield of high grade corporate bonds.
 
-    The formula is as follows:
-
-        Intrinsic Value = Earnings per Share x (8.5 + 2 x g) x 4.4 / Y
-
     Graham wrote g, the expected annual growth rate of the earnings over the next 7 to 10
     years, and Y, the current yield of AAA corporate bonds, in percent (5 for 5%), and 4.4 is
     the average AAA yield of 1962. Here both are decimals (0.05 for 5%), which the formula
     multiplies by 100 before it applies Graham's constants, so the value is the same.
+
+    The formula is as follows:
+
+        - Intrinsic Value = Earnings per Share * (8.5 + 2 * g * 100) * 4.4 / (Y * 100)
 
     Args:
         earnings_per_share (float | pd.Series | pd.DataFrame): The annual earnings per share.
@@ -382,7 +385,7 @@ def get_free_cash_flow_to_equity(
     The formula is as follows:
 
         - FCFE = Net Income + Depreciation and Amortization - Capital Expenditure -
-        Change in Net Working Capital + Net Borrowing
+          Change in Net Working Capital + Net Borrowing
 
     Also known as: FCFE, levered free cash flow.
 
@@ -449,17 +452,20 @@ def get_two_stage_dividend_discount_model(
     dividends settle into perpetual growth at a lower, more sustainable "stable" rate —
     valued with the Gordon Growth Model as a terminal value.
 
+    N is the number of high-growth periods (`high_growth_periods`), t runs from 1 to N, and
+    the formula is that without transition periods. With M transition periods, their
+    dividends are discounted the same way, the Terminal Value grows from the last transition
+    dividend and is discounted over N + M periods.
+
     The formula is as follows:
 
-        - Dividend Projection_t = Dividends Per Share * (1 + High Growth Rate)^t,
-        for t = 1, ..., High Growth Periods
-        - High-Growth Phase Present Value = Sum of Dividend Projection_t / (1 + Rate of
-        Return)^t
-        - Terminal Value = Dividend Projection_(High Growth Periods) * (1 + Stable Growth
-        Rate) / (Rate of Return - Stable Growth Rate)
-        - Terminal Value Present Value = Terminal Value / (1 + Rate of Return)^(High Growth
-        Periods)
-        - Intrinsic Value = High-Growth Phase Present Value + Terminal Value Present Value
+        - Dividend Projection_t = Dividends Per Share * (1 + High Growth Rate)^t
+        - High Growth Phase Present Value = sum(t=1..N, Dividend Projection_t / (1 + Rate of
+          Return)^t)
+        - Terminal Value = Dividend Projection_N * (1 + Stable Growth
+          Rate) / (Rate of Return - Stable Growth Rate)
+        - Terminal Value Present Value = Terminal Value / (1 + Rate of Return)^N
+        - Intrinsic Value = High Growth Phase Present Value + Terminal Value Present Value
 
     Also known as: two-stage DDM, two-stage dividend discount model.
 
@@ -599,12 +605,14 @@ def get_h_model(
     model in one closed-form expression: the Gordon Growth Model at the stable rate, plus
     the value of the extra growth during the decline.
 
+    H is the half-life of the high-growth period.
+
     The formula is as follows:
 
-        - H = High Growth Periods / 2 (the half-life of the high-growth period)
+        - H = High Growth Periods / 2
         - Intrinsic Value = Dividends Per Share * (1 + Stable Growth Rate) / (Rate of Return -
-        Stable Growth Rate) + Dividends Per Share * H * (High Growth Rate - Stable Growth Rate)
-        / (Rate of Return - Stable Growth Rate)
+          Stable Growth Rate) + Dividends Per Share * H * (High Growth Rate - Stable Growth Rate) /
+          (Rate of Return - Stable Growth Rate)
 
     Also known as: H-Model, Fuller-Hsia model.
 
@@ -656,14 +664,14 @@ def get_justified_price_to_earnings(
     leading: bool = False,
 ) -> pd.Series | pd.DataFrame:
     """
-    The justified Price-to-Earnings ratio is the P/E the Gordon Growth Model implies for a
+    The justified Price-to-Earnings ratio is the P/E (PE in the formula) the Gordon Growth Model implies for a
     company that pays out a constant share of its earnings, which grow at a constant rate.
 
     The formula is as follows:
 
-        - Justified Trailing P/E = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth
+        - Justified Trailing PE = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth
         Rate)
-        - Justified Leading P/E = Payout Ratio / (Rate of Return - Growth Rate)
+        - Justified Leading PE = Payout Ratio / (Rate of Return - Growth Rate)
 
     Args:
         payout_ratio (pd.Series | pd.DataFrame): The dividends as a share of the earnings.
@@ -690,12 +698,12 @@ def get_justified_price_to_book(
     growth_rate: pd.Series | pd.DataFrame,
 ) -> pd.Series | pd.DataFrame:
     """
-    The justified Price-to-Book ratio is the P/B the residual income model implies for a
+    The justified Price-to-Book ratio is the P/B (PB in the formula) the residual income model implies for a
     company with a constant Return on Equity whose book value grows at a constant rate.
 
     The formula is as follows:
 
-        - Justified P/B = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
+        - Justified PB = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
 
     Args:
         return_on_equity (pd.Series | pd.DataFrame): The Return on Equity, on the equity at the
@@ -1126,11 +1134,13 @@ def get_greenwald_maintenance_capital_expenditure(
     It is the capital expenditure minus the investment that the growth in revenue required
     at the company's ratio of fixed assets to revenue (the growth capital expenditure).
 
+    A fall in revenue needs no growth capital expenditure, and the maintenance capital
+    expenditure is at least 0.
+
     The formula is as follows:
 
-        - Growth Capital Expenditure = PP&E / Revenue * Change in Revenue (0 when revenue falls)
-        - Maintenance Capital Expenditure = Capital Expenditure - Growth Capital Expenditure,
-          at least 0
+        - Growth Capital Expenditure = PPE / Revenue * max(Change in Revenue, 0)
+        - Maintenance Capital Expenditure = max(Capital Expenditure - Growth Capital Expenditure, 0)
 
     Args:
         capital_expenditure (pd.Series | pd.DataFrame): The capital expenditure, positive.
@@ -1167,11 +1177,13 @@ def get_present_value_of_tax_shields(
     perpetual growth rate after them, with the firm. The tax shields are as risky as the
     debt that creates them, so Myers discounts them at the cost of debt.
 
+    N is the number of projection periods (`periods`) and g the perpetual growth rate.
+
     The formula is as follows:
 
-        - Tax Shield = Tax Rate × Cost of Debt × Total Debt
-        - Present Value of Tax Shields = Σ Tax Shield / (1 + Cost of Debt)ᵗ for t = 1 to Periods +
-        Tax Shield × (1 + g) / ((Cost of Debt − g) × (1 + Cost of Debt)^Periods)
+        - Tax Shield = Tax Rate * Cost of Debt * Total Debt
+        - Present Value of Tax Shields = sum(t=1..N, Tax Shield / (1 + Cost of Debt)^t) +
+          Tax Shield * (1 + g) / ((Cost of Debt - g) * (1 + Cost of Debt)^N)
 
     With g = 0 it is the Tax Rate × Total Debt of permanent debt (Modigliani and Miller, 1963).
     The rates are yearly rates, annually compounded.
@@ -1230,14 +1242,22 @@ def get_adjusted_present_value(
     a constant debt ratio, the APV values the operations and the financing apart, so it suits
     companies whose leverage changes, such as leveraged buyouts.
 
+    The Unlevered Firm Value is the DCF of the Free Cash Flow to Firm at the Unlevered Cost of
+    Capital (as get_intrinsic_value calculates it), with N the number of projection periods
+    (`periods`) and g the perpetual growth rate; the Present Value of Tax Shields is that of
+    get_present_value_of_tax_shields.
+
     The formula is as follows:
 
-        - Unlevered Firm Value = the DCF of the Free Cash Flow to Firm at the Unlevered Cost of
-        Capital (see get_intrinsic_value)
-        - Present Value of Tax Shields = see get_present_value_of_tax_shields
+        - Cash Flow Projection_t = Cash Flow * (1 + Growth Rate)^t
+        - Unlevered Firm Value = sum(t=1..N, Cash Flow Projection_t / (1 + Unlevered Cost of Capital)^t) +
+          Cash Flow Projection_N * (1 + g) / ((Unlevered Cost of Capital - g) * (1 + Unlevered Cost of Capital)^N)
+        - Tax Shield = Tax Rate * Cost of Debt * Total Debt
+        - Present Value of Tax Shields = sum(t=1..N, Tax Shield / (1 + Cost of Debt)^t) +
+          Tax Shield * (1 + g) / ((Cost of Debt - g) * (1 + Cost of Debt)^N)
         - Adjusted Present Value = Unlevered Firm Value + Present Value of Tax Shields
         - Equity Value = Adjusted Present Value + Cash and Cash Equivalents + Short Term
-        Investments − Total Debt − Minority Interest − Preferred Stock
+          Investments - Total Debt - Minority Interest - Preferred Stock
         - Intrinsic Value = Equity Value / Shares Outstanding
 
     The rates are yearly rates, annually compounded.
@@ -1334,9 +1354,10 @@ def get_frankel_lee_value(
 
     The formula is as follows:
 
-        - V = B₀ + (FROE₁ − r) × B₀ / (1 + r) + (FROE₂ − r) × B₁ / (1 + r)² + (FROE₃ − r) × B₂ / ((1 + r)² × r)
-        - FROEₜ = EPSₜ / Bₜ₋₁
-        - Bₜ = Bₜ₋₁ + EPSₜ × (1 − Payout Ratio)
+        - V = B_0 + (FROE_1 - r) * B_0 / (1 + r) + (FROE_2 - r) * B_1 / (1 + r)^2 + (FROE_3 - r) * B_2 /
+          ((1 + r)^2 * r)
+        - FROE_t = EPS_t / B(t-1)
+        - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
 
     Where B₀ is the book value per share today, EPSₜ the expected earnings per share of year t
     and r the cost of equity, a yearly rate, annually compounded.
@@ -1405,10 +1426,13 @@ def get_equity_duration(
 
     The formula is as follows:
 
-        - ROEₜ = Long-Run ROE + ρ_ROE^t × (ROE₀ − Long-Run ROE)
-        - Growthₜ = Long-Run Growth + ρ_growth^t × (Growth₀ − Long-Run Growth)
-        - Bₜ = Bₜ₋₁ × (1 + Growthₜ), Eₜ = ROEₜ × Bₜ₋₁, CFₜ = Eₜ − (Bₜ − Bₜ₋₁)
-        - Duration = Σ t × CFₜ / (1 + r)ᵗ / P + (T + (1 + r) / r) × (P − Σ CFₜ / (1 + r)ᵗ) / P
+        - ROE_t = Long Run ROE + rho_ROE^t * (ROE_0 - Long Run ROE)
+        - Growth_t = Long Run Growth + rho_Growth^t * (Growth_0 - Long Run Growth)
+        - B_t = B(t-1) * (1 + Growth_t)
+        - E_t = ROE_t * B(t-1)
+        - CF_t = E_t - (B_t - B(t-1))
+        - Duration = sum(t=1..T, t * CF_t / (1 + r)^t) / P + (T + (1 + r) / r) *
+          (P - sum(t=1..T, CF_t / (1 + r)^t)) / P
 
     Where the sums run over the forecast years t = 1 to T, P is the market value of equity and r
     the cost of equity, a yearly rate, annually compounded. The defaults are those of Dechow,
@@ -1437,9 +1461,9 @@ def get_equity_duration(
         long_run_sales_growth (float, optional): The sales growth the forecast reverts to.
             Defaults to 0.06.
         return_on_equity_persistence (float, optional): The yearly autoregressive coefficient of
-            the return on equity (ρ_ROE). Defaults to 0.57.
+            the return on equity (rho_ROE). Defaults to 0.57.
         sales_growth_persistence (float, optional): The yearly autoregressive coefficient of the
-            sales growth (ρ_growth). Defaults to 0.24.
+            sales growth (rho_Growth). Defaults to 0.24.
 
     Returns:
         float | pd.Series | pd.DataFrame: The equity duration in years, NaN where the book or
@@ -1489,9 +1513,14 @@ def get_value_driver_terminal_value(
     growth costs the reinvestment it needs, g / RONIC of the profit, so growth only adds value
     when the new capital earns more than its cost.
 
-    - Terminal Value = NOPAT(T+1) * (1 - g / RONIC) / (WACC - g)
+    NOPAT_{T+1} is the NOPAT of the first year after the projection and g the perpetual growth
+    rate.
 
-    With RONIC equal to the WACC the growth adds nothing and the value is NOPAT(T+1) / WACC.
+    The formula is as follows:
+
+        - Terminal Value = NOPAT_{T+1} * (1 - g / RONIC) / (WACC - g)
+
+    With RONIC equal to the WACC the growth adds nothing and the value is NOPAT_{T+1} / WACC.
 
     - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the
       Value of Companies." Wiley, 7th edition, chapter 14.
@@ -1531,9 +1560,11 @@ def get_walter_value(
     The value of a share in Walter's (1956) dividend model: the dividend paid as a perpetuity,
     plus the earnings retained, which earn the company's return on equity forever.
 
-    - Value = (D + (r / k) * (E - D)) / k
+    The formula is as follows:
 
-    with D the dividend per share, E the earnings per share, r the return on equity and k the
+        - Value = (D + (r / k) * (E - D)) / k
+
+    With D the dividend per share, E the earnings per share, r the return on equity and k the
     rate of return. Retaining earnings adds value when r exceeds k and destroys it when r is
     below k; with r = k the value is E / k whatever the payout.
 

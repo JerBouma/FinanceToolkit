@@ -116,9 +116,11 @@ def get_adjusted_book_equity(
 def get_geometric_average(values: list[pd.DataFrame], decay: float) -> pd.DataFrame:
     """
     The geometrically weighted average of a variable and its lags, with weights that
-    decline by a factor decay per lag and add up to one:
+    decline by a factor `decay` per lag and add up to one, over the n values of `values`.
 
-        - Average = (1 - decay) / (1 - decay^n) * (X(t) + decay * X(t-1) + ... + decay^(n-1) * X(t-n+1))
+    The formula is as follows:
+
+        - Average = (1 - `decay`) / (1 - `decay`^n) * sum(k=0..n-1, `decay`^k * X(t-k))
 
     Campbell, Hilscher and Szilagyi (2008) average four quarters of NIMTA with
     decay = phi^3 and twelve months of EXRET with decay = phi, phi = 2^(-1/3), so the weight
@@ -149,9 +151,12 @@ def get_monthly_log_excess_returns(
     months: int = 12,
 ) -> list[pd.DataFrame]:
     """
-    The log excess returns of every month before a set of dates over a market index:
+    The log excess returns of every month before a set of dates over a market index, with
+    Company Return_k and Index Return_k the returns of the company and the index in month k.
 
-        - EXRET = ln(1 + R(company)) - ln(1 + R(index))
+    The formula is as follows:
+
+        - EXRET_k = ln(1 + Company Return_k) - ln(1 + Index Return_k)
 
     where month k is the month that ends k months before the date (k = 0 being the month
     that ends on the date itself). A price is the last one on or before a day, at most ten
@@ -200,11 +205,13 @@ def get_sigma(
 ) -> pd.DataFrame:
     """
     The annualized volatility of the daily returns over the months up to a date, measured
-    around zero rather than around the mean, as Campbell, Hilscher and Szilagyi (2008) do:
+    around zero rather than around the mean, as Campbell, Hilscher and Szilagyi (2008) do.
 
-        - SIGMA = sqrt(252 / (N - 1) * sum(r^2))
+    The formula is as follows:
 
-    over the N daily returns of the three months up to the date. With fewer than five
+        - SIGMA = sqrt(252 / (N - 1) * sum(i=1..N, r_i^2))
+
+    over the N daily returns r_i of the three months up to the date. With fewer than five
     non-zero returns the volatility is NaN.
 
     Args:
@@ -286,10 +293,12 @@ def get_chs_score(
 ) -> pd.DataFrame:
     """
     The logit of the probability of failure 12 months ahead of Campbell, Hilscher and
-    Szilagyi (2008), Table IV, column (3):
+    Szilagyi (2008), Table IV, column (3).
 
-        - LPFD = -9.164 - 20.264 NIMTAAVG + 1.416 TLMTA - 7.129 EXRETAVG + 1.411 SIGMA -
-          0.045 RSIZE - 2.132 CASHMTA + 0.075 MB - 0.058 PRICE
+    The formula is as follows:
+
+        - LPFD = -9.164 - 20.264 * NIMTAAVG + 1.416 * TLMTA - 7.129 * EXRETAVG + 1.411 * SIGMA -
+          0.045 * RSIZE - 2.132 * CASHMTA + 0.075 * MB - 0.058 * PRICE
 
     Args:
         net_income_to_market_total_assets_average (pd.DataFrame): NIMTAAVG.
@@ -319,7 +328,11 @@ def get_chs_score(
 
 def get_chs_failure_probability(chs_score: pd.DataFrame) -> pd.DataFrame:
     """
-    The probability of failure from the logit: 1 / (1 + e^(-LPFD)).
+    The probability of failure from the logit (LPFD).
+
+    The formula is as follows:
+
+        - Failure Probability = 1 / (1 + exp(-LPFD))
 
     With the 12-month coefficients it is the probability of failing in the month 12 months
     ahead, given that the company survives until then; it is a monthly probability, not the
@@ -339,9 +352,11 @@ def get_index_market_value(
 ) -> pd.Series:
     """
     The total market value of the S&P 500 companies on every day, scaled back from the
-    latest total with the S&P 500 price index:
+    latest total with the S&P 500 price index.
 
-        - Market Value(t) = Market Value(latest) * Price Index(t) / Price Index(latest)
+    The formula is as follows:
+
+        - Market Value_t = Latest Market Value * Price Index_t / Latest Price Index
 
     The price index moves with the float-adjusted market value of its companies, apart from
     the changes S&P offsets with its divisor (companies entering and leaving the index,

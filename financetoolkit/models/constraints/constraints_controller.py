@@ -153,16 +153,20 @@ class ConstraintsModels:
         logit. Lamont, Polk and Saa-Requejo use Steven Kaplan's re-estimation of that logit on
         the five ratios available in Compustat as an index.
 
+        Lagged Net PPE is the net property, plant and equipment at the start of the window the
+        flows cover. The dividends count by their size, as cash flow statements report the
+        dividends paid as a negative amount.
+
         The formula is as follows:
 
             - Cash Flow to Capital = (Income Before Extraordinary Items + Depreciation and
-              Amortization) / Lagged Net PP&E
+              Amortization) / Lagged Net PPE
             - Q = (Total Assets + Market Value of Equity - Common Equity - Deferred Taxes) /
               Total Assets
-            - Debt to Total Capital = (Long-Term Debt + Short-Term Debt) /
-              (Long-Term Debt + Short-Term Debt + Total Shareholder Equity)
-            - Dividends to Capital = (Common + Preferred Dividends) / Lagged Net PP&E
-            - Cash to Capital = Cash and Short-Term Investments / Lagged Net PP&E
+            - Debt to Total Capital = (Long Term Debt + Short Term Debt) /
+              (Long Term Debt + Short Term Debt + Total Shareholder Equity)
+            - Dividends to Capital = abs(Common Dividends + Preferred Dividends) / Lagged Net PPE
+            - Cash to Capital = Cash and Short Term Investments / Lagged Net PPE
             - KZ = -1.001909 * Cash Flow to Capital + 0.2826389 * Q +
               3.139193 * Debt to Total Capital - 39.3678 * Dividends to Capital -
               1.314759 * Cash to Capital
@@ -367,15 +371,21 @@ class ConstraintsModels:
         growth take its place: a constrained firm is one with good investment opportunities (a
         growing industry) it cannot fund (it grows less).
 
+        DIVPOS is 1 when the firm paid cash dividends (common or preferred) in the period and 0
+        when it paid none. Previous Revenue is that of the period before on yearly data and of
+        the same quarter a year earlier on quarterly data. ISG is the average SG of the N
+        tickers in the firm's industry, SG_j the sales growth of ticker j.
+
         The formula is as follows:
 
             - CF = (Income Before Extraordinary Items + Depreciation and Amortization) /
               Total Assets
-            - DIVPOS = 1 if the firm paid cash dividends (common or preferred) else 0
-            - TLTD = Long-Term Debt / Total Assets
-            - LNTA = ln(Total Assets in millions)
-            - SG = (Revenue - Previous Revenue) / |Previous Revenue|
-            - ISG = the average SG of the tickers in the firm's industry
+            - DIVPOS = 1 if abs(Dividends Paid) > 0
+            - DIVPOS = 0 if abs(Dividends Paid) = 0
+            - TLTD = Long Term Debt / Total Assets
+            - LNTA = ln(Total Assets / 1000000)
+            - SG = (Revenue - Previous Revenue) / abs(Previous Revenue)
+            - ISG = sum(j=1..N, SG_j) / N
             - WW = -0.091 * CF - 0.062 * DIVPOS + 0.021 * TLTD - 0.044 * LNTA +
               0.102 * ISG - 0.035 * SG
 
@@ -552,15 +562,18 @@ class ConstraintsModels:
         known. The index is their ordered logit on size and age alone, so it needs no market
         data and has few of the accounting choices that move the other indices.
 
+        Real Total Assets is the total assets in millions of 2004 dollars, so the cap of 4500
+        is $4.5 billion.
+
         The formula is as follows:
 
-            - Size = ln(min(Total Assets in millions of 2004 dollars, 4,500))
+            - Size = ln(min(Real Total Assets, 4500))
             - Age = min(Years Listed, 37)
             - SA = -0.737 * Size + 0.043 * Size^2 - 0.040 * Age
 
         The variables are as follows:
 
-            - Total Assets in 2004 dollars: the total assets at the end of the fiscal period
+            - Real Total Assets: the total assets at the end of the fiscal period
               divided by the US consumer price index (CPI-U, all items, from the Bank for
               International Settlements) of the month the period ends in, relative to its 2004
               average; a month not published yet uses the latest published month.

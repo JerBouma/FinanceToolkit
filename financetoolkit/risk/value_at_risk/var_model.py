@@ -1458,6 +1458,7 @@ def get_var_garch(
     method: str = "garch",
     distribution: str = "normal",
     expected_shortfall: bool = False,
+    filtered: bool = False,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the conditional Value at Risk (VaR) of returns from a GARCH-family model: the
@@ -1467,6 +1468,12 @@ def get_var_garch(
 
     - VaR_(t+1) = Mu + Volatility_(t+1) * F^-1(alpha)
     - CVaR_(t+1) = Mu + Volatility_(t+1) * ES_F(alpha), for the Conditional Value at Risk
+
+    The formula for the filtered historical simulation (`filtered=True`) is as follows:
+
+    - z_s = (Return_s - Mu) / Volatility_s, the standardized residuals of the fitted returns
+    - VaR_(t+1) = Mu + Volatility_(t+1) * Quantile(z, alpha)
+    - CVaR_(t+1) = Mu + Volatility_(t+1) * Mean(z | z <= Quantile(z, alpha))
 
     Where Mu and Volatility_(t+1) are the constant mean and the one-step volatility forecast of
     the model fitted by maximum likelihood (see
@@ -1481,6 +1488,13 @@ def get_var_garch(
     date, from a model refitted every `refit_every` returns on the `window_size` returns
     before it, so each value only uses the returns up to its date.
 
+    The filtered historical simulation replaces the quantile of the assumed innovation
+    distribution with the empirical quantile of the standardized residuals (linearly
+    interpolated, as the historic VaR), so the tail takes the skewness and fat tails the
+    residuals show while the volatility still responds to the latest returns. The residuals of
+    a rolling path are those of the `window_size` returns up to each date, filtered with the
+    weights of the fit the forecast uses.
+
     For more information, see the following sources:
 
     - Bollerslev, T. (1986). "Generalized Autoregressive Conditional Heteroskedasticity."
@@ -1488,6 +1502,10 @@ def get_var_garch(
     - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for
     Heteroscedastic Financial Time Series: An Extreme Value Approach." Journal of Empirical
     Finance, 7(3-4), 271-300.
+    - Barone-Adesi, G., Giannopoulos, K. and Vosper, L. (1999). "VaR without Correlations for
+    Portfolios of Derivative Securities." Journal of Futures Markets, 19(5), 583-602.
+    - Hull, J. and White, A. (1998). "Incorporating Volatility Updating into the Historical
+    Simulation Method for Value-at-Risk." Journal of Risk, 1(1), 5-19.
 
     Referenced against:
     - arch, GARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
@@ -1514,6 +1532,9 @@ def get_var_garch(
             "normal".
         expected_shortfall (bool, optional): Whether to return the Conditional Value at Risk
             (expected shortfall) instead. Defaults to False.
+        filtered (bool, optional): Whether to use the empirical tail of the standardized
+            residuals (filtered historical simulation) instead of that of `distribution`, which
+            then only serves the fit. Defaults to False.
 
     Returns:
         pd.Series | pd.DataFrame | float: The VaR (or CVaR) of the next period as a float for a
@@ -1526,6 +1547,7 @@ def get_var_garch(
         "method": method,
         "distribution": distribution,
         "expected_shortfall": expected_shortfall,
+        "filtered": filtered,
     }
 
     if isinstance(returns, pd.DataFrame):
@@ -1569,6 +1591,17 @@ def get_var_garch(
             len(returns),
         )
         return float("nan") if window_size is None else pd.Series(dtype=float)
+
+    if filtered:
+        forecast = garch_model.get_garch_family_rolling_forecast(
+            returns, window_size, refit_every, method, distribution, "constant", alpha
+        )
+        standardized = forecast[
+            "Filtered Shortfall" if expected_shortfall else "Filtered Quantile"
+        ]
+        value_at_risk = forecast["Mean"] + forecast["Volatility"] * standardized
+
+        return float(value_at_risk.iloc[-1]) if window_size is None else value_at_risk
 
     forecast = garch_model.get_garch_family_rolling_forecast(
         returns, window_size, refit_every, method, distribution, "constant"

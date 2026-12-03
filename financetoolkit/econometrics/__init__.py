@@ -84,6 +84,7 @@ _MODULES = {
     "financetoolkit.econometrics.forecasting.forecast_evaluation_model": [
         "get_berkowitz_test",
         "get_clark_west_test",
+        "get_data_snooping_test",
         "get_diebold_mariano_test",
         "get_directional_accuracy_test",
         "get_hong_li_p_value",
@@ -95,6 +96,7 @@ _MODULES = {
         "get_probability_integral_transform",
         "get_return_forecast",
         "get_rmse",
+        "get_stationary_bootstrap_variance",
         "get_volatility_forecast",
     ],
     "financetoolkit.econometrics.forecasting.time_series_model": [
@@ -311,6 +313,7 @@ __all__ = [
     "get_cross_correlation",
     "get_cusum_test",
     "get_dagostino_pearson_test",
+    "get_data_snooping_test",
     "get_dcc_garch",
     "get_dfgls_test",
     "get_dickey_fuller_statistic",
@@ -430,6 +433,7 @@ __all__ = [
     "get_slope",
     "get_spectral_entropy",
     "get_standard_error",
+    "get_stationary_bootstrap_variance",
     "get_streaks",
     "get_structural_breaks",
     "get_svd_entropy",
@@ -546,6 +550,7 @@ if TYPE_CHECKING:
     from financetoolkit.econometrics.forecasting.forecast_evaluation_model import (
         get_berkowitz_test,
         get_clark_west_test,
+        get_data_snooping_test,
         get_diebold_mariano_test,
         get_directional_accuracy_test,
         get_hong_li_p_value,
@@ -557,6 +562,7 @@ if TYPE_CHECKING:
         get_probability_integral_transform,
         get_return_forecast,
         get_rmse,
+        get_stationary_bootstrap_variance,
         get_volatility_forecast,
     )
     from financetoolkit.econometrics.forecasting.time_series_model import (

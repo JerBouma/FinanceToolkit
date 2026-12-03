@@ -1521,6 +1521,18 @@ def test_get_model_confidence_set_needs_two_models(econometrics_module):
     assert econometrics_module.get_model_confidence_set(models=["ewma"]).empty
 
 
+def test_get_data_snooping_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_data_snooping_test())
+    recorder.capture(
+        econometrics_module.get_data_snooping_test(
+            method="reality_check", period="weekly"
+        )
+    )
+    recorder.capture(
+        econometrics_module.get_data_snooping_test(method="stepm", alpha=0.1)
+    )
+
+
 def test_get_arch_lm_test_weighted(recorder, econometrics_module):
     recorder.capture(econometrics_module.get_arch_lm_test(weighted=True))
     recorder.capture(

@@ -353,3 +353,90 @@ def get_rule_of_40(
         pd.Series | pd.DataFrame: The Rule of 40 score as a decimal (0.40 is the threshold).
     """
     return revenue_growth + profit_margin
+
+
+def get_analyst_growth_forecast(
+    reported_eps: pd.Series,
+    estimated_eps: pd.Series,
+    periods_per_year: int = 1,
+) -> pd.Series:
+    """
+    The EPS growth the analysts' consensus implies for the next year and for the years after,
+    and the gap between the two (La Porta, 1996; Da and Warachka, 2011).
+
+    With FY1 the first estimated period after the last reported one, FY0 the reported period a
+    year before it and FYn the furthest estimated period:
+
+    - Short-Term Growth = EPS(FY1) / EPS(FY0) - 1
+    - Long-Term Growth = (EPS(FYn) / EPS(FY1))^(1 / years between them) - 1
+    - Growth Disparity = Long-Term Growth - Short-Term Growth
+
+    Analysts' long-term growth forecasts are too optimistic for the companies they expect to
+    grow fastest, whose shares then underperform (La Porta, 1996), and a long-term forecast far
+    above the short-term one predicts lower returns (Da and Warachka, 2011).
+
+    - La Porta, R. (1996). "Expectations and the Cross-Section of Stock Returns." The Journal
+      of Finance, 51(5), 1715-1742.
+    - Da, Z. and Warachka, M. (2011). "The Disparity between Long-Term and Short-Term
+      Forecasted Earnings Growth." Journal of Financial Economics, 100(2), 424-442.
+
+    Args:
+        reported_eps (pd.Series): The reported EPS per period (a PeriodIndex).
+        estimated_eps (pd.Series): The consensus EPS per period, NaN for a period without
+            (enough) analysts.
+        periods_per_year (int, optional): 1 for yearly and 4 for quarterly periods. Defaults
+            to 1.
+
+    Returns:
+        pd.Series: The Last Reported Period, EPS FY0, EPS FY1, Furthest Period, EPS FYn,
+        Short-Term Growth, Long-Term Growth and Growth Disparity; a growth is NaN where an EPS
+        it compares is zero or negative, the long-term one also with a single estimated
+        period.
+    """
+    result = pd.Series(
+        {
+            "Last Reported Period": np.nan,
+            "EPS FY0": np.nan,
+            "EPS FY1": np.nan,
+            "Furthest Period": np.nan,
+            "EPS FYn": np.nan,
+            "Short-Term Growth": np.nan,
+            "Long-Term Growth": np.nan,
+            "Growth Disparity": np.nan,
+        },
+        dtype=object,
+    )
+    reported = reported_eps.dropna()
+
+    if reported.empty:
+        return result
+
+    last_reported = reported.index.max()
+    future = estimated_eps[estimated_eps.index > last_reported].dropna()
+
+    if future.empty:
+        return result
+
+    first, furthest = future.index[0], future.index[-1]
+    year_before = first - periods_per_year
+    eps_fy0 = reported.get(year_before, np.nan)
+    eps_fy1, eps_fyn = float(future.iloc[0]), float(future.iloc[-1])
+
+    short_term = eps_fy1 / eps_fy0 - 1 if eps_fy0 > 0 and eps_fy1 > 0 else np.nan
+    years = (furthest - first).n / periods_per_year
+    long_term = (
+        (eps_fyn / eps_fy1) ** (1 / years) - 1
+        if years > 0 and eps_fy1 > 0 and eps_fyn > 0
+        else np.nan
+    )
+
+    result["Last Reported Period"] = str(last_reported)
+    result["EPS FY0"] = eps_fy0
+    result["EPS FY1"] = eps_fy1
+    result["Furthest Period"] = str(furthest)
+    result["EPS FYn"] = eps_fyn
+    result["Short-Term Growth"] = short_term
+    result["Long-Term Growth"] = long_term
+    result["Growth Disparity"] = long_term - short_term
+
+    return result

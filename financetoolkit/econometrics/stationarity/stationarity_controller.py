@@ -13,11 +13,16 @@ from financetoolkit.econometrics.stationarity import (
     causality_model,
     cointegration_model,
     fractional_model,
+    long_memory_model,
     unitroot_model,
 )
 from financetoolkit.helpers import handle_portfolio
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
@@ -32,7 +37,7 @@ logger = get_logger()
 @track_sources
 class StationarityEconometrics:
     """
-    Unit root tests (ADF, KPSS, Phillips-Perron, Zivot-Andrews, DF-GLS, point-optimal, Ng-Perron), fractional differentiation, bubble tests (SADF, GSADF, Chow-type Dickey-Fuller), Engle-Granger and Johansen cointegration and Granger causality.
+    Unit root tests (ADF, KPSS, Phillips-Perron, Zivot-Andrews, DF-GLS, point-optimal, Ng-Perron), fractional differentiation, long memory tests (GPH, local Whittle, Lo's modified rescaled range), bubble tests (SADF, GSADF, Chow-type Dickey-Fuller), Engle-Granger and Johansen cointegration and Granger causality.
     """
 
     def _get_levels(
@@ -2172,4 +2177,158 @@ class StationarityEconometrics:
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_long_memory_test(
+        self,
+        method: Literal["gph", "local_whittle", "modified_rescaled_range"] = "gph",
+        period: str | None = None,
+        column: str = "Return",
+        power: float = 0.5,
+        lags: int | None = None,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Test every series for long memory: whether its shocks fade so slowly that it is
+        fractionally integrated, with a memory parameter d above 0 (persistent) or below 0
+        (anti-persistent), rather than having short memory as an ARMA process.
+
+        A fractionally integrated series (1 - L)^d·xₜ = uₜ has autocorrelations that decay
+        hyperbolically, like k^(2d - 1), instead of exponentially: d = 0 is short memory, 0 < d < 0.5
+        long memory that is still stationary, 0.5 ≤ d < 1 non-stationary but mean-reverting and
+        d = 1 a unit root. Returns of liquid assets usually have d close to 0, while their absolute
+        or squared returns (volatility) and many macroeconomic series such as inflation have d
+        between 0.2 and 0.5. The Hurst exponent of the series is H = d + 0.5 (see
+        `get_hurst_exponent` in the risk module); the fractional difference that removes the
+        memory is `get_fractional_difference`.
+
+        The formula for the GPH test (Geweke and Porter-Hudak, 1983) is as follows:
+
+        - I(λⱼ) = |Σₜ (xₜ - x̄)·e^(-iλⱼt)|² / (2πn), the periodogram at the Fourier frequencies
+          λⱼ = 2πj / n, j = 1, ..., m, with m = ⌊n^power⌋ (power = 0.5 by default) and xₜ the `column`
+          series (Return by default)
+        - ln I(λⱼ) = c + d·(-ln(4·sin²(λⱼ / 2))) + error, d is the least squares slope
+        - Standard Error = π / √(24m) (Robinson, 1995a), Statistic = d / Standard Error, standard
+          normal without long memory, and a two-sided p-value
+
+        The formula for the local Whittle test (Robinson, 1995b) is as follows:
+
+        - d = argmin over -0.5 < d < 1 of R(d) = ln((1 / m)·Σ λⱼ^(2d)·I(λⱼ)) - (2d / m)·Σ ln λⱼ, over
+          the same frequencies
+        - Standard Error = 1 / (2√m), Statistic = d / Standard Error, and a two-sided p-value
+
+        The formula for the modified rescaled range test (Lo, 1991) is as follows:
+
+        - V = (max over k of Σ(j≤k)(xⱼ - x̄) - min over k of Σ(j≤k)(xⱼ - x̄)) / (σ̂(q)·√n)
+        - σ̂²(q) = γ̂₀ + 2·Σ(j=1..q) (1 - j / (q + 1))·γ̂ⱼ, the Newey-West variance with the
+          autocovariances γ̂ⱼ (n in the denominator), so short-term autocorrelation alone does not
+          reject; q = ⌊(3n / 2)^(1/3)·(2|ρ̂| / (1 - ρ̂²))^(2/3)⌋ from the first autocorrelation ρ̂
+          (Andrews, 1991) unless `lags` is given
+        - Without long memory V follows the range of a Brownian bridge,
+          F(v) = 1 + 2·Σ(k≥1) (1 - 4k²v²)·e^(-2k²v²), and the p-value is two-sided: 2·min(F(V), 1 - F(V))
+          (V below 0.809 or above 1.862 rejects at 5%)
+
+        For more information, see the following papers:
+
+        - Geweke, J. and Porter-Hudak, S. (1983). "The Estimation and Application of Long Memory
+          Time Series Models." Journal of Time Series Analysis, 4(4), 221-238.
+        - Robinson, P.M. (1995a). "Log-Periodogram Regression of Time Series with Long Range
+          Dependence." The Annals of Statistics, 23(3), 1048-1072.
+        - Robinson, P.M. (1995b). "Gaussian Semiparametric Estimation of Long Range Dependence."
+          The Annals of Statistics, 23(5), 1630-1661.
+        - Lo, A.W. (1991). "Long-Term Memory in Stock Market Prices." Econometrica, 59(5),
+          1279-1313.
+        - Andrews, D.W.K. (1991). "Heteroskedasticity and Autocorrelation Consistent Covariance
+          Matrix Estimation." Econometrica, 59(3), 817-858.
+
+        Also known as: long memory, long-range dependence, fractional integration, ARFIMA d,
+        GPH, log-periodogram regression, local Whittle, Gaussian semiparametric estimator, Lo's
+        modified R/S, persistence.
+
+        Args:
+            method (str, optional): The test. Options are: "gph" (Geweke-Porter-Hudak log periodogram
+                regression), "local_whittle" (Robinson's local Whittle estimator), "modified_rescaled_range"
+                (Lo's modified rescaled range). Defaults to "gph".
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column. Defaults to "Return".
+            power (float, optional): The bandwidth m = ⌊n^power⌋ of the GPH and local Whittle
+                tests, between 0 and 1: a larger power uses more frequencies, which lowers the
+                standard error but lets short memory bias d. Defaults to 0.5.
+            lags (int | None, optional): The lags q of the modified rescaled range. Defaults to
+                None, which takes Andrews' (1991) choice.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset, for the GPH and local Whittle tests the d, its Standard Error,
+            the Statistic, the P-Value, the Hurst Exponent (d + 0.5), the Frequencies m and the
+            Observations; for the modified rescaled range the Statistic V, the P-Value, the Lags
+            and the Observations.
+
+        Notes:
+        - The test of volatility memory takes the absolute returns, for instance with
+          `Econometrics(data=returns.abs(), changes=None)`.
+        - A series needs 50 observations.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_long_memory_test()
+        ```
+
+        Which returns:
+
+        |                |      AAPL |      MSFT |
+        |:---------------|----------:|----------:|
+        | d              |   -0.068  |   -0.0522 |
+        | Standard Error |    0.0907 |    0.0907 |
+        | Statistic      |   -0.7498 |   -0.5753 |
+        | P-Value        |    0.4534 |    0.5651 |
+        | Hurst Exponent |    0.432  |    0.4478 |
+        | Frequencies    |   50      |   50      |
+        | Observations   | 2513      | 2513      |
+        """
+        check_option(
+            "method", method, ["gph", "local_whittle", "modified_rescaled_range"]
+        )
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        results = {}
+        for ticker in data.columns:
+            try:
+                results[ticker] = long_memory_model.get_long_memory_test(
+                    data[ticker], method=method, power=power, lags=lags
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning("No long memory test for %s: %s", ticker, error)
+
+        if not results:
+            raise ValueError("None of the assets has 50 observations.")
+
+        return apply_rounding(
+            pd.DataFrame(results), rounding if rounding is not None else self._rounding
         )

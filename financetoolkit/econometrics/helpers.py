@@ -23,6 +23,35 @@ SPACING_OBSERVATIONS_PER_YEAR = ((4, 252), (10, 52), (45, 12), (120, 4))
 LEVEL_TOLERANCE = 1e-9
 
 
+def get_seasonal_periods(index: pd.Index, seasonal_periods: int | None) -> int:
+    """
+    The periods in a season: `seasonal_periods`, or a year of observations from the spacing of
+    the dates (see `get_observations_per_year`: 252 trading days, 52 weeks, 12 months, 4
+    quarters).
+
+    Args:
+        index (pd.Index): The dates of the observations.
+        seasonal_periods (int | None): The periods given, or None for a year of them.
+
+    Returns:
+        int: The periods in a season.
+
+    Raises:
+        ValueError: For yearly observations without `seasonal_periods`, which have no season
+            within the year.
+    """
+    if seasonal_periods is not None:
+        return seasonal_periods
+
+    observations = get_observations_per_year(index)
+    if observations == 1:
+        raise ValueError(
+            "Yearly observations have no season within the year; pass seasonal_periods for a longer one."
+        )
+
+    return observations
+
+
 def compare_with_level(values: np.ndarray | float, level: float) -> np.ndarray:
     """
     The side of a level every value is on, with values within a rounding error of the level

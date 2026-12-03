@@ -78,6 +78,10 @@ class StabilityEconomics:
 
         Also known as: sovereign default, debt crisis dummy.
 
+        Data source:
+        - Global Macro Database, Sovereign debt crisis (SovDebtCrisis):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -173,6 +177,10 @@ class StabilityEconomics:
 
         Also known as: currency collapse, exchange rate crisis dummy.
 
+        Data source:
+        - Global Macro Database, Currency crisis (CurrencyCrisis):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -265,6 +273,10 @@ class StabilityEconomics:
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: banking panic, financial crisis dummy, systemic banking crisis.
+
+        Data source:
+        - Global Macro Database, Banking crisis (BankingCrisis):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -384,6 +396,10 @@ class StabilityEconomics:
 
         Also known as: credit gap, Basel gap, credit-to-GDP deviation from trend.
 
+        Data source:
+        - Bank for International Settlements, Credit-to-GDP gaps (WS_CREDIT_GAP):
+          https://data.bis.org/topics/CREDIT_GAPS
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
@@ -495,6 +511,10 @@ class StabilityEconomics:
         https://www.bis.org/publ/qtrpdf/r_qt1509h.htm
 
         Also known as: DSR, debt service burden, debt service-to-income ratio.
+
+        Data source:
+        - Bank for International Settlements, Debt service ratios (WS_DSR):
+          https://data.bis.org/topics/DSR
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -620,6 +640,10 @@ class StabilityEconomics:
         Also known as: total credit to GDP, debt to GDP by sector, private debt to GDP,
         leverage ratio of the economy.
 
+        Data source:
+        - Bank for International Settlements, Total credit to the non-financial sector (WS_TC):
+          https://data.bis.org/topics/TOTAL_CREDIT
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             borrowers (str, optional): The borrowing sector. Options are: "private" (households and
@@ -722,6 +746,8 @@ class StabilityEconomics:
         once borrowing stops falling, while the stock of credit still shrinks. China's credit impulse is followed as
         a lead of its demand for commodities and imports.
 
+        For more information, see the following paper:
+
         - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
           No. 218.
 
@@ -741,6 +767,10 @@ class StabilityEconomics:
 
         Also known as: credit impulse, change in new credit, credit flow, second derivative of credit, Chinese credit
         impulse.
+
+        Data source:
+        - Bank for International Settlements, Total credit to the non-financial sector (WS_TC):
+          https://data.bis.org/topics/TOTAL_CREDIT
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -890,6 +920,15 @@ class StabilityEconomics:
 
         Also known as: VIX, VSTOXX, MOVE index, volatility term structure, implied
         volatility index, fear index.
+
+        Data source:
+        - Cboe, volatility indices (VIX9D, VIX, VIX3M, VIX6M, VIX1Y, VXEEM, VVIX, VXTLT, OVX, GVZ):
+          https://www.cboe.com/us/indices/
+        - STOXX, VSTOXX sub-indices (V6I1 to V6I8):
+          https://www.stoxx.com/document/Indices/Current/HistoricalData/h_v6i1.txt
+        - FinancialModelingPrep, Index Historical Price, ICE BofA MOVE and S&P/JPX JGB VIX (^MOVE, ^SPJGBV)
+          (historical-price-eod/light):
+          https://site.financialmodelingprep.com/developer/docs/stable/index-historical-price-eod-light
 
         Args:
             markets (list[str] | str | None, optional): The markets to retrieve. Options are:
@@ -1100,6 +1139,13 @@ class StabilityEconomics:
         Also known as: supervisory scenarios, CCAR, DFAST, EBA stress test, adverse
         scenario, severely adverse scenario.
 
+        Data source:
+        - Federal Reserve Board, Supervisory stress test scenarios (Supervisory_Baseline, Supervisory_Severely_Adverse,
+          Historic):
+          https://www.federalreserve.gov/supervisionreg/dfast-archive.htm
+        - European Systemic Risk Board, EU-wide stress test macro-financial scenario (macrofinancialscenario):
+          https://www.esrb.europa.eu/mppa/stress/html/index.en.html
+
         Args:
             scenario (str, optional): The stress test scenario. Options are: "baseline" (the baseline
                 scenario), "adverse" (the adverse scenario, for the Federal Reserve its severely adverse
@@ -1218,6 +1264,10 @@ class StabilityEconomics:
 
         Also known as: equity risk premium, country risk premium, MRP.
 
+        Data source:
+        - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
+          https://site.financialmodelingprep.com/developer/docs/stable/market-risk-premium
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -1317,6 +1367,10 @@ class StabilityEconomics:
         See definition: https://www.financialresearch.gov/financial-stress-index/
 
         Also known as: OFR FSI, financial stress, market stress, systemic stress.
+
+        Data source:
+        - Office of Financial Research, OFR Financial Stress Index (fsi):
+          https://www.financialresearch.gov/financial-stress-index/
 
         Args:
             period (str | None, optional): The frequency of the data. Options are: "daily" (daily data), "weekly"
@@ -1437,6 +1491,15 @@ class StabilityEconomics:
         See definition: https://www.chicagofed.org/research/data/nfci/current-data
 
         Also known as: NFCI, ANFCI, financial conditions, Chicago Fed financial conditions index.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Financial Conditions Index (NFCI):
+          https://fred.stlouisfed.org/series/NFCI
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed Adjusted National Financial Conditions Index (ANFCI):
+          https://fred.stlouisfed.org/series/ANFCI
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed NFCI risk, credit, leverage and nonfinancial leverage
+          subindices (NFCIRISK, NFCICREDIT, NFCILEVERAGE, NFCINONFINLEVERAGE):
+          https://fred.stlouisfed.org/series/NFCIRISK
 
         Args:
             period (str | None, optional): The frequency of the data. Options are: "weekly" (weekly data),
@@ -1572,6 +1635,11 @@ class StabilityEconomics:
 
         Also known as: EPU, policy uncertainty, economic uncertainty, global economic policy uncertainty, GEPU.
 
+        Data source:
+        - Economic Policy Uncertainty (Baker, Bloom and Davis), Global and national Economic Policy Uncertainty indices
+          (All_Country_Data, US_Policy_Uncertainty_Data):
+          https://www.policyuncertainty.com/
+
         Args:
             countries (list[str] | str | None, optional): The countries to include, e.g. 'United States' or
                 ['Germany', 'World']. Defaults to None, which returns all of them.
@@ -1681,6 +1749,10 @@ class StabilityEconomics:
         See definition: https://www.matteoiacoviello.com/gpr.htm
 
         Also known as: GPR, geopolitical risk, war risk, geopolitical threats, geopolitical acts.
+
+        Data source:
+        - Geopolitical Risk Index (Caldara and Iacoviello), Geopolitical Risk Index and its country shares (GPR, GPRH):
+          https://www.matteoiacoviello.com/gpr.htm
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the share of articles, e.g.

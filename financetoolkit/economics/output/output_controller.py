@@ -101,6 +101,12 @@ class OutputEconomics:
 
         Also known as: GDP, national income, economic growth, real GDP, real GDP in USD, cross-country comparable GDP.
 
+        Data source:
+        - Global Macro Database, Nominal and real GDP (nGDP, rGDP, nGDP_USD, rGDP_USD):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Annual GDP per head, US dollars, current PPPs (DSD_NAMAIN10@DF_TABLE1_EXPENDITURE_HCPC, B1GQ_POP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NAMAIN10%40DF_TABLE1_EXPENDITURE_HCPC&df[ag]=OECD.SDD.NAD
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             inflation_adjusted (bool, optional): Whether to return the inflation adjusted data. Defaults to False.
@@ -248,6 +254,16 @@ class OutputEconomics:
         Also known as: GDP growth, real GDP growth, economic growth, quarter-on-quarter
         growth.
 
+        Data source:
+        - Eurostat, GDP and main components, quarterly, chain linked volumes (namq_10_gdp, B1GQ):
+          https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table
+        - Office for National Statistics, GDP quarter on quarter growth, chained volume measures (IHYQ):
+          https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyq/qna
+        - Office for National Statistics, GDP year on year growth, chained volume measures (IHYR):
+          https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyr/qna
+        - OECD, Quarterly GDP growth, expenditure approach (DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD, B1GQ):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NAMAIN1%40DF_QNA_EXPENDITURE_GROWTH_OECD&df[ag]=OECD.SDD.NAD
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             year_over_year (bool, optional): Whether to return the change on the same quarter a
@@ -378,6 +394,10 @@ class OutputEconomics:
 
         Also known as: GDP deflator, implicit price deflator.
 
+        Data source:
+        - Global Macro Database, GDP deflator (deflator):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -492,6 +512,10 @@ class OutputEconomics:
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: real GDP per capita, real income per capita, standard of living.
+
+        Data source:
+        - Global Macro Database, Real GDP per capita (rGDP_pc, rGDP_pc_USD):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -625,6 +649,10 @@ class OutputEconomics:
 
         Also known as: business cycle gap, GDP gap.
 
+        Data source:
+        - OECD, Economic Outlook, output gap of the total economy (DSD_EO@DF_EO, GAP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_EO%40DF_EO&df[ag]=OECD.ECO.MAD
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -727,6 +755,11 @@ class OutputEconomics:
 
         Also known as: final consumption expenditure, household consumption, private
         consumption, government consumption.
+
+        Data source:
+        - Global Macro Database, Total, household and government consumption, GDP deflator (cons, hcons, gcons, cons_USD,
+          deflator):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -867,6 +900,10 @@ class OutputEconomics:
 
         Also known as: consumption share of GDP.
 
+        Data source:
+        - Global Macro Database, Total, household and government consumption to GDP (cons_GDP, hcons_GDP, gcons_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             component (str, optional): The part of final consumption expenditure. Options are: "total" (all
@@ -976,6 +1013,10 @@ class OutputEconomics:
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: total investment, capital formation.
+
+        Data source:
+        - Global Macro Database, Investment (inv, inv_USD):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1092,6 +1133,10 @@ class OutputEconomics:
 
         Also known as: investment rate.
 
+        Data source:
+        - Global Macro Database, Investment to GDP (inv_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -1195,6 +1240,10 @@ class OutputEconomics:
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: gross fixed capital formation, capital investment.
+
+        Data source:
+        - Global Macro Database, Gross fixed capital formation (finv, finv_USD):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1304,6 +1353,10 @@ class OutputEconomics:
 
         Also known as: investment to GDP ratio.
 
+        Data source:
+        - Global Macro Database, Gross fixed capital formation to GDP (finv_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -1410,6 +1463,10 @@ class OutputEconomics:
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: exports, trade exports.
+
+        Data source:
+        - Global Macro Database, Exports (exports, exports_USD):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1522,6 +1579,10 @@ class OutputEconomics:
 
         Also known as: exports to GDP ratio, trade openness.
 
+        Data source:
+        - Global Macro Database, Exports to GDP (exports_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -1627,6 +1688,10 @@ class OutputEconomics:
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: imports, trade imports.
+
+        Data source:
+        - Global Macro Database, Imports (imports, imports_USD):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1744,6 +1809,10 @@ class OutputEconomics:
         - Imports to GDP Ratio = Imports of Goods and Services / Nominal GDP
 
         Also known as: imports to GDP ratio.
+
+        Data source:
+        - Global Macro Database, Imports to GDP (imports_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1874,6 +1943,11 @@ class OutputEconomics:
         Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
         profit share, profit margin of the economy.
 
+        Data source:
+        - U.S. Bureau of Economic Analysis, NIPA corporate profits and gross domestic income (A051RC, A053RC, A551RC,
+          A261RC):
+          https://www.bea.gov/data/income-saving/corporate-profits
+
         Args:
             period (str | None, optional): The frequency of the data. Options are: "quarterly" (quarterly data),
                 "yearly" (yearly data). Defaults to None, which is quarterly.
@@ -1996,6 +2070,10 @@ class OutputEconomics:
 
         Also known as: net exports, balance of trade.
 
+        Data source:
+        - Global Macro Database, Exports and imports (exports, imports, exports_USD, imports_USD):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             usd (bool, optional): Whether to return the values in millions of US dollars, converted by the Global Macro Database, instead of millions of national currency, which makes levels comparable across countries. Defaults to False.
@@ -2100,6 +2178,10 @@ class OutputEconomics:
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: current account, trade balance, balance of payments.
+
+        Data source:
+        - Global Macro Database, Current account balance (CA, CA_USD):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -2218,6 +2300,10 @@ class OutputEconomics:
           Secondary Income) / Nominal GDP
 
         Also known as: current account to GDP.
+
+        Data source:
+        - Global Macro Database, Current account balance to GDP (CA_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -2615,6 +2701,10 @@ class OutputEconomics:
 
         Also known as: international reserves, FX reserves, official reserve assets.
 
+        Data source:
+        - World Bank, Total reserves (includes gold, current US$) (FI.RES.TOTL.CD):
+          https://data.worldbank.org/indicator/FI.RES.TOTL.CD
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -2732,6 +2822,10 @@ class OutputEconomics:
         See definition: https://data.worldbank.org/indicator/FI.RES.TOTL.MO
 
         Also known as: import cover, reserves in months of imports, reserve adequacy.
+
+        Data source:
+        - World Bank, Total reserves in months of imports (FI.RES.TOTL.MO):
+          https://data.worldbank.org/indicator/FI.RES.TOTL.MO
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.

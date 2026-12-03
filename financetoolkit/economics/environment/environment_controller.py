@@ -69,6 +69,10 @@ class EnvironmentEconomics:
 
         Also known as: clean energy, green energy, renewable energy share.
 
+        Data source:
+        - OECD, How's Life? Well-being, renewable energy share of total energy supply (DSD_HSL@DF_HSL_FWB, 12_10):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HSL%40DF_HSL_FWB&df[ag]=OECD.WISE.WDP
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -178,6 +182,10 @@ class EnvironmentEconomics:
 
         Also known as: CO2 emissions, carbon emissions, greenhouse gas.
 
+        Data source:
+        - OECD, How's Life? Well-being, carbon footprint per person (DSD_HSL@DF_HSL_FWB, 12_9):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HSL%40DF_HSL_FWB&df[ag]=OECD.WISE.WDP
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -280,6 +288,10 @@ class EnvironmentEconomics:
         See definition: https://www.eex.com/en/markets/environmental-markets/eu-ets-auctions
 
         Also known as: EU ETS price, EUA price, CO2 price, emission allowance price.
+
+        Data source:
+        - European Energy Exchange, EUA Primary Auction Report, auction price of general allowances (T3PA):
+          https://www.eex.com/en/markets/environmental-markets/eu-ets-auctions
 
         Args:
             period (str, optional): The frequency of the data. Options are: "daily" (daily data), "weekly"
@@ -413,6 +425,10 @@ class EnvironmentEconomics:
 
         Also known as: NGFS scenarios, climate stress test scenarios, transition risk,
         physical risk, carbon price path.
+
+        Data source:
+        - NGFS, NGFS Climate Scenarios Phase 5 (NiGEM and REMIND-MAgPIE, GCAM, MESSAGEix-GLOBIOM):
+          https://www.ngfs.net/ngfs-scenarios-portal/
 
         Args:
             variable (str, optional): The variable, in the units above. Options are: "gdp" (Gross Domestic

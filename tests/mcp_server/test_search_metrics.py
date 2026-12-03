@@ -124,7 +124,7 @@ def test_an_indicator_name_returns_the_whole_description_up_to_its_sections():
     )[0].text
     # The summary sentence, the explanation and the formula, but not the library references or Args.
     assert "how many periods ago the highest high" in text
-    assert "- Aroon Oscillator = Aroon Up — Aroon Down" in text
+    assert "- Aroon Oscillator = Aroon Up - Aroon Down" in text
     assert "Referenced against" not in text
     assert "ta-lib.org" not in text
 

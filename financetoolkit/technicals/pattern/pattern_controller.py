@@ -407,11 +407,12 @@ class PatternTechnicals:
         one colour, often without a shadow on the side of the open, and a small body with long shadows on both sides
         hints at a turn.
 
+        The HA Open starts from (Open + Close) / 2 on the first candle.
+
         The formula is as follows:
 
         - HA Close = (Open + High + Low + Close) / 4
-        - HA Open = (previous HA Open + previous HA Close) / 2, starting from (Open + Close) / 2
-          on the first candle
+        - HA Open = (HA Open(t-1) + HA Close(t-1)) / 2
         - HA High = max(High, HA Open, HA Close)
         - HA Low = min(Low, HA Open, HA Close)
 
@@ -540,12 +541,13 @@ class PatternTechnicals:
         the prices up to that date, so it can be used in a backtest as it is. The fractal's price
         is the High (Low) `right_bars` periods before the marked date.
 
+        Other High and Other Low are the highest high and the lowest low of the other periods from t - `left_bars` -
+        `right_bars` to t, besides t - `right_bars`. Each fractal is 1 when its condition holds, else 0.
+
         The formula is as follows:
 
-        - Up Fractal (t) = 1 if High (t - right_bars) > every other High from t - left_bars -
-          right_bars to t, else 0
-        - Down Fractal (t) = 1 if Low (t - right_bars) < every other Low from t - left_bars -
-          right_bars to t, else 0
+        - Up Fractal = 1 if High(t-`right_bars`) > Other High
+        - Down Fractal = 1 if Low(t-`right_bars`) < Other Low
 
         For more information, see the following sources:
 
@@ -790,14 +792,18 @@ class PatternTechnicals:
         Traders read it as a stop hunt that has run its course, so a sweep below the lows (bullish) hints at a move
         up and a sweep above the highs (bearish) at a move down.
 
+        The swings cover the `window` bars before the candle. A Bullish Sweep (1) needs Low < Swing Low, Close > Swing
+        Low, Close > Open and a Lower Shadow above `wick_multiple` times the Real Body; a Bearish Sweep (-1) needs
+        High > Swing High, Close < Swing High, Close < Open and an Upper Shadow above `wick_multiple` times the Real
+        Body.
+
         The formula is as follows:
 
-        - Swing Low = lowest Low of the `window` bars before the candle, Swing High = their
-          highest High
-        - Bullish Sweep (1): Low < Swing Low, Close > Swing Low, Close > Open and lower shadow >
-          wick_multiple x real body
-        - Bearish Sweep (-1): High > Swing High, Close < Swing High, Close < Open and upper
-          shadow > wick_multiple x real body
+        - Swing Low = Min(Low(t-1), `window`)
+        - Swing High = Max(High(t-1), `window`)
+        - Real Body = abs(Close - Open)
+        - Lower Shadow = min(Open, Close) - Low
+        - Upper Shadow = High - max(Open, Close)
 
         The real body is |Close - Open|, the lower shadow runs from the bottom of the body to
         the Low and the upper shadow from the top of the body to the High.
@@ -918,13 +924,17 @@ class PatternTechnicals:
         before a bullish gap, the last up candle before a bearish one, where the large orders behind the move are
         taken to rest.
 
+        A Bullish Gap (1) has Low > High(t-2) and a Bearish Gap (-1) High < Low(t-2). The Order Block is the High and
+        Low of the last candle with Close < Open (bullish gap) or Close > Open (bearish gap) among the
+        `order_block_window` candles before t-1.
+
         The formula is as follows:
 
-        - Bullish Gap (1): Low(t) > High(t-2), with Gap Top = Low(t) and Gap Bottom = High(t-2)
-        - Bearish Gap (-1): High(t) < Low(t-2), with Gap Top = Low(t-2) and Gap Bottom = High(t)
-        - Gap Size = Gap Top — Gap Bottom
-        - Order Block = the High and Low of the last candle with Close < Open (bullish gap) or Close > Open
-          (bearish gap) among the `order_block_window` candles before t-1
+        - Gap Top = Low if Low > High(t-2)
+        - Gap Bottom = High(t-2) if Low > High(t-2)
+        - Gap Top = Low(t-2) if High < Low(t-2)
+        - Gap Bottom = High if High < Low(t-2)
+        - Gap Size = Gap Top - Gap Bottom
 
         Fair value gaps and order blocks come from the ICT (Inner Circle Trader) and Smart Money Concepts
         community, without a primary publication; the three-candle definition is the one these sources share.
@@ -1226,15 +1236,16 @@ class PatternTechnicals:
         daily values behind it.
 
         Each value is ranked against its own history up to that date, so the percentile of a
-        crossing in the past only uses the values known at that time:
+        crossing in the past only uses the values known at that time. Count_t is the number of values up to and
+        including date t that are at most the value on t and N_t the number of values up to t, so a Rank of 1 is the
+        lowest value so far and N_t the highest. The Forward Return runs from the close of the crossing to the close n
+        trading periods later, on the dividend and split adjusted close.
 
-        - Percentile = share of the values up to and including the date that are at most the
-          value on that date
-        - Rank = number of values up to and including the date that are at most the value on
-          that date: 1 is the lowest value so far, the number of observations the highest
-        - Forward Return (n periods) = Price(t + n) / Price(t) - 1, from the close of the
-          crossing to the close n trading periods later, on the dividend and split adjusted
-          close
+        The formula is as follows:
+
+        - Percentile = Count_t / N_t
+        - Rank = Count_t
+        - Forward Return_n = Price(t+n) / Price - 1
 
         A crossing below `below` is the period the indicator falls below the line, entering the
         zone, and a crossing above `above` the period it rises above the line (the same

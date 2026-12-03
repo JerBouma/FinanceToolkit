@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.econometrics.helpers import import_optional
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Returns are scaled up before the Markov model is fitted, as the optimizer handles a
 # daily variance of 1e-4 poorly, and scaled back afterwards.
@@ -18,15 +18,22 @@ SEARCH_SEED = 0
 
 
 def get_markov_regime_switching(
-    series: pd.Series, regimes: int = 2, switching_variance: bool = True
+    series: pd.Series,
+    regimes: int = 2,
+    switching_variance: bool = True,
+    ar_order: int = 0,
 ) -> tuple[dict[str, float], pd.DataFrame]:
     """
     Fit a Markov regime switching model (Hamilton, 1989): the hidden regimes, such as calm and
     turbulent markets, that set the mean (and the variance) of a series.
 
     The regime is not observed and switches with fixed probabilities, and the model is
-    fitted with statsmodels' MarkovRegression. With returns, two regimes typically separate calm markets (a higher
-    mean and a low volatility) from turbulent ones (a lower mean and a high volatility).
+    fitted with statsmodels' MarkovRegression, or with an autoregression its MarkovAutoregression:
+    with `ar_order` = p > 0 the deviations from the regime mean follow an AR(p) whose
+    coefficients all regimes share, yₜ - μ_Sₜ = φ₁·(yₜ₋₁ - μ_Sₜ₋₁) + ... + φₚ·(yₜ₋ₚ - μ_Sₜ₋ₚ) + σ_Sₜ·εₜ,
+    the model of Hamilton (1989) for the growth of GNP (p = 4). With returns, two regimes
+    typically separate calm markets (a higher mean and a low volatility) from turbulent ones
+    (a lower mean and a high volatility).
     The regimes are ordered from the lowest to the highest volatility (or mean, without a
     switching variance).
 
@@ -43,12 +50,15 @@ def get_markov_regime_switching(
         regimes (int, optional): The number of regimes. Defaults to 2.
         switching_variance (bool, optional): Whether the variance switches with the regime
             as well as the mean. Defaults to True.
+        ar_order (int, optional): The order p of the autoregression of the deviations from the
+            regime mean. Defaults to 0, which has none.
 
     Returns:
         tuple[dict[str, float], pd.DataFrame]: Per regime its Mean, Volatility, Probability
         of Staying, Expected Duration (in periods) and Share of the periods it most likely
-        held, then the Current Regime and its probability; and the smoothed probability of
-        every regime per date.
+        held, then the AR coefficients (with `ar_order`), the Current Regime and its
+        probability; and the smoothed probability of every regime per date (from the date
+        after the first p).
     """
     values = series.dropna()
     if len(values) < 30 * regimes:  # noqa: PLR2004
@@ -56,16 +66,34 @@ def get_markov_regime_switching(
             f"At least {30 * regimes} observations are needed for {regimes} regimes."
         )
 
-    markov_regression = import_optional(
-        "statsmodels.tsa.regime_switching.markov_regression",
-        "The Markov regime switching model",
-    )
-    model = markov_regression.MarkovRegression(
-        values.to_numpy(dtype=float) * SCALE,
-        k_regimes=regimes,
-        trend="c",
-        switching_variance=switching_variance,
-    )
+    if ar_order < 0:
+        raise InvalidArgumentError(f"ar_order must be 0 or more, not {ar_order}.")
+
+    if ar_order:
+        markov_autoregression = import_optional(
+            "statsmodels.tsa.regime_switching.markov_autoregression",
+            "The Markov switching autoregression",
+        )
+        # Hamilton (1989): the regime shifts the mean, and the AR coefficients are shared.
+        model = markov_autoregression.MarkovAutoregression(
+            values.to_numpy(dtype=float) * SCALE,
+            k_regimes=regimes,
+            order=ar_order,
+            trend="c",
+            switching_ar=False,
+            switching_variance=switching_variance,
+        )
+    else:
+        markov_regression = import_optional(
+            "statsmodels.tsa.regime_switching.markov_regression",
+            "The Markov regime switching model",
+        )
+        model = markov_regression.MarkovRegression(
+            values.to_numpy(dtype=float) * SCALE,
+            k_regimes=regimes,
+            trend="c",
+            switching_variance=switching_variance,
+        )
     # Several starting points, as the likelihood of a mixture has local optima. The
     # statsmodels search draws from NumPy's global random state and takes no seed, so it
     # runs from a fixed seed (the same series gives the same fit) and the caller's state
@@ -113,6 +141,8 @@ def get_markov_regime_switching(
             1 / (1 - staying) if staying < 1 else np.inf
         )
         summary[f"Regime {number} Share"] = float(np.mean(most_likely == number - 1))
+    for lag in range(1, ar_order + 1):
+        summary[f"AR({lag})"] = float(parameters[f"ar.L{lag}"])
     summary["Current Regime"] = float(most_likely[-1] + 1)
     summary["Current Regime Probability"] = float(
         probabilities[-1, order[most_likely[-1]]]
@@ -120,7 +150,7 @@ def get_markov_regime_switching(
 
     smoothed = pd.DataFrame(
         probabilities[:, order],
-        index=values.index,
+        index=values.index[ar_order:],
         columns=[f"Regime {number}" for number in range(1, regimes + 1)],
     )
     return summary, smoothed

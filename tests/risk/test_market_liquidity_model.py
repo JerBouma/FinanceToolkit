@@ -1062,3 +1062,37 @@ def test_the_turnover_variability():
     assert volatility["A"].iloc[-1] == pytest.approx(window.std())
     assert variation["A"].iloc[-1] == pytest.approx(window.std() / window.mean())
     assert np.isnan(volatility["A"].iloc[2])
+
+
+def test_idiosyncratic_skewness_is_the_skewness_of_the_residuals():
+    rng = np.random.default_rng(17)
+    days = pd.bdate_range("2024-01-01", periods=120).to_period("D")
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (120, 3)), index=days, columns=["Mkt-RF", "SMB", "HML"]
+    )
+    # Right-skewed residuals, as a lottery-like stock has.
+    excess_returns = pd.Series(
+        factors @ [1.2, 0.4, 0.1] + rng.exponential(0.01, 120) - 0.01,
+        index=days,
+        name="A",
+    )
+
+    skewness = market_liquidity_model.get_idiosyncratic_skewness(
+        excess_returns, factors
+    )
+
+    march = excess_returns.index.asfreq("M") == pd.Period("2024-03", "M")
+    design = np.column_stack([np.ones(march.sum()), factors[march]])
+    coefficients = np.linalg.lstsq(design, excess_returns[march], rcond=None)[0]
+    residuals = excess_returns[march] - design @ coefficients
+
+    assert np.isclose(skewness.loc["2024-03"], stats.skew(residuals, bias=False))
+    assert (skewness > 0).mean() > 0.5
+
+    # The volatility shares the residuals: their standard deviation scaled to the month.
+    volatility = market_liquidity_model.get_idiosyncratic_volatility(
+        excess_returns, factors
+    )
+    assert np.isclose(
+        volatility.loc["2024-03"], residuals.std(ddof=1) * np.sqrt(252 / 12)
+    )

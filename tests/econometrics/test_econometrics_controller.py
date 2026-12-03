@@ -2181,3 +2181,87 @@ def test_get_arima_forecast_select_order(recorder, econometrics_module):
     recorder.capture(
         econometrics_module.get_arima_forecast(period="monthly", select_order=True)
     )
+
+
+def test_get_exponential_smoothing_forecast(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_exponential_smoothing_forecast(period="weekly").round(1)
+    )
+    recorder.capture(
+        econometrics_module.get_exponential_smoothing_forecast(
+            method="theta", period="monthly", forecast_steps=3
+        ).round(1)
+    )
+
+
+def test_get_seasonal_decomposition(recorder, econometrics_module):
+    decomposition = econometrics_module.get_seasonal_decomposition(period="monthly")
+    recorder.capture(decomposition.tail(6))
+    assert decomposition.columns.get_level_values(1).unique().tolist() == [
+        "Trend",
+        "Seasonal",
+        "Remainder",
+        "Seasonally Adjusted",
+    ]
+    recorder.capture(
+        econometrics_module.get_seasonal_decomposition(
+            method="classical", period="weekly", seasonal_periods=4
+        ).tail(6)
+    )
+
+
+def test_get_unobserved_components(recorder, econometrics_module):
+    components = econometrics_module.get_unobserved_components(
+        period="monthly", cycle=False
+    )
+    recorder.capture(components.tail(3).round(2))
+    for ticker in components.columns.get_level_values(0).unique():
+        parts = components[ticker]
+        prices = econometrics_module._get_series_column("monthly", "Adj Close")[ticker]
+        assert (
+            parts["Trend"] + parts["Irregular"]
+        ).dropna().to_numpy() == pytest.approx(prices.dropna().to_numpy())
+
+
+def test_get_markov_regime_switching_autoregression(recorder, econometrics_module):
+    summary = econometrics_module.get_markov_regime_switching(
+        period="weekly", ar_order=1
+    )
+    assert "AR(1)" in summary.index
+    recorder.capture(summary.loc[["AR(1)", "Current Regime"]].round(1))
+
+
+def test_get_spectral_density(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_spectral_density().head(10))
+    recorder.capture(
+        econometrics_module.get_spectral_density(
+            method="welch", segment_length=32
+        ).head(10)
+    )
+
+
+def test_get_coherence(recorder, econometrics_module):
+    coherence = econometrics_module.get_coherence(segment_length=32)
+    recorder.capture(coherence.head(10))
+    assert (coherence.xs("Coherence", axis=1, level=1) <= 1 + 1e-9).all().all()
+
+
+def test_get_long_memory_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_long_memory_test())
+    recorder.capture(
+        econometrics_module.get_long_memory_test(method="local_whittle", power=0.6)
+    )
+    recorder.capture(
+        econometrics_module.get_long_memory_test(method="modified_rescaled_range")
+    )
+
+
+def test_the_new_time_series_methods_refuse_an_unknown_method(econometrics_module):
+    for method_name in [
+        "get_exponential_smoothing_forecast",
+        "get_seasonal_decomposition",
+        "get_spectral_density",
+        "get_long_memory_test",
+    ]:
+        with pytest.raises(InvalidArgumentError, match="method"):
+            getattr(econometrics_module, method_name)(method="unknown")

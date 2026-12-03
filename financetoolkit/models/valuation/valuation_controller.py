@@ -2511,10 +2511,11 @@ class ValuationModels:
 
         Which returns:
 
-        |      |   2021 |        2022 |        2023 |
-        |:-----|-------:|------------:|------------:|
-        | AAPL |    nan | 1.10699e+11 | 1.09274e+11 |
-        | MSFT |    nan | 7.97578e+10 | 8.60658e+10 |
+        |      |        2021 |        2022 |        2023 |        2024 |          2025 |
+        |:-----|------------:|------------:|------------:|------------:|--------------:|
+        | NUE  | 4.76162e+09 | 6.74758e+09 | 5.9373e+09  | 5.3169e+09  |   5.63271e+09 |
+        | STLD | 2.48048e+09 | 3.51991e+09 | 3.0545e+09  | 2.90834e+09 |   2.98828e+09 |
+        | X    | 1.11321e+09 | 1.60929e+09 | 1.50028e+09 | 1.28996e+09 | nan           |
         """
         check_option("method", method, ("margin", "return_on_capital", "average"))
         validate_window("window", window, 2)
@@ -2655,6 +2656,10 @@ class ValuationModels:
         - The fit needs at least four years with a dividend change and earnings, and gives a stable
           estimate only with ten or more, so a `start_date` well before today is needed. A company
           that pays no dividend gives a speed of zero and no target payout.
+        - A dividend that grows by a steady amount each year, whatever the earnings do, ends up in the
+          Intercept with a speed of adjustment near zero, and then the Target Payout Ratio (b / c) has
+          no meaning, as for JNJ and KO below; a low R Squared says the model does not describe the
+          company's dividend policy.
 
         As an example:
 
@@ -2673,10 +2678,11 @@ class ValuationModels:
 
         Which returns:
 
-        |      |   Intercept |   Earnings Coefficient |   Speed of Adjustment |   Target Payout Ratio |   R Squared |   Observations |
-        |:-----|------------:|-----------------------:|----------------------:|----------------------:|------------:|---------------:|
-        | AAPL |         nan |                    nan |                   nan |                   nan |         nan |              3 |
-        | MSFT |         nan |                    nan |                   nan |                   nan |         nan |              3 |
+        |     |   Intercept |   Earnings Coefficient |   Speed of Adjustment |   Target Payout Ratio |   R Squared |   Observations |
+        |:----|------------:|-----------------------:|----------------------:|----------------------:|------------:|---------------:|
+        | JNJ | 4.99995e+08 |                -0.0008 |                0.007  |               -0.1091 |      0.0214 |             21 |
+        | KO  | 2.2009e+08  |                 0.0044 |               -0.009  |               -0.4907 |      0.1177 |             21 |
+        | PG  | 4.97458e+08 |                 0.0137 |                0.0482 |                0.2843 |      0.138  |             21 |
         """
         dividends = -calendar_periods(
             self._rows(self._cash_flow_statement, "Dividends Paid")
@@ -2803,26 +2809,62 @@ class ValuationModels:
 
         Which returns:
 
-        |                                         |    Value |
+        |                                         |     2024 |
         |:----------------------------------------|---------:|
-        | ('AAPL', 'Price-to-Earnings')           |  21.254  |
-        | ('AAPL', 'Expected Growth')             |   0.0779 |
-        | ('AAPL', 'Payout Ratio')                |   0.1487 |
-        | ('AAPL', 'Beta')                        |   1.3022 |
-        | ('AAPL', 'Predicted Price-to-Earnings') | nan      |
-        | ('AAPL', 'Mispricing')                  | nan      |
-        | ('MSFT', 'Price-to-Earnings')           |  24.8597 |
-        | ('MSFT', 'Expected Growth')             |   0.1796 |
-        | ('MSFT', 'Payout Ratio')                |   0.2493 |
-        | ('MSFT', 'Beta')                        |   1.2789 |
-        | ('MSFT', 'Predicted Price-to-Earnings') | nan      |
-        | ('MSFT', 'Mispricing')                  | nan      |
-        | ('Regression', 'Intercept')             | nan      |
-        | ('Regression', 'Expected Growth')       | nan      |
-        | ('Regression', 'Payout Ratio')          | nan      |
-        | ('Regression', 'Beta')                  | nan      |
-        | ('Regression', 'R Squared')             | nan      |
-        | ('Regression', 'Observations')          |   2      |
+        | ('CPB', 'Price-to-Earnings')            |  24.7354 |
+        | ('CPB', 'Expected Growth')              |   0.0437 |
+        | ('CPB', 'Payout Ratio')                 |   0.7848 |
+        | ('CPB', 'Beta')                         |  -0.1615 |
+        | ('CPB', 'Predicted Price-to-Earnings')  |  25.1809 |
+        | ('CPB', 'Mispricing')                   |  -0.0177 |
+        | ('GIS', 'Price-to-Earnings')            |  13.0255 |
+        | ('GIS', 'Expected Growth')              |   0.0086 |
+        | ('GIS', 'Payout Ratio')                 |   0.5859 |
+        | ('GIS', 'Beta')                         |  -0.2218 |
+        | ('GIS', 'Predicted Price-to-Earnings')  |  18.4263 |
+        | ('GIS', 'Mispricing')                   |  -0.2931 |
+        | ('HSY', 'Price-to-Earnings')            |  15.5141 |
+        | ('HSY', 'Expected Growth')              |   0.0768 |
+        | ('HSY', 'Payout Ratio')                 |   0.4884 |
+        | ('HSY', 'Beta')                         |   0.0874 |
+        | ('HSY', 'Predicted Price-to-Earnings')  |  16.1007 |
+        | ('HSY', 'Mispricing')                   |  -0.0364 |
+        | ('K', 'Price-to-Earnings')              |  20.912  |
+        | ('K', 'Expected Growth')                |  -0.0349 |
+        | ('K', 'Payout Ratio')                   |   0.5778 |
+        | ('K', 'Beta')                           |  -0.3181 |
+        | ('K', 'Predicted Price-to-Earnings')    |  16.4525 |
+        | ('K', 'Mispricing')                     |   0.2711 |
+        | ('KHC', 'Price-to-Earnings')            |  13.5846 |
+        | ('KHC', 'Expected Growth')              |  -0.0025 |
+        | ('KHC', 'Payout Ratio')                 |   0.7037 |
+        | ('KHC', 'Beta')                         |   0.101  |
+        | ('KHC', 'Predicted Price-to-Earnings')  |  15.1732 |
+        | ('KHC', 'Mispricing')                   |  -0.1047 |
+        | ('KO', 'Price-to-Earnings')             |  25.2999 |
+        | ('KO', 'Expected Growth')               |   0.0678 |
+        | ('KO', 'Payout Ratio')                  |   0.7863 |
+        | ('KO', 'Beta')                          |   0.0507 |
+        | ('KO', 'Predicted Price-to-Earnings')   |  23.5547 |
+        | ('KO', 'Mispricing')                    |   0.0741 |
+        | ('MDLZ', 'Price-to-Earnings')           |  17.4488 |
+        | ('MDLZ', 'Expected Growth')             |   0.0826 |
+        | ('MDLZ', 'Payout Ratio')                |   0.5094 |
+        | ('MDLZ', 'Beta')                        |   0.1636 |
+        | ('MDLZ', 'Predicted Price-to-Earnings') |  15.8118 |
+        | ('MDLZ', 'Mispricing')                  |   0.1035 |
+        | ('PEP', 'Price-to-Earnings')            |  21.9965 |
+        | ('PEP', 'Expected Growth')              |   0.0494 |
+        | ('PEP', 'Payout Ratio')                 |   0.7548 |
+        | ('PEP', 'Beta')                         |   0.0216 |
+        | ('PEP', 'Predicted Price-to-Earnings')  |  21.817  |
+        | ('PEP', 'Mispricing')                   |   0.0082 |
+        | ('Regression', 'Intercept')             |  -0.7743 |
+        | ('Regression', 'Expected Growth')       |  77.5695 |
+        | ('Regression', 'Payout Ratio')          |  25.3281 |
+        | ('Regression', 'Beta')                  | -16.6498 |
+        | ('Regression', 'R Squared')             |   0.6487 |
+        | ('Regression', 'Observations')          |   8      |
         """
         check_option(
             "method", method, ("price_to_earnings", "price_to_book", "price_to_sales")

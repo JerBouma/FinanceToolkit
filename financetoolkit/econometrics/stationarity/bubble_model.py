@@ -202,12 +202,15 @@ def get_recursive_adf_statistics(
     behind the SADF test of Phillips, Wu and Yu (2011) and the GSADF test of Phillips, Shi and
     Yu (2015).
 
-    The formula is as follows, for the ADF regression on the window of observations r₁ to r₂:
+    The formula is as follows, for the ADF regression on the window of observations r_1 to r_2:
 
-    - Δyₜ = α + β·yₜ₋₁ + Σ(i=1..lags) γᵢ·Δyₜ₋ᵢ + εₜ, ADF(r₁, r₂) = β̂ / SE(β̂)
-    - Forward ADF(r₂) = ADF(0, r₂), the window from the first observation
-    - BSADF(r₂) = max over r₁ from 0 to r₂ - w + 1 of ADF(r₁, r₂), every window of at least w
-      observations that ends at r₂
+    - Delta y_t = alpha + beta * y(t-1) + sum(i=1..`lags`, gamma_i * Delta y(t-i)) + epsilon_t
+    - ADF(r_1, r_2) = hat(beta) / SE(hat(beta))
+    - Forward ADF(r_2) = ADF(0, r_2)
+    - BSADF(r_2) = max(ADF(r_1, r_2))
+
+    The forward ADF takes the window from the first observation. BSADF takes the maximum over
+    r_1 from 0 to r_2 - w + 1, every window of at least w observations that ends at r_2.
 
     Referenced against:
     - statsmodels, adfuller: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.adfuller.html
@@ -354,9 +357,12 @@ def get_bubble_test(
     The formula is as follows, with the forward ADF and BSADF sequences of
     `get_recursive_adf_statistics`:
 
-    - SADF = max over r₂ from w - 1 to T - 1 of ADF(0, r₂)
-    - GSADF = max over r₂ of BSADF(r₂), every window of at least w observations
-    - P-value = the share of the simulated statistics at least as large
+    - SADF = max(ADF(0, r_2))
+    - GSADF = max(BSADF(r_2))
+
+    with SADF the maximum over r_2 from w - 1 to T - 1 and GSADF the maximum over r_2, every
+    window of at least w observations. The p-value is the share of the simulated statistics
+    at least as large.
 
     Referenced against:
     - RiskLabAI, get_gsadf_statistic: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/structural_breaks/structural_breaks.py#L486
@@ -440,11 +446,14 @@ def get_bubble_episodes(
 
     The formula is as follows:
 
-    - Bubble at r₂ when BSADF(r₂) > cv(r₂), the confidence quantile of the simulated BSADF at
-      r₂ (GSADF), or when ADF(0, r₂) exceeds its own (SADF)
-    - An episode starts at the first date above the critical value and ends at the last date
-      before it falls back; episodes shorter than the minimum duration, by default
-      round(log(T)) observations (δ = 1 in the δ·log(T) rule of PSY), are left out
+    - Bubble(r_2) = 1 if BSADF(r_2) > CV(r_2)
+    - Minimum Duration = max(1, Round(ln(T)))
+
+    with CV(r_2) the `confidence` quantile of the simulated BSADF at r_2 (GSADF); for SADF the
+    forward statistic ADF(0, r_2) is compared with its own quantile. An episode starts at the
+    first date above the critical value and ends at the last date before it falls back;
+    episodes shorter than the minimum duration, by default the rounded ln(T) observations
+    (delta = 1 in the delta * log(T) rule of PSY), are left out.
 
     Referenced against:
     - RiskLabAI, get_bsadf_sequence: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/structural_breaks/structural_breaks.py#L434
@@ -543,8 +552,13 @@ def get_chow_dickey_fuller_statistics(
     The formula is as follows, with yₜ the series minus its first value, so the test does not
     depend on the level of the series:
 
-    - Δyₜ = δ·yₜ₋₁·Dₜ(τ) + εₜ, Dₜ(τ) = 1 after the break date τ and 0 up to it
-    - DFC(τ) = δ̂ / SE(δ̂), with SE from the residuals of the regression over all T - 1 changes
+    - Delta y_t = delta * y(t-1) * D_t(tau) + epsilon_t
+    - D_t(tau) = 1 if t > tau
+    - D_t(tau) = 0 if t <= tau
+    - DFC(tau) = hat(delta) / SE(hat(delta))
+
+    with SE from the residuals of the regression over all T - 1 changes and tau the break
+    date.
 
     Args:
         series (pd.Series): The levels of the series, such as log prices.
@@ -639,11 +653,13 @@ def get_chow_dickey_fuller_test(
     Breitung, 2012; the supremum over break dates as in Andrews, 1993), with critical values
     simulated under a random walk.
 
-    The formula is as follows, with DFC(τ) of `get_chow_dickey_fuller_statistics`:
+    The formula is as follows, with DFC(tau) of `get_chow_dickey_fuller_statistics`:
 
-    - SDFC = max over τ from floor(trim·T) to T - 1 - floor(trim·T) of DFC(τ)
-    - The break date is the τ of the maximum; the p-value is the share of the simulated SDFC
-      statistics at least as large
+    - SDFC = max(DFC(tau))
+
+    with the maximum over tau from floor(`trim` * T) to T - 1 - floor(`trim` * T). The break
+    date is the tau of the maximum; the p-value is the share of the simulated SDFC statistics
+    at least as large.
 
     Args:
         series (pd.Series): The levels of the series, such as log prices.

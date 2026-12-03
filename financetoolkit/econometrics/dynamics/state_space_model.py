@@ -283,14 +283,22 @@ def get_unobserved_components(
 
     The formula is as follows:
 
-    - yₜ = μₜ + ψₜ + εₜ, the trend, the cycle and the irregular noise εₜ ~ N(0, σ²ε)
-    - Local level: μₜ₊₁ = μₜ + ηₜ; local linear trend: μₜ₊₁ = μₜ + βₜ + ηₜ and βₜ₊₁ = βₜ + ζₜ;
-      smooth trend: the local linear trend without ηₜ (an integrated random walk)
-    - Cycle: ψₜ₊₁ = ρ·(cos λ·ψₜ + sin λ·ψ*ₜ) + κₜ and ψ*ₜ₊₁ = ρ·(-sin λ·ψₜ + cos λ·ψ*ₜ) + κ*ₜ,
-      a damped (0 < ρ < 1) stochastic cycle of frequency λ, period 2π / λ
-    - The variances, ρ and λ are fitted by Maximum Likelihood with the Kalman filter, and the
-      components are the smoothed estimates, which use the whole sample (statsmodels
-      UnobservedComponents)
+    - y_t = mu_t + psi_t + epsilon_t
+    - mu(t+1) = mu_t + eta_t
+    - mu(t+1) = mu_t + beta_t + eta_t
+    - mu(t+1) = mu_t + beta_t
+    - beta(t+1) = beta_t + zeta_t
+    - psi(t+1) = rho * (cos(lambda) * psi_t + sin(lambda) * psi_{star,t}) + kappa_t
+    - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
+    - Cycle Period = 2 * pi / lambda
+
+    with mu_t the trend, psi_t the cycle and epsilon_t the irregular noise, normal with mean 0.
+    The trend is the local level (mu(t+1) = mu_t + eta_t), the local linear trend
+    (mu(t+1) = mu_t + beta_t + eta_t with the slope beta_t) or the smooth trend (the local linear
+    trend without eta_t, an integrated random walk). The cycle is damped (0 < rho < 1) and
+    stochastic, of frequency lambda. The variances, rho and lambda are fitted by Maximum
+    Likelihood with the Kalman filter, and the components are the smoothed estimates, which
+    use the whole sample (statsmodels UnobservedComponents).
 
     Args:
         series (pd.Series): The values, in time order.

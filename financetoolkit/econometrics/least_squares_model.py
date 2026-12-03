@@ -61,11 +61,13 @@ def get_wald_statistic(
 
     The formula is as follows:
 
-    - W = (Rβ̂ - r)' (R·Cov(β̂)·R')⁺ (Rβ̂ - r)
-    - q = rank(R·Cov(β̂)·R'), the number of independent restrictions
+    - W = D' * Pinv(R * cov(hat(beta)) * R') * D
+    - where D = R * hat(beta) - r
+    - q = Rank(R * cov(hat(beta)) * R')
 
-    W is chi-squared(q) distributed asymptotically and W / q is the F(q, n - k) version.
-    The Moore-Penrose inverse ⁺ and the rank keep the statistic defined when two
+    with q the number of independent restrictions. W is chi-squared(q) distributed
+    asymptotically and W / q is the F(q, n - k) version. The Moore-Penrose inverse Pinv and
+    the Rank keep the statistic defined when two
     restrictions are linearly dependent; q then counts them once (the convention of
     statsmodels' wald_test).
 
@@ -216,14 +218,25 @@ def fit_least_squares(
 
     The formula is as follows:
 
-    - β̂ = X̃⁺ỹ, with X̃⁺ the Moore-Penrose pseudo-inverse, which is (X̃'X̃)⁻¹X̃' when X̃ has
-      full column rank
-    - ẽ = ỹ - X̃β̂ (the whitened residuals) and e = y - Xβ̂ (the residuals)
-    - SSR = ẽ'ẽ, σ̂² = SSR / (n - k), with k = rank(X̃)
-    - R² = 1 - SSR / TSS, with TSS = ‖P(y - m)‖², m = (Pι)'(Py) / ‖Pι‖² when the design has a
-      constant and TSS = ‖Py‖² when it has none (see `has_constant`)
-    - Adjusted R² = 1 - (n - c) / (n - k) · (1 - R²), with c = 1 when there is a constant
-    - ln L = -n/2 · (ln(2π) + ln(SSR / n) + 1) + ½ Σ ln wₜ (WLS) - ½ ln|Ω| (GLS)
+    - hat(beta) = Pinv(X_w) * y_w
+    - e_w = y_w - X_w * hat(beta)
+    - e = y - X * hat(beta)
+    - SSR = e_w' * e_w
+    - hat(sigma)^2 = SSR / (n - k)
+    - k = Rank(X_w)
+    - R^2 = 1 - SSR / TSS
+    - TSS = Norm(P * (y - m * iota))^2 if c = 1
+    - TSS = Norm(P * y)^2 if c = 0
+    - where m = iota' * P' * P * y / (iota' * P' * P * iota)
+    - Adjusted R^2 = 1 - (n - c) / (n - k) * (1 - R^2)
+    - ln(L) = -n / 2 * (ln(2 * pi) + ln(SSR / n) + 1) + 0.5 * sum(ln(w_t)) - 0.5 * ln(Det(Omega))
+
+    with X_w and y_w the whitened design and dependent variable (P X and P y, with P the
+    whitening matrix), e_w the whitened residuals and e the residuals. Pinv is the
+    Moore-Penrose pseudo-inverse, which is (X_w' * X_w)^(-1) * X_w' when X_w has full column
+    rank. c = 1 when the design has a constant and 0 when it has none (see `has_constant`),
+    iota is a column of ones and Norm the Euclidean norm. The sum of ln(w_t) only enters for
+    WLS and the determinant of Omega only for GLS.
 
     The covariance of β̂, with B = (X̃'X̃)⁻¹ and gₜ = x̃ₜẽₜ:
 

@@ -40,6 +40,8 @@ AAPL,Net Share Issuance,,,,0.1286
 AAPL,Composite Equity Issuance,,,,
 AAPL,Composite Debt Issuance,,,,
 AAPL,Net External Financing,,,,-0.0067
+AAPL,Cash Productivity,,0.9026,-0.1203,
+AAPL,Enterprise Book-to-Price,,0.0884,0.3698,
 MSFT,Earnings per Share,,,0.2811,0.0926
 MSFT,Revenue per Share,,,0.1882,0.1298
 MSFT,Price-to-Earnings,,,-0.4434,
@@ -81,3 +83,5 @@ MSFT,Net Share Issuance,,,,0.1074
 MSFT,Composite Equity Issuance,,,,
 MSFT,Composite Debt Issuance,,,,
 MSFT,Net External Financing,,,,0.1328
+MSFT,Cash Productivity,,0.6253,-0.1853,
+MSFT,Enterprise Book-to-Price,,-0.0082,1.1894,

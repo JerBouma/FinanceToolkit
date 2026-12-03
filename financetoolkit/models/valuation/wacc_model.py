@@ -287,34 +287,68 @@ def get_unlevered_beta(
     levered_beta: float | pd.Series | pd.DataFrame,
     debt_to_equity: float | pd.Series | pd.DataFrame,
     tax_rate: float | pd.Series | pd.DataFrame,
+    method: str = "hamada",
+    debt_beta: float | pd.Series | pd.DataFrame = 0.0,
+    cost_of_debt: float | pd.Series | pd.DataFrame | None = None,
 ) -> float | pd.Series | pd.DataFrame:
     """
-    The unlevered (asset) beta of Hamada (1972): the beta the equity would have without debt,
-    the business risk of the company apart from its financial leverage.
+    The unlevered (asset) beta: the beta the equity would have without debt, the business risk
+    of the company apart from its financial leverage, under the debt policy each method assumes.
 
-    The formula is as follows:
+    The formulas are as follows, with D/E the debt over the equity, T the tax rate, β_D the
+    beta of the debt and k_d the cost of debt:
 
-        - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt / Equity)
+        - Hamada (1972), with a fixed amount of debt whose tax shields are as risky as the debt:
+          Unlevered Beta = (β_L + β_D (1 - T) D/E) / (1 + (1 - T) D/E), which with β_D = 0 is
+          β_L / (1 + (1 - T) D/E)
+        - Harris and Pringle (1985), with debt kept at a fixed share of the firm's value, so its
+          tax shields are as risky as the assets: Unlevered Beta = (β_L + β_D D/E) / (1 + D/E);
+          with β_D = 0 this is the "practitioners'" β_L / (1 + D/E) of Fernandez (2004)
+        - Miles and Ezzell (1985), with the debt rebalanced once a year, so the tax shield of the
+          coming year is as risky as the debt: with x = 1 - T k_d / (1 + k_d), Unlevered Beta =
+          (β_L + β_D x D/E) / (1 + x D/E)
 
     Args:
         levered_beta (float | pd.Series | pd.DataFrame): The (regression) beta of the equity.
         debt_to_equity (float | pd.Series | pd.DataFrame): The debt over the equity, both at
             market values.
         tax_rate (float | pd.Series | pd.DataFrame): The marginal (or effective) tax rate.
+        method (str, optional): "hamada", "harris_pringle" or "miles_ezzell". Defaults to
+            "hamada".
+        debt_beta (float | pd.Series | pd.DataFrame, optional): The beta of the debt. Defaults
+            to 0, debt without market risk.
+        cost_of_debt (float | pd.Series | pd.DataFrame | None, optional): The cost of debt,
+            needed for "miles_ezzell". Defaults to None.
 
     Returns:
         float | pd.Series | pd.DataFrame: The unlevered beta.
 
-    Notes:
-    - The formula assumes the debt carries no market risk (a debt beta of zero), as Hamada and
-    Damodaran's bottom-up betas do.
+    Raises:
+        ValueError: When "miles_ezzell" has no cost of debt.
 
     References:
     - Hamada, R. S. (1972). "The Effect of the Firm's Capital Structure on the Systematic Risk
     of Common Stocks." The Journal of Finance, 27(2), 435-452.
+    - Harris, R. S. and Pringle, J. J. (1985). "Risk-Adjusted Discount Rates: Extensions from
+    the Average-Risk Case." Journal of Financial Research, 8(3), 237-244.
+    - Miles, J. A. and Ezzell, J. R. (1985). "Reformulating Tax Shield Valuation: A Note." The
+    Journal of Finance, 40(5), 1485-1492.
+    - Fernandez, P. (2004). "The Value of Tax Shields Is NOT Equal to the Present Value of Tax
+    Shields." Journal of Financial Economics, 73(1), 145-165.
     - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
     """
-    return levered_beta / (1 + (1 - tax_rate) * debt_to_equity)
+    if method == "hamada":
+        weight = 1 - tax_rate
+    elif method == "harris_pringle":
+        weight = 1
+    else:
+        if cost_of_debt is None:
+            raise ValueError("The Miles-Ezzell unlevered beta needs the cost of debt.")
+        weight = 1 - tax_rate * cost_of_debt / (1 + cost_of_debt)
+
+    return (levered_beta + debt_beta * weight * debt_to_equity) / (
+        1 + weight * debt_to_equity
+    )
 
 
 def get_relevered_beta(

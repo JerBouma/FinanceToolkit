@@ -542,3 +542,85 @@ def test_get_dividend_growth_and_streak():
         columns=pd.period_range("2020Q1", periods=9, freq="Q"),
     )
     assert valuation_model.get_dividend_streak(quarterly, 4).iloc[0, -1] == 2.0
+
+
+def test_cash_productivity_and_enterprise_book_to_price():
+    # (500 + 100 - 400) / 50.
+    assert valuation_model.get_cash_productivity(
+        pd.Series([500.0]), pd.Series([100.0]), pd.Series([400.0]), pd.Series([50.0])
+    ).iloc[0] == pytest.approx(4.0)
+
+    arguments = {
+        "book_equity": pd.Series([100.0]),
+        "net_debt": pd.Series([50.0]),
+        "market_cap": pd.Series([250.0]),
+        "total_assets": pd.Series([400.0]),
+    }
+    expected = {
+        "enterprise": 150 / 300,
+        "leverage_component": 100 / 250 - 150 / 300,
+        "net_debt_to_price": 0.2,
+        "assets_to_market": 1.6,
+    }
+    for method, value in expected.items():
+        assert valuation_model.get_enterprise_book_to_price(
+            **arguments, method=method
+        ).iloc[0] == pytest.approx(value)
+
+
+def test_firm_age_and_revenue_growth_rank():
+    period_ends = pd.DataFrame(
+        [["2020-12-31", "2021-12-31"], ["2020-12-31", "2021-12-31"]],
+        index=["A", "B"],
+        columns=["2020", "2021"],
+    )
+    age = valuation_model.get_firm_age(
+        pd.Series({"A": "2019-12-31", "B": "2021-06-30"}), period_ends
+    )
+    assert age.loc["A", "2020"] == pytest.approx(366 / 365.25)
+    assert np.isnan(age.loc["B", "2020"])
+    assert age.loc["B", "2021"] == pytest.approx(184 / 365.25)
+
+    growth = pd.DataFrame(
+        {"2020": [0.1, 0.2, 0.3], "2021": [0.3, 0.2, 0.1]}, index=["A", "B", "C"]
+    )
+    rank = valuation_model.get_revenue_growth_rank(growth, years=2)
+    # A ranks 3/3 in 2021 and 1/3 in 2020: (2 * 1 + 1 * 1/3) / 3.
+    assert rank.loc["A", "2021"] == pytest.approx((2 + 1 / 3) / 3)
+    assert rank["2020"].isna().all()
+
+
+def test_dividend_events_follow_the_payment_rhythm():
+    months = pd.period_range("2020-01", periods=30, freq="M")
+    dividends = pd.Series(0.0, index=months)
+    # Quarterly from 2020-01 to 2021-04, then the 2021-07 payment is missed.
+    dividends[["2020-01", "2020-04", "2020-07", "2020-10", "2021-01", "2021-04"]] = 1.0
+    # A new payer from 2022-05 on, after no dividend in 24 months before.
+    newcomer = pd.Series(0.0, index=months)
+    newcomer[["2022-05"]] = 0.5
+    monthly = pd.DataFrame({"A": dividends, "B": newcomer})
+    prices = pd.DataFrame(50.0, index=months, columns=["A", "B"])
+
+    expected = valuation_model.get_dividend_events(
+        monthly, prices, method="expected_month"
+    )
+    assert expected.loc["2020-07", "A"] == 1.0
+    assert expected.loc["2020-06", "A"] == 0.0
+    assert np.isnan(expected.loc["2020-04", "A"])
+
+    omission = valuation_model.get_dividend_events(monthly, prices, method="omission")
+    assert omission.loc["2021-07", "A"] == 1.0
+    assert omission.loc["2021-04", "A"] == 0.0
+
+    expected_yield = valuation_model.get_dividend_events(
+        monthly, prices, method="expected_yield"
+    )
+    assert expected_yield.loc["2021-01", "A"] == pytest.approx(1 / 50)
+    assert expected_yield.loc["2021-02", "A"] == 0.0
+
+    initiation = valuation_model.get_dividend_events(
+        monthly, prices, method="initiation"
+    )
+    assert initiation.loc["2022-05", "B"] == 1.0
+    assert initiation.loc["2022-04", "B"] == 0.0
+    assert np.isnan(initiation.loc["2021-12", "B"])

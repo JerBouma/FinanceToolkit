@@ -351,3 +351,155 @@ def test_get_adf_regression_leaves_singular_designs_to_statsmodels():
     # A constant series has a design with a column of zeros, and a lag range statsmodels refuses stays refused.  # noqa: E501
     assert unitroot_model.get_adf_regression(np.ones(50), 3) is None
     assert unitroot_model.get_adf_regression(np.arange(30.0), 20) is None
+
+
+def test_get_dfgls_test_matches_arch():
+    # With the same lag the DF-GLS statistic equals arch's DFGLS, with a constant and with a trend.
+    arch_unitroot = pytest.importorskip("arch.unitroot")
+    rng = np.random.default_rng(3)
+    series = pd.Series(np.cumsum(rng.standard_normal(300)) + 0.02 * np.arange(300))
+    for regression in ["c", "ct"]:
+        for lags in [0, 2, 4]:
+            result = unitroot_model.get_dfgls_test(series, regression, lags=lags)
+            reference = arch_unitroot.DFGLS(
+                series.to_numpy(), trend=regression, lags=lags
+            )
+            assert result["DF-GLS Statistic"] == pytest.approx(
+                reference.stat, rel=1e-10
+            )
+            assert result["Observations"] == reference.nobs
+
+
+def test_get_dfgls_test_critical_values():
+    rng = np.random.default_rng(3)
+    series = pd.Series(np.cumsum(rng.standard_normal(200)))
+    constant = unitroot_model.get_dfgls_test(series, "c", lags=0)
+    # With a constant the Dickey-Fuller values without deterministic terms apply (about -1.94 at 5%).
+    assert constant["Critical Value 5%"] == pytest.approx(-1.94, abs=0.02)
+    assert 0 < constant["P-Value"] < 1
+    trend = unitroot_model.get_dfgls_test(series, "ct", lags=0)
+    # 199 observations, between the 200 (-2.93) and 100 (-3.03) rows of Elliott, Rothenberg and Stock.
+    assert -3.03 < trend["Critical Value 5%"] < -2.93
+    assert np.isnan(trend["P-Value"])
+
+
+def test_get_ers_critical_values_interpolate_in_the_inverse_sample_size():
+    np.testing.assert_allclose(
+        unitroot_model.get_ers_critical_values(100, "c", "point_optimal"),
+        [1.95, 3.11, 4.17],
+    )
+    np.testing.assert_allclose(
+        unitroot_model.get_ers_critical_values(10**9, "ct", "point_optimal"),
+        [3.96, 5.62, 6.89],
+        atol=1e-5,
+    )
+    np.testing.assert_allclose(
+        unitroot_model.get_ers_critical_values(20, "ct", "dfgls"), [-3.77, -3.19, -2.89]
+    )
+    # Halfway between 1 / 100 and 1 / 200 lies T = 133.3.
+    middle = unitroot_model.get_ers_critical_values(400 / 3, "c", "point_optimal")
+    np.testing.assert_allclose(middle, [1.93, 3.14, 4.25], atol=1e-10)
+
+
+def test_get_gls_detrended_removes_a_known_constant():
+    # Elliott, Rothenberg and Stock's estimate of the constant is the first observation plus the quasi-differenced rest; on a flat series it is exact.  # noqa: E501
+    values = np.full(50, 4.0)
+    detrended, residual_alpha, residual_one, alpha = unitroot_model.get_gls_detrended(
+        values, "c"
+    )
+    np.testing.assert_allclose(detrended, 0, atol=1e-12)
+    assert alpha == pytest.approx(1 - 7 / 50)
+    assert residual_alpha == pytest.approx(0, abs=1e-20)
+    assert residual_one == pytest.approx(0, abs=1e-20)
+
+
+def test_gls_unit_root_tests_reproduce_the_published_null_quantiles():
+    # Simulated random walks give the 5% quantiles of Table 1 of Ng and Perron (2001) and Table I of
+    # Elliott, Rothenberg and Stock (1996) within the simulation error (400 draws of 300 steps).
+    rng = np.random.default_rng(0)
+    draws = []
+    for _ in range(400):
+        walk = pd.Series(np.cumsum(rng.standard_normal(300)))
+        ng_perron = unitroot_model.get_ng_perron_test(walk, "c", max_lag=0)
+        draws.append(
+            [
+                ng_perron["MZa Statistic"],
+                ng_perron["MZt Statistic"],
+                ng_perron["MSB Statistic"],
+                ng_perron["MPT Statistic"],
+                unitroot_model.get_ers_point_optimal_test(walk, "c", lags=0)[
+                    "Point-Optimal Statistic"
+                ],
+                unitroot_model.get_dfgls_test(walk, "c", lags=0)["DF-GLS Statistic"],
+            ]
+        )
+    quantiles = np.quantile(np.array(draws), 0.05, axis=0)
+    np.testing.assert_allclose(
+        quantiles, [-8.1, -1.98, 0.233, 3.17, 3.2, -1.95], rtol=0.12
+    )
+
+
+def test_get_ng_perron_test(recorder):
+    rng = np.random.default_rng(1)
+    random_walk = pd.Series(np.cumsum(rng.standard_normal(500)))
+    values = np.zeros(500)
+    for i in range(1, 500):
+        values[i] = 0.5 * values[i - 1] + rng.standard_normal()
+    stationary = pd.Series(values)
+    for series in [random_walk, stationary]:
+        for regression in ["c", "ct"]:
+            recorder.capture(
+                unitroot_model.get_ng_perron_test(series, regression).round(4)
+            )
+    assert not unitroot_model.get_ng_perron_test(random_walk)["Reject Unit Root (5%)"]
+    assert unitroot_model.get_ng_perron_test(stationary)["Reject Unit Root (5%)"]
+
+
+def test_get_ers_point_optimal_test(recorder):
+    rng = np.random.default_rng(1)
+    random_walk = pd.Series(np.cumsum(rng.standard_normal(500)))
+    values = np.zeros(500)
+    for i in range(1, 500):
+        values[i] = 0.5 * values[i - 1] + rng.standard_normal()
+    stationary = pd.Series(values)
+    for series in [random_walk, stationary]:
+        for regression in ["c", "ct"]:
+            recorder.capture(
+                unitroot_model.get_ers_point_optimal_test(series, regression).round(4)
+            )
+            recorder.capture(unitroot_model.get_dfgls_test(series, regression).round(4))
+    assert unitroot_model.get_ers_point_optimal_test(stationary)[
+        "Reject Unit Root (5%)"
+    ]
+    assert not unitroot_model.get_ers_point_optimal_test(random_walk)[
+        "Reject Unit Root (5%)"
+    ]
+
+
+def test_gls_unit_root_tests_short_and_invalid():
+    short = pd.Series([1.0, 2.0, 3.0])
+    assert np.isnan(unitroot_model.get_dfgls_test(short)["DF-GLS Statistic"])
+    assert np.isnan(
+        unitroot_model.get_ers_point_optimal_test(short)["Point-Optimal Statistic"]
+    )
+    assert np.isnan(unitroot_model.get_ng_perron_test(short)["MZt Statistic"])
+    for function in [
+        unitroot_model.get_dfgls_test,
+        unitroot_model.get_ers_point_optimal_test,
+        unitroot_model.get_ng_perron_test,
+    ]:
+        with pytest.raises(ValueError, match="regression"):
+            function(pd.Series(np.arange(20.0)), regression="n")
+
+
+def test_get_dickey_fuller_statistic_matches_adfuller_with_a_fixed_lag():
+    stattools = pytest.importorskip("statsmodels.tsa.stattools")
+    rng = np.random.default_rng(2)
+    values = np.cumsum(rng.standard_normal(250))
+    for lags in [0, 3]:
+        expected = stattools.adfuller(
+            values, maxlag=lags, regression="n", autolag=None
+        )[0]
+        assert unitroot_model.get_dickey_fuller_statistic(
+            values, lags
+        ) == pytest.approx(expected, rel=1e-10)

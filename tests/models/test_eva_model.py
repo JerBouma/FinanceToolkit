@@ -101,3 +101,20 @@ def test_get_research_and_development_asset_follows_damodarans_converter():
 
     with pytest.raises(ValueError):
         eva_model.get_research_and_development_asset(expenses, 0)
+
+
+def test_organization_capital_builds_up_the_expenses():
+    expenses = pd.DataFrame(
+        [[25.0, 30.0, float("nan"), 20.0]],
+        index=["A"],
+        columns=pd.period_range("2020", periods=4, freq="Y"),
+    )
+    price_level = pd.DataFrame(
+        [[1.0, 1.0, 1.0, 2.0]], index=["A"], columns=expenses.columns
+    )
+
+    result = eva_model.get_organization_capital(expenses, price_level)
+
+    # 25 / (0.10 + 0.15) = 100, then 0.85 * 100 + 30 = 115, a gap counts as zero:
+    # 0.85 * 115 = 97.75, and 0.85 * 97.75 + 20 / 2 = 93.0875 real, 186.175 in money.
+    assert result.iloc[0].tolist() == pytest.approx([100.0, 115.0, 97.75, 186.175])

@@ -93,23 +93,31 @@ class SignificanceEconometrics:
 
         The formula is as follows:
 
-        - Percentile = (Count(x(s) < x(T)) + 0.5 * Count(x(s) = x(T))) / Count(s), over s < T
-        - Rank = 1 + Count(x(s) > x(T)), over s < T: 1 for the highest of the history
-        - Highest Since = the last date s < T with x(s) >= x(T)
-        - Lowest Since = the last date s < T with x(s) <= x(T)
-        - Change Since Start = (x(T) - x(0)) / |x(0)|
-        - Change From Highest = (x(T) - max(x)) / |max(x)|
-        - Change From Lowest = (x(T) - min(x)) / |min(x)|
+        - Percentile = (N_below + 0.5 * N_equal) / N
+        - Rank = 1 + N_above
+        - Change Since Start = (x(T) - x(0)) / abs(x(0))
+        - Change From Highest = (x(T) - max(x)) / abs(max(x))
+        - Change From Lowest = (x(T) - min(x)) / abs(min(x))
         - Multiple Since Start = x(T) / x(0)
-        - Annualised Change = (x(T) / x(0)) ^ (1 / years) - 1, years between the two dates
-        - Largest Drawdown = min over t of (x(t) - max(x(s), s <= t)) / |max(x(s), s <= t)|
-        - Recovery Date = the first date after the trough with x >= the peak before it
-        - First Above Level = the first date s with x(s) > level
-        - Above Level Since = the first date of the run above the level the latest value is in
-        - Last Above Level = the last date s < T with x(s) > level
-        - Last At Or Below Level = the last date s < T with x(s) <= level
-        - Observations Above Level = Count(x(s) > level), over s <= T
-        - Observations At Or Below Level = Count(x(s) <= level), over s <= T
+        - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
+        - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
+        - where Peak(t) = max(x(s))
+
+        with N the number of earlier observations s < T, N_below, N_equal and N_above those
+        below, equal to and above x(T) (Rank is 1 for the highest of the history), Years the
+        years between the first and the latest date, Peak(t) the highest value up to t (s <= t)
+        and the Largest Drawdown the lowest over every t. The dates and counts are defined as
+        follows:
+
+        - Highest Since: the last date s < T with x(s) >= x(T).
+        - Lowest Since: the last date s < T with x(s) <= x(T).
+        - Recovery Date: the first date after the trough with x >= the peak before it.
+        - First Above Level: the first date s with x(s) > level.
+        - Above Level Since: the first date of the run above the level the latest value is in.
+        - Last Above Level: the last date s < T with x(s) > level.
+        - Last At Or Below Level: the last date s < T with x(s) <= level.
+        - Observations Above Level: the number of s <= T with x(s) > level.
+        - Observations At Or Below Level: the number of s <= T with x(s) <= level.
 
         Where x(T) is the latest value of a series, x(0) its first observation and s runs over its
         earlier observations. An
@@ -305,11 +313,15 @@ class SignificanceEconometrics:
 
         The formula is as follows:
 
-        - Volatility Multiple(t) = Change(t) / σ(Change(t - window), ..., Change(t - 1))
-        - VaR Multiple(t) = Change(t) / |Quantile(Change(t - window), ..., Change(t - 1); alpha)|
-        - Percentile(t) = (Count(|Change(s)| < |Change(t)|) + 0.5 * Count(|Change(s)| = |Change(t)|)) / Count(s), over s < t
-        - Largest Since(t) = max(s < t : Change(s) <= Change(t)) if Change(t) < 0
-        - Largest Since(t) = max(s < t : Change(s) >= Change(t)) if Change(t) > 0
+        - Volatility Multiple(t) = Change(t) / sigma(t)
+        - VaR Multiple(t) = Change(t) / abs(VaR(t))
+        - Percentile(t) = (N_smaller(t) + 0.5 * N_equal(t)) / N(t)
+
+        with sigma(t) the standard deviation and VaR(t) the `alpha` quantile of the `window`
+        changes Change(t - `window`), ..., Change(t - 1). N(t) is the number of earlier changes
+        s < t, and N_smaller(t) and N_equal(t) those with an absolute change below and equal to
+        abs(Change(t)). Largest Since(t) is the last s < t with Change(s) <= Change(t) when
+        Change(t) < 0, and with Change(s) >= Change(t) when Change(t) > 0.
 
         The Change is the series' change as the Econometrics data defines it: a percentage change
         by default, or the difference or the series itself. The volatility σ is the sample
@@ -469,9 +481,10 @@ class SignificanceEconometrics:
 
         The formula is as follows:
 
-        - Change (y) = (x(to_month, y) - x(from_month, y)) / |x(from_month, y)|
-        - Rank (y) = the position of Change (y) among the changes of every year, 1 for the largest
-        - Largest Since (y) = the last year s < y with Change (s) >= Change (y)
+        - Change(y) = (x(`to_month`, y) - x(`from_month`, y)) / abs(x(`from_month`, y))
+
+        Rank (y) is the position of Change(y) among the changes of every year, 1 for the
+        largest, and Largest Since (y) the last year s < y with Change(s) >= Change(y).
 
         Where x(m, y) is the value of month m in year y, the last value of the month for a
         daily series. A window that ends in an earlier month than it starts (November to
@@ -615,15 +628,18 @@ class SignificanceEconometrics:
 
         The formula is as follows:
 
-        - Sign(t) = +1 if x(t) - level > tolerance, -1 if x(t) - level < -tolerance, else 0,
-          with tolerance = 1e-9 * max(1, |level|) and level = 0 without one
-        - A run = a maximal stretch of consecutive t with the same Sign(t)
-        - Run Length = End - Start + 1, in observations
-        - Longest Earlier Run = the longest run with Sign = Sign(T) that ended before the
-          current one started
-        - Peak = max(x(t)) over a positive or above-level run, min(x(t)) over a negative or
-          below-level run, and the level (0 without one) for a run at it
-        - Peak Date = the first date of the run the Peak was reached
+        - Sign(t) = 1 if x(t) - Level > Tolerance
+        - Sign(t) = -1 if x(t) - Level < -Tolerance
+        - Sign(t) = 0 if abs(x(t) - Level) <= Tolerance
+        - Tolerance = 1e-9 * max(1, abs(Level))
+        - Run Length = End - Start + 1
+
+        with Level the `level`, 0 without one. A run is a maximal stretch of consecutive t with
+        the same Sign(t) and its length is in observations. The Longest Earlier Run is the
+        longest run with the sign of T that ended before the current one started. The Peak is
+        the highest x(t) over a positive or above-level run, the lowest over a negative or
+        below-level run and the level (0 without one) for a run at it; the Peak Date is the
+        first date of the run the Peak was reached.
 
         Where x(t) is the value of a series at date t and T its latest date. The tolerance
         makes a value within a rounding error of the level equal to it, so an inflation rate

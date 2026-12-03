@@ -66,11 +66,15 @@ class StatisticsEconometrics:
         The formula is as follows, with time x = 0, ..., window - 1 from the oldest price of the
         window to the latest:
 
-        - Slope (b1) = Sum((x - Mean(x)) * (Close - Mean(Close))) / Sum((x - Mean(x))^2)
-        - Intercept (b0) = Mean(Close) - b1 * Mean(x), the line at the oldest period of the window
-        - Linear Regression = b0 + b1 * (window - 1), the line at the latest period
-        - Time Series Forecast = b0 + b1 * window, the line one period ahead
-        - Angle = arctan(b1) in degrees
+        - b_1 = sum((x - mean(x)) * (Close - mean(Close))) / sum((x - mean(x))^2)
+        - b_0 = mean(Close) - b_1 * mean(x)
+        - Linear Regression = b_0 + b_1 * (`window` - 1)
+        - Time Series Forecast = b_0 + b_1 * `window`
+        - Angle = arctan(b_1) * 180 / pi
+
+        with the Slope b_1 and the Intercept b_0, the line at the oldest period of the window.
+        The Linear Regression is the line at the latest period, the Time Series Forecast the
+        line one period ahead and the Angle is in degrees.
 
         For more information, see the following sources:
 
@@ -181,8 +185,8 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Slope = (Close - Close(t - window)) / window
-        - Angle = arctan(Slope) in degrees
+        - Slope = (Close - Close(t-window)) / `window`
+        - Angle = arctan(Slope) * 180 / pi
 
         The slope over one period is the change from the previous close. Only the two ends of
         the window count: the least-squares slope, which uses every price of the window, is the
@@ -489,11 +493,16 @@ class StatisticsEconometrics:
         The formula is as follows, per method, with n the number of observations of the whole
         sample or of the rolling window:
 
-        - Linear: interpolated between the two values around position percentile * (n - 1) of
-          the sorted values, counting from 0 (Hyndman and Fan's definition 7); the 0.5
-          percentile is the median, the middle value or the mean of the two middle values
-        - Nearest rank: the k-th smallest value, k = ceil(percentile * n) (Hyndman and Fan's
-          definition 1)
+        - Position = `percentile` * (n - 1)
+        - Linear = y_j + (Position - j) * (y_{j+1} - y_j)
+        - where j = floor(Position)
+        - Nearest Rank = y_{k-1}
+        - where k = ceil(`percentile` * n)
+
+        with y_0 <= ... <= y_(n - 1) the sorted values, positions counted from 0. Linear
+        interpolates between the two values around the position (Hyndman and Fan's definition
+        7); the 0.5 percentile is the median, the middle value or the mean of the two middle
+        values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
 
         For more information, see the following sources:
 
@@ -615,9 +624,11 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Percent Rank = Count(Close(t - i) < Close(t), i = 1, ..., window) / window
+        - Percent Rank = sum(i=1..`window`, I_i) / `window`
+        - I_i = 1 if Close(t - i) < Close(t)
+        - I_i = 0 if Close(t - i) >= Close(t)
 
-        with window = n - 1, every earlier observation, over the full history.
+        with `window` = n - 1, every earlier observation, over the full history.
 
         For more information, see the following sources:
 
@@ -838,7 +849,7 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Mean Absolute Deviation = Mean(|Close(t - i) - Mean(Close)|, i = 0, ..., n - 1)
+        - Mean Absolute Deviation = sum(i=0..n-1, abs(Close(t - i) - mean(Close))) / n
 
         with n the number of observations of the full history or of the rolling window, and
         the average of those same observations.
@@ -1394,10 +1405,10 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - c(N) = the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols
         - Normalized c(N) = c(N) * log_k(N) / N
 
-        with k the number of possible symbols: 2 for the binary encoding, the number of bins for
+        with c(N) the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols and
+        k the number of possible symbols: 2 for the binary encoding, the number of bins for
         the quantile encoding and the number of distinct symbols for the sigma encoding.
 
         For more information, see the following sources:
@@ -1525,12 +1536,13 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Activity = Var(x)
-        - Mobility = Sqrt(Var(dx) / Var(x))
-        - Complexity = Sqrt(Var(d2x) / Var(dx)) / Mobility
-        - Zero Crossings = the number of sign changes of x, values of exactly 0 skipped
+        - Activity = var(x)
+        - Mobility = sqrt(var(D_1) / var(x))
+        - Complexity = sqrt(var(D_2) / var(D_1)) / Mobility
 
-        with dx the first and d2x the second differences and Var the sample variance (ddof=1).
+        with D_1 the first and D_2 the second differences of x and var the sample variance
+        (ddof=1). The Zero Crossings are the number of sign changes of x, values of exactly 0
+        skipped.
 
         For more information, see the following sources:
 
@@ -1637,17 +1649,23 @@ class StatisticsEconometrics:
 
         The formula for the periodogram (Schuster, 1898) is as follows:
 
-        - Xₖ = Σ(t=0..n-1) (xₜ - x̄)·e^(-2πikt / n) at the frequencies fₖ = k / n, k = 0, ..., ⌊n / 2⌋, with xₜ
-          the `column` series (Return by default)
-        - P(fₖ) = 2·|Xₖ|² / n, one-sided (the frequency 0 and, for an even n, 0.5 are not doubled), so
-          the density summed over the frequencies and divided by n equals the variance (with n in
-          the denominator)
+        - X_k = sum(t=0..n-1, (x_t - bar(x)) * exp(-2 * pi * i * k * t / n))
+        - f_k = k / n
+        - P(f_k) = 2 * abs(X_k)^2 / n
+
+        for k = 0, ..., floor(n / 2), with x_t the `column` series (Return by default) and i the
+        imaginary unit. The density is one-sided (the frequency 0 and, for an even n, 0.5 are
+        not doubled), so the density summed over the frequencies and divided by n equals the
+        variance (with n in the denominator).
 
         The formula for Welch's averaged periodogram (Welch, 1967) is as follows:
 
-        - Segments of L values (`segment_length`, 256 by default) that overlap by half, each with its
-          mean removed and tapered by the Hann window wₜ = 0.5 - 0.5·cos(2πt / L)
-        - P(fₖ) = 2 / (S·Σwₜ²)·Σₛ |Σₜ wₜ·(xₜ - x̄ₛ)·e^(-2πikt / L)|² over the S segments, at fₖ = k / L
+        - w_t = 0.5 - 0.5 * cos(2 * pi * t / L)
+        - P(f_k) = 2 / (S * sum(t=0..L-1, w_t^2)) * sum(s=1..S, abs(sum(t=0..L-1, w_t * (x_t - bar(x_s)) * exp(-2 * pi * i * k * t / L)))^2)
+        - f_k = k / L
+
+        over the S segments of L values (`segment_length`, 256 by default) that overlap by
+        half, each with its mean bar(x_s) removed and tapered by the Hann window w_t.
 
         The periodogram is unbiased but noisy at every frequency, however long the sample;
         Welch's estimate trades frequency resolution (1 / L) for a much lower variance.
@@ -1770,13 +1788,16 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Sxx, Syy and Sxy: Welch's (1967) estimates of the spectral densities of x (the series,
-          `column`, Return by default) and y (the series it is compared with) and of their
-          cross-spectrum, over segments of L values (`segment_length`) that overlap by half,
-          each with its mean removed and tapered by a Hann window:
-          Sxy(fₖ) = 2 / (S·Σwₜ²)·Σₛ conj(Xₛ(fₖ))·Yₛ(fₖ) over the S segments
-        - Coherence(f) = |Sxy(f)|² / (Sxx(f)·Syy(f)), between 0 and 1
-        - Phase(f) = arg Sxy(f), in radians between -π and π
+        - S_xy(f_k) = 2 / (S * sum(w_t^2)) * sum(s=1..S, Conj(X_s(f_k)) * Y_s(f_k))
+        - Coherence(f) = abs(S_xy(f))^2 / (S_xx(f) * S_yy(f))
+        - Phase(f) = Arg(S_xy(f))
+
+        with S_xx, S_yy and S_xy Welch's (1967) estimates of the spectral densities of x (the
+        series, `column`, Return by default) and y (the series it is compared with) and of
+        their cross-spectrum, over the S segments of L values (`segment_length`) that overlap
+        by half, each with its mean removed and tapered by a Hann window w_t; Conj is the
+        complex conjugate. The coherence lies between 0 and 1 and the phase, the angle Arg of
+        the cross-spectrum, is in radians between -pi and pi.
 
         A single segment always gives a coherence of 1, so the default segment is 256 values or,
         for a shorter sample, half of it (three segments).

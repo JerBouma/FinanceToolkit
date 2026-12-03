@@ -59,13 +59,18 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - εₜ = rₜ - mean(r), the returns of `period` demeaned by their sample mean
-        - Auxiliary regression: εₜ² = a₀ + Σ(i=1..q) aᵢ·εₜ₋ᵢ² + uₜ, with q = `lags` (5 by default)
-        - ARCH-LM = (T - q)·R², chi-squared with q degrees of freedom, where T - q is the number of
-          observations in the auxiliary regression
-        - Weighted test: Q_W = T·Σ(k=1..q) ((q - k + 1) / q)·ρₖ², with ρₖ the autocorrelation of εₜ² at lag k,
-          and the p-value from the Gamma distribution with shape 3(q + 1)²q / (4(2q² + 3q + 1)) and
-          scale 2(2q² + 3q + 1) / (3q(q + 1)), which has the mean and variance of Q_W
+        - epsilon_t = r_t - mean(r)
+        - epsilon_t^2 = a_0 + sum(i=1..q, a_i * epsilon(t-i)^2) + u_t
+        - ARCH-LM = (T - q) * R^2
+        - Q_W = T * sum(k=1..q, ((q - k + 1) / q) * rho_k^2)
+        - where Shape = 3 * (q + 1)^2 * q / (4 * (2 * q^2 + 3 * q + 1))
+        - where Scale = 2 * (2 * q^2 + 3 * q + 1) / (3 * q * (q + 1))
+
+        with r_t the returns of `period`, demeaned by their sample mean, q = `lags` (5 by
+        default) and T - q the number of observations in the auxiliary regression. ARCH-LM is
+        chi-squared with q degrees of freedom. Q_W is the weighted test, with rho_k the
+        autocorrelation of epsilon_t^2 at lag k; its p-value comes from the Gamma distribution
+        with the Shape and Scale above, which has the mean and variance of Q_W.
 
         The weighted test of Fisher and Gallagher (2012) gives the first lags the most
         weight, so a test over many lags is not diluted by the later ones and keeps its power;
@@ -182,9 +187,13 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - JB = (n / 6)·(S² + (K - 3)² / 4), chi-squared with 2 degrees of freedom
-        - S = m₃ / m₂^(3/2) and K = m₄ / m₂², with mₖ = (1 / n)·Σ(rₜ - mean(r))ᵏ the (biased) central
-          moments of the returns of `period`
+        - JB = (n / 6) * (S^2 + (K - 3)^2 / 4)
+        - S = m_3 / m_2^(3 / 2)
+        - K = m_4 / m_2^2
+        - where m_k = sum(t=1..n, (r_t - mean(r))^k) / n
+
+        with m_k the (biased) central moments of the returns of `period`. JB is chi-squared with
+        2 degrees of freedom.
 
         For more information about the method, see the following paper:
 
@@ -291,29 +300,42 @@ class DiagnosticsEconometrics:
 
         The formula for the Shapiro-Wilk test is as follows:
 
-        - W = (Σ aᵢ·r₍ᵢ₎)² / Σ(rᵢ - mean(r))², with r₍ᵢ₎ the i-th smallest return and aᵢ the
-          weights of Royston (1992) from the normal quantiles Φ⁻¹((i - 3/8) / (n + 1/4))
-        - P-Value from Royston's normalising transformation: z = (ln(1 - W) - μₙ) / σₙ from 12
-          observations, P-Value = 1 - Φ(z)
+        - W = sum(i=1..n, a_i * y_i)^2 / sum(i=1..n, (r_i - mean(r))^2)
+        - z = (ln(1 - W) - mu_n) / sigma_n
+        - P Value = 1 - Phi(z)
+
+        with y_i the i-th smallest return and a_i the weights of Royston (1992) from the normal
+        quantiles Phi_inv((i - 3/8) / (n + 1/4)). z is Royston's normalising transformation from
+        12 observations, with Phi the standard normal distribution function.
 
         The formula for the Anderson-Darling test is as follows:
 
-        - zᵢ = (r₍ᵢ₎ - mean(r)) / s, with s the standard deviation (ddof = 1)
-        - A² = -n - (1 / n)·Σ(i=1..n) (2i - 1)·(ln Φ(zᵢ) + ln(1 - Φ(zₙ₊₁₋ᵢ)))
-        - P-Value from A* = A²·(1 + 0.75 / n + 2.25 / n²) by the formulas of D'Agostino and
-          Stephens (1986), such as exp(1.2937 - 5.709A* + 0.0186A*²) for A* ≥ 0.6
+        - z_i = (y_i - mean(r)) / s
+        - A^2 = -n - sum(i=1..n, (2 * i - 1) * (ln(Phi(z_i)) + ln(1 - Phi(z_{n+1-i})))) / n
+        - A_adj = A^2 * (1 + 0.75 / n + 2.25 / n^2)
+        - P Value = exp(1.2937 - 5.709 * A_adj + 0.0186 * A_adj^2) if A_adj >= 0.6
+
+        with y_i the i-th smallest return and s the standard deviation (ddof = 1). The P Value
+        follows from A_adj by the formulas of D'Agostino and Stephens (1986), of which the last
+        line is the one for A_adj >= 0.6.
 
         The formula for the Lilliefors test is as follows:
 
-        - D = max(max(i / n - Φ(zᵢ)), max(Φ(zᵢ) - (i - 1) / n)), with zᵢ as above
-        - P-Value from Dallal and Wilkinson (1986) when that is at most 0.10, otherwise the share
-          of 10,000 simulated normal samples of the same size with a larger D
+        - D = max(max(i / n - Phi(z_i)), max(Phi(z_i) - (i - 1) / n))
+
+        with z_i as above. The P-Value comes from Dallal and Wilkinson (1986) when that is at
+        most 0.10, otherwise it is the share of 10,000 simulated normal samples of the same size
+        with a larger D.
 
         The formula for the D'Agostino-Pearson test is as follows:
 
-        - K² = Z₁² + Z₂², chi-squared with 2 degrees of freedom, with Z₁ the skewness √b₁ = m₃ / m₂^(3/2)
-          transformed to a standard normal variable (D'Agostino, 1970) and Z₂ the kurtosis
-          b₂ = m₄ / m₂² transformed likewise (Anscombe and Glynn, 1983), mₖ the central moments
+        - K^2 = Z_1^2 + Z_2^2
+        - sqrt(b_1) = m_3 / m_2^(3 / 2)
+        - b_2 = m_4 / m_2^2
+
+        with K^2 chi-squared with 2 degrees of freedom, Z_1 the skewness sqrt(b_1) transformed
+        to a standard normal variable (D'Agostino, 1970), Z_2 the kurtosis b_2 transformed
+        likewise (Anscombe and Glynn, 1983) and m_k the central moments.
 
         For more information about the methods, see the following papers:
 
@@ -441,10 +463,15 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - n₁ and n₂, the returns of `period` above and below the cutoff (returns equal to it are
-          left out), n = n₁ + n₂, and R the number of runs
-        - E[R] = 2n₁n₂ / n + 1 and Var[R] = 2n₁n₂(2n₁n₂ - n) / (n²(n - 1))
-        - Z = (R - E[R]) / √Var[R], standard normal, with P-Value = 2·(1 - Φ(|Z|))
+        - n = n_1 + n_2
+        - E(R) = 2 * n_1 * n_2 / n + 1
+        - var(R) = 2 * n_1 * n_2 * (2 * n_1 * n_2 - n) / (n^2 * (n - 1))
+        - Z = (R - E(R)) / sqrt(var(R))
+        - P Value = 2 * (1 - Phi(abs(Z)))
+
+        with n_1 and n_2 the returns of `period` above and below the cutoff (returns equal to it
+        are left out) and R the number of runs. Z is standard normal, with Phi its distribution
+        function.
 
         For more information about the method, see the following paper:
 
@@ -556,14 +583,22 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - Iₛₜ = 1 if |rₛ - rₜ| < ε, else 0, with ε = 1.5 × the standard deviation of the
-          returns of `period` (ddof = 1), the middle of the 0.5 to 2 BDS recommend
-        - Cₘ = 2 / (nₘ(nₘ - 1))·Σ(s<t) Π(j=0..m-1) Iₛ₊ⱼ,ₜ₊ⱼ, with m = `dimension` (2 by default) and
-          nₘ = n - m + 1, and C₁,ₘ the same for single returns over the last nₘ returns
-        - K = Σₜ(cₜ² - cₜ) / (n(n - 1)(n - 2)), with cₜ = Σ(s≠t) Iₛₜ, and C = C₁ over all n returns
-        - σₘ² = 4·(Kᵐ + 2·Σ(j=1..m-1) Kᵐ⁻ʲ·C²ʲ + (m - 1)²·C²ᵐ - m²·K·C²ᵐ⁻²)
-        - W = √nₘ·(Cₘ - C₁,ₘᵐ) / σₘ, standard normal under independence, with
-          P-Value = 2·(1 - Φ(|W|))
+        - I_{s,t} = 1 if abs(r_s - r_t) < epsilon
+        - I_{s,t} = 0 if abs(r_s - r_t) >= epsilon
+        - epsilon = 1.5 * std(r)
+        - n_m = n - m + 1
+        - C_m = 2 / (n_m * (n_m - 1)) * sum(prod(j=0..m-1, I_{s+j,t+j}))
+        - K = sum(t=1..n, c_t^2 - c_t) / (n * (n - 1) * (n - 2))
+        - where c_t = sum(I_{s,t})
+        - sigma_m^2 = 4 * (K^m + 2 * sum(j=1..m-1, K^(m - j) * C^(2 * j)) + (m - 1)^2 * C^(2 * m) - m^2 * K * C^(2 * m - 2))
+        - W = sqrt(n_m) * (C_m - C_{1,m}^m) / sigma_m
+        - P Value = 2 * (1 - Phi(abs(W)))
+
+        with r the returns of `period`, epsilon 1.5 times their standard deviation (ddof = 1), the
+        middle of the 0.5 to 2 BDS recommend, and m = `dimension` (2 by default). The sum of C_m
+        runs over all pairs s < t, the sum of c_t over every s other than t. C_{1,m} is C_m for
+        single returns (m = 1) over the last n_m returns and C is C_1 over all n returns. W is
+        standard normal under independence, with Phi its distribution function.
 
         For more information about the method, see the following papers:
 
@@ -682,18 +717,24 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - Q = n·(n + 2)·Σ(k=1..h) ρₖ² / (n - k), chi-squared with h degrees of freedom, h = `lags` (10 by
-          default)
-        - ρₖ = Σ(t=k+1..n) (rₜ - mean(r))·(rₜ₋ₖ - mean(r)) / Σ(t=1..n) (rₜ - mean(r))², the sample
-          autocorrelation of the returns of `period` at lag k
-        - Weighted test: Q_W = n·(n + 2)·Σ(k=1..h) ((h - k + 1) / h)·ρₖ² / (n - k), with the p-value from
-          the Gamma distribution with shape 3(h + 1)²h / (4(2h² + 3h + 1)) and scale
-          2(2h² + 3h + 1) / (3h(h + 1)), which has the mean and variance of Q_W
+        - Q = n * (n + 2) * sum(k=1..h, rho_k^2 / (n - k))
+        - rho_k = sum(t=k+1..n, (r_t - mean(r)) * (r(t-k) - mean(r))) / sum(t=1..n, (r_t - mean(r))^2)
+        - Q_W = n * (n + 2) * sum(k=1..h, ((h - k + 1) / h) * rho_k^2 / (n - k))
+        - where Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
+        - where Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
+
+        with rho_k the sample autocorrelation of the returns of `period` at lag k and h = `lags`
+        (10 by default). Q is chi-squared with h degrees of freedom. Q_W is the weighted test,
+        with the p-value from the Gamma distribution with the Shape and Scale above, which has
+        the mean and variance of Q_W.
 
         The formula for the Box-Pierce test is as follows:
 
-        - Q_BP = n·Σ(k=1..h) ρₖ², chi-squared with h degrees of freedom; the weighted version weights
-          ρₖ² by (h - k + 1) / h with the same Gamma p-value
+        - Q_BP = n * sum(k=1..h, rho_k^2)
+        - Q_{BP,W} = n * sum(k=1..h, ((h - k + 1) / h) * rho_k^2)
+
+        Q_BP is chi-squared with h degrees of freedom; the weighted version Q_{BP,W} takes the same
+        Gamma p-value as Q_W.
 
         The Box-Pierce statistic is the original portmanteau statistic; the Ljung-Box statistic
         scales each term by (n + 2) / (n - k), which brings its small-sample distribution closer
@@ -837,13 +878,21 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - VR(q) = σ²(q) / σ²(1), with σ²(1) = Σ(rₜ - μ)² / (n - 1) and σ²(q) = Σ(rₜ + ... + rₜ₋q₊₁ - q·μ)² / m
-          over the overlapping q-period sums, m = q·(n - q + 1)·(1 - q / n) and μ the mean return
-          (the unbiased estimators of Lo & MacKinlay), q = 2 by default
-        - z(q) = (VR(q) - 1) / √φ(q), with φ(q) = 2·(2q - 1)·(q - 1) / (3q·n)
-        - z*(q) = √n·(VR(q) - 1) / √θ(q), with θ(q) = Σ(k=1..q-1) 4·(1 - k / q)²·δ(k) and
-          δ(k) = n·Σ(t=k+1..n) (rₜ - μ)²·(rₜ₋ₖ - μ)² / (Σ(t=1..n) (rₜ - μ)²)²
-        - P-Value = 2·(1 - Φ(|z|)) for both statistics, with Φ the standard normal CDF
+        - VR(q) = sigma_q^2 / sigma_1^2
+        - sigma_1^2 = sum(t=1..n, (r_t - mu)^2) / (n - 1)
+        - sigma_q^2 = sum(t=q..n, (sum(j=0..q-1, r(t-j)) - q * mu)^2) / m
+        - m = q * (n - q + 1) * (1 - q / n)
+        - z(q) = (VR(q) - 1) / sqrt(phi(q))
+        - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+        - z_het(q) = sqrt(n) * (VR(q) - 1) / sqrt(theta(q))
+        - theta(q) = sum(k=1..q-1, 4 * (1 - k / q)^2 * delta(k))
+        - delta(k) = n * sum(t=k+1..n, (r_t - mu)^2 * (r(t-k) - mu)^2) / sum(t=1..n, (r_t - mu)^2)^2
+        - P Value = 2 * (1 - Phi(abs(z)))
+
+        with mu the mean return, the overlapping q-period sums and the unbiased estimators of Lo &
+        MacKinlay, and q = 2 by default. z_het is the heteroskedasticity-robust statistic z*(q).
+        The p-value takes the same form for both statistics, with Phi the standard normal
+        distribution function.
 
         The Chow-Denning test reads the horizons 2, 4, 8 and 16 at once without the
         multiple-testing bias of picking the best one:
@@ -1015,23 +1064,34 @@ class DiagnosticsEconometrics:
 
         The formula is as follows, with rₜ the returns of `period` and n the number of returns:
 
-        - CUSUM of the OLS residuals: êₜ = rₜ - mean(r), CUSUM = max over k of |Σ(t=1..k) êₜ| / (σ̂·√n), with
-          σ̂² = Σêₜ² / (n - 1), and P-Value = P(sup|B(s)| > CUSUM) for a Brownian Bridge B (the
-          Kolmogorov distribution)
-        - CUSUM of the recursive residuals: wₜ = (rₜ - mean(r₁..rₜ₋₁)) / √(1 + 1 / (t - 1)) for t = 2..n, Wⱼ =
-          Σ(t=2..j) wₜ / σ̂ with σ̂² = Σwₜ² / (n - 1), CUSUM = max over j of |Wⱼ| / (√(n - 1) + 2(j - 1) / √(n - 1))
-          and P-Value = 2·(1 - Φ(3·CUSUM) + exp(-4·CUSUM²)·Φ(CUSUM)), the probability that a Brownian motion crosses
-          the lines ±CUSUM·(√(n - 1) + 2(j - 1) / √(n - 1))
-        - Chu-Stinchcombe-White CUSUM: yₜ = Σ ln(1 + rₜ), the log price, Sₙ,ₜ = (yₜ - yₙ) / (σ̂ₜ·√(t - n))
-          with σ̂ₜ² the mean of the squared changes of y up to t, CUSUM = max over n < t of Sₙ,ₜ at the
-          last date t and its critical value √(4.6 + ln(t - n)) at that n (5%)
-        - CUSUM of squares: with the recursive residuals wₜ (m = n - 1 of them), σ̂² = Σwₜ² / m and
-          η̂² = Σwₜ⁴ / m - σ̂⁴, CUSUM = max over j of |Σ(t≤j) wₜ² - (j / m)·Σwₜ²| / √(m·η̂²), with the p-value
-          of the OLS CUSUM (the supremum of a Brownian Bridge); scaling by η̂² (Sansó, Aragó and Carrion,
-          2004) keeps the test valid for fat-tailed returns, where the normal-error version of Brown,
-          Durbin and Evans rejects far too often
-        - Stability is rejected at 5% when the p-value is below 0.05 (or the CUSUM above its
-          critical value)
+        - hat(e_t) = r_t - mean(r)
+        - CUSUM_OLS = max(abs(sum(t=1..k, hat(e_t)))) / (hat(sigma) * sqrt(n))
+        - where hat(sigma)^2 = sum(hat(e_t)^2) / (n - 1)
+        - w_t = (r_t - M(t-1)) / sqrt(1 + 1 / (t - 1))
+        - W_j = sum(t=2..j, w_t) / hat(sigma_w)
+        - where hat(sigma_w)^2 = sum(t=2..n, w_t^2) / (n - 1)
+        - CUSUM_Rec = max(abs(W_j) / (sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1)))
+        - P Value_Rec = 2 * (1 - Phi(3 * CUSUM_Rec) + exp(-4 * CUSUM_Rec^2) * Phi(CUSUM_Rec))
+        - y_t = sum(i=1..t, ln(1 + r_i))
+        - S_{n,t} = (y_t - y_n) / (hat(sigma_t) * sqrt(t - n))
+        - CUSUM_CSW = max(S_{n,t})
+        - Critical Value_CSW = sqrt(4.6 + ln(t - n))
+        - CUSUM_Sq = max(abs(sum(i=2..j, w_i^2) - (j / m) * sum(i=2..n, w_i^2))) / sqrt(m * hat(eta)^2)
+        - where hat(eta)^2 = sum(w_t^4) / m - (sum(w_t^2) / m)^2
+
+        CUSUM_OLS is the CUSUM of the OLS residuals, the maximum over k, with the p-value
+        P(sup abs(B(s)) > CUSUM) for a Brownian Bridge B (the Kolmogorov distribution).
+        CUSUM_Rec is the CUSUM of the recursive residuals w_t for t = 2, ..., n, with M(t-1) the
+        mean of r_1, ..., r_(t-1) and the maximum over j; its p-value is the probability that a
+        Brownian motion crosses the lines +/- CUSUM * (sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1)).
+        CUSUM_CSW is the Chu-Stinchcombe-White CUSUM on the log price y_t, with hat(sigma_t)^2
+        the mean of the squared changes of y up to t and the maximum over n < t at the last date
+        t; its 5% critical value is taken at that n. CUSUM_Sq is the CUSUM of squares of the
+        m = n - 1 recursive residuals, the maximum over j, with the p-value of the OLS CUSUM (the
+        supremum of a Brownian Bridge); scaling by hat(eta)^2 (Sansó, Aragó and Carrion, 2004)
+        keeps the test valid for fat-tailed returns, where the normal-error version of Brown,
+        Durbin and Evans rejects far too often. Stability is rejected at 5% when the p-value is
+        below 0.05 (or the CUSUM above its critical value).
 
         For more information about the method, see the following papers:
 
@@ -1182,15 +1242,19 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - eₜ the residuals of the `mean` model and zₜ = eₜ / σₜ the standardized residuals of the
-          GARCH-family `method` (GARCH(1, 1) by default) fitted to the returns of `period`, see
-          `toolkit.risk.get_garch`
-        - zₜ² = c₀ + c₁·S⁻ₜ₋₁ + c₂·S⁻ₜ₋₁·eₜ₋₁ + c₃·S⁺ₜ₋₁·eₜ₋₁ + uₜ by OLS, with S⁻ₜ₋₁ = 1 when eₜ₋₁ < 0 and 0
-          otherwise and S⁺ₜ₋₁ = 1 - S⁻ₜ₋₁
-        - Sign Bias, Negative Size Bias and Positive Size Bias: the t-statistics of c₁, c₂ and c₃, with
-          two-sided p-values from the t-distribution with n - 4 degrees of freedom
-        - Joint Statistic = n·R², chi-squared with 3 degrees of freedom, with n the observations of the
-          regression
+        - z_t = e_t / sigma_t
+        - z_t^2 = c_0 + c_1 * S_neg(t-1) + c_2 * S_neg(t-1) * e(t-1) + c_3 * S_pos(t-1) * e(t-1) + u_t
+        - S_neg(t-1) = 1 if e(t-1) < 0
+        - S_neg(t-1) = 0 if e(t-1) >= 0
+        - S_pos(t-1) = 1 - S_neg(t-1)
+        - Joint Statistic = n * R^2
+
+        with e_t the residuals of the `mean` model and z_t the standardized residuals of the
+        GARCH-family `method` (GARCH(1, 1) by default) fitted to the returns of `period` (see
+        `toolkit.risk.get_garch`). The regression is fitted by OLS. The Sign Bias, Negative Size
+        Bias and Positive Size Bias are the t-statistics of c_1, c_2 and c_3, with two-sided
+        p-values from the t-distribution with n - 4 degrees of freedom. The Joint Statistic is
+        chi-squared with 3 degrees of freedom, with n the observations of the regression.
 
         For more information about the method, see the following paper:
 
@@ -1311,12 +1375,15 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - zₜ the standardized residuals of the GARCH-family `method` (GARCH(1, 1) by default) with the
-          `distribution` and `mean` model fitted to the returns of `period`, see `toolkit.risk.get_garch`
-        - uₜ = F(zₜ), with F the distribution function of the fitted standardized innovation distribution
-          (with its fitted Shape and Skew)
-        - nᵢ = the number of uₜ in [(i - 1) / g, i / g) for i = 1..g, with g = `bins` (20 by default)
-        - Pearson Statistic = Σ(i=1..g) (nᵢ - n / g)² / (n / g), chi-squared with g - 1 degrees of freedom
+        - u_t = F(z_t)
+        - Pearson Statistic = sum(i=1..g, (n_i - n / g)^2 / (n / g))
+
+        with z_t the standardized residuals of the GARCH-family `method` (GARCH(1, 1) by default)
+        with the `distribution` and `mean` model fitted to the returns of `period` (see
+        `toolkit.risk.get_garch`), F the distribution function of the fitted standardized
+        innovation distribution (with its fitted Shape and Skew), n_i the number of u_t in the
+        bin from (i - 1) / g (included) to i / g (excluded) and g = `bins` (20 by default). The
+        statistic is chi-squared with g - 1 degrees of freedom.
 
         For more information about the method, see the following papers:
 
@@ -1447,17 +1514,27 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - sₜ the scores of return t: the derivatives of its log-likelihood with respect to the
-          parameters of the GARCH-family `method` (GARCH(1, 1) by default) with the `distribution` and
-          `mean` model fitted to the returns of `period`, see `toolkit.risk.get_garch_parameters`
-        - Sₜ = Σ(i=1..t) sᵢ and V = Σₜ sₜ·sₜ', with T the number of returns in the likelihood
-        - Individual Statistic of parameter j = Σₜ Sₜ,ⱼ² / (T·Vⱼⱼ)
-        - Joint Statistic = Σₜ Sₜ'·V⁻¹·Sₜ / T
-        - P-values from the limiting distribution, Σ(j=1..k) ∫ Bⱼ(r)² dr over k independent Brownian
-          bridges, with k = 1 for an individual statistic and the number of parameters for the joint
-          statistic, by Imhof's (1961) integral
-        - Linear model (method="ols"): rₜ = α + β·bₜ + eₜ by OLS, with bₜ the benchmark returns, and the
-          scores xₜ·eₜ for Alpha and Beta (xₜ = (1, bₜ)) and eₜ² - Σeₜ² / T for the Variance
+        - S_t = sum(i=1..t, s_i)
+        - V = sum(t=1..T, s_t * s_t')
+        - Individual Statistic_j = sum(t=1..T, S_{t,j}^2) / (T * V_{j,j})
+        - Joint Statistic = sum(t=1..T, S_t' * V^(-1) * S_t) / T
+
+        with s_t the scores of return t: the derivatives of its log-likelihood with respect to
+        the parameters of the GARCH-family `method` (GARCH(1, 1) by default) with the
+        `distribution` and `mean` model fitted to the returns of `period` (see
+        `toolkit.risk.get_garch_parameters`), and T the number of returns in the likelihood.
+        The p-values come from the limiting distribution, the sum of the integrals of B_j(r)^2
+        over k independent Brownian bridges, with k = 1 for an individual statistic and the
+        number of parameters for the joint statistic, by Imhof's (1961) integral.
+
+        The formula for the linear model is as follows:
+
+        - r_t = alpha + beta * b_t + e_t
+        - Score_{Alpha,t} = e_t
+        - Score_{Beta,t} = b_t * e_t
+        - Score_{Variance,t} = e_t^2 - sum(e_t^2) / T
+
+        fitted by OLS, with b_t the benchmark returns.
 
         Large statistics (small p-values) say the parameter is not stable. A parameter that the
         fit leaves on a bound of its search (such as an Omega or Alpha of 0) has scores that do
@@ -1630,21 +1707,32 @@ class DiagnosticsEconometrics:
 
         The formula is as follows:
 
-        - zₜ the standardized residuals of the GARCH-family `method` (GARCH(1, 1) by default) with the
-          `distribution` and `mean` model fitted to the returns of `period`, see `toolkit.risk.get_garch`,
-          and s and κ the skewness and kurtosis (not excess) of the fitted innovation distribution
-        - Mean: E[zₜ] = 0; Variance: E[zₜ² - 1] = 0; Skewness: E[zₜ³ - s] = 0; Kurtosis: E[zₜ⁴ - κ] = 0
-        - Q2: E[(zₜ² - 1)(zₜ₋ⱼ² - 1)] = 0, Q3: E[(zₜ³ - s)(zₜ₋ⱼ³ - s)] = 0 and Q4: E[(zₜ⁴ - κ)(zₜ₋ⱼ⁴ - κ)] = 0
-          for j = 1, ..., `lags`
-        - gₜ the conditions of return t over the T returns after the first `lags` and ḡ their average
-        - S their covariance under the null of independent innovations: mₐ₊ᵦ - mₐ·mᵦ between the Mean, Variance,
-          Skewness and Kurtosis conditions (powers a and b), with mₖ = E[zᵏ] of the fitted innovation distribution,
-          (E[aₜ·cₜ])² between the products of the centred powers a and c at the same lag, and 0 between different
-          lags and between the moments and the products
-        - t-Statistic = ḡᵢ / √(Sᵢᵢ / T), with two-sided p-values from the normal distribution
-        - Q2, Q3 and Q4 Statistic = T·ḡ'·S⁻¹·ḡ over their `lags` conditions, chi-squared with `lags`
-          degrees of freedom; Joint Statistic over all 4 + 3·`lags` conditions, chi-squared with 4 + 3·`lags`
-          degrees of freedom
+        - g_{Mean,t} = z_t
+        - g_{Variance,t} = z_t^2 - 1
+        - g_{Skewness,t} = z_t^3 - s
+        - g_{Kurtosis,t} = z_t^4 - kappa
+        - g_{Q2,j,t} = (z_t^2 - 1) * (z(t-j)^2 - 1)
+        - g_{Q3,j,t} = (z_t^3 - s) * (z(t-j)^3 - s)
+        - g_{Q4,j,t} = (z_t^4 - kappa) * (z(t-j)^4 - kappa)
+        - bar(g) = sum(t=1..T, g_t) / T
+        - S_{a,b} = m_{a+b} - m_a * m_b
+        - where m_k = E(z^k)
+        - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
+        - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
+
+        with z_t the standardized residuals of the GARCH-family `method` (GARCH(1, 1) by default)
+        with the `distribution` and `mean` model fitted to the returns of `period` (see
+        `toolkit.risk.get_garch`), and s and kappa the skewness and kurtosis (not excess) of the
+        fitted innovation distribution. Each condition has expectation 0 under the null, with
+        j = 1, ..., `lags`. g_t holds the conditions of return t over the T returns after the
+        first `lags`. S is their covariance under the null of independent innovations: S_{a,b}
+        between the Mean, Variance, Skewness and Kurtosis conditions (powers a and b), with m_k
+        the moments of the fitted innovation distribution, E(a_t * c_t)^2 between the products
+        of the centred powers a and c at the same lag, and 0 between different lags and between
+        the moments and the products. The t Statistic has two-sided p-values from the normal
+        distribution. The Q2, Q3 and Q4 Statistics take their `lags` conditions and are
+        chi-squared with `lags` degrees of freedom; the Joint Statistic takes all
+        4 + 3 * `lags` conditions and is chi-squared with 4 + 3 * `lags` degrees of freedom.
 
         For more information about the method, see the following paper:
 

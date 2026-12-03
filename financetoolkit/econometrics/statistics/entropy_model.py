@@ -79,13 +79,15 @@ def get_sample_entropy(
 
     The formula is as follows:
 
-    - x_m(i) = [x_i, ..., x_(i + m - 1)], i = 1, ..., N - m, the templates of length m
-    - r = tolerance * Std(x), the sample standard deviation (ddof=1)
-    - B = the number of pairs (i, j), i != j, with max_k abs(x_m(i)_k - x_m(j)_k) <= r
-    - A = the same for the templates of length m + 1
+    - r = `tolerance` * std(x)
+    - D_m(i, j) = max(abs(x(i + k) - x(j + k)))
     - SampEn = -ln(A / B)
 
-    Both counts run over the same N - m templates, so A and B compare the same stretches.
+    with the templates x_i, ..., x_(i + m - 1) of length m for i = 1, ..., N - m, std the
+    sample standard deviation (ddof=1) and D_m(i, j) the largest distance over k = 0, ...,
+    m - 1. B is the number of pairs (i, j), i != j, with D_m(i, j) <= r, and A the same for
+    the templates of length m + 1. Both counts run over the same N - m templates, so A and B
+    compare the same stretches.
 
     Also known as: SampEn.
 
@@ -146,11 +148,14 @@ def get_approximate_entropy(
 
     The formula is as follows:
 
-    - x_m(i) = [x_i, ..., x_(i + m - 1)], i = 1, ..., N - m + 1, the templates of length m
-    - r = tolerance * Std(x), the sample standard deviation (ddof=1)
-    - C_i(m) = the share of templates j with max_k abs(x_m(i)_k - x_m(j)_k) <= r, j = i included
-    - Phi(m) = Mean(ln C_i(m))
+    - r = `tolerance` * std(x)
+    - D_m(i, j) = max(abs(x(i + k) - x(j + k)))
+    - Phi(m) = mean(ln(C_i(m)))
     - ApEn = Phi(m) - Phi(m + 1)
+
+    with the templates x_i, ..., x_(i + m - 1) of length m for i = 1, ..., N - m + 1, std the
+    sample standard deviation (ddof=1), D_m(i, j) the largest distance over k = 0, ..., m - 1
+    and C_i(m) the share of templates j with D_m(i, j) <= r, j = i included.
 
     Also known as: ApEn.
 
@@ -477,12 +482,11 @@ def get_permutation_entropy(
 
     The formula is as follows:
 
-    - pi(i) = the ordinal pattern of [x_i, x_(i + tau), ..., x_(i + (n - 1) * tau)]
-    - p(pi) = the share of the N - (n - 1) * tau stretches with pattern pi
-    - H = -Sum(p(pi) * log2(p(pi)))
-    - Normalized H = H / log2(n!)
+    - H = -sum(p(pi) * log_2(p(pi)))
+    - Normalized H = H / log_2(prod(j=1..n, j))
 
-    with n the order and tau the delay.
+    with n the order, tau the delay and p(pi) the share of the N - (n - 1) * tau stretches
+    x_i, x_(i + tau), ..., x_(i + (n - 1) * tau) with the ordinal pattern pi.
 
     Reference: Bandt, C. & Pompe, B. (2002). "Permutation entropy: a natural complexity
     measure for time series." Physical Review Letters, 88(17), 174102.
@@ -528,10 +532,12 @@ def get_spectral_entropy(
 
     The formula is as follows:
 
-    - P(f) = the one-sided power spectral density of the demeaned series at frequency f
-    - p(f) = P(f) / Sum(P)
-    - H = -Sum(p(f) * log2(p(f)))
-    - Normalized H = H / log2(number of frequencies)
+    - p(f) = P(f) / sum(P)
+    - H = -sum(p(f) * log_2(p(f)))
+    - Normalized H = H / log_2(K)
+
+    with P(f) the one-sided power spectral density of the demeaned series at frequency f and
+    K the number of frequencies.
 
     The density is the periodogram, abs(FFT)^2, or Welch's average of the periodograms of
     overlapping segments of 256 observations with a Hann window.
@@ -594,11 +600,12 @@ def get_svd_entropy(
 
     The formula is as follows:
 
-    - Y = the delay embedding, rows [x_i, x_(i + tau), ..., x_(i + (n - 1) * tau)]
-    - sigma_k = the singular values of Y, k = 1, ..., n
-    - s_k = sigma_k / Sum(sigma)
-    - H = -Sum(s_k * log2(s_k))
-    - Normalized H = H / log2(n)
+    - s_k = sigma_k / sum(k=1..n, sigma_k)
+    - H = -sum(k=1..n, s_k * log_2(s_k))
+    - Normalized H = H / log_2(n)
+
+    with sigma_k, k = 1, ..., n, the singular values of the delay embedding Y, whose rows
+    are x_i, x_(i + tau), ..., x_(i + (n - 1) * tau).
 
     Reference: Roberts, S.J., Penny, W. & Rezek, I. (1999). "Temporal and spatial complexity
     measures for electroencephalogram based brain-computer interfacing." Medical & Biological
@@ -697,8 +704,9 @@ def get_shannon_entropy(symbols: np.ndarray, word_length: int = 1) -> float:
 
     The formula is as follows:
 
-    - p(w) = the share of the N - L + 1 overlapping words of L symbols that equal w
-    - H = -Sum(p(w) * log2(p(w))) / L
+    - H = -sum(p(w) * log_2(p(w))) / L
+
+    with p(w) the share of the N - L + 1 overlapping words of L symbols that equal w.
 
     Reference: López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley,
     chapter 18.3 (Snippet 18.1). Shannon, C.E. (1948). "A Mathematical Theory of
@@ -737,8 +745,10 @@ def get_lempel_ziv_entropy(symbols: np.ndarray) -> float:
 
     The formula is as follows:
 
-    - Phrases: from the start, each phrase is the shortest substring that is not yet a phrase
-    - H = number of phrases / N
+    - H = N_phrases / N
+
+    with N_phrases the number of phrases: from the start, each phrase is the shortest
+    substring that is not yet a phrase.
 
     Reference: López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley,
     chapter 18.4 (Snippet 18.2). Ziv, J. & Lempel, A. (1978). "Compression of individual
@@ -782,9 +792,10 @@ def get_kontoyiannis_entropy(symbols: np.ndarray) -> float:
 
     The formula is as follows:
 
-    - L_i = 1 + the longest l <= i such that the l symbols from position i also start at a
-      position j < i, i = 1, ..., N / 2 (positions counted from 0)
-    - H = Mean(log2(i + 1) / L_i)
+    - H = mean(log_2(i + 1) / L_i)
+
+    with L_i one plus the longest l <= i such that the l symbols from position i also start at
+    a position j < i, for i = 1, ..., N / 2 (positions counted from 0).
 
     Every position i is compared with the i symbols before it and looks i symbols ahead, so
     the estimate runs over the first half of the message.
@@ -838,10 +849,9 @@ def get_lempel_ziv_complexity(
 
     The formula is as follows:
 
-    - c(N) = the number of phrases
     - Normalized c(N) = c(N) * log_k(N) / N
 
-    with k the number of distinct symbols.
+    with c(N) the number of phrases and k the number of distinct symbols.
 
     Reference: Lempel, A. & Ziv, J. (1976). "On the complexity of finite sequences." IEEE
     Transactions on Information Theory, 22(1), 75-81. Kaspar, F. & Schuster, H.G. (1987).
@@ -901,12 +911,13 @@ def get_hjorth_parameters(data: pd.Series | np.ndarray) -> pd.Series:
 
     The formula is as follows:
 
-    - Activity = Var(x)
-    - Mobility = Sqrt(Var(dx) / Var(x))
-    - Complexity = Mobility(dx) / Mobility(x) = Sqrt(Var(d2x) / Var(dx)) / Mobility(x)
-    - Zero Crossings = the number of sign changes of x, values of exactly 0 skipped
+    - Activity = var(x)
+    - Mobility = sqrt(var(D_1) / var(x))
+    - Complexity = sqrt(var(D_2) / var(D_1)) / Mobility
 
-    with dx the first and d2x the second differences and Var the sample variance (ddof=1).
+    with D_1 the first and D_2 the second differences of x and var the sample variance
+    (ddof=1). The Complexity is the Mobility of D_1 over that of x. The Zero Crossings are the
+    number of sign changes of x, values of exactly 0 skipped.
 
     Reference: Hjorth, B. (1970). "EEG analysis based on time domain properties."
     Electroencephalography and Clinical Neurophysiology, 29(3), 306-310.
@@ -966,9 +977,11 @@ def get_share_entropy(
 
     The formula is as follows:
 
-    - P(i) = x(i) / Sum(x), over the n values of the window
-    - Entropy = -Sum(P * log_base(P))
-    - Normalized Entropy = -Sum(P * ln(P)) / ln(n)
+    - P_i = x_i / sum(j=1..n, x_j)
+    - Entropy = -sum(i=1..n, P_i * log_b(P_i))
+    - Normalized Entropy = -sum(i=1..n, P_i * ln(P_i)) / ln(n)
+
+    over the n values of the window, with b the base of the logarithm.
 
     Also known as: ENTP, Shannon entropy of the prices, information entropy.
 

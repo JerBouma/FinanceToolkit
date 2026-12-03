@@ -36,7 +36,7 @@ def search(query):
         ("RSI", ("momentum", "get_relative_strength_index")),
         ("bollinger", ("volatility", "get_bollinger_bands")),
         ("how expensive is the stock", ("valuation", "get_price_to_earnings_ratio")),
-        ("bankruptcy risk", ("models", "get_altman_z_score")),
+        ("bankruptcy risk", ("distress_models", "get_altman_z_score")),
         ("correlation between stocks", ("performance", "get_correlation_matrix")),
         ("latest inflation", ("macroeconomics", "get_inflation_rate")),
         ("current ratio", ("liquidity", "get_current_ratio")),

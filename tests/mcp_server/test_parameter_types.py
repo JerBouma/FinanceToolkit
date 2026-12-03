@@ -88,7 +88,7 @@ def test_the_screener_takes_a_fractional_beta(captured):
 
 
 def test_a_restriction_matrix_is_an_array_of_arrays(schemas):
-    matrix = schemas["econometrics"]["restriction_matrix"]
+    matrix = schemas["statistical_tests"]["restriction_matrix"]
 
     # A parameter that may be left out is listed without its null option.
     assert types_of(matrix) == {"array"}
@@ -98,7 +98,7 @@ def test_a_restriction_matrix_is_an_array_of_arrays(schemas):
 @pytest.mark.parametrize("matrix", ["[[0, 1, 0], [0, 0, 1]]", [[0, 1, 0], [0, 0, 1]]])
 def test_the_wald_test_takes_a_matrix_as_json_or_as_an_array(captured, matrix):
     call(
-        "econometrics",
+        "statistical_tests",
         {
             "indicator": "get_wald_test",
             "tickers": "AAPL,MSFT,AMZN",

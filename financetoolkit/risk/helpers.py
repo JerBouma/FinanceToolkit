@@ -853,3 +853,68 @@ def apply_per_column(function, frame: pd.DataFrame, *others, **kwargs) -> pd.Dat
             for column in frame.columns
         }
     )
+
+
+def get_factor_residuals_per_period(
+    excess_returns: pd.Series,
+    factors: pd.DataFrame,
+    period: str,
+    rolling: int | None,
+    minimum_observations: int,
+) -> dict[pd.Period, np.ndarray | None]:
+    """
+    The residuals of a regression of the daily excess returns on the daily factor returns within
+    each period (or the last `rolling` periods), the basis of idiosyncratic volatility and skewness.
+
+    The regression runs on the days on which the asset and every factor have a return. A period
+    with fewer than `minimum_observations` of those days (or no more than the number of
+    coefficients) has no residuals (None), and so do the periods after the last factor
+    return up to the last date of `excess_returns`, as factor files are published with a delay.
+
+    Args:
+        excess_returns (pd.Series): The daily excess returns of one asset.
+        factors (pd.DataFrame): The daily factor returns, one column per factor.
+        period (str): The period each regression runs within, "weekly", "monthly", "quarterly" or
+            "yearly".
+        rolling (int | None): The number of periods of each regression, from the period in which
+            the asset's history first spans `rolling` periods. None for a single period.
+        minimum_observations (int): The fewest days a regression runs on.
+
+    Returns:
+        dict[pd.Period, np.ndarray | None]: The residuals per period, None where there are too few
+        days. Empty when the asset and factors share no day.
+    """
+    data = pd.concat(
+        [excess_returns.rename("Excess Return"), factors.reindex(excess_returns.index)],
+        axis=1,
+    ).dropna()
+
+    if data.empty:
+        return {}
+
+    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    last_period = (
+        to_period_index(excess_returns.index).asfreq(PERIOD_TRANSLATION[period]).max()
+    )
+    window = rolling if rolling else 1
+    minimum = max(minimum_observations, factors.shape[1] + 2)
+
+    target = data["Excess Return"].to_numpy()
+    design = np.column_stack([np.ones(len(data)), data[factors.columns].to_numpy()])
+
+    residuals: dict[pd.Period, np.ndarray | None] = {}
+
+    # A rolling window starts once it holds `rolling` periods of the asset's history; the periods run up to the last date of the returns, so those after the last factor return (the factor files lag a month or more, and so does their risk-free rate the excess returns are taken over) are empty rather than missing.  # noqa: E501
+    for end in pd.period_range(
+        periods.min() + window - 1, max(periods.max(), last_period), freq=periods.freq
+    ):
+        rows = np.asarray((periods > end - window) & (periods <= end))
+
+        if end > periods.max() or rows.sum() < minimum:
+            residuals[end] = None
+            continue
+
+        coefficients = np.linalg.lstsq(design[rows], target[rows], rcond=None)[0]
+        residuals[end] = target[rows] - design[rows] @ coefficients
+
+    return residuals

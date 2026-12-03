@@ -117,3 +117,71 @@ def get_newey_west_lags(n_observations: int) -> int:
         int: The number of lags.
     """
     return int(np.floor(4 * (n_observations / 100) ** (2 / 9)))
+
+
+def get_rolling_factor_slope(
+    excess_returns: pd.Series | pd.DataFrame,
+    factors: pd.DataFrame,
+    factor: str,
+    window: int,
+    minimum_observations: int,
+) -> pd.Series | pd.DataFrame:
+    """
+    The slope on one factor of a least squares regression (with an intercept) of the excess returns
+    on the factors over the last `window` periods, at every period.
+
+    The windows count calendar periods, so a period without a return or factor value is left out
+    of the regression but still takes its place in the window, as in rolling estimates that ask
+    for a share of the window's months to be present. Before `window` periods have passed, the
+    window holds the periods so far.
+
+    Args:
+        excess_returns (pd.Series | pd.DataFrame): The excess returns per period (one column per
+            asset), with a PeriodIndex.
+        factors (pd.DataFrame): The factors on the same periods, one column per factor.
+        factor (str): The factor whose slope is returned.
+        window (int): The number of periods of each regression.
+        minimum_observations (int): The fewest periods with a return and every factor a regression
+            runs on; windows with fewer are NaN.
+
+    Returns:
+        pd.Series | pd.DataFrame: The slope per period (and asset), NaN for a window with too few
+        observations.
+    """
+    frame = (
+        excess_returns.to_frame()
+        if isinstance(excess_returns, pd.Series)
+        else excess_returns
+    )
+    periods = pd.period_range(
+        frame.index.min(), frame.index.max(), freq=frame.index.freq
+    )
+    frame = frame.reindex(periods)
+    factor_values = factors.reindex(periods).to_numpy(dtype=float)
+    regressors = np.column_stack([np.ones(len(periods)), factor_values])
+    position = list(factors.columns).index(factor) + 1
+    minimum = max(minimum_observations, factors.shape[1] + 2)
+    slopes = pd.DataFrame(index=periods, columns=frame.columns, dtype=np.float64)
+
+    for column in frame.columns:
+        values = frame[column].to_numpy(dtype=float)
+        complete = ~np.isnan(values) & ~np.isnan(factor_values).any(axis=1)
+
+        # The first windows hold fewer periods than `window`, so an asset with at least the minimum of history has a slope before a full window has passed.  # noqa: E501
+        for end in range(1, len(periods) + 1):
+            start = max(end - window, 0)
+            rows = np.flatnonzero(complete[start:end]) + start
+
+            if len(rows) < minimum:
+                continue
+
+            coefficients = np.linalg.lstsq(regressors[rows], values[rows], rcond=None)[
+                0
+            ]
+            slopes.iloc[end - 1, slopes.columns.get_loc(column)] = coefficients[
+                position
+            ]
+
+    return (
+        slopes[excess_returns.name] if isinstance(excess_returns, pd.Series) else slopes
+    )

@@ -228,3 +228,53 @@ def test_the_seasonal_momentum_averages_the_same_calendar_month():
     )
     with pytest.raises(ValueError):
         characteristics_model.get_momentum(returns, method="seasonal", years=(0, 3))
+
+
+def test_liquidity_beta_equals_an_ols_on_the_last_sixty_months():
+    rng = np.random.default_rng(21)
+    months = pd.period_range("2015-01", periods=96, freq="M")
+    factors = pd.DataFrame(
+        rng.normal(0, 0.04, (96, 3)), index=months, columns=["MKT", "SMB", "HML"]
+    )
+    liquidity = pd.Series(rng.normal(0, 0.03, 96), index=months)
+    excess_returns = pd.DataFrame(
+        {
+            "A": 0.002
+            + 0.4 * liquidity
+            + factors @ [1.1, 0.3, -0.2]
+            + rng.normal(0, 0.02, 96)
+        },
+        index=months,
+    )
+    # A gap of a few months is left out of the regressions without shortening the window.
+    excess_returns.iloc[50:53] = np.nan
+
+    beta = characteristics_model.get_liquidity_beta(excess_returns, factors, liquidity)
+
+    window = slice(months[-60], months[-1])
+    data = pd.concat([excess_returns["A"], liquidity.rename("L"), factors], axis=1).loc[
+        window
+    ]
+    data = data.dropna()
+    fit = sm.OLS(data["A"], sm.add_constant(data[["L", "MKT", "SMB", "HML"]])).fit()
+
+    assert np.isclose(beta["A"].iloc[-1], fit.params["L"])
+    # The first beta needs 36 months of the asset's history.
+    assert beta["A"].first_valid_index() == months[35]
+    assert beta["A"].iloc[:35].isna().all()
+
+
+def test_intermediary_beta_equals_the_slope_on_the_leverage_factor():
+    rng = np.random.default_rng(5)
+    quarters = pd.period_range("2005Q1", periods=60, freq="Q")
+    leverage_factor = pd.Series(rng.normal(0, 0.07, 60), index=quarters)
+    excess_returns = 0.01 + 0.8 * leverage_factor + rng.normal(0, 0.05, 60)
+
+    beta = characteristics_model.get_intermediary_beta(
+        excess_returns.rename("A"), leverage_factor
+    )
+
+    slope = np.polyfit(leverage_factor.iloc[-40:], excess_returns.iloc[-40:], 1)[0]
+
+    assert np.isclose(beta.iloc[-1], slope)
+    assert beta.first_valid_index() == quarters[19]

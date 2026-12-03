@@ -8,7 +8,7 @@ from typing import Literal
 import pandas as pd
 
 from financetoolkit.helpers import handle_portfolio
-from financetoolkit.performance import performance_model
+from financetoolkit.performance import factor_data_model, performance_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.risk.helpers import check_rolling
 from financetoolkit.risk.liquidity import market_liquidity_model
@@ -1274,6 +1274,61 @@ class LiquidityRisk:
             transform=transform,
         )
 
+    def _get_idiosyncratic_regression_data(
+        self, model: str, region: str
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        The daily excess returns and the factor returns of the idiosyncratic volatility and
+        skewness regressions.
+
+        Args:
+            model (str): "fama_french", "capm", "q" or "q5".
+            region (str): The region of the Fama and French factors.
+
+        Returns:
+            tuple[pd.DataFrame, pd.DataFrame]: The excess returns per ticker and the factors, on
+            the daily dates of the Toolkit.
+
+        Raises:
+            InvalidArgumentError: For an unknown model, or a region other than the United States
+                with the q-factors.
+        """
+        check_option("model", model, ["fama_french", "capm", "q", "q5"])
+
+        if model in factor_data_model.Q_FACTOR_MODELS and region != "United States":
+            raise InvalidArgumentError(
+                f"The q-factors are of US stocks only, so model='{model}' takes region='United States'. "
+                "Please leave out region or use model='fama_french'."
+            )
+
+        returns = self._historical_data["daily"]["Return"]
+
+        if model == "capm":
+            risk_free_rate = self._risk_free_rate_data["daily"].reindex(returns.index)
+            excess_returns = returns.sub(risk_free_rate, axis=0)
+
+            return (
+                excess_returns.drop(columns="Benchmark"),
+                excess_returns[["Benchmark"]],
+            )
+
+        if model == "fama_french":
+            factors = performance_model.obtain_fama_and_french_three_factor_dataset(
+                region=region
+            )
+            factor_names = ["Mkt-RF", "SMB", "HML"]
+        else:
+            factors = factor_data_model.obtain_q_factor_dataset()
+            factor_names = factor_data_model.Q_FACTOR_MODELS[model]
+
+        # A factor file that could not be retrieved leaves every period empty.
+        if factors.empty:
+            raise ValueError(f"No factor returns are available for model='{model}'.")
+
+        excess_returns = returns.sub(factors["RF"].reindex(returns.index), axis=0)
+
+        return excess_returns, factors[factor_names].reindex(returns.index)
+
     @handle_portfolio
     @handle_errors
     def get_idiosyncratic_volatility(
@@ -1300,12 +1355,18 @@ class LiquidityRisk:
         returns in the following month, the idiosyncratic volatility puzzle: a diversified
         investor is not exposed to this risk, so it should not be priced at all, let alone
         negatively. With the CAPM the regression is the market model on the excess return
-        of the benchmark instead.
+        of the benchmark instead, and with the q-factor model of Hou, Xue and Zhang (2015) it
+        runs on the market, size, investment and return on equity factors (the q5 model of Hou,
+        Mo, Xue and Zhang (2021) adds expected growth), the variant of their anomaly replications.
 
         For more information about the method, see the following paper:
 
         - Ang, A., Hodrick, R. J., Xing, Y., & Zhang, X. (2006). "The Cross-Section of
         Volatility and Expected Returns." The Journal of Finance, 61(1), 259-299.
+        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
+        Review of Financial Studies, 28(3), 650-705.
+        - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with
+        Expected Growth." Review of Finance, 25(1), 1-41.
 
         The formula is as follows (with the default Fama and French three factors):
 
@@ -1315,6 +1376,10 @@ class LiquidityRisk:
         And with the CAPM:
 
         - Excess Return_t = α + β * Benchmark Excess Return_t + ε_t
+
+        And with the q-factor model:
+
+        - Excess Return_t = α + β_1 * MKT_t + β_2 * ME_t + β_3 * IA_t + β_4 * ROE_t + ε_t
 
         Where the regression runs on the daily returns within the period, Std is the sample
         standard deviation (with n - 1 in the denominator) of the residuals and the trading days per period are 252 / 12
@@ -1328,8 +1393,9 @@ class LiquidityRisk:
             period (str, optional): The period each regression runs within. Options are: "monthly", "quarterly",
                 "yearly". Defaults to "monthly", as in the paper.
             model (str, optional): The factors to regress on. Options are: "fama_french" (the Fama and French
-                three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark). Defaults to
-                "fama_french".
+                three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark), "q" (the
+                q-factors MKT, ME, IA and ROE of Hou, Xue and Zhang), "q5" (the q-factors and expected growth
+                EG). Defaults to "fama_french".
             rolling (int, optional): Regress on the daily returns of the last `rolling` periods instead of one
                 period (e.g. period='monthly' and rolling=12 for a one-year window at every month end).
                 At least 2. Defaults to None.
@@ -1366,6 +1432,9 @@ class LiquidityRisk:
         - With the Fama and French factors, the excess return is the return minus the risk-free rate (RF) of the
         Fama and French dataset, the one-month Treasury bill the factors are built with, as in the paper.
         The dataset is published with a delay of a month or more, so the most recent periods are NaN.
+        - With the q-factors (US stocks only, from global-q.org), the excess return is the return minus their
+        risk-free rate, the one-month Treasury bill rate. They are updated once a year, through December of the
+        year before, so the periods of the current year are NaN.
         - With the CAPM, the excess returns are taken over the risk-free rate of the Toolkit, an annually
         compounded yield converted to a daily rate with (1 + rate)^(1 / 252) - 1, and the benchmark itself is
         left out, as its residuals are 0.
@@ -1401,21 +1470,9 @@ class LiquidityRisk:
 
         check_period(period, ["monthly", "quarterly", "yearly"])
         check_rolling(rolling, self._historical_data, period)
-        check_option("model", model, ["fama_french", "capm"])
-
-        returns = self._historical_data["daily"]["Return"]
-
-        if model == "fama_french":
-            factors = performance_model.obtain_fama_and_french_three_factor_dataset(
-                region=region
-            )
-            excess_returns = returns.sub(factors["RF"].reindex(returns.index), axis=0)
-            factor_returns = factors[["Mkt-RF", "SMB", "HML"]].reindex(returns.index)
-        else:
-            risk_free_rate = self._risk_free_rate_data["daily"].reindex(returns.index)
-            excess_returns = returns.sub(risk_free_rate, axis=0)
-            factor_returns = excess_returns[["Benchmark"]]
-            excess_returns = excess_returns.drop(columns="Benchmark")
+        excess_returns, factor_returns = self._get_idiosyncratic_regression_data(
+            model, region
+        )
 
         volatility = market_liquidity_model.get_idiosyncratic_volatility(
             excess_returns, factor_returns, period, rolling, annualize
@@ -1425,6 +1482,166 @@ class LiquidityRisk:
 
         return finalize_dataset(
             dataset=volatility,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_idiosyncratic_skewness(
+        self,
+        period: str | None = None,
+        model: str = "fama_french",
+        rolling: int | None = None,
+        region: str = "United States",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the Idiosyncratic Skewness per asset and period: the skewness of the part of the
+        returns the factors do not explain, positive for a stock with lottery-like jumps up.
+
+        Bali, Engle and Murray (2016) regress the daily excess returns of every stock on the Fama
+        and French three factors (or the market alone) within each month and take the skewness of
+        the residuals. Stocks with a high idiosyncratic skewness earn lower returns the next month
+        in equal-weighted portfolios: investors who like lottery-like payoffs overpay for them, as
+        Boyer, Mitton and Vorkink (2010) find for expected idiosyncratic skewness. Total skewness
+        mixes in the skewness of the market and the co-skewness with it; the residuals leave only
+        the asymmetry that belongs to the stock itself.
+
+        For more information about the method, see the following sources:
+
+        - Bali, T. G., Engle, R. F. and Murray, S. (2016). "Empirical Asset Pricing: The Cross
+        Section of Stock Returns." Wiley, Chapter 13 (Skewness).
+        - Boyer, B., Mitton, T. and Vorkink, K. (2010). "Expected Idiosyncratic Skewness." The
+        Review of Financial Studies, 23(1), 169-202.
+        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
+        Review of Financial Studies, 28(3), 650-705.
+
+        The formula is as follows (with the default Fama and French three factors):
+
+        - Excess Return_t = α + β_1 * (Mkt-RF)_t + β_2 * SMB_t + β_3 * HML_t + ε_t
+        - Idiosyncratic Skewness = n / ((n - 1) * (n - 2)) * Σ (ε_t / Std(ε))^3
+
+        And with the CAPM and the q-factor model:
+
+        - Excess Return_t = α + β * Benchmark Excess Return_t + ε_t
+        - Excess Return_t = α + β_1 * MKT_t + β_2 * ME_t + β_3 * IA_t + β_4 * ROE_t + ε_t
+
+        Where the regression runs on the daily returns within the period, n is the number of days
+        and Std the sample standard deviation (with n - 1 in the denominator) of the residuals: the
+        bias-adjusted sample skewness (G1) of the Skewness. A period with fewer than 15 daily
+        returns is NaN.
+
+        Also known as: ISKEW, idiosyncratic skewness, residual skewness, IdioSkew.
+
+        Shares similar logic:
+        - scipy, skew: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.skew.html
+
+        Args:
+            period (str, optional): The period each regression runs within. Options are: "monthly", "quarterly",
+                "yearly". Defaults to "monthly", as in the book.
+            model (str, optional): The factors to regress on. Options are: "fama_french" (the Fama and French
+                three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark), "q" (the
+                q-factors MKT, ME, IA and ROE of Hou, Xue and Zhang), "q5" (the q-factors and expected growth
+                EG). Defaults to "fama_french".
+            rolling (int, optional): Regress on the daily returns of the last `rolling` periods instead of one
+                period (e.g. period='monthly' and rolling=12 for a one-year window at every month end).
+                At least 2. Defaults to None.
+            region (str, optional): The region whose Fama and French factors to use with model="fama_french".
+                Options are: "United States", "Developed", "Developed ex US", "Europe", "Japan", "Asia Pacific
+                ex Japan", "North America". Every region's factors are U.S. dollar returns. Defaults to
+                "United States".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Idiosyncratic Skewness over time.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Idiosyncratic Skewness, with the periods as the index and the assets as
+            columns.
+
+        Notes:
+        - The returns are the daily returns of the Adjusted Close on the asset's own trading days.
+        - With the Fama and French factors, the excess return is the return minus the risk-free rate (RF) of the
+        Fama and French dataset. The dataset is published with a delay of a month or more, so the most recent
+        periods are NaN.
+        - With the q-factors (US stocks only, from global-q.org), the excess return is the return minus their
+        risk-free rate, the one-month Treasury bill rate. They are updated once a year, through December of the
+        year before, so the periods of the current year are NaN.
+        - With the CAPM, the excess returns are taken over the risk-free rate of the Toolkit, an annually
+        compounded yield converted to a daily rate with (1 + rate)^(1 / 252) - 1, and the benchmark itself is
+        left out, as its residuals are 0.
+        - The regression runs on the days with a return for both the asset and every factor.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "TSLA", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.risk.get_idiosyncratic_skewness()
+        ```
+
+        Which returns:
+
+        | Date    |    AAPL |    TSLA |      KO |   Benchmark |
+        |:--------|--------:|--------:|--------:|------------:|
+        | 2025-01 |  0.7562 |  0.8377 |  0.5041 |      0.6896 |
+        | 2025-02 | -0.1736 | -0.2041 |  1.1184 |      0.3888 |
+        | 2025-03 | -0.1632 | -0.3836 | -0.4181 |      0.2762 |
+        | 2025-04 | -0.4433 |  0.3388 | -0.4449 |     -1.0934 |
+        | 2025-05 | -1.321  |  0.5008 |  1.0094 |      0.474  |
+        | 2025-06 |  0.4936 | -0.826  | -0.1473 |      0.6631 |
+        """
+        period = period if period else "monthly"
+
+        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_rolling(rolling, self._historical_data, period)
+
+        excess_returns, factor_returns = self._get_idiosyncratic_regression_data(
+            model, region
+        )
+
+        skewness = market_liquidity_model.get_idiosyncratic_skewness(
+            excess_returns, factor_returns, period, rolling
+        )
+
+        skewness = skewness.loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=skewness,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

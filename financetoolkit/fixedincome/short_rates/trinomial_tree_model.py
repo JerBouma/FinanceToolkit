@@ -137,18 +137,30 @@ def build_short_rate_tree(
     length, as in Hull and White (1996), so every payment and exercise date is a date of the
     tree.
 
-    The formula is as follows:
+    In stage one, from step i to i + 1 (of length Delta t), node j branches to the nodes
+    k - 1, k and k + 1 of the next step with the probabilities p_down, p_mid and p_up. In
+    stage two, alpha_i solves the sum line, in closed form for the normal models. The formula
+    is as follows:
 
-    - Stage one, from step i to i + 1 (length Δt): E = x e^(-a Δt),
-      V = σ² (1 - e^(-2a Δt)) / (2a) (σ² Δt when a = 0), Δx_{i+1} = √(3V)
-    - Node j branches to k - 1, k and k + 1 with k = round(E / Δx_{i+1}), η = E - k Δx_{i+1}:
-      p_up = (V + η²) / (2Δx²) + η / (2Δx), p_mid = 1 - (V + η²) / Δx²,
-      p_down = (V + η²) / (2Δx²) - η / (2Δx)
-    - Stage two: r_{i,j} = α_i + x_j (Hull-White, Ho-Lee) or r_{i,j} = e^(α_i + x_j)
-      (Black-Karasinski, Black-Derman-Toy), with α_i solving
-      SUM(Q_{i,j} e^(-r_{i,j} Δt)) = P(0, t_{i+1})
-    - Normal models: α_i = ln(SUM(Q_{i,j} e^(-x_j Δt)) / P(0, t_{i+1})) / Δt
-    - Q_{i+1,k} = SUM(Q_{i,j} p_{j→k} e^(-r_{i,j} Δt)), Q_{0,0} = 1
+    - E = x * exp(-a * Delta t)
+    - V = sigma^2 * (1 - exp(-2 * a * Delta t)) / (2 * a) if a > 0
+    - V = sigma^2 * Delta t if a = 0
+    - Delta x_{i+1} = sqrt(3 * V)
+    - k = floor(E / Delta x_{i+1} + 0.5)
+    - eta = E - k * Delta x_{i+1}
+    - p_up = (V + eta^2) / (2 * Delta x^2) + eta / (2 * Delta x)
+    - p_mid = 1 - (V + eta^2) / Delta x^2
+    - p_down = (V + eta^2) / (2 * Delta x^2) - eta / (2 * Delta x)
+    - r_{i,j} = alpha_i + x_j
+    - r_{i,j} = exp(alpha_i + x_j)
+    - sum(Q_{i,j} * exp(-r_{i,j} * Delta t)) = P(0, t_{i+1})
+    - alpha_i = ln(sum(Q_{i,j} * exp(-x_j * Delta t)) / P(0, t_{i+1})) / Delta t
+    - Q_{i+1,k} = sum(Q_{i,j} * p_{j,k} * exp(-r_{i,j} * Delta t))
+    - Q_{0,0} = 1
+
+    The first r_{i,j} line holds for Hull-White and Ho-Lee, the second for Black-Karasinski
+    and Black-Derman-Toy; the alpha_i line is the closed form of the normal models, and
+    p_{j,k} is the probability of moving from node j to node k.
 
     The models are:
 
@@ -158,7 +170,7 @@ def build_short_rate_tree(
     - Black-Derman-Toy (1990): d ln r = θ(t) dt + σ dW, the lognormal model with a constant
       volatility, so without mean reversion (a = 0)
 
-    The branching matches the mean and variance of x over every step exactly, and |η| is at
+    The branching matches the mean and variance of x over every step exactly, and |eta| is at
     most half a node spacing, so the probabilities stay between 1/24 and 2/3 and the mean
     reversion bounds the width of the tree (the branching bends towards the centre where
     Hull and White's j_max ≈ 0.184 / (a Δt) would). The tree reproduces P(0, t) at every
@@ -300,11 +312,13 @@ def get_short_rate_tree(
 
     The formula is as follows:
 
-    - Hull-White and Ho-Lee: r_{i,j} = α_i + x_j
-    - Black-Karasinski and Black-Derman-Toy: r_{i,j} = e^(α_i + x_j)
-    - α_i solves SUM(Q_{i,j} e^(-r_{i,j} Δt)) = P(0, t_{i+1})
+    - r_{i,j} = alpha_i + x_j
+    - r_{i,j} = exp(alpha_i + x_j)
+    - sum(Q_{i,j} * exp(-r_{i,j} * Delta t)) = P(0, t_{i+1})
 
-    with x the mean-reverting tree of `build_short_rate_tree` and Q the Arrow-Debreu prices.
+    where the first line holds for Hull-White and Ho-Lee, the second for Black-Karasinski
+    and Black-Derman-Toy, alpha_i solves the third line, Delta t is the length of step i,
+    x the mean-reverting tree of `build_short_rate_tree` and Q the Arrow-Debreu prices.
     The rates are continuously compounded over their step; the zero curve is annually
     compounded.
 
@@ -485,14 +499,16 @@ def get_callable_bond_price(
 
     The formula is as follows:
 
-    - At maturity: Value = Face Value + Coupon
-    - At every earlier date: Value = E[Value next date] · e^(-(r + s) Δt), the expectation
-      over the three branches of the tree
-    - On a coupon date: Value = min(Value, Call Price), then max(Value, Put Price), then
-      Value + Coupon
-    - Price = Value today - Accrued Interest, Option Value = Straight Bond Price - Price
+    - Maturity Value = Face Value + Coupon
+    - Held Value = E(Value Next) * exp(-(r + s) * Delta t)
+    - Coupon Date Value = max(min(Held Value, Call Price), Put Price) + Coupon
+    - Price = Value_0 - Accrued Interest
+    - Option Value = Straight Bond Price - Price
 
-    with r the short rate of the node, s the spread and the coupon dates running back from
+    where the Maturity Value is the value at maturity, the Held Value that of every earlier
+    date, with E(Value Next) the expectation over the three branches of the tree, and the
+    Coupon Date Value that of a coupon date (with the call and put prices where they apply),
+    Value_0 the value today, r the short rate of the node, s the spread and the coupon dates running back from
     maturity in whole periods. The tree has every coupon date among its dates and at most
     1 / steps_per_year years between two. The rates of the tree and the spread are
     continuously compounded, the zero curve annually compounded.
@@ -623,12 +639,16 @@ def get_bermudan_swaption(
 
     The formula is as follows:
 
-    - c_i = K τ_i, plus 1 on the last date T_n; B = the value of the remaining c_i on the tree
-    - Payer exercise value at T_k = 1 - B(T_k), receiver exercise value = B(T_k) - 1
-    - Option = max(E[Option next date] · e^(-r Δt), exercise value) at T_0, T_1, ..., T_{n-1}
-    - Swaption = Notional · Option today
+    - c_i = K * tau_i
+    - Payer Exercise Value = 1 - B(T_k)
+    - Receiver Exercise Value = B(T_k) - 1
+    - Option = max(E(Option Next) * exp(-r * Delta t), Exercise Value)
+    - Swaption = Notional * Option_0
 
-    with T_0 the expiry, T_i the fixed payment dates every 1 / fixed_frequency years after
+    where 1 is added to the last coupon c_n on the date T_n, B is the value of the remaining
+    c_i on the tree, Option Next the option's value on the next date of the tree, the
+    exercise value counts on the exercise dates T_0, T_1 to T_{n-1}, Option_0 is the option's
+    value today, T_0 the expiry, T_i the fixed payment dates every 1 / fixed_frequency years after
     it (a short first period when the tenor is not a whole number of periods), K the fixed
     rate and B(T_k) the value at T_k of the fixed payments after T_k. The floating leg is
     worth par on every exercise date (one curve both projects and discounts). The fixed
@@ -824,12 +844,15 @@ def get_bond_option(
 
     The formula is as follows:
 
-    - B = the value on the tree of the coupons and the face value paid after a date
-    - Clean Price = B - Accrued Interest, Accrued Interest = Coupon · (t - t_previous) · f
-    - Call exercise value = Clean Price - Strike, put exercise value = Strike - Clean Price
-    - Option = max(E[Option next date] · e^(-r Δt), exercise value) on the exercise dates
+    - Clean Price = B - Accrued Interest
+    - Accrued Interest = Coupon * (t - t_previous) * f
+    - Call Exercise Value = Clean Price - Strike
+    - Put Exercise Value = Strike - Clean Price
+    - Option = max(E(Option Next) * exp(-r * Delta t), Exercise Value)
 
-    with t_previous the last coupon date before t and f the coupons per year. On a coupon
+    where B is the value on the tree of the coupons and the face value paid after a date,
+    Option Next the option's value on the next date of the tree, the exercise value counts
+    on the exercise dates, t_previous the last coupon date before t and f the coupons per year. On a coupon
     date B holds the payments after it, so the clean price is the price just after the
     coupon. The rates of the tree are continuously compounded, the zero curve annually
     compounded.

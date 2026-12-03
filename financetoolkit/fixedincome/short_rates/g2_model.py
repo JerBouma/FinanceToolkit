@@ -114,16 +114,16 @@ def get_g2_bond_price(
 
     The formula is as follows:
 
-    - P(t, T) = P(0, T) / P(0, t) · exp(½ [V(t, T) - V(0, T) + V(0, t)] - B(a, t, T) x(t)
-      - B(b, t, T) y(t))
-    - B(z, t, T) = (1 - e^(-z (T - t))) / z
-    - V(t, T) = σ²/a² [T - t + 2/a e^(-a(T - t)) - 1/(2a) e^(-2a(T - t)) - 3/(2a)]
-      + η²/b² [T - t + 2/b e^(-b(T - t)) - 1/(2b) e^(-2b(T - t)) - 3/(2b)]
-      + 2ρση/(ab) [T - t + (e^(-a(T - t)) - 1)/a + (e^(-b(T - t)) - 1)/b
-      - (e^(-(a + b)(T - t)) - 1)/(a + b)]
+    - P(t, T) = P(0, T) / P(0, t) * exp(0.5 * (V(t, T) - V(0, T) + V(0, t)) - B(a, t, T) * x(t) -
+      B(b, t, T) * y(t))
+    - B(z, t, T) = (1 - exp(-z * (T - t))) / z
+    - V(t, T) = sigma^2 / a^2 * (T - t + 2 / a * exp(-a * (T - t)) - 1 / (2 * a) * exp(-2 * a * (T - t)) -
+      3 / (2 * a)) + eta^2 / b^2 * (T - t + 2 / b * exp(-b * (T - t)) - 1 / (2 * b) * exp(-2 * b * (T - t)) -
+      3 / (2 * b)) + 2 * rho * sigma * eta / (a * b) * (T - t + (exp(-a * (T - t)) - 1) / a +
+      (exp(-b * (T - t)) - 1) / b - (exp(-(a + b) * (T - t)) - 1) / (a + b))
 
-    where a and b are the speeds of mean reversion of the factors, σ and η their
-    volatilities and ρ their correlation. V(t, T) is the variance of the integral of
+    where a and b are the speeds of mean reversion of the factors x and y, sigma and eta their
+    volatilities and rho their correlation. V(t, T) is the variance of the integral of
     x + y from t to T. With η = 0 the price is the Hull-White price of the G1++ form.
 
     The model's rates are continuously compounded; the zero curve is annually compounded
@@ -230,14 +230,16 @@ def get_g2_zero_coupon_bond_option(
 
     The formula is as follows:
 
-    - ZBC = P(0, S) N(h) - K P(0, T) N(h - Σ), h = ln(P(0, S) / (K P(0, T))) / Σ + Σ / 2
-    - ZBP = K P(0, T) N(-h + Σ) - P(0, S) N(-h)
-    - Σ² = σ²/(2a³) (1 - e^(-a(S - T)))² (1 - e^(-2aT))
-      + η²/(2b³) (1 - e^(-b(S - T)))² (1 - e^(-2bT))
-      + 2ρση/(ab(a + b)) (1 - e^(-a(S - T))) (1 - e^(-b(S - T))) (1 - e^(-(a + b)T))
+    - ZBC = P(0, S) * N(h) - K * P(0, T) * N(h - Sigma)
+    - ZBP = K * P(0, T) * N(-h + Sigma) - P(0, S) * N(-h)
+    - where h = ln(P(0, S) / (K * P(0, T))) / Sigma + Sigma / 2
+    - Sigma^2 = sigma^2 / (2 * a^3) * (1 - exp(-a * (S - T)))^2 * (1 - exp(-2 * a * T)) +
+      eta^2 / (2 * b^3) * (1 - exp(-b * (S - T)))^2 * (1 - exp(-2 * b * T)) +
+      2 * rho * sigma * eta / (a * b * (a + b)) * (1 - exp(-a * (S - T))) * (1 - exp(-b * (S - T))) *
+      (1 - exp(-(a + b) * T))
 
     where N is the standard normal distribution, P(0, t) the discount factors of the zero
-    curve, a and b the speeds of mean reversion, σ and η the volatilities and ρ the
+    curve, a and b the speeds of mean reversion, sigma and eta the volatilities and rho the
     correlation of the factors. With η = 0 this is the Hull-White bond option.
 
     The model's rates are continuously compounded; the zero curve is annually compounded.
@@ -347,28 +349,34 @@ def get_g2_swaption(
 
     The formula is as follows:
 
-    - Payer Swaption = Notional · P(0, T) ∫ φ(x; μ_x, σ_x) [N(-h_1(x)) - SUM(λ_i(x)
-      e^(κ_i(x)) N(-h_2,i(x)))] dx
-    - Receiver Swaption = Notional · P(0, T) ∫ φ(x; μ_x, σ_x) [SUM(λ_i(x) e^(κ_i(x))
-      N(h_2,i(x))) - N(h_1(x))] dx
-    - h_1(x) = (ȳ - μ_y) / (σ_y √(1 - ρ_xy²)) - ρ_xy (x - μ_x) / (σ_x √(1 - ρ_xy²))
-    - h_2,i(x) = h_1(x) + B(b, T, t_i) σ_y √(1 - ρ_xy²)
-    - λ_i(x) = c_i A(T, t_i) e^(-B(a, T, t_i) x)
-    - κ_i(x) = -B(b, T, t_i) [μ_y - ½ (1 - ρ_xy²) σ_y² B(b, T, t_i) + ρ_xy σ_y (x - μ_x) / σ_x]
-    - ȳ = ȳ(x) solves SUM(c_i A(T, t_i) e^(-B(a, T, t_i) x - B(b, T, t_i) ȳ)) = 1
-    - A(T, t_i) = P(0, t_i) / P(0, T) · exp(½ [V(T, t_i) - V(0, t_i) + V(0, T)])
-    - μ_x = -(σ²/a² + ρση/(ab)) (1 - e^(-aT)) + σ²/(2a²) (1 - e^(-2aT))
-      + ρση/(b(a + b)) (1 - e^(-(a + b)T)), and μ_y alike with (a, σ) and (b, η) swapped
-    - σ_x = σ √((1 - e^(-2aT)) / (2a)), σ_y = η √((1 - e^(-2bT)) / (2b)),
-      ρ_xy = ρση / ((a + b) σ_x σ_y) (1 - e^(-(a + b)T))
+    - Payer Swaption = Notional * P(0, T) * Integral(-Infinity, Infinity, phi(x, mu_x, sigma_x) * (N(-h_1(x)) -
+      sum(i=1..n, lambda_i(x) * exp(kappa_i(x)) * N(-h_{2,i}(x)))))
+    - Receiver Swaption = Notional * P(0, T) * Integral(-Infinity, Infinity, phi(x, mu_x, sigma_x) *
+      (sum(i=1..n, lambda_i(x) * exp(kappa_i(x)) * N(h_{2,i}(x))) - N(h_1(x))))
+    - h_1(x) = (bar(y) - mu_y) / (sigma_y * sqrt(1 - rho_xy^2)) - rho_xy * (x - mu_x) / (sigma_x * sqrt(1 - rho_xy^2))
+    - h_{2,i}(x) = h_1(x) + B(b, T, t_i) * sigma_y * sqrt(1 - rho_xy^2)
+    - lambda_i(x) = c_i * A(T, t_i) * exp(-B(a, T, t_i) * x)
+    - kappa_i(x) = -B(b, T, t_i) * (mu_y - 0.5 * (1 - rho_xy^2) * sigma_y^2 * B(b, T, t_i) + rho_xy * sigma_y *
+      (x - mu_x) / sigma_x)
+    - sum(i=1..n, c_i * A(T, t_i) * exp(-B(a, T, t_i) * x - B(b, T, t_i) * bar(y))) = 1
+    - A(T, t_i) = P(0, t_i) / P(0, T) * exp(0.5 * (V(T, t_i) - V(0, t_i) + V(0, T)))
+    - mu_x = -(sigma^2 / a^2 + rho * sigma * eta / (a * b)) * (1 - exp(-a * T)) + sigma^2 / (2 * a^2) *
+      (1 - exp(-2 * a * T)) + rho * sigma * eta / (b * (a + b)) * (1 - exp(-(a + b) * T))
+    - mu_y = -(eta^2 / b^2 + rho * sigma * eta / (a * b)) * (1 - exp(-b * T)) + eta^2 / (2 * b^2) *
+      (1 - exp(-2 * b * T)) + rho * sigma * eta / (a * (a + b)) * (1 - exp(-(a + b) * T))
+    - sigma_x = sigma * sqrt((1 - exp(-2 * a * T)) / (2 * a))
+    - sigma_y = eta * sqrt((1 - exp(-2 * b * T)) / (2 * b))
+    - rho_xy = rho * sigma * eta / ((a + b) * sigma_x * sigma_y) * (1 - exp(-(a + b) * T))
 
-    with c_i = K τ_i the fixed coupons (plus 1 on the last date t_n), τ_i the accrual of the
-    i-th fixed period (1 / fixed_frequency, no day count, a short first period when the
-    tenor is not a whole number of periods), B and V those of `get_g2_bond_price`, μ_x, μ_y,
-    σ_x, σ_y and ρ_xy the moments of the factors at T under the T-forward measure and
-    φ(x; μ, σ) the normal density. The floating leg is worth par at the start of the swap
-    (one curve both projects and discounts). The integral is evaluated with adaptive
-    quadrature over μ_x ± 12 σ_x.
+    where bar(y) = bar(y)(x) is the value of the second factor that solves the sum line for
+    each x, Integral(a, b, f) the integral of f over x from a to b, N the standard normal
+    distribution, c_i = K * tau_i the fixed coupons (plus 1 on the last date t_n), tau_i the
+    accrual of the i-th fixed period (1 / fixed_frequency, no day count, a short first
+    period when the tenor is not a whole number of periods), B and V those of
+    `get_g2_bond_price`, mu_x, mu_y, sigma_x, sigma_y and rho_xy the moments of the factors
+    at T under the T-forward measure and phi(x, mu, sigma) the normal density. The floating leg is worth par at the
+    start of the swap (one curve both projects and discounts). The integral is evaluated with adaptive quadrature over
+    μ_x ± 12 σ_x.
 
     The fixed rate is a nominal rate paid fixed_frequency times a year; the model's rates
     are continuously compounded and the zero curve annually compounded.

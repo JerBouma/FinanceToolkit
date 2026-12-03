@@ -71,18 +71,21 @@ def get_smith_wilson_curve(
 
     The formula is as follows:
 
-    - P(t) = e^(-ω t) + Σ_j ζ_j W(t, u_j)
-    - W(t, u) = e^(-ω (t + u)) [α min(t, u) - ½ e^(-α max(t, u)) (e^(α min(t, u)) - e^(-α min(t, u)))]
-    - ζ = Cᵀ (C W Cᵀ)⁻¹ (m - C μ), with W_jk = W(u_j, u_k) and μ_j = e^(-ω u_j)
-    - f(t) = -P'(t) / P(t), the instantaneous forward rate
+    - P(t) = exp(-omega * t) + sum(j=1..N, zeta_j * W(t, u_j))
+    - W(t, u) = exp(-omega * (t + u)) * (alpha * min(t, u) - 0.5 * exp(-alpha * max(t, u)) *
+      (exp(alpha * min(t, u)) - exp(-alpha * min(t, u))))
+    - zeta = C' * (C * W * C')^(-1) * (m - C * mu)
+    - where W_{j,k} = W(u_j, u_k)
+    - where mu_j = exp(-omega * u_j)
+    - f(t) = -P_d(t) / P(t)
 
-    where ω = ln(1 + UFR) is the ultimate forward intensity, u_j the cash flow times, C the
-    cash flows of every instrument (rows) at those times (columns) and m the instruments'
-    prices. A zero-coupon bond paying 1 at u is a row with a 1 at u and price P(u); a par
-    swap or par bond with coupon c paid f times a year is a row of c / f at every coupon time
-    and 1 + c / f at maturity, with price 1. Smith-Wilson keeps the curve exactly on the
-    inputs; between and beyond them it is the smoothest curve (in the sense of Smith and
-    Wilson) that does, and the forward rate tends to the UFR as t grows.
+    where f(t) is the instantaneous forward rate, P_d(t) the derivative of P(t) in t, zeta the
+    vector of the N coefficients zeta_j, C' the transpose of C, omega = ln(1 + UFR) is the ultimate forward intensity,
+    u_j the cash flow times, C the cash flows of every instrument (rows) at those times (columns) and m the
+    instruments' prices. A zero-coupon bond paying 1 at u is a row with a 1 at u and price P(u); a par swap or par
+    bond with coupon c paid f times a year is a row of c / f at every coupon time and 1 + c / f at maturity, with
+    price 1. Smith-Wilson keeps the curve exactly on the inputs; between and beyond them it is the smoothest curve (in
+    the sense of Smith and Wilson) that does, and the forward rate tends to the UFR as t grows.
 
     The zero rates are annually compounded, as EIOPA publishes them, r(t) = P(t)^(-1/t) - 1,
     and the instantaneous forward rate is continuously compounded, so it converges to
@@ -169,9 +172,10 @@ def get_smith_wilson_alpha(
 
     The formula is as follows:
 
-    - α = min {α ≥ 0.05 : |f(T) - ω| ≤ tolerance}
+    - abs(f(T) - omega) <= `tolerance`
 
-    where f(T) is the forward of `get_smith_wilson_curve` at the convergence point T, which
+    where alpha is the smallest value of at least 0.05 for which the line holds, omega the
+    ultimate forward intensity and f(T) the forward of `get_smith_wilson_curve` at the convergence point T, which
     EIOPA sets at the later of 60 years and the last liquid point plus 40 years. A higher
     alpha converges faster but bends the curve more just after the last liquid point, so
     EIOPA takes the lowest alpha that meets the criterion. The gap |f(T) - ω| falls as alpha

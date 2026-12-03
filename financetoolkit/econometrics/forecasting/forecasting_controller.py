@@ -973,12 +973,12 @@ class ForecastingEconometrics:
 
         |   Lags |     AIC |     BIC |      HQ |     FPE |
         |-------:|--------:|--------:|--------:|--------:|
-        |      0 |  3.7467 |  3.755  |  3.7498 | 42.3828 |
-        |      1 | -1.6981 | -1.6735 | -1.6889 |  0.183  |
-        |      2 | -1.7061 | -1.665  | -1.6906 |  0.1816 |
-        |      3 | -1.7024 | -1.6449 | -1.6808 |  0.1822 |
-        |      4 | -1.698  | -1.6241 | -1.6702 |  0.1831 |
-        |      5 | -1.6951 | -1.6048 | -1.6611 |  0.1836 |
+        |      0 |  3.7466 |  3.7549 |  3.7497 | 42.3787 |
+        |      1 | -1.6974 | -1.6728 | -1.6882 |  0.1832 |
+        |      2 | -1.7054 | -1.6644 | -1.69   |  0.1817 |
+        |      3 | -1.7018 | -1.6443 | -1.6802 |  0.1824 |
+        |      4 | -1.6974 | -1.6235 | -1.6696 |  0.1832 |
+        |      5 | -1.6945 | -1.6042 | -1.6605 |  0.1837 |
         """
         period = period if period else "daily"
         tickers = self._get_tickers(include_benchmark=include_benchmark)
@@ -1083,17 +1083,17 @@ class ForecastingEconometrics:
 
         |                                |         Value |
         |:-------------------------------|--------------:|
-        | Largest Root Modulus           |     0.1519    |
+        | Largest Root Modulus           |     0.1361    |
         | Stable                         |     1         |
-        | Portmanteau Statistic          |    55.2371    |
+        | Portmanteau Statistic          |    50.7538    |
         | Portmanteau Degrees of Freedom |    36         |
-        | Portmanteau P-Value            |     0.0211    |
-        | Normality Statistic            | 18823.1       |
+        | Portmanteau P-Value            |     0.0524    |
+        | Normality Statistic            | 18869.1       |
         | Normality Degrees of Freedom   |     4         |
         | Normality P-Value              |     0         |
-        | ARCH Statistic                 |   566.115     |
+        | ARCH Statistic                 |   465.623     |
         | ARCH Degrees of Freedom        |    45         |
-        | ARCH P-Value                   |     2.767e-91 |
+        | ARCH P-Value                   |     2.797e-71 |
         """
         period = period if period else "daily"
         tickers = self._get_tickers(include_benchmark=include_benchmark)

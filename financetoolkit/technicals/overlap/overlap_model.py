@@ -2313,3 +2313,85 @@ def get_guppy_multiple_moving_averages(
     )
 
     return pd.concat([short_group, long_group, spreads], axis=1)
+
+
+def get_williams_alligator(
+    prices_high: pd.Series,
+    prices_low: pd.Series,
+    jaw_window: int = 13,
+    teeth_window: int = 8,
+    lips_window: int = 5,
+    jaw_shift: int = 8,
+    teeth_shift: int = 5,
+    lips_shift: int = 3,
+) -> pd.DataFrame:
+    """
+    Calculate Bill Williams' Alligator and Gator Oscillator: three smoothed averages of the median price, shifted
+    forward, whose order and spread show whether a trend is forming (the alligator eats) or not (it sleeps).
+
+    The Alligator consists of three smoothed moving averages (Wilder's smoothing) of the
+    median price, each moved forward by a number of periods: the Jaw (13 periods, shifted
+    8), the Teeth (8, shifted 5) and the Lips (5, shifted 3). When the lines are intertwined
+    the market has no trend; when they fan out in the order Lips, Teeth, Jaw, a trend is
+    under way. The Gator Oscillator shows the same as two histograms: the distance between
+    the Jaw and the Teeth above zero and the distance between the Teeth and the Lips below.
+
+    The formula is as follows:
+
+    - Median Price = (High + Low) / 2
+    - Jaw = SMMA(Median Price, 13) shifted forward 8 periods
+    - Teeth = SMMA(Median Price, 8) shifted forward 5 periods
+    - Lips = SMMA(Median Price, 5) shifted forward 3 periods
+    - Gator Upper = |Jaw - Teeth|
+    - Gator Lower = -|Teeth - Lips|
+
+    with SMMA Wilder's smoothed moving average (`get_wilder_moving_average`).
+
+    Reference: Williams, B. (1995). "Trading Chaos: Applying Expert Techniques to Maximize
+    Your Profits." John Wiley & Sons; Williams, B. & Gregory-Williams, J. (2004). "Trading
+    Chaos." 2nd ed. John Wiley & Sons.
+
+    Referenced against:
+    - pandas-ta, alligator: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/overlap/alligator.py#L11
+
+    Notes:
+        - The shift moves each line forward in time, so the value on a date is the average
+          up to that many periods before it: no future prices are used. Williams draws the
+          lines that many periods into the future on a chart; the periods after the last
+          price are left out.
+        - Before the shift, the lines equal pandas-ta's alligator of the median price, which
+          leaves the shift to the user and smooths the close by default.
+
+    Args:
+        prices_high (pd.Series): Series of high prices.
+        prices_low (pd.Series): Series of low prices.
+        jaw_window (int): Number of periods of the Jaw. Defaults to 13.
+        teeth_window (int): Number of periods of the Teeth. Defaults to 8.
+        lips_window (int): Number of periods of the Lips. Defaults to 5.
+        jaw_shift (int): Number of periods the Jaw is shifted forward. Defaults to 8.
+        teeth_shift (int): Number of periods the Teeth are shifted forward. Defaults to 5.
+        lips_shift (int): Number of periods the Lips are shifted forward. Defaults to 3.
+
+    Returns:
+        pd.DataFrame: The Jaw, Teeth and Lips in price units and the Gator Upper and Gator
+        Lower histograms of the Gator Oscillator.
+    """
+    median_price = (prices_high + prices_low) / 2
+
+    lines = {}
+    for name, window, shift in (
+        ("Jaw", jaw_window, jaw_shift),
+        ("Teeth", teeth_window, teeth_shift),
+        ("Lips", lips_window, lips_shift),
+    ):
+        # Wilder's smoothing: a smoothing factor of one over the window, seeded with the simple average.
+        smoothed = apply_variable_smoothing(
+            median_price, pd.Series(1 / window, index=median_price.index), window
+        )
+        lines[name] = smoothed.shift(shift)
+
+    result = pd.DataFrame(lines)
+    result["Gator Upper"] = (result["Jaw"] - result["Teeth"]).abs()
+    result["Gator Lower"] = -(result["Teeth"] - result["Lips"]).abs()
+
+    return result

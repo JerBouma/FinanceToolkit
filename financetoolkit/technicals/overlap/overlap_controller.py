@@ -2918,3 +2918,181 @@ class OverlapTechnicals:
             apply_slice=False,
             transform=transform,
         )
+
+    @handle_portfolio
+    @handle_errors
+    def get_williams_alligator(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        jaw_window: int = 13,
+        teeth_window: int = 8,
+        lips_window: int = 5,
+        jaw_shift: int = 8,
+        teeth_shift: int = 5,
+        lips_shift: int = 3,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Bill Williams' Alligator and Gator Oscillator: three smoothed averages of the median price, shifted
+        forward, whose order and spread show whether a trend is forming (the alligator eats) or not (it sleeps).
+
+        The Alligator of Williams (1995) consists of three smoothed moving averages (Wilder's smoothing) of the median
+        price, each moved forward by a number of periods: the Jaw (13 periods, shifted 8), the Teeth (8, shifted 5)
+        and the Lips (5, shifted 3). When the lines are intertwined the market has no trend and the alligator
+        sleeps; when they fan out in the order Lips, Teeth, Jaw, a trend is under way and it eats. The Gator
+        Oscillator shows the same as two histograms: the distance between the Jaw and the Teeth above zero and the
+        distance between the Teeth and the Lips below.
+
+        The formula is as follows:
+
+        - Median Price = (High + Low) / 2
+        - Jaw = SMMA(Median Price, jaw_window) shifted forward jaw_shift periods
+        - Teeth = SMMA(Median Price, teeth_window) shifted forward teeth_shift periods
+        - Lips = SMMA(Median Price, lips_window) shifted forward lips_shift periods
+        - Gator Upper = |Jaw — Teeth|
+        - Gator Lower = —|Teeth — Lips|
+
+        with SMMA Wilder's smoothed moving average.
+
+        For more information, see the following sources:
+
+        - Williams, B. (1995). "Trading Chaos: Applying Expert Techniques to Maximize Your Profits." John Wiley &
+          Sons.
+        - Williams, B. & Gregory-Williams, J. (2004). "Trading Chaos." 2nd ed. John Wiley & Sons.
+
+        Referenced against:
+        - pandas-ta, alligator: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/overlap/alligator.py#L11
+
+        Also known as: Alligator, Williams Alligator, Gator Oscillator, jaw, teeth, lips.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close", in which case the high and low prices are adjusted for dividends in the
+                same way.
+            jaw_window (int, optional): The number of periods of the Jaw. Defaults to 13.
+            teeth_window (int, optional): The number of periods of the Teeth. Defaults to 8.
+            lips_window (int, optional): The number of periods of the Lips. Defaults to 5.
+            jaw_shift (int, optional): The number of periods the Jaw is shifted forward. Defaults to 8.
+            teeth_shift (int, optional): The number of periods the Teeth are shifted forward. Defaults to 5.
+            lips_shift (int, optional): The number of periods the Lips are shifted forward. Defaults to 3.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Alligator.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Jaw, Teeth and Lips in price units and the Gator Upper and Gator Lower
+            histograms.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Alligator for
+          each asset in the Toolkit instance.
+        - The shift moves each line forward in time, so the value on a date is the average up to that many periods
+          before it: no later prices are used. Williams draws the lines that many periods into the future on a
+          chart; the periods after the last price are left out.
+        - Before the shift, the lines equal pandas-ta's alligator of the median price, which leaves the shift to the
+          user and smooths the close by default.
+        - When growth is requested, the method calculates the growth of the lines over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_williams_alligator().xs("AAPL", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   Gator Lower |   Gator Upper |     Jaw |    Lips |   Teeth |
+        |:-----------|--------------:|--------------:|--------:|--------:|--------:|
+        | 2025-12-24 |       -1.8945 |        1.4677 | 274.112 | 273.685 | 275.579 |
+        | 2025-12-26 |       -1.603  |        0.5797 | 274.221 | 273.198 | 274.801 |
+        | 2025-12-29 |       -1.7878 |        0.2601 | 274.104 | 272.576 | 274.364 |
+        | 2025-12-30 |       -1.3409 |        0.0403 | 274.015 | 272.634 | 273.975 |
+        | 2025-12-31 |       -0.7493 |        0.1673 | 273.656 | 272.74  | 273.489 |
+        """
+        self._check_arguments(
+            period,
+            close_column,
+            jaw_window=jaw_window,
+            teeth_window=teeth_window,
+            lips_window=lips_window,
+        )
+        for name, shift in (
+            ("jaw_shift", jaw_shift),
+            ("teeth_shift", teeth_shift),
+            ("lips_shift", lips_shift),
+        ):
+            if shift < 0:
+                raise InvalidArgumentError(
+                    f"{name} must be at least 0, not {shift}. Please pass a shift of 0 or more periods."
+                )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._get_historical_data(period, close_column)
+
+        williams_alligator = calculate_per_ticker(
+            historical_data,
+            ["High", "Low"],
+            overlap_model.get_williams_alligator,
+            jaw_window,
+            teeth_window,
+            lips_window,
+            jaw_shift,
+            teeth_shift,
+            lips_shift,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=williams_alligator,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )

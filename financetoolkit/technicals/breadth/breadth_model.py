@@ -1828,3 +1828,100 @@ def get_archer_on_balance_volume(
             "Short Run": ((fast_change < 0) & slow_moved).astype(float).where(known),
         }
     )
+
+
+def get_volume_z_score(volumes: pd.Series, window: int) -> pd.Series:
+    """
+    Calculate the volume z-score (Volume Heat Map): how many standard deviations a period's volume lies above or below
+    the average volume of the periods before it.
+
+    The volume z-score measures an unusual volume in units of its own variability rather than
+    as a multiple of the average (the Relative Volume). Charting platforms colour it into a
+    heat map: below -0.5 extremely cold, up to 1 cold, up to 2.5 medium, up to 4 hot and
+    above 4 extremely hot.
+
+    The formula is as follows:
+
+    - Z = (Volume(t) - SMA(Volume, window)(t-1)) / StdDev(Volume, window)(t-1)
+
+    The average and the sample standard deviation (ddof=1) cover the `window` periods before
+    the current one, as the Relative Volume does, so a single spike does not raise its own
+    benchmark.
+
+    Also known as: volume heat map, heatmap volume, VHM, volume z-score, standardized volume.
+
+    Reference: The heat map thresholds follow the "Heatmap Volume" study by xdecow on
+    TradingView; the z-score is the standard score of the volume.
+
+    Shares similar logic:
+    - pandas-ta, vhm: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volume/vhm.py#L10
+
+    Notes:
+        - pandas-ta's vhm includes the current period in the average and takes the
+          population standard deviation (ddof=0) over 610 periods by default, so it differs
+          by design.
+        - A window without any change in volume (a series without volume, such as an
+          index) gives NaN.
+
+    Args:
+        volumes (pd.Series): Series of trading volumes.
+        window (int): Number of earlier periods of the average and the standard deviation.
+
+    Returns:
+        pd.Series: The z-score of the volume, in standard deviations.
+    """
+    average_volume = volumes.rolling(window=window).mean().shift(1)
+    deviation = volumes.rolling(window=window).std(ddof=1).shift(1)
+
+    return (volumes - average_volume) / deviation.where(deviation != 0)
+
+
+def get_time_segmented_volume(
+    prices: pd.Series, volumes: pd.Series, window: int = 18, signal_window: int = 10
+) -> pd.DataFrame:
+    """
+    Calculate the Time Segmented Volume (TSV): the money flowing in or out over a window, the price change of each
+    period times its volume, which shows accumulation above zero and distribution below.
+
+    The Time Segmented Volume sums the price change of each period weighted by its volume
+    over a window. Where the On Balance Volume adds the whole volume of an up period, the
+    TSV weighs it by how far the price moved, so a large move on heavy volume counts more
+    than a small one. A crossing of the zero line, or of its moving average, is read as a
+    change from accumulation to distribution or back.
+
+    The formula is as follows:
+
+    - TSV = Σ (Close(t) - Close(t-1)) * Volume(t), over the window
+    - Signal Line = SMA(TSV, signal_window)
+
+    Also known as: TSV, Time Segmented Volume.
+
+    Reference: Worden Brothers Inc. "Time Segmented Volume (TSV)." TC2000 help,
+    https://help.tc2000.com/m/69404/l/747088-time-segmented-volume.
+
+    Referenced against:
+    - pandas-ta, tsv: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volume/tsv.py#L14
+
+    Notes:
+        - Worden publishes the TSV as a proprietary study without its formula; this is the
+          common reconstruction that pandas-ta and the TradingView and thinkorswim studies
+          share. It equals pandas-ta's tsv and its signal line with the same windows.
+
+    Args:
+        prices (pd.Series): Series of prices.
+        volumes (pd.Series): Series of trading volumes.
+        window (int): Number of periods of the sum. Defaults to 18.
+        signal_window (int): Number of periods of the signal line. Defaults to 10.
+
+    Returns:
+        pd.DataFrame: The "Time Segmented Volume" in price times volume units and its
+        "Signal Line".
+    """
+    time_segmented_volume = (prices.diff() * volumes).rolling(window=window).sum()
+
+    return pd.DataFrame(
+        {
+            "Time Segmented Volume": time_segmented_volume,
+            "Signal Line": time_segmented_volume.rolling(window=signal_window).mean(),
+        }
+    )

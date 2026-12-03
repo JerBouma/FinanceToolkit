@@ -126,21 +126,23 @@ class VolatilityOptions:
         quote, for example outside market hours). A strike without a two-sided quote and without open interest or
         volume has no implied volatility: its last trade can be weeks old, from when the underlying stood elsewhere.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Option Price = S * e^(—q * t) * N(d1) — K * e^(—r * t) * N(d2)
-        - Put Option Price = K * e^(—r * t) * N(—d2) — S * e^(—q * t) * N(—d1)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Option Price = S * exp(-q * t) * N(d_1) - K * exp(-r * t) * N(d_2)
+        - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-q * t) * N(-d_1)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration (the minutes up to 16:00 New York time on the expiration date over
-        the 525,600 minutes of a year, as the Cboe counts it), N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration (the minutes up to 16:00 New York
+        time on the expiration date over the 525,600 minutes of a year, as the Cboe counts it) and N is the
+        cumulative standard normal distribution.
 
-        In which the Implied Volatility is then calculated as follows:
+        The formula for the Implied Volatility is as follows:
 
-        - Implied Volatility = the σ for which Black Scholes Theoretical Price(σ) — Actual Option Price = 0
+        - Black Scholes Price(Implied Volatility) - Actual Option Price = 0
+
+        Solved for the Implied Volatility, the σ at which the theoretical price equals the actual price.
 
         To determine the Implied Volatility, the Black Scholes Model is used to calculate the theoretical option price in
         which sigma (σ) is the only unknown variable. Since that price rises strictly with σ, the implied volatility is
@@ -729,16 +731,22 @@ class VolatilityOptions:
         strikes that don't trade directly, and to check for term-structure inconsistencies
         (see Notes).
 
-        The formulas are as follows:
+        The formula for SVI, fitted per expiry, is as follows:
 
-        - SVI: w(k) = a + b * (rho * (k - m) + sqrt((k - m)² + sigma²)), per expiry
-        - SSVI: w(k, θ_t) = θ_t / 2 * (1 + ρ * φ(θ_t) * k + sqrt((φ(θ_t) * k + ρ)² + 1 - ρ²))
-        - SSVI curvature: φ(θ) = η / (θ^γ * (1 + θ)^(1 - γ))
-        - SABR: σ(K) = α / ((F * K)^((1 - β) / 2) * D) * (z / x(z)) * (1 + I * T), per expiry
+        - w(k) = a + b * (rho * (k - m) + sqrt((k - m)^2 + sigma^2))
+
+        The formula for SSVI is as follows:
+
+        - w(k, theta_t) = theta_t / 2 * (1 + rho * phi(theta_t) * k + sqrt((phi(theta_t) * k + rho)^2 + 1 - rho^2))
+        - phi(theta) = eta / (theta^gamma * (1 + theta)^(1 - gamma))
+
+        The formula for SABR, fitted per expiry, is as follows:
+
+        - sigma(K) = alpha / ((F * K)^((1 - beta) / 2) * D) * (z / x(z)) * (1 + I * T)
 
         Where w is the total implied variance (implied volatility squared times the time to
         expiration t), k the log-moneyness ln(K / F) with K the strike and F the forward
-        price, θ_t the at-the-money total variance of the expiry and D, z, x(z) and I the
+        price, θ_t the at-the-money total variance of the expiry, φ(θ) the SSVI curvature and D, z, x(z) and I the
         terms of Hagan et al. (see `sabr_model.get_sabr_volatility`). The implied volatility
         is sqrt(w(k) / t) for SVI and SSVI.
 
@@ -1013,16 +1021,17 @@ class VolatilityOptions:
 
         The formula is as follows:
 
-        - σ_loc²(k, T) = (∂w / ∂T) / g(k)
-        - g(k) = 1 - k / w * ∂w/∂k + 1/4 * (-1/4 - 1/w + k² / w²) * (∂w/∂k)² + 1/2 * ∂²w/∂k²
+        - sigma_Loc(k, T)^2 = w_T(k, T) / g(k)
+        - g(k) = 1 - k / w * w_k + 1 / 4 * (-1 / 4 - 1 / w + k^2 / w^2) * w_k^2 + 1 / 2 * w_kk
 
         Where w(k, T) is the total implied variance (implied volatility squared times the time
         to expiration T) of the fitted surface, k = ln(K / F_T) the log-moneyness with F_T the
-        forward price of the expiry. The derivatives in k are analytic per slice and ∂w/∂T is
+        forward price of the expiry, w_k and w_kk the first and second derivative of w in k and w_T its
+        derivative in T. The derivatives in k are analytic per slice and w_T is
         taken at fixed k by finite differences between the expiries (three-point for unequal
         spacing at the inner expiries, one-sided at the first and the last), so the surface
         needs at least two expiries. The local volatility exists where g(k) > 0 (no butterfly
-        arbitrage) and ∂w/∂T >= 0 (no calendar-spread arbitrage) and is NaN elsewhere, which
+        arbitrage) and w_T >= 0 (no calendar-spread arbitrage) and is NaN elsewhere, which
         SSVI avoids by construction where the at-the-money variance rises with
         the expiry.
 
@@ -1208,14 +1217,14 @@ class VolatilityOptions:
 
         The formula is as follows:
 
-        - f(K) = e^(r * t) * d^2 C(K) / dK^2
+        - f(K) = exp(r * t) * C_KK(K)
+        - where C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
 
         Where C(K) is the Black-Scholes call price at strike K, using the
-        SVI-smoothed implied volatility at that strike, r is the risk-free rate and
-        t is the time to expiration. The second derivative is approximated
-        numerically via the three-point central difference
-        (C(K - h) - 2 * C(K) + C(K + h)) / h^2 on a fine, evenly-spaced strike grid
-        with spacing h, since the smile only gives implied volatility at a sparse set
+        SVI-smoothed implied volatility at that strike, r is the continuously compounded risk-free rate and
+        t is the time to expiration. C_KK is the second derivative of the call price in the strike,
+        approximated numerically by the three-point central difference of the where line on a fine,
+        evenly-spaced strike grid with spacing h, since the smile only gives implied volatility at a sparse set
         of traded strikes. The first and last grid points have no neighbor on one side
         and are left out.
 
@@ -1512,12 +1521,18 @@ class VolatilityOptions:
         Fang and Oosterlee (2008) with as many terms as the fitted parameters need, so the same
         quotes always give the same parameters.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - φ(u) = exp(C + D * v0), the characteristic function of ln(S_T / F) in the form of Albrecher et al. (2007)
-        - Call = S * e^(-qT) - √(F * K) * e^(-rT) / π * ∫_0^∞ Re[e^(iu * ln(F / K)) * φ(u - i/2)] / (u² + 1/4) du
-        - minimize Σ_i soft-l1([Call_Heston(K_i, T_i) - Call_BS(K_i, T_i, σ_i)] / Vega_BS(K_i, T_i, σ_i))
-        - Feller Ratio = 2κθ / σ²
+        - phi(u) = exp(C + D * v_0)
+        - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
+          Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi(u - i / 2)) / (u^2 + 1 / 4))
+        - Loss = sum(i=1..n, Soft Loss((Call_Heston(K_i, T_i) - Call_BS(K_i, T_i, sigma_i)) /
+          Vega_BS(K_i, T_i, sigma_i)))
+        - Feller Ratio = 2 * kappa * theta / sigma^2
+
+        Where φ(u) is the characteristic function of ln(S_T / F) in the form of Albrecher et al. (2007), Re the
+        real part, i the imaginary unit, Integral(0, Infinity, f) the integral of f over u from 0 to infinity, and
+        the parameters minimize the Loss, with Soft Loss the soft-l1 loss.
 
         Where S is the price of the underlying quoted with the nearest chain, K the strike, F the
         forward price, r the continuously compounded risk-free rate, q the continuous dividend
@@ -1822,12 +1837,16 @@ class VolatilityOptions:
         asymmetry γ becomes γ + λ + ½, and the price follows from the moment generating
         function of the log price by Fourier inversion.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - R_t - r_t / 252 = λ * h_t + √h_t * z_t
-        - h_(t+1) = ω + β * h_t + α * (z_t - γ * √h_t)²
-        - E[S_T^φ] = S^φ * exp(A + B * h), with A and B from a backward recursion over the trading days
-        - Call = S * e^(-qT) - √(F * K) * e^(-rT) / π * ∫_0^∞ Re[e^(iu * ln(F / K)) * φ_X(u - i/2)] / (u² + 1/4) du
+        - R_t - r_t / 252 = lambda * h_t + sqrt(h_t) * z_t
+        - h(t+1) = omega + beta * h_t + alpha * (z_t - gamma * sqrt(h_t))^2
+        - E(S_T^phi) = S^phi * exp(A + B * h)
+        - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
+          Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi_X(u - i / 2)) / (u^2 + 1 / 4))
+
+        With A and B from a backward recursion over the trading days, Re the real part, i the imaginary unit and
+        Integral(0, Infinity, f) the integral of f over u from 0 to infinity.
 
         Where R_t is the daily log return, r_t the risk-free rate of that day, h_t the
         conditional variance, z_t the standard normal shock, ω, α, β, γ and λ the fitted

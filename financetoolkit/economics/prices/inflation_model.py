@@ -15,9 +15,9 @@ def get_annualized_inflation_rate(
     they kept rising as fast as over the last months, the short-horizon inflation momentum central banks and markets
     follow (the three and six-month annualized rates).
 
-    The formula is as follows:
+    The formula is as follows, with Price Index(t-months) the index `months` months earlier:
 
-    - Annualized Inflation Rate (t) = (Price Index (t) / Price Index (t - months)) ^ (12 / months) - 1
+    - Annualized Inflation Rate = (Price Index / Price Index(t-months))^(12 / `months`) - 1
 
     Over twelve months it is the year-over-year rate. Over fewer months it reacts sooner to a change in the trend, but
     it needs a seasonally adjusted index: on an index that is not, the seasonal pattern of prices (sales, holidays,

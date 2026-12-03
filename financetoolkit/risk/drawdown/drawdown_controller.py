@@ -58,16 +58,21 @@ class DrawdownRisk:
 
         The formula is as follows (with the default alpha of 0.05):
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
+        - Wealth_t = prod(s=1..t, 1 + Return_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Peak_0 = 1
+        - Drawdown_t = Wealth_t / Peak_t - 1
         - DaR = Quantile(Drawdown, alpha)
-        - CDaR = Mean(Drawdown | Drawdown <= DaR)
+        - CDaR = sum(t=1..n, I_t * Drawdown_t) / sum(t=1..n, I_t)
+        - I_t = 1 if Drawdown_t <= DaR
+        - I_t = 0 if Drawdown_t > DaR
 
         Every period counts towards the drawdown distribution, including those at a high (a drawdown of 0), the
         quantile interpolates linearly, and Wealth starts at 1, so a decline from the start of the window counts.
         Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline
-        from their peak (Drawdown(t) = Sum(t) - max(0, max(Sum(s) for s <= t)), with Sum(t) = Σ Return(s)), the
-        uncompounded drawdown of Chekhlov, Uryasev and Zabarankin (2005).
+        from their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s), the
+        uncompounded drawdown of Chekhlov, Uryasev and Zabarankin (2005). The CDaR is the average of the n
+        drawdowns at or below the DaR.
 
         For more information, see the following sources:
 
@@ -233,11 +238,16 @@ class DrawdownRisk:
 
         The formula is as follows (with the default window of 21 and alpha of 0.05):
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t, starting at 1 before the first return of each path
-        - Maximum Drawdown(s) = min over t in [s, s + window) of Wealth(t) / max(1, max(Wealth(u) for u <= t)) - 1
-        - CED = (Σ_{i <= k} MDD(i) + (m · alpha − k) · MDD(k + 1)) / (m · alpha)
+        - Wealth_t = prod(u=s..t, 1 + Return_u)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - MDD_s = min(Drawdown_t)
+        - CED = (sum(i=1..k, D_i) + (m * alpha - k) * D_{k+1}) / (m * alpha)
+        - k = floor(m * alpha)
 
-        Where MDD(1) <= MDD(2) <= ... are the m Maximum Drawdowns in ascending order and k = floor(m · alpha).
+        Where MDD_s is the Maximum Drawdown of the path of `window` returns that starts at s, with Wealth and
+        Peak at 1 before its first return and the minimum over the t of the path, and D_1 <= D_2 <= ... are the m
+        Maximum Drawdowns in ascending order.
         The paths overlap, one starting at every return, so n returns give m = n - window + 1 paths. The tail
         average is the exact one of Rockafellar and Uryasev (2002), the average of the deepest m · alpha paths
         with the one at the boundary counted with its fraction. Overlapping paths often share their Maximum
@@ -384,15 +394,17 @@ class DrawdownRisk:
 
         The formula is as follows (with the default alpha of 0.05):
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
+        - Wealth_t = prod(s=1..t, 1 + Return_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Peak_0 = 1
+        - Drawdown_t = Wealth_t / Peak_t - 1
         - DaR = Quantile(Drawdown, alpha)
 
         Every period counts towards the drawdown distribution, including those at a high (a drawdown of 0), the
         quantile interpolates linearly, and Wealth starts at 1, so a decline from the start of the window
         counts. Without compounding the drawdowns are measured on the summed returns instead, as an absolute
-        decline from their peak (Drawdown(t) = Sum(t) - max(0, max(Sum(s) for s <= t)), with Sum(t) = Σ
-        Return(s)). The result is a negative decimal (0 when the asset was at a high in more than 1 - alpha of
+        decline from their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ
+        Return_s). The result is a negative decimal (0 when the asset was at a high in more than 1 - alpha of
         the periods).
 
         For more information, see the following sources:
@@ -522,15 +534,18 @@ class DrawdownRisk:
 
         The formula is as follows (with the default alpha of 0.05):
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
-        - EDaR = -inf over z > 0 of z * ln(mean(exp(-Drawdown(t) / z)) / alpha)
+        - Wealth_t = prod(s=1..t, 1 + Return_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Peak_0 = 1
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - EDaR = -min(z * ln(mean(exp(-Drawdown_t / z)) / alpha))
 
-        Every period counts towards the drawdown distribution, including those at a high (a drawdown of 0), and
+        Where the minimum (the infimum) runs over the risk aversion z > 0. Every period counts towards the
+        drawdown distribution, including those at a high (a drawdown of 0), and
         Wealth starts at 1, so a decline from the start of the window counts. The bound is minimized over the
         risk aversion z numerically (on the logarithm of 1 / z, with scipy's brentq). Without compounding
         the drawdowns are measured on the summed returns instead, as an absolute decline from their peak
-        (Drawdown(t) = Sum(t) - max(0, max(Sum(s) for s <= t)), with Sum(t) = Σ Return(s)). The result is a
+        (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s). The result is a
         negative decimal.
 
         For more information, see the following sources:
@@ -664,14 +679,16 @@ class DrawdownRisk:
 
         The formula is as follows:
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
-        - Maximum Drawdown = min(Drawdown(t))
+        - Wealth_t = prod(s=1..t, 1 + Return_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Peak_0 = 1
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - Maximum Drawdown = min(Drawdown_t)
 
         Wealth starts at 1, so a decline from the start of the window counts as well, and the result is a
         negative decimal (0 when the value never fell below a previous high). Without compounding the
         drawdowns are measured on the summed returns, as an absolute decline from their peak
-        (Drawdown(t) = Sum(t) - max(0, max(Sum(s) for s <= t)), with Sum(t) = Σ Return(s)), which is the
+        (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s), which is the
         Maximum Drawdown of Chekhlov, Uryasev and Zabarankin (2005) and Riskfolio-Lib's MDD_Abs. With
         `rolling`, every window starts from a wealth of 1 at its first return, so it is the deepest decline
         within the trailing window.
@@ -806,11 +823,11 @@ class DrawdownRisk:
 
         The formula is as follows:
 
-        - Maximum Drawdown Duration = t(trough) - t(peak)
+        - Maximum Drawdown Duration = t_Trough - t_Peak
 
-        Where t(trough) is the period of the lowest Drawdown (see `get_maximum_drawdown`) and t(peak) the last
+        Where t_Trough is the period of the lowest Drawdown (see `get_maximum_drawdown`) and t_Peak the last
         period at or before it in which Wealth stood at the high that drawdown is measured from. When that high is
-        the starting value of 1, t(peak) is the period before the first return.
+        the starting value of 1, t_Peak is the period before the first return.
 
         For a rolling period, `period` instead sets the frequency of the returns themselves and the duration
         is computed over a rolling window of `rolling` such returns, each window starting from a wealth of 1
@@ -923,9 +940,9 @@ class DrawdownRisk:
 
         The formula is as follows:
 
-        - Maximum Drawdown Recovery Time = t(recovery) - t(trough)
+        - Maximum Drawdown Recovery Time = t_Recovery - t_Trough
 
-        Where t(trough) is the period of the lowest Drawdown (see `get_maximum_drawdown`) and t(recovery) the first
+        Where t_Trough is the period of the lowest Drawdown (see `get_maximum_drawdown`) and t_Recovery the first
         period at or after it in which Wealth is back at or above the high that drawdown is measured from.
 
         For a rolling period, `period` instead sets the frequency of the returns themselves and the recovery
@@ -1046,11 +1063,14 @@ class DrawdownRisk:
 
         The formula is as follows:
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t
-        - Peak(t) = max(1, max(Wealth(s) for s <= t))
-        - Drawdown(t) = Wealth(t) / Peak(t) - 1
-        - Recovery Needed(t) = Peak(t) / Wealth(t) - 1 = -Drawdown(t) / (1 + Drawdown(t))
-        - Deepest Since(t) = the last date s < t with Drawdown(s) <= Drawdown(t), for Drawdown(t) < 0
+        - Wealth_t = prod(s=1..t, 1 + Return_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Peak_0 = 1
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - Recovery Needed_t = Peak_t / Wealth_t - 1
+
+        The Recovery Needed equals -Drawdown_t / (1 + Drawdown_t), and Deepest Since is, for Drawdown_t < 0, the
+        last date s < t with Drawdown_s <= Drawdown_t.
 
         Returns are total returns (Adj Close). Wealth starts at 1 at the first close of the window, so a
         decline from the start of the window counts as well.
@@ -1193,25 +1213,29 @@ class DrawdownRisk:
 
         The formula is as follows:
 
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
-        - To Trough = t(trough) - t(peak)
-        - To Recovery = t(recovery) - t(trough)
-        - Length = t(recovery) - t(peak)
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - To Trough = t_Trough - t_Peak
+        - To Recovery = t_Recovery - t_Trough
+        - Length = t_Recovery - t_Peak
         - Recovery Needed = -Drawdown / (1 + Drawdown)
         - Recovery Ratio = To Recovery / To Trough
-        - Recovery Return = Wealth(recovery) / Wealth(trough) - 1
-        - To Trough (Days) = date(trough) - date(peak), likewise To Recovery (Days) and Length (Days)
-        - Length (Years) = Length (Days) / 365.25
+        - Recovery Return = Wealth_Recovery / Wealth_Trough - 1
+        - To Trough Days = Date_Trough - Date_Peak
+        - To Recovery Days = Date_Recovery - Date_Trough
+        - Length Days = Date_Recovery - Date_Peak
+        - Length Years = Length Days / 365.25
 
-        The Drawdown is the drawdown series of `get_drawdown_series`. A drawdown runs from the Peak (the last
-        period at a high) to the Recovery (the first period back at that high), with its Trough at the lowest
-        Drawdown in between. To Trough, To Recovery and Length count periods (trading days for daily data),
-        the columns marked (Days) count calendar days between the same dates (the last day of each period for
-        weekly or longer periods), and Length (Years) is Length (Days) in years of 365.25 days. Calendar time
-        compares assets on exchanges with other holidays, and reads as the time an investor waited. The
-        Recovery Ratio compares the way back with the way down: above 1 the recovery took longer than the
-        decline. The Recovery Return is the gain from the trough to the close of the recovery, which can be
-        more than the Recovery Needed when that close lies above the old peak.
+        Where t_Peak, t_Trough and t_Recovery are the periods and Date_Peak, Date_Trough and Date_Recovery the dates of
+        the Peak, Trough and Recovery, and To Trough Days, To Recovery Days, Length Days and Length Years are the
+        columns To Trough (Days), To Recovery (Days), Length (Days) and Length (Years). The Drawdown is the drawdown
+        series of `get_drawdown_series`, with its Wealth_t and Peak_t. A drawdown runs from the Peak (the last period at
+        a high) to the Recovery (the first period back at that high), with its Trough at the lowest Drawdown in between.
+        To Trough, To Recovery and Length count periods (trading days for daily data), the columns marked (Days) count
+        calendar days between the same dates (the last day of each period for weekly or longer periods), and Length
+        (Years) is Length (Days) in years of 365.25 days. Calendar time compares assets on exchanges with other
+        holidays, and reads as the time an investor waited. The Recovery Ratio compares the way back with the way down:
+        above 1 the recovery took longer than the decline. The Recovery Return is the gain from the trough to the close
+        of the recovery, which can be more than the Recovery Needed when that close lies above the old peak.
 
         Each drawdown is dated by its peak, valley and recovery, so it starts on the peak rather than on
         the first period below it. The deepest
@@ -1327,24 +1351,27 @@ class DrawdownRisk:
 
         The formula is as follows:
 
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
-        - Average Drawdown = Σ Drawdown(j) / d
-        - Drawdown Deviation = √(Σ Drawdown(j)^2 / n)
-        - Average To Trough = Σ (t(trough, j) - t(peak, j)) / d
-        - Average To Recovery = Σ (t(recovery, j) - t(trough, j)) / d_recovered
-        - Average Length = Σ (t(recovery, j) - t(peak, j)) / d_recovered
-        - Average Recovery Ratio = Σ (t(recovery, j) - t(trough, j)) / (t(trough, j) - t(peak, j)) / d_recovered
-        - Average Recovery Return = Σ (Wealth(recovery, j) / Wealth(trough, j) - 1) / d_recovered
-        - Coverage = the number of periods with Drawdown(t) < 0 / n
-        - Active Drawdown = Drawdown(T)
-        - Active Duration = T - t(peak), Active Recovery Duration = T - t(trough)
-        - Active Recovery Return = (1 + Drawdown(T)) / (1 + Drawdown(trough)) - 1
-        - Active Recovery = 1 - Drawdown(T) / Drawdown(trough)
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - Average Drawdown = sum(j=1..d, Depth_j) / d
+        - Drawdown Deviation = sqrt(sum(j=1..d, Depth_j^2) / n)
+        - Average To Trough = sum(j=1..d, t_{Trough,j} - t_{Peak,j}) / d
+        - Average To Recovery = sum(j=1..R, t_{Recovery,j} - t_{Trough,j}) / R
+        - Average Length = sum(j=1..R, t_{Recovery,j} - t_{Peak,j}) / R
+        - Average Recovery Ratio = sum(j=1..R, (t_{Recovery,j} - t_{Trough,j}) / (t_{Trough,j} - t_{Peak,j})) / R
+        - Average Recovery Return = sum(j=1..R, Wealth_{Recovery,j} / Wealth_{Trough,j} - 1) / R
+        - Coverage = N_Below / n
+        - Active Drawdown = Drawdown_T
+        - Active Duration = T - t_Peak
+        - Active Recovery Duration = T - t_Trough
+        - Active Recovery Return = (1 + Drawdown_T) / (1 + Drawdown_Trough) - 1
+        - Active Recovery = 1 - Drawdown_T / Drawdown_Trough
 
-        Where Drawdown(j) is the depth (the lowest Drawdown) of the j-th of the d drawdowns of
-        `get_drawdown_table`, n the number of returns, d_recovered the number of drawdowns that recovered
-        before the end of the window, T the last period and, for the Active measures, peak the last period at
-        the high and trough the lowest Drawdown since. The lengths count periods (trading days for daily data)
+        Where Drawdown_t, with its Wealth_t and Peak_t, is the drawdown series of `get_drawdown_series`, Depth_j
+        the depth (the lowest Drawdown) of the j-th of the d drawdowns of `get_drawdown_table`, with t_{Peak,j},
+        t_{Trough,j} and t_{Recovery,j} its periods, n the number of returns, the sums over j = 1, ..., R run over
+        the R drawdowns that recovered before the end of the window, N_Below is the number of periods with
+        Drawdown_t < 0, T the last period and, for the Active measures, t_Peak the last period at the high and
+        t_Trough the period of the lowest Drawdown since. The lengths count periods (trading days for daily data)
         and Average Length (Days) the calendar days from peak to recovery. Average Drawdown is negative, Drawdown
         Deviation positive. The Active Recovery is the share of the decline from the peak to the trough that has
         been made good (0 at the trough, 1 back at the peak).
@@ -1478,10 +1505,10 @@ class DrawdownRisk:
 
         The formula is as follows (with the default window of 14):
 
-        - Ulcer Index = √(Σ ((Wealth(t) - Highest High(t)) / Highest High(t))^2 / n)
+        - Ulcer Index = sqrt(sum(t=1..n, ((Wealth_t - Highest High_t) / Highest High_t)^2) / n)
 
-        Where Wealth(t) compounds the daily returns within each period from a starting value of 1, Highest
-        High(t) is the highest Wealth over the trailing 14 observations (the starting value of 1 included
+        Where Wealth_t compounds the daily returns within each period from a starting value of 1, Highest
+        High_t is the highest Wealth over the trailing 14 observations (the starting value of 1 included
         while fewer are available) and n is the number of daily returns in the period.
 
         Martin measures every drawdown from the highest value so far (no window); the default
@@ -1497,7 +1524,7 @@ class DrawdownRisk:
         default 14-period lookback gives lower values than a since-inception high-water mark.
 
         Without compounding the drawdowns are the absolute declines of 1 plus the summed returns from their
-        high, (Wealth(t) - Highest High(t)) with Wealth(t) = 1 + Σ Return(s), instead of the relative ones.
+        high, (Wealth_t - Highest High_t) with Wealth_t = 1 + Σ Return_s, instead of the relative ones.
 
         For a rolling period, `period` instead sets the frequency of the returns themselves and the index is
         computed over a rolling window of `rolling` such returns, each window starting from a wealth of 1 at
@@ -1652,11 +1679,13 @@ class DrawdownRisk:
 
         The formula is as follows:
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
-        - Pain Index = Σ |Drawdown(t)| / n
+        - Wealth_t = prod(s=1..t, 1 + Return_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Peak_0 = 1
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - Pain Index = sum(t=1..n, abs(Drawdown_t)) / n
 
-        Where Wealth(t) compounds the daily returns within each period from a starting value of 1, so a
+        Where Wealth_t compounds the daily returns within each period from a starting value of 1, so a
         loss on the first day of the period is a drawdown as well, the drawdowns are measured from the
         highest wealth since the start of the period and n is the number of daily returns in the period.
         The result is a positive decimal (0.05 is an average drawdown of 5%). Each ticker is measured over
@@ -1804,18 +1833,20 @@ class DrawdownRisk:
 
         The formula for the episode average, the default, is as follows:
 
-        - Wealth(t) = Π (1 + Return(s)) for s <= t
-        - Drawdown(t) = Wealth(t) / max(1, max(Wealth(s) for s <= t)) - 1
-        - Average Drawdown = Σ Trough(j) / d
+        - Wealth_t = prod(s=1..t, 1 + Return_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Peak_0 = 1
+        - Drawdown_t = Wealth_t / Peak_t - 1
+        - Average Drawdown = sum(j=1..d, Trough_j) / d
 
-        Where Trough(j) is the lowest Drawdown of the j-th of the d episodes below a high (one that has not
+        Where Trough_j is the lowest Drawdown of the j-th of the d episodes below a high (one that has not
         recovered by the end of the window included). The formula for the observation average is as follows:
 
-        - Average Drawdown = Σ Drawdown(t) / n
+        - Average Drawdown = sum(t=1..n, Drawdown_t) / n
 
         Where n is the number of returns. Wealth starts at 1, so a decline from the start of the window counts.
         Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline
-        from their peak (Drawdown(t) = Sum(t) - max(0, max(Sum(s) for s <= t)), with Sum(t) = Σ Return(s)).
+        from their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s).
         The result is a negative decimal (0 when the value never fell below a previous high).
 
         For more information, see the following sources:

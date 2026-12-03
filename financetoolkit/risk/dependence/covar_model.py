@@ -22,11 +22,13 @@ def _quantile_regression(
 ) -> tuple[float, float]:
     """
     Fit a simple (one-predictor) linear Quantile Regression of `y` on `x` at quantile
-    `tau`, via the standard Koenker & Bassett (1978) Linear Program formulation:
+    `tau`, via the standard Koenker & Bassett (1978) Linear Program formulation, which minimizes the
+    Objective over the Intercept, the Slope and the residual parts p_t and m_t under the other lines:
 
-    - minimize: tau * SUM(u_plus) + (1 - tau) * SUM(u_minus)
-    - subject to: intercept + slope * x_t + u_plus_t - u_minus_t = y_t,
-    u_plus_t >= 0, u_minus_t >= 0
+    - Objective = `tau` * sum(t=1..n, p_t) + (1 - `tau`) * sum(t=1..n, m_t)
+    - y_t = Intercept + Slope * x_t + p_t - m_t
+    - p_t >= 0
+    - m_t >= 0
 
     Unlike Ordinary Least Squares (which minimizes squared residuals and therefore
     estimates the conditional mean), this minimizes an asymmetric ("pinball") loss

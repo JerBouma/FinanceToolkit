@@ -29,7 +29,7 @@ def get_present_value_of_growth_opportunities(
 
     The formula is as follows:
 
-        PVGO = Close Price — (Earnings Per Share / Cost of Equity)
+        - PVGO = Close Price - Earnings per Share / Cost of Equity
 
     Args:
         cost_of_equity (pd.DataFrame): The cost of equity, the return shareholders require.
@@ -94,7 +94,7 @@ def get_sustainable_growth_rate(
 
     The formula is as follows:
 
-        SGR = Return on Equity * Retention Ratio
+        - SGR = Return on Equity * Retention Ratio
 
     Also known as: SGR, self-sustainable growth rate.
 
@@ -127,7 +127,7 @@ def get_internal_growth_rate(
 
     The formula is as follows:
 
-        IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
+        - IGR = (Return on Assets * Retention Ratio) / (1 - Return on Assets * Retention Ratio)
 
     Also known as: IGR.
 
@@ -164,15 +164,18 @@ def get_return_decomposition(
 
     It adds the dividends paid over the window for the total return.
 
-    Since the share price equals the Earnings per Share times the P/E ratio, the price relative
-    over a window is the product of the earnings relative and the multiple relative:
+    Since the share price equals the Earnings per Share times the P/E ratio (PE), the price
+    relative over a window is the product of the earnings relative and the multiple relative.
+    The window spans k periods (`lag`), and Window Dividends are the Dividends per Share paid
+    over it. In logarithms the parts add up (the last line), with PE Change the P/E Change.
 
-        - Price_t / Price_t-lag = (EPS_t / EPS_t-lag) * (P/E_t / P/E_t-lag)
-        - Dividend Return = Dividends per Share paid over the window / Price_t-lag
+    The formula is as follows:
+
+        - Price / Price(t-k) = (EPS / EPS(t-k)) * (PE / PE(t-k))
+        - Window Dividends = sum(j=0..k-1, Dividends per Share(t-j))
+        - Dividend Return = Window Dividends / Price(t-k)
         - Total Return = Price Return + Dividend Return
-
-    In logarithms the parts add up: ln(1 + Total Return) = ln(1 + EPS Growth) +
-    ln(1 + P/E Change) + ln(1 + Dividends / Price_t).
+        - ln(1 + Total Return) = ln(1 + EPS Growth) + ln(1 + PE Change) + ln(1 + Window Dividends / Price)
 
     Args:
         close_prices (pd.DataFrame): The share price at the end of every period, with the
@@ -341,7 +344,9 @@ def get_rule_of_40(
 
     The formula is as follows:
 
-        - Rule of 40 Score = Revenue Growth + Profit Margin
+        - Score = Revenue Growth + Profit Margin
+
+    Score is the Rule of 40 score.
 
     Args:
         revenue_growth (pd.Series | pd.DataFrame): The year-over-year revenue growth as a
@@ -365,11 +370,14 @@ def get_analyst_growth_forecast(
     and the gap between the two (La Porta, 1996; Da and Warachka, 2011).
 
     With FY1 the first estimated period after the last reported one, FY0 the reported period a
-    year before it and FYn the furthest estimated period:
+    year before it, FYn the furthest estimated period and Y the years between FY1 and FYn. Short
+    Term Growth is the Short-Term Growth and Long Term Growth the Long-Term Growth.
 
-    - Short-Term Growth = EPS(FY1) / EPS(FY0) - 1
-    - Long-Term Growth = (EPS(FYn) / EPS(FY1))^(1 / years between them) - 1
-    - Growth Disparity = Long-Term Growth - Short-Term Growth
+    The formula is as follows:
+
+    - Short Term Growth = EPS_FY1 / EPS_FY0 - 1
+    - Long Term Growth = (EPS_FYn / EPS_FY1)^(1 / Y) - 1
+    - Growth Disparity = Long Term Growth - Short Term Growth
 
     Analysts' long-term growth forecasts are too optimistic for the companies they expect to
     grow fastest, whose shares then underperform (La Porta, 1996), and a long-term forecast far

@@ -22,8 +22,12 @@ def get_periodogram(
 
     The formula is as follows:
 
-    - Xₖ = Σ(t=0..n-1) (xₜ - x̄)·e^(-2πikt / n) at the frequencies fₖ = k / n, k = 0, ..., ⌊n / 2⌋
-    - P(fₖ) = 2·|Xₖ|² / n, one-sided (the frequency 0 and, for an even n, 0.5 are not doubled)
+    - X_k = sum(t=0..n-1, (x_t - bar(x)) * exp(-2 * pi * i * k * t / n))
+    - f_k = k / n
+    - P(f_k) = 2 * abs(X_k)^2 / n
+
+    for k = 0, ..., floor(n / 2), with i the imaginary unit. The density is one-sided: the
+    frequency 0 and, for an even n, 0.5 are not doubled.
 
     So the density integrates to the variance (with n in the denominator) over the frequencies
     0 to 0.5 cycles per period, and 2π·P(f) / 2 = π·P(f) is the two-sided periodogram per radian
@@ -60,11 +64,15 @@ def get_cross_spectrum(
 
     The formula is as follows:
 
-    - Segments s = 1, ..., S start every ⌊L / 2⌋ values, L = `segment_length`
-    - wₜ = 0.5 - 0.5·cos(2πt / L), the periodic Hann window, and U = Σ wₜ²
-    - Xₛ(fₖ) = Σ wₜ·(xₜ - x̄ₛ)·e^(-2πikt / L) and the same Yₛ for the second series
-    - Sxy(fₖ) = 2 / (S·U)·Σₛ conj(Xₛ(fₖ))·Yₛ(fₖ), one-sided (the frequency 0 and, for an even L,
-      0.5 not doubled); Sxx and Syy the same with x and y alone
+    - w_t = 0.5 - 0.5 * cos(2 * pi * t / L)
+    - U = sum(t=0..L-1, w_t^2)
+    - X_s(f_k) = sum(t=0..L-1, w_t * (x_t - bar(x_s)) * exp(-2 * pi * i * k * t / L))
+    - S_xy(f_k) = 2 / (S * U) * sum(s=1..S, Conj(X_s(f_k)) * Y_s(f_k))
+
+    with the segments s = 1, ..., S starting every floor(L / 2) values, L = `segment_length`,
+    w_t the periodic Hann window, i the imaginary unit, Y_s the same as X_s for the second
+    series and Conj the complex conjugate. The cross-spectrum is one-sided (the frequency 0
+    and, for an even L, 0.5 not doubled); S_xx and S_yy are the same with x and y alone.
 
     Referenced against:
     - scipy, signal.csd: https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.csd.html
@@ -180,10 +188,13 @@ def get_coherence(
 
     The formula is as follows:
 
-    - Coherence(f) = |Sxy(f)|² / (Sxx(f)·Syy(f)), between 0 (unrelated at f) and 1, from the Welch
-      estimates of the spectra over the dates both series have (see get_cross_spectrum)
-    - Phase(f) = arg Sxy(f), in radians between -π and π; a negative phase means the second series
-      lags the first by -Phase / (2πf) periods
+    - Coherence(f) = abs(S_xy(f))^2 / (S_xx(f) * S_yy(f))
+    - Phase(f) = Arg(S_xy(f))
+
+    with the Welch estimates of the spectra over the dates both series have (see
+    get_cross_spectrum). The coherence lies between 0 (unrelated at f) and 1. Arg is the
+    angle of a complex number, so the phase is in radians between -pi and pi; a negative
+    phase means the second series lags the first by -Phase(f) / (2 * pi * f) periods.
 
     - Granger, C.W.J. and Hatanaka, M. (1964). "Spectral Analysis of Economic Time Series."
       Princeton University Press.

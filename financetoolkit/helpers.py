@@ -1377,9 +1377,9 @@ def deflate_with_price_index(
     price index such as the consumer price index, so that values from decades apart can be
     compared in real terms ("in September 2026 dollars").
 
-    The formula is as follows:
+    The formula is as follows, with Price Index_Latest the index of the latest month:
 
-    - Real Value (t) = Nominal Value (t) * Price Index (latest month) / Price Index (t)
+    - Real Value = Nominal Value * Price Index_Latest / Price Index
 
     A month after the latest month of the price index, which statistics offices publish a few
     weeks late, keeps its nominal value: it is in the money of that latest month already but

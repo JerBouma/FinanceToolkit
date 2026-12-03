@@ -189,12 +189,12 @@ def get_term_structure(
     the furthest contract delivering less than the given number of months after the front, e.g. November 2027 for a
     December 2026 front of a monthly listed commodity, September 2027 for corn's December 2026 front.
 
-    The formulas are as follows:
+    The formula is as follows, with Months the months between the front and the far contract:
 
-        Spread = Front - Far
-        Slope = Far / Front - 1
-        Roll Yield = ln(Front / Far) x 12 / Months
-        Roll Return = Front / Next - 1
+    - Spread = Front - Far
+    - Slope = Far / Front - 1
+    - Roll Yield = ln(Front / Far) * 12 / Months
+    - Roll Return = Front / Next - 1
 
     The spread follows the exchange quote of a calendar spread, nearby minus deferred, so
     that it is positive in backwardation. The slope is the percentage the far contract lies

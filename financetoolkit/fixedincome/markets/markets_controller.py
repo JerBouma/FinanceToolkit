@@ -293,13 +293,16 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - Price = Market Value / Par Amount × 100 (a clean price per 100 of par)
-        - Yield to Maturity: the rate y at which the coupons and principal, discounted at
-          (1 + y / 2) per half year, are worth the clean price plus accrued interest
-          (see `get_yield_to_maturity`)
-        - Modified Duration = Macaulay Duration / (1 + y / 2) (see `get_duration`)
-        - G-Spread = Yield to Maturity - Treasury Par Yield at the bond's maturity, on the
-          bond's Price Date
+        - Price = Market Value / Par Amount * 100
+        - Price + Accrued Interest = sum(i=1..n, C / (1 + y / 2)^(2 * t_i)) + 100 / (1 + y / 2)^(2 * t_n)
+        - Modified Duration = Macaulay Duration / (1 + y / 2)
+        - G Spread = y - Treasury Par Yield(T)
+
+        The price is a clean price per 100 of par. The second line is solved for the yield to
+        maturity y (see `get_yield_to_maturity`), with C = 100 * Coupon / 2 the half-yearly
+        coupon and t_i the times of the remaining payments in years; the Macaulay Duration is
+        that of `get_duration`, and the G Spread (G-Spread) is taken over the Treasury par yield
+        at the bond's maturity T on the bond's Price Date.
 
         Coupons are semi-annual, the US convention for corporate bonds, and the yield is a
         nominal annual rate compounded twice a year (bond-equivalent), like the Treasury par
@@ -620,9 +623,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - Spread (issuer, T) = s(a) + (s(b) - s(a)) * (T - a) / (b - a)
+        - Spread(T) = s(a) + (s(b) - s(a)) * (T - a) / (b - a)
 
-        Where a and b are the years to maturity of the issuer's bonds closest below and above
+        for each issuer, where a and b are the years to maturity of the issuer's bonds closest below and above
         T and s their G-Spreads (see `get_bond_universe`). Bonds of the same maturity count
         with their average spread, and a maturity outside the range of the issuer's bonds
         has no spread, as a spread curve is not extrapolated.
@@ -728,14 +731,17 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - Notes and bonds: Yield to Maturity is the rate y at which the coupons and principal,
-          discounted at (1 + y / 2) per half year, are worth the clean price plus accrued
-          interest (see `get_yield_to_maturity`)
-        - Bills: Discount Yield = (100 - Price) / 100 × 360 / Days, restated as the
-          bond-equivalent yield (see `get_bond_equivalent_yield`)
-        - Modified Duration = Macaulay Duration / (1 + y / 2) (see `get_duration`)
-        - Floating rate notes: Yield to Maturity = Index Rate + Discount Margin and the
-          Modified Duration is the index duration (see `get_treasury_floating_rate_notes`)
+        - Price + Accrued Interest = sum(i=1..n, C / (1 + y / 2)^(2 * t_i)) + 100 / (1 + y / 2)^(2 * t_n)
+        - Discount Yield = (100 - Price) / 100 * 360 / Days
+        - Modified Duration = Macaulay Duration / (1 + y / 2)
+        - FRN Yield = Index Rate + Discount Margin
+
+        For notes and bonds the first line is solved for the yield to maturity y (see
+        `get_yield_to_maturity`), with C = 100 * Coupon / 2 the half-yearly coupon and t_i the
+        times of the remaining payments in years. For bills the discount yield is restated as
+        the bond-equivalent yield (see `get_bond_equivalent_yield`). The Macaulay Duration is
+        that of `get_duration`. For floating rate notes the yield to maturity is the FRN Yield
+        and the modified duration the index duration (see `get_treasury_floating_rate_notes`).
 
         Coupons are semi-annual and fall on the actual coupon dates, counted back from
         maturity (on the last day of the month for a note maturing on a month's last day,
@@ -903,11 +909,14 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - min Σ_i w_i (P_i^model - P_i)², with P_i^model = Σ_k CF_ik d(t_ik) and w_i = 1 / D_i
+        - Objective = sum(i=1..N, w_i * (Model Price_i - P_i)^2)
+        - Model Price_i = sum(CF_{i,k} * d(t_{i,k}))
+        - w_i = 1 / D_i
 
-        where P_i is the clean price plus accrued interest of bond i, CF_ik its coupons and
-        principal at times t_ik (actual days / 365 from the price date, on its actual coupon
-        dates), D_i its modified duration and d(t) the discount function of the method:
+        where the parameters of d(t) minimise the Objective, P_i is the clean price plus
+        accrued interest of bond i, CF_{i,k} its coupons and principal at times t_{i,k} (actual days / 365 from the
+        price date, on its actual coupon dates), D_i its modified duration and d(t) the discount function of the
+        method:
 
         - Svensson: d(t) = e^(-y(t) t), with y(t) the Svensson (1994) zero rate
           β0 + β1 (1 - e^(-t/τ1)) / (t/τ1) + β2 [(1 - e^(-t/τ1)) / (t/τ1) - e^(-t/τ1)]
@@ -1332,19 +1341,20 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - Index Rate = d / (1 - d * t / 360), from the high rate d of the 13-week bill auction
-          of t days (see `frn_model.get_index_rate`)
-        - Accrued Interest = Σ_j 100 * max(r_j + s, 0) / 360 over the days since the last
-          interest payment, each at the index rate r_j of its day
-        - Price + Accrued Interest = Σ_i A_i / Π_(k<=i) (1 + (r + m) * (T_k - T_(k-1)) / 360),
-          with A_i = 100 * max(r + s, 0) / 360 * (T_i - T_(i-1)), the accrued interest added
-          to the first payment and 100 to the last
-        - Discount Margin m: the margin that solves the price equation
-        - Yield = r + m, simple interest on actual/360, compounded at each payment
+        - Index Rate = d / (1 - d * t / 360)
+        - Accrued Interest = sum(100 * max(r_j + s, 0) / 360)
+        - Price + Accrued Interest = sum(i=1..n, A_i / prod(k=1..i, 1 + (r + m) * (T_k - T_{k-1}) / 360))
+        - A_i = 100 * max(r + s, 0) / 360 * (T_i - T_{i-1})
+        - Yield = r + m
         - Index Duration = (P(r - 0.0001) - P(r + 0.0001)) / (2 * P * 0.0001)
         - Spread Duration = (P(m - 0.0001) - P(m + 0.0001)) / (2 * P * 0.0001)
 
-        where s is the spread, r the index rate that applies to the price date (held for
+        where d is the high rate of the 13-week bill auction of t days (see
+        `frn_model.get_index_rate`), the accrued interest sums over the days since the last
+        interest payment, each at the index rate r_j of its day, the accrued interest is added to
+        the first payment A_1 and 100 to the last, the discount margin m is the margin that
+        solves the price line, and the yield is simple interest on actual/360, compounded at
+        each payment. Here s is the spread, r the index rate that applies to the price date (held for
         every later day), T_i the quarterly interest payment dates and P the price plus
         accrued interest. Each day accrues at the index rate of the most recent 13-week bill
         auction held before it, except that an auction held in the two business days before an
@@ -1525,25 +1535,22 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - Ref CPI (Date) = CPI_(M-3) + (t - 1) / D * (CPI_(M-2) - CPI_(M-3)), for day t of
-          month M with D days
-        - Index Ratio = Ref CPI (Date) / Ref CPI (Dated Date)
-        - Adjusted Price = Price * Index Ratio, and Adjusted Accrued Interest = Accrued
-          Interest * Index Ratio
-        - Real Yield: the rate y at which the real coupons and principal, discounted at
-          (1 + y / 2) per half year, are worth the price plus accrued interest
-          (see `get_yield_to_maturity`)
+        - Ref CPI(Date) = CPI_{M-3} + (t - 1) / D * (CPI_{M-2} - CPI_{M-3})
+        - Index Ratio = Ref CPI(Date) / Ref CPI(Dated Date)
+        - Adjusted Price = Price * Index Ratio
+        - Adjusted Accrued Interest = Accrued Interest * Index Ratio
+        - Price + Accrued Interest = sum(i=1..n, C / (1 + y / 2)^(2 * t_i)) + 100 / (1 + y / 2)^(2 * t_n)
         - Breakeven Inflation Rate = Nominal Yield - Real Yield
 
-        where the reference CPI and the index ratio are truncated to six decimal places and
-        rounded to five (31 CFR 356, Appendix B, I.B), the reference CPI of the dated date is
-        the one TreasuryDirect publishes with the security, and the Nominal Yield is the
-        Treasury par yield (bond-equivalent, compounded semi-annually) at the security's
-        maturity on the price date, interpolated linearly between the curve's maturities.
-        Yields are compounded semi-annually; the time in the current coupon period is counted
-        in actual days (actual/actual). A month the BLS did not report the CPI for (October
-        2025) takes the index number the Treasury announced in its place, from the last
-        twelve-month change.
+        where the date is day t of month M with D days, the fifth line is solved for the Real
+        Yield y with C the real half-yearly coupon and t_i the times of the remaining payments
+        in years (see `get_yield_to_maturity`), the reference CPI and the index ratio are truncated to six decimal
+        places and rounded to five (31 CFR 356, Appendix B, I.B), the reference CPI of the dated date is the one
+        TreasuryDirect publishes with the security, and the Nominal Yield is the Treasury par yield (bond-equivalent,
+        compounded semi-annually) at the security's maturity on the price date, interpolated linearly between the
+        curve's maturities. Yields are compounded semi-annually; the time in the current coupon period is counted in
+        actual days (actual/actual). A month the BLS did not report the CPI for (October 2025) takes the index number
+        the Treasury announced in its place, from the last twelve-month change.
 
         QuantLib's CPI interpolation is linear with three months' lag. The Treasury's own
         figures are reproduced: the reference CPI of 30 November 2026 is 336.87467, the index
@@ -1807,13 +1814,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - Forward Price = (P + AI_0) * (1 + r * d / 360) - Σ_k c_k * (1 + r * (d - d_k) / 360) - AI_T
-        - Carry = Price - Forward Price
-        - Forward Yield: the yield to maturity, compounded semi-annually, at the forward price
-          on the forward date (see `get_yield_to_maturity`; for a bill its bond-equivalent
-          yield)
+        - Forward Price = (P + AI_0) * (1 + r * d / 360) - sum(c_k * (1 + r * (d - d_k) / 360)) - AI_T
+        - Carry = P - Forward Price
 
-        where P is the clean price, AI_0 and AI_T the accrued interest (actual/actual) on the
+        where the Forward Yield is the yield to maturity, compounded semi-annually, at the
+        forward price on the forward date (see `get_yield_to_maturity`; for a bill its
+        bond-equivalent yield), P is the clean price, AI_0 and AI_T the accrued interest (actual/actual) on the
         price date and the forward date, r the repo rate (simple interest, actual/360), d the
         days to the forward date and c_k the coupons paid d_k days from the price date, which
         earn the repo rate until the forward date. A positive carry (coupon income above the
@@ -1991,22 +1997,29 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         The formula is as follows:
 
-        - Conversion Factor = a * (c / 2 + C + d) - b: the price per 1 of par at a 6% yield on
-          the first day of the delivery month, with a = 1 / 1.03^(v / 6), b = (c / 2) *
-          (6 - v) / 6, C = 1 / 1.03^(2n) (or 1.03^(2n + 1) from 7 months), d = (c / 0.06) *
-          (1 - C), n and z the whole years and months to maturity and v = z below 7 months
-          (CME Group, "Calculating U.S. Treasury Futures Conversion Factors")
+        - Conversion Factor = a * (c / 2 + C + d) - b
+        - where a = 1 / 1.03^(v / 6)
+        - where b = (c / 2) * (6 - v) / 6
+        - where C = 1 / 1.03^(2 * n) if z < 7
+        - where C = 1 / 1.03^(2 * n + 1) if z >= 7
+        - where d = (c / 0.06) * (1 - C)
+        - where v = z if z < 7
+        - where v = z - 6 if z >= 7
         - Invoice Price = F * CF + AI_T
         - Gross Basis = P - F * CF
-        - Carry = P - Forward Price, the coupon income less the repo cost to delivery
-          (see `get_treasury_forward_prices`)
+        - Carry = P - Forward Price
         - Net Basis = Gross Basis - Carry
-        - Implied Repo Rate = (F * CF + AI_T + Σ_k c_k - (P + AI_0)) /
-          ((P + AI_0) * d / 360 - Σ_k c_k * (d - d_k) / 360)
+        - Implied Repo Rate = (F * CF + AI_T + sum(c_k) - (P + AI_0)) /
+          ((P + AI_0) * Days / 360 - sum(c_k * (Days - d_k) / 360))
 
-        where c is the coupon, P the clean price (FedInvest), F the futures price, AI_0 and
-        AI_T the accrued interest on the price date and the delivery date, d the days to the
-        delivery date and c_k the coupons paid before it. The months to maturity are rounded
+        where the conversion factor CF is the price per 1 of par at a 6% yield on the first day
+        of the delivery month (CME Group, "Calculating U.S. Treasury Futures Conversion
+        Factors"), rounded to four decimals, with n and z the whole years and months to
+        maturity, and the carry is the coupon income less the repo cost to delivery (see
+        `get_treasury_forward_prices`). Here c is the coupon, P the clean price (FedInvest), F
+        the futures price, AI_0 and AI_T the accrued interest on the price date and the
+        delivery date, Days the days to the delivery date and c_k the coupons paid before it,
+        d_k days from the price date. The months to maturity are rounded
         down to whole quarters for the 10-year (ZN), Ultra 10-year (TN), bond (ZB) and Ultra
         bond (UB) contracts and to whole months for the 2-year (ZT) and 5-year (ZF) ones.
         Rates are simple interest on actual/360. The cheapest to deliver has the highest

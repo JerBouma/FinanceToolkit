@@ -98,12 +98,15 @@ def get_fractional_difference(
     The formula is as follows, with Xₜ the series and ωₖ the weights of
     `get_fractional_weights`:
 
-    - X̃ₜ = Σ(k=0..t) ωₖ·Xₜ₋ₖ for the expanding window, kept from the first t at which the
-      share of the weight left out, λₜ = Σ(j>t) |ωⱼ| / Σ(j=0..n-1) |ωⱼ|, is at most the threshold
-      (0.01 by default): the values before it miss too much of their weight to compare
-    - X̃ₜ = Σ(k=0..l*) ωₖ·Xₜ₋ₖ for the fixed-width window (FFD), with l* the last lag whose
-      weight is at least the threshold (1e-5 by default) in absolute value: every value has
-      the same weights, so the series has no drift from a growing window
+    - Expanding_t = sum(k=0..t, omega_k * X(t-k))
+    - lambda_t = sum(j=t+1..n-1, abs(omega_j)) / sum(j=0..n-1, abs(omega_j))
+    - FFD_t = sum(k=0..L, omega_k * X(t-k))
+
+    The expanding window is kept from the first t at which lambda_t, the share of the weight
+    left out, is at most the threshold (0.01 by default): the values before it miss too much
+    of their weight to compare. The fixed-width window (FFD) sums up to L, the last lag whose
+    weight is at least the threshold (1e-5 by default) in absolute value: every value has
+    the same weights, so the series has no drift from a growing window.
 
     Referenced against:
     - RiskLabAI, fractional_difference_std: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/data/differentiation/differentiation.py#L85
@@ -176,10 +179,13 @@ def get_minimum_fractional_difference(
 
     The formula is as follows:
 
-    - For d = 0, step, 2·step, ..., 1: X̃ = FFD(X, d) with the weight threshold, the ADF test
-      on X̃ (constant, lags by AIC up to `max_lag`, 1 by default as in Snippet 5.4) and the correlation of X̃ with X
-    - d* = the smallest d with an ADF p-value below 1 - confidence, refined in steps of
-      step / 10 between the last d that fails and the first that passes
+    - X_d = FFD(X, d)
+    - Correlation = corr(X_d, X)
+
+    for d = 0, `step`, 2 * `step`, ..., 1, with the weight threshold, and the ADF test on X_d
+    (constant, lags by AIC up to `max_lag`, 1 by default as in Snippet 5.4). The minimum d is
+    the smallest d with an ADF p-value below 1 - `confidence`, refined in steps of
+    `step` / 10 between the last d that fails and the first that passes.
 
     Referenced against:
     - RiskLabAI, find_optimal_ffd_simple: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/data/differentiation/differentiation.py#L273

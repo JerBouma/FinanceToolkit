@@ -339,10 +339,10 @@ def get_epsilon(
     changes for a 1.00 change in the dividend yield.
 
     It is the derivative of the option value with respect to the dividend yield, ∂V/∂q, per
-    1.00 change in the dividend yield, not a percentage change.
+    1.00 change in the dividend yield, not a percentage change. The formula is as follows:
 
-    - Call Epsilon = —S * t * e^(—q * t) * N(d1)
-    - Put Epsilon = S * t * e^(—q * t) * N(—d1)
+    - Call Epsilon = -S * t * exp(-q * t) * N(d_1)
+    - Put Epsilon = S * t * exp(-q * t) * N(-d_1)
 
     Args:
         stock_price (float): Current stock price.
@@ -831,9 +831,14 @@ def get_veta(
     Notes:
         Veta is the rate of change of Vega as calendar time passes, dVega/dt, which is
         the negative of the derivative with respect to the remaining time to maturity t.
-        The closed form below equals dVega/dt as it stands, so no sign is changed:
+        The closed form below equals dVega/dt as it stands, so no sign is changed.
 
-        - Veta = S * e^(—q * t) * n(d1) * √t * (q + (r — q) * d1 / (σ√t) — (1 + d1 * d2) / (2t))
+        The formula is as follows:
+
+        - Veta = S * exp(-q * t) * phi(d_1) * sqrt(t) *
+          (q + (r - q) * d_1 / (sigma * sqrt(t)) - (1 + d_1 * d_2) / (2 * t))
+
+        Where phi is the standard normal probability density.
 
         This points Veta the same way as Theta, Charm and Color, which all measure the
         change per unit of time elapsed rather than per unit of remaining maturity: an
@@ -1078,9 +1083,14 @@ def get_color(
     Notes:
         Color is dGamma/dt, the change in Gamma as calendar time passes, which is the
         negative of the derivative with respect to the remaining time to maturity t. The
-        closed form below equals dGamma/dt as it stands:
+        closed form below equals dGamma/dt as it stands.
 
-        - Color = e^(—q * t) * n(d1) / (2 * S * t * σ√t) * (2qt + 1 + (2(r — q)t — d2 * σ√t) / (σ√t) * d1)
+        The formula is as follows:
+
+        - Color = exp(-q * t) * phi(d_1) / (2 * S * t * sigma * sqrt(t)) *
+          (2 * q * t + 1 + (2 * (r - q) * t - d_2 * sigma * sqrt(t)) / (sigma * sqrt(t)) * d_1)
+
+        Where phi is the standard normal probability density.
 
         Tables that print this expression with a leading minus sign give the derivative
         with respect to the time to maturity instead. Color here points the same way as

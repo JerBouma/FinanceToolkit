@@ -1517,6 +1517,10 @@ class Ratios:
 
         - Asset Turnover Ratio = Net Sales / Average Total Assets
 
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
         Also known as: asset efficiency, revenue per asset.
 
         For more information, see the following sources:
@@ -1642,6 +1646,10 @@ class Ratios:
         The formula is as follows:
 
         - Inventory Turnover Ratio = Cost of Goods Sold / Average Inventory
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         Inventory turnover is only comparable within an industry: a grocer turns its
         stock many times a year, a maker of aircraft or luxury goods a few times at
@@ -1916,6 +1924,10 @@ class Ratios:
 
         - Days Sales in Inventory Ratio = (Average Inventory / Cost of Goods Sold) * Days
 
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
         Also known as: DIO, days inventory outstanding.
 
         For more information, see the following sources:
@@ -2056,6 +2068,10 @@ class Ratios:
         The formula is as follows:
 
         - Days of Sales Outstanding Ratio = (Average Accounts Receivable / Revenue) * Days
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         DSO is read against the payment terms a company offers and against its own
         history: a rising DSO, with receivables growing faster than revenue, often
@@ -2344,6 +2360,10 @@ class Ratios:
 
         - Accounts Payable Turnover Ratio = Cost of Goods Sold / Average Accounts Payable
 
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
         Also known as: payables efficiency, AP turnover.
 
         For more information, see the following sources:
@@ -2475,6 +2495,10 @@ class Ratios:
         The formula is as follows:
 
         - Days Payables Outstanding = (Average Accounts Payable / Cost of Goods Sold) * Days
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         Also known as: DPO, days payable outstanding.
 
@@ -2614,8 +2638,8 @@ class Ratios:
 
         The formula is as follows:
 
-        - Cash Conversion Cycle = Days of Sales in Inventory + Days of Sales Outstanding — Days of Accounts Payable
-            Outstanding
+        - Cash Conversion Cycle = Days of Sales in Inventory + Days of Sales Outstanding - Days of Accounts Payable
+          Outstanding
 
         A negative cash conversion cycle means suppliers are paid after customers have paid, so growth releases cash
         instead of absorbing it; large retailers and platforms with strong buying power are the usual examples. Read
@@ -2923,6 +2947,10 @@ class Ratios:
 
         - Receivables Turnover Ratio = Revenue / Average Accounts Receivable
 
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
         Also known as: receivables efficiency, accounts receivable turnover.
 
         For more information, see the following sources:
@@ -3044,7 +3072,9 @@ class Ratios:
 
         The formula is as follows:
 
-        - SG&A to Revenue Ratio = SG&A Expenses / Revenue
+        - SGA to Revenue Ratio = SGA Expenses / Revenue
+
+        SGA Expenses are the selling, general and administrative expenses.
 
         Also known as: SG&A ratio, selling general administrative ratio.
 
@@ -3170,7 +3200,11 @@ class Ratios:
 
         The formula is as follows:
 
-        - Fixed Asset Turnover Ratio = Revenue / Average Net Property, Plant and Equipment
+        - Fixed Asset Turnover Ratio = Revenue / Average Net PPE
+
+        Net PPE is the net property, plant and equipment, averaged over the opening and closing balance of
+        the period; with `trailing`, the revenue is summed over the `trailing` periods and the balance
+        averaged over the `trailing` + 1 period ends that open and close them.
 
         Also known as: PP&E turnover, fixed asset utilization.
 
@@ -3299,6 +3333,10 @@ class Ratios:
         The formula is as follows:
 
         - Working Capital Turnover Ratio = Revenue / Average Working Capital
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         The ratio only reads well when working capital is clearly positive. When current
         assets and current liabilities are close, a small change in either swings the
@@ -3593,7 +3631,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - R&D Intensity Ratio = Research and Development Expenses / Revenue
+        - RD Intensity Ratio = Research and Development Expenses / Revenue
 
         R&D intensity is compared within an industry and over time: a falling ratio
         can mean revenue is growing faster than the research budget, not that
@@ -3604,17 +3642,25 @@ class Ratios:
 
         The formula for the R&D to market cap of Chan, Lakonishok and Sougiannis (2001) is as follows:
 
-        - R&D to Market Cap = Research and Development Expenses / Market Cap
+        - RD to Market Cap = Research and Development Expenses / Market Cap
 
-        The formula for the R&D capital to assets of Li (2011) is as follows:
+        In the formulas below, RD are the research and development expenses and RD(t-k) those k years
+        earlier. The formula for the R&D capital to assets of Li (2011) is as follows:
 
-        - R&D Capital = R&D_t + 0.8 * R&D_(t-1) + 0.6 * R&D_(t-2) + 0.4 * R&D_(t-3) + 0.2 * R&D_(t-4)
-        - R&D Capital to Assets = R&D Capital / Total Assets
+        - RD Capital = RD + 0.8 * RD(t-1) + 0.6 * RD(t-2) + 0.4 * RD(t-3) + 0.2 * RD(t-4)
+        - RD Capital to Assets = RD Capital / Total Assets
 
-        The formula for the R&D surprise of Eberhart, Maxwell and Siddique (2004) is as follows:
+        The R&D surprise of Eberhart, Maxwell and Siddique (2004) is 1 when all four of the R&D to revenue,
+        the R&D to total assets, the growth of the R&D and the growth of the R&D to total assets exceed 5%,
+        so when their minimum does, and 0 otherwise. The formula for the R&D surprise is as follows:
 
-        - R&D Surprise = 1 when R&D / Revenue > 5%, R&D / Total Assets > 5%, the growth of R&D > 5% and the
-          growth of R&D / Total Assets > 5% over the year, else 0
+        - RD to Assets = RD / Total Assets
+        - RD Growth = RD / RD(t-1) - 1
+        - RD to Assets Growth = RD to Assets / RD to Assets(t-1) - 1
+        - RD Surprise = 1 if min(RD / Revenue, RD to Assets, RD Growth, RD to Assets Growth) > 0.05
+        - RD Surprise = 0 if min(RD / Revenue, RD to Assets, RD Growth, RD to Assets Growth) <= 0.05
+
+        A ratio with a denominator of zero or less does not exceed the threshold.
 
         Chan, Lakonishok and Sougiannis find that companies with much R&D relative to their market value
         earn higher returns, as the market does not price the future benefit of the research. Li finds that
@@ -3794,7 +3840,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - S&M to Revenue Ratio = Selling and Marketing Expenses / Revenue
+        - Selling and Marketing to Revenue Ratio = Selling and Marketing Expenses / Revenue
 
         Also known as: S&M ratio, sales and marketing intensity.
 
@@ -3915,7 +3961,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - G&A to Revenue Ratio = General and Administrative Expenses / Revenue
+        - General and Administrative to Revenue Ratio = General and Administrative Expenses / Revenue
 
         Also known as: G&A ratio, overhead ratio.
 
@@ -4273,7 +4319,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Capex Intensity = |Capital Expenditure| / Revenue
+        - Capex Intensity = abs(Capital Expenditure) / Revenue
 
         Capital expenditure is reported as a negative cash outflow, so its magnitude is used.
         A revenue of zero or less gives NaN.
@@ -4386,7 +4432,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Capex to Depreciation = |Capital Expenditure| / Depreciation and Amortization
+        - Capex to Depreciation = abs(Capital Expenditure) / Depreciation and Amortization
 
         Capital expenditure is reported as a negative cash outflow, so its magnitude is used.
         Depreciation and amortization of zero or less gives NaN.
@@ -4505,7 +4551,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Capex to Operating Cash Flow = |Capital Expenditure| / Cash Flow from Operations
+        - Capex to Operating Cash Flow = abs(Capital Expenditure) / Cash Flow from Operations
 
         Capital expenditure is reported as a negative cash outflow, so its magnitude is used.
         A cash flow from operations of zero or less gives NaN. It is the inverse of the capital
@@ -4978,7 +5024,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Net Capital Expenditure = |Capital Expenditure| - Depreciation and Amortization
+        - Net Capital Expenditure = abs(Capital Expenditure) - Depreciation and Amortization
 
         Capital expenditure is reported as a negative cash outflow, so its magnitude is used.
 
@@ -5357,10 +5403,13 @@ class Ratios:
         the shareholders' money. Scaling by sales and comparing with the company's own past
         takes out the differences in capital intensity between industries.
 
+        CE is the capital expenditure over revenue and CE(t-k) its value k years earlier (4k quarters with
+        quarterly data). A revenue or an average of the three earlier years of zero or less gives NaN.
+
         The formula is as follows:
 
-            - CE (t) = Capital Expenditure (t) / Revenue (t)
-            - Abnormal Capital Investment (t) = CE (t) / ((CE (t - 1) + CE (t - 2) + CE (t - 3)) / 3) - 1
+        - CE = abs(Capital Expenditure) / Revenue
+        - Abnormal Capital Investment = CE / ((CE(t-1) + CE(t-2) + CE(t-3)) / 3) - 1
 
         Also known as: abnormal capital expenditure, abnormal investment, CI.
 
@@ -5482,14 +5531,14 @@ class Ratios:
 
         The formula is as follows:
 
-            - Investment-to-Assets = (ΔProperty, Plant and Equipment + ΔInventory) / Beginning Total Assets
+        - Investment to Assets = (Delta PPE + Delta Inventory) / Beginning Total Assets
 
-        The changes are over a year (four quarters with quarterly data) and the beginning total
-        assets those a year earlier.
+        PPE is the property, plant and equipment and Delta the change over a year (four quarters with
+        quarterly data); the beginning total assets are those a year earlier.
 
         The formula for the inventory investment of Thomas and Zhang (2002) is as follows:
 
-            - Inventory Investment = ΔInventory / Average Total Assets
+        - Inventory Investment = Delta Inventory / Average Total Assets
 
         The average total assets are those at the start and the end of the year. Thomas and Zhang find that
         the inventory changes drive most of the accrual anomaly: companies that build up inventory earn lower
@@ -5645,15 +5694,16 @@ class Ratios:
 
         The formula is as follows:
 
-        - Capital Expenditure = |Capital Expenditure|
+        - Capital Expenditure = abs(Capital Expenditure)
         - Research and Development = Research and Development Expenses
         - Acquisitions = max(-Acquisitions, 0)
         - Working Capital = max(-Change in Working Capital, 0)
-        - Dividends = |Dividends Paid|
-        - Share Repurchases = |Common Stock Repurchased|
-        - Share of a Use = Use / Sum of the Uses
+        - Dividends = abs(Dividends Paid)
+        - Share Repurchases = abs(Common Stock Repurchased)
+        - Share_i = Use_i / sum(j=1..6, Use_j)
 
-        The cash flow statement reports the outflows as negatives. Research and development is expensed, so
+        With `relative`, each of the six uses (Use_i) is returned as its share of their sum (Share_i). The
+        cash flow statement reports the outflows as negatives. Research and development is expensed, so
         it comes from the income statement. Acquisitions are net of disposals as reported and the change in
         working capital is a net figure, so a net inflow (a divestiture or a release of working capital) is a
         source of capital rather than a use and counts as zero, as does an item the company does not report.
@@ -5806,7 +5856,9 @@ class Ratios:
 
         The formula is as follows:
 
-            - Operating Leverage = (Cost of Goods Sold + Selling, General and Administrative Expenses) / Total Assets
+        - Operating Leverage = (Cost of Goods Sold + SGA Expenses) / Total Assets
+
+        SGA Expenses are the selling, general and administrative expenses.
 
         Also known as: OL, operating leverage (Novy-Marx), operating costs to assets.
 
@@ -5933,21 +5985,22 @@ class Ratios:
 
         The formula is as follows:
 
-        - Depreciation Rate = Depreciation and Amortization / Property, Plant and Equipment
+        - Depreciation Rate = Depreciation and Amortization / PPE
 
         The formula for the average age is as follows:
 
-        - Average Age = Accumulated Depreciation / Depreciation and Amortization
+        - Average Age = abs(Accumulated Depreciation) / Depreciation and Amortization
 
         The formula for the useful life is as follows:
 
-        - Useful Life = Gross Property, Plant and Equipment / Depreciation and Amortization
+        - Useful Life = Gross PPE / Depreciation and Amortization
 
         The formula for the remaining life is as follows:
 
-        - Remaining Life = Property, Plant and Equipment / Depreciation and Amortization
+        - Remaining Life = PPE / Depreciation and Amortization
 
-        The property, plant and equipment is the net amount at the end of the period and the depreciation
+        PPE is the property, plant and equipment, the net amount at the end of the period, Gross PPE the
+        amount before the accumulated depreciation, and the depreciation
         that of the year (the trailing twelve months with quarterly data). The depreciation and amortization
         of the cash flow statement includes the amortization of intangible assets, which shortens the ages
         and lives of companies with many acquired intangibles. The accumulated depreciation and the gross
@@ -6090,9 +6143,13 @@ class Ratios:
 
         The formula is as follows:
 
-        - Net Long-Term Assets = (Total Assets - Total Current Assets) - (Total Non Current Liabilities -
-          Long Term Debt)
-        - Net Long-Term Asset Turnover = Revenue / Average Net Long-Term Assets
+        - Net Long Term Assets = (Total Assets - Total Current Assets) - (Total Non Current Liabilities - Long Term
+          Debt)
+        - Net Long Term Asset Turnover = Revenue / Average Net Long Term Assets
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         The non-interest-bearing long-term liabilities are the non-current liabilities other than the
         long-term debt (deferred taxes, provisions, other liabilities). Average net long-term assets of
@@ -6227,19 +6284,22 @@ class Ratios:
 
         The formula is as follows:
 
-        - %ΔX = (X_t - E[X_t]) / E[X_t], with E[X_t] = (X_(t-1) + X_(t-2)) / 2
-        - Inventory = %ΔInventory - %ΔRevenue
-        - Receivables = %ΔNet Receivables - %ΔRevenue
-        - Gross Margin = %ΔRevenue - %ΔGross Profit
-        - Selling and Administrative = %ΔSelling, General and Administrative Expenses - %ΔRevenue
-        - Effective Tax Rate = (Mean ETR_(t-1 .. t-3) - ETR_t) * (EPS_t - EPS_(t-1)) / Price_(t-1)
+        - Expected X = (X(t-1) + X(t-2)) / 2
+        - Change X = (X - Expected X) / Expected X
+        - Inventory = Change Inventory - Change Revenue
+        - Receivables = Change Net Receivables - Change Revenue
+        - Gross Margin = Change Revenue - Change Gross Profit
+        - Selling and Administrative = Change SGA Expenses - Change Revenue
+        - Effective Tax Rate = ((ETR(t-1) + ETR(t-2) + ETR(t-3)) / 3 - ETR) * (EPS - EPS(t-1)) / Price(t-1)
         - ETR = Income Tax Expense / Income Before Tax
 
-        The expectation is the average of the two years before, or the year before when only that is known;
-        an expectation of zero or less gives NaN. The EPS is the net income over the weighted average diluted
-        shares and the price the close at the end of the fiscal year before. The signals that need the order backlog, the LIFO reserve, the audit
-        opinion or the industry capital expenditure are left out (not in the statements), as is the labor
-        force signal, which is the change of get_revenue_per_employee.
+        X(t-k) is an item k years earlier (4k quarters with quarterly data), Change X the change of an item X
+        against its expectation and SGA Expenses the selling, general and administrative expenses. The
+        expectation is the average of the two years before, or the year before when only that is known; an
+        expectation of zero or less gives NaN. The EPS is the net income over the weighted average diluted
+        shares and the price the close at the end of the fiscal year before. The signals that need the order
+        backlog, the LIFO reserve, the audit opinion or the industry capital expenditure are left out (not in
+        the statements), as is the labor force signal, which is the change of get_revenue_per_employee.
 
         - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting
           Research, 31(2), 190-215.
@@ -6974,7 +7034,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Working Capital = Current Assets — Current Liabilities
+        - Working Capital = Current Assets - Current Liabilities
 
         Also known as: net current assets, operating liquidity.
 
@@ -7730,23 +7790,25 @@ class Ratios:
         The formula for the asset tangibility is as follows:
 
         - Tangibility = (Cash and Short Term Investments + 0.715 * Net Receivables + 0.547 * Inventory +
-          0.535 * Property, Plant and Equipment) / Total Assets
+          0.535 * PPE) / Total Assets
 
         The formula for the asset liquidity is as follows:
 
-        - Asset Liquidity = (Cash and Short Term Investments + 0.75 * (Total Current Assets - Cash and Short
-          Term Investments) + 0.5 * (Total Assets - Total Current Assets - Goodwill and Intangible Assets)) /
-          Total Assets at the start of the period
+        - Liquidation Value = Cash and Short Term Investments + 0.75 * (Total Current Assets - Cash and Short
+          Term Investments) + 0.5 * (Total Assets - Total Current Assets - Goodwill and Intangible Assets)
+        - Asset Liquidity = Liquidation Value / Beginning Total Assets
 
         The formula for the asset liquidity at market value is as follows:
 
-        - Asset Liquidity at Market Value = the same liquidation value / (Total Assets + Market Cap - Total
-          Shareholder Equity) at the start of the period
+        - Asset Liquidity at Market Value = Liquidation Value / Beginning Market Value of Assets
+        - Market Value of Assets = Total Assets + Market Cap - Total Shareholder Equity
 
-        The tangibility uses the total assets of the same date; the asset liquidity those at the start of
+        PPE is the property, plant and equipment. The tangibility uses the total assets of the same date; the
+        asset liquidity those at the start of
         the period (a year earlier with quarterly data), as Gopalan, Kadan and Pevzner do, and its market
         version the market value of the assets then. A company without an inventory or intangibles row
-        counts them as zero. A scale of zero or less gives NaN.
+        counts them as zero. A scale of zero or less gives NaN. With `trailing`, every balance, the scale
+        included, is averaged over the `trailing` periods.
 
         - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate
           Investment." Review of Financial Studies, 20(5), 1429-1460.
@@ -8192,7 +8254,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Gross Margin Ratio = (Revenue — Cost of Goods Sold) / Revenue
+        - Gross Margin Ratio = (Revenue - Cost of Goods Sold) / Revenue
 
         Gross margin shows pricing power and production cost before overheads, and is best
         compared within an industry and over time. What sits in cost of goods sold differs
@@ -9171,6 +9233,10 @@ class Ratios:
 
         - Return on Assets = Net Income / Average Total Assets
 
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
         Return on assets is the natural measure for banks and insurers, whose assets are mostly loans
         and investments, and where a return of about 1% is the usual benchmark for a bank. Outside
         finance it is best compared within an industry, since asset-light businesses such as software
@@ -9430,6 +9496,10 @@ class Ratios:
 
         - Cash Return on Assets = Cash Flow from Operations / Average Total Assets
 
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
         Also known as: cash ROA.
 
         For more information, see the following sources:
@@ -9559,6 +9629,10 @@ class Ratios:
         The formula is as follows:
 
         - Return on Equity = Net Income / Average Total Shareholder Equity
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         The net income is that attributable to the shareholders of the parent, so it is set
         against their equity (Total Shareholder Equity), without the minority interest that
@@ -9693,6 +9767,10 @@ class Ratios:
 
         - Cash Return on Equity = Cash Flow from Operations / Average Total Shareholder Equity
 
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
         The equity is the total shareholder equity (without minority interest), as in get_return_on_equity.
         Like the return on equity, it loses meaning when the equity is small or negative, as after large
         buybacks.
@@ -9816,8 +9894,12 @@ class Ratios:
 
         The formula is as follows:
 
-        - Return on Invested Capital = Operating Income x (1 — Effective Tax Rate) / (Average Total Equity +
-          Average Total Debt)
+        - Return on Invested Capital = Operating Income * (1 - Effective Tax Rate) / (Average Total Equity + Average
+          Total Debt)
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         ROIC is compared with the weighted average cost of capital
         (`Toolkit.models.get_weighted_average_cost_of_capital`): a company that earns more than its cost of capital
@@ -9975,7 +10057,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Net Financial Expense = (Interest Expense - Interest Income) x (1 - Effective Tax Rate)
+        - Net Financial Expense = (Interest Expense - Interest Income) * (1 - Effective Tax Rate)
         - Operating Income = Net Income + Net Financial Expense
         - Net Financial Obligations = Total Debt + Preferred Stock - Cash and Short Term Investments -
           Long Term Investments
@@ -9983,7 +10065,11 @@ class Ratios:
         - Net Operating Assets = Net Financial Obligations + Common Equity
         - Return on Net Operating Assets = Operating Income / Average Net Operating Assets
 
-        The balance sheet is split into operating and financial items as follows:
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
+        The balance sheet is split into operating and financial items:
 
         - Financial assets: the cash and cash equivalents, the short term investments and the
         long term investments. Nissim and Penman treat the marketable securities as financial;
@@ -10137,16 +10223,20 @@ class Ratios:
 
         The formula is as follows:
 
-        - Net Financial Expense = (Interest Expense - Interest Income) x (1 - Effective Tax Rate)
+        - Net Financial Expense = (Interest Expense - Interest Income) * (1 - Effective Tax Rate)
         - Net Financial Obligations = Total Debt + Preferred Stock - Cash and Short Term Investments -
           Long Term Investments
         - Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
 
-        The formula for the pre-tax cost of borrowing is as follows:
+        The formula for the pre tax cost of borrowing is as follows:
 
-        - Pre-tax Cost of Borrowing = Interest Expense / Average Total Debt
+        - Pre Tax Cost of Borrowing = Interest Expense / Average Total Debt
 
-        The balance sheet is split into operating and financial items as follows:
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
+        The balance sheet is split into operating and financial items:
 
         - Financial assets: the cash and cash equivalents, the short term investments and the
         long term investments. Nissim and Penman treat the marketable securities as financial;
@@ -10312,7 +10402,11 @@ class Ratios:
         - Common Equity = Total Shareholder Equity - Preferred Stock
         - Financial Leverage = Average Net Financial Obligations / Average Common Equity
 
-        The balance sheet is split into operating and financial items as follows:
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
+
+        The balance sheet is split into operating and financial items:
 
         - Financial assets: the cash and cash equivalents, the short term investments and the
         long term investments. Nissim and Penman treat the marketable securities as financial;
@@ -10576,8 +10670,11 @@ class Ratios:
 
         The formula is as follows:
 
-        - Return on Tangible Assets = Net Income / (Average Total Assets — Average Goodwill and
-          Intangible Assets)
+        - Return on Tangible Assets = Net Income / (Average Total Assets - Average Goodwill and Intangible Assets)
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         Also known as: ROTA, tangible asset return.
 
@@ -10708,7 +10805,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Return on Capital Employed = EBIT / (Total Assets — Current Liabilities)
+        - Return on Capital Employed = EBIT / (Total Assets - Current Liabilities)
 
         EBIT is taken as operating income, so non-operating gains and losses such as interest
         income or investment results do not enter the return.
@@ -11555,12 +11652,13 @@ class Ratios:
 
         The formula is as follows:
 
-        - Operating Profitability = (Revenue - Cost of Goods Sold - Selling, General and
-          Administrative Expenses - Research and Development Expenses - Interest Expense) /
-          Book Equity
+        - Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses - RD Expenses -
+          Interest Expense) / Book Equity
         - Book Equity = Total Shareholder Equity + Deferred Tax Liabilities - Preferred Stock
 
-        The selling, general and administrative expenses of Compustat (XSGA), which Fama and
+        SGA Expenses and RD Expenses are the selling, general and administrative expenses and the
+        research and development expenses. The selling, general and administrative expenses of
+        Compustat (XSGA), which Fama and
         French use, include research and development, while the statements here report it
         separately, so both are deducted. The book equity is that at the end of the fiscal
         year, the same date as the profit (a point in time, not averaged), and a book equity
@@ -11571,13 +11669,13 @@ class Ratios:
         The formula for the operating profitability of Ball, Gerakos, Linnainmaa and Nikolaev (2015) is as
         follows:
 
-        - Operating Profitability = (Revenue - Cost of Goods Sold - (Selling, General and Administrative
-          Expenses - Research and Development Expenses)) / Total Assets
+        - Ball Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses) / Total Assets
 
         Ball et al. scale by the total assets, so financing does not move the measure, and add back the
         research and development (an investment rather than a cost of the period's sales). The statements
-        here report the selling, general and administrative expenses without research and development, so
-        only those are deducted. The total assets are those at the end of the fiscal year: Ball, R., J.
+        here report the selling, general and administrative expenses without research and development
+        (SGA Expenses), so only those are deducted (XSGA - XRD in Compustat). The total assets are those at
+        the end of the fiscal year: Ball, R., J.
         Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2015). "Deflating Profitability." Journal of
         Financial Economics, 117(2), 225-248.
 
@@ -11719,12 +11817,12 @@ class Ratios:
 
         The formula is as follows:
 
-        - Cash-Based Operating Profitability = (Revenue - Cost of Goods Sold - Selling,
-          General and Administrative Expenses - Δ Receivables - Δ Inventory - Δ Prepaids +
-          Δ Deferred Revenue + Δ Accounts Payable + Δ Accrued Expenses) / Beginning Total
-          Assets
+        - Cash Based Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses - Delta Receivables -
+          Delta Inventory - Delta Prepaids + Delta Deferred Revenue + Delta Accounts Payable + Delta Accrued
+          Expenses) / Beginning Total Assets
 
-        The selling, general and administrative expenses are without research and
+        SGA Expenses are the selling, general and administrative expenses and Delta the change of a
+        balance. The selling, general and administrative expenses are without research and
         development (Compustat XSGA - XRD in the paper), the receivables are the total
         (trade and other) receivables and the deferred revenue the current and non-current
         deferred revenue. Each change is that of the balance over the window of the flows
@@ -11886,6 +11984,10 @@ class Ratios:
 
         - Cash Return on Invested Capital = Free Cash Flow / (Average Total Equity +
           Average Total Debt)
+
+        The averages are those of the opening and closing balance of the period; with `trailing`, the flows are
+        summed over the `trailing` periods and the balances averaged over the `trailing` + 1 period ends that
+        open and close them.
 
         Also known as: CROIC, cash ROIC, FCF ROIC, free cash flow return on invested capital.
 
@@ -12243,7 +12345,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Percent Accruals = (Net Income - Cash Flow from Operations) / |Net Income|
+        - Percent Accruals = (Net Income - Cash Flow from Operations) / abs(Net Income)
 
         The paper takes the income before extraordinary items, which is the net income here.
         A net income of zero gives NaN. It is an annual measure, so with quarterly data the
@@ -12490,10 +12592,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Tax Expense Surprise = (Income Tax Expense_t - Income Tax Expense_(t - 1 year)) / Total
-          Assets_(t - 1 year)
+        - Tax Expense Surprise = (Income Tax Expense - Income Tax Expense(t-1)) / Total Assets(t-1)
 
-        Thomas and Zhang use quarterly data, comparing a quarter with the same quarter a year earlier; with
+        Income Tax Expense(t-1) and Total Assets(t-1) are those of a year earlier. Thomas and Zhang use
+        quarterly data, comparing a quarter with the same quarter a year earlier; with
         annual data the years are compared. Total assets of zero or less give NaN.
 
         - Thomas, J. and F. X. Zhang (2011). "Tax Expense Momentum." Journal of Accounting Research, 49(3),
@@ -12609,15 +12711,16 @@ class Ratios:
 
         The formula is as follows:
 
-        - Dirty Surplus = (ΔTotal Shareholder Equity - (Net Income - |Dividends Paid| + Common Stock Issued -
-          |Common Stock Repurchased|)) / Total Shareholder Equity_(t-1)
+        - Dirty Surplus = (Delta Total Shareholder Equity - (Net Income - abs(Dividends Paid) + Common Stock
+          Issued - abs(Common Stock Repurchased))) / Total Shareholder Equity(t-1)
 
         The formula for the other comprehensive income is as follows:
 
-        - Other Comprehensive Income = ΔAccumulated Other Comprehensive Income / Total Shareholder
-          Equity_(t-1)
+        - Other Comprehensive Income = Delta Accumulated Other Comprehensive Income / Total Shareholder
+          Equity(t-1)
 
-        The changes are over a year (four quarters with quarterly data) with the flows of that year. A book
+        Delta is the change over a year (four quarters with quarterly data), with the flows of that year, and
+        Total Shareholder Equity(t-1) the equity a year earlier. A book
         equity of zero or less gives NaN.
 
         - Landsman, W. R., B. L. Miller, K. Peasnell and S. Shu (2011). "Do Investors Understand Really Dirty
@@ -13160,8 +13263,8 @@ class Ratios:
 
         The formula is as follows:
 
-        - Asset Coverage Ratio = [(Total Assets - Goodwill - Intangible Assets) -
-          (Total Current Liabilities - Short Term Debt)] / Total Debt
+        - Asset Coverage Ratio = ((Total Assets - Goodwill - Intangible Assets) - (Total Current Liabilities - Short
+          Term Debt)) / Total Debt
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -13546,6 +13649,9 @@ class Ratios:
 
         - Equity Multiplier = Average Total Assets / Average Total Equity
 
+        The averages are those of the opening and closing balance of the period, or with `trailing` of the
+        `trailing` + 1 period ends that open and close the `trailing` periods.
+
         The equity multiplier is the leverage component of the DuPont analysis: return on
         equity equals return on assets times the equity multiplier. Banks run multipliers of
         around 10 or more, which is why their small returns on assets translate into returns
@@ -13679,8 +13785,8 @@ class Ratios:
 
         The formula is as follows:
 
-        - Debt Service Coverage Ratio = (Operating Income + Depreciation and Amortization) /
-          (Interest Expense + Short Term Debt x Window Years)
+        - Debt Service Coverage Ratio = (Operating Income + Depreciation and Amortization) / (Interest Expense + Short
+          Term Debt * Window Years)
 
         The short-term debt is the principal due over the next year, so it is scaled to the
         length of the window the earnings and interest cover: a quarter (0.25) with quarterly
@@ -14440,11 +14546,11 @@ class Ratios:
 
         The formula is as follows:
 
-        - Capital Expenditure Coverage Ratio = Cash Flow from Operations / Capital Expenditure
+        - Capital Expenditure Coverage Ratio = Cash Flow from Operations / abs(Capital Expenditure)
 
         The formula for the reinvestment ratio of the CFA Institute is as follows:
 
-        - Reinvestment Ratio = Cash Flow from Operations / (Capital Expenditure + Acquisitions)
+        - Reinvestment Ratio = Cash Flow from Operations / (abs(Capital Expenditure) + max(-Acquisitions, 0))
 
         The reinvestment ratio counts the cash paid for long-term assets, bought one by one or as businesses,
         so a company that grows through acquisitions does not look self-funding (CFA Institute,
@@ -14593,11 +14699,11 @@ class Ratios:
         The formula is as follows:
 
         - Dividend Paid and Capital Expenditure Coverage Ratio = Cash Flow from Operations /
-            (Capital Expenditure + Dividends Paid)
+          (abs(Capital Expenditure) + abs(Dividends Paid))
 
         The formula for the cash dividend coverage ratio of the CFA Institute is as follows:
 
-        - Cash Dividend Coverage Ratio = Cash Flow from Operations / Dividends Paid
+        - Cash Dividend Coverage Ratio = Cash Flow from Operations / abs(Dividends Paid)
 
         The cash dividend coverage ratio shows how many times the operating cash flow pays the dividend,
         before any investment (CFA Institute, International Financial Statement Analysis, chapter on cash
@@ -14883,7 +14989,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Long-Term Debt to Capitalization = Long Term Debt / (Long Term Debt + Total Equity)
+        - Long Term Debt to Capitalization = Long Term Debt / (Long Term Debt + Total Equity)
 
         The equity is the total equity, including minority interest, as for the debt to
         capital ratio. With trailing, both balances are averaged over the trailing period ends.
@@ -15260,7 +15366,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Preferred Dividend Coverage Ratio = Net Income / |Preferred Dividends Paid|
+        - Preferred Dividend Coverage Ratio = Net Income / abs(Preferred Dividends Paid)
 
         Also known as: preferred dividend cover.
 
@@ -15623,7 +15729,8 @@ class Ratios:
 
         The formula is as follows:
 
-        - (EBITDA - CapEx) Interest Coverage = (Operating Income + Depreciation and Amortization - |Capital Expenditure|) / Interest Expense
+        - EBITDA Minus Capex Interest Coverage = (Operating Income + Depreciation and Amortization -
+          abs(Capital Expenditure)) / Interest Expense
 
         Capital expenditure is reported as a negative cash outflow, so its magnitude is
         deducted. A zero interest expense gives NaN.
@@ -15757,8 +15864,8 @@ class Ratios:
 
         The formula for the FFO cash interest coverage of S&P Global Ratings is as follows:
 
-        - FFO = Operating Income + Depreciation and Amortization + Stock-Based Compensation - Interest Paid -
-          Income Taxes Paid
+        - FFO = Operating Income + Depreciation and Amortization + Stock Based Compensation - Interest Paid - Income
+          Taxes Paid
         - FFO Cash Interest Coverage = (FFO + Interest Paid) / Interest Paid
 
         The FFO cash interest coverage is one of the supplementary ratios of S&P Global Ratings, with the
@@ -15906,7 +16013,8 @@ class Ratios:
 
         The formula is as follows:
 
-        - FFO = Operating Income + Depreciation and Amortization + Stock-Based Compensation - Interest Paid - Income Taxes Paid
+        - FFO = Operating Income + Depreciation and Amortization + Stock Based Compensation - Interest Paid - Income
+          Taxes Paid
         - FFO to Debt = FFO / Total Debt
 
         S&P's EBITDA excludes share-based compensation payable in shares, so it is added back,
@@ -16052,7 +16160,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - DCF = Cash Flow from Operations - |Capital Expenditure| - |Dividends Paid| - |Common Stock Purchased|
+        - DCF = Cash Flow from Operations - abs(Capital Expenditure) - abs(Dividends Paid) - abs(Common Stock Purchased)
         - DCF to Debt = DCF / Total Debt
 
         Capital expenditure, dividends and buybacks are reported as negative cash outflows, so
@@ -16187,7 +16295,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - FOCF = Cash Flow from Operations - Capital Expenditure
+        - FOCF = Cash Flow from Operations - abs(Capital Expenditure)
         - FOCF to Debt = FOCF / Total Debt
 
         Capital expenditure is reported as a negative cash outflow, so its magnitude is subtracted. The debt
@@ -16310,7 +16418,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Short-Term Debt Ratio = Short Term Debt / Total Debt
+        - Short Term Debt Ratio = Short Term Debt / Total Debt
 
         The short-term debt includes the current portion of the long-term debt. A total debt of zero or less
         gives NaN.
@@ -16552,11 +16660,13 @@ class Ratios:
 
         The formula is as follows:
 
-        - DOL = %Δ Operating Income / %Δ Revenue
+        - Operating Income Growth = (Operating Income - Operating Income(t-1)) / abs(Operating Income(t-1))
+        - Revenue Growth = (Revenue - Revenue(t-1)) / abs(Revenue(t-1))
+        - DOL = Operating Income Growth / Revenue Growth
 
-        The changes are period over period with annual data and year over year with quarterly
-        data (a quarter against the same quarter a year earlier), so seasonality does not
-        enter. Each change is (Value - Previous Value) / |Previous Value|, so a change from a
+        The values at t-1 are those of the period before with annual data and of a year earlier with
+        quarterly data (a quarter against the same quarter a year earlier), so seasonality does not
+        enter. Each change is taken over the absolute previous value, so a change from a
         negative base keeps its sign. The ratio is unstable when the denominator barely
         changes: a small change in it gives a very large degree, and no change gives NaN.
 
@@ -16663,11 +16773,13 @@ class Ratios:
 
         The formula is as follows:
 
-        - DFL = %Δ Net Income / %Δ Operating Income
+        - Net Income Growth = (Net Income - Net Income(t-1)) / abs(Net Income(t-1))
+        - Operating Income Growth = (Operating Income - Operating Income(t-1)) / abs(Operating Income(t-1))
+        - DFL = Net Income Growth / Operating Income Growth
 
-        The changes are period over period with annual data and year over year with quarterly
-        data (a quarter against the same quarter a year earlier), so seasonality does not
-        enter. Each change is (Value - Previous Value) / |Previous Value|, so a change from a
+        The values at t-1 are those of the period before with annual data and of a year earlier with
+        quarterly data (a quarter against the same quarter a year earlier), so seasonality does not
+        enter. Each change is taken over the absolute previous value, so a change from a
         negative base keeps its sign. The ratio is unstable when the denominator barely
         changes: a small change in it gives a very large degree, and no change gives NaN.
 
@@ -16777,12 +16889,14 @@ class Ratios:
 
         The formula is as follows:
 
-        - DTL = %Δ Net Income / %Δ Revenue = DOL x DFL
+        - Net Income Growth = (Net Income - Net Income(t-1)) / abs(Net Income(t-1))
+        - Revenue Growth = (Revenue - Revenue(t-1)) / abs(Revenue(t-1))
+        - DTL = Net Income Growth / Revenue Growth
 
-        The changes are period over period with annual data and year over year with quarterly
-        data (a quarter against the same quarter a year earlier), so seasonality does not
-        enter. Each change is (Value - Previous Value) / |Previous Value|, so a change from a
-        negative base keeps its sign. The ratio is unstable when the denominator barely
+        This equals DOL * DFL over the same periods. The values at t-1 are those of the period before
+        with annual data and of a year earlier with quarterly data (a quarter against the same quarter a
+        year earlier), so seasonality does not enter. Each change is taken over the absolute previous
+        value, so a change from a negative base keeps its sign. The ratio is unstable when the denominator barely
         changes: a small change in it gives a very large degree, and no change gives NaN.
 
         Also known as: DTL, degree of combined leverage, DCL, combined leverage, total leverage.
@@ -17289,9 +17403,12 @@ class Ratios:
 
         The formula is as follows:
 
-        - Earnings per Share (EPS) = (Net Income — |Preferred Dividends Paid|) / Weighted Average (Diluted) Shares
+        - Earnings per Share = (Net Income - abs(Preferred Dividends Paid)) / Weighted Average Shares
 
-        The preferred dividends are only deducted when that is requested; by
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
+
+        The preferred dividends are only deducted with `include_dividends`; by
         default, EPS is net income divided by the weighted average (diluted) shares.
 
         Also known as: EPS, net income per share.
@@ -17402,7 +17519,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Revenue per Share = Revenue / Weighted Average (Diluted) Shares
+        - Revenue per Share = Revenue / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         Also known as: sales per share.
 
@@ -17521,7 +17641,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Price to Earnings Ratio (P/E) = Share Price / Earnings per Share (EPS)
+        - Price to Earnings Ratio = Share Price / Earnings per Share
 
         The P/E is compared with the company's own history, its peers and the market,
         and is read together with growth: a high P/E is the market paying for expected
@@ -17670,8 +17790,12 @@ class Ratios:
 
         The formula is as follows:
 
-        - Real EPS (s) = EPS (s) x CPI (t) / CPI (s)
-        - CAPE (t) = Share Price (t) / Average of Real EPS (s) over the years s = t - years + 1 to t
+        - Real EPS(t-k) = EPS(t-k) * CPI / CPI(t-k)
+        - CAPE = Share Price / (sum(k=0..n-1, Real EPS(t-k)) / n)
+
+        EPS(t-k) and CPI(t-k) are the earnings per share and the consumer price index k years earlier, CPI
+        the index of the period and n the number of `years`. Without `inflation_adjusted`, Real EPS is the
+        EPS itself.
 
         The earnings per share are those of the price earnings ratio
         (`get_price_to_earnings_ratio`): net income (less preferred dividends when they are
@@ -17889,7 +18013,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Price Earnings to Growth Ratio (PEG) = Price Earnings Ratio (P/E) / (EPS Growth Rate * 100)
+        - Price Earnings to Growth Ratio = Price to Earnings Ratio / (EPS Growth Rate * 100)
 
         The growth rate is the growth of the (diluted) earnings per share on the previous
         year, or of EBITDA when the EBITDA growth rate is chosen, multiplied by 100 so that it
@@ -18039,7 +18163,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - PEGY Ratio = Price Earnings Ratio (P/E) / ((EPS Growth Rate + Dividend Yield) * 100)
+        - PEGY Ratio = Price to Earnings Ratio / ((EPS Growth Rate + Dividend Yield) * 100)
 
         The EPS growth rate is that of `get_price_to_earnings_growth_ratio`: the growth of the
         (diluted) earnings per share on the previous year, with quarterly data of the trailing
@@ -18232,7 +18356,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Forward P/E = Latest Stock Price / Estimated EPS Average
+        - Forward Price to Earnings Ratio = Latest Stock Price / Estimated EPS Average
 
         Where the latest stock price is the most recent traded close, used for every estimate period. On
         quarterly data the estimated EPS of a period is the sum of the estimates of that quarter and the
@@ -18382,8 +18506,8 @@ class Ratios:
 
         The formula is as follows:
 
-            - Estimated EPS Growth Rate = (Estimated EPS / Trailing EPS) ^ (1 / Years) - 1
-            - Forward PEG = Forward P/E / (Estimated EPS Growth Rate * 100)
+        - Estimated EPS Growth Rate = (Estimated EPS / Trailing EPS)^(1 / Years) - 1
+        - Forward PEG = Forward Price to Earnings Ratio / (Estimated EPS Growth Rate * 100)
 
         The growth rate is the annualized growth from the most recently reported EPS to the
         estimate of each period, with Years the number of years between the two, so the PEG
@@ -18642,7 +18766,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Book Value per Share = (Total Shareholder Equity — Preferred Stock) / Weighted Average (Diluted) Shares
+        - Book Value per Share = (Total Shareholder Equity - Preferred Stock) / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         Also known as: BVPS, net asset value per share.
 
@@ -18890,7 +19017,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Interest Debt per Share = (Interest Expense + Total Debt) / Weighted Average (Diluted) Shares
+        - Interest Debt per Share = (Interest Expense + Total Debt) / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -19011,7 +19141,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - CAPEX per Share = Capital Expenditure / Weighted Average (Diluted) Shares
+        - CAPEX per Share = Capital Expenditure / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         The values are negative because capital expenditure is reported as a cash outflow
         in the cash flow statement; take the magnitude when comparing with sources that
@@ -19139,7 +19272,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Operating Cash Flow per Share = Cash Flow from Operations / Weighted Average (Diluted) Shares
+        - Operating Cash Flow per Share = Cash Flow from Operations / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         Also known as: cash flow per share, CFPS, operating cash flow per share.
 
@@ -19264,7 +19400,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Free Cash Flow per Share = Free Cash Flow / Weighted Average (Diluted) Shares
+        - Free Cash Flow per Share = Free Cash Flow / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         Also known as: FCF per share, FCFPS.
 
@@ -19380,7 +19519,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Cash per Share = (Cash and Cash Equivalents + Short Term Investments) / Weighted Average (Diluted) Shares
+        - Cash per Share = (Cash and Cash Equivalents + Short Term Investments) / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         The cash and short-term investments are added from their two rows, as for the
         enterprise value, so a missing combined row never leaves the cash out. With trailing,
@@ -19501,7 +19643,10 @@ class Ratios:
         The formula is as follows:
 
         - Tangible Book Value = Total Shareholder Equity - Preferred Stock - Goodwill and Intangible Assets
-        - Tangible Book Value per Share = Tangible Book Value / Weighted Average (Diluted) Shares
+        - Tangible Book Value per Share = Tangible Book Value / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         The tangible book value is the one of get_price_to_tangible_book_ratio. It is negative
         when the goodwill and intangibles exceed the common equity (common after large
@@ -19899,7 +20044,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Weighted Dividend Yield = (|Dividends Paid| / Weighted Average (Diluted) Shares) / Share Price
+        - Weighted Dividend Yield = (abs(Dividends Paid) / Weighted Average Shares) / Share Price
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         Also known as: blended dividend yield.
 
@@ -20048,12 +20196,14 @@ class Ratios:
 
         The formula is as follows:
 
-        - Dividend Growth = (Dividends per Share / Dividends per Share n Years Earlier) ^ (1 / n) - 1
+        - Dividend Growth = (Dividends per Share / Dividends per Share(t-n))^(1 / n) - 1
 
-        The formula for the dividend streak is as follows:
+        Dividends per Share(t-n) are those n `years` earlier. The dividend streak counts the consecutive
+        years up to the period in which the dividends per share were higher than the year before, with
+        Dividends per Share(t-1) those of a year earlier. The formula for the dividend streak is as follows:
 
-        - Dividend Streak = the number of consecutive years up to the period in which the dividends per share
-          were higher than the year before
+        - Dividend Streak = Dividend Streak(t-1) + 1 if Dividends per Share > Dividends per Share(t-1)
+        - Dividend Streak = 0 if Dividends per Share <= Dividends per Share(t-1)
 
         The dividends per share are those paid in the fiscal year up to each period (the trailing twelve
         months with quarterly data), as in get_dividend_yield, adjusted for splits. A special dividend counts
@@ -20624,7 +20774,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Market Capitalization = Share Price * Weighted Average (Diluted) Shares
+        - Market Capitalization = Share Price * Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         Market cap is a point-in-time value, so the price is the close on the last trading
         day on or before the end of each fiscal period (or of each day with daily values) and
@@ -20639,10 +20792,11 @@ class Ratios:
         empty when a ticker has no market cap in it, as the sum of the others would understate
         the basket. With the share option, each ticker is its share of that total (a decimal, the Total is
         1). Market caps are summed in the currency the tickers are listed in, so a basket of
-        tickers listed in different currencies is refused.
+        tickers listed in different currencies is refused. The formula for the basket of N tickers is as
+        follows:
 
-        - Basket Market Capitalization = Sum of the Market Capitalizations of the Tickers
-        - Share of the Basket = Market Capitalization / Basket Market Capitalization
+        - Basket Market Capitalization = sum(i=1..N, Market Capitalization_i)
+        - Basket Share_i = Market Capitalization_i / Basket Market Capitalization
 
         Also known as: market capitalization, basket market cap, aggregate market value,
         market cap weight.
@@ -20772,7 +20926,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Market Cap to GDP = Basket Market Capitalization / Nominal GDP (last complete year)
+        - Market Cap to GDP = Basket Market Capitalization / Nominal GDP
 
         The basket market cap is the sum of the market caps of the tickers, as `get_market_cap`
         returns it for a basket Toolkit (the traded close times the weighted average diluted shares),
@@ -20930,8 +21084,8 @@ class Ratios:
 
         The formula is as follows:
 
-        - Enterprise Value = Market Capitalization + Total Debt + Minority Interest + Preferred Equity —
-          (Cash and Cash Equivalents + Short Term Investments)
+        - Enterprise Value = Market Capitalization + Total Debt + Minority Interest + Preferred Equity - (Cash and Cash
+          Equivalents + Short Term Investments)
 
         Enterprise value is the price of the whole business, equity and debt together,
         which makes it the right numerator for multiples of operating results such as EV
@@ -21623,7 +21777,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Dividend Payout Ratio = |Dividends Paid| / Net Income
+        - Dividend Payout Ratio = abs(Dividends Paid) / Net Income
 
         Dividends paid are reported as a negative cash outflow, so their magnitude is used.
 
@@ -21635,12 +21789,12 @@ class Ratios:
 
         The formula for the total payout ratio of Grullon and Michaely (2002) is as follows:
 
-        - Total Payout Ratio = (|Dividends Paid| + |Common Stock Repurchased|) / Net Income
+        - Total Payout Ratio = (abs(Dividends Paid) + abs(Common Stock Repurchased)) / Net Income
 
         The formula for the net total payout ratio is as follows:
 
-        - Net Total Payout Ratio = (|Dividends Paid| + |Common Stock Repurchased| - Common Stock
-          Issued) / Net Income
+        - Net Total Payout Ratio = (abs(Dividends Paid) + abs(Common Stock Repurchased) - Common Stock Issued) / Net
+          Income
 
         Share repurchases have overtaken dividends as the main way US companies pay out cash (Grullon and
         Michaely, 2002), so the dividend payout ratio understates what a company returns. The net total
@@ -21894,7 +22048,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Tangible Asset Value = Total Assets — Total Liabilities — Goodwill and Intangible Assets
+        - Tangible Asset Value = Total Assets - Total Liabilities - Goodwill and Intangible Assets
 
         Also known as: net tangible assets.
 
@@ -22000,7 +22154,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Net Current Asset Value = Total Current Assets — Total Liabilities
+        - Net Current Asset Value = Total Current Assets - Total Liabilities
 
         Also known as: NCAV. Note that NCAV is related to, but distinct from, the Graham Number
         (the square root of 22.5 times Earnings per Share times Book Value per Share, see
@@ -22125,9 +22279,12 @@ class Ratios:
 
         The formula is as follows:
 
-        - Net-Net Working Capital = Cash and Short Term Investments + Receivables Weight x Net Receivables
-          + Inventory Weight x Inventory - Total Liabilities
-        - Net-Net Working Capital per Share = Net-Net Working Capital / Weighted Average (Diluted) Shares
+        - Net Net Working Capital = Cash and Short Term Investments + Receivables Weight * Net Receivables + Inventory
+          Weight * Inventory - Total Liabilities
+        - Net Net Working Capital per Share = Net Net Working Capital / Weighted Average Shares
+
+        Weighted Average Shares are the diluted weighted average shares with `diluted` (the default) and the
+        basic ones otherwise.
 
         The value is negative for most companies, whose liabilities exceed their current
         assets. With trailing, the balances and the shares are averaged over the trailing
@@ -22678,7 +22835,7 @@ class Ratios:
         The formula for the gross payout yield of Boudoukh, Michaely, Richardson and Roberts (2007) is as
         follows:
 
-        - Gross Payout Yield = Dividend Yield + |Common Stock Repurchased| / Market Capitalization
+        - Gross Payout Yield = Dividend Yield + abs(Common Stock Repurchased) / Market Capitalization
 
         The gross payout yield counts the repurchases without subtracting the shares issued, as the payout
         yield of the paper does.
@@ -22830,7 +22987,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - SBC-Adjusted Free Cash Flow = Free Cash Flow - Stock Based Compensation
+        - SBC Adjusted Free Cash Flow = Free Cash Flow - Stock Based Compensation
 
         Also known as: SBC-adjusted FCF.
 
@@ -22950,7 +23107,7 @@ class Ratios:
 
         The formula is as follows:
 
-        - Free Cash Flow Payout Ratio = |Dividends Paid| / Free Cash Flow
+        - Free Cash Flow Payout Ratio = abs(Dividends Paid) / Free Cash Flow
 
         Dividends are reported as a negative cash outflow, so their magnitude is used. A free
         cash flow of zero or less gives NaN.
@@ -23349,14 +23506,14 @@ class Ratios:
 
         The formula is as follows:
 
-        - Net Share Issuance = ln(Shares / Shares a Year Earlier)
+        - Net Share Issuance = ln(Shares / Shares(t-1))
 
         The shares are the weighted average shares of the period, which the statements
         report adjusted for later stock splits, so only issuance and repurchases change them.
         The paper takes the shares outstanding at a date; the weighted average moves with
-        them but spreads a change over the period it occurs in. The shares a year earlier
-        are those of the year before with annual data and four quarters back with quarterly
-        data. Shares of zero or less give NaN.
+        them but spreads a change over the period it occurs in. The shares a year earlier,
+        Shares(t-1), are those of the year before with annual data and four quarters back with
+        quarterly data. Shares of zero or less give NaN.
 
         Also known as: share issuance, ISSUE, net stock issues, change in shares outstanding.
 
@@ -23482,15 +23639,16 @@ class Ratios:
 
         The formula is as follows:
 
-        - Composite Equity Issuance = ln(Market Cap / Market Cap Five Years Earlier) -
-          ln(Total Return over the Five Years)
+        - Composite Equity Issuance = ln(Market Cap / Beginning Market Cap) -
+          ln(Total Return Price / Beginning Total Return Price)
 
-        The total return is the log change in the price adjusted for dividends and splits,
-        so a company that pays dividends without issuing shares has a negative value. The
+        The beginning values are those at the start of the window. The total return price is
+        the close adjusted for dividends and splits, so the second term is the log total return
+        and a company that pays dividends without issuing shares has a negative value. The
         market cap is the close (adjusted for splits only) at the end of each period times
         the weighted average shares, as in `get_market_cap`, and the periods follow the
         calendar. The window is five years, as in the paper: 5 years with annual data and
-        20 quarters with quarterly data.
+        20 quarters with quarterly data, unless `trailing` says otherwise.
 
         Also known as: CEI, iota, composite issuance, composite share issuance.
 
@@ -23638,9 +23796,10 @@ class Ratios:
 
         The formula is as follows:
 
-        - Composite Debt Issuance = ln(Total Debt / Total Debt five years earlier)
+        - Composite Debt Issuance = ln(Total Debt / Beginning Total Debt)
 
-        The window is five years (20 quarters with quarterly data) unless trailing says otherwise. A debt of
+        The beginning total debt is that at the start of the window, which is five years (20 quarters with
+        quarterly data) unless `trailing` says otherwise. A debt of
         zero or less at either end gives NaN.
 
         - Lyandres, E., L. Sun and L. Zhang (2008). "The New Issues Puzzle: Testing the Investment-Based
@@ -24051,11 +24210,11 @@ class Ratios:
         The formula is as follows:
 
         - Net Debt = Total Debt + Preferred Stock - Cash and Short Term Investments
-        - Enterprise Book-to-Price = (Total Shareholder Equity + Net Debt) / (Market Cap + Net Debt)
+        - Enterprise Book to Price = (Total Shareholder Equity + Net Debt) / (Market Cap + Net Debt)
 
         The formula for the leverage component is as follows:
 
-        - Leverage Component = Total Shareholder Equity / Market Cap - Enterprise Book-to-Price
+        - Leverage Component = Total Shareholder Equity / Market Cap - Enterprise Book to Price
 
         The formula for the net debt to price is as follows:
 
@@ -24208,13 +24367,13 @@ class Ratios:
 
         The formula is as follows:
 
-        - Rank_t = percentile rank of the revenue growth of year t among the companies
-        - Revenue Growth Rank = Σ (k = 0 .. n - 1) (n - k) * Rank_(t - k) / Σ (k = 1 .. n) k
+        - Revenue Growth Rank = sum(k=0..n-1, (n - k) * Rank(t-k)) / sum(k=1..n, k)
 
-        With n = 5 the weights are 5, 4, 3, 2 and 1 over 15. The percentile ranks run from 1 / N to 1 for N
-        companies with a growth that year. A company without a growth in one of the years is NaN. With
-        quarterly data the growth is that of the trailing twelve months over a year earlier, ranked every
-        quarter.
+        Rank(t-k) is the percentile rank of the revenue growth k years earlier among the companies and n the
+        number of `years`. With n = 5 the weights are 5, 4, 3, 2 and 1 over 15. The percentile ranks run
+        from 1 / N to 1 for N companies with a growth that year. A company without a growth in one of the
+        years is NaN. With quarterly data the growth is that of the trailing twelve months over a year
+        earlier, ranked every quarter.
 
         - Lakonishok, J., A. Shleifer and R. W. Vishny (1994). "Contrarian Investment, Extrapolation, and
           Risk." The Journal of Finance, 49(5), 1541-1578.
@@ -24330,14 +24489,18 @@ class Ratios:
 
         The formula is as follows:
 
-        - Firm Age = (Period End - IPO Date) / 365.25 days
+        - Firm Age = (Period End - IPO Date) / 365.25
 
-        The formula for the recent IPO flag is as follows:
+        The recent IPO flag is 1 when the IPO took place 6 to 36 months before the period end, so when the
+        firm age lies between 0.5 and 3 years, and 0 otherwise. The formula for the recent IPO flag is as
+        follows:
 
-        - Recent IPO = 1 when the IPO took place 6 to 36 months before the period end, else 0
+        - Recent IPO = 1 if abs(Firm Age - 1.75) <= 1.25
+        - Recent IPO = 0 if abs(Firm Age - 1.75) > 1.25
 
-        The IPO date is the one of the company profile; the period end is the end of the fiscal period. A
-        period that ends before the listing, or a company without an IPO date, is NaN.
+        The difference between the dates is in days. The IPO date is the one of the company profile; the period
+        end is the end of the fiscal period. A period that ends before the listing, or a company without an IPO
+        date, is NaN.
 
         - Barry, C. B. and S. J. Brown (1984). "Differential Information and the Small Firm Effect." Journal
           of Financial Economics, 13(2), 283-294.
@@ -24488,19 +24651,25 @@ class Ratios:
         shares earn abnormal returns in the months a dividend is expected; and Litzenberger and Ramaswamy
         (1979) relate the returns of a month to the dividend yield expected in it.
 
-        The definitions are as follows:
+        Paid is 1 in a month with a dividend and 0 otherwise, Paid(t-j) the same j months earlier, k the gap
+        between the last two months with a dividend before the month, rounded to the nearest of 1, 3, 6 or 12
+        months, Months Since the months since the last dividend, Last Dividend the dividend per share paid
+        then and Close(t-1) the close at the end of the month before.
 
-        - Months Between Payments k = the gap between the last two months with a dividend, rounded to 1, 3, 6
-          or 12 months
-        - Initiation = 1 when a dividend is paid after none in the 24 months before, else 0
-        - Expected Month = 1 when the last dividend was paid k months earlier, else 0
-        - Omission = 1 in an expected month without a dividend, else 0
-        - Expected Yield = Last Dividend per Share / Close at the end of the month before, in an expected
-          month, else 0
+        The formula is as follows:
 
-        The dividends are those of the price data (by ex-dividend date, adjusted for splits), summed per
-        month. A month without enough history (24 months for the initiation, two dividends for the others)
-        is NaN.
+        - Paid Before = sum(j=1..24, Paid(t-j))
+        - Initiation = 1 if Paid > Paid Before
+        - Initiation = 0 if Paid <= Paid Before
+        - Expected Month = 1 if Months Since = k
+        - Expected Month = 0 if Months Since != k
+        - Omission = Expected Month * (1 - Paid)
+        - Expected Yield = Expected Month * Last Dividend / Close(t-1)
+
+        So an initiation is a dividend after none in the 24 months before, and an omission an expected
+        month without a dividend. The dividends are those of the price data (by ex-dividend date, adjusted
+        for splits), summed per month. A month without enough history (24 months for the initiation, two
+        dividends for the others) is NaN, as is the yield of an expected month with a close of zero or less.
 
         - Michaely, R., R. H. Thaler and K. L. Womack (1995). "Price Reactions to Dividend Initiations and
           Omissions: Overreaction or Drift?" The Journal of Finance, 50(2), 573-608.
@@ -24658,17 +24827,32 @@ class Ratios:
         period to the next. With detail, it returns one part of the analysis per period, quantile or
         group for a single ratio.
 
+        Here f_{i,t} is the ratio of ticker i at the end of period t, R_{i,t+h} its return over the
+        following h periods (the horizon), N the number of tickers with both and Spearman(x, y) the
+        rank correlation over those tickers.
+
         The formula is as follows:
 
-        - IC(t) = Spearman rank correlation of f(i, t) and R(i, t, t + h) over the tickers i,
-          with f the factor and R the forward return over the horizon h
-        - Demeaned return: R(i, t) − mean R(j, t) over the tickers j (of the group of i)
-        - Portfolio weight: w(i, t) = (f(i, t) − mean f(t)) / Σ_j |f(j, t) − mean f(t)|
-        - Portfolio return: R_F(t) = Σ_i w(i, t) × R(i, t, t + h)
-        - Alpha and beta: R_F(t) = α + β × R_U(t) + ε(t), with R_U(t) = mean R(i, t, t + h)
-        - Annualized Alpha = (1 + α) ^ (periods per year / h) − 1
-        - Per period: (1 + mean return) ^ (1 / h) − 1 and standard error / √h
-        - Standard error of a quantile = standard deviation over the periods / √periods
+        - IC_t = Spearman(f_{i,t}, R_{i,t+h})
+        - Demeaned R_{i,t+h} = R_{i,t+h} - sum(j=1..N, R_{j,t+h}) / N
+        - bar(f_t) = sum(j=1..N, f_{j,t}) / N
+        - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
+        - R_{F,t} = sum(i=1..N, w_{i,t} * R_{i,t+h})
+        - R_{U,t} = sum(i=1..N, R_{i,t+h}) / N
+        - R_{F,t} = alpha + beta * R_{U,t} + epsilon_t
+        - Annualized Alpha = (1 + alpha)^(P / h) - 1
+        - Standard Error = Standard Deviation / sqrt(T)
+        - Mean Return Per Period = (1 + Mean Return)^(1 / h) - 1
+        - Standard Error Per Period = Standard Error / sqrt(h)
+
+        With `demeaned`, the IC and the quantile returns use the demeaned returns, with the mean
+        over the tickers of the ticker's own `group` when one is given. The weights w_{i,t} make up
+        the factor-weighted long-short portfolio R_{F,t}, demeaned and scaled within each group
+        and then rescaled to a gross exposure of one when groups are given. R_{U,t} is the equally
+        weighted return of the tickers, alpha and beta come from a least squares fit over the
+        periods and P is the number of periods in a year. The mean return of a quantile has the
+        standard deviation over the T periods divided by sqrt(T) as its standard error, and both are
+        converted to a single period.
 
         The ratios are calculated daily from the closing price where they can be (daily values)
         and otherwise per statement period. Statement figures apply from the end of each fiscal
@@ -24874,24 +25058,39 @@ class Ratios:
         rise or fall across every quantile (Patton and Timmermann's monotonic relation test), the turnover of each
         quantile and the weights of the tickers.
 
+        On each rebalancing date s, the tickers are sorted into n quantiles at the 1 / n, ..., (n - 1) / n
+        percentiles of the ratio at the end of period s, and held for the periods t after s up to the next
+        rebalancing. N_{q,t} is the number of tickers i in quantile q with a return R_{i,t} in period t and
+        ME_{i,t-1} the market cap of ticker i at the end of the period before.
+
         The formula is as follows:
 
-        - Breakpoints: the 1 / n, ..., (n − 1) / n percentiles of the ratio of the tickers at the end of period s
-        - Equal weight: w(i, t) = 1 / N(q, t); value weight: w(i, t) = ME(i, t − 1) / Σ_j ME(j, t − 1)
-        - R(q, t) = Σ_i w(i, t) × R(i, t) over the tickers i in quantile q, for the periods t after s up to the
-          next rebalancing
-        - Top Minus Bottom(t) = R(n, t) − R(1, t)
-        - t-Statistic = mean / √(S / T), with S the Newey-West long-run variance (Bartlett weights)
-        - Sharpe Ratio = mean / standard deviation × √(periods per year)
-        - Monotonic relation test: J = min_k (mean R(k + 1) − mean R(k)), its p-value from a stationary bootstrap
-        - Turnover(q, t) = 1/2 × Σ_i |w(i, t) − w̃(i, t − 1)|, with w̃ the previous weights drifted by the returns
+        - w_{i,t} = 1 / N_{q,t}
+        - w_{i,t} = ME_{i,t-1} / sum(j=1..N_{q,t}, ME_{j,t-1})
+        - R_{q,t} = sum(i=1..N_{q,t}, w_{i,t} * R_{i,t})
+        - Top Minus Bottom_t = R_{n,t} - R_{1,t}
+        - S = gamma_0 + 2 * sum(l=1..L, (1 - l / (L + 1)) * gamma_l)
+        - T Statistic = Mean Return / sqrt(S / T)
+        - Sharpe Ratio = Mean Return / Standard Deviation * sqrt(P)
+        - Delta_k = mean(R_{k+1}) - mean(R_k)
+        - J = min(Delta_k)
+        - Drifted Weight_{i,t-1} = w_{i,t-1} * (1 + R_{i,t-1}) / sum(j=1..N, w_{j,t-1} * (1 + R_{j,t-1}))
+        - Turnover_{q,t} = sum(i=1..N, abs(w_{i,t} - Drifted Weight_{i,t-1})) / 2
 
-        The ratios are calculated daily from the closing price where they can be (daily values) and otherwise per
-        statement period. Statement figures apply from the end of each fiscal period, or with point-in-time data
-        from the day they were filed, and the ratio at the end of a period sorts the returns of the periods after
-        it, so no return uses figures that were not known yet. The returns use the dividend and split adjusted
-        close, the market caps the traded close at the end of the previous period. A ticker without a ratio is
-        left out of that sort, and one without a return out of that period.
+        The first weight is the equal weight and the second the value weight. S is the Newey-West long-run
+        variance of a return series with Bartlett weights over L lags (the Newey and West, 1994, rule), gamma_l
+        its autocovariance at lag l, T the number of periods and P the periods per year. J is the monotonic
+        relation test of Patton and Timmermann: the minimum runs over the neighbouring quantiles k from 1 to
+        n - 1, R_k are the returns of quantile k and the p-value comes from a stationary bootstrap. The turnover
+        compares the weights with the previous weights drifted by the returns, with the sums over the N tickers
+        in quantile q in period t or t - 1.
+
+        The ratios are calculated daily from the closing price where they can be (daily values) and otherwise
+        per statement period. Statement figures apply from the end of each fiscal period, or with point-in-time
+        data from the day they were filed, and the ratio at the end of a period sorts the returns of the periods
+        after it, so no return uses figures that were not known yet. The returns use the dividend and split
+        adjusted close, the market caps the traded close at the end of the previous period. A ticker without a
+        ratio is left out of that sort, and one without a return out of that period.
 
         For more information, see the following sources:
 

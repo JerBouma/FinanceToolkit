@@ -236,10 +236,10 @@ class OutputEconomics:
 
         The growth is the source's own figure, published in percent and divided by 100 here.
 
-        The formula is as follows:
+        The formula is as follows, the first line quarter on quarter (the default) and the second year over year:
 
-        - GDP Growth (quarter on quarter) = Real GDP (t) / Real GDP (t-1) - 1
-        - GDP Growth (year over year) = Real GDP (t) / Real GDP (t-4) - 1
+        - GDP Growth = Real GDP / Real GDP(t-1) - 1
+        - GDP Growth = Real GDP / Real GDP(t-4) - 1
 
         Where Real GDP is the seasonally and calendar adjusted GDP in chain-linked volumes.
 
@@ -483,10 +483,11 @@ class OutputEconomics:
         rather than dividing GDP by population manually, which avoids subtle mismatches that can arise
         from differences in population coverage or timing between the two underlying series.
 
+        The GDP is in national currency at constant prices, or in US dollars as converted by the Global Macro Database.
+
         The formula is as follows:
 
-        - Real GDP per Capita = Real Gross Domestic Product / Population, in national currency at constant
-          prices, or in US dollars as converted by the Global Macro Database
+        - Real GDP per Capita = Real Gross Domestic Product / Population
 
         Data comes from the Global Macro Database (GMDB), further information about the
         variable can be found within https://www.globalmacrodata.com/documentation.html
@@ -603,9 +604,9 @@ class OutputEconomics:
 
         The output gap is the OECD's own estimate (the source's figure, divided by 100 here).
 
-        The formula is as follows:
+        Both GDP measures are in real terms. The formula is as follows:
 
-        - Output Gap = (Actual GDP - Potential GDP) / Potential GDP, with both GDP measures in real terms
+        - Output Gap = (Actual GDP - Potential GDP) / Potential GDP
 
         This data is only available on a yearly basis, since the OECD Economic Outlook is
         published as a set of annual projections and estimates.
@@ -859,11 +860,12 @@ class OutputEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The consumption is the total (households, the non-profit institutions serving them and the government), household
+        or government part selected (the total by default).
+
         The formula is as follows:
 
-        - Consumption to GDP Ratio = Final Consumption Expenditure / Nominal GDP, with the total (households, the
-          non-profit institutions serving them and the government), household or government part selected
-          (the total by default)
+        - Consumption to GDP Ratio = Final Consumption Expenditure / Nominal GDP
 
         Also known as: consumption share of GDP.
 
@@ -1087,8 +1089,8 @@ class OutputEconomics:
 
         The formula is as follows:
 
-        - Investment to GDP Ratio = Gross Capital Formation / Nominal GDP, with Gross Capital Formation = Gross Fixed
-          Capital Formation + Change in Inventories
+        - Investment to GDP Ratio = Gross Capital Formation / Nominal GDP
+        - where Gross Capital Formation = Gross Fixed Capital Formation + Change in Inventories
 
         Also known as: investment rate.
 
@@ -1983,10 +1985,11 @@ class OutputEconomics:
         A positive trade balance (a "trade surplus") means a country exports more than it imports, while a negative
         trade balance (a "trade deficit") means a country imports more than it exports.
 
+        Both are the Global Macro Database's figures in millions of national currency (or of US dollars).
+
         The formula is as follows:
 
-        - Trade Balance = Exports of Goods and Services - Imports of Goods and Services, both the Global Macro
-          Database's figures in millions of national currency (or of US dollars)
+        - Trade Balance = Exports of Goods and Services - Imports of Goods and Services
 
         The balance is annual and expressed in millions of national currency, with a negative
         value marking a trade deficit and a positive value a surplus.
@@ -2339,10 +2342,11 @@ class OutputEconomics:
           Edition (BPM6), chapter 7: https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
         - IMF International Investment Position dataset: https://data.imf.org
 
+        The position is taken at the end of the quarter (quarterly data) or the year (yearly data).
+
         The formula is as follows:
 
-        - Net International Investment Position = External Financial Assets - External Liabilities, at the end of the
-          quarter (quarterly data) or the year (yearly data)
+        - Net International Investment Position = External Financial Assets - External Liabilities
 
         Also known as: NIIP, net foreign assets, net external position, net external assets.
 
@@ -2479,13 +2483,16 @@ class OutputEconomics:
 
         The ratio is expressed as a decimal fraction (-0.35 for -35% of GDP).
 
+        The assets and liabilities are in US dollars, the Exchange Rate is the national currency per US dollar at the end
+        of the period and the Nominal GDP is in national currency.
+
         The formula is as follows:
 
-        - Net International Investment Position to GDP Ratio = (External Financial Assets - External Liabilities) in US
-          Dollars x National Currency per US Dollar at the End of the Period / Nominal GDP in National Currency
-        - The position is the stock at the end of the quarter or year; the GDP is summed over the four quarters up to and
-          including that quarter (not seasonally adjusted) for quarterly data or over the calendar year for
-          yearly data
+        - Net International Investment Position to GDP Ratio = (External Financial Assets - External Liabilities)
+          * Exchange Rate / Nominal GDP
+
+        The position is the stock at the end of the quarter or year; the GDP is summed over the four quarters up to and
+        including that quarter (not seasonally adjusted) for quarterly data or over the calendar year for yearly data.
 
         Also known as: NIIP to GDP, net foreign assets to GDP, net external position.
 

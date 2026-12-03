@@ -219,20 +219,23 @@ def get_altman_z_score(
     It is calculated using a combination of four or five weighted business ratios, with the
     coefficients of one of Altman's four models.
 
+    Here X_1 is Working Capital, X_2 Retained Earnings, X_3 Earnings Before Interest and Taxes and X_5 Sales,
+    each divided by Total Assets. X_4 is the market value of equity to total liabilities in the original
+    model (Original Z: public manufacturers, Altman 1968) and the book value of equity to total liabilities
+    in the private model (Private Z: private manufacturers, Altman 1983), the non-manufacturing model (Non
+    Manufacturing Z: non-manufacturers, Altman, Hartzell and Peck 1995, with no sales term) and the emerging
+    market model (Emerging Z: emerging market companies, Altman 2005).
+
     The formulas are as follows:
 
-        - Original (public manufacturers, Altman 1968): Z = 1.2 X1 + 1.4 X2 + 3.3 X3 + 0.6 X4 + 1.0 X5,
-        with X4 the market value of equity to total liabilities. Distress below 1.81, safe above 2.99.
-        - Private (private manufacturers, Altman 1983): Z' = 0.717 X1 + 0.847 X2 + 3.107 X3 + 0.420 X4 +
-        0.998 X5, with X4 the book value of equity to total liabilities. Distress below 1.23, safe above 2.90.
-        - Non-manufacturing (non-manufacturers, Altman, Hartzell and Peck 1995): Z'' = 6.56 X1 + 3.26 X2 +
-        6.72 X3 + 1.05 X4, with X4 the book value of equity to total liabilities and no sales term.
-        Distress below 1.10, safe above 2.60.
-        - Emerging (emerging market companies, Altman 2005): Z''-EM = 3.25 + Z''. Distress below 4.35, safe
-        above 5.85.
+        - Original Z = 1.2 * X_1 + 1.4 * X_2 + 3.3 * X_3 + 0.6 * X_4 + 1.0 * X_5
+        - Private Z = 0.717 * X_1 + 0.847 * X_2 + 3.107 * X_3 + 0.420 * X_4 + 0.998 * X_5
+        - Non Manufacturing Z = 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+        - Emerging Z = 3.25 + Non Manufacturing Z
 
-    Here X1 is Working Capital, X2 Retained Earnings, X3 Earnings Before Interest and Taxes and X5 Sales, each
-    divided by Total Assets.
+    The zones are: original, distress below 1.81 and safe above 2.99; private, distress below 1.23 and safe
+    above 2.90; non-manufacturing, distress below 1.10 and safe above 2.60; emerging, distress below 4.35 and
+    safe above 5.85.
 
     Args:
         working_capital_to_total_assets_ratio (float | pd.Series | pd.DataFrame): The Working Capital to Total

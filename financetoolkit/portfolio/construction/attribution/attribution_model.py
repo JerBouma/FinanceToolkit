@@ -48,12 +48,17 @@ def get_brinson_fachler_attribution(
     much the allocation and the selection per segment added.
 
     The excess return is split into allocation, selection and interaction effects per
-    segment (Brinson and Fachler, 1985; Brinson, Hood and Beebower, 1986):
+    segment (Brinson and Fachler, 1985; Brinson, Hood and Beebower, 1986). The formula is as
+    follows, with w_p and w_b the portfolio and benchmark weights of a segment, r_p and r_b
+    its portfolio and benchmark returns and R_b the return of the benchmark as a whole:
 
-    - Allocation = (w_p - w_b) x (r_b - R_b): the reward for over- or underweighting
-      segments that beat or lag the benchmark as a whole.
-    - Selection = w_b x (r_p - r_b): the reward for picking better assets within a segment.
-    - Interaction = (w_p - w_b) x (r_p - r_b): the joint effect of both decisions.
+    - Allocation = (w_p - w_b) * (r_b - R_b)
+    - Selection = w_b * (r_p - r_b)
+    - Interaction = (w_p - w_b) * (r_p - r_b)
+
+    The allocation is the reward for over- or underweighting segments that beat or lag the
+    benchmark as a whole, the selection the reward for picking better assets within a
+    segment and the interaction the joint effect of both decisions.
 
     Here w are segment weights, r segment returns and R_b the benchmark's total return. The
     three effects add up to the portfolio return minus the benchmark return. A segment held
@@ -152,17 +157,23 @@ def get_linking_coefficients(
     Returns compound over time while excess returns of sub-periods do not add up to the
     excess return over the whole range, so each sub-period's effects are scaled such that
     the linked effects sum to R - B, with R and B the portfolio and benchmark returns
-    compounded over all T sub-periods:
+    compounded over all T sub-periods and R_t and B_t those of sub-period t. The formula is
+    as follows:
 
-    - Cariño (1999): coefficient_t = k_t / K, with
-      k_t = [ln(1 + R_t) - ln(1 + B_t)] / (R_t - B_t) and
-      K = [ln(1 + R) - ln(1 + B)] / (R - B), where k_t = 1 / (1 + R_t) when R_t = B_t
-      and K = 1 / (1 + R) when R = B (the limits of both ratios).
-    - Menchero (2000): coefficient_t = M + α_t, with
-      M = [(R - B) / T] / [(1 + R)^(1 / T) - (1 + B)^(1 / T)] and
-      α_t = [R - B - M x Σ (R_s - B_s)] / Σ (R_s - B_s)² x (R_t - B_t), where
-      M = (1 + R)^((T - 1) / T) when R = B (its limit). M is the average scaling and
-      α_t the smallest corrections (in the sum of squares) that make the effects add up.
+    - Coefficient_t = k_t / K
+    - k_t = (ln(1 + R_t) - ln(1 + B_t)) / (R_t - B_t) if R_t != B_t
+    - k_t = 1 / (1 + R_t) if R_t = B_t
+    - K = (ln(1 + R) - ln(1 + B)) / (R - B) if R != B
+    - K = 1 / (1 + R) if R = B
+    - Coefficient_t = M + alpha_t
+    - M = ((R - B) / T) / ((1 + R)^(1 / T) - (1 + B)^(1 / T)) if R != B
+    - M = (1 + R)^((T - 1) / T) if R = B
+    - alpha_t = (R - B - M * sum(s=1..T, R_s - B_s)) / sum(s=1..T, (R_s - B_s)^2) * (R_t - B_t)
+
+    The first Coefficient_t, with k_t and K, is Cariño's (1999) and the second, with M and
+    alpha_t, Menchero's (2000); the lines for R_t = B_t and R = B are the limits of the
+    ratios. M is the average scaling and α_t the smallest corrections (in the sum of
+    squares) that make the effects add up.
 
     Both make Σ coefficient_t x (R_t - B_t) equal R - B. Cariño's scaling follows the
     logarithmic excess return of each sub-period; Menchero's stays as close as possible to
@@ -238,9 +249,10 @@ def get_linked_brinson_fachler_attribution(
 
     Every sub-period gets its own attribution with the weights at its start
     (get_brinson_fachler_attribution), and its effects are scaled with the linking
-    coefficients of get_linking_coefficients and summed:
+    coefficients of get_linking_coefficients and summed. The formula is as follows, over
+    the T sub-periods:
 
-    - Linked Effect = Σ_t coefficient_t x Effect_t
+    - Linked Effect = sum(t=1..T, Coefficient_t * Effect_t)
 
     The linked Total Effects add up to the compounded portfolio return minus the compounded
     benchmark return over the whole range. A segment without a benchmark return in a
@@ -636,14 +648,23 @@ def get_factor_attribution(
 
     How much of it the factor exposures earned and how much the assets earned on their own,
     the risk model attribution of Grinold and Kahn (2000). The portfolio's exposure to
-    factor f is the weighted sum of the loadings of its assets, x_f,t = Σ_i w_i,t β_i,f, and
+    factor f is the weighted sum of the loadings of its assets.
 
-    - Contribution_f,t = x_f,t F_f,t, the return earned through factor f
-    - Common Return_t = Σ_f Contribution_f,t
-    - Specific Return_t = R_t - Common Return_t, with R_t = Σ_i w_i,t r_i,t
-    - Tilt Return_t = Σ_f mean(x_f) F_f,t, the return of the average exposure
-    - Timing Return_t = Common Return_t - Tilt Return_t, the return of moving the
-      exposures around their average
+    The formula is as follows, with w_{i,t} and r_{i,t} the weight and return of each of the
+    N assets in period t, beta_{i,f} its loading on each of the K factors f and F_{f,t} the
+    factor returns:
+
+    - x_{f,t} = sum(i=1..N, w_{i,t} * beta_{i,f})
+    - Contribution_{f,t} = x_{f,t} * F_{f,t}
+    - Common Return_t = sum(f=1..K, Contribution_{f,t})
+    - Specific Return_t = R_t - Common Return_t
+    - where R_t = sum(i=1..N, w_{i,t} * r_{i,t})
+    - Tilt Return_t = sum(f=1..K, bar(x_f) * F_{f,t})
+    - Timing Return_t = Common Return_t - Tilt Return_t
+
+    The contribution is the return earned through factor f, the tilt return that of the
+    average exposure bar(x_f) and the timing return that of moving the exposures around
+    their average.
 
     See Grinold, R. C. and Kahn, R. N. (2000), "Active Portfolio Management", 2nd edition,
     McGraw-Hill, chapter 17.

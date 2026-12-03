@@ -60,7 +60,7 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Tail Ratio = |Quantile(Returns, 1 - alpha)| / |Quantile(Returns, alpha)|
+        - Tail Ratio = abs(Quantile(Returns, 1 - alpha)) / abs(Quantile(Returns, alpha))
 
         The quantiles interpolate linearly, and a left-tail quantile of 0 gives NaN.
 
@@ -208,7 +208,7 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Skewness = n / ((n - 1) * (n - 2)) * Σ ((Return - Mean) / Std)^3
+        - Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, ((Return_t - Mean) / Std)^3)
 
         Where n is the number of returns and Std the sample standard deviation (with n - 1 in the
         denominator), which is the bias-adjusted sample skewness (G1) of pandas and Excel's SKEW.
@@ -365,8 +365,9 @@ class DistributionRisk:
         The formula is as follows:
 
         - Kurtosis = Excess Kurtosis + 3
-        - Excess Kurtosis = n(n + 1) / ((n - 1)(n - 2)(n - 3)) * Σ z^4 - 3(n - 1)^2 / ((n - 2)(n - 3))
-        - z = (Return - Mean) / Std
+        - Excess Kurtosis = n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * sum(t=1..n, z_t^4) - 3 * (n - 1)^2 / ((n - 2)
+          * (n - 3))
+        - z_t = (Return_t - Mean) / Std
 
         Where n is the number of returns and Std the sample standard deviation (with n - 1 in the
         denominator), which is the bias-adjusted sample excess kurtosis (G2) of pandas and Excel's KURT.
@@ -519,25 +520,29 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Hill Shape (xi) = (1 / k) * Σ (ln X_(i) - ln X_(k+1)) for i = 1, ..., k
-        - Hill Tail Index = 1 / xi
-        - Standard Error = Hill Tail Index / √k
+        - Hill Shape = sum(i=1..k, ln(X_i) - ln(X_{k+1})) / k
+        - Hill Tail Index = 1 / Hill Shape
+        - Standard Error = Hill Tail Index / sqrt(k)
 
-        Where X_(1) >= X_(2) >= ... are the strictly positive losses (the negated returns, or the returns
+        Where X_1 >= X_2 >= ... are the strictly positive losses (the negated returns, or the returns
         themselves for the right tail) sorted from large to small, and k is the number of order statistics used:
-        int(0.1 * the number of positive losses) by default, or `k` itself when it is an integer.
+        int(0.1 * the number of positive losses) by default, or `k` itself when it is an integer. The Hill Shape
+        is the shape xi of the tail.
 
         Pickands' estimator and the moment estimator of Dekkers, Einmahl and de Haan use the same order
         statistics and also hold for tails that are not heavy (a shape of 0 or below, where the Hill
         estimator assumes a heavy tail). Pickands' estimator is simple but noisy and needs 4k losses; the
-        moment estimator adds the second moment of the log ratios to the Hill estimator:
+        moment estimator adds the second moment of the log ratios to the Hill estimator. The formula for these
+        two is as follows, with xi the shape of each:
 
-        - Pickands Shape (xi) = (1 / ln 2) * ln((X_(k) - X_(2k)) / (X_(2k) - X_(4k)))
-        - Moment Shape (xi) = M_1 + 1 - 0.5 / (1 - M_1² / M_2), with M_j = (1 / k) * Σ (ln X_(i) - ln X_(k+1))^j
-        - Tail Index = 1 / xi, for a positive xi
+        - Pickands Shape = ln((X_k - X_{2k}) / (X_{2k} - X_{4k})) / ln(2)
+        - Moment Shape = M_1 + 1 - 0.5 / (1 - M_1^2 / M_2)
+        - M_j = sum(i=1..k, (ln(X_i) - ln(X_{k+1}))^j) / k
+        - Tail Index = 1 / xi if xi > 0
+        - Pickands Standard Error = xi * sqrt(2^(2 * xi + 1) + 1) / (2 * (2^xi - 1) * ln(2) * sqrt(k))
+        - Moment Standard Error = sqrt(1 + xi^2) / sqrt(k) if xi > 0
 
-        For these two the Standard Error is that of the shape: xi * √(2^(2 xi + 1) + 1) / (2 (2^xi - 1) ln 2)
-        / √k for Pickands and √(1 + xi²) / √k for the moment estimator (de Haan and Ferreira, 2006).
+        For these two the Standard Error is that of the shape (de Haan and Ferreira, 2006).
 
         For more information about the method, see the following papers:
 
@@ -649,10 +654,12 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Bin of a return = floor(Return / Bin Width + 0.5)
-        - Bin Center = Bin × Bin Width
-        - Count = the number of returns in the bin, or that number divided by the asset's
-          number of returns when relative
+        - Bin = floor(Return / Bin Width + 0.5)
+        - Bin Center = Bin * Bin Width
+        - Relative Count = Count / n
+
+        Where Bin is the bin of a return, Count the number of returns in the bin and n the asset's number of
+        returns. With `relative`, the result is the Relative Count.
 
         Also known as: return histogram, frequency distribution of returns.
 
@@ -737,9 +744,10 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Variance = Var(Daily Returns within the period) * Trading Days per Period
+        - Variance = var(Daily Return) * Trading Days per Period
 
-        Where Var is the sample variance (with n - 1 in the denominator) and the trading days per period are 252 / 52
+        Where var is the sample variance (with n - 1 in the denominator) of the daily returns within the period and
+        the trading days per period are 252 / 52
         (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly). A ticker with returns on weekends, such as
         a cryptocurrency, has a return on every calendar day and uses 365 days a year instead (365 / 52 weekly). With
         `rolling`, the result is the sample variance of the last `rolling` returns of the chosen period itself,
@@ -856,7 +864,7 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Mean Absolute Deviation = Σ |Return_t - Mean| / n
+        - Mean Absolute Deviation = sum(t=1..n, abs(Return_t - Mean)) / n
 
         Where the returns are the n daily returns within each period, without scaling to the period length.
 
@@ -1105,7 +1113,7 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - ACF(k) = Σ (r_t - Mean) * (r_(t+k) - Mean) / Σ (r_t - Mean)^2
+        - ACF(k) = sum(t=1..n-k, (r_t - Mean) * (r(t+k) - Mean)) / sum(t=1..n, (r_t - Mean)^2)
 
         Where r_t are the n daily returns (missing values dropped), the numerator runs over t = 1, ..., n - k,
         the denominator over all n returns, and k = 1, ..., `lags` (10 by default). A lag of n or more has
@@ -1199,26 +1207,41 @@ class DistributionRisk:
         few years is within estimation noise rather than evidence of a tradable pattern, so the
         exponent is mostly of use to compare assets or periods (with `rolling`) with each other.
 
-        The methods are as follows:
+        The formula for the generalized Hurst exponent (Di Matteo, Aste and Dacorogna, 2005), on the log prices
+        X = ln(P) with d_t every overlapping difference over tau periods, is as follows:
 
-        - Generalized (Di Matteo, Aste and Dacorogna, 2005), on the log prices X = ln P:
-          K_q(tau) = Mean(abs(d - Mean(d))^q) of the differences d = X_(t+tau) - X_t, and
-          ln K_q(tau) = c + q * H(q) * ln tau, fitted by least squares over tau = 2, ..., 20.
-          With q = 2 this is the slope of the log standard deviation (with n in the denominator) of the lagged
-          differences on the log lag. A list of q gives H(q) per q: for fat-tailed returns H(1)
-          above H(2) points to multifractality.
-        - Rescaled range (Hurst, 1951; Anis and Lloyd, 1976; Peters, 1994), on the log returns
-          x: within windows of n returns, R/S = (Max(Y) - Min(Y)) / Std(x) with Y the cumulative
-          deviations from the window mean and Std the population standard deviation; (R/S)(n)
-          its average over the floor(N / n) windows, and H = 0.5 + slope of
-          ln (R/S)(n) - ln E[R/S](n) on ln n, with E[R/S](n) = ((n - 0.5) / n) *
-          Gamma((n - 1) / 2) / (Sqrt(pi) * Gamma(n / 2)) * Sum(Sqrt((n - i) / i), i = 1, ..., n - 1)
-          the expected rescaled range of independent returns. Without the correction, H is the
-          slope of ln (R/S)(n) on ln n.
-        - Detrended fluctuation (Peng et al., 1994), on the log returns x: the profile
-          Y_k = Sum(x_i - Mean(x)) is cut into windows of n, a straight line (a polynomial of
-          degree `order`) is fitted and removed in every window, F(n) = Sqrt(Mean(residual^2))
-          and H (alpha) = slope of ln F(n) on ln n.
+        - d_t = X(t+tau) - X_t
+        - K_q(tau) = mean(abs(d_t - mean(d_t))^q)
+        - ln(K_q(tau)) = c + q * H(q) * ln(tau)
+
+        The last line is fitted by least squares over tau = 2, ..., `max_lag` (20 by default). With q = 2 this
+        is the slope of the log standard deviation (with n in the denominator) of the lagged differences on the
+        log lag. A list of q gives H(q) per q: for fat-tailed returns H(1) above H(2) points to multifractality.
+
+        The formula for the rescaled range (Hurst, 1951; Anis and Lloyd, 1976; Peters, 1994), on the log returns
+        x within windows of n returns, is as follows:
+
+        - Y_k = sum(i=1..k, x_i - mean(x))
+        - RS = (max(Y) - min(Y)) / S
+        - Corrected H = 0.5 + Slope(ln(Average RS(n)) - ln(Expected RS(n)), ln(n))
+        - H = Slope(ln(Average RS(n)), ln(n))
+        - Expected RS(n) = ((n - 0.5) / n) * Gamma((n - 1) / 2) / (sqrt(pi) * Gamma(n / 2)) * sum(i=1..n-1, sqrt((n - i)
+          / i))
+
+        Where Y are the cumulative deviations from the window mean, S the population standard deviation of x in
+        the window, RS the rescaled range R/S, Average RS(n) its average over the floor(N / n) windows,
+        Slope(y, x) the least squares slope of y on x, Gamma the gamma function and Expected RS(n) the expected
+        rescaled range of independent returns. The Corrected H is the default; without the correction the
+        exponent is H.
+
+        The formula for the detrended fluctuation (Peng et al., 1994), on the log returns x, is as follows:
+
+        - Y_k = sum(i=1..k, x_i - mean(x))
+        - F(n) = sqrt(mean((Y_k - Y_n(k))^2))
+        - H = Slope(ln(F(n)), ln(n))
+
+        Where the profile Y is cut into windows of n, Y_n(k) is the straight line (a polynomial of degree
+        `order`) fitted in every window, the mean runs over all windows and H is the scaling exponent alpha.
 
         The window sizes n of the rescaled range and the detrended fluctuation grow by 20% from
         10 up to a tenth of the observations, so every size has at least ten windows.
@@ -1415,16 +1438,32 @@ class DistributionRisk:
         Petrosian from how often it turns. Price paths are close to random walks, so the
         dimensions are mostly of use to compare assets or periods (with `rolling`).
 
-        The methods are as follows (on the log prices x of N periods):
+        The methods work on the log prices x of N periods.
 
-        - Higuchi (1988): L_m(k) = Sum(abs(x_(m + i*k) - x_(m + (i - 1)*k))) * (N - 1) /
-          (floor((N - m) / k) * k) / k, L(k) = Mean(L_m(k)) over m = 1, ..., k, and
-          FD = -slope of ln L(k) on ln k over k = 1, ..., kmax.
-        - Katz (1988): FD = log10(n) / (log10(n) + log10(d / L)), with L = Sum(abs(x_(i+1) - x_i))
-          the length of the path, d = Max(abs(x_i - x_1)) its largest distance from the start
-          and n = N - 1 the number of steps.
-        - Petrosian (1995): FD = log10(N) / (log10(N) + log10(N / (N + 0.4 * N_delta))), with
-          N_delta the number of sign changes of the returns (a return of 0 interrupts one).
+        The formula for the Higuchi dimension (Higuchi, 1988) is as follows:
+
+        - L_m(k) = sum(i=1..floor((N - m) / k), abs(x_{m+ik} - x_{m+ik-k})) * (N - 1) / (floor((N - m) / k) * k) / k
+        - L(k) = mean(L_m(k))
+        - FD = -Slope(ln(L(k)), ln(k))
+
+        Where x_{m+ik} is the observation m + i * k, the mean runs over m = 1, ..., k and Slope(y, x) is the least
+        squares slope of y on x over k = 1, ..., kmax.
+
+        The formula for the Katz dimension (Katz, 1988) is as follows:
+
+        - L = sum(i=1..N-1, abs(x_{i+1} - x_i))
+        - d = max(abs(x_i - x_1))
+        - n = N - 1
+        - FD = log(n) / (log(n) + log(d / L))
+
+        Where L is the length of the path, d its largest distance from the start and n the number of steps.
+
+        The formula for the Petrosian dimension (Petrosian, 1995) is as follows:
+
+        - FD = log(N) / (log(N) + log(N / (N + 0.4 * N_delta)))
+
+        Where N_delta is the number of sign changes of the returns (a return of 0 interrupts one). The logarithms
+        of Katz and Petrosian have base 10 in the sources, which cancels out in the ratios.
 
         For more information, see the following sources:
 
@@ -1539,13 +1578,13 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - X_i = [x_i, x_(i + tau), ..., x_(i + (m - 1) * tau)], the delay embedding of the log returns
-        - C(r) = 2 / (M * (M - 1)) * Sum(1[||X_i - X_j|| < r], i < j), the share of the M * (M - 1) / 2
-          pairs of vectors closer than r
-        - D2 = slope of ln C(r) on ln r
+        - C(r) = 2 * N_r / (M * (M - 1))
+        - D_2 = Slope(ln(C(r)), ln(r))
 
-        with ||.|| the Euclidean norm and, by default, the radii (3% apart) at which C(r) lies
-        between 0.0001 and 0.01.
+        Where X_i = (x_i, x_{i+tau}, ..., x_{i+(m-1)tau}) are the M vectors of the delay embedding of the log
+        returns, N_r the number of pairs i < j with Norm(X_i - X_j) < r, so C(r) is the share of the
+        M * (M - 1) / 2 pairs of vectors closer than r, Norm the Euclidean norm and Slope(y, x) the least squares
+        slope of y on x, by default over the radii (3% apart) at which C(r) lies between 0.0001 and 0.01.
 
         For more information, see the following sources:
 
@@ -1644,17 +1683,27 @@ class DistributionRisk:
         daily returns, the estimate is not 0 but depends on the embedding, so the exponent is
         mostly of use to compare assets or periods with each other.
 
-        The methods are as follows (X_i the delay embedding of the log returns x):
+        The methods work on the delay embedding X_i of the log returns x.
 
-        - Rosenstein, Collins and De Luca (1993): every vector X_i is paired with its nearest
-          neighbour X_j (Euclidean) at least `min_separation` periods away, y(k) = Mean(ln
-          ||X_(i+k) - X_(j+k)||) for k = 0, ..., trajectory_length - 1, and lambda_1 = slope of
-          y(k) on k, the largest exponent.
-        - Eckmann, Kamphorst, Ruelle and Ciliberto (1986): with m = (embedding - 1) /
-          (matrix_dimension - 1), a linear map T_i from X_i = [x_i, x_(i + m), ...] to X_(i+m)
-          is fitted by least squares on the min_neighbors nearest neighbours (Chebyshev); the
-          maps are multiplied along the path with a QR decomposition T_i Q_(i-m) = Q_i R_i and
-          lambda_k = Mean(ln abs(R_i,kk)) / m, the `matrix_dimension` largest exponents.
+        The formula for the method of Rosenstein, Collins and De Luca (1993) is as follows, with J the nearest
+        neighbour of X_i (Euclidean) at least `min_separation` periods away:
+
+        - y(k) = mean(ln(Norm(X_{i+k} - X_{J+k})))
+        - lambda_1 = Slope(y(k), k)
+
+        Where Norm is the Euclidean norm, k = 0, ..., `trajectory_length` - 1, Slope(y, x) the least squares slope
+        of y on x and lambda_1 the largest exponent.
+
+        The method of Eckmann, Kamphorst, Ruelle and Ciliberto (1986) fits a linear map T_i from
+        X_i = (x_i, x_{i+m}, ...) to X_{i+m} by least squares on the `min_neighbors` nearest neighbours
+        (Chebyshev) and multiplies the maps along the path with a QR decomposition. The formula for it is as
+        follows:
+
+        - m = (`embedding` - 1) / (`matrix_dimension` - 1)
+        - T_i * Q_{i-m} = Q_i * R_i
+        - lambda_k = mean(ln(abs(R_{i,kk}))) / m
+
+        Where R_{i,kk} is the k-th diagonal element of R_i and lambda_k the `matrix_dimension` largest exponents.
 
         For more information, see the following sources:
 
@@ -1801,8 +1850,8 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Lower Partial Moment = Σ max(MAR - Return_t, 0)^order / n
-        - Upper Partial Moment = Σ max(Return_t - MAR, 0)^order / n
+        - Lower Partial Moment = sum(t=1..n, max(MAR - Return_t, 0)^`order`) / n
+        - Upper Partial Moment = sum(t=1..n, max(Return_t - MAR, 0)^`order`) / n
 
         Where n is the number of all returns, so the returns on the other side of the MAR count as zero
         rather than being left out. Of order 0 the moment counts the returns strictly below (or above)
@@ -1968,7 +2017,7 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Central Moment = Σ (Return_t - Mean)^order / n
+        - Central Moment = sum(t=1..n, (Return_t - Mean)^`order`) / n
 
         Where Mean is the average return and n the number of returns of the sample (the population moment,
         without a bias adjustment).
@@ -2223,7 +2272,7 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - Gini Mean Difference = Σ_i Σ_j |Return_i - Return_j| / (n * (n - 1))
+        - Gini Mean Difference = sum(i=1..n, sum(j=1..n, abs(Return_i - Return_j))) / (n * (n - 1))
 
         Where the double sum runs over every pair of the n returns. It is calculated as an ordered weighted
         average (OWA) of the returns sorted from low to high, with weight 2 * (2i - 1 - n) / (n * (n - 1))
@@ -2354,11 +2403,13 @@ class DistributionRisk:
 
         The formula is as follows (with the default alpha of 0.05 and 100 points):
 
-        - Tail Gini = Σ_j c_j * CVaR(alpha_j)
-        - c_1 = alpha_2 * alpha_1 / alpha^2, c_j = (alpha_(j+1) - alpha_(j-1)) * alpha_j / alpha^2 and
-          c_m = (alpha_m - alpha_(m-1)) / alpha
+        - Tail Gini = sum(j=1..m, c_j * CVaR(alpha_j))
+        - c_1 = alpha_2 * alpha_1 / alpha^2
+        - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
+        - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-        Where alpha_1 < ... < alpha_m = alpha are m = `points` evenly spaced tail probabilities from
+        Where c_j for j = 2, ..., m - 1 is the third line, alpha_1 < ... < alpha_m = alpha are m = `points`
+        evenly spaced tail probabilities from
         0.0001 to alpha and CVaR(alpha_j) is the average of the alpha_j share of the lowest returns, the
         return at the boundary counting with its fraction (the ordered weighted average of Cajas 2021).
         The result is a return, negative for a loss, as the Conditional Value at Risk of the Toolkit is.
@@ -2502,15 +2553,16 @@ class DistributionRisk:
 
         - Range = max(Return) - min(Return)
         - VaR Range = Quantile(Return, 1 - beta) - Quantile(Return, alpha)
-        - CVaR Range = mean(Return >= Quantile(Return, 1 - beta)) - mean(Return <= Quantile(Return, alpha))
-        - Tail Gini Range = Tail Gini of the gains (beta) - Tail Gini of the losses (alpha)
-        - EVaR Range = EVaR of the gains (beta) - EVaR of the losses (alpha)
+        - CVaR Range = -CVaR(-Return, beta) - CVaR(Return, alpha)
+        - Tail Gini Range = -Tail Gini(-Return, beta) - Tail Gini(Return, alpha)
+        - EVaR Range = -EVaR(-Return, beta) - EVaR(Return, alpha)
 
         Where the quantiles are interpolated linearly and the CVaR is the average of the returns beyond the
-        quantile, as in the historic `get_value_at_risk` and `get_conditional_value_at_risk`, the Tail
-        Gini is that of `get_tail_gini` and the EVaR the historic one of `get_entropic_value_at_risk`,
-        each measured on the negated returns for the gains. The result is a
-        positive decimal.
+        quantile (the returns at or below Quantile(Return, alpha) for the losses and at or above
+        Quantile(Return, 1 - beta) for the gains), as in the historic `get_value_at_risk` and
+        `get_conditional_value_at_risk`, the Tail Gini is that of `get_tail_gini` and the EVaR the historic one
+        of `get_entropic_value_at_risk`, each a return, negative for a loss, and measured on the negated returns
+        for the gains. The result is a positive decimal.
 
         For more information, see the following sources:
 
@@ -2660,13 +2712,14 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - L-moment λ_k = Σ_i w_i * Return_(i)
-        - w_i = Σ_j (-1)^j * C(k - 1, j) * C(i - 1, k - 1 - j) * C(n - i, j) / (k * C(n, k))
-        - L-moment ratio τ_k = λ_k / λ_2 for k >= 3 and τ_2 = λ_2 / λ_1 (the L-CV)
+        - lambda_k = sum(i=1..n, w_i * Return_i)
+        - w_i = sum(j=0..k-1, (-1)^j * C(k - 1, j) * C(i - 1, k - 1 - j) * C(n - i, j)) / (k * C(n, k))
+        - tau_k = lambda_k / lambda_2 if k >= 3
+        - tau_2 = lambda_2 / lambda_1
 
-        Where Return_(i) is the i-th lowest of the n returns, k the order, C the binomial coefficient and j
-        runs from 0 to k - 1. These are Hosking's unbiased sample L-moments, written as an ordered weighted
-        average as in Cajas (2021).
+        Where lambda_k is the L-moment, tau_k the L-moment ratio (tau_2 the L-CV), Return_i the i-th lowest of the n
+        returns, k the order and C the binomial coefficient. These are Hosking's unbiased sample L-moments, written as
+        an ordered weighted average as in Cajas (2021).
 
         For more information, see the following sources:
 
@@ -2805,10 +2858,14 @@ class DistributionRisk:
 
         The formula is as follows:
 
-        - L-moment Convex Risk Measure = Σ_k φ_k * (-1)^k * λ_k for k = 2, ..., order
-        - Σ φ_k = 1, 0 <= φ_k <= max_weight and φ_k >= φ_(k+1)
+        - L Moment Convex Risk Measure = sum(k=2..`order`, phi_k * (-1)^k * lambda_k)
+        - sum(k=2..`order`, phi_k) = 1
+        - phi_k >= 0
+        - phi_k <= `max_weight`
+        - phi_k >= phi_{k+1}
 
-        Where λ_k is the L-moment of order k (`get_l_moment`) and the φ_k follow from the method: the minimum squared
+        Where lambda_k is the L-moment of order k (`get_l_moment`), the last four lines are the constraints on the
+        weights and the phi_k follow from the method: the minimum squared
         differences method minimizes the squared differences between the neighbouring weights of the ordered weighted
         average, the minimum sum of squares method the sum of its squared weights and the constant relative risk
         aversion method sets φ_k in proportion to Π_(i=1..k-1) (risk_aversion + i - 1) / k!, after which the ordered

@@ -89,15 +89,21 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Realized Variance: rₜ²
-        - EWMA forecast: σₜ² = λ·σₜ₋₁² + (1 - λ)·rₜ₋₁², with λ = `lambda_` (0.94 by default), so
-          the forecast for t uses returns up to t - 1
-        - Rolling forecast: the sample variance (ddof=1) of the `window` (22 by default)
-          returns up to t - 1
-        - dₜ = L(rₜ² - f_a,ₜ) - L(rₜ² - f_b,ₜ), with L(e) = e² (squared loss) or |e| (absolute loss)
-        - DM = mean(d) / √(γ₀ / n)·√((n - 1) / n), with γ₀ = (1 / n)·Σ(dₜ - mean(d))² and the Harvey,
-          Leybourne and Newbold (1997) correction for a one-step horizon
-        - P-Value = 2·P(T > |DM|) for a Student-t distribution with n - 1 degrees of freedom
+        - Realized Variance_t = r_t^2
+        - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
+        - d_t = L(r_t^2 - f_{a,t}) - L(r_t^2 - f_{b,t})
+        - L(e) = e^2
+        - L(e) = abs(e)
+        - DM = mean(d) / sqrt(gamma_0 / n) * sqrt((n - 1) / n)
+        - gamma_0 = sum(t=1..n, (d_t - mean(d))^2) / n
+        - P Value = 2 * (1 - T_{n-1}(abs(DM)))
+
+        with sigma_t^2 the EWMA forecast, lambda = `lambda_` (0.94 by default), so the forecast for
+        t uses returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the
+        `window` (22 by default) returns up to t - 1. f_{a,t} and f_{b,t} are the two forecasts,
+        and the loss L is squared (e^2) or absolute (abs(e)). DM includes the Harvey, Leybourne
+        and Newbold (1997) correction for a one-step horizon, and T_{n-1} is the distribution
+        function of the Student-t distribution with n - 1 degrees of freedom.
 
         For more information about the method, see the following papers:
 
@@ -227,16 +233,20 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Realized Variance: rₜ²
-        - EWMA forecast: σₜ² = λ·σₜ₋₁² + (1 - λ)·rₜ₋₁², with λ = `lambda_` (0.94 by default), so the
-          forecast for t uses returns up to t - 1
-        - Rolling forecast: the sample variance (ddof=1) of the `window` (22 by default) returns up
-          to t - 1
-        - rₜ² = a + b·σ̂ₜ² + eₜ, fitted by least squares
-        - F = W / 2, with W = (β̂ - (0, 1)')'Cov(β̂)⁻¹(β̂ - (0, 1)') the Wald statistic of a = 0 and
-          b = 1, F-distributed with 2 and n - 2 degrees of freedom
-        - Cov(β̂) is the ordinary least squares covariance, or the Newey-West covariance with
-          `lags` lags (0 by default)
+        - Realized Variance_t = r_t^2
+        - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
+        - r_t^2 = a + b * hat(sigma_t)^2 + e_t
+        - W = D' * cov(hat(beta))^(-1) * D
+        - where D = hat(beta) - beta_0
+        - F = W / 2
+
+        with sigma_t^2 the EWMA forecast, lambda = `lambda_` (0.94 by default), so the forecast for
+        t uses returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the
+        `window` (22 by default) returns up to t - 1. The regression is fitted by least squares
+        with hat(beta) = (a, b)' and beta_0 = (0, 1)', so W is the Wald statistic of a = 0 and
+        b = 1, and F is F-distributed with 2 and n - 2 degrees of freedom. cov(hat(beta)) is the
+        ordinary least squares covariance, or the Newey-West covariance with `lags` lags (0 by
+        default).
 
         For more information about the method, see the following papers:
 
@@ -359,13 +369,18 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Historical average: ŷ₁,ₜ = the mean of the `window` (252 by default) returns up to t - 1
-        - AR(1): ŷ₂,ₜ = a + b·rₜ₋₁, with a and b fitted by least squares on the `window` pairs of
-          returns up to t - 1
-        - fₜ = (rₜ - ŷ₁,ₜ)² - ((rₜ - ŷ₂,ₜ)² - (ŷ₁,ₜ - ŷ₂,ₜ)²)
-        - CW = mean(f) / SE(mean(f)), with SE = s / √n (ddof = 1) or its Newey-West version with
-          `lags` lags (0 by default)
-        - P-Value = 1 - Φ(CW), one-sided
+        - hat(y_{1,t}) = sum(i=1..`window`, r(t-i)) / `window`
+        - hat(y_{2,t}) = a + b * r(t-1)
+        - f_t = (r_t - hat(y_{1,t}))^2 - ((r_t - hat(y_{2,t}))^2 - (hat(y_{1,t}) - hat(y_{2,t}))^2)
+        - CW = mean(f) / SE(mean(f))
+        - SE(mean(f)) = s / sqrt(n)
+        - P Value = 1 - Phi(CW)
+
+        with hat(y_{1,t}) the historical average of the `window` (252 by default) returns up to
+        t - 1 and hat(y_{2,t}) the AR(1) forecast, with a and b fitted by least squares on the
+        `window` pairs of returns up to t - 1. s is the standard deviation of f (ddof = 1); with
+        `lags` above 0 (0 by default) the standard error is its Newey-West version. The p-value
+        is one-sided, with Phi the standard normal distribution function.
 
         For more information about the method, see the following papers:
 
@@ -486,12 +501,17 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - yₜ₊ₕ = αₕ + βₕ·sₜ + Σ(l=1..p) (γₕ,ₗ·yₜ₋ₗ + δₕ,ₗ·sₜ₋ₗ) + εₜ₊ₕ for h = 0..H, with y the
-          ticker's `column` (Return by default), s the shock ticker's, H = `periods` (10 by
-          default) and p = `lags` (1 by default)
-        - Cumulative response: Σ(j=0..h) yₜ₊ⱼ on the left instead
-        - Response at horizon h: βₕ, with the band βₕ ± z·SE(βₕ), z = Φ⁻¹((1 + `confidence`) / 2) and
-          SE the Newey-West standard error with h + 1 lags
+        - y(t+h) = alpha_h + beta_h * s_t + sum(l=1..p, gamma_{h,l} * y(t-l) + delta_{h,l} * s(t-l)) + epsilon(t+h)
+        - Y(t+h) = sum(j=0..h, y(t+j))
+        - Lower Band_h = beta_h - z * SE(beta_h)
+        - Upper Band_h = beta_h + z * SE(beta_h)
+        - z = Phi_inv((1 + `confidence`) / 2)
+
+        with y the ticker's `column` (Return by default), s the shock ticker's, h = 0, ..., H,
+        H = `periods` (10 by default) and p = `lags` (1 by default). The cumulative response puts
+        Y(t+h) on the left instead of y(t+h). The response at horizon h is beta_h, with SE the
+        Newey-West standard error with h + 1 lags and Phi_inv the standard normal quantile
+        function.
 
         For more information about the method, see the following paper:
 
@@ -628,11 +648,15 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - y'ₜ = ΔᵈYₜ, the `column` level (Adj Close by default) differenced d times (d = 1 by default)
-        - y'ₜ - μ = Σ(i=1..p) φᵢ·(y'ₜ₋ᵢ - μ) + εₜ + Σ(j=1..q) θⱼ·εₜ₋ⱼ, with p = q = 1 by default and μ the
-          mean (d = 0) or drift (d ≥ 1) of y'ₜ when a constant is added, and μ = 0 otherwise
-        - Fitted by exact Maximum Likelihood via the Kalman filter (statsmodels ARIMA)
-        - Forecast: the conditional mean E[Y_T+h | Y_1..Y_T] for h = 1..`forecast_steps`, in levels
+        - y_t = Delta^d * Y_t
+        - y_t - mu = sum(i=1..p, phi_i * (y(t-i) - mu)) + epsilon_t + sum(j=1..q, theta_j * epsilon(t-j))
+        - hat(Y_{T+h}) = E(Y_{T+h})
+
+        with Y_t the `column` level (Adj Close by default), differenced d times (d = 1 by
+        default), p = q = 1 by default and mu the mean (d = 0) or drift (d >= 1) of y_t when a
+        constant is added, and mu = 0 otherwise. The model is fitted by exact Maximum Likelihood
+        via the Kalman filter (statsmodels ARIMA). The forecast is the conditional mean given
+        Y_1, ..., Y_T for h = 1, ..., `forecast_steps`, in levels.
 
         With `select_order`, every ticker gets its own order from the stepwise search of
         Hyndman and Khandakar (2008), as R's auto.arima does without seasonality:
@@ -788,29 +812,40 @@ class ForecastingEconometrics:
 
         The formula for simple exponential smoothing is as follows:
 
-        - ŷₜ₊ₕ = ℓₜ, with ℓₜ = α·yₜ + (1 - α)·ℓₜ₋₁ and yₜ the `column` series (Adj Close by default)
+        - hat(y_{t+h}) = ell_t
+        - ell_t = alpha * y_t + (1 - alpha) * ell(t-1)
+
+        with y_t the `column` series (Adj Close by default).
 
         The formula for Holt's linear trend is as follows:
 
-        - ŷₜ₊ₕ = ℓₜ + h·bₜ, with ℓₜ = α·yₜ + (1 - α)·(ℓₜ₋₁ + bₜ₋₁) and bₜ = β·(ℓₜ - ℓₜ₋₁) + (1 - β)·bₜ₋₁
+        - hat(y_{t+h}) = ell_t + h * b_t
+        - ell_t = alpha * y_t + (1 - alpha) * (ell(t-1) + b(t-1))
+        - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * b(t-1)
 
         The formula for the damped trend (Gardner and McKenzie, 1985) is as follows:
 
-        - ŷₜ₊ₕ = ℓₜ + (φ + φ² + ... + φʰ)·bₜ, the trend fading by φ (0 < φ < 1) per period
+        - hat(y_{t+h}) = ell_t + sum(i=1..h, phi^i) * b_t
+
+        with the trend fading by phi (0 < phi < 1) per period.
 
         The formula for Holt-Winters (additive season) is as follows:
 
-        - ŷₜ₊ₕ = ℓₜ + h·bₜ + sₜ₊ₕ₋ₘ, with sₜ = γ·(yₜ - ℓₜ₋₁ - bₜ₋₁) + (1 - γ)·sₜ₋ₘ and m the periods in a
-          season; the seasonal states start from a classical decomposition of the first years
-          (the heuristic of Hyndman et al., 2008)
+        - hat(y_{t+h}) = ell_t + h * b_t + s(t+h-m)
+        - s_t = gamma * (y_t - ell(t-1) - b(t-1)) + (1 - gamma) * s(t-m)
+
+        with m the periods in a season; the seasonal states start from a classical
+        decomposition of the first years (the heuristic of Hyndman et al., 2008).
 
         The formula for the Theta method (Assimakopoulos and Nikolopoulos, 2000) is as follows:
 
-        - ŷₜ₊ₕ = ℓₜ + b₀·(h - 1 + 1 / α - (1 - α)ᵗ / α) / 2, the simple exponential smoothing
-          forecast plus half the slope b₀ of a linear trend fitted by least squares, simple
-          exponential smoothing with drift (Hyndman and Billah, 2003); the series is
-          deseasonalized first (by a classical decomposition, multiplicative for positive data) when the
-          autocorrelation at the season is significant at 10%, and reseasonalized after
+        - hat(y_{t+h}) = ell_t + b_0 * (h - 1 + 1 / alpha - (1 - alpha)^t / alpha) / 2
+
+        the simple exponential smoothing forecast plus half the slope b_0 of a linear trend
+        fitted by least squares, simple exponential smoothing with drift (Hyndman and Billah,
+        2003); the series is deseasonalized first (by a classical decomposition, multiplicative
+        for positive data) when the autocorrelation at the season is significant at 10%, and
+        reseasonalized after.
 
         The parameters α, β, γ and φ and the initial states are fitted by Maximum Likelihood
         (statsmodels ETSModel and ThetaModel), and the Lower and Upper Bound are the
@@ -952,25 +987,29 @@ class ForecastingEconometrics:
 
         The formula for STL (Cleveland, Cleveland, McRae and Terpenning, 1990) is as follows:
 
-        - xₜ = Tₜ + Sₜ + Rₜ, with xₜ the `column` series (Adj Close by default)
-        - Inner loop: the series without its trend is smoothed per position in the season by
-          local regression (Loess) into Sₜ, and the series without Sₜ by Loess into Tₜ
-        - Outer loop (robust): observations with a large remainder are down-weighted
-          (bisquare weights) and the inner loop is repeated, so outliers do not bend the
-          season; statsmodels' default spans
+        - x_t = T_t + S_t + R_t
+
+        with x_t the `column` series (Adj Close by default). In the inner loop the series
+        without its trend is smoothed per position in the season by local regression (Loess)
+        into S_t, and the series without S_t by Loess into T_t. In the outer (robust) loop
+        observations with a large remainder are down-weighted (bisquare weights) and the inner
+        loop is repeated, so outliers do not bend the season; statsmodels' default spans.
 
         The formula for MSTL (Bandara, Hyndman and Bergmeir, 2021) is as follows:
 
-        - xₜ = Tₜ + S¹ₜ + ... + Sᵏₜ + Rₜ for seasons of m₁ < ... < mₖ periods: STL for each season in
-          turn, from the shortest, on the series without the other seasonal parts, repeated twice
+        - x_t = T_t + sum(i=1..k, S_{i,t}) + R_t
+
+        for seasons of m_1 < ... < m_k periods: STL for each season in turn, from the shortest,
+        on the series without the other seasonal parts, repeated twice.
 
         The formula for the classical decomposition is as follows:
 
-        - Tₜ = the centred moving average over m periods (2 x m for an even m), missing for the
-          first and last ⌊m / 2⌋ dates
-        - Sₜ = the average of xₜ - Tₜ over the dates at the same position in the season, minus the
-          average of those m averages, so the season sums to zero
-        - Rₜ = xₜ - Tₜ - Sₜ
+        - R_t = x_t - T_t - S_t
+
+        with T_t the centred moving average over m periods (2 x m for an even m), missing for
+        the first and last floor(m / 2) dates, and S_t the average of x_t - T_t over the dates at
+        the same position in the season, minus the average of those m averages, so the season
+        sums to zero.
 
         The Seasonally Adjusted series is xₜ minus every seasonal part.
 
@@ -1110,13 +1149,13 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Y_t = c + SUM_{l=1}^{lags}(Phi_l * Y_(t-l)) + e_t, with Y_t every ticker's `column` (Return by
-          default) and `lags` = 1 by default
-        - Each equation is an OLS regression on a constant and the `lags` lagged values of all tickers
-        - Forecast: Yhat_(T+h) = c + SUM_{l=1}^{lags}(Phi_l * Yhat_(T+h-l)), with Yhat_s = Y_s for s <= T
+        - Y_t = c + sum(l=1..`lags`, Phi_l * Y(t-l)) + e_t
+        - hat(Y_{T+h}) = c + sum(l=1..`lags`, Phi_l * hat(Y_{T+h-l}))
+        - hat(Y_s) = Y_s if s <= T
 
-        Where `Y_t` holds the values of all tickers at time `t` and each `Phi_l` is a matrix of
-        coefficients. Because every equation has the same regressors, the model is estimated
+        Where Y_t holds the values of all tickers' `column` (Return by default) at time t, `lags`
+        is 1 by default and each Phi_l is a matrix of coefficients. Each equation is an OLS
+        regression on a constant and the `lags` lagged values of all tickers. Because every equation has the same regressors, the model is estimated
         exactly by a separate OLS regression per ticker. Forecasts are produced by running the
         fitted equations forward one step at a time, feeding each forecast back in as the
         most recent lag. The coefficients show how shocks spread between assets;
@@ -1242,10 +1281,13 @@ class ForecastingEconometrics:
         after the first `max_lag`) and Σ̂ₚ = E'E / T the residual covariance of the VAR(p) with a
         constant on every ticker's `column` (Return by default):
 
-        - AIC(p) = ln|Σ̂ₚ| + 2·m / T, with m = p·k² + k the coefficients
-        - BIC(p) = ln|Σ̂ₚ| + ln(T)·m / T
-        - HQ(p) = ln|Σ̂ₚ| + 2·ln(ln(T))·m / T
-        - FPE(p) = ((T + k·p + 1) / (T - k·p - 1))^k·|Σ̂ₚ|
+        - AIC(p) = ln(Det(hat(Sigma_p))) + 2 * m / T
+        - m = p * k^2 + k
+        - BIC(p) = ln(Det(hat(Sigma_p))) + ln(T) * m / T
+        - HQ(p) = ln(Det(hat(Sigma_p))) + 2 * ln(ln(T)) * m / T
+        - FPE(p) = ((T + k * p + 1) / (T - k * p - 1))^k * Det(hat(Sigma_p))
+
+        with m the coefficients, k the tickers and Det the determinant.
 
         The BIC and HQ pick the true order as the sample grows; the AIC and FPE tend to pick
         longer lags, which can suit forecasting.
@@ -1343,16 +1385,22 @@ class ForecastingEconometrics:
         The formula is as follows, with k the tickers, T the observations of the fit, p its lags
         and uₜ its residuals, Cⱼ = Σₜ uₜuₜ₋ⱼ' / T their autocovariances:
 
-        - Stability: the moduli of the eigenvalues of the companion matrix [[A₁ ... Aₚ], [I 0]], stable
-          when the largest is below 1
-        - Portmanteau (Hosking): Q = T²·Σ(j=1..h) tr(Cⱼ'C₀⁻¹CⱼC₀⁻¹) / (T - j), chi-squared with k²·(h - p)
-          degrees of freedom, h = `max_lag` (10 by default)
-        - Normality (Lütkepohl): wₜ = P⁻¹(uₜ - ū) with PP' the residual covariance, b₁ and b₂ the skewness
-          and excess kurtosis of every component of w, JB = T·b₁'b₁ / 6 + T·b₂'b₂ / 24, chi-squared with 2k
-          degrees of freedom
-        - ARCH (multivariate LM): vech(uₜuₜ') regressed on a constant and its q = 5 lags, R²ₘ = 1 - 2·tr(Ω̂Ω̂₀⁻¹) / (k(k + 1)) with Ω̂ and Ω̂₀ the residual covariances of that
-          regression and of the constant only, LM = T'·k(k + 1)·R²ₘ / 2 over its T' observations,
-          chi-squared with q·k²(k + 1)² / 4 degrees of freedom
+        - Q = T^2 * sum(j=1..h, Tr(C_j' * C_0^(-1) * C_j * C_0^(-1)) / (T - j))
+        - w_t = P^(-1) * (u_t - bar(u))
+        - JB = T * b_1' * b_1 / 6 + T * b_2' * b_2 / 24
+        - R_m^2 = 1 - 2 * Tr(hat(Omega) * hat(Omega_0)^(-1)) / (k * (k + 1))
+        - LM = T_a * k * (k + 1) * R_m^2 / 2
+
+        The stability check takes the moduli of the eigenvalues of the companion matrix of
+        A_1, ..., A_p: the VAR is stable when the largest is below 1. Q is the portmanteau
+        (Hosking) statistic, chi-squared with k^2 * (h - p) degrees of freedom, h = `max_lag`
+        (10 by default), and Tr the trace. The normality (Lütkepohl) test uses P with P * P' the
+        residual covariance and b_1 and b_2 the skewness and excess kurtosis of every component
+        of w; JB is chi-squared with 2k degrees of freedom. The ARCH (multivariate LM) test
+        regresses vech(u_t * u_t') on a constant and its q = 5 lags, with hat(Omega) and
+        hat(Omega_0) the residual covariances of that regression and of the constant only; LM
+        is over its T_a observations and chi-squared with q * k^2 * (k + 1)^2 / 4 degrees of
+        freedom.
 
         For more information about the method, see the following books and papers:
 
@@ -1468,12 +1516,19 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Ψ₀ = I and Ψₙ = Σ(l=1..min(n, p)) Φₗ·Ψₙ₋ₗ, the moving-average matrices of the VAR(p) fitted on
-          every ticker's `column` (Return by default), p = `lags` (1 by default)
-        - Σᵤ = Û'Û / (T - k·p - 1) = P·P', with P the lower-triangular Cholesky factor
-        - Θₙ = Ψₙ·P (orthogonalized, a one-standard-deviation shock) or Θₙ = Ψₙ
-          (not orthogonalized, a unit reduced-form shock)
-        - Response of ticker i, n periods after a shock to ticker j: Θₙ[i, j], for n = 0..`periods`
+        - Psi_0 = I
+        - Psi_n = sum(l=1..min(n, p), Phi_l * Psi_{n-l})
+        - Sigma_u = hat(U)' * hat(U) / (T - k * p - 1)
+        - Sigma_u = P * P'
+        - Theta_n = Psi_n * P
+        - Response_{i,j}(n) = Theta_{n,i,j}
+
+        with Psi_n the moving-average matrices of the VAR(p) fitted on every ticker's `column`
+        (Return by default), p = `lags` (1 by default), and P the lower-triangular Cholesky
+        factor. Theta_n = Psi_n * P is orthogonalized (a one-standard-deviation shock); without
+        orthogonalization Theta_n = Psi_n (a unit reduced-form shock). The response of ticker i,
+        n periods after a shock to ticker j, is the (i, j) element of Theta_n, for n = 0, ...,
+        `periods`.
 
         Referenced against:
         - statsmodels, VARResults.irf: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.irf.html
@@ -1596,10 +1651,14 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Θₙ = Ψₙ·P, the orthogonalized moving-average matrices of `get_impulse_response_function`, from
-          a VAR(p) on every ticker's `column` (Return by default), p = `lags` (1 by default)
-        - Share of ticker j's shock in ticker i's h-step forecast error variance:
-          ωᵢⱼ(h) = Σ(n=0..h-1) Θₙ[i, j]² / Σ(m=1..k) Σ(n=0..h-1) Θₙ[i, m]², for h = 1..`periods`
+        - Theta_n = Psi_n * P
+        - omega_{i,j}(h) = sum(n=0..h-1, Theta_{n,i,j}^2) / sum(m=1..k, sum(n=0..h-1, Theta_{n,i,m}^2))
+
+        with Theta_n the orthogonalized moving-average matrices of
+        `get_impulse_response_function`, from a VAR(p) on every ticker's `column` (Return by
+        default), p = `lags` (1 by default), and Theta_{n,i,j} their (i, j) element.
+        omega_{i,j}(h) is the share of ticker j's shock in ticker i's h-step forecast error
+        variance, for h = 1, ..., `periods`.
 
         Referenced against:
         - statsmodels, VARResults.fevd: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.fevd.html
@@ -1712,15 +1771,16 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - θᵢⱼ(H) = σⱼⱼ⁻¹ · Σ(h=0..H-1) (eᵢ' Ψₕ Σ eⱼ)² / Σ(h=0..H-1) (eᵢ' Ψₕ Σ Ψₕ' eᵢ)
-        - θ̃ᵢⱼ(H) = θᵢⱼ(H) / Σⱼ θᵢⱼ(H)
-        - From Othersᵢ = Σ(j≠i) θ̃ᵢⱼ(H)
-        - To Othersⱼ = Σ(i≠j) θ̃ᵢⱼ(H)
-        - Netᵢ = To Othersᵢ - From Othersᵢ
-        - Total Connectedness = Σ(i≠j) θ̃ᵢⱼ(H) / N
+        - theta_{i,j}(H) = sum(h=0..H-1, (e_i' * Psi_h * Sigma * e_j)^2) / (sigma_{j,j} * sum(h=0..H-1, e_i' * Psi_h * Sigma * Psi_h' * e_i))
+        - S_{i,j}(H) = theta_{i,j}(H) / sum(j=1..N, theta_{i,j}(H))
+        - From Others_i = sum(j=1..N, S_{i,j}(H)) - S_{i,i}(H)
+        - To Others_j = sum(i=1..N, S_{i,j}(H)) - S_{j,j}(H)
+        - Net_i = To Others_i - From Others_i
+        - Total Connectedness = sum(i=1..N, From Others_i) / N
 
-        Where Ψₕ are the moving-average matrices of the VAR (Ψ₀ = I), Σ the residual covariance matrix with
-        diagonal σⱼⱼ, eᵢ the i-th unit vector, H = `periods` and N the number of tickers. Every value is a
+        Where Psi_h are the moving-average matrices of the VAR (Psi_0 = I), Sigma the residual
+        covariance matrix with diagonal sigma_{j,j}, e_i the i-th unit vector, S_{i,j}(H) the
+        normalized share, H = `periods` and N the number of tickers. Every value is a
         decimal: a total connectedness of 0.45 means 45% of the forecast error variance comes from shocks to
         other tickers.
 
@@ -1832,12 +1892,12 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Total Connectednessₜ = Σ(i≠j) θ̃ᵢⱼ,ₜ(H) / N
-        - Netᵢ,ₜ = Σ(j≠i) θ̃ⱼᵢ,ₜ(H) - Σ(j≠i) θ̃ᵢⱼ,ₜ(H)
+        - Total Connectedness_t = sum(i=1..N, sum(j=1..N, S_{i,j,t}(H)) - S_{i,i,t}(H)) / N
+        - Net_{i,t} = sum(j=1..N, S_{j,i,t}(H) - S_{i,j,t}(H))
 
-        Where θ̃ᵢⱼ,ₜ(H) is the normalized generalized variance share of ticker i's H-step forecast error
-        variance due to shocks to ticker j, from the VAR fitted on the `window` observations up to t, and N the
-        number of tickers. Both are decimals.
+        Where S_{i,j,t}(H) is the normalized generalized variance share of ticker i's H-step
+        forecast error variance due to shocks to ticker j, from the VAR fitted on the `window`
+        observations up to t, and N the number of tickers. Both are decimals.
 
         For more information about the method, see the following papers:
 
@@ -1949,12 +2009,15 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Rank r = the number of leading Johansen trace statistics (with a constant and `lags` lagged differences) that
-          exceed their critical value at `significance` (5% by default); r = 0 raises an error
-        - ΔYₜ = α·β'·Yₜ₋₁ + Σ(i=1..k) Γᵢ·ΔYₜ₋ᵢ + c + εₜ, with Yₜ every ticker's `column` level (Adj Close by
-          default), k = `lags` (1 by default) and c a constant outside the cointegrating relation
-          (statsmodels VECM with an unrestricted constant), fitted by Maximum Likelihood
-        - Forecast: the fitted recursion run forward `forecast_steps` periods, in levels
+        - Delta Y_t = alpha * beta' * Y(t-1) + sum(i=1..k, Gamma_i * Delta Y(t-i)) + c + epsilon_t
+
+        with Y_t every ticker's `column` level (Adj Close by default), k = `lags` (1 by default)
+        and c a constant outside the cointegrating relation (statsmodels VECM with an
+        unrestricted constant), fitted by Maximum Likelihood. The rank r, the number of columns
+        of alpha and beta, is the number of leading Johansen trace statistics (with a constant
+        and `lags` lagged differences) that exceed their critical value at `significance` (5% by
+        default); r = 0 raises an error. The forecast runs the fitted recursion forward
+        `forecast_steps` periods, in levels.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -2060,13 +2123,17 @@ class ForecastingEconometrics:
 
         The formula for the RMSE is as follows:
 
-        - RMSE = √((1 / n)·Σ(aₜ - bₜ)²), with aₜ and bₜ the two tickers' `column` (Return by default) on
-          the n dates where both have data
+        - RMSE = sqrt(sum(t=1..n, (a_t - b_t)^2) / n)
+
+        with a_t and b_t the two tickers' `column` (Return by default) on the n dates where both
+        have data.
 
         The formula for the MAE is as follows:
 
-        - MAE = (1 / n)·Σ|aₜ - bₜ|, with aₜ and bₜ the two tickers' `column` (Return by default) on the
-          n dates where both have data
+        - MAE = sum(t=1..n, abs(a_t - b_t)) / n
+
+        with a_t and b_t the two tickers' `column` (Return by default) on the n dates where both
+        have data.
 
         Both are expressed in the units of the series itself (e.g. a return difference) and
         answer "how far apart are the two series in a typical period"; a lower value means the
@@ -2204,11 +2271,15 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Training sample: the first int(`train_fraction`·n) observations (80% by default) of the
-          `column` level (Adj Close by default); the remaining H observations are the holdout
-        - Ŷₜ: the H-step forecast of the model fitted on the training sample only, an ARIMA(p, d, q)
-          (ARIMA(1, 1, 1) by default) or a VAR(`lags`) on the ticker and `other_tickers`
-        - RMSE = √((1 / H)·Σ(Yₜ - Ŷₜ)²) and MAE = (1 / H)·Σ|Yₜ - Ŷₜ|, over the holdout
+        - Training Size = floor(`train_fraction` * n)
+        - RMSE = sqrt(sum((Y_t - hat(Y_t))^2) / H)
+        - MAE = sum(abs(Y_t - hat(Y_t))) / H
+
+        with the training sample the first observations (80% by default) of the `column` level
+        (Adj Close by default) and the remaining H observations the holdout, over which both
+        sums run. hat(Y_t) is the H-step forecast of the model fitted on the training sample
+        only, an ARIMA(p, d, q) (ARIMA(1, 1, 1) by default) or a VAR(`lags`) on the ticker and
+        `other_tickers`.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -2382,13 +2453,18 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default GARCH model and daily returns, for which the window is 504):
 
-        - PIT_t = F((Return_t - Mu) / Volatility_t), from a GARCH(1, 1) with normal innovations fitted on the 504 returns
-          before t, refitted every 21 returns
-        - z_t = Φ^-1(PIT_t) and z_t - μ = ρ (z_(t-1) - μ) + ε_t, with ε_t ~ N(0, σ^2)
-        - Berkowitz Statistic = -2 (ln L(0, 1, 0) - ln L(μ_hat, σ_hat, ρ_hat)), compared with a χ² distribution with 3
-          degrees of freedom
-        - With alpha: every z_t above q = Φ^-1(alpha) is censored at q, the AR(1) term is left out and the statistic
-          -2 (ln L(0, 1) - ln L(μ_hat, σ_hat)) is compared with a χ² distribution with 2 degrees of freedom
+        - PIT_t = F((Return_t - Mu) / Volatility_t)
+        - z_t = Phi_inv(PIT_t)
+        - z_t - mu = rho * (z(t-1) - mu) + epsilon_t
+        - Berkowitz Statistic = -2 * (ln(L(0, 1, 0)) - ln(L(hat(mu), hat(sigma), hat(rho))))
+        - q = Phi_inv(alpha)
+        - Berkowitz Statistic_alpha = -2 * (ln(L(0, 1)) - ln(L(hat(mu), hat(sigma))))
+
+        The PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before
+        t, refitted every 21 returns, and epsilon_t is normal with mean 0 and variance sigma^2.
+        The Berkowitz Statistic is compared with a chi-squared distribution with 3 degrees of
+        freedom. With alpha, every z_t above q is censored at q, the AR(1) term is left out and
+        the statistic is compared with a chi-squared distribution with 2 degrees of freedom.
 
         Where L is the exact Gaussian AR(1) likelihood (see `forecast_evaluation_model.get_berkowitz_test`) and F
         the distribution function of the standardized innovations with their fitted Shape and Skew.
@@ -2568,13 +2644,18 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default GARCH model and daily returns, for which the window is 504):
 
-        - PIT_t = F((Return_t - Mu) / Volatility_t), from a GARCH(1, 1) with normal innovations fitted on the 504 returns
-          before t, refitted every 21 returns (see `get_berkowitz_test`)
-        - g_j(x_1, x_2) = Σ_t K_h(x_1, PIT_t) K_h(x_2, PIT_(t-j)) / (n - j), with K_h the boundary-modified quartic
-          kernel and h = S n^(-1/6), S the standard deviation of the PITs
-        - M(j) = ∫∫ (g_j(x_1, x_2) - 1)^2 dx_1 dx_2 over the unit square
-        - Q(j) = h ((n - j) M(j) - A_h) / √V_0 for j = 1, ..., `lags`
-        - W = Σ_j Q(j) / √`lags`, the portmanteau statistic
+        - PIT_t = F((Return_t - Mu) / Volatility_t)
+        - g_j(x_1, x_2) = sum(K_h(x_1, PIT_t) * K_h(x_2, PIT(t-j))) / (n - j)
+        - h = S * n^(-1 / 6)
+        - M(j) = Integral((g_j(x_1, x_2) - 1)^2)
+        - Q(j) = h * ((n - j) * M(j) - A_h) / sqrt(V_0)
+        - W = sum(j=1..`lags`, Q(j)) / sqrt(`lags`)
+
+        The PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before
+        t, refitted every 21 returns (see `get_berkowitz_test`). K_h is the boundary-modified
+        quartic kernel and S the standard deviation of the PITs. M(j) is the double integral
+        over x_1 and x_2 on the unit square. Q(j) is computed for j = 1, ..., `lags` and W is the
+        portmanteau statistic.
 
         Where A_h and V_0 are the centring and scaling constants of Hong and Li (2005), see
         `forecast_evaluation_model.get_hong_li_test`. Only large values reject. The statistics are standard normal
@@ -2738,16 +2819,23 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default momentum forecast and daily returns, for which the window is 252):
 
-        - Forecast_t = mean(Return_(t-252), ..., Return_(t-1))
-        - P = (1 / n) Σ 1{Forecast_t · Return_t > 0}, P* = P_y P_x + (1 - P_y) (1 - P_x)
-        - Pesaran-Timmermann Statistic = (P - P*) / √(V(P) - V(P*))
-        - Anatolyev-Gerko Statistic = (A - B) / √V, with A = (1 / n) Σ sign(Forecast_t) Return_t and
-          B = mean(sign(Forecast)) · mean(Return)
-        - P-Value = P(N(0, 1) > Statistic)
+        - Forecast_t = sum(i=1..252, Return(t-i)) / 252
+        - I_t = 1 if Forecast_t * Return_t > 0
+        - I_t = 0 if Forecast_t * Return_t <= 0
+        - P = sum(t=1..n, I_t) / n
+        - P_star = P_y * P_x + (1 - P_y) * (1 - P_x)
+        - V(P) = P_star * (1 - P_star) / n
+        - V(P_star) = (2 * P_y - 1)^2 * P_x * (1 - P_x) / n + (2 * P_x - 1)^2 * P_y * (1 - P_y) / n + 4 * P_y * P_x * (1 - P_y) * (1 - P_x) / n^2
+        - Pesaran Timmermann Statistic = (P - P_star) / sqrt(V(P) - V(P_star))
+        - Anatolyev Gerko Statistic = (A - B) / sqrt(V)
+        - A = sum(t=1..n, sign(Forecast_t) * Return_t) / n
+        - B = mean(sign(Forecast)) * mean(Return)
+        - V = 4 * p * (1 - p) * sum(t=1..n, (Return_t - mean(Return))^2) / n^2
+        - p = (1 + mean(sign(Forecast))) / 2
+        - P Value = 1 - Phi(Statistic)
 
-        Where P_y and P_x are the shares of positive returns and forecasts, V(P) = P* (1 - P*) / n,
-        V(P*) = (2 P_y - 1)^2 P_x (1 - P_x) / n + (2 P_x - 1)^2 P_y (1 - P_y) / n + 4 P_y P_x (1 - P_y) (1 - P_x) / n^2
-        and V = 4 p (1 - p) Σ (Return_t - mean(Return))^2 / n^2 with p = (1 + mean(sign(Forecast))) / 2.
+        Where P_y and P_x are the shares of positive returns and forecasts and Phi is the
+        standard normal distribution function.
         The autoregressive forecast predicts each return with a + b · Return_(t-1), the least-squares AR(1) over the
         `window` pairs of returns before it. Both statistics are standard normal under the null hypothesis of
         no directional predictability; the p-value is one-sided.
@@ -2872,13 +2960,20 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default max statistic, QLIKE loss and daily returns):
 
-        - Loss_i,t = Return_t^2 / Forecast_i,t + ln(Forecast_i,t), or (Return_t^2 - Forecast_i,t)^2 with the squared loss
-        - d_i = mean(Loss_i) - (1 / m) Σ_j mean(Loss_j) and t_i = d_i / √Var(d_i)
-        - T = max_i t_i, with P-Value = (1 / B) Σ_b 1{T*_b >= T} over B stationary bootstrap resamples
-        - while the p-value is below alpha, the model with the largest t_i is eliminated and the test repeated
-        - MCS P-Value of a model = the largest p-value of the steps up to its elimination (1 for the last model)
+        - Loss_{i,t} = Return_t^2 / Forecast_{i,t} + ln(Forecast_{i,t})
+        - d_i = mean(Loss_i) - sum(j=1..m, mean(Loss_j)) / m
+        - t_i = d_i / sqrt(var(d_i))
+        - T = max(t_i)
+        - I_b = 1 if T_b >= T
+        - I_b = 0 if T_b < T
+        - P Value = sum(b=1..B, I_b) / B
 
-        Where m is the number of models still in the set, Var(d_i) the bootstrap variance of d_i and T*_b the
+        The squared loss is (Return_t^2 - Forecast_{i,t})^2 instead. The p-value is over B
+        stationary bootstrap resamples. While the p-value is below alpha, the model with the
+        largest t_i is eliminated and the test repeated; the MCS P-Value of a model is the
+        largest p-value of the steps up to its elimination (1 for the last model).
+
+        Where m is the number of models still in the set, var(d_i) the bootstrap variance of d_i and T_b the
         statistic of the b-th resample centered at the full sample (see
         `forecast_evaluation_model.get_model_confidence_set`, also for the range statistic, the largest |t_ij|
         of all pairs). The forecasts of the models are:
@@ -3105,22 +3200,39 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default SPA test):
 
-        - dₖ,ₜ = Returnₖ,ₜ - Benchmark Returnₜ, with d̄ₖ its average over the n periods
-        - T = max(maxₖ √n·d̄ₖ / ω̂ₖ, 0), with ω̂ₖ² the stationary bootstrap variance of √n·d̄ₖ
-        - T*_b = max(maxₖ √n·(d̄*ₖ,b - μ̂ₖ) / ω̂ₖ, 0), with d̄*ₖ,b the average of the b-th bootstrap resample
-        - P-Value = (1 / B) Σ_b 1{T*_b > T}
-        - Lower: μ̂ₖ = max(d̄ₖ, 0); Consistent: μ̂ₖ = d̄ₖ when d̄ₖ >= -√(ω̂ₖ² / n · 2·ln(ln(n))), else 0;
-          Upper: μ̂ₖ = d̄ₖ
+        - d_{k,t} = Return_{k,t} - Benchmark Return_t
+        - bar(d_k) = sum(t=1..n, d_{k,t}) / n
+        - T = max(max(sqrt(n) * bar(d_k) / hat(omega_k)), 0)
+        - T_b = max(max(sqrt(n) * (bar(d_{k,b}) - hat(mu_k)) / hat(omega_k)), 0)
+        - I_b = 1 if T_b > T
+        - I_b = 0 if T_b <= T
+        - P Value = sum(b=1..B, I_b) / B
+        - hat(mu_k) = max(bar(d_k), 0)
+        - hat(mu_k) = bar(d_k) if bar(d_k) >= -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+        - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+        - hat(mu_k) = bar(d_k)
+
+        with hat(omega_k)^2 the stationary bootstrap variance of sqrt(n) * bar(d_k), bar(d_{k,b})
+        the average of the b-th bootstrap resample and the inner maximum over the tickers k.
+        hat(mu_k) is max(bar(d_k), 0) for the Lower test, the two piecewise lines for the
+        Consistent test and bar(d_k) for the Upper test.
 
         The formula for the Reality Check is as follows:
 
-        - V = maxₖ √n·d̄ₖ and V*_b = maxₖ √n·(d̄*ₖ,b - d̄ₖ), with P-Value = (1 / B) Σ_b 1{V*_b > V}
+        - V = max(sqrt(n) * bar(d_k))
+        - V_b = max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)))
+        - P Value = sum(b=1..B, I_b) / B
+
+        with I_b = 1 when V_b > V and 0 otherwise.
 
         The formula for the StepM test is as follows:
 
-        - c = the 1 - alpha quantile of maxₖ √n·(d̄*ₖ,b - d̄ₖ) / ω̂ₖ over the tickers not yet found
-        - every ticker not yet found with √n·d̄ₖ / ω̂ₖ > c outperforms the benchmark; the step is repeated until
-          it finds no further ticker
+        - c = Q_{1-alpha}(max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)) / hat(omega_k)))
+
+        with Q_{1-alpha} the 1 - alpha quantile over the B resamples and the maximum over the
+        tickers not yet found. Every ticker not yet found with sqrt(n) * bar(d_k) / hat(omega_k)
+        above c outperforms the benchmark; the step is repeated until it finds no further
+        ticker.
 
         The B resamples of the periods are drawn with the stationary bootstrap of Politis and Romano (1994), blocks
         of a random length with an average of `block_size` periods, which keeps the dependence of the returns over

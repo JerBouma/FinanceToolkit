@@ -589,17 +589,26 @@ class Models(
         period to the next. With detail, it returns one part of the analysis per period, quantile or
         group for a single model.
 
-        The formula is as follows:
+        The formula is as follows, with f_{i,t} the factor of ticker i in period t, R_{i,t} its forward return
+        over the horizon h from period t, bar(f_t) and bar(R_t) the means over the N tickers (of the group of i
+        for the demeaned return), Spearman the rank correlation over the tickers, P the number of periods per year
+        and T the number of periods:
 
-        - IC(t) = Spearman rank correlation of f(i, t) and R(i, t, t + h) over the tickers i,
-          with f the factor and R the forward return over the horizon h
-        - Demeaned return: R(i, t) − mean R(j, t) over the tickers j (of the group of i)
-        - Portfolio weight: w(i, t) = (f(i, t) − mean f(t)) / Σ_j |f(j, t) − mean f(t)|
-        - Portfolio return: R_F(t) = Σ_i w(i, t) × R(i, t, t + h)
-        - Alpha and beta: R_F(t) = α + β × R_U(t) + ε(t), with R_U(t) = mean R(i, t, t + h)
-        - Annualized Alpha = (1 + α) ^ (periods per year / h) − 1
-        - Per period: (1 + mean return) ^ (1 / h) − 1 and standard error / √h
-        - Standard error of a quantile = standard deviation over the periods / √periods
+        - IC_t = Spearman(f_{i,t}, R_{i,t})
+        - Demeaned Return_{i,t} = R_{i,t} - bar(R_t)
+        - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
+        - R_{F,t} = sum(i=1..N, w_{i,t} * R_{i,t})
+        - R_{F,t} = alpha + beta * R_{U,t} + epsilon_t
+        - R_{U,t} = bar(R_t)
+        - Annualized Alpha = (1 + alpha)^(P / h) - 1
+        - Per Period Return = (1 + Mean Return)^(1 / h) - 1
+        - Per Period Standard Error = Standard Error / sqrt(h)
+        - Quantile Standard Error = std(Quantile Return_t) / sqrt(T)
+
+        Where w_{i,t} is the weight of the factor portfolio, R_{F,t} its return, regressed on the return R_{U,t}
+        of the equally weighted tickers for its alpha and beta, the per period lines turn a mean return and its
+        standard error over h periods into one period, and the standard error of a quantile is the standard
+        deviation of its return over the periods divided by the square root of their number.
 
         The models are calculated per statement period and each period's score applies from
         the end of the fiscal period, or with point_in_time from the day it was filed, never

@@ -688,9 +688,10 @@ def _unrounded_adjusted_close(
     only differs from the close by its rounding (no dividends in the range: currencies,
     cryptocurrencies, indices and shares that pay none), in which case it is the close.
 
-    Formula:
+    The formula is as follows, with the product over the E ex-dividend dates after the day, Dividend_e the dividend
+    and Previous Close_e the close of the day before ex-dividend date e:
 
-    - Adj Close (t) = Close (t) × Π over ex-dividend dates e > t of (1 - Dividend (e) / Close (e - 1))
+    - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
 
     Args:
         close (pd.Series): The split-adjusted close, unrounded.
@@ -2514,13 +2515,14 @@ def add_net_positions(cot_report: pd.DataFrame) -> pd.DataFrame:
     is read from. The CFTC publishes the shares of open interest as percentages (55.9); they
     become decimals (0.559), as every ratio in the Finance Toolkit.
 
-    The formula is as follows:
+    The formula is as follows, with the names spaced where the columns have a hyphen (Non-Commercial Net) and
+    OI Non Commercial Net and OI Commercial Net the columns % OI Non-Commercial Net and % OI Commercial Net:
 
-    - Non-Commercial Net = Non-Commercial Long - Non-Commercial Short
+    - Non Commercial Net = Non Commercial Long - Non Commercial Short
     - Commercial Net = Commercial Long - Commercial Short
-    - Non-Reportable Net = Non-Reportable Long - Non-Reportable Short
-    - % OI Non-Commercial Net = Non-Commercial Net / Open Interest
-    - % OI Commercial Net = Commercial Net / Open Interest
+    - Non Reportable Net = Non Reportable Long - Non Reportable Short
+    - OI Non Commercial Net = Non Commercial Net / Open Interest
+    - OI Commercial Net = Commercial Net / Open Interest
 
     The spread positions of the non-commercial traders (long and short in the same market) cancel
     out, so they are not part of the net. Every long contract has a short side, so the three net
@@ -4365,7 +4367,7 @@ def add_recommendation_measures(counts: pd.DataFrame) -> pd.DataFrame:
 
     - Analysts = Strong Buy + Buy + Hold + Sell + Strong Sell
     - Buy Share = (Strong Buy + Buy) / Analysts
-    - Mean Recommendation = (1 × Strong Buy + 2 × Buy + 3 × Hold + 4 × Sell + 5 × Strong Sell) / Analysts
+    - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
 
     Args:
         counts (pd.DataFrame): The number of analysts per recommendation, a column each.

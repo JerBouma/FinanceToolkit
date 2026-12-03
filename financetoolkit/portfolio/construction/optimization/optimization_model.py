@@ -868,11 +868,12 @@ def get_exponential_covariance(returns: pd.DataFrame, span: int = 180) -> pd.Dat
     See RiskMetrics Technical Document (J.P. Morgan/Reuters, 1996), chapter 5, for the
     exponential weighting.
 
-    The formula is as follows:
+    The formula is as follows, with r_{i,t} the return of asset i in each of the T periods:
 
-    - α = 2 / (span + 1), λ = 1 − α
-    - w_t = λ^(T − t) / Σ λ^(T − s), for the periods t = 1, ..., T
-    - Covariance(i, j) = Σ w_t × (r_i,t − mean(r_i)) × (r_j,t − mean(r_j))
+    - alpha = 2 / (`span` + 1)
+    - lambda = 1 - alpha
+    - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
+    - Covariance_{i,j} = sum(t=1..T, w_t * (r_{i,t} - mean(r_i)) * (r_{j,t} - mean(r_j)))
 
     Referenced against:
     - PyPortfolioOpt, exp_cov: https://pyportfolioopt.readthedocs.io/en/latest/RiskModels.html#pypfopt.risk_models.exp_cov
@@ -907,10 +908,12 @@ def get_marcenko_pastur_fit(
 
     It separates the eigenvalues that random returns alone could produce from those that
     carry signal. The eigenvalues of the correlation matrix of T periods of N unrelated
-    returns with variance σ² follow, as T and N grow with T / N = q, the density
+    returns with variance σ² follow, as T and N grow with T / N = q, a density between the
+    edges lambda_minus and lambda_plus. The formula is as follows:
 
-    - f(λ) = q / (2π σ² λ) √((λ+ - λ)(λ - λ-)) for λ- ≤ λ ≤ λ+
-    - λ± = σ² (1 ± √(1 / q))²
+    - f(lambda) = q / (2 * pi * sigma^2 * lambda) * sqrt((lambda_plus - lambda) * (lambda - lambda_minus))
+    - lambda_plus = sigma^2 * (1 + sqrt(1 / q))^2
+    - lambda_minus = sigma^2 * (1 - sqrt(1 / q))^2
 
     The variance σ² is the one whose density is closest to a Gaussian kernel density of
     the eigenvalues (bandwidth 0.01) in the sum of squared differences at 1,000 points
@@ -2912,8 +2915,8 @@ def get_dbht_linkage(
     triangle separates, are its 4-cliques, joined by the triangles that separate them into a
     tree.
 
-    The algorithm is as follows, with S the similarities, D the distances and L the
-    shortest path distances over the TMFG with every link as long as its distance:
+    The algorithm takes the steps below, with S the similarities, D the distances and L the
+    shortest path distances over the TMFG with every link as long as its distance.
 
     - The bubble tree links two 4-cliques that share a separating triangle. Removing the
       triangle splits the graph in two, and the link points towards the side the triangle
@@ -2940,8 +2943,8 @@ def get_dbht_linkage(
     which changes the order but not the tree. Up to three assets are all linked and form
     a single bubble and cluster.
 
-    What the paper leaves open follows Aste's MATLAB code (MATLAB Central File Exchange
-    46750, the DBHT package):
+    What the paper leaves open is taken from Aste's MATLAB code (MATLAB Central File
+    Exchange 46750, the DBHT package).
 
     - The side of a separating triangle holds all the vertices beyond it, not only those
       of the neighbouring bubble.
@@ -5576,18 +5579,22 @@ def get_schur_complementary_weights(
     ignores the block B between them, which the minimum variance portfolio w ∝ Σ⁻¹1 uses
     through the Schur complements of the block inverse. Cotton writes the minimum variance
     weights of each half as a scaled minimum variance portfolio of an augmented matrix and
-    shrinks the step from A to it with γ:
+    shrinks the step from A to it with γ. The formula is as follows, with e a vector of
+    ones, M the n_A by n_D step-up matrix that spreads the n_D assets of the other half over
+    the n_A of this one and Var_IV the variance of the inverse variance portfolio of a block:
 
-    - A_c = A - γ B D⁻¹ B', the Schur complement of D scaled by γ.
-    - b = 1 - γ B D⁻¹ M' 1, with M the n_A × n_D step-up matrix that spreads the n_D assets
-      of the other half over the n_A of this one (M 1 = 1; the identity for equal halves,
-      and for n_A = n_D + 1 the average of the identities with a row of 1 / n_D inserted
-      at every position).
-    - Ã = (I - γ B D⁻¹ M')⁻¹ A_c, made symmetric, so that Ã⁻¹1 = A_c⁻¹ b, the minimum
-      variance weights of the half up to a scale (the collapse of Cotton's appendix A).
-    - The split is that of HRP on the augmented blocks, α = 1 - ν(Ã) / (ν(Ã) + ν(D̃)),
-      with ν the variance of the inverse variance portfolio of a block, and the halves
-      are split further on Ã and D̃.
+    - A_c = A - gamma * B * D^(-1) * B'
+    - b = e - gamma * B * D^(-1) * M' * e
+    - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
+    - A_tilde^(-1) * e = A_c^(-1) * b
+    - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
+
+    A_c is the Schur complement of D scaled by γ. M e = e; M is the identity for equal halves,
+    and for n_A = n_D + 1 the average of the identities with a row of 1 / n_D inserted at
+    every position. A_tilde is made symmetric, and by the fourth line its inverse gives the
+    minimum variance weights of the half up to a scale (the collapse of Cotton's appendix
+    A). The split α is that of HRP on the augmented blocks, and the halves are split further
+    on A_tilde and D_tilde.
 
     With γ = 0 the blocks are not augmented and the weights are those of Hierarchical
     Risk Parity; as γ rises towards 1 they move towards the minimum variance portfolio.
@@ -6691,13 +6698,14 @@ def get_bayesian_black_litterman_returns(
 
     The factor premiums have the prior N(μ_f, τ Σ_f), with μ_f the historical average factor
     returns, and the views P μ_f = Q the uncertainty Ω_k = τ p_k'Σ_f p_k, scaled by (1 - c)
-    / c for a confidence c (as in get_black_litterman_returns). Their posterior is
+    / c for a confidence c (as in get_black_litterman_returns). The formula of their
+    posterior and the asset returns that follow from the factor model is as follows, with D
+    the residual variances:
 
-    - Ŝ = τΣ_f - τΣ_f P'(P τΣ_f P' + Ω)⁻¹ P τΣ_f
-    - Π̂ = μ_f + τΣ_f P'(P τΣ_f P' + Ω)⁻¹ (Q - P μ_f)
-
-    and the asset returns follow from the factor model: μ = α + B Π̂ and Σ_post = B Σ_f B' +
-    D + B Ŝ B', with D the residual variances.
+    - S_hat = tau * Sigma_f - tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * P * tau * Sigma_f
+    - Pi_hat = mu_f + tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * (Q - P * mu_f)
+    - mu = alpha + B * Pi_hat
+    - Sigma_Post = B * Sigma_f * B' + D + B * S_hat * B'
 
     Without views the prior is the factor model itself and μ is the average return of
     every asset (the OLS intercept makes the residuals average zero).
@@ -7057,7 +7065,7 @@ def get_historical_risk_contributions(
 
     Each measure is homogeneous of degree one in the weights, so the weight times its
     derivative per asset, w_i ∂ρ/∂w_i, adds up to the portfolio's measure (Tasche, 2000).
-    With r_p,t = Σ w_i r_i,t the portfolio's return over T periods:
+    The three measures below take r_p,t = Σ w_i r_i,t, the portfolio's return over T periods.
 
     - The semideviation: the downside deviation below a return of zero, SD⁻ = √(Σ min(r_p,t,
       0)² / T) (Sortino and Price, 1994), with ∂SD⁻/∂w_i = Σ min(r_p,t, 0) r_i,t / (T SD⁻).
@@ -7648,20 +7656,27 @@ def get_portfolio_risk_metrics(
 ) -> pd.DataFrame:
     """
     The return and risk of the return series of a portfolio, with the formulas of the
-    Performance and Risk modules:
+    Performance and Risk modules.
 
-    - Annualized Return: the geometric average, Π(1 + r_t)^(P/T) - 1, with P the periods
-      per year and T the number of periods.
-    - Annualized Volatility: the standard deviation (ddof=1) times √P.
-    - Sharpe Ratio: the average excess return over its standard deviation, times √P
-      (Sharpe, 1966), with the annualized risk free rate spread evenly over the periods.
-    - Sortino Ratio: the average excess return over its downside deviation below zero,
-      times √P (Sortino and Price, 1994).
-    - Maximum Drawdown: the largest fall of the compounded value from its peak, as a
-      negative return.
-    - Value at Risk: the 1 - α quantile of the returns per period (historical).
-    - Conditional Value at Risk: the average of the returns at or below the Value at
-      Risk per period (historical).
+    The formula is as follows, with r_t the return of each of the T periods, P the periods
+    per year, Excess_t = r_t - `risk_free_rate` / P and Peak_0 = 1:
+
+    - Annualized Return = prod(t=1..T, 1 + r_t)^(P / T) - 1
+    - Annualized Volatility = std(r_t) * sqrt(P)
+    - Sharpe Ratio = mean(Excess_t) / std(Excess_t) * sqrt(P)
+    - Sortino Ratio = mean(Excess_t) / sqrt(sum(t=1..T, min(Excess_t, 0)^2) / T) * sqrt(P)
+    - Wealth_t = prod(s=1..t, 1 + r_s)
+    - Peak_t = max(Peak(t-1), Wealth_t)
+    - Maximum Drawdown = min(Wealth_t / Peak_t - 1)
+    - Value at Risk = Q_alpha(r_t)
+    - Conditional Value at Risk = sum(t=1..T, I_t * r_t) / sum(t=1..T, I_t)
+
+    The standard deviations take ddof=1 (Sharpe, 1966; Sortino and Price, 1994), the
+    annualized risk free rate is spread evenly over the periods and the Sortino ratio's
+    downside deviation is that below zero. The Maximum Drawdown is the largest fall of the
+    compounded value from its peak (a negative return), the minimum over every period.
+    Q_alpha is the historical `alpha` quantile of the returns per period, with linear
+    interpolation, and I_t is 1 when r_t <= Value at Risk and 0 otherwise.
 
     Args:
         returns (pd.Series | pd.DataFrame): The returns per period, one column per
@@ -7722,9 +7737,11 @@ def get_critical_line_weights(
     Every efficient portfolio minimizes ½ w'Σw - λ μ'w subject to Σ w_i = 1 and
     l_i ≤ w_i ≤ u_i for some λ ≥ 0. For a fixed split of the assets into free assets F
     (strictly between their bounds) and bound assets B (at a bound), the first-order
-    conditions on the free assets are linear:
+    conditions on the free assets are linear. The formula is as follows, with e a vector of
+    ones:
 
-    - Σ_FF w_F + γ 1 = λ μ_F - Σ_FB w_B and 1'w_F = 1 - 1'w_B,
+    - Sigma_FF * w_F + gamma * e = lambda * mu_F - Sigma_FB * w_B
+    - e' * w_F = 1 - e' * w_B
 
     so w_F and the multiplier γ of the budget are affine in λ, and so is the gradient
     g_j = (Σw)_j - λ μ_j + γ of each bound asset, which must stay ≥ 0 at a lower bound
@@ -7941,15 +7958,20 @@ def get_worst_case_return(
     The lowest expected return of a portfolio over an uncertainty set of the expected
     returns centred on the estimate μ.
 
-    The set follows Tütüncü and Koenig, 2004; Goldfarb and Iyengar, 2003), with Σ_μ the
-    covariance of the estimate and α the confidence level:
+    The set follows Tütüncü and Koenig (2004) for the box and Goldfarb and Iyengar (2003)
+    for the ellipsoid. The formula of the worst case is as follows, with Σ_μ the covariance
+    of the estimate, α the confidence level and n the number of assets:
 
-    - A box: every expected return within μ_i ± δ_i, δ_i = z_(1+α)/2 √(Σ_μ,ii), the
-      two-sided confidence interval of each estimate on its own. The worst case is μ'w -
-      δ'|w|.
-    - An ellipsoid: the expected returns within (m - μ)'Σ_μ⁻¹(m - μ) ≤ κ², with κ² =
-      χ²_n(α), the joint confidence region of the n estimates. The worst case is μ'w - κ
-      √(w'Σ_μ w).
+    - Box Return = mu' * w - delta' * abs(w)
+    - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
+    - where delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
+    - where kappa^2 = Chi Sq Inv(alpha, n)
+
+    The box holds every expected return within μ_i ± δ_i, the two-sided confidence interval
+    of each estimate on its own; the ellipsoid the expected returns m within
+    (m - μ)'Σ_μ⁻¹(m - μ) ≤ κ², the joint confidence region of the n estimates. Chi Sq Inv(α,
+    n) is the α quantile of the chi-squared distribution with n degrees of freedom and
+    Phi_inv the inverse of the standard normal distribution function.
 
     Args:
         weights (pd.Series): The weight per asset.

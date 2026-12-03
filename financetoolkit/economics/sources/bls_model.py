@@ -50,6 +50,13 @@ CONSUMER_PRICE_SERIES = {
     "shelter": "CUUR0000SAH1",
 }
 
+# The seasonally adjusted CPI-U of all items and less food and energy, the series of the
+# monthly changes the BLS reports.
+SEASONALLY_ADJUSTED_CONSUMER_PRICE_SERIES = {
+    "all": "CUSR0000SA0",
+    "core": "CUSR0000SA0L1E",
+}
+
 COUNTRY = "United States"
 
 
@@ -266,5 +273,27 @@ def get_consumer_price_index() -> pd.DataFrame:
         "US consumer price index",
         fallback="the US series ends with the months the other sources have",
         columns={series: measure for measure, series in CONSUMER_PRICE_SERIES.items()},
+        dataset="consumer_prices",
+    )
+
+
+def get_seasonally_adjusted_consumer_price_index() -> pd.DataFrame:
+    """
+    Retrieve the latest months of the seasonally adjusted US Consumer Price Index for All Urban Consumers (CPI-U) of
+    all items and less food and energy, 1982-84 = 100 (series CUSR0000SA0 and CUSR0000SA0L1E).
+
+    The BLS API returns about the last three years, so the full history requires
+    a FRED API key.
+
+    Returns:
+        pd.DataFrame: An "all" and a "core" column, indexed by month.
+    """
+    return collect_recent_bls_series(
+        SEASONALLY_ADJUSTED_CONSUMER_PRICE_SERIES["all"],
+        "US seasonally adjusted consumer price index",
+        columns={
+            series: measure
+            for measure, series in SEASONALLY_ADJUSTED_CONSUMER_PRICE_SERIES.items()
+        },
         dataset="consumer_prices",
     )

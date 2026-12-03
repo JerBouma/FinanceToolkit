@@ -190,3 +190,62 @@ def get_net_liquidity(
         },
         index=days,
     )
+
+
+def get_velocity_of_money(
+    nominal_gdp: pd.DataFrame | pd.Series, money_supply: pd.DataFrame | pd.Series
+) -> pd.DataFrame | pd.Series:
+    """
+    Calculate the velocity of money: how many times a year the money stock turns over to buy what the economy
+    produces, from the quantity equation M × V = P × Y.
+
+    A falling velocity means money is held rather than spent, so money growth passes less into prices; Friedman
+    (1956) treats velocity as a stable function of a few variables, which made money growth a guide to inflation, and
+    Hallman, Porter and Small (1991) build their P-star model of the price level on the long-run velocity of M2.
+
+    - Friedman, M. (1956). "The Quantity Theory of Money: A Restatement." In Studies in the Quantity Theory of
+      Money, University of Chicago Press.
+    - Hallman, J. J., Porter, R. D., & Small, D. H. (1991). "Is the Price Level Tied to the M2 Monetary Aggregate in
+      the Long Run?" American Economic Review, 81(4), 841-858.
+
+    The formula is as follows:
+
+    - Velocity of Money = Nominal GDP / Money Supply
+
+    Args:
+        nominal_gdp (pd.DataFrame | pd.Series): The nominal GDP of a year (a flow).
+        money_supply (pd.DataFrame | pd.Series): The money supply (a stock) in the same currency and unit.
+
+    Returns:
+        pd.DataFrame | pd.Series: The velocity of money, the times a year money turns over.
+    """
+    return nominal_gdp / money_supply.where(money_supply != 0)
+
+
+def get_excess_money_growth(
+    nominal_gdp: pd.DataFrame | pd.Series, money_supply: pd.DataFrame | pd.Series
+) -> pd.DataFrame | pd.Series:
+    """
+    Calculate the excess money growth: how much faster the money supply grows than nominal GDP, the money that is not
+    needed for the growth of spending at a stable velocity, the monetarist signal of future inflation or asset price
+    rises.
+
+    - Friedman, M. (1956). "The Quantity Theory of Money: A Restatement." In Studies in the Quantity Theory of
+      Money, University of Chicago Press.
+
+    The formula is as follows:
+
+    - Excess Money Growth (t) = Money Supply (t) / Money Supply (t - 1) - Nominal GDP (t) / Nominal GDP (t - 1)
+
+    It is the negative of the growth of velocity, to first order.
+
+    Args:
+        nominal_gdp (pd.DataFrame | pd.Series): The nominal GDP per period, on consecutive periods.
+        money_supply (pd.DataFrame | pd.Series): The money supply per period, on the same periods.
+
+    Returns:
+        pd.DataFrame | pd.Series: The excess money growth as a decimal (0.03 for 3 percentage points).
+    """
+    return money_supply.pct_change(fill_method=None) - nominal_gdp.pct_change(
+        fill_method=None
+    )

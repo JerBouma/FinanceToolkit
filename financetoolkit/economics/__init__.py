@@ -1,6 +1,6 @@
 """
 The model functions of the Economics module, importable from the package itself, e.g.
-`from financetoolkit.economics import get_debt_stabilizing_primary_balance`. A model module is imported when one of its
+`from financetoolkit.economics import get_annualized_inflation_rate`. A model module is imported when one of its
 functions is first used.
 """
 
@@ -25,25 +25,37 @@ _MODULES = {
         "get_okuns_law",
         "get_sahm_rule",
     ],
+    "financetoolkit.economics.prices.inflation_model": [
+        "get_annualized_inflation_rate",
+    ],
     "financetoolkit.economics.rates.monetary_policy_model": [
+        "get_excess_money_growth",
         "get_inertial_taylor_rule",
         "get_net_liquidity",
         "get_taylor_rule",
+        "get_velocity_of_money",
         "get_yield_curve_recession_probability",
+    ],
+    "financetoolkit.economics.stability.credit_model": [
+        "get_credit_impulse",
     ],
 }
 
 __all__ = [
+    "get_annualized_inflation_rate",
+    "get_credit_impulse",
     "get_debt_stabilizing_primary_balance",
     "get_effective_interest_rate",
     "get_equity_bond_yield_gap",
     "get_excess_cape_yield",
+    "get_excess_money_growth",
     "get_inertial_taylor_rule",
     "get_labour_market_tightness",
     "get_net_liquidity",
     "get_okuns_law",
     "get_sahm_rule",
     "get_taylor_rule",
+    "get_velocity_of_money",
     "get_yield_curve_recession_probability",
 ]
 
@@ -61,11 +73,19 @@ if TYPE_CHECKING:
         get_okuns_law,
         get_sahm_rule,
     )
+    from financetoolkit.economics.prices.inflation_model import (
+        get_annualized_inflation_rate,
+    )
     from financetoolkit.economics.rates.monetary_policy_model import (
+        get_excess_money_growth,
         get_inertial_taylor_rule,
         get_net_liquidity,
         get_taylor_rule,
+        get_velocity_of_money,
         get_yield_curve_recession_probability,
+    )
+    from financetoolkit.economics.stability.credit_model import (
+        get_credit_impulse,
     )
 
 __getattr__, __dir__ = import_functions_when_used(__name__, _MODULES)

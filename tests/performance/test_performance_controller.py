@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from financetoolkit.performance import performance_model
+from financetoolkit.performance import factor_data_model, performance_model
 from financetoolkit.performance.performance_controller import Performance
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.value_at_risk import cvar_model
@@ -2482,3 +2482,129 @@ def test_get_beta_fama(recorder, performance_module):
     window = returns.loc[str(fama.index[-1])]
     expected = window["AAPL"].std() / window["Benchmark"].std()
     assert fama["AAPL"].iloc[-1] == pytest.approx(expected, rel=1e-6)
+
+
+def test_q_factor_models(recorder, performance_module, monkeypatch):
+    # Synthetic daily q-factors on the Toolkit's dates, so the regressions run offline.
+    dates = performance_module._historical_data["daily"].index
+    rng = np.random.default_rng(4)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 5)),
+        index=dates,
+        columns=["MKT", "ME", "IA", "ROE", "EG"],
+    )
+    factors["RF"] = 0.0001
+    performance = copy.copy(performance_module)
+    performance._fama_and_french_datasets = {}
+    monkeypatch.setattr(factor_data_model, "obtain_q_factor_dataset", lambda: factors)
+
+    q_model = performance.get_fama_and_french_model(model="q", period="yearly")
+    q5_model = performance.get_fama_and_french_model(model="q5", period="yearly")
+    recorder.capture(q_model)
+    recorder.capture(q5_model)
+
+    assert "EG Slope" not in q_model["AAPL"].columns
+    assert "EG Slope" in q5_model["AAPL"].columns
+
+    # The 2021 regression of AAPL equals a least squares fit on that year's days.
+    returns = performance._historical_data["daily"]["Return"]["AAPL"]
+    year = returns.index.year == 2021  # noqa: PLR2004
+    design = np.column_stack(
+        [np.ones(year.sum()), factors.loc[year, ["MKT", "ME", "IA", "ROE"]]]
+    )
+    coefficients = np.linalg.lstsq(design, returns[year] - 0.0001, rcond=None)[0]
+    assert np.isclose(
+        q_model.loc["2021", ("AAPL", "MKT Slope")], coefficients[1], atol=1e-4
+    )
+
+    with pytest.raises(InvalidArgumentError, match="US stocks only"):
+        performance.get_fama_and_french_model(model="q", region="Europe")
+    with pytest.raises(InvalidArgumentError, match="MKT, ME, IA, ROE"):
+        performance.get_fama_and_french_model(model="q", factors_to_calculate=["SMB"])
+
+
+def _monthly_three_factors(performance, monkeypatch):
+    """Synthetic daily Fama and French three factors on the Toolkit's dates."""
+    dates = performance._historical_data["daily"].index
+    rng = np.random.default_rng(9)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 3)),
+        index=dates,
+        columns=["Mkt-RF", "SMB", "HML"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        performance_model,
+        "obtain_fama_and_french_three_factor_dataset",
+        lambda region="United States": factors,
+    )
+
+
+def test_get_liquidity_beta(recorder, performance_module, monkeypatch):
+    _monthly_three_factors(performance_module, monkeypatch)
+    months = pd.period_range("2015-01", "2022-12", freq="M")
+    rng = np.random.default_rng(2)
+    liquidity = pd.DataFrame(
+        {
+            "Level": rng.normal(0, 0.05, len(months)),
+            "Innovation": rng.normal(0, 0.04, len(months)),
+            "Traded": rng.normal(0, 0.03, len(months)),
+        },
+        index=months,
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_liquidity_factor_dataset", lambda: liquidity
+    )
+
+    beta = performance_module.get_liquidity_beta(window=24)
+    recorder.capture(beta)
+    recorder.capture(performance_module.get_liquidity_beta(factor="traded", window=24))
+
+    # The last beta equals an OLS of the monthly excess returns on the factors over 24 months.
+    monthly_factors = performance_module._get_three_factors_per_period("monthly")
+    returns = performance_module._get_column("monthly", "Return", within_period=False)
+    data = pd.concat(
+        [
+            (returns["AAPL"] - monthly_factors["RF"]).rename("y"),
+            liquidity["Innovation"],
+            monthly_factors[["Mkt-RF", "SMB", "HML"]],
+        ],
+        axis=1,
+    ).loc[returns.index[-24] : returns.index[-1]]
+    design = np.column_stack([np.ones(24), data.iloc[:, 1:]])
+    coefficients = np.linalg.lstsq(design, data["y"], rcond=None)[0]
+    assert np.isclose(beta["AAPL"].iloc[-1], coefficients[1], atol=1e-4)
+
+    with pytest.raises(InvalidArgumentError, match="factor"):
+        performance_module.get_liquidity_beta(factor="level")
+
+
+def test_get_intermediary_beta(recorder, performance_module, monkeypatch):
+    _monthly_three_factors(performance_module, monkeypatch)
+    quarters = pd.period_range("1966Q1", "2022Q4", freq="Q")
+    rng = np.random.default_rng(6)
+    assets = 1000 * np.exp(np.cumsum(rng.normal(0.01, 0.05, len(quarters))))
+    balance_sheet = pd.DataFrame(
+        {
+            "Total Financial Assets": assets,
+            "Total Liabilities": assets * rng.uniform(0.9, 0.97, len(quarters)),
+        },
+        index=quarters,
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_broker_dealer_balance_sheet", lambda: balance_sheet
+    )
+
+    beta = performance_module.get_intermediary_beta(window=8)
+    recorder.capture(beta)
+
+    leverage_factor = factor_data_model.get_leverage_factor(
+        factor_data_model.get_broker_dealer_leverage(
+            balance_sheet["Total Financial Assets"], balance_sheet["Total Liabilities"]
+        )
+    )
+    risk_free = performance_module._get_three_factors_per_period("quarterly")["RF"]
+    returns = performance_module._get_column("quarterly", "Return", within_period=False)
+    excess = (returns["AAPL"] - risk_free.reindex(returns.index)).iloc[-8:]
+    slope = np.polyfit(leverage_factor.reindex(excess.index), excess, 1)[0]
+    assert np.isclose(beta["AAPL"].iloc[-1], slope, atol=1e-4)

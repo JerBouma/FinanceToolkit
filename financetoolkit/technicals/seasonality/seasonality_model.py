@@ -182,10 +182,11 @@ def get_relative_strength_score(
     Calculate the relative strength score of every asset: its performance over the last year, the latest quarter
     weighing most, which `get_relative_strength_rating` ranks.
 
+    Return_m is the return over the last m months.
+
     The formula is as follows:
 
-    - Score = 0.4 * Return over 3 Months + 0.2 * Return over 6 Months + 0.2 * Return over
-      9 Months + 0.2 * Return over 12 Months
+    - Score = 0.4 * Return_3 + 0.2 * Return_6 + 0.2 * Return_9 + 0.2 * Return_12
 
     Where a quarter is 63 observations of an asset that trades on an exchange's trading
     days (`observations_per_year` of 252), and 91 of one that trades every calendar day
@@ -251,12 +252,16 @@ def get_day_of_week_effect(returns: pd.Series, lags: int | None = None) -> pd.Da
     whether all weekdays share one average (French, 1980; Gibbons and Hess, 1981). The Monday effect, a lower
     return over the weekend, was strong in US stocks until the 1980s and has largely gone since.
 
+    D_{d,t} is 1 on weekday d (Monday to Friday) and 0 otherwise, SE_NW the Newey-West standard error, and the Test
+    Statistic has a two-sided p-value from the standard normal. W is the Wald statistic of b_Monday = b_Tuesday = ... =
+    b_Friday under the Newey-West covariance and q the number of restrictions (weekdays - 1), so Equal Means is tested
+    against the F(q, n - k) distribution.
+
     The formula is as follows:
 
-    - Return_t = b_Monday * D_Monday,t + ... + b_Friday * D_Friday,t + e_t
-    - Test Statistic of a weekday = b_d / SE_NW(b_d), with a two-sided p-value from the standard normal
-    - Equal Means = W / q, with W the Wald statistic of b_Monday = b_Tuesday = ... = b_Friday under the
-      Newey-West covariance and q the number of restrictions (weekdays - 1), against the F(q, n - k) distribution
+    - Return_t = sum(d=1..5, b_d * D_{d,t}) + e_t
+    - Test Statistic_d = b_d / SE_NW(b_d)
+    - Equal Means = W / q
 
     Where D_d,t is 1 when date t falls on weekday d, SE_NW the Newey-West (1987) standard error with Bartlett
     weights over `lags` lags, n the number of returns and k the number of weekdays.
@@ -537,11 +542,16 @@ def get_calendar_effect(
     average return of the other days and the slope the difference (Lakonishok and Smidt, 1988). The Newey-West
     standard errors keep the test valid when the volatility clusters or the returns are autocorrelated.
 
+    D_t is 1 on the marked days (`name`) and 0 on the others, SE_NW is the Newey-West standard error, and each Test
+    Statistic has a two-sided p-value from the standard normal.
+
     The formula is as follows:
 
-    - Return_t = a + b * D_t + e_t, with D_t = 1 on the marked days and 0 on the others
-    - Other Days = a, the marked days (`name`) = a + b and Difference = b
-    - Test Statistic = estimate / SE_NW(estimate), with a two-sided p-value from the standard normal
+    - Return_t = a + b * D_t + e_t
+    - Other Days = a
+    - Marked Days = a + b
+    - Difference = b
+    - Test Statistic = Estimate / SE_NW(Estimate)
 
     Where SE_NW is the Newey-West (1987) standard error with Bartlett weights over `lags` lags; the standard
     error of a + b includes the covariance of a and b.

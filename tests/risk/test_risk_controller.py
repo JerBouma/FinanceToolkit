@@ -511,6 +511,8 @@ def test_get_hill_estimator(recorder, risk_module):
     recorder.capture(
         risk_module.get_hill_estimator(period="yearly", tail="right", k=0.15)
     )
+    recorder.capture(risk_module.get_hill_estimator(method="moment"))
+    recorder.capture(risk_module.get_hill_estimator(method="pickands", k=0.05))
 
 
 def test_get_amihud_illiquidity(recorder, risk_module):
@@ -654,6 +656,13 @@ def test_get_ulcer_index_weekly_has_values(risk_module):
     ulcer_index = risk_module.get_ulcer_index(period="weekly")
 
     assert ulcer_index.iloc[1:].notna().all().all()
+
+
+def test_get_value_at_risk_expectile(recorder, risk_module):
+    recorder.capture(risk_module.get_value_at_risk(method="expectile"))
+    recorder.capture(
+        risk_module.get_value_at_risk(method="expectile", alpha=0.01, period="monthly")
+    )
 
 
 def test_get_value_at_risk_cf_is_not_a_distribution(risk_module):

@@ -2461,3 +2461,24 @@ def test_get_momentum_compounds_the_monthly_returns(performance_module):
     )
     with pytest.raises(InvalidArgumentError):
         performance_module.get_momentum(method="twelve_minus_two")
+
+
+def test_get_upside_potential_ratio_orders(recorder, performance_module):
+    default = performance_module.get_upside_potential_ratio(rounding=10)
+    same = performance_module.get_upside_potential_ratio(
+        upside_order=1, downside_order=2, rounding=10
+    )
+    pd.testing.assert_frame_equal(default, same)
+    recorder.capture(
+        performance_module.get_upside_potential_ratio(upside_order=2, downside_order=3)
+    )
+
+
+def test_get_beta_fama(recorder, performance_module):
+    fama = performance_module.get_beta(method="fama", rounding=10)
+    recorder.capture(fama.round(4))
+    # Fama's beta is the OLS beta divided by the correlation.
+    returns = performance_module.get_returns(period="daily", rounding=15)
+    window = returns.loc[str(fama.index[-1])]
+    expected = window["AAPL"].std() / window["Benchmark"].std()
+    assert fama["AAPL"].iloc[-1] == pytest.approx(expected, rel=1e-6)

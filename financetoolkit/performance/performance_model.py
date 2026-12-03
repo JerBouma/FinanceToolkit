@@ -386,6 +386,7 @@ BETA_METHODS = (
     "scholes_williams",
     "upside",
     "downside",
+    "fama",
 )
 
 # Blume (1971, 1975) found betas regress towards 1 by about a third between estimation
@@ -445,6 +446,20 @@ def _beta_of_sample(
 
         if method in ("ols", "blume", "vasicek"):
             betas[column], variances[column] = _slope(asset, market)
+        elif method == "fama":
+            # Fama's (1972) total risk beta: the ratio of the standard deviations over the
+            # observations both have.
+            shared = ~(np.isnan(asset) | np.isnan(market))
+            market_deviation = (
+                market[shared].std(ddof=1)
+                if shared.sum() >= MINIMUM_REGRESSION_WINDOW
+                else 0.0
+            )
+            betas[column] = (
+                asset[shared].std(ddof=1) / market_deviation
+                if market_deviation > 0
+                else np.nan
+            )
         elif method in ("upside", "downside"):
             # The benchmark's direction picks the observations; a flat benchmark falls in
             # neither.
@@ -532,6 +547,9 @@ def get_beta_estimate(
           ρ (Scholes and Williams, 1977).
         - Upside and downside: the OLS beta over the observations on which the benchmark
           rose or fell.
+        - Fama: σ_asset / σ_benchmark, the beta the asset would have with a correlation of 1,
+          which the selectivity decomposition of Fama (1972) uses to measure the return an
+          undiversified portfolio needs for its total risk.
 
     Dimson and Scholes-Williams correct the downward bias of the OLS beta of assets that
     trade infrequently or react late to the market. The leads and lags come from the full
@@ -543,8 +561,8 @@ def get_beta_estimate(
         benchmark_returns (pd.Series): The benchmark returns on the same index.
         method (str, optional): The beta estimator. Options are: "ols" (ordinary least squares),
             "blume" (Blume), "vasicek" (Vasicek), "dimson" (Dimson), "scholes_williams"
-            (Scholes-Williams), "upside" (upside beta), "downside" (downside beta). Defaults to
-            "blume".
+            (Scholes-Williams), "upside" (upside beta), "downside" (downside beta), "fama" (Fama's
+            total risk beta). Defaults to "blume".
         lags (int, optional): The leads and lags of the Dimson beta. Defaults to 1.
         window_size (int | None, optional): A rolling window over a flat index instead of
             one beta per period. Defaults to None.
@@ -2091,18 +2109,21 @@ def get_safety_first_ratio(
 def get_upside_potential_ratio(
     excess_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
+    upside_order: float = 1.0,
+    downside_order: float = 2.0,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Upside Potential Ratio: the expected gain above the minimum acceptable return
     (the first order upper partial moment) per unit of downside deviation (the square root of
     the second order lower partial moment), over the whole sample or within every rolling
-    window.
+    window, or with other orders the ratio of Farinelli and Tibiletti (2008).
 
     The formula is as follows:
 
         - Upside Potential Ratio = UPM_1 / SQRT(LPM_2)
-        - UPM_1 = (1/N) * sum( max(Excess Return, 0) )
-        - LPM_2 = (1/N) * sum( min(Excess Return, 0)^2 )
+        - UPM_p = (1/N) * sum( max(Excess Return, 0)^p )
+        - LPM_q = (1/N) * sum( max(-Excess Return, 0)^q )
+        - Farinelli-Tibiletti Ratio = UPM_p^(1/p) / LPM_q^(1/q)
 
     Where the minimum acceptable return is already subtracted from `excess_returns` (the
     risk-free rate, as in `get_sortino_ratio`) and N is the *total* number of observations
@@ -2111,12 +2132,16 @@ def get_upside_potential_ratio(
     return add 0 but still count. The denominator is the downside deviation of
     `get_sortino_ratio`, so the two ratios differ only in their numerator: the Sortino Ratio
     rewards the mean excess return, which losses lower, and the Upside Potential Ratio only
-    the gains.
+    the gains. The Upside Potential Ratio is the Farinelli-Tibiletti Ratio of orders 1 and 2;
+    a higher upside order rewards large gains more, a higher downside order penalizes large
+    losses more (orders below 1 express a preference for frequent small outcomes).
 
-    For more information about the method, see the following paper:
+    For more information about the method, see the following papers:
 
     - Sortino, F.A., van der Meer, R., & Plantinga, A. (1999). "The Dutch Triangle."
     Journal of Portfolio Management, 26(1), 50-57.
+    - Farinelli, S. and Tibiletti, L. (2008). "Sharpe Thinking in Asset Ranking with One-Sided
+    Measures." European Journal of Operational Research, 185(3), 1542-1547.
 
     A ratio needs at least two observations (with a single one either moment is 0), and
     without a return below the minimum acceptable return there is no downside to divide by:
@@ -2131,43 +2156,56 @@ def get_upside_potential_ratio(
         window (int | None, optional): The number of observations of a rolling window, at least 1. Defaults
             to None, which calculates the ratio over all returns (per period for a 'within
             period' index).
+        upside_order (float, optional): The order p of the upper partial moment. Defaults to 1.
+        downside_order (float, optional): The order q of the lower partial moment. Defaults to 2.
 
     Returns:
         pd.Series | pd.DataFrame | float: Upside Potential Ratio values, one per period with a
         "within period" (period, date) Multi Index, for a Series as well as a DataFrame, and
         otherwise one per column (or one for a Series). With a window, the ratio at the end of
         every window with time as index.
+
+    Raises:
+        TypeError: If `excess_returns` is not a pd.Series or pd.DataFrame.
+        ValueError: If an order is not positive.
     """
     validate_window("window", window, 1)
+    if not isinstance(excess_returns, pd.Series | pd.DataFrame):
+        raise TypeError("Expects pd.DataFrame, pd.Series inputs, no other value.")
+    if upside_order <= 0 or downside_order <= 0:
+        raise ValueError(
+            f"The orders are positive, not {upside_order} and {downside_order}."
+        )
+
+    gains = excess_returns.clip(lower=0) ** upside_order
+    losses = (-excess_returns.clip(upper=0)) ** downside_order
+
     if window is not None:
         # A window of a single observation has one of the two moments at 0.
         if window < MIN_SORTINO_OBSERVATIONS:
             return excess_returns * np.nan
 
-        upside_potential = excess_returns.clip(lower=0).rolling(window=window).mean()
-        downside_deviation = np.sqrt(
-            (excess_returns.clip(upper=0) ** 2).rolling(window=window).mean()
+        return remove_undefined_ratios(
+            gains.rolling(window=window).mean() ** (1 / upside_order)
+            / losses.rolling(window=window).mean() ** (1 / downside_order)
         )
 
-        return remove_undefined_ratios(upside_potential / downside_deviation)
+    if excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+        gains = gains.groupby(level=0).mean()
+        losses = losses.groupby(level=0).mean()
+        counts = excess_returns.groupby(level=0).count()
+    else:
+        counts = excess_returns.count()
+        gains, losses = gains.mean(), losses.mean()
 
-    def _upside_potential(returns: pd.Series | pd.DataFrame) -> pd.Series | float:
-        frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
-        upside_potential = frame.clip(lower=0).mean()
-        downside_deviation = np.sqrt((frame.clip(upper=0) ** 2).mean())
-        ratio = remove_undefined_ratios(upside_potential / downside_deviation).where(
-            frame.count() >= MIN_SORTINO_OBSERVATIONS
-        )
+    ratio = remove_undefined_ratios(
+        gains ** (1 / upside_order) / losses ** (1 / downside_order)
+    )
 
-        return ratio.iloc[0] if isinstance(returns, pd.Series) else ratio
+    if isinstance(ratio, pd.Series | pd.DataFrame):
+        return ratio.where(counts >= MIN_SORTINO_OBSERVATIONS)
 
-    if isinstance(excess_returns, pd.Series | pd.DataFrame):
-        if excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
-            return excess_returns.groupby(level=0).apply(_upside_potential)
-
-        return _upside_potential(excess_returns)
-
-    raise TypeError("Expects pd.DataFrame, pd.Series inputs, no other value.")
+    return ratio if counts >= MIN_SORTINO_OBSERVATIONS else np.nan
 
 
 def get_ulcer_performance_index(

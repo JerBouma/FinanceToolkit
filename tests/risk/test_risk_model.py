@@ -1284,3 +1284,36 @@ def test_the_rolling_recovery_time_counts_the_periods_back_to_the_peak():
 
     assert duration.iloc[-1, 0] == 2
     assert recovery.iloc[-1, 0] == 3
+
+
+def test_the_pickands_and_moment_estimators_recover_a_pareto_tail():
+    generator = np.random.default_rng(3)
+    # Losses with a Pareto tail of index 3 (shape 1/3).
+    returns = pd.Series(-(generator.pareto(3.0, 200_000) + 1) * 0.01)
+    losses = np.sort(-returns.to_numpy())[::-1]
+    k = 2000
+
+    pickands = risk_model.get_hill_estimator(returns, k=k, method="pickands")
+    moment = risk_model.get_hill_estimator(returns, k=k, method="moment")
+
+    assert pickands["Pickands Shape (xi)"] == pytest.approx(
+        np.log(
+            (losses[k - 1] - losses[2 * k - 1])
+            / (losses[2 * k - 1] - losses[4 * k - 1])
+        )
+        / np.log(2)
+    )
+    logs = np.log(losses[:k]) - np.log(losses[k])
+    first, second = logs.mean(), (logs**2).mean()
+    assert moment["Moment Shape (xi)"] == pytest.approx(
+        first + 1 - 0.5 / (1 - first**2 / second)
+    )
+    assert moment["Moment Tail Index"] == pytest.approx(3.0, rel=0.05)
+    # Pickands is noisier: within two of its standard errors of the true shape.
+    assert abs(pickands["Pickands Shape (xi)"] - 1 / 3) < 2 * pickands["Standard Error"]
+    # Without 4k losses Pickands has no estimate.
+    assert np.isnan(
+        risk_model.get_hill_estimator(returns.iloc[:100], k=30, method="pickands")[
+            "Pickands Shape (xi)"
+        ]
+    )

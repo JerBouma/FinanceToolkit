@@ -304,6 +304,7 @@ class ValueAtRiskRisk:
         - EVT VaR = -(u + (Scale_GPD / xi) * ((alpha / p)^(-xi) - 1))
         - Kernel VaR solves mean(Φ((VaR - Return_i) / h)) = alpha, with h = Std * (4 / (3 * n))^(1/5)
         - GARCH VaR = Mu + Volatility_(t+1) * F^-1(alpha)
+        - Expectile VaR = e, such that alpha * E[max(Return - e, 0)] = (1 - alpha) * E[max(e - Return, 0)]
 
         Where z is the standard normal quantile at alpha, Std the sample standard deviation (with n - 1 in the
         denominator), S the sample skewness and K the sample excess kurtosis. The Student-T degrees of freedom v,
@@ -330,7 +331,17 @@ class ValueAtRiskRisk:
         - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for Heteroscedastic
         Financial Time Series: An Extreme Value Approach." Journal of Empirical Finance, 7(3-4), 271-300.
 
-        Also known as: VaR, maximum expected loss, portfolio loss risk.
+        The expectile VaR weighs how large the losses below it are, not only how often they occur, and is the only
+        risk measure that is both coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014). It lies
+        closer to the mean than the quantile at the same alpha: for normal returns the 1% quantile matches about the
+        0.15% expectile.
+
+        - Newey, W.K. and Powell, J.L. (1987). "Asymmetric Least Squares Estimation and Testing." Econometrica,
+        55(4), 819-847.
+        - Bellini, F., Klar, B., Müller, A. and Rosazza Gianin, E. (2014). "Generalized Quantiles as Risk
+        Measures." Insurance: Mathematics and Economics, 54, 41-48.
+
+        Also known as: VaR, maximum expected loss, portfolio loss risk, expectile VaR, expectile.
 
         Referenced against:
         - scipy, gaussian_kde (kernel): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
@@ -369,7 +380,8 @@ class ValueAtRiskRisk:
             method (str, optional): The estimator of the VaR, a distribution or a model. Options are: "historic"
             (the empirical quantile), "gaussian" (normal distribution), "cornish-fisher" (Cornish-Fisher
             expansion), "studentt" (Student-T distribution), "evt" (Extreme Value Theory), "kernel" (Gaussian
-            kernel density), "garch" (GARCH-family model). Defaults to "historic". The parametric distributions use
+            kernel density), "garch" (GARCH-family model), "expectile" (the alpha expectile). Defaults to
+            "historic". The parametric distributions use
             the sample standard deviation; "cornish-fisher" adjusts the gaussian quantile for the skewness and
             excess kurtosis of the returns (see `var_model.get_var_cornish_fisher`), "studentt" uses the
             quantile of a Student-T distribution fitted by maximum likelihood and "kernel" the quantile of a
@@ -470,6 +482,7 @@ class ValueAtRiskRisk:
                 "evt",
                 "kernel",
                 "garch",
+                "expectile",
             ],
         )
         _check_garch_options(garch_method, garch_distribution)
@@ -512,6 +525,8 @@ class ValueAtRiskRisk:
                 value_at_risk = var_model.get_var_evt(
                     returns, alpha, threshold_percentile
                 )
+            elif method == "expectile":
+                value_at_risk = var_model.get_var_expectile(returns, alpha)
             else:
                 value_at_risk = var_model.get_var_kernel(returns, alpha)
 

@@ -495,6 +495,7 @@ class DistributionRisk:
         within_period: bool = False,
         k: int | float = 0.1,
         tail: str = "left",
+        method: Literal["hill", "pickands", "moment"] = "hill",
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -526,12 +527,31 @@ class DistributionRisk:
         themselves for the right tail) sorted from large to small, and k is the number of order statistics used:
         int(0.1 * the number of positive losses) by default, or `k` itself when it is an integer.
 
-        For more information about the method, see the following paper:
+        Pickands' estimator and the moment estimator of Dekkers, Einmahl and de Haan use the same order
+        statistics and also hold for tails that are not heavy (a shape of 0 or below, where the Hill
+        estimator assumes a heavy tail). Pickands' estimator is simple but noisy and needs 4k losses; the
+        moment estimator adds the second moment of the log ratios to the Hill estimator:
+
+        - Pickands Shape (xi) = (1 / ln 2) * ln((X_(k) - X_(2k)) / (X_(2k) - X_(4k)))
+        - Moment Shape (xi) = M_1 + 1 - 0.5 / (1 - M_1² / M_2), with M_j = (1 / k) * Σ (ln X_(i) - ln X_(k+1))^j
+        - Tail Index = 1 / xi, for a positive xi
+
+        For these two the Standard Error is that of the shape: xi * √(2^(2 xi + 1) + 1) / (2 (2^xi - 1) ln 2)
+        / √k for Pickands and √(1 + xi²) / √k for the moment estimator (de Haan and Ferreira, 2006).
+
+        For more information about the method, see the following papers:
 
         - Hill, B.M. (1975). "A Simple General Approach to Inference About the Tail of
         a Distribution." The Annals of Statistics, 3(5), 1163-1174.
+        - Pickands, J. (1975). "Statistical Inference Using Extreme Order Statistics." The Annals
+        of Statistics, 3(1), 119-131.
+        - Dekkers, A.L.M., Einmahl, J.H.J. and de Haan, L. (1989). "A Moment Estimator for the
+        Index of an Extreme-Value Distribution." The Annals of Statistics, 17(4), 1833-1855.
+        - de Haan, L. and Ferreira, A. (2006). "Extreme Value Theory: An Introduction." Springer,
+        chapter 3.
 
-        Also known as: Hill tail index estimator, Hill's estimator.
+        Also known as: Hill tail index estimator, Hill's estimator, Pickands estimator,
+        Dekkers-Einmahl-de Haan estimator, moment estimator, extreme value index.
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
@@ -545,6 +565,8 @@ class DistributionRisk:
             without such observations reports NaN with 0 observations used. Defaults to 0.1 (the top 10%).
             tail (str, optional): Which tail to estimate. Options are: "left" (the loss tail), "right" (the
             gain tail). Defaults to "left".
+            method (str, optional): The estimator. Options are: "hill" (Hill), "pickands" (Pickands),
+            "moment" (Dekkers, Einmahl and de Haan). Defaults to "hill".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to
             None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -553,8 +575,8 @@ class DistributionRisk:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The Hill tail index, the Hill shape parameter, its Standard Error and the
-            number of order statistics used, per asset.
+            pd.DataFrame: The tail index, the shape parameter, the Standard Error and the number of
+            order statistics used, per asset, with the rows named after the estimator.
 
         Notes:
         - The method retrieves historical return data based on the specified `period` and calculates the
@@ -599,7 +621,7 @@ class DistributionRisk:
 
         returns = self._get_returns(period, within_period)
 
-        result = risk_model.get_hill_estimator(returns, k=k, tail=tail)
+        result = risk_model.get_hill_estimator(returns, k=k, tail=tail, method=method)
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding

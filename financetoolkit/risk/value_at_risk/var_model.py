@@ -97,6 +97,81 @@ def get_var_historic(
     return risk_model.get_quantile(returns, alpha)
 
 
+def get_expectile(returns: np.ndarray, alpha: float) -> float:
+    """
+    The alpha expectile of a sample: the value e at which the asymmetrically weighted gains above it
+    and losses below it balance, alpha * SUM(max(r - e, 0)) = (1 - alpha) * SUM(max(e - r, 0)).
+
+    Args:
+        returns (np.ndarray): The returns, without NaN.
+        alpha (float): The tail probability, between 0 and 1.
+
+    Returns:
+        float: The expectile, NaN with fewer than two distinct returns.
+    """
+    if len(returns) < 2 or returns.min() == returns.max():  # noqa: PLR2004
+        return np.nan
+
+    # The balance falls from positive at the lowest return to negative at the highest, so it has one root.
+    return brentq(
+        lambda level: alpha * np.clip(returns - level, 0, None).sum()
+        - (1 - alpha) * np.clip(level - returns, 0, None).sum(),
+        returns.min(),
+        returns.max(),
+    )
+
+
+def get_var_expectile(
+    returns: pd.Series | pd.DataFrame, alpha: float
+) -> pd.Series | pd.DataFrame | float:
+    """
+    Calculate the expectile Value at Risk of returns: the alpha expectile, the level below which the expected
+    shortfall weighted by 1 - alpha balances the expected gain above it weighted by alpha.
+
+    The formula is as follows:
+
+        - VaR = e, such that alpha * E[max(Return - e, 0)] = (1 - alpha) * E[max(e - Return, 0)]
+
+    Expectiles are the asymmetric least squares counterparts of quantiles (Newey and Powell, 1987). Unlike the
+    quantile they take the size of the losses into account, not only how often they occur, and the expectile is
+    the only risk measure that is both coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014;
+    Ziegel, 2016), so forecasts of it can be compared with a scoring function. An expectile at a given alpha
+    lies closer to the mean than the quantile at that alpha: for normal returns the 1% quantile matches about
+    the 0.15% expectile.
+
+    - Newey, W.K. and Powell, J.L. (1987). "Asymmetric Least Squares Estimation and Testing." Econometrica,
+    55(4), 819-847.
+    - Bellini, F., Klar, B., Müller, A. and Rosazza Gianin, E. (2014). "Generalized Quantiles as Risk
+    Measures." Insurance: Mathematics and Economics, 54, 41-48.
+    - Ziegel, J.F. (2016). "Coherence and Elicitability." Mathematical Finance, 26(4), 901-918.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns, or a 'within period' (period,
+            date) MultiIndex for one value per period.
+        alpha (float): The tail probability (e.g., 0.05).
+
+    Returns:
+        pd.Series | pd.DataFrame | float: The expectile as a float for a Series, per column for a DataFrame and
+        per period and column for a within period index; NaN with fewer than two distinct returns.
+    """
+    if isinstance(returns, pd.Series):
+        return get_expectile(returns.dropna().to_numpy(dtype=float), alpha)
+    if not isinstance(returns, pd.DataFrame):
+        raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+        result = returns.groupby(level=0, sort=False).agg(
+            lambda column: get_expectile(column.dropna().to_numpy(dtype=float), alpha)
+        )
+        result.index.name = None
+
+        return result
+
+    return returns.apply(
+        lambda column: get_expectile(column.dropna().to_numpy(dtype=float), alpha)
+    )
+
+
 def get_var_gaussian(
     returns: pd.Series | pd.DataFrame, alpha: float
 ) -> pd.Series | pd.DataFrame | float:

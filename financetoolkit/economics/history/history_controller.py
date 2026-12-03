@@ -241,7 +241,9 @@ class HistoryEconomics(PricesEconomics):
         real value. Only deflate series in money, such as prices, in the currency of that
         country: rates, indices and growth rates are not amounts of money.
 
-        - Real Value (t) = Value (t) * CPI (latest year) / CPI (t)
+        The formula is as follows, with CPI_Latest the index of the latest year:
+
+        - Real Value = Value * CPI_Latest / CPI
 
         See definition: https://www.bankofengland.co.uk/statistics/research-datasets
 
@@ -833,13 +835,14 @@ class HistoryEconomics(PricesEconomics):
         rate at which the expected cash flows to shareholders, dividends and buybacks, are worth the index today. It
         rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
 
-        The formula is as follows:
+        The formula is as follows, with Index Level the level of the S&P 500 and r the expected return that solves the
+        first line:
 
-            - S&P 500 = Sum of Cash Flow * (1 + g)^t / (1 + r)^t for t = 1 to 5 + Cash Flow * (1 + g)^5 *
-            (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
-            - Implied Equity Risk Premium = r - Treasury Bond Rate
+        - Index Level = sum(t=1..5, Cash Flow * (1 + g)^t / (1 + r)^t) + Cash Flow * (1 + g)^5 *
+          (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
+        - Implied Equity Risk Premium = r - Treasury Bond Rate
 
-        with the Cash Flow the dividends and buybacks of the trailing twelve months in index points and g the
+        The Cash Flow is the dividends and buybacks of the trailing twelve months in index points and g the
         expected growth of the earnings over the next five years (the analysts' consensus), after which the cash
         flows grow at the Treasury bond rate. The variants replace the trailing cash flow by one that the company
         can sustain (the earnings times the payout that the expected growth leaves, 1 - g / ROE), by the average
@@ -970,12 +973,12 @@ class HistoryEconomics(PricesEconomics):
         - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
           Syndicate, November 2020.
 
-        The formula is as follows:
+        The formula is as follows, with CPI(t-120) the index of 120 months earlier:
 
-        - CAPE Yield (t) = 1 / CAPE (t)
-        - Trailing Inflation (t) = (CPI (t) / CPI (t - 120 months)) ^ (1 / 10) - 1
-        - Real Bond Yield (t) = Long Interest Rate (t) - Trailing Inflation (t)
-        - Excess CAPE Yield (t) = CAPE Yield (t) - Real Bond Yield (t)
+        - CAPE Yield = 1 / CAPE
+        - Trailing Inflation = (CPI / CPI(t-120))^(1 / 10) - 1
+        - Real Bond Yield = Long Interest Rate - Trailing Inflation
+        - Excess CAPE Yield = CAPE Yield - Real Bond Yield
 
         The inputs are those of `get_shiller_stock_market_data`: the CAPE of the S&P Composite, the consumer price
         index and the 10-year Treasury yield (GS10, a monthly average of bond-equivalent yields), monthly from 1881,
@@ -1078,10 +1081,11 @@ class HistoryEconomics(PricesEconomics):
 
         - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
 
-        The formula is as follows:
+        The earnings are those of the twelve months up to the month. The formula is as follows, with Equity Bond Yield Gap
+        the column Equity-Bond Yield Gap:
 
-        - Earnings Yield (t) = Earnings (t) / Price (t), with the earnings of the twelve months up to t
-        - Equity-Bond Yield Gap (t) = Earnings Yield (t) - Long Interest Rate (t)
+        - Earnings Yield = Earnings / Price
+        - Equity Bond Yield Gap = Earnings Yield - Long Interest Rate
 
         The inputs are those of `get_shiller_stock_market_data`: the S&P Composite's monthly average price, its
         trailing twelve-month earnings (the latest months are not published yet, so they are empty) and the 10-year

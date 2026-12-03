@@ -66,7 +66,9 @@ def get_var_historic(
 
     The formula is as follows:
 
-        - VaR = Quantile(Return, alpha), with linear interpolation between observations
+    - VaR = Quantile(Return, alpha)
+
+    Where the quantile interpolates linearly between observations.
 
     Shares similar logic:
     - PerformanceAnalytics (R), VaR: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/VaR.R#L329
@@ -130,7 +132,10 @@ def get_var_expectile(
 
     The formula is as follows:
 
-        - VaR = e, such that alpha * E[max(Return - e, 0)] = (1 - alpha) * E[max(e - Return, 0)]
+    - VaR = e
+    - alpha * E(max(Return - e, 0)) = (1 - alpha) * E(max(e - Return, 0))
+
+    Where e is the expectile that solves the second line.
 
     Expectiles are the asymmetric least squares counterparts of quantiles (Newey and Powell, 1987). Unlike the
     quantile they take the size of the losses into account, not only how often they occur, and the expectile is
@@ -304,8 +309,10 @@ def get_var_kernel(
 
     The formula is as follows:
 
-    - VaR solves mean(Φ((VaR - Return_i) / h)) = alpha
-    - h = Std * (4 / (3 * n))^(1/5)
+    - mean(Phi((VaR - Return_i) / h)) = alpha
+    - h = Std * (4 / (3 * n))^(1 / 5)
+
+    Where the VaR solves the first line and Phi is the standard normal distribution.
 
     For more information see:
 
@@ -492,14 +499,16 @@ def get_generalized_pareto_fit(
 
     The formula is as follows:
 
-    - Losses = -Returns, Excesses y_i = Loss_i - u for every Loss_i > u
-    - (xi, beta) maximize Σ ln f(y_i) with ln f(y) = -ln(beta) - (1 + 1 / xi) * ln(1 + xi * y / beta)
-    - Shape Standard Error = (1 + xi) / √Nu
-    - Scale Standard Error = beta * √(2 * (1 + xi) / Nu)
-    - Exceedance Probability = Nu / n
+    - Loss_i = -Return_i
+    - y_i = Loss_i - u
+    - ln(f(y)) = -ln(beta) - (1 + 1 / xi) * ln(1 + xi * y / beta)
+    - Shape Standard Error = (1 + xi) / sqrt(N_u)
+    - Scale Standard Error = beta * sqrt(2 * (1 + xi) / N_u)
+    - Exceedance Probability = N_u / n
 
-    Where u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
-    `threshold`, Nu the number of losses above u and n the number of losses. The standard errors are
+    Where y_i are the excesses of every Loss_i > u, the shape xi and the scale beta maximize the sum of
+    ln(f(y_i)), u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
+    `threshold`, N_u the number of losses above u and n the number of losses. The standard errors are
     the asymptotic ones of the Maximum Likelihood estimator (the inverse Fisher information), which hold
     for xi > -0.5; below that they are NaN.
 
@@ -714,10 +723,11 @@ def get_mean_excess_function(
 
     The formula is as follows:
 
-    - Losses = -Returns
-    - e(u) = Σ (Loss_i - u) * 1{Loss_i > u} / Σ 1{Loss_i > u}
+    - Loss_i = -Return_i
+    - e(u) = sum(i=1..n, max(Loss_i - u, 0)) / N_u
 
-    Where u is the quantile of the losses at each of `quantiles` (linear interpolation).
+    Where N_u is the number of losses above u, so e(u) is the average excess of those losses, and u is the quantile of
+    the losses at each of `quantiles` (linear interpolation).
 
     For more information about the method, see the following sources:
 
@@ -888,8 +898,10 @@ def get_var_evt(
 
     The formula is as follows:
 
-    - VaR = -(u + (sigma / xi) * ((alpha / p)^(-xi) - 1))
-    - VaR = -(u - sigma * ln(alpha / p)) for xi = 0 (the exponential limit)
+    - VaR = -(u + (sigma / xi) * ((alpha / p)^(-xi) - 1)) if xi != 0
+    - VaR = -(u - sigma * ln(alpha / p)) if xi = 0
+
+    The second line is the exponential limit.
 
     Where `u` is the loss threshold, `xi` and `sigma` the fitted GPD shape and scale (see
     `get_generalized_pareto_fit`) and `p` the fraction of losses above the threshold. The
@@ -1081,11 +1093,11 @@ def get_var_cornish_fisher(
 
     The formula is as follows:
 
-    - z_cf = z + (z^2 - 1) * S / 6 + (z^3 - 3z) * K / 24 - (2z^3 - 5z) * S^2 / 36
-    - VaR = mean + z_cf * std
+    - z_cf = z + (z^2 - 1) * S / 6 + (z^3 - 3 * z) * K / 24 - (2 * z^3 - 5 * z) * S^2 / 36
+    - VaR = Mean + z_cf * Std
 
-    Where `z` is the gaussian quantile at `alpha`, `S` is the skewness, `K` is the
-    excess (Fisher) kurtosis and `std` the sample standard deviation (with n - 1 in the
+    Where z is the gaussian quantile at `alpha`, S is the skewness, K is the
+    excess (Fisher) kurtosis and Mean and Std the mean and the sample standard deviation (with n - 1 in the
     denominator) of `returns`.
 
     The expansion is only a valid quantile function while it is monotone in `z`, which
@@ -1466,21 +1478,21 @@ def get_var_garch(
 
     The formula is as follows:
 
-    - VaR_(t+1) = Mu + Volatility_(t+1) * F^-1(alpha)
-    - CVaR_(t+1) = Mu + Volatility_(t+1) * ES_F(alpha), for the Conditional Value at Risk
+    - VaR(t+1) = Mu + Volatility(t+1) * F_inv(alpha)
+    - CVaR(t+1) = Mu + Volatility(t+1) * ES_F(alpha)
 
     The formula for the filtered historical simulation (`filtered=True`) is as follows:
 
-    - z_s = (Return_s - Mu) / Volatility_s, the standardized residuals of the fitted returns
-    - VaR_(t+1) = Mu + Volatility_(t+1) * Quantile(z, alpha)
-    - CVaR_(t+1) = Mu + Volatility_(t+1) * Mean(z | z <= Quantile(z, alpha))
+    - z_s = (Return_s - Mu) / Volatility_s
+    - VaR(t+1) = Mu + Volatility(t+1) * Quantile(z, alpha)
+    - CVaR(t+1) = Mu + Volatility(t+1) * bar(z_alpha)
 
-    Where Mu and Volatility_(t+1) are the constant mean and the one-step volatility forecast of
-    the model fitted by maximum likelihood (see
-    `garch_model.get_garch_family_rolling_forecast`), F^-1 the quantile of its standardized
-    innovation distribution and ES_F(alpha) = E[z | z <= F^-1(alpha)] its expected shortfall
-    (see `garch_model.get_standardized_quantile` and
-    `garch_model.get_standardized_expected_shortfall`), both with the fitted Shape and Skew.
+    Where CVaR is the Conditional Value at Risk, z_s are the standardized residuals of the fitted returns, bar(z_alpha)
+    their mean at or below Quantile(z, alpha), Mu and Volatility(t+1) are the constant mean and the one-step volatility
+    forecast of the model fitted by maximum likelihood (see `garch_model.get_garch_family_rolling_forecast`), F_inv the
+    quantile of its standardized innovation distribution and ES_F(alpha) = E[z | z <= F^-1(alpha)] its expected
+    shortfall (see `garch_model.get_standardized_quantile` and `garch_model.get_standardized_expected_shortfall`), both
+    with the fitted Shape and Skew.
 
     Without a window size the model is fitted on all returns of every column (or of every
     period of a 'within period' index) and the result is the VaR of the period after the last

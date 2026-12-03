@@ -164,17 +164,24 @@ def get_hilbert_dominant_cycle_period(prices: pd.Series) -> pd.Series:
     in-phase and quadrature components of the Hilbert transform) advances 360 degrees per
     cycle, so the phase change per bar gives the period.
 
+    Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero.
+
     The formula is as follows:
 
     - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-    - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+    - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
       (0.075 * Period(t-1) + 0.54)
-    - Detrender = H(Smooth), Q1 = H(Detrender), I1 = Detrender(t-3)
-    - I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1), Q2 = 0.2 * (Q1 + H(I1)) + 0.8 * Q2(t-1)
-    - Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1)
-    - Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1)
-    - Period = 360 / arctan(Im / Re) in degrees, limited to between 0.67 and 1.5 times
-      Period(t-1) and to between 6 and 50 bars, then 0.2 * Period + 0.8 * Period(t-1)
+    - Detrender = H(Smooth)
+    - Q_1 = H(Detrender)
+    - I_1 = Detrender(t-3)
+    - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+    - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+    - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+    - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+    - Raw Period = 360 / arctan(Im / Re)
+    - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+    - Bounded Period = min(max(Limited Period, 6), 50)
+    - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
     - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
 
     Reference: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
@@ -214,13 +221,18 @@ def get_hilbert_dominant_cycle_phase(prices: pd.Series) -> pd.Series:
     dominant cycle period, corrected for the lag of the smoothing. It runs from -45 to 315
     degrees and wraps around once per cycle.
 
+    Angles are in degrees. N is the dominant cycle period (HT_DCPERIOD) rounded to the nearest whole period, and when
+    Imag is zero the Angle is the Angle of the period before plus 90 * sign(Real). The Phase is reduced by 360 when it
+    is above 315.
+
     The formula is as follows:
 
-    - N = the dominant cycle period (HT_DCPERIOD) rounded to the nearest bar
-    - Real = Σ sin(360 * i / N) * Smooth(t-i), Imag = Σ cos(360 * i / N) * Smooth(t-i)
-      for i from 0 to N - 1
-    - Phase = arctan(Real / Imag) + 90 + 360 / Dominant Cycle Period, plus 180 when Imag is
-      negative, minus 360 above 315
+    - N = floor(Dominant Cycle Period + 0.5)
+    - Real = sum(i=0..N-1, sin(360 * i / N) * Smooth(t-i))
+    - Imag = sum(i=0..N-1, cos(360 * i / N) * Smooth(t-i))
+    - Angle = arctan(Real / Imag)
+    - Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
+    - Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
 
     Reference: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
     Applications." John Wiley & Sons.
@@ -263,10 +275,11 @@ def get_hilbert_phasor_components(prices: pd.Series) -> pd.DataFrame:
     The formula is as follows:
 
     - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-    - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+    - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
       (0.075 * Period(t-1) + 0.54)
-    - In Phase = H(Smooth)(t-3)
-    - Quadrature = H(H(Smooth))
+    - Detrender = H(Smooth)
+    - In Phase = Detrender(t-3)
+    - Quadrature = H(Detrender)
 
     Reference: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
     Applications." John Wiley & Sons.
@@ -305,10 +318,12 @@ def get_hilbert_sine_wave(prices: pd.Series) -> pd.DataFrame:
     turning points of the cycle; in a trend the phase barely moves and the lines run
     side by side.
 
+    Angles are in degrees.
+
     The formula is as follows:
 
     - Sine = sin(Dominant Cycle Phase)
-    - Lead Sine = sin(Dominant Cycle Phase + 45 degrees)
+    - Lead Sine = sin(Dominant Cycle Phase + 45)
 
     Reference: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
     Applications." John Wiley & Sons.
@@ -351,10 +366,12 @@ def get_hilbert_instantaneous_trendline(prices: pd.Series) -> pd.Series:
     average over exactly one cycle removes the cycle and leaves the trend. The averages are
     smoothed with a 4-bar weighted moving average.
 
+    N is the dominant cycle period (HT_DCPERIOD) rounded to the nearest whole period.
+
     The formula is as follows:
 
-    - N = the dominant cycle period (HT_DCPERIOD) rounded to the nearest bar
-    - Average = the simple average of the latest N prices
+    - N = floor(Dominant Cycle Period + 0.5)
+    - Average = sum(i=0..N-1, Price(t-i)) / N
     - Trendline = (4 * Average + 3 * Average(t-1) + 2 * Average(t-2) + Average(t-3)) / 10
 
     Reference: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
@@ -392,14 +409,17 @@ def get_hilbert_trend_mode(prices: pd.Series) -> pd.Series:
     a phase that advances at the rate of the dominant cycle also marks a cycle; a smoothed
     price 1.5% or more away from the instantaneous trendline always marks a trend.
 
+    The Trend is 0 (a cycle) on a bar where the Sine and the Lead Sine cross (see the Hilbert Transform SineWave),
+    while the Days in Trend, the periods since that crossing, are fewer than half the Dominant Cycle Period, or when
+    the Phase Change is between 0.67 and 1.5 times the Cycle Rate. Otherwise it is 1 (a trend), and it is always 1
+    when the smoothed price is at least 1.5% away from the Instantaneous Trendline.
+
     The formula is as follows:
 
-    - Trend = 1, and 0 (with the days in trend restarting at zero) when Sine and Lead Sine
-      cross
-    - Trend = 0 while the days in trend are fewer than half the dominant cycle period
-    - Trend = 0 when the phase change is between 0.67 and 1.5 times 360 / dominant cycle
-      period
-    - Trend = 1 when |Smooth - Trendline| / Trendline >= 0.015
+    - Cycle Rate = 360 / Dominant Cycle Period
+    - Phase Change = Dominant Cycle Phase - Dominant Cycle Phase(t-1)
+    - Distance = abs(Smooth - Trendline) / Trendline
+    - Trend = 1 if Distance >= 0.015
 
     Reference: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
     Applications." John Wiley & Sons.
@@ -475,11 +495,13 @@ def get_mesa_adaptive_moving_average(
     applies half the smoothing factor to MAMA, so it follows MAMA and crossings of the two
     signal changes of direction.
 
+    Angles are in degrees. I_1 and Q_1 are the phasor components (HT_PHASOR).
+
     The formula is as follows:
 
-    - Phase = arctan(Q1 / I1) in degrees, with I1 and Q1 the phasor components (HT_PHASOR)
-    - Delta Phase = Phase(t-1) - Phase, at least 1
-    - Alpha = Fast Limit / Delta Phase, limited to between Slow Limit and Fast Limit
+    - Phase = arctan(Q_1 / I_1)
+    - Delta Phase = max(Phase(t-1) - Phase, 1)
+    - Alpha = max(Fast Limit / Delta Phase, Slow Limit)
     - MAMA = Alpha * Price + (1 - Alpha) * MAMA(t-1)
     - FAMA = 0.5 * Alpha * MAMA + (1 - 0.5 * Alpha) * FAMA(t-1)
 
@@ -544,24 +566,40 @@ def get_swiss_army_knife_filter(
     around the window, or a two-pole Butterworth or Gaussian low-pass filter that smooths
     away the cycles shorter than the window.
 
+    Angles are in degrees. The filter starts with b_0 = 1 and every other coefficient 0, and each Type of filter sets
+    the coefficients below: the one-pole high-pass filter (High Pass) with Alpha_1, the two-pole high-pass filter (Two
+    Pole High Pass), the Butterworth and the Gaussian low-pass filters with Alpha_2. The decycler is the price minus
+    the one-pole high-pass filter. The roofing filter is the two-pole high-pass filter with Alpha_R in place of
+    Alpha_2, smoothed by the two-pole SuperSmoother of `smooth_window` (`get_super_smoother_filter`).
+
     The formula is as follows:
 
-    - Filter = c0 * (b0 * Price + b1 * Price(t-1) + b2 * Price(t-2)) + a1 * Filter(t-1)
-      + a2 * Filter(t-2), with b0 = 1 and the other coefficients 0 unless set below
-    - One-pole alpha = (cos(360 / Window) + sin(360 / Window) - 1) / cos(360 / Window)
-    - Two-pole alpha = -Beta + √(Beta² + 2 * Beta), Beta = 2.415 * (1 - cos(360 / Window))
-    - High-pass: c0 = 1 - alpha / 2, b1 = -1, a1 = 1 - alpha (one-pole alpha)
-    - Two-pole high-pass: c0 = (1 - alpha / 2)², b1 = -2, b2 = 1, a1 = 2 * (1 - alpha),
-      a2 = -(1 - alpha)² (two-pole alpha)
-    - Butterworth: c0 = alpha² / 4, b1 = 2, b2 = 1, a1 = 2 * (1 - alpha), a2 = -(1 - alpha)²
-    - Gaussian: c0 = alpha², a1 = 2 * (1 - alpha), a2 = -(1 - alpha)²
-    - Band-pass: Beta = cos(360 / Window), Gamma = 1 / cos(720 * Delta / Window),
-      alpha = Gamma - √(Gamma² - 1), c0 = (1 - alpha) / 2, b2 = -1, a1 = Beta * (1 + alpha),
-      a2 = -alpha
-    - Decycler = Price - High-pass, the one-pole high-pass filter above
-    - Roofing filter: the two-pole high-pass filter with alpha = (cos(0.707 * 360 / Window)
-      + sin(0.707 * 360 / Window) - 1) / cos(0.707 * 360 / Window), smoothed by the
-      two-pole SuperSmoother of `smooth_window` (`get_super_smoother_filter`)
+    - Filter = c_0 * (b_0 * Price + b_1 * Price(t-1) + b_2 * Price(t-2)) + a_1 * Filter(t-1) +
+      a_2 * Filter(t-2)
+    - Alpha_1 = (cos(360 / Window) + sin(360 / Window) - 1) / cos(360 / Window)
+    - Beta_2 = 2.415 * (1 - cos(360 / Window))
+    - Alpha_2 = -Beta_2 + sqrt(Beta_2^2 + 2 * Beta_2)
+    - Alpha_R = (cos(0.707 * 360 / Window) + sin(0.707 * 360 / Window) - 1) / cos(0.707 * 360 / Window)
+    - c_0 = 1 - Alpha_1 / 2 if Type = High Pass
+    - b_1 = -1 if Type = High Pass
+    - a_1 = 1 - Alpha_1 if Type = High Pass
+    - c_0 = (1 - Alpha_2 / 2)^2 if Type = Two Pole High Pass
+    - b_1 = -2 if Type = Two Pole High Pass
+    - b_2 = 1 if Type = Two Pole High Pass
+    - c_0 = Alpha_2^2 / 4 if Type = Butterworth
+    - b_1 = 2 if Type = Butterworth
+    - b_2 = 1 if Type = Butterworth
+    - c_0 = Alpha_2^2 if Type = Gaussian
+    - a_1 = 2 * (1 - Alpha_2) if Type != High Pass
+    - a_2 = -(1 - Alpha_2)^2 if Type != High Pass
+    - Beta = cos(360 / Window)
+    - Gamma = 1 / cos(720 * Delta / Window)
+    - Alpha_B = Gamma - sqrt(Gamma^2 - 1)
+    - c_0 = (1 - Alpha_B) / 2 if Type = Band Pass
+    - b_2 = -1 if Type = Band Pass
+    - a_1 = Beta * (1 + Alpha_B) if Type = Band Pass
+    - a_2 = -Alpha_B if Type = Band Pass
+    - Decycler = Price - High Pass
 
     The decycler is the trend that is left when the high-pass filter takes out the cycles
     shorter than the window, with almost no lag. The roofing filter keeps the cycles between
@@ -684,14 +722,25 @@ def get_super_smoother_filter(
     two prices, which removes the two-bar cycle completely; the three-pole filter of Ehlers
     (2004) is smoother at the cost of more lag.
 
+    Angles are in degrees. The two-pole filter (Two Poles) and the three-pole filter (Three Poles) each have their own
+    a, b and coefficients.
+
     The formula is as follows:
 
-    - Two poles: a = exp(-√2 * π / Window), b = 2 * a * cos(√2 * 180 / Window),
-      c2 = b, c3 = -a², c1 = 1 - c2 - c3
-    - Filter = c1 * (Price + Price(t-1)) / 2 + c2 * Filter(t-1) + c3 * Filter(t-2)
-    - Three poles: a = exp(-π / Window), b = 2 * a * cos(√3 * 180 / Window), c = a²,
-      c2 = b + c, c3 = -(c + b * c), c4 = c², c1 = 1 - c2 - c3 - c4
-    - Filter = c1 * Price + c2 * Filter(t-1) + c3 * Filter(t-2) + c4 * Filter(t-3)
+    - a = exp(-sqrt(2) * pi / Window) if Poles = 2
+    - b = 2 * a * cos(sqrt(2) * 180 / Window) if Poles = 2
+    - c_2 = b if Poles = 2
+    - c_3 = -a^2 if Poles = 2
+    - c_1 = 1 - c_2 - c_3 if Poles = 2
+    - Filter = c_1 * (Price + Price(t-1)) / 2 + c_2 * Filter(t-1) + c_3 * Filter(t-2) if Poles = 2
+    - a = exp(-pi / Window) if Poles = 3
+    - b = 2 * a * cos(sqrt(3) * 180 / Window) if Poles = 3
+    - c = a^2 if Poles = 3
+    - c_2 = b + c if Poles = 3
+    - c_3 = -(c + b * c) if Poles = 3
+    - c_4 = c^2 if Poles = 3
+    - c_1 = 1 - c_2 - c_3 - c_4 if Poles = 3
+    - Filter = c_1 * Price + c_2 * Filter(t-1) + c_3 * Filter(t-2) + c_4 * Filter(t-3) if Poles = 3
 
     Reference: Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading
     Concepts." John Wiley & Sons; Ehlers, J.F. (2014). "Predictive And Successful
@@ -763,16 +812,21 @@ def get_even_better_sinewave(
     square root of their power over the same bars. The result swings between -1 and 1 like a
     sine wave in a cycling market and stays near 1 (or -1) in an up (or down) trend.
 
+    Angles are in degrees.
+
     The formula is as follows:
 
     - alpha = (1 - sin(360 / Window)) / cos(360 / Window)
     - HP = 0.5 * (1 + alpha) * (Price - Price(t-1)) + alpha * HP(t-1)
-    - a = exp(-√2 * π / Smoothing Window), b = 2 * a * cos(√2 * 180 / Smoothing Window),
-      c2 = b, c3 = -a², c1 = 1 - c2 - c3
-    - Filter = c1 * (HP + HP(t-1)) / 2 + c2 * Filter(t-1) + c3 * Filter(t-2)
+    - a = exp(-sqrt(2) * pi / Smoothing Window)
+    - b = 2 * a * cos(sqrt(2) * 180 / Smoothing Window)
+    - c_2 = b
+    - c_3 = -a^2
+    - c_1 = 1 - c_2 - c_3
+    - Filter = c_1 * (HP + HP(t-1)) / 2 + c_2 * Filter(t-1) + c_3 * Filter(t-2)
     - Wave = (Filter + Filter(t-1) + Filter(t-2)) / 3
-    - Power = (Filter² + Filter(t-1)² + Filter(t-2)²) / 3
-    - Even Better Sinewave = Wave / √Power
+    - Power = (Filter^2 + Filter(t-1)^2 + Filter(t-2)^2) / 3
+    - Even Better Sinewave = Wave / sqrt(Power)
 
     Reference: Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading
     Concepts." John Wiley & Sons.
@@ -880,13 +934,18 @@ def get_mesa_sine_wave(prices: pd.Series, window: int = 5) -> pd.DataFrame:
     sinewave indicator over a fixed window, where the Hilbert Transform SineWave measures the
     window as the dominant cycle.
 
+    Angles are in degrees. The sums run over i from 0 to Window - 1.
+
     The formula is as follows:
 
-    - Real = Σ sin(360 * i / Window) * Price(t-i), Imaginary = Σ cos(360 * i / Window) *
-      Price(t-i) for i from 0 to Window - 1
-    - Phase = arctan(Real / Imaginary) + 90 degrees, plus 180 when Imaginary is negative
-    - Phase = 90 * sign(Real) + 90 degrees when |Imaginary| is at most 0.001
-    - Sine = sin(Phase), Lead Sine = sin(Phase + 45 degrees)
+    - Real = sum(i=0..Window-1, sin(360 * i / Window) * Price(t-i))
+    - Imaginary = sum(i=0..Window-1, cos(360 * i / Window) * Price(t-i))
+    - Angle = arctan(Real / Imaginary) if abs(Imaginary) > 0.001
+    - Angle = 90 * sign(Real) if abs(Imaginary) <= 0.001
+    - Phase = Angle + 90 if Imaginary >= 0
+    - Phase = Angle + 270 if Imaginary < 0
+    - Sine = sin(Phase)
+    - Lead Sine = sin(Phase + 45)
 
     Reference: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
     Applications." John Wiley & Sons; Ehlers, J.F. (1992). "MESA and Trading Market Cycles."
@@ -952,7 +1011,7 @@ def get_center_of_gravity_oscillator(
 
     The formula is as follows:
 
-    - CG = -Σ (i + 1) * Price(t-i) / Σ Price(t-i), for i from 0 to Window - 1
+    - CG = -sum(i=0..Window-1, (i + 1) * Price(t-i)) / sum(i=0..Window-1, Price(t-i))
     - Trigger = CG(t-1)
 
     Reference: Ehlers, J.F. (2002). "The Center Of Gravity Oscillator." Technical Analysis of
@@ -1010,12 +1069,12 @@ def get_laguerre_relative_strength_index(
 
     The formula is as follows:
 
-    - L0 = (1 - Gamma) * Price + Gamma * L0(t-1)
-    - L1 = -Gamma * L0 + L0(t-1) + Gamma * L1(t-1)
-    - L2 = -Gamma * L1 + L1(t-1) + Gamma * L2(t-1)
-    - L3 = -Gamma * L2 + L2(t-1) + Gamma * L3(t-1)
-    - CU = the sum of L0 - L1, L1 - L2 and L2 - L3 where positive
-    - CD = the sum of L1 - L0, L2 - L1 and L3 - L2 where positive
+    - L_0 = (1 - Gamma) * Price + Gamma * L_0(t-1)
+    - L_1 = -Gamma * L_0 + L_0(t-1) + Gamma * L_1(t-1)
+    - L_2 = -Gamma * L_1 + L_1(t-1) + Gamma * L_2(t-1)
+    - L_3 = -Gamma * L_2 + L_2(t-1) + Gamma * L_3(t-1)
+    - CU = sum(k=1..3, max(L_{k-1} - L_k, 0))
+    - CD = sum(k=1..3, max(L_k - L_{k-1}, 0))
     - Laguerre RSI = CU / (CU + CD)
 
     Reference: Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley
@@ -1088,14 +1147,16 @@ def get_reflex_oscillator(
     path: the cycle, without the lag of a moving average. Each sum is divided by the root of
     its exponentially weighted mean square, so both swing around zero in standard units.
 
+    The Oscillator is the Reflex, with the Reflex Sum as Sum, or the Trendflex, with the Trendflex Sum as Sum.
+
     The formula is as follows:
 
     - Filter = SuperSmoother(Price, Window / 2)
-    - Slope = (Filter(t - Window) - Filter) / Window
-    - Reflex Sum = Σ (Filter + k * Slope - Filter(t - k)) / Window, for k from 1 to Window
-    - Trendflex Sum = Σ (Filter - Filter(t - k)) / Window, for k from 1 to Window
-    - Mean Square = 0.04 * Sum² + 0.96 * Mean Square(t-1)
-    - Reflex (Trendflex) = Sum / √Mean Square
+    - Slope = (Filter(t-Window) - Filter) / Window
+    - Reflex Sum = sum(k=1..Window, Filter + k * Slope - Filter(t-k)) / Window
+    - Trendflex Sum = sum(k=1..Window, Filter - Filter(t-k)) / Window
+    - Mean Square = 0.04 * Sum^2 + 0.96 * Mean Square(t-1)
+    - Oscillator = Sum / sqrt(Mean Square)
 
     Reference: Ehlers, J.F. (2020). "Reflex: A New Zero-Lag Indicator." Technical Analysis of
     Stocks & Commodities, 38(2), 12-17.
@@ -1162,12 +1223,14 @@ def get_cyber_cycle(prices: pd.Series, alpha: float = 0.07) -> pd.DataFrame:
     lag. The trigger is the cycle one period before: the cycle crossing above its trigger is
     a turn up, crossing below a turn down.
 
+    The first seven periods (t counted from 1) use the second difference of the price itself.
+
     The formula is as follows:
 
     - Smooth = (Price + 2 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 6
-    - Cycle = (1 - Alpha / 2)² * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha)
-      * Cycle(t-1) - (1 - Alpha)² * Cycle(t-2)
-    - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 on the first seven periods
+    - Cycle = (1 - Alpha / 2)^2 * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha) * Cycle(t-1) -
+      (1 - Alpha)^2 * Cycle(t-2)
+    - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 if t <= 7
     - Trigger = Cycle(t-1)
 
     Reference: Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley

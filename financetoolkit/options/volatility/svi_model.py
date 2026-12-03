@@ -294,9 +294,11 @@ def get_svi_butterfly_function(
 
     The formula is as follows:
 
-    - g(k) = (1 - k * w'(k) / (2 * w(k)))² - w'(k)² / 4 * (1 / w(k) + 1 / 4) + w''(k) / 2
-    - w'(k) = b * (rho + (k - m) / sqrt((k - m)² + sigma²))
-    - w''(k) = b * sigma² / ((k - m)² + sigma²)^(3/2)
+    - g(k) = (1 - k * w_k(k) / (2 * w(k)))^2 - w_k(k)^2 / 4 * (1 / w(k) + 1 / 4) + w_kk(k) / 2
+    - w_k(k) = b * (rho + (k - m) / sqrt((k - m)^2 + sigma^2))
+    - w_kk(k) = b * sigma^2 / ((k - m)^2 + sigma^2)^(3 / 2)
+
+    Where w_k and w_kk are the first and second derivative of w in k.
 
     Where w(k) is the SVI total implied variance at log-moneyness k (see
     `get_svi_total_variance`) and a, b, rho, m and sigma the raw SVI parameters. The density
@@ -403,8 +405,8 @@ def get_ssvi_total_variance(
 
     The formula is as follows:
 
-    - w(k, θ) = θ / 2 * (1 + ρ * φ(θ) * k + sqrt((φ(θ) * k + ρ)² + 1 - ρ²))
-    - φ(θ) = η / (θ^γ * (1 + θ)^(1 - γ))
+    - w(k, theta) = theta / 2 * (1 + rho * phi(theta) * k + sqrt((phi(theta) * k + rho)^2 + 1 - rho^2))
+    - phi(theta) = eta / (theta^gamma * (1 + theta)^(1 - gamma))
 
     Where k is the log-moneyness ln(K / F), θ the at-the-money total implied variance of the
     expiry (σ_ATM² * t), ρ the skew shared by every expiry, and η and γ set how the curvature
@@ -456,13 +458,13 @@ def convert_ssvi_to_svi(
     SVI slice with the same total variance curve, so that the SVI functions (implied
     volatility, the arbitrage checks and the local volatility) apply to SSVI as well.
 
-    The formula is as follows:
+    The formula is as follows, with the SSVI ρ and the raw SVI rho kept apart as rho_S and rho:
 
-    - a = θ / 2 * (1 - ρ²)
-    - b = θ * φ(θ) / 2
-    - rho = ρ
-    - m = -ρ / φ(θ)
-    - sigma = sqrt(1 - ρ²) / φ(θ)
+    - a = theta / 2 * (1 - rho_S^2)
+    - b = theta * phi(theta) / 2
+    - rho = rho_S
+    - m = -rho_S / phi(theta)
+    - sigma = sqrt(1 - rho_S^2) / phi(theta)
 
     See: Gatheral, J., & Jacquier, A. (2014), "Arbitrage-free SVI volatility surfaces",
     Quantitative Finance, 14(1), 59-71, Section 3.

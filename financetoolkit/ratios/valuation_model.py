@@ -151,7 +151,7 @@ def get_dividend_adjusted_price_to_earnings_growth_ratio(
 
     The formula is as follows:
 
-        PEGY Ratio = Price Earnings Ratio / ((EPS Growth Rate + Dividend Yield) * 100)
+    - PEGY Ratio = Price Earnings Ratio / ((EPS Growth Rate + Dividend Yield) * 100)
 
     Lynch added the growth rate and the dividend yield in percent, so the decimals are
     multiplied by 100, as in the PEG ratio. Lynch divided the sum by the P/E, the reciprocal
@@ -191,7 +191,7 @@ def get_estimated_eps_growth_rate(
 
     The formula is as follows:
 
-        Estimated EPS Growth Rate = (Estimated EPS / Trailing EPS) ^ (1 / Years) - 1
+    - Estimated EPS Growth Rate = (Estimated EPS / Trailing EPS) ^ (1 / Years) - 1
 
     A compound rate only exists when both EPS figures are positive and the estimate lies
     in the future (Years > 0); otherwise the growth rate is NaN.
@@ -272,7 +272,7 @@ def get_interest_debt_per_share(
 
     The formula is as follows:
 
-        Interest Debt per Share = (Interest Expense + Total Debt) / Shares Outstanding
+    - Interest Debt per Share = (Interest Expense + Total Debt) / Shares Outstanding
 
     For more information about the method, see the following source:
     https://site.financialmodelingprep.com/developer/docs/formula
@@ -398,7 +398,7 @@ def get_price_to_sales_ratio(
 
     The formula is as follows:
 
-        Price to Sales Ratio = Market Capitalization / Total Revenue
+    - Price to Sales Ratio = Market Capitalization / Total Revenue
 
     This is equivalent to Stock Price / Revenue per Share.
 
@@ -619,7 +619,7 @@ def get_dividend_payout_ratio(
 
     The formula is as follows:
 
-        Dividend Payout Ratio = |Dividends Paid| / Net Income
+    - Dividend Payout Ratio = abs(Dividends Paid) / Net Income
 
     Args:
         dividends (float or pd.Series): Dividends paid by the company, as reported in the
@@ -641,7 +641,7 @@ def get_retention_ratio(
 
     The formula is as follows:
 
-        Retention Ratio = 1 - Dividend Payout Ratio
+    - Retention Ratio = 1 - Dividend Payout Ratio
 
     Args:
         dividend_payout_ratio (float or pd.Series): The dividend payout ratio.
@@ -663,7 +663,7 @@ def get_tangible_asset_value(
 
     The formula is as follows:
 
-        Tangible Asset Value = Total Assets - Total Liabilities - Goodwill and Intangible Assets
+    - Tangible Asset Value = Total Assets - Total Liabilities - Goodwill and Intangible Assets
 
     Args:
         total_assets (float or pd.Series): The total assets of the company.
@@ -787,7 +787,7 @@ def get_net_share_issuance(
 
     The formula is as follows:
 
-        Net Share Issuance = ln(Shares / Beginning Shares)
+    - Net Share Issuance = ln(Shares / Beginning Shares)
 
     The shares must be adjusted for splits, so that only issuance and repurchases move
     them. A number of shares of zero or less at either end gives NaN.
@@ -822,8 +822,8 @@ def get_composite_equity_issuance(
 
     The formula is as follows:
 
-        Composite Equity Issuance = ln(Market Cap / Beginning Market Cap) -
-            ln(Total Return Price / Beginning Total Return Price)
+    - Composite Equity Issuance = ln(Market Cap / Beginning Market Cap) -
+      ln(Total Return Price / Beginning Total Return Price)
 
     The second term is the log total return over the window (dividends reinvested), so
     a company that pays dividends without issuing shares has a negative value. A value
@@ -865,11 +865,10 @@ def get_net_external_financing(
 
     The formula is as follows:
 
-        Net External Financing = (Net Equity Financing + Net Debt Financing)
-            / Average Total Assets
-
-        Net Equity Financing = Net Stock Issued + Dividends Paid
-        Net Debt Financing = Net Debt Issued
+    - Net External Financing = (Net Equity Financing + Net Debt Financing)
+      / Average Total Assets
+    - Net Equity Financing = Net Stock Issued + Dividends Paid
+    - Net Debt Financing = Net Debt Issued
 
     The flows carry the signs of the cash flow statement: stock repurchases and
     dividends are negative outflows, so the net equity financing is the stock issued
@@ -929,7 +928,7 @@ def get_free_cash_flow_payout_ratio(
 
     The formula is as follows:
 
-        Free Cash Flow Payout Ratio = |Dividends Paid| / Free Cash Flow
+    - Free Cash Flow Payout Ratio = abs(Dividends Paid) / Free Cash Flow
 
     Dividends are reported as a negative cash outflow, so their magnitude is used. With
     a free cash flow of zero or less the ratio has no meaning, so those periods are NaN.
@@ -959,9 +958,8 @@ def get_ev_to_invested_capital_ratio(
 
     The formula is as follows (Koller, Goedhart and Wessels):
 
-        Invested Capital = Total Equity + Total Debt - Cash and Short Term Investments
-
-        EV to Invested Capital = Enterprise Value / Invested Capital
+    - Invested Capital = Total Equity + Total Debt - Cash and Short Term Investments
+    - EV to Invested Capital = Enterprise Value / Invested Capital
 
     The invested capital is taken from the financing side, with the same items as the
     enterprise value: the equity includes minority interest and preferred stock, and the
@@ -998,10 +996,9 @@ def get_price_to_tangible_book_ratio(
 
     The formula is as follows (CFA Institute):
 
-        Tangible Book Value = Total Shareholder Equity - Preferred Stock - Goodwill and
-            Intangible Assets
-
-        Price to Tangible Book = Market Capitalization / Tangible Book Value
+    - Tangible Book Value = Total Shareholder Equity - Preferred Stock - Goodwill and
+      Intangible Assets
+    - Price to Tangible Book = Market Capitalization / Tangible Book Value
 
     A tangible book value of zero or less gives NaN, as the ratio has no meaning then.
 
@@ -1035,7 +1032,7 @@ def get_operating_cash_flow_per_share(
 
     The formula is as follows:
 
-        Operating Cash Flow per Share = Cash Flow from Operations / Weighted Average Shares
+    - Operating Cash Flow per Share = Cash Flow from Operations / Weighted Average Shares
 
     Also known as: cash flow per share, CFPS.
 
@@ -1059,7 +1056,7 @@ def get_free_cash_flow_per_share(
 
     The formula is as follows:
 
-        Free Cash Flow per Share = Free Cash Flow / Weighted Average Shares
+    - Free Cash Flow per Share = Free Cash Flow / Weighted Average Shares
 
     Also known as: FCF per share, FCFPS.
 
@@ -1084,7 +1081,7 @@ def get_cash_per_share(
 
     The formula is as follows:
 
-        Cash per Share = Cash and Short Term Investments / Weighted Average Shares
+    - Cash per Share = Cash and Short Term Investments / Weighted Average Shares
 
     Args:
         cash_and_short_term_investments (float or pd.Series): Cash, cash equivalents and
@@ -1109,8 +1106,8 @@ def get_tangible_book_value_per_share(
 
     The formula is as follows:
 
-        Tangible Book Value per Share = (Total Shareholder Equity - Preferred Stock -
-            Goodwill and Intangible Assets) / Weighted Average Shares
+    - Tangible Book Value per Share = (Total Shareholder Equity - Preferred Stock -
+      Goodwill and Intangible Assets) / Weighted Average Shares
 
     The tangible book value is the one of the price to tangible book ratio; it can be
     negative after large acquisitions or buybacks and is returned as it is.
@@ -1151,9 +1148,8 @@ def get_net_net_working_capital_per_share(
 
     The formula is as follows:
 
-        Net-Net Working Capital per Share = (Cash and Short Term Investments +
-            Receivables Weight x Receivables + Inventory Weight x Inventory -
-            Total Liabilities) / Weighted Average Shares
+    - Net Net Working Capital per Share = (Cash and Short Term Investments + Receivables Weight * Receivables +
+      Inventory Weight * Inventory - Total Liabilities) / Weighted Average Shares
 
     Also known as: Graham net-net, NNWC, net-net working capital.
 
@@ -1192,10 +1188,8 @@ def get_total_payout_ratio(
 
     The formula is as follows:
 
-        Total Payout Ratio = (|Dividends Paid| + |Common Stock Repurchased|) / Net Income
-
-        Net Total Payout Ratio = (|Dividends Paid| + |Common Stock Repurchased| -
-            Common Stock Issued) / Net Income
+    - Total Payout Ratio = (abs(Dividends Paid) + abs(Common Stock Repurchased)) / Net Income
+    - Net Total Payout Ratio = (abs(Dividends Paid) + abs(Common Stock Repurchased) - Common Stock Issued) / Net Income
 
     Also known as: total payout, dividend and buyback payout ratio.
 
@@ -1233,7 +1227,7 @@ def get_composite_debt_issuance(
 
     The formula is as follows:
 
-        Composite Debt Issuance = ln(Total Debt / Beginning Total Debt)
+    - Composite Debt Issuance = ln(Total Debt / Beginning Total Debt)
 
     A debt of zero or less at either end gives NaN.
 
@@ -1261,9 +1255,10 @@ def get_dividend_growth(
 
     The formula is as follows:
 
-        Dividend Growth = (Dividends per Share / Dividends per Share n Years Earlier) ^ (1 / n) - 1
+    - Dividend Growth = (Dividends per Share / Beginning Dividends per Share)^(1 / n) - 1
 
-    Dividends of zero or less n years earlier give NaN, as the growth from nothing is not
+    The beginning dividends per share are those n `years` earlier. Dividends of zero or less n years
+    earlier give NaN, as the growth from nothing is not
     defined.
 
     Also known as: dividend growth rate, DPS CAGR.
@@ -1289,8 +1284,10 @@ def get_dividend_streak(dividends: pd.DataFrame, year: int = 1) -> pd.DataFrame:
 
     The formula is as follows:
 
-        Dividend Streak_t = Dividend Streak_(t - 1 year) + 1 if Dividends per Share_t >
-            Dividends per Share_(t - 1 year), else 0
+    - Dividend Streak = Dividend Streak(t-1) + 1 if Dividends per Share > Dividends per Share(t-1)
+    - Dividend Streak = 0 if Dividends per Share <= Dividends per Share(t-1)
+
+    The values at t-1 are those of a year earlier (`year` periods apart).
 
     A streak counts the increases within the data, so it is NaN where the dividends of the
     year or of the year before are unknown, and a streak that started before the data is
@@ -1335,8 +1332,8 @@ def get_cash_productivity(
 
     The formula is as follows:
 
-        Cash Productivity = (Market Cap + Long Term Debt - Total Assets) / Cash and Short
-            Term Investments
+    - Cash Productivity = (Market Cap + Long Term Debt - Total Assets) / Cash and Short
+      Term Investments
 
     Cash and short-term investments of zero or less give NaN.
 
@@ -1369,13 +1366,10 @@ def get_enterprise_book_to_price(
 
     The formulas are as follows:
 
-        Enterprise Book-to-Price = (Book Equity + Net Debt) / (Market Cap + Net Debt)
-
-        Leverage Component = Book Equity / Market Cap - Enterprise Book-to-Price
-
-        Net Debt to Price = Net Debt / Market Cap
-
-        Assets to Market = Total Assets / Market Cap
+    - Enterprise Book to Price = (Book Equity + Net Debt) / (Market Cap + Net Debt)
+    - Leverage Component = Book Equity / Market Cap - Enterprise Book to Price
+    - Net Debt to Price = Net Debt / Market Cap
+    - Assets to Market = Total Assets / Market Cap
 
     The book equity plus the net debt is the net operating assets. A market cap (or market
     cap plus net debt) of zero or less gives NaN.
@@ -1416,9 +1410,9 @@ def get_firm_age(listing_dates: pd.Series, period_ends: pd.DataFrame) -> pd.Data
 
     The formula is as follows:
 
-        Firm Age = (Period End - Listing Date) / 365.25 days
+    - Firm Age = (Period End - Listing Date) / 365.25
 
-    A period that ends before the listing gives NaN.
+    The difference between the dates is in days. A period that ends before the listing gives NaN.
 
     Also known as: firm age, years listed, age since IPO.
 
@@ -1446,11 +1440,11 @@ def get_revenue_growth_rank(
 
     The formula is as follows:
 
-        Rank_t = percentile rank of the revenue growth of year t across the companies
+    - Revenue Growth Rank = sum(k=0..n-1, (n - k) * Rank(t-k)) / sum(k=1..n, k)
 
-        Revenue Growth Rank = Σ (k = 0 .. n - 1) (n - k) * Rank_(t - k) / Σ (k = 1 .. n) k
-
-    The percentile ranks run from 1 / N to 1 for N companies with a growth. A company
+    Rank(t-k) is the percentile rank of the revenue growth k years earlier (`year` periods per year)
+    across the companies and n the number of `years`. The percentile ranks run from 1 / N to 1 for N
+    companies with a growth. A company
     without a growth in one of the years gives NaN.
 
     Also known as: MeanRankRevGrowth, weighted sales growth rank.
@@ -1482,19 +1476,25 @@ def get_dividend_events(
     Calculate the dividend events of a month: a dividend initiation, a month in which a dividend is expected, an
     omitted dividend or the expected dividend yield.
 
-    The definitions are as follows:
+    Paid is 1 in a month with a dividend and 0 otherwise, Paid(t-j) the same j months earlier, k the gap
+    between the last two months with a dividend before the month, rounded to the nearest of 1, 3, 6 or 12
+    months, Months Since the months since the last dividend, Last Dividend the dividend per share paid then
+    and Close(t-1) the close at the end of the month before.
 
-        - Months Between Payments k = the gap between the last two months with a dividend,
-          rounded to 1, 3, 6 or 12 months
-        - Expected Month = 1 when the last dividend was paid k months earlier, else 0
-        - Initiation = 1 when a dividend is paid after none in the `history` months before,
-          else 0
-        - Omission = 1 in an expected month without a dividend, else 0
-        - Expected Yield = Last Dividend per Share / Price at the end of the month before, in
-          an expected month, else 0
+    The formula is as follows:
 
-    A month without enough history (`history` months for the initiation, two payments for
-    the others) is NaN.
+    - Paid Before = sum(j=1..`history`, Paid(t-j))
+    - Initiation = 1 if Paid > Paid Before
+    - Initiation = 0 if Paid <= Paid Before
+    - Expected Month = 1 if Months Since = k
+    - Expected Month = 0 if Months Since != k
+    - Omission = Expected Month * (1 - Paid)
+    - Expected Yield = Expected Month * Last Dividend / Close(t-1)
+
+    So an initiation is a dividend after none in the `history` months before, and an omission an
+    expected month without a dividend. A month without enough history (`history` months for the
+    initiation, two payments for the others) is NaN, as is the yield of an expected month with a close
+    of zero or less.
 
     Also known as: DivInit, DivOmit, DivSeason, DivYieldST, dividend month.
 

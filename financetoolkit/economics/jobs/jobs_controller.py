@@ -640,12 +640,17 @@ class JobsEconomics:
         - Sahm, C. (2019). "Direct Stimulus Payments to Individuals." In Recession Ready: Fiscal Policies to
           Stabilize the American Economy, The Hamilton Project and the Washington Center for Equitable Growth.
 
-        The formula is as follows:
+        The Prior Low is the lowest Three Month Average of the twelve months before (t - 12 to t - 1), and the Recession
+        Signal is 1 when the Sahm Rule reaches `threshold` and 0 otherwise. The formula is as follows:
 
-        - Three-Month Average (t) = (Unemployment Rate (t) + Unemployment Rate (t - 1) + Unemployment Rate (t - 2)) / 3
-        - Prior Twelve-Month Low (t) = the lowest Three-Month Average of the months t - 12 to t - 1
-        - Sahm Rule (t) = Three-Month Average (t) - Prior Twelve-Month Low (t)
-        - Recession Signal (t) = 1 when Sahm Rule (t) >= threshold, else 0
+        - Three Month Average = (Unemployment Rate + Unemployment Rate(t-1) + Unemployment Rate(t-2)) / 3
+        - Prior Low = Min(Three Month Average(t-1), 12)
+        - Sahm Rule = Three Month Average - Prior Low
+        - Recession Signal = 1 if Sahm Rule >= `threshold`
+        - Recession Signal = 0 if Sahm Rule < `threshold`
+
+        Min(X, 12) is the lowest value of X over 12 months. The Three Month Average and Prior Low are the columns
+        Three-Month Average and Prior Twelve-Month Low.
 
         The unemployment rate is the monthly one of `get_unemployment_rate` (the OECD, Eurostat, the ONS, the IBGE
         and the Bureau of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points. Countries
@@ -1066,11 +1071,12 @@ class JobsEconomics:
         - Ball, L., Leigh, D., & Loungani, P. (2017). "Okun's Law: Fit at 50?" Journal of Money, Credit and Banking,
           49(7), 1413-1441.
 
-        The formula is as follows:
+        The formula is as follows, with Unemployment Change the change in the unemployment rate, bar(Unemployment Change)
+        its average over the T periods and Error_t the residuals:
 
-        - Change in Unemployment Rate (t) = Intercept + Okun Coefficient × Real GDP Growth (t) + Error (t)
-        - Potential Growth = - Intercept / Okun Coefficient
-        - R Squared = 1 - Sum of Squared Errors / Sum of Squared Deviations of the Change in Unemployment Rate
+        - Unemployment Change = Intercept + Okun Coefficient * Real GDP Growth + Error
+        - Potential Growth = -Intercept / Okun Coefficient
+        - R Squared = 1 - sum(t=1..T, Error_t^2) / sum(t=1..T, (Unemployment Change_t - bar(Unemployment Change))^2)
 
         Both changes are over a year: on quarterly data the change of the unemployment rate and the growth of real
         GDP on the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual changes measured
@@ -1244,7 +1250,7 @@ class JobsEconomics:
 
         - Vacancies per Occupied Post = Job Vacancy Rate / (1 - Job Vacancy Rate)
         - Employed per Unemployed = (1 - Unemployment Rate) / Unemployment Rate
-        - Labour Market Tightness = Vacancies per Occupied Post × Employed per Unemployed
+        - Labour Market Tightness = Vacancies per Occupied Post * Employed per Unemployed
 
         The job vacancy rate (get_job_vacancy_rate: Eurostat's job vacancy statistics and, for the United States,
         the JOLTS job openings rate) is the vacancies over the occupied posts plus the vacancies, and the unemployment
@@ -1416,10 +1422,10 @@ class JobsEconomics:
 
         See definitions: https://www.bls.gov/ces/ and https://ec.europa.eu/eurostat/cache/metadata/en/lci_esms.htm
 
-        The formula is as follows:
+        The formula is as follows, with Wage(t-n) the wage a year earlier (n = 12 months, 4 quarters or 1 year):
 
-        - Wage Growth (t) = Wage (t) / Wage (t - 1 year) - 1
-        - Real Wage Growth (t) = (1 + Wage Growth (t)) / (1 + Inflation Rate (t)) - 1
+        - Wage Growth = Wage / Wage(t-n) - 1
+        - Real Wage Growth = (1 + Wage Growth) / (1 + Inflation Rate) - 1
 
         The inflation rate is the change of the consumer price index of get_consumer_price_index over the same year
         (the harmonised index for the countries of Eurostat), averaged to quarters and years from its months for
@@ -1628,10 +1634,10 @@ class JobsEconomics:
         without a survey, so the figures are comparable across countries; they differ from national figures with other
         age limits, such as the US civilian participation rate of the population aged 16 and over.
 
-        The formula is as follows:
+        The formula is as follows, with Population the population aged 15 and over:
 
-        - Labour Force Participation Rate = (Employed + Unemployed) / Population Aged 15 and Over
-        - Employment-to-Population Ratio = Employed / Population Aged 15 and Over
+        - Labour Force Participation Rate = (Employed + Unemployed) / Population
+        - Employment to Population Ratio = Employed / Population
 
         See definition: https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-force-statistics/
 
@@ -1751,9 +1757,9 @@ class JobsEconomics:
         - International Labour Organization (2019). "The Global Labour Income Share and Distribution." ILO Department
           of Statistics, Methodological description.
 
-        The formula is as follows:
+        The formula is as follows, with Self Employed Labour Income the labour income of the self-employed:
 
-        - Labour Income Share = (Compensation of Employees + Labour Income of the Self-Employed) / GDP
+        - Labour Income Share = (Compensation of Employees + Self Employed Labour Income) / GDP
 
         The data is the ILO's modelled estimates (ILOSTAT, indicator LAP_2GDP_NOC_RT_A, yearly from 2004 for around
         190 countries), GDP at basic prices less taxes on production; the latest years are estimates the ILO revises.
@@ -1853,11 +1859,12 @@ class JobsEconomics:
         Get the Misery Index of a variety of countries: the unemployment rate plus the inflation rate, a gauge of the
         economic discomfort households feel.
 
+        The unemployment rate is the annual one from the Global Macro Database (or the OECD as the source) and the
+        inflation rate the Global Macro Database's annual CPI inflation.
+
         The formula is as follows:
 
-        - Misery Index (year) = Unemployment Rate (year) + Inflation Rate (year), with the annual unemployment rate
-          from the Global Macro Database (or the OECD as the source) and the Global Macro Database's annual
-          CPI inflation
+        - Misery Index = Unemployment Rate + Inflation Rate
 
         The Unemployment Rate and Inflation Rate are both retrieved as annual decimal fractions
         (0.05 for 5%) whichever source is used, so they line up directly for the addition and
@@ -1997,10 +2004,12 @@ class JobsEconomics:
 
         The level is the OECD's own figure (the source's calculation).
 
+        The real GDP is at constant prices in PPP-converted US dollars and the hours are the total hours worked by all
+        persons engaged in production.
+
         The formula is as follows:
 
-        - Labour Productivity = Real GDP (constant prices, PPP-converted US dollars) / Total Hours Worked by all
-          persons engaged in production
+        - Labour Productivity = Real GDP / Total Hours Worked
 
         See definition: https://data.oecd.org/lprdty/gdp-per-hour-worked.htm
 
@@ -2805,11 +2814,12 @@ class JobsEconomics:
         by default their average, as FRED converts its weekly series, or the
         highest, lowest or last week of the period.
 
-        The formula is as follows:
+        The formula is as follows, with Claims_w the claims of week w of the N weeks ending in the month:
 
-        - Monthly Claims (mean) = Sum of the weekly claims of the weeks ending in the month /
-          Number of those weeks
-        - Monthly Claims (max) = the highest weekly claims of the weeks ending in the month
+        - Average Monthly Claims = sum(w=1..N, Claims_w) / N
+        - Highest Monthly Claims = max(Claims_w)
+
+        The first line is the average (the default), the second the highest week.
 
         A week belongs to the month, quarter or year its Saturday falls in, as FRED aggregates
         the weekly series, so a month has four or five weeks. A period is only returned once
@@ -2941,12 +2951,12 @@ class JobsEconomics:
         combined into that period as in `get_initial_jobless_claims`: by default their
         average, or the highest, lowest or last week.
 
-        The formula is as follows:
+        The formula is as follows, with Claims_w the continued claims of week w of the N weeks ending in the month:
 
-        - Monthly Claims (mean) = Sum of the weekly continued claims of the weeks ending in
-          the month / Number of those weeks
-        - Monthly Claims (max) = the highest weekly continued claims of the weeks ending in
-          the month
+        - Average Monthly Claims = sum(w=1..N, Claims_w) / N
+        - Highest Monthly Claims = max(Claims_w)
+
+        The first line is the average (the default), the second the highest week.
 
         A week belongs to the month, quarter or year its Saturday falls in, and a period is
         only returned once all of its weeks are published. The rolling, trailing, growth and

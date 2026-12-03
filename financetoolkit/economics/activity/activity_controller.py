@@ -523,9 +523,9 @@ class ActivityEconomics:
         12 months (a lag of 12), and a month without a published index, such as October 2025 or
         a month whose index is not released yet, has no real value.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Latest the index of the latest month:
 
-        - Real Retail Sales (t) = Retail Sales (t) * CPI (latest month) / CPI (t)
+        - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
         Without a FRED API key the data comes from the Census Bureau directly, which gives
         the same figures. When a FRED API key is set on the Economics class, it comes from FRED.
@@ -1442,10 +1442,11 @@ class ActivityEconomics:
 
         Stock, J. H., & Watson, M. W. (1999). Forecasting Inflation. Journal of Monetary Economics, 44(2), 293-335.
 
-        The formula is as follows:
+        The formula is as follows, with Weight_i the weight and Indicator_i the standardized value of each of the 85
+        indicators, and CFNAI(t-1) the index of the month before:
 
-        - CFNAI = Σ (Weight of Indicator × Standardized Indicator), over the 85 indicators
-        - Three Month Moving Average = (CFNAI + CFNAI of the Previous Month + CFNAI of the Month Before) / 3
+        - CFNAI = sum(i=1..85, Weight_i * Indicator_i)
+        - Three Month Moving Average = (CFNAI + CFNAI(t-1) + CFNAI(t-2)) / 3
 
         The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
         attribution to the Chicago Fed; it requires a FRED API key. The index is revised every month as the

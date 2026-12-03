@@ -139,16 +139,15 @@ class SwapsFixedIncome(MarketsFixedIncome):
 
         The formula is as follows:
 
-        - Annuity = SUM(τ_i * P(t_i)), over the fixed payment dates t_1, ..., t_n
+        - Annuity = sum(i=1..n, tau_i * P(t_i))
         - Swap Rate = (P(t_0) - P(t_n)) / Annuity
 
         where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
-        rate r(t) of the curve (interpolated linearly between its maturities), t_0 the start of
-        the swap and τ_i = 1 / fixed_frequency the accrual of a fixed period (a short first
-        period when the maturity is not a whole number of periods). The swap rate is a nominal
-        annual rate paid fixed_frequency times a year on year fractions with no calendar (a
-        regular 30/360 schedule). The value of a basis point on the fixed rate (PV01) of a swap
-        is Annuity * Notional * 0.0001.
+        rate r(t) of the curve (interpolated linearly between its maturities), t_1 to t_n the
+        fixed payment dates, t_0 the start of the swap and tau_i = 1 / fixed_frequency the accrual of a fixed period
+        (a short first period when the maturity is not a whole number of periods). The swap rate is a nominal annual
+        rate paid fixed_frequency times a year on year fractions with no calendar (a regular 30/360 schedule). The
+        value of a basis point on the fixed rate (PV01) of a swap is Annuity * Notional * 0.0001.
 
         The default curve is EIOPA's risk-free rate term structure, which EIOPA derives from
         the swap rates of each currency (for the euro, swap rates minus a credit risk
@@ -265,12 +264,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         At no arbitrage the FRA rate is the simple forward rate implied by the discount factors
         of the two dates (Hull, 2022, Options, Futures and Other Derivatives, ch. 4.7). A FRA
         that pays a fixed rate K and receives the floating rate is worth
-        Notional * τ * (FRA Rate - K) * P(end), see `forward_model.get_forward_rate_agreement`.
+        Notional * tau * (FRA Rate - K) * P(End), see `forward_model.get_forward_rate_agreement`.
 
         The formula is as follows:
 
-        - τ = (End - Start) * 365 / Days in Year
-        - FRA Rate = (P(Start) / P(End) - 1) / τ
+        - tau = (End - Start) * 365 / Days in Year
+        - FRA Rate = (P(Start) / P(End) - 1) / tau
 
         where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
         rate r(t) of the curve, interpolated linearly between its maturities, the times are
@@ -456,18 +455,18 @@ class SwapsFixedIncome(MarketsFixedIncome):
 
         The formula is as follows:
 
-        - Curve Price = 100 * (SUM(c / 2 * P(t_i)) + P(t_n)), the dirty price of the bond on the swap curve
-        - Annuity = SUM(δ_j * P(s_j)), over the floating payment dates s_j
+        - Curve Price = 100 * (sum(c / 2 * P(t_i)) + P(t_n))
+        - Annuity = sum(delta_j * P(s_j))
         - Par Asset Swap Spread = (Curve Price - Dirty Price) / (100 * Annuity)
         - Market Value Asset Swap Spread = (Curve Price - Dirty Price) / (Dirty Price * Annuity)
 
-        where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded US dollar
-        zero rate r(t) of the curve on the bond's Price Date, c the coupon rate, t_i the
-        semi-annual coupon dates counted back from maturity in years on the 30/360 Bond Basis
-        (as `get_bond_universe` prices the bonds), Dirty Price = Price + Accrued Interest per
-        100 of par, and δ_j = 1 / float_frequency the accrual of the floating periods from the
-        Price Date to maturity (a short first period). The spreads are simple annual rates on
-        the floating leg.
+        where the Curve Price is the dirty price of the bond on the swap curve, the annuity sums
+        over the floating payment dates s_j, P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded
+        US dollar zero rate r(t) of the curve on the bond's Price Date, c the coupon rate, t_i the semi-annual coupon
+        dates counted back from maturity in years on the 30/360 Bond Basis (as `get_bond_universe` prices the bonds),
+        Dirty Price = Price + Accrued Interest per 100 of par, and delta_j = 1 / float_frequency the accrual of the
+        floating periods from the Price Date to maturity (a short first period). The spreads are simple annual rates
+        on the floating leg.
 
         The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA
         derives from US dollar swap rates, of the last month end on or before each bond's Price
@@ -719,7 +718,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
         The formula is as follows:
 
         - Forward Rate = Spot Rate * ((1 + r_country(T)) / (1 + r_base(T)))^T
-        - Forward Points = (Forward Rate - Spot Rate) * 10,000
+        - Forward Points = (Forward Rate - Spot Rate) * 10000
 
         where the Spot Rate is in units of the country's currency per unit of the base
         country's currency, from the daily exchange rates against the US dollar the Bank for

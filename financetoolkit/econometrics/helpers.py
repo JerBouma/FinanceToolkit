@@ -60,7 +60,8 @@ def compare_with_level(values: np.ndarray | float, level: float) -> np.ndarray:
 
     The formula is as follows:
 
-    - Side = 0 when |x - level| <= 1e-9 * max(1, |level|), else the sign of x - level
+    - Side = 0 if abs(x - `level`) <= 1e-9 * max(1, abs(`level`))
+    - Side = sign(x - `level`) if abs(x - `level`) > 1e-9 * max(1, abs(`level`))
 
     Args:
         values (np.ndarray | float): The values to compare.

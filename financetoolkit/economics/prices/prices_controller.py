@@ -503,12 +503,15 @@ class PricesEconomics:
         Countries that publish their consumer prices quarterly, such as Australia and New
         Zealand, have a value in the last month of each quarter only.
 
-        The formula is as follows:
+        The monthly rate is the annual rate of change for every month, the yearly rate the Global Macro Database's annual
+        figure and the annualized rate the change over a horizon of h months. The formula is as follows:
 
-        - Monthly Inflation Rate (t) = CPI (t) / CPI (t-12 months) - 1, the annual rate of change for every month
-        - Yearly Inflation Rate (t) = CPI (t) / CPI (t-1 year) - 1, the Global Macro Database's annual figure
-        - Annualized Inflation Rate (t) = (Price Index (t) / Price Index (t - horizon)) ^ (12 / horizon) - 1, with
-          the horizon in months
+        - Monthly Inflation Rate = CPI / CPI(t-12) - 1
+        - Yearly Inflation Rate = CPI / CPI(t-1) - 1
+        - Annualized Inflation Rate = (Price Index / Price Index(t-h))^(12 / h) - 1
+
+        Where CPI(t-12) is the index 12 months earlier, CPI(t-1) the index a year earlier on yearly data and
+        Price Index(t-h) the index h months earlier.
 
         Headline inflation is what most central banks target, usually at 2% a year, but they
         read it together with core inflation, which excludes energy and food, to see past
@@ -830,10 +833,10 @@ class PricesEconomics:
         Countries without an overnight rate are left out with a note. A euro member earns
         €STR over the whole range, also before it adopted the euro.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Start the index in the first period of the date range:
 
-        - Purchasing Power (t) = 100 × CPI (start) / CPI (t)
-        - Purchasing Power of Cash (t) = 100 × Overnight Rate Growth (t) × CPI (start) / CPI (t)
+        - Purchasing Power = 100 * CPI_Start / CPI
+        - Purchasing Power of Cash = 100 * Overnight Rate Growth * CPI_Start / CPI
 
         CPI (start) is each country's index in the first period of the date range (its own
         first period when it starts later). The cash growth starts at 1 on the first day of
@@ -1011,12 +1014,12 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 35 European countries:
           the industrial producer prices on the domestic market (industry except
-          construction, sewerage and waste management), 2021 = 100.
+          construction, sewerage and waste management), indexed to 100 in 2021.
         - The Bureau of Labor Statistics for the United States: the PPI for final demand,
-          November 2009 = 100. The BLS API returns about the last three years; with a FRED
+          indexed to 100 in November 2009. The BLS API returns about the last three years; with a FRED
           API key the full history comes from FRED, which republishes it.
-        - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), 2020 =
-          100, from 1960.
+        - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), indexed
+          to 100 in 2020, from 1960.
 
         China is not included: the National Bureau of Statistics of China publishes its
         producer prices as changes rather than as an index, and its database refuses
@@ -1158,12 +1161,12 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 35 European countries:
           the industrial producer prices on the non-domestic market (industry except
-          construction, sewerage and waste management), 2021 = 100. For the euro area these
+          construction, sewerage and waste management), indexed to 100 in 2021. For the euro area these
           include sales to other members.
         - The Bureau of Labor Statistics for the United States: the export price index of
-          all commodities, 2000 = 100. The BLS API returns about the last three years; with
+          all commodities, indexed to 100 in 2000. The BLS API returns about the last three years; with
           a FRED API key the full history comes from FRED.
-        - The Bank of Japan for Japan: the export price index in yen, 2020 = 100, from 1960.
+        - The Bank of Japan for Japan: the export price index in yen, indexed to 100 in 2020, from 1960.
 
         All indices are not seasonally adjusted, so changes are best taken year over year
         (the growth over a lag of 12 on monthly data), which returns them as decimals (0.057 for
@@ -1301,11 +1304,11 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 20 European countries:
           the import prices of industrial products (mining, manufacturing and energy
-          supply), 2021 = 100. For the euro area these include imports from other members.
+          supply), indexed to 100 in 2021. For the euro area these include imports from other members.
         - The Bureau of Labor Statistics for the United States: the import price index of
-          all commodities, 2000 = 100. The BLS API returns about the last three years; with
+          all commodities, indexed to 100 in 2000. The BLS API returns about the last three years; with
           a FRED API key the full history comes from FRED.
-        - The Bank of Japan for Japan: the import price index in yen, 2020 = 100, from 1960.
+        - The Bank of Japan for Japan: the import price index in yen, indexed to 100 in 2020, from 1960.
 
         All indices are not seasonally adjusted, so changes are best taken year over year
         (the growth over a lag of 12 on monthly data), which returns them as decimals (0.057 for
@@ -1493,7 +1496,7 @@ class PricesEconomics:
 
         The formula is as follows:
 
-        - Terms of Trade = Export Price Index / Import Price Index × 100
+        - Terms of Trade = Export Price Index / Import Price Index * 100
 
         The export and import price indices are those of get_export_price_index and get_import_price_index, monthly
         from each country's official publisher: Eurostat for the euro area, the European Union and around 35
@@ -1666,10 +1669,11 @@ class PricesEconomics:
         analytical house price indicators (dataflow DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, quarterly or annual), for
         its members and some partner countries, not from the GMDB or the BIS.
 
-        The formula for each ratio is as follows:
+        The formula for each ratio is as follows, with Income Index the nominal disposable income per head index and the
+        names the columns Price-to-Income Ratio and Price-to-Rent Ratio:
 
-        - Price-to-Income Ratio = Nominal House Price Index / Nominal Disposable Income per Head Index × 100
-        - Price-to-Rent Ratio = Nominal House Price Index / Rent Price Index × 100
+        - Price to Income Ratio = Nominal House Price Index / Income Index * 100
+        - Price to Rent Ratio = Nominal House Price Index / Rent Price Index * 100
 
         See definition: https://data.oecd.org/price/housing-prices.htm
 
@@ -2116,13 +2120,13 @@ class PricesEconomics:
         country whose money the currency is, e.g. euros deflated with the Euro
         Area for prices in euros of the latest month of the euro area consumer price index.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Latest the index of the latest month:
 
-        - Price in Currency (t) = Price in US Dollars (t) * Exchange Rate (t)
-        - Real Price (t) = Price (t) * CPI (latest month) / CPI (t)
+        - Price in Currency = Price in US Dollars * Exchange Rate
+        - Real Price = Price * CPI_Latest / CPI
 
-        Where the Exchange Rate (t) is the average of month t in units of the currency per US
-        dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price (t) is
+        Where the Exchange Rate is the average of the month in units of the currency per US
+        dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price is
         the price in US dollars, or in the currency when one is given.
 
         The units are those of the World Bank: US dollars per barrel ($/bbl) for crude oil,

@@ -24,12 +24,17 @@ def get_sahm_rule(
     - Sahm, C. (2019). "Direct Stimulus Payments to Individuals." In Recession Ready: Fiscal Policies to Stabilize
       the American Economy, The Hamilton Project and the Washington Center for Equitable Growth.
 
-    The formula is as follows:
+    The Prior Low is the lowest Three Month Average of the twelve months before (t - 12 to t - 1), and the Recession
+    Signal is 1 when the Sahm Rule reaches `threshold` and 0 otherwise. The formula is as follows:
 
-    - Three-Month Average (t) = (Unemployment Rate (t) + Unemployment Rate (t - 1) + Unemployment Rate (t - 2)) / 3
-    - Prior Twelve-Month Low (t) = the lowest Three-Month Average of the months t - 12 to t - 1
-    - Sahm Rule (t) = Three-Month Average (t) - Prior Twelve-Month Low (t)
-    - Recession Signal (t) = 1 when Sahm Rule (t) >= threshold, else 0
+    - Three Month Average = (Unemployment Rate + Unemployment Rate(t-1) + Unemployment Rate(t-2)) / 3
+    - Prior Low = Min(Three Month Average(t-1), 12)
+    - Sahm Rule = Three Month Average - Prior Low
+    - Recession Signal = 1 if Sahm Rule >= `threshold`
+    - Recession Signal = 0 if Sahm Rule < `threshold`
+
+    Min(X, 12) is the lowest value of X over 12 months. The Three Month Average and Prior Low are the columns
+    Three-Month Average and Prior Twelve-Month Low.
 
     The low excludes the current month, so the indicator turns negative when the average falls to a new low. A
     month without a figure is left out of the three-month average, which then covers the other two months.
@@ -97,11 +102,14 @@ def get_okuns_law(
     - Ball, L., Leigh, D., & Loungani, P. (2017). "Okun's Law: Fit at 50?" Journal of Money, Credit and Banking,
       49(7), 1413-1441.
 
-    The formula is as follows:
+    The formula is as follows, with Unemployment Change the change in the unemployment rate, bar(Unemployment Change)
+    its average over the T periods and Error_t the residuals:
 
-    - Change in Unemployment Rate (t) = Intercept + Okun Coefficient × Output Growth (t) + Error (t)
-    - Potential Growth = - Intercept / Okun Coefficient, the growth at which the unemployment rate is unchanged
-    - R Squared = 1 - Sum of Squared Errors / Sum of Squared Deviations of the Change in Unemployment Rate
+    - Unemployment Change = Intercept + Okun Coefficient * Output Growth + Error
+    - Potential Growth = -Intercept / Okun Coefficient
+    - R Squared = 1 - sum(t=1..T, Error_t^2) / sum(t=1..T, (Unemployment Change_t - bar(Unemployment Change))^2)
+
+    The Potential Growth is the growth at which the unemployment rate is unchanged.
 
     The coefficients are the ordinary least squares estimates on the periods both series have.
 
@@ -183,7 +191,7 @@ def get_labour_market_tightness(
 
     - Vacancies per Occupied Post = Job Vacancy Rate / (1 - Job Vacancy Rate)
     - Employed per Unemployed = (1 - Unemployment Rate) / Unemployment Rate
-    - Labour Market Tightness = Vacancies per Occupied Post × Employed per Unemployed
+    - Labour Market Tightness = Vacancies per Occupied Post * Employed per Unemployed
 
     The job vacancy rate is the vacancies over the occupied posts plus the vacancies, and the unemployment rate the
     unemployed over the employed plus the unemployed, so their product is the vacancies over the unemployed when the

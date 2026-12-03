@@ -50,21 +50,32 @@ def get_convertible_bond_value(
 
     The formula is as follows:
 
-    - ν = r - q - σ² / 2, s = sqrt(σ² * Δt + ν² * Δt²), Δx = λ * s, nodes S * exp(j * Δx)
-    - p_up = (s² / Δx² + ν * Δt / Δx) / 2, p_down = (s² / Δx² - ν * Δt / Δx) / 2,
-      p_middle = 1 - s² / Δx²
-    - At maturity: E = κ * S and D = 0 when κ * S > Redemption, else E = 0 and D = Redemption
-    - Holding: E = exp(-r * Δt) * (p_up * E_up + p_middle * E_middle + p_down * E_down)
-    - Holding: D = exp(-(r + cs) * Δt) * (p_up * D_up + p_middle * D_middle + p_down * D_down)
-      + coupons in the step
-    - Called (after call_start, when E + D > Call Price): E = 0 and D = Call Price
-    - Put (on a put date, when E + D < Put Price): E = 0 and D = Put Price
-    - Converted (when κ * S > E + D): E = κ * S and D = 0
+    - nu = r - q - sigma^2 / 2
+    - s = sqrt(sigma^2 * Delta t + nu^2 * Delta t^2)
+    - Delta x = lambda * s
+    - S_j = S * exp(j * Delta x)
+    - p_up = (s^2 / Delta x^2 + nu * Delta t / Delta x) / 2
+    - p_down = (s^2 / Delta x^2 - nu * Delta t / Delta x) / 2
+    - p_middle = 1 - s^2 / Delta x^2
+    - E_T = kappa * S if kappa * S > Redemption
+    - E_T = 0 if kappa * S <= Redemption
+    - D_T = 0 if kappa * S > Redemption
+    - D_T = Redemption if kappa * S <= Redemption
+    - E = exp(-r * Delta t) * (p_up * E_up + p_middle * E_middle + p_down * E_down)
+    - D = exp(-(r + Credit Spread) * Delta t) * (p_up * D_up + p_middle * D_middle + p_down * D_down) + Coupons
     - Convertible Value = E + D
 
-    where S is the stock price at the node, κ the conversion ratio, σ the volatility, r the
-    risk-free rate, q the dividend yield, cs the credit spread, Δt = T / steps and the
-    Redemption the par value plus the last coupon. The probabilities match the mean and
+    E_T and D_T are the equity and debt components at maturity, and E and D those of holding the
+    bond over a step, with Coupons the coupons paid within the step. At every earlier node the
+    tree then calls, puts and converts, in that order: after `call_start`, when E + D > Call
+    Price, the bond is called (E = 0, D = Call Price); on a put date, when E + D < Put Price, it
+    is put (E = 0, D = Put Price); and when kappa * S > E + D it is converted (E = kappa * S,
+    D = 0). A put on the maturity date applies to E_T and D_T in the same way.
+
+    Here S is the stock price at the node (S_j the node j steps of Delta x away), kappa the
+    conversion ratio, sigma the volatility, r the risk-free rate, q the dividend yield, Credit
+    Spread the credit spread, Delta t = T / steps and the Redemption the par value plus the
+    last coupon. The probabilities match the mean and
     variance of ln S over a step. λ is √(3/2) without a call. A call caps the value at
     max(Call Price, κ * S), a kink at the stock price Call Price / κ: between two nodes it
     makes the value swing with the number of steps, by up to 0.8 per 100 between 200 and

@@ -121,7 +121,7 @@ def get_tobins_q_ratio(
 
     The formula is as follows:
 
-        - Tobin's Q Ratio = (Market Value of Equity + Total Liabilities) / Total Assets
+        - Tobin Q Ratio = (Market Value of Equity + Total Liabilities) / Total Assets
 
     Also known as: Tobin's Q, Q ratio.
 

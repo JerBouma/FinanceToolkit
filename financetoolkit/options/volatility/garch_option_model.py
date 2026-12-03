@@ -51,11 +51,11 @@ def get_heston_nandi_log_likelihood(
     how well its parameters explain a series of excess returns, and the variance it
     forecasts for the period after the last return.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - y_t = λ * h_t + √h_t * z_t
-    - h_(t+1) = ω + β * h_t + α * (z_t — γ * √h_t)²
-    - log-likelihood = —½ * Σ_t (ln(2π) + ln(h_t) + z_t²)
+    - y_t = lambda * h_t + sqrt(h_t) * z_t
+    - h(t+1) = omega + beta * h_t + alpha * (z_t - gamma * sqrt(h_t))^2
+    - Log Likelihood = -1 / 2 * sum(t=1..n, ln(2 * pi) + ln(h_t) + z_t^2)
 
     Where y_t is the log return over the risk-free rate of period t, h_t its conditional
     variance, z_t the standard normal shock, ω, α and β the GARCH weights, γ the asymmetry
@@ -129,12 +129,13 @@ def get_heston_nandi_parameters(
     raises the variance more than a rise of the same size (the leverage effect), and the
     expected excess return λ * h_t is the price of risk of the variance.
 
-    The formulas are as follows:
+    The parameters maximize the log likelihood subject to β + αγ² < 1. The formula is as follows:
 
-    - y_t = R_t — r / periods_per_year = λ * h_t + √h_t * z_t
-    - h_(t+1) = ω + β * h_t + α * (z_t — γ * √h_t)²
-    - maximize —½ * Σ_t (ln(2π) + ln(h_t) + z_t²), subject to β + αγ² < 1
-    - Unconditional variance = (ω + α) / (1 — β — αγ²)
+    - y_t = R_t - r / `periods_per_year`
+    - y_t = lambda * h_t + sqrt(h_t) * z_t
+    - h(t+1) = omega + beta * h_t + alpha * (z_t - gamma * sqrt(h_t))^2
+    - Log Likelihood = -1 / 2 * sum(t=1..n, ln(2 * pi) + ln(h_t) + z_t^2)
+    - Unconditional Variance = (omega + alpha) / (1 - beta - alpha * gamma^2)
 
     Where R_t is the log return of period t, r the continuously compounded annual risk-free
     rate, y_t the excess return, h_t its conditional variance, z_t the standard normal shock,
@@ -302,18 +303,22 @@ def get_heston_nandi_price(
     characteristic function of X = ln(S_T / F) is priced with the Fourier pricer of the
     Toolkit (see fourier_model.get_fourier_price).
 
-    The formulas are as follows:
+    The recursion runs backwards from A_T = B_T = 0. The formula is as follows:
 
-    - A_t = A_(t+1) + φ * (r — q) / periods_per_year + B_(t+1) * ω — ½ * ln(1 — 2α * B_(t+1))
-    - B_t = φ * (λ* + γ*) — ½ * γ*² + β * B_(t+1) + ½ * (φ — γ*)² / (1 — 2α * B_(t+1))
-    - A_T = B_T = 0, λ* = —½, γ* = γ + λ + ½
-    - Call = S * e^(—qT) — √(F * K) * e^(—rT) / π * ∫_0^∞ Re[e^(iu * ln(F / K)) * φ_X(u — i/2)] / (u² + 1/4) du
+    - A_t = A(t+1) + phi * (r - q) / `periods_per_year` + B(t+1) * omega - 1 / 2 * ln(1 - 2 * alpha * B(t+1))
+    - B_t = phi * (lambda_star + gamma_star) - 1 / 2 * gamma_star^2 + beta * B(t+1) +
+      1 / 2 * (phi - gamma_star)^2 / (1 - 2 * alpha * B(t+1))
+    - lambda_star = -1 / 2
+    - gamma_star = gamma + lambda + 1 / 2
+    - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
+      Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi_X(u - i / 2)) / (u^2 + 1 / 4))
 
     Where S is the stock price, K is the strike price, r is the continuously compounded annual
     risk-free rate, q is the continuous dividend yield, T = periods_to_expiration /
     periods_per_year, F = S * e^((r — q)T) the forward price, h the variance of the next
     period, ω, α, β, γ and λ the parameters of get_heston_nandi_parameters (per period) and
-    φ_X(u) = f(iu) / F^(iu). With α = 0 and β = 0 the variance is the constant ω, and the
+    φ_X(u) = f(iu) / F^(iu), Re the real part, i the imaginary unit and Integral(0, Infinity, f) the integral
+    of f over u from 0 to infinity. With α = 0 and β = 0 the variance is the constant ω, and the
     price is the Black-Scholes price with volatility √(ω * periods_per_year).
 
     Args:

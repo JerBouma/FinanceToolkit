@@ -591,7 +591,7 @@ class RatesEconomics:
         The formula for the velocity of money and the excess money growth is as follows:
 
         - Velocity of Money = Nominal GDP / Money Supply
-        - Excess Money Growth (t) = Money Supply (t) / Money Supply (t - 1) - Nominal GDP (t) / Nominal GDP (t - 1)
+        - Excess Money Growth = Money Supply / Money Supply(t-1) - Nominal GDP / Nominal GDP(t-1)
 
         Also known as: M1, M2, M3, monetary aggregate, velocity of money, income velocity, money velocity, excess
         money growth, quantity theory of money.
@@ -1327,11 +1327,11 @@ class RatesEconomics:
 
         Cumulatively, the rates are compounded day by day into the growth of 1
         deposited on the first day of the date range, the method of the compounded €STR
-        index of the European Central Bank and the SOFR Index of the New York Fed:
+        index of the European Central Bank and the SOFR Index of the New York Fed. The formula is as follows:
 
-        - Growth (t) = Growth (t-1) × (1 + Overnight Rate (t-1) × Days (t-1) / Day Count)
+        - Growth = Growth(t-1) * (1 + Overnight Rate(t-1) * Days(t-1) / Day Count)
 
-        Days (t-1) is the number of calendar days the previous rate applies to (three over
+        Days(t-1) is the number of calendar days the previous rate applies to (three over
         a weekend) and the Day Count is that of each money market: 360 for €STR and SOFR
         (ACT/360) and 365 for SONIA and TONA (ACT/365). The value on a day includes the
         interest up to that day, so the first day is 1, and weekly and monthly periods
@@ -1506,10 +1506,12 @@ class RatesEconomics:
         Get the real interest rate of a variety of countries: the nominal interest rate minus inflation, the true cost
         of borrowing or return on savings.
 
+        The nominal rate is the Long Term Interest Rate by default and the inflation rate the year-over-year change in
+        consumer prices.
+
         The formula is as follows (the Fisher equation, approximation):
 
-        - Real Interest Rate = Nominal Interest Rate - Inflation Rate, with the nominal rate the Long Term Interest
-          Rate by default and the inflation rate the year-over-year change in consumer prices
+        - Real Interest Rate = Nominal Interest Rate - Inflation Rate
 
         The nominal interest rate is the Long Term Interest Rate (the 10-year government bond
         yield), the Short Term Interest Rate (the 3-month money market rate) or the Central
@@ -1784,10 +1786,12 @@ class RatesEconomics:
         Get the yield curve slope of a variety of countries: the 10-year government bond yield minus the 3-month money
         market rate, the shape of the yield curve in one number.
 
+        Both rates are from the OECD at the requested frequency (monthly by default), or both annual from the Global Macro
+        Database.
+
         The formula is as follows:
 
-        - Yield Curve Slope (t) = Long Term Interest Rate (t) - Short Term Interest Rate (t), both from the OECD at
-          the requested frequency (monthly by default), or both annual from the Global Macro Database
+        - Yield Curve Slope = Long Term Interest Rate - Short Term Interest Rate
 
         A positive (upward-sloping) yield curve is the historical norm and reflects investors
         demanding a premium for locking up money for longer. A negative (inverted) yield curve,
@@ -1961,18 +1965,16 @@ class RatesEconomics:
 
         The formula for the original Taylor rule is as follows:
 
-        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 x (Inflation Rate - Inflation Target)
-          + 0.5 x Output Gap
+        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 * (Inflation Rate - Inflation Target) + 0.5 * Output Gap
 
         The formula for the balanced-approach rule is as follows:
 
-        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 x (Inflation Rate - Inflation Target)
-          + 1.0 x Output Gap
+        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 * (Inflation Rate - Inflation Target) + 1.0 * Output Gap
 
-        The formula for the inertial rule is as follows:
+        The formula for the inertial rule is as follows, with Balanced Approach Rate the rate of the balanced-approach
+        rule and Policy Rate(t-1) the policy rate of the previous period:
 
-        - Taylor Rule Rate (t) = Smoothing ^ 4 x Policy Rate (t - 1) + (1 - Smoothing ^ 4) x Balanced-Approach
-          Rate (t)
+        - Taylor Rule Rate = Smoothing^4 * Policy Rate(t-1) + (1 - Smoothing^4) * Balanced Approach Rate
 
         The inputs are yearly, as the output gap is: the inflation rate is the annual CPI inflation of the Global
         Macro Database, the output gap the OECD Economic Outlook's estimate (as a fraction of potential GDP, with
@@ -2185,13 +2187,13 @@ class RatesEconomics:
         - Federal Reserve Bank of New York. "The Yield Curve as a Leading Indicator."
           https://www.newyorkfed.org/research/capital_markets/ycfaq
 
-        The formula is as follows:
+        The 3-month yield is the bond-equivalent yield of the 3-month bill, both yields are monthly averages and the term
+        spread is in percentage points. N is the standard normal cumulative distribution function, Bill Yield and
+        Bill Discount Rate are those of the 3-month bill and Bond Yield the 10-year yield. The formula is as follows:
 
-        - 3-Month Yield = 365 x 3-Month Discount Rate / (360 - 91 x 3-Month Discount Rate), the bond-equivalent
-          yield of the 3-month bill
-        - Term Spread (t) = 10-Year Yield (t) - 3-Month Yield (t), monthly averages
-        - Recession Probability (t + 12) = N(-0.5333 - 0.6330 x Term Spread (t)), with N the standard normal
-          cumulative distribution function and the Term Spread in percentage points
+        - Bill Yield = 365 * Bill Discount Rate / (360 - 91 * Bill Discount Rate)
+        - Term Spread = Bond Yield - Bill Yield
+        - Recession Probability(t+12) = N(-0.5333 - 0.6330 * Term Spread)
 
         Each row holds the probability of a recession twelve months after that month (the New York Fed dates it in
         the month it forecasts). With a FRED API key the rates are the New York Fed's own: the monthly average
@@ -2507,11 +2509,12 @@ class RatesEconomics:
         of mortgages below 3%, 4%, 5% or 6%, NMDB outstanding residential mortgage
         statistics.
 
-        The formula is as follows:
+        With `cumulative`, the share below X% (4, 5 or 6) adds up the published buckets below it, with Share Below_3 the
+        share below 3% and Share_k the share from k% up to (k + 1)%. The Market Rate is the average of the weekly 30-year
+        fixed mortgage rates Rate_w surveyed in the quarter. The formula is as follows:
 
-        - Share Below X% = Share Below 3% + ... + Share (X - 1)% to X%, the sum of the
-          published buckets below X% (cumulative)
-        - Market Rate = AVERAGE(weekly 30-year fixed mortgage rates surveyed in the quarter)
+        - Share Below_X = Share Below_3 + sum(k=3..X-1, Share_k)
+        - Market Rate = mean(Rate_w)
         - Market Rate Gap = Market Rate - Average Rate
 
         Args:

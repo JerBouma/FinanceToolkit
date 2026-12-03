@@ -510,19 +510,26 @@ class AnalysisConstruction:
 
         The portfolio's return in each period is the weighted return of its assets, r_p,t = Σ
         w_i r_i,t, which holds the weights constant by rebalancing to them every period. The
-        measures use the formulas of the Performance and Risk modules:
+        measures use the formulas of the Performance and Risk modules.
 
-        - Annualized Return: the geometric average, Π(1 + r_t)^(P/T) - 1, with P the
-          periods per year and T the number of periods.
-        - Annualized Volatility: the standard deviation (ddof=1) times √P.
-        - Sharpe Ratio: the average return above the risk free rate over its standard
-          deviation, annualized with √P (Sharpe, 1966).
-        - Sortino Ratio: the average return above the risk free rate over its downside
-          deviation below zero, annualized with √P (Sortino and Price, 1994).
-        - Maximum Drawdown: the largest fall of the compounded value from its peak.
-        - Value at Risk: the α quantile of the returns per period (historical).
-        - Conditional Value at Risk: the average return at or below the Value at Risk
-          per period (historical).
+        The formula is as follows, with r_t the portfolio return of each of the T periods, P the
+        periods per year, Excess_t = r_t - Risk Free Rate / P and Peak_0 = 1:
+
+        - Annualized Return = prod(t=1..T, 1 + r_t)^(P / T) - 1
+        - Annualized Volatility = std(r_t) * sqrt(P)
+        - Sharpe Ratio = mean(Excess_t) / std(Excess_t) * sqrt(P)
+        - Sortino Ratio = mean(Excess_t) / sqrt(sum(t=1..T, min(Excess_t, 0)^2) / T) * sqrt(P)
+        - Wealth_t = prod(s=1..t, 1 + r_s)
+        - Peak_t = max(Peak(t-1), Wealth_t)
+        - Maximum Drawdown = min(Wealth_t / Peak_t - 1)
+        - Value at Risk = Q_alpha(r_t)
+        - Conditional Value at Risk = sum(t=1..T, I_t * r_t) / sum(t=1..T, I_t)
+
+        The standard deviations take ddof=1 (Sharpe, 1966; Sortino and Price, 1994) and the
+        Sortino ratio's downside deviation is that below zero. The Maximum Drawdown is the
+        largest fall of the compounded value from its peak, the minimum over every period.
+        Q_alpha is the historical alpha quantile of the returns per period, with linear
+        interpolation, and I_t is 1 when r_t <= Value at Risk and 0 otherwise.
 
         Losses, drawdowns, the Value at Risk and the Conditional Value at Risk are
         negative returns, as in the Risk module.
@@ -1636,14 +1643,17 @@ class AnalysisConstruction:
         indistinguishable from noise and are what the denoised covariance estimators average,
         remove or shrink (López de Prado, 2020, chapter 2).
 
-        The formula is as follows:
+        The formula is as follows, with q = T / N, x_j the 1,000 points between lambda_minus and
+        lambda_plus and k a Gaussian kernel density of the eigenvalues (bandwidth 0.01):
 
-        - f(λ) = q / (2π σ² λ) √((λ+ - λ)(λ - λ-)) for λ- ≤ λ ≤ λ+, with q = T / N
-        - λ± = σ² (1 ± √(1 / q))²
-        - σ² minimizes Σ_x (f(x) - k(x))² over 1,000 points x between λ- and λ+, with k a
-          Gaussian kernel density of the eigenvalues (bandwidth 0.01), from σ² = 0.5 and
-          between 0.00001 and 0.99999 (López de Prado, 2020, section 2.4)
-        - signal eigenvalues: λ_k > λ+
+        - f(lambda) = q / (2 * pi * sigma^2 * lambda) * sqrt((lambda_plus - lambda) * (lambda - lambda_minus))
+        - lambda_plus = sigma^2 * (1 + sqrt(1 / q))^2
+        - lambda_minus = sigma^2 * (1 - sqrt(1 / q))^2
+        - Fit Error = sum(j=1..1000, (f(x_j) - k(x_j))^2)
+
+        The density holds for λ between lambda_minus and lambda_plus. The noise variance σ² minimizes the
+        Fit Error, from σ² = 0.5 and between 0.00001 and 0.99999 (López de Prado, 2020, section
+        2.4), and the signal eigenvalues are those above lambda_plus.
 
         For more information, see the following sources:
 
@@ -2176,16 +2186,22 @@ class AnalysisConstruction:
         mean-variance-skewness optimizations and the modified (Cornish-Fisher) VaR of a
         portfolio.
 
-        The formula is as follows:
+        The formula is as follows, with r_{t,i} the return of asset i in each of the T periods,
+        mu_i its average return and w_t the weight of period t:
 
-        - m_ijk = Σ_t w_t (r_ti - μ_i)(r_tj - μ_j)(r_tk - μ_k)
-        - Sample: w_t = 1 / T; exponential: w_t = λ^(T - t) / Σ λ^(T - s) with
-          λ = 1 - 2 / (span + 1); semi: w_t = 1 / T with min(r_ti - μ_i, 0) in place of
-          every deviation (only returns below the average count); CCC-GARCH: w_t = 1 / T
-          on the standardized residuals of the CCC-GARCH(1, 1) model at the next-period
-          volatilities, z_i,t σ_i,T+1 / s(z_i) (Bollerslev, 1990; see
-          get_covariance_estimate), the next-period coskewness of the model
-        - standardized: m_ijk / (σ_i σ_j σ_k) with σ² = Σ_t w_t (r_t - μ)²
+        - m_{i,j,k} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k))
+        - Standardized m_{i,j,k} = m_{i,j,k} / (sigma_i * sigma_j * sigma_k)
+        - where sigma_i^2 = sum(t=1..T, w_t * (r_{t,i} - mu_i)^2)
+        - w_t = 1 / T
+        - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
+        - where lambda = 1 - 2 / (`span` + 1)
+
+        The first weights are those of the sample, semi and CCC-GARCH estimators and the second
+        those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i, 0) in place of
+        every deviation (only returns below the average count). The CCC-GARCH estimator takes
+        the standardized residuals of the CCC-GARCH(1, 1) model at the next-period volatilities,
+        z_i,t σ_i,T+1 / s(z_i), as the returns (Bollerslev, 1990; see get_covariance_estimate),
+        the next-period coskewness of the model.
 
         For more information, see the following papers:
 
@@ -2284,15 +2300,22 @@ class AnalysisConstruction:
         The kurtosis of a portfolio with weights w is w'M4(w ⊗ w ⊗ w) / σ_p⁴, the input of
         kurtosis-aware optimizations and the modified (Cornish-Fisher) VaR of a portfolio.
 
-        The formula is as follows:
+        The formula is as follows, with r_{t,i} the return of asset i in each of the T periods,
+        mu_i its average return and w_t the weight of period t:
 
-        - m_ijkl = Σ_t w_t (r_ti - μ_i)(r_tj - μ_j)(r_tk - μ_k)(r_tl - μ_l)
-        - Sample: w_t = 1 / T; exponential: w_t = λ^(T - t) / Σ λ^(T - s) with
-          λ = 1 - 2 / (span + 1); semi: w_t = 1 / T with min(r_ti - μ_i, 0) in place of
-          every deviation, the lower semi cokurtosis; CCC-GARCH: w_t = 1 / T on the
-          standardized residuals of the CCC-GARCH(1, 1) model at the next-period
-          volatilities (see get_coskewness_matrix), the next-period cokurtosis of the model
-        - standardized: m_ijkl / (σ_i σ_j σ_k σ_l) with σ² = Σ_t w_t (r_t - μ)²
+        - m_{i,j,k,l} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k) *
+          (r_{t,l} - mu_l))
+        - Standardized m_{i,j,k,l} = m_{i,j,k,l} / (sigma_i * sigma_j * sigma_k * sigma_l)
+        - where sigma_i^2 = sum(t=1..T, w_t * (r_{t,i} - mu_i)^2)
+        - w_t = 1 / T
+        - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
+        - where lambda = 1 - 2 / (`span` + 1)
+
+        The first weights are those of the sample, semi and CCC-GARCH estimators and the second
+        those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i, 0) in place of
+        every deviation, the lower semi cokurtosis. The CCC-GARCH estimator takes the
+        standardized residuals of the CCC-GARCH(1, 1) model at the next-period volatilities as
+        the returns (see get_coskewness_matrix), the next-period cokurtosis of the model.
 
         For more information, see the following papers:
 

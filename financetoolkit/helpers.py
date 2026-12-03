@@ -1399,7 +1399,11 @@ def deflate_with_price_index(
 
 
 def add_score_zone(
-    results: pd.DataFrame, score: str, cut_offs: list[float], zones: list[str]
+    results: pd.DataFrame,
+    score: str,
+    cut_offs: list[float],
+    zones: list[str],
+    name: str = "Zone",
 ) -> pd.DataFrame:
     """
     Adds a "Zone" row after each ticker's rows that names the zone its score falls in, such
@@ -1416,9 +1420,10 @@ def add_score_zone(
         cut_offs (list[float]): The cut-offs between the zones, in increasing order.
         zones (list[str]): The zones from the lowest scores to the highest, one more than
             there are cut-offs.
+        name (str, optional): The name of the row. Defaults to "Zone".
 
     Returns:
-        pd.DataFrame: The results with a "Zone" row per ticker.
+        pd.DataFrame: The results with a "Zone" (or the named) row per ticker.
     """
     scores = results.xs(score, level=1)
     zone = scores.apply(
@@ -1427,7 +1432,7 @@ def add_score_zone(
         ).astype(object),
         axis=1,
     ).where(scores.notna())
-    zone.index = pd.MultiIndex.from_product([zone.index, ["Zone"]])
+    zone.index = pd.MultiIndex.from_product([zone.index, [name]])
 
     tickers = list(dict.fromkeys(results.index.get_level_values(0)))
 

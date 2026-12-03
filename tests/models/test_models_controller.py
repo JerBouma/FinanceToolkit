@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.models.distress import credit_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The GNP implicit price deflator of the U.S. Bureau of Economic Analysis (NIPA table 1.7.9,
@@ -1875,7 +1876,6 @@ def test_merton_measures_volatility_and_rates_at_the_fiscal_period_end(
     # The model is solved with the rate of the fiscal period end, converted from its
     # semi-annual quote to continuous compounding: the same inputs give the same distance to
     # default.
-    from financetoolkit.models.distress import credit_model  # noqa: PLC0415
     from financetoolkit.options.options_model import (  # noqa: PLC0415
         get_continuously_compounded_rate,
     )
@@ -3362,3 +3362,56 @@ def test_get_value_score_ranks_the_cheapest_highest():
     assert (value_score.loc["A"] > value_score.loc["B"]).all()
     assert (value_score.loc["B"] > value_score.loc["C"]).all()
     assert "Shareholder Yield" in scores.index.get_level_values(1)
+
+
+def test_get_merton_distance_to_default_methods(recorder, models_module):
+    for method in ("iterative", "naive", "black_cox", "creditgrades"):
+        recorder.capture(models_module.get_merton_distance_to_default(method=method))
+
+
+def test_merton_methods_follow_their_models(models_module):
+    merton = models_module.get_merton_distance_to_default(rounding=10)
+    black_cox = models_module.get_merton_distance_to_default(
+        method="black_cox", rounding=10
+    )
+    naive = models_module.get_merton_distance_to_default(method="naive", rounding=10)
+    period = merton.columns[-2]
+    rows = merton.loc["AAPL", period]
+
+    # Default at the first passage is at least as likely as default at the horizon.
+    assert (
+        black_cox.loc[("AAPL", "Probability of Default"), period]
+        >= rows["Probability of Default"]
+    )
+    assert black_cox.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Asset Value"]
+    )
+    assert rows["Expected Loss"] == pytest.approx(
+        rows["Probability of Default"] * (1 - rows["Recovery Rate"]), abs=1e-9
+    )
+    # Bharath and Shumway's asset value is the equity plus the default point.
+    assert naive.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Equity Value"] + rows["Default Point"]
+    )
+
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_merton_distance_to_default(method="kmv")
+
+
+def test_altman_rating_equivalents(models_module):
+    emerging = models_module.get_altman_z_score(method="emerging", rating=True)
+    scores = emerging.xs("Altman Z-Score", level=1).iloc[:, -1].astype(float)
+    ratings = emerging.xs("Rating Equivalent", level=1).iloc[:, -1]
+
+    for ticker, score in scores.dropna().items():
+        assert ratings[ticker] == credit_model.get_altman_rating_equivalent(score)
+
+    non_manufacturing = models_module.get_altman_z_score(
+        method="non-manufacturing", rating=True
+    )
+    assert (
+        non_manufacturing.xs("Rating Equivalent", level=1).iloc[:, -1].tolist()
+        == ratings.tolist()
+    )
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_altman_z_score(rating=True)

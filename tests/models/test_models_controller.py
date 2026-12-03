@@ -3642,3 +3642,96 @@ def test_organization_capital_rejects_a_depreciation_rate_outside_zero_and_one(
 ):
     with pytest.raises(InvalidArgumentError, match="depreciation_rate"):
         models_module.get_organization_capital(depreciation_rate=1.5)
+
+
+def test_get_economic_value_added_momentum(recorder, models_module):
+    momentum = models_module.get_economic_value_added(method="momentum", rounding=15)
+    recorder.capture(momentum.round(4))
+
+    aapl = momentum.loc["AAPL"]
+    # The change in EVA from 2021 to 2022 over the revenue of 2021.
+    assert aapl.loc["Economic Value Added Momentum", "2022"] == pytest.approx(
+        (
+            aapl.loc["Economic Value Added", "2022"]
+            - aapl.loc["Economic Value Added", "2021"]
+        )
+        / aapl.loc["Prior Revenue", "2022"]
+    )
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_economic_value_added(method="cash_value_added")
+
+
+def test_get_normalized_earnings(recorder, models_module):
+    for method in ("margin", "return_on_capital", "average"):
+        recorder.capture(models_module.get_normalized_earnings(method=method, window=3))
+
+    margin = models_module.get_normalized_earnings(window=3, rounding=15).loc["MSFT"]
+    margins = margin.loc["Operating Income"] / margin.loc["Revenue"]
+    assert margin.loc["Normalized Operating Income", "2022"] == pytest.approx(
+        margins.loc["2020":"2022"].mean() * margin.loc["Revenue", "2022"]
+    )
+    with pytest.raises(InvalidArgumentError, match="window"):
+        models_module.get_normalized_earnings(window=1)
+
+
+def test_get_lintner_dividend_model(models_module):
+    # Four years of statements give three dividend changes, too few for the fit.
+    lintner = models_module.get_lintner_dividend_model()
+
+    assert list(lintner.index) == ["AAPL", "MSFT"]
+    assert lintner["Observations"].tolist() == [3, 3]
+    assert lintner["Speed of Adjustment"].isna().all()
+
+
+def test_get_competitive_advantage_period(recorder, models_module):
+    periods = models_module.get_reverse_discounted_cash_flow(
+        method="competitive_advantage_period",
+        weighted_average_cost_of_capital=0.08,
+        growth_rate=0.1,
+    )
+    recorder.capture(periods)
+
+    assert periods["Competitive Advantage Period"].between(0, 100).all()
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_reverse_discounted_cash_flow(method="years")
+
+
+def test_get_economic_profit_valuation(recorder, models_module):
+    valuation = models_module.get_intrinsic_valuation(
+        cash_flow_type="Economic Profit",
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        weighted_average_cost_of_capital=0.10,
+    )
+    recorder.capture(valuation)
+
+    assert valuation.loc[("AAPL", "Enterprise Value")].iloc[0] == pytest.approx(
+        valuation.loc[
+            [
+                ("AAPL", "Invested Capital"),
+                ("AAPL", "Present Value of Economic Profits"),
+                ("AAPL", "Present Value of Continuing Value"),
+            ]
+        ]
+        .iloc[:, 0]
+        .sum(),
+        rel=1e-6,
+    )
+    with pytest.raises(InvalidArgumentError, match="own continuing value"):
+        models_module.get_intrinsic_valuation(
+            cash_flow_type="Economic Profit", historical=True
+        )
+
+
+def test_get_relative_valuation(recorder, models_module):
+    for method in ("price_to_earnings", "price_to_book", "price_to_sales"):
+        recorder.capture(
+            models_module.get_relative_valuation(method=method, growth_years=1)
+        )
+
+    # Two companies are too few for a fit with three fundamentals and an intercept.
+    valuation = models_module.get_relative_valuation(growth_years=1)
+    assert valuation.loc[("Regression", "Observations")].max() == 2  # noqa: PLR2004
+    assert valuation.loc[("AAPL", "Predicted Price-to-Earnings")].isna().all()
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_relative_valuation(method="ev_to_ebitda")

@@ -366,6 +366,8 @@ POLICIES: dict[str, CachePolicy] = {
     f"{DAMODARAN}.industry_beta_archive": CachePolicy(ttl_seconds=365 * DAY),
     # The company list is updated with the industry datasets, every January, and is 22 MB.
     f"{DAMODARAN}.company_industries": CachePolicy(ttl_seconds=30 * DAY),
+    # The implied equity risk premium is updated at the start of every month.
+    f"{DAMODARAN}.implied_equity_risk_premium": CachePolicy(ttl_seconds=DAY),
     f"{FEDERAL_RESERVE_BOARD}.scenario": CachePolicy(ttl_seconds=30 * DAY),
     # The fitted Treasury curves and the Kim-Wright term premia are updated every week, as one
     # file per curve with the full daily history.

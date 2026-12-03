@@ -269,6 +269,15 @@ class ProfitabilityModels:
             - Leverage Effect = FLEV x Spread
             - Return on Common Equity (ROCE) = RNOA + Leverage Effect
 
+        The return on net operating assets is the product of the margin and the turnover of the
+        operations. Soliman (2008) finds that the changes in the two predict future changes in the
+        RNOA and stock returns that analysts and investors only partly anticipate (the changes are
+        the result with growth or a "diff" transform):
+
+            - Operating Profit Margin (PM) = Operating Income / Revenue
+            - Net Operating Asset Turnover (ATO) = Revenue / Average Net Operating Assets
+            - RNOA = PM x ATO
+
         The balance sheet is split into operating and financial items as follows:
 
             - Financial assets: the cash and cash equivalents, the short term investments and the
@@ -311,13 +320,16 @@ class ProfitabilityModels:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: DataFrame containing the Return on Net Operating Assets, the Net Borrowing
+            pd.DataFrame: DataFrame containing the Operating Profit Margin and Net Operating Asset
+                Turnover, whose product is the Return on Net Operating Assets, the Net Borrowing
                 Cost, the Spread, the Financial Leverage, the Leverage Effect and the Return on Common
                 Equity per ticker and period.
 
         Notes:
             - Nissim, D. and S. H. Penman, "Ratio Analysis and Equity Valuation: From Research to
             Practice," Review of Accounting Studies 6, 2001, pp. 109-154.
+            - Soliman, M.T., "The Use of DuPont Analysis by Market Participants," The Accounting
+            Review 83(3), 2008, pp. 823-853.
             - The Return on Common Equity equals Net Income / Average Common Equity exactly, as the
             net operating assets are the net financial obligations plus the common equity and the
             operating income the net income plus the net financial expense. It differs from the
@@ -365,6 +377,8 @@ class ProfitabilityModels:
 
         |                                |   2021 |   2022 |   2023 |   2024 |   2025 |
         |:-------------------------------|-------:|-------:|-------:|-------:|-------:|
+        | Operating Profit Margin        | 0.2797 | 0.2301 | 0.2454 | 0.2374 | 0.2883 |
+        | Net Operating Asset Turnover   | 1.1118 | 1.2146 | 1.303  | 1.2954 | 1.169  |
         | Return on Net Operating Assets | 0.311  | 0.2795 | 0.3197 | 0.3076 | 0.337  |
         | Net Borrowing Cost             | 0.0765 | 0.0299 | 0.0508 | 0.0497 | 0.057  |
         | Spread                         | 0.2345 | 0.2496 | 0.2689 | 0.2579 | 0.28   |
@@ -416,6 +430,7 @@ class ProfitabilityModels:
                     net_financial_obligations, balance_periods
                 ),
                 average_common_equity=trailing_mean(common_equity, balance_periods),
+                revenue=trailing_sum(self._rows(income, "Revenue"), trailing),
             )
         )
 

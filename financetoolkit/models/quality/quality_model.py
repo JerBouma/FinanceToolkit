@@ -7,6 +7,7 @@ from functools import reduce
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from financetoolkit.models import helpers
 from financetoolkit.utilities.error_model import check_option
@@ -438,6 +439,53 @@ def get_montier_c_score(
     return signals
 
 
+def get_balance_sheet_accruals(
+    current_assets: pd.DataFrame,
+    cash_and_cash_equivalents: pd.DataFrame,
+    current_liabilities: pd.DataFrame,
+    short_term_debt: pd.DataFrame,
+    tax_payables: pd.DataFrame,
+    depreciation_and_amortization: pd.DataFrame,
+    lag: int = 1,
+) -> pd.DataFrame:
+    """
+    The accruals from the balance sheet (Sloan, 1996): the change in non-cash working capital,
+    without the debt and taxes in current liabilities, minus depreciation.
+
+    - Accruals = (ΔCurrent Assets - ΔCash) - (ΔCurrent Liabilities - ΔShort Term Debt -
+      ΔTaxes Payable) - Depreciation and Amortization
+
+    Args:
+        current_assets (pd.DataFrame): The total current assets per ticker (rows) and period
+            (columns).
+        cash_and_cash_equivalents (pd.DataFrame): The cash and cash equivalents.
+        current_liabilities (pd.DataFrame): The total current liabilities.
+        short_term_debt (pd.DataFrame): The short term debt.
+        tax_payables (pd.DataFrame): The taxes payable.
+        depreciation_and_amortization (pd.DataFrame): The depreciation and amortization.
+        lag (int, optional): The number of periods to compare with. Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The accruals in the reporting currency; a missing item counts as none.
+    """
+    changes = [
+        _change(frame.fillna(0), lag)
+        for frame in (
+            current_assets,
+            cash_and_cash_equivalents,
+            current_liabilities,
+            short_term_debt,
+            tax_payables,
+        )
+    ]
+
+    return (
+        (changes[0] - changes[1])
+        - (changes[2] - changes[3] - changes[4])
+        - depreciation_and_amortization
+    )
+
+
 def get_accruals_ratios(
     current_assets: pd.DataFrame,
     cash_and_cash_equivalents: pd.DataFrame,
@@ -490,14 +538,14 @@ def get_accruals_ratios(
         Ratio.
     """
     average_assets = _average(total_assets, lag)
-
-    def change(frame: pd.DataFrame) -> pd.DataFrame:
-        return _change(frame.fillna(0), lag)
-
-    balance_sheet_accruals = (
-        (change(current_assets) - change(cash_and_cash_equivalents))
-        - (change(current_liabilities) - change(short_term_debt) - change(tax_payables))
-        - depreciation_and_amortization
+    balance_sheet_accruals = get_balance_sheet_accruals(
+        current_assets,
+        cash_and_cash_equivalents,
+        current_liabilities,
+        short_term_debt,
+        tax_payables,
+        depreciation_and_amortization,
+        lag,
     )
     cash_flow_accruals = net_income - operating_cash_flow - investing_cash_flow
 
@@ -1017,4 +1065,445 @@ def get_graham_criteria(
             recent_earnings,
             book_value_per_share,
         ),
+    }
+
+
+# Benford (1938): the share of numbers whose first digit is d is log10(1 + 1/d).
+BENFORD_FIRST_DIGITS = np.log10(1 + 1 / np.arange(1, 10))
+
+# The Kolmogorov-Smirnov critical value at the 5% level is this constant over the square root
+# of the number of items (Amiram, Bozanic and Rouen, 2015).
+BENFORD_CRITICAL_CONSTANT = 1.36
+
+
+def get_accrual_components(
+    total_assets: pd.DataFrame,
+    current_assets: pd.DataFrame,
+    current_liabilities: pd.DataFrame,
+    total_liabilities: pd.DataFrame,
+    cash_and_short_term_investments: pd.DataFrame,
+    short_term_investments: pd.DataFrame,
+    long_term_investments: pd.DataFrame,
+    short_term_debt: pd.DataFrame,
+    long_term_debt: pd.DataFrame,
+    preferred_stock: pd.DataFrame,
+    lag: int = 1,
+) -> dict[str, pd.DataFrame]:
+    """
+    The accrual components of Richardson, Sloan, Soliman and Tuna (2005): the change of every
+    non-cash part of the balance sheet, which together make up the total accruals, each over
+    the average total assets.
+
+    The balance sheet is split into current operating, non-current operating and financial
+    assets and liabilities:
+
+    - Current Operating Assets (COA) = Current Assets - Cash and Short Term Investments
+    - Current Operating Liabilities (COL) = Current Liabilities - Short Term Debt
+    - Non-Current Operating Assets (NCOA) = Total Assets - Current Assets - Long Term Investments
+    - Non-Current Operating Liabilities (NCOL) = Total Liabilities - Current Liabilities - Long
+      Term Debt
+    - Financial Liabilities (FINL) = Short Term Debt + Long Term Debt + Preferred Stock
+    - Change in Working Capital = ΔCOA - ΔCOL
+    - Change in Net Non-Current Operating Assets = ΔNCOA - ΔNCOL
+    - Change in Net Financial Assets = ΔShort Term Investments + ΔLong Term Investments - ΔFINL
+    - Total Accruals = Change in Working Capital + Change in Net Non-Current Operating Assets +
+      Change in Net Financial Assets
+
+    so the total accruals are the change in the common equity that is not cash: Δ(Total Assets -
+    Total Liabilities - Preferred Stock - Cash), with Cash the cash and short term investments
+    minus the short term investments. Each component predicts lower future returns when it
+    is high, the working capital and non-current operating parts the most, as they are the
+    least reliable (Richardson et al., 2005).
+
+    - Richardson, S.A., Sloan, R.G., Soliman, M.T. and Tuna, I. (2005). "Accrual Reliability,
+      Earnings Persistence and Stock Prices." Journal of Accounting and Economics, 39(3),
+      437-485.
+
+    Args:
+        total_assets (pd.DataFrame): The total assets per ticker (rows) and period (columns).
+        current_assets (pd.DataFrame): The total current assets.
+        current_liabilities (pd.DataFrame): The total current liabilities.
+        total_liabilities (pd.DataFrame): The total liabilities.
+        cash_and_short_term_investments (pd.DataFrame): The cash and short term investments.
+        short_term_investments (pd.DataFrame): The short term investments.
+        long_term_investments (pd.DataFrame): The long term investments.
+        short_term_debt (pd.DataFrame): The short term debt.
+        long_term_debt (pd.DataFrame): The long term debt.
+        preferred_stock (pd.DataFrame): The preferred stock.
+        lag (int, optional): The number of periods to compare with (4 for quarterly data, a
+            year). Defaults to 1.
+
+    Returns:
+        dict[str, pd.DataFrame]: The changes in Current Operating Assets, Current Operating
+        Liabilities, Working Capital, Non-Current Operating Assets, Non-Current Operating
+        Liabilities, Net Non-Current Operating Assets, Short Term Investments, Long Term
+        Investments, Financial Liabilities and Net Financial Assets, and the Total Accruals,
+        each over the average total assets. A missing investment, debt or preferred stock
+        counts as none.
+    """
+    average_assets = _average(total_assets, lag)
+    short_term_investments = short_term_investments.fillna(0)
+    long_term_investments = long_term_investments.fillna(0)
+    short_term_debt = short_term_debt.fillna(0)
+    long_term_debt = long_term_debt.fillna(0)
+
+    current_operating_assets = current_assets - cash_and_short_term_investments.fillna(
+        0
+    )
+    current_operating_liabilities = current_liabilities - short_term_debt
+    non_current_operating_assets = total_assets - current_assets - long_term_investments
+    non_current_operating_liabilities = (
+        total_liabilities - current_liabilities - long_term_debt
+    )
+    financial_liabilities = short_term_debt + long_term_debt + preferred_stock.fillna(0)
+
+    changes = {
+        "Change in Current Operating Assets": _change(current_operating_assets, lag),
+        "Change in Current Operating Liabilities": _change(
+            current_operating_liabilities, lag
+        ),
+        "Change in Non-Current Operating Assets": _change(
+            non_current_operating_assets, lag
+        ),
+        "Change in Non-Current Operating Liabilities": _change(
+            non_current_operating_liabilities, lag
+        ),
+        "Change in Short Term Investments": _change(short_term_investments, lag),
+        "Change in Long Term Investments": _change(long_term_investments, lag),
+        "Change in Financial Liabilities": _change(financial_liabilities, lag),
+    }
+    working_capital = (
+        changes["Change in Current Operating Assets"]
+        - changes["Change in Current Operating Liabilities"]
+    )
+    net_non_current = (
+        changes["Change in Non-Current Operating Assets"]
+        - changes["Change in Non-Current Operating Liabilities"]
+    )
+    net_financial = (
+        changes["Change in Short Term Investments"]
+        + changes["Change in Long Term Investments"]
+        - changes["Change in Financial Liabilities"]
+    )
+
+    components = {
+        "Change in Current Operating Assets": changes[
+            "Change in Current Operating Assets"
+        ],
+        "Change in Current Operating Liabilities": changes[
+            "Change in Current Operating Liabilities"
+        ],
+        "Change in Working Capital": working_capital,
+        "Change in Non-Current Operating Assets": changes[
+            "Change in Non-Current Operating Assets"
+        ],
+        "Change in Non-Current Operating Liabilities": changes[
+            "Change in Non-Current Operating Liabilities"
+        ],
+        "Change in Net Non-Current Operating Assets": net_non_current,
+        "Change in Short Term Investments": changes["Change in Short Term Investments"],
+        "Change in Long Term Investments": changes["Change in Long Term Investments"],
+        "Change in Financial Liabilities": changes["Change in Financial Liabilities"],
+        "Change in Net Financial Assets": net_financial,
+        "Total Accruals": working_capital + net_non_current + net_financial,
+    }
+
+    return {name: value / average_assets for name, value in components.items()}
+
+
+def get_benford_statistics(values: np.ndarray | pd.Series) -> pd.Series:
+    """
+    How far the first digits of a set of reported numbers are from Benford's law: in
+    naturally occurring numbers a first digit d appears with a share of log10(1 + 1/d), so
+    30.1% start with a 1 and 4.6% with a 9, and numbers that were made up or adjusted tend
+    to depart from it.
+
+    The formulas are as follows:
+
+    - Expected Share (d) = log10(1 + 1/d), d = 1, ..., 9
+    - Mean Absolute Deviation = Σ |Actual Share (d) - Expected Share (d)| / 9
+    - Kolmogorov-Smirnov Statistic = max over d of |Σ Actual Share (1..d) - Σ Expected Share (1..d)|
+    - Critical Value = 1.36 / √N, the statistic above which the digits depart from the law at
+      the 5% level
+
+    The first digit is that of the absolute value; zeros and values below 1 (per-share
+    figures in cents, ratios) are left out. Amiram, Bozanic and Rouen (2015) call the mean
+    absolute deviation of a company's financial statements its FSD score, which is higher
+    for companies with restatements and lower-quality earnings.
+
+    - Nigrini, M.J. (2012). Benford's Law: Applications for Forensic Accounting, Auditing, and
+      Fraud Detection. Wiley.
+    - Amiram, D., Bozanic, Z. and Rouen, E. (2015). "Financial Statement Errors: Evidence from
+      the Distributional Properties of Financial Statement Numbers." Review of Accounting
+      Studies, 20(4), 1540-1593.
+
+    Args:
+        values (np.ndarray | pd.Series): The reported numbers.
+
+    Returns:
+        pd.Series: The number of Items used, the Mean Absolute Deviation (the FSD score), the
+        Kolmogorov-Smirnov Statistic and its Critical Value; NaN without any number of at
+        least 1.
+    """
+    numbers = np.abs(np.asarray(values, dtype=float))
+    numbers = numbers[np.isfinite(numbers) & (numbers >= 1)]
+    result = pd.Series(
+        {
+            "Items": float(len(numbers)),
+            "Mean Absolute Deviation": np.nan,
+            "Kolmogorov-Smirnov Statistic": np.nan,
+            "Critical Value": np.nan,
+        }
+    )
+
+    if not len(numbers):
+        return result
+
+    first_digits = (numbers / 10 ** np.floor(np.log10(numbers))).astype(int)
+    # A value such as 9.9999999 can round to 10 in floating point; its first digit is 9.
+    first_digits = np.clip(first_digits, 1, 9)
+    shares = np.bincount(first_digits, minlength=10)[1:] / len(numbers)
+    deviation = float(np.mean(np.abs(shares - BENFORD_FIRST_DIGITS)))
+
+    result["Mean Absolute Deviation"] = deviation
+    result["Kolmogorov-Smirnov Statistic"] = float(
+        np.max(np.abs(np.cumsum(shares) - np.cumsum(BENFORD_FIRST_DIGITS)))
+    )
+    result["Critical Value"] = BENFORD_CRITICAL_CONSTANT / np.sqrt(len(numbers))
+
+    return result
+
+
+def get_earnings_management_measures(
+    operating_income_to_assets: pd.DataFrame,
+    cash_flow_to_assets: pd.DataFrame,
+    accruals_to_assets: pd.DataFrame,
+    window: int = 5,
+    lag: int = 1,
+) -> dict[str, pd.DataFrame]:
+    """
+    The earnings management measures of Leuz, Nanda and Wysocki (2003), for one company over
+    the `window` years up to each period:
+
+    - Operating Earnings Smoothness (EM1) = σ(Operating Income / Total Assets (t - 1)) / σ(Cash
+      Flow from Operations / Total Assets (t - 1)), ddof = 1: below 1 when reported earnings
+      vary less than the cash flows they come from
+    - Accruals and Cash Flow Correlation (EM2) = the Spearman rank correlation of the change
+      in accruals and the change in cash flow from operations (both over the total assets at
+      the start of the year): strongly negative when accruals offset cash flow shocks
+    - Accruals Magnitude (EM3) = the median of |Accruals| / |Cash Flow from Operations|: how
+      much of the earnings is accruals
+
+    The paper measures them per country over its companies; per company they are computed
+    over the years of the window, as in the studies that use them for single companies. The
+    accruals are those of the balance sheet (Sloan, 1996), as in the paper. The fourth
+    measure of the paper, the frequency of small profits against small losses, needs many
+    companies and is left out.
+
+    - Leuz, C., Nanda, D. and Wysocki, P.D. (2003). "Earnings Management and Investor
+      Protection: An International Comparison." Journal of Financial Economics, 69(3),
+      505-527.
+
+    Args:
+        operating_income_to_assets (pd.DataFrame): The operating income over the total assets
+            at the start of the year, per ticker (rows) and period (columns).
+        cash_flow_to_assets (pd.DataFrame): The cash flow from operations over the same
+            assets.
+        accruals_to_assets (pd.DataFrame): The accruals over the same assets.
+        window (int, optional): The number of years in every window. Defaults to 5.
+        lag (int, optional): The number of columns in a year: 1 for yearly statements and 4
+            for quarterly flows summed over the trailing twelve months. Defaults to 1.
+
+    Returns:
+        dict[str, pd.DataFrame]: The Operating Earnings Smoothness, Accruals and Cash Flow
+        Correlation and Accruals Magnitude per ticker and period, NaN unless every year of the
+        window (and the year before it for the changes) is available.
+
+    Raises:
+        ValueError: When the window holds fewer than 3 years.
+    """
+    if window < 3:  # noqa: PLR2004
+        raise ValueError("The window needs at least 3 years for a correlation.")
+
+    income = operating_income_to_assets.to_numpy(float)
+    cash = cash_flow_to_assets.to_numpy(float)
+    accruals = accruals_to_assets.to_numpy(float)
+    cash_changes = (cash_flow_to_assets - _previous(cash_flow_to_assets, lag)).to_numpy(
+        float
+    )
+    accrual_changes = (
+        accruals_to_assets - _previous(accruals_to_assets, lag)
+    ).to_numpy(float)
+    smoothness = np.full(income.shape, np.nan)
+    correlation = np.full(income.shape, np.nan)
+    magnitude = np.full(income.shape, np.nan)
+
+    for period in range(income.shape[1]):
+        years = np.arange(period, period - lag * window, -lag)
+        if years.min() < 0:
+            continue
+        for ticker in range(income.shape[0]):
+            window_income, window_cash = income[ticker, years], cash[ticker, years]
+            if np.isfinite(window_income).all() and np.isfinite(window_cash).all():
+                cash_deviation = np.std(window_cash, ddof=1)
+                if cash_deviation > 0:
+                    smoothness[ticker, period] = (
+                        np.std(window_income, ddof=1) / cash_deviation
+                    )
+                window_accruals = accruals[ticker, years]
+                if np.isfinite(window_accruals).all() and (window_cash != 0).all():
+                    magnitude[ticker, period] = np.median(
+                        np.abs(window_accruals) / np.abs(window_cash)
+                    )
+            changes = (accrual_changes[ticker, years], cash_changes[ticker, years])
+            if all(np.isfinite(change).all() for change in changes):
+                correlation[ticker, period] = stats.spearmanr(*changes).statistic
+
+    columns = operating_income_to_assets.columns
+    index = operating_income_to_assets.index
+
+    return {
+        "Operating Earnings Smoothness": pd.DataFrame(
+            smoothness, index=index, columns=columns
+        ),
+        "Accruals and Cash Flow Correlation": pd.DataFrame(
+            correlation, index=index, columns=columns
+        ),
+        "Accruals Magnitude": pd.DataFrame(magnitude, index=index, columns=columns),
+    }
+
+
+def get_conservatism(
+    net_income: pd.DataFrame,
+    depreciation_and_amortization: pd.DataFrame,
+    operating_cash_flow: pd.DataFrame,
+    accounts_receivable: pd.DataFrame,
+    inventory: pd.DataFrame,
+    prepaids: pd.DataFrame,
+    accounts_payable: pd.DataFrame,
+    tax_payables: pd.DataFrame,
+    total_assets: pd.DataFrame,
+    years: int = 3,
+    lag: int = 1,
+) -> pd.DataFrame:
+    """
+    The accounting conservatism of Givoly and Hayn (2000): the negative of the non-operating
+    accruals accumulated over three years, over the average total assets. Conservative
+    accounting recognizes losses early (write-downs, provisions), which shows up as lasting
+    negative accruals outside the working capital.
+
+    The formula is as follows:
+
+    - Total Accruals = Net Income + Depreciation and Amortization - Cash Flow from Operations
+    - Operating Accruals = ΔAccounts Receivable + ΔInventory + ΔPrepaids - ΔAccounts Payable -
+      ΔTax Payables
+    - Non-Operating Accruals = Total Accruals - Operating Accruals
+    - Conservatism = -(Non-Operating Accruals summed over 3 years) / the average Total Assets
+      over those years
+
+    A higher value means more conservative accounting.
+
+    - Givoly, D. and Hayn, C. (2000). "The Changing Time-Series Properties of Earnings, Cash
+      Flows and Accruals: Has Financial Reporting Become More Conservative?" Journal of
+      Accounting and Economics, 29(3), 287-320.
+
+    Args:
+        net_income (pd.DataFrame): The net income per ticker (rows) and period (columns).
+        depreciation_and_amortization (pd.DataFrame): The depreciation and amortization.
+        operating_cash_flow (pd.DataFrame): The cash flow from operations.
+        accounts_receivable (pd.DataFrame): The accounts receivable.
+        inventory (pd.DataFrame): The inventory.
+        prepaids (pd.DataFrame): The prepaid expenses.
+        accounts_payable (pd.DataFrame): The accounts payable.
+        tax_payables (pd.DataFrame): The taxes payable.
+        total_assets (pd.DataFrame): The total assets.
+        years (int, optional): The number of years accumulated. Defaults to 3.
+        lag (int, optional): The number of columns in a year: 1 for yearly statements and 4
+            for quarterly flows summed over the trailing twelve months. Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The conservatism per ticker and period; a missing working capital item
+        counts as none, a missing year makes it NaN.
+    """
+    total_accruals = net_income + depreciation_and_amortization - operating_cash_flow
+    operating_accruals = (
+        _change(accounts_receivable.fillna(0), lag)
+        + _change(inventory.fillna(0), lag)
+        + _change(prepaids.fillna(0), lag)
+        - _change(accounts_payable.fillna(0), lag)
+        - _change(tax_payables.fillna(0), lag)
+    )
+    non_operating_accruals = total_accruals - operating_accruals
+    accumulated = sum(
+        _previous(non_operating_accruals, lag * year) for year in range(years)
+    )
+    average_assets = (
+        sum(_previous(total_assets, lag * year) for year in range(years)) / years
+    )
+
+    return -accumulated / average_assets
+
+
+def get_earnings_consistency(
+    earnings_per_share: pd.DataFrame,
+    window: int = 4,
+    lag: int = 1,
+    longest_streak: int = 8,
+) -> dict[str, pd.DataFrame]:
+    """
+    How steadily a company's earnings per share grow: the number of periods in a row they
+    rose against the same period a year earlier (Loh and Warachka, 2012), and the average
+    change over its average absolute change (Alwathainani, 2009).
+
+    The formulas are as follows:
+
+    - ΔEPS (t) = EPS (t) - EPS (t - one year)
+    - Earnings Increase Streak = the number of consecutive periods up to t with ΔEPS > 0,
+      at most 8
+    - Earnings Consistency = mean(ΔEPS) / mean(|ΔEPS|) over the `window` years up to t, from -1
+      (every change a decline) to 1 (every change an increase)
+
+    Companies with long streaks and consistent growth earn higher returns afterwards, as
+    investors underreact to a gradual series of good news.
+
+    - Loh, R.K. and Warachka, M. (2012). "Streaks in Earnings Surprises and the Cross-Section
+      of Stock Returns." Management Science, 58(7), 1305-1321.
+    - Alwathainani, A.M. (2009). "Consistency of Firms' Past Financial Performance Measures
+      and Future Returns." The British Accounting Review, 41(3), 184-196.
+
+    Args:
+        earnings_per_share (pd.DataFrame): The earnings per share per ticker (rows) and period
+            (columns).
+        window (int, optional): The number of years of changes in the consistency. Defaults
+            to 4 (48 months, as Alwathainani).
+        lag (int, optional): The number of columns in a year: 1 for yearly and 4 for
+            quarterly statements. Defaults to 1.
+        longest_streak (int, optional): The streak counted at most. Defaults to 8, as Loh and
+            Warachka count up to eight quarters.
+
+    Returns:
+        dict[str, pd.DataFrame]: The Earnings Increase Streak and Earnings Consistency per
+        ticker and period; NaN where the change is unknown.
+    """
+    change = _change(earnings_per_share, lag)
+    increased = (change > 0).astype(float).where(change.notna())
+
+    streak = pd.DataFrame(np.nan, index=change.index, columns=change.columns)
+    for ticker in change.index:
+        count = 0.0
+        for column in change.columns:
+            value = increased.loc[ticker, column]
+            if np.isnan(value):
+                count = 0.0
+                continue
+            count = min(count + 1, longest_streak) if value else 0.0
+            streak.loc[ticker, column] = count
+
+    periods = window * lag
+    rolling_change = change.T.rolling(periods, min_periods=periods).mean().T
+    rolling_size = change.abs().T.rolling(periods, min_periods=periods).mean().T
+
+    return {
+        "Earnings Increase Streak": streak,
+        "Earnings Consistency": rolling_change / rolling_size.where(rolling_size > 0),
     }

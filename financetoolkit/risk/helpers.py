@@ -395,8 +395,10 @@ def get_risk_free_rate_per_date(
 
     The formula is as follows:
 
-        - Trading Days: Risk Free Rate per Date = (1 + Annualized Rate)^(1 / 252) - 1
-        - Calendar Days: Risk Free Rate per Date = (1 + Annualized Rate)^(Days Since the Date Before / 365) - 1
+    - Risk Free Rate per Date = (1 + Annualized Rate)^(1 / 252) - 1
+    - Risk Free Rate per Date = (1 + Annualized Rate)^(Days Since the Date Before / 365) - 1
+
+    The first line holds for trading days and the second for calendar days.
 
     Args:
         annualized_rate (pd.Series): The annualized risk free rate with a daily PeriodIndex, see
@@ -430,9 +432,11 @@ def get_risk_free_rate_per_observation(
 
     The formula is as follows:
 
-        - Trading Days: Risk Free Rate per Observation = (1 + Annualized Rate)^(1 / 252) - 1
-        - Weekends Included: Risk Free Rate per Observation = (1 + Annualized Rate)^(Days Since the Previous
-        Observation / 365) - 1
+    - Risk Free Rate per Observation = (1 + Annualized Rate)^(1 / 252) - 1
+    - Risk Free Rate per Observation = (1 + Annualized Rate)^(Days Since the Previous
+      Observation / 365) - 1
+
+    The first line holds for trading days and the second for a ticker with weekends included.
 
     Args:
         annualized_rate (pd.Series): The annualized risk free rate with a daily PeriodIndex, see
@@ -478,8 +482,10 @@ def compound_risk_free_rate(
 
     The formula is as follows:
 
-        - Period Risk Free Rate = PRODUCT((1 + Annualized Rate)^(Days Since the Date Before / 365)) - 1,
-          over the dates in the period
+    - Period Risk Free Rate = prod(d=1..D, (1 + Annualized Rate)^(Days_d / 365)) - 1
+
+    Where the product runs over the D dates in the period and Days_d is the number of days since the date
+    before date d.
 
     Args:
         annualized_rate (pd.Series): The annualized risk free rate with a daily PeriodIndex, see
@@ -603,7 +609,9 @@ def compound_into_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
 
     The formula is as follows:
 
-        - Return on a Shared Date = PRODUCT(1 + Return since the previous Shared Date) - 1
+    - Shared Date Return = prod(i=1..k, 1 + Return_i) - 1
+
+    Where Return_i are the k returns since the previous shared date.
 
     Args:
         returns (pd.DataFrame): The returns, one column per asset, NaN where an asset has

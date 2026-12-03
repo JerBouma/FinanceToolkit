@@ -266,12 +266,16 @@ def get_dechow_f_score(
 
     It combines accrual quality (RSST accruals, changes in receivables and inventory, the
     share of soft assets), performance (the change in cash sales and in return on assets)
-    and the market incentive to look good (issuing debt or equity):
+    and the market incentive to look good (issuing debt or equity). Delta is the change over
+    the year (for the cash sales, the relative change) and F Score the F-Score.
 
-        Predicted Value = -7.893 + 0.790 RSST Accruals + 2.518 ΔReceivables +
-                          1.191 ΔInventory + 1.979 Soft Assets + 0.171 ΔCash Sales -
-                          0.932 ΔROA + 1.029 Issuance
-        Probability = e^PV / (1 + e^PV),  F-Score = Probability / 0.0037
+    The formula is as follows:
+
+        - Predicted Value = -7.893 + 0.790 * RSST Accruals + 2.518 * Delta Receivables +
+          1.191 * Delta Inventory + 1.979 * Soft Assets + 0.171 * Delta Cash Sales -
+          0.932 * Delta ROA + 1.029 * Issuance
+        - Probability = exp(Predicted Value) / (1 + exp(Predicted Value))
+        - F Score = Probability / 0.0037
 
     The accruals and changes are scaled by average total assets, soft assets are total
     assets minus net property, plant and equipment and cash and short-term investments
@@ -450,10 +454,13 @@ def get_balance_sheet_accruals(
 ) -> pd.DataFrame:
     """
     The accruals from the balance sheet (Sloan, 1996): the change in non-cash working capital,
-    without the debt and taxes in current liabilities, minus depreciation.
+    without the debt and taxes in current liabilities, minus depreciation. Delta is the change
+    over `lag` periods.
 
-    - Accruals = (ΔCurrent Assets - ΔCash) - (ΔCurrent Liabilities - ΔShort Term Debt -
-      ΔTaxes Payable) - Depreciation and Amortization
+    The formula is as follows:
+
+    - Accruals = (Delta Current Assets - Delta Cash) - (Delta Current Liabilities -
+      Delta Short Term Debt - Delta Taxes Payable) - Depreciation and Amortization
 
     Args:
         current_assets (pd.DataFrame): The total current assets per ticker (rows) and period
@@ -504,14 +511,19 @@ def get_accruals_ratios(
     average of the total assets at the start and the end of the period.
 
     Sloan (1996) showed that companies with high accruals have less persistent earnings and
-    lower future returns.
+    lower future returns. The balance sheet accruals ratio is that of Sloan (1996), with
+    Delta the change over `lag` periods. The cash flow accruals ratio is earnings minus free
+    cash flow, taken from the cash flow statement.
 
-    - Balance Sheet Accruals Ratio (Sloan, 1996): [(ΔCurrent Assets - ΔCash) - (ΔCurrent
-      Liabilities - ΔShort-term Debt - ΔTaxes Payable) - Depreciation] / Average Total
-      Assets.
-    - Cash Flow Accruals Ratio: (Net Income - Cash Flow from Operations - Cash Flow from
-      Investing) / Average Total Assets, earnings minus free cash flow, taken from the cash
-      flow statement. Hribar and Collins (2002) showed that accruals derived from balance
+    The formula is as follows:
+
+    - Balance Sheet Accruals Ratio = ((Delta Current Assets - Delta Cash) - (Delta Current
+      Liabilities - Delta Short Term Debt - Delta Taxes Payable) - Depreciation) / Average Total
+      Assets
+    - Cash Flow Accruals Ratio = (Net Income - Cash Flow from Operations - Cash Flow from
+      Investing) / Average Total Assets
+
+    Hribar and Collins (2002) showed that accruals derived from balance
       sheet changes contain errors when a company acquires, divests or discontinues
       operations; they measure accruals as earnings before extraordinary items minus cash
       flow from operations. Subtracting the investing cash flow as well also counts the
@@ -574,16 +586,19 @@ def get_modified_jones_accruals(
     It is the part of the total accruals that the change in revenues and the fixed assets do
     not explain.
 
-    Every term is scaled by the total assets at the start of the period:
+    Every term is scaled by the total assets at the start of the period, A(t-1). Delta REV and
+    Delta REC are the changes in revenue and receivables. The second line is the estimation
+    (Jones, 1991), without an intercept.
+
+    The formula is as follows:
 
     - Total Accruals = (Net Income - Cash Flow from Operations) / Total Assets(t-1)
-    - Estimation (Jones, 1991): Total Accruals = a1 × 1 / A(t-1) + a2 × ΔREV / A(t-1) +
-      a3 × PPE / A(t-1) + e, without an intercept
-    - Non-Discretionary Accruals = a1 × 1 / A(t-1) + a2 × (ΔREV - ΔREC) / A(t-1) +
-      a3 × PPE / A(t-1)
-    - Discretionary Accruals = Total Accruals - Non-Discretionary Accruals
+    - Total Accruals = a_1 * 1 / A(t-1) + a_2 * Delta REV / A(t-1) + a_3 * PPE / A(t-1) + e
+    - Non Discretionary Accruals = a_1 * 1 / A(t-1) + a_2 * (Delta REV - Delta REC) / A(t-1) +
+      a_3 * PPE / A(t-1)
+    - Discretionary Accruals = Total Accruals - Non Discretionary Accruals
 
-    With an intercept a constant a0 is added to the estimation and to the non-discretionary
+    With an intercept a constant a_0 is added to the estimation and to the non-discretionary
     accruals (Kothari, Leone and Wasley, 2005).
 
     In the time series method the coefficients of every period are estimated on the
@@ -796,10 +811,17 @@ def get_accrual_quality(
     lower quality. With the change in revenue and the property, plant and equipment it is
     the model of McNichols (2002).
 
-    The regression, estimated per company over the `window` years before the period:
+    The regression is estimated per company over the `window` years before the period; the
+    second line, with the change in revenue and the property, plant and equipment, is the
+    model of McNichols (2002). The Accrual Quality is the standard deviation of the residuals
+    e_t (ddof=1).
 
-        - ΔWC (t) = b0 + b1 CFO (t - 1) + b2 CFO (t) + b3 CFO (t + 1) [+ b4 ΔRev (t) + b5 PPE (t)] + e (t)
-        - Accrual Quality = σ(e), the standard deviation of the residuals (ddof=1)
+    The formula is as follows:
+
+        - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + e_t
+        - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + b_4 * Delta Revenue +
+          b_5 * PPE + e_t
+        - Accrual Quality = std(e_t)
 
     Every variable is scaled by the average total assets of its year before it is passed in.
 
@@ -880,13 +902,19 @@ def get_earnings_attributes(
 ) -> dict[str, pd.DataFrame]:
     """
     The accounting-based earnings attributes of Francis, LaFond, Olsson and Schipper (2004),
-    each over the `window` years up to the period:
+    each over the N = `window` years up to the period.
 
-        - Persistence: φ1 of EPS (t) = φ0 + φ1 EPS (t - 1) + ν (t), estimated per company
-        - Predictability: sqrt(σ²(ν)), the square root of the error variance of that
-          regression, sqrt(Σ ν² / (N - 2))
-        - Smoothness: σ(Earnings / Total Assets (t - 1)) / σ(Cash Flow from Operations / Total
-          Assets (t - 1)) (ddof=1)
+    The Persistence is the slope phi_1 of the regression in the first line, estimated per
+    company, the Predictability the square root of the error variance of that regression, and
+    the standard deviations std are taken with ddof=1. EPS(t-1) is the EPS a year earlier.
+
+    The formula is as follows:
+
+        - EPS = phi_0 + phi_1 * EPS(t-1) + nu_t
+        - Persistence = phi_1
+        - Predictability = sqrt(sum(t=1..N, nu_t^2) / (N - 2))
+        - Smoothness = std(Earnings / Total Assets(t-1)) / std(Cash Flow from Operations /
+          Total Assets(t-1))
 
     Higher persistence means more persistent earnings; higher predictability and smoothness
     values mean less predictable and less smooth earnings (as in the paper, larger values are
@@ -978,18 +1006,28 @@ def get_graham_criteria(
     The seven criteria Benjamin Graham sets for the stocks of the defensive investor,
     whether each is met.
 
-    The criteria come from The Intelligent Investor (1973, chapter 14), each 1 when met, 0
-    when not and NaN when the data does not reach back far enough:
+    The criteria come from The Intelligent Investor (1973, chapter 14), each 1 when the
+    condition of its line holds, 0 when not and NaN when the data does not reach back far
+    enough. Recent EPS is the average EPS of the last 3 years and Past EPS that of the 3 years
+    ending ten years earlier, (t-j) is j years earlier, and the minimum runs over the past 10
+    years (j = 0 to 9) for the earnings stability and the past 20 years (j = 0 to 19) for the
+    dividend record. The strong financial condition asks for current assets of at least twice
+    the current liabilities and long term debt of at most the net current assets, the earnings
+    growth for a recent EPS at least a third above the past one, and the moderate price to
+    assets for a positive recent EPS and book value.
 
-        - Adequate Size: Revenue >= minimum_revenue
-        - Strong Financial Condition: Current Assets >= 2 * Current Liabilities and Long Term
-          Debt <= Current Assets - Current Liabilities
-        - Earnings Stability: a positive Net Income in each of the past 10 years
-        - Dividend Record: dividends paid in each of the past 20 years
-        - Earnings Growth: the average EPS of the last 3 years at least a third above the
-          average EPS of the 3 years ending ten years earlier
-        - Moderate Price to Earnings: Price <= 15 * the average EPS of the last 3 years
-        - Moderate Price to Assets: Price / Earnings (3-year average) * Price / Book Value <= 22.5
+    The formula is as follows:
+
+        - Recent EPS = (EPS + EPS(t-1) + EPS(t-2)) / 3
+        - Past EPS = (EPS(t-10) + EPS(t-11) + EPS(t-12)) / 3
+        - Adequate Size = 1 if Revenue >= `minimum_revenue`
+        - Strong Financial Condition = 1 if min(Current Assets - 2 * Current Liabilities,
+          Current Assets - Current Liabilities - Long Term Debt) >= 0
+        - Earnings Stability = 1 if min(Net Income(t-j)) > 0
+        - Dividend Record = 1 if min(abs(Dividends Paid(t-j))) > 0
+        - Earnings Growth = 1 if Recent EPS >= Past EPS + abs(Past EPS) / 3
+        - Moderate Price to Earnings = 1 if Price <= 15 * Recent EPS
+        - Moderate Price to Assets = 1 if Price / Recent EPS * Price / Book Value per Share <= 22.5
 
     Args:
         revenue (pd.DataFrame): The yearly revenue per ticker (rows) and period (columns).
@@ -1094,23 +1132,26 @@ def get_accrual_components(
     non-cash part of the balance sheet, which together make up the total accruals, each over
     the average total assets.
 
-    The balance sheet is split into current operating, non-current operating and financial
-    assets and liabilities:
+    The balance sheet is split into current operating (COA, COL), non-current operating
+    (NCOA, NCOL) and financial assets and liabilities (FINL), with Delta the change over `lag`
+    periods.
 
-    - Current Operating Assets (COA) = Current Assets - Cash and Short Term Investments
-    - Current Operating Liabilities (COL) = Current Liabilities - Short Term Debt
-    - Non-Current Operating Assets (NCOA) = Total Assets - Current Assets - Long Term Investments
-    - Non-Current Operating Liabilities (NCOL) = Total Liabilities - Current Liabilities - Long
-      Term Debt
-    - Financial Liabilities (FINL) = Short Term Debt + Long Term Debt + Preferred Stock
-    - Change in Working Capital = ΔCOA - ΔCOL
-    - Change in Net Non-Current Operating Assets = ΔNCOA - ΔNCOL
-    - Change in Net Financial Assets = ΔShort Term Investments + ΔLong Term Investments - ΔFINL
-    - Total Accruals = Change in Working Capital + Change in Net Non-Current Operating Assets +
+    The formula is as follows:
+
+    - COA = Current Assets - Cash and Short Term Investments
+    - COL = Current Liabilities - Short Term Debt
+    - NCOA = Total Assets - Current Assets - Long Term Investments
+    - NCOL = Total Liabilities - Current Liabilities - Long Term Debt
+    - FINL = Short Term Debt + Long Term Debt + Preferred Stock
+    - Change in Working Capital = Delta COA - Delta COL
+    - Change in Net Non Current Operating Assets = Delta NCOA - Delta NCOL
+    - Change in Net Financial Assets = Delta Short Term Investments + Delta Long Term Investments -
+      Delta FINL
+    - Total Accruals = Change in Working Capital + Change in Net Non Current Operating Assets +
       Change in Net Financial Assets
 
-    so the total accruals are the change in the common equity that is not cash: Δ(Total Assets -
-    Total Liabilities - Preferred Stock - Cash), with Cash the cash and short term investments
+    so the total accruals are the change in the common equity that is not cash, the change of
+    Total Assets - Total Liabilities - Preferred Stock - Cash, with Cash the cash and short term investments
     minus the short term investments. Each component predicts lower future returns when it
     is high, the working capital and non-current operating parts the most, as they are the
     least reliable (Richardson et al., 2005).
@@ -1220,11 +1261,15 @@ def get_benford_statistics(values: np.ndarray | pd.Series) -> pd.Series:
 
     The formulas are as follows:
 
-    - Expected Share (d) = log10(1 + 1/d), d = 1, ..., 9
-    - Mean Absolute Deviation = Σ |Actual Share (d) - Expected Share (d)| / 9
-    - Kolmogorov-Smirnov Statistic = max over d of |Σ Actual Share (1..d) - Σ Expected Share (1..d)|
-    - Critical Value = 1.36 / √N, the statistic above which the digits depart from the law at
-      the 5% level
+    - Expected Share_d = ln(1 + 1 / d) / ln(10)
+    - Mean Absolute Deviation = sum(d=1..9, abs(Actual Share_d - Expected Share_d)) / 9
+    - Kolmogorov Smirnov Statistic = max(abs(sum(j=1..d, Actual Share_j) -
+      sum(j=1..d, Expected Share_j)))
+    - Critical Value = 1.36 / sqrt(N)
+
+    The first digit d runs from 1 to 9, the maximum runs over d and N is the number of items.
+    The Critical Value is the statistic above which the digits depart from the law at the 5%
+    level.
 
     The first digit is that of the absolute value; zeros and values below 1 (per-share
     figures in cents, ratios) are left out. Amiram, Bozanic and Rouen (2015) call the mean
@@ -1283,16 +1328,20 @@ def get_earnings_management_measures(
 ) -> dict[str, pd.DataFrame]:
     """
     The earnings management measures of Leuz, Nanda and Wysocki (2003), for one company over
-    the `window` years up to each period:
+    the `window` years up to each period. The Operating Earnings Smoothness (EM1, standard
+    deviations with ddof = 1) is below 1 when reported earnings vary less than the cash flows
+    they come from. The Accruals and Cash Flow Correlation (EM2, Spearman the rank
+    correlation, Delta the change from the year before) is strongly negative when accruals
+    offset cash flow shocks. The Accruals Magnitude (EM3, Median the median over the years)
+    shows how much of the earnings is accruals.
 
-    - Operating Earnings Smoothness (EM1) = σ(Operating Income / Total Assets (t - 1)) / σ(Cash
-      Flow from Operations / Total Assets (t - 1)), ddof = 1: below 1 when reported earnings
-      vary less than the cash flows they come from
-    - Accruals and Cash Flow Correlation (EM2) = the Spearman rank correlation of the change
-      in accruals and the change in cash flow from operations (both over the total assets at
-      the start of the year): strongly negative when accruals offset cash flow shocks
-    - Accruals Magnitude (EM3) = the median of |Accruals| / |Cash Flow from Operations|: how
-      much of the earnings is accruals
+    The formula is as follows:
+
+    - Operating Earnings Smoothness = std(Operating Income / Total Assets(t-1)) /
+      std(Cash Flow from Operations / Total Assets(t-1))
+    - Accruals and Cash Flow Correlation = Spearman(Delta Accruals / Total Assets(t-1),
+      Delta Cash Flow from Operations / Total Assets(t-1))
+    - Accruals Magnitude = Median(abs(Accruals) / abs(Cash Flow from Operations))
 
     The paper measures them per country over its companies; per company they are computed
     over the years of the window, as in the studies that use them for single companies. The
@@ -1395,11 +1444,14 @@ def get_conservatism(
     The formula is as follows:
 
     - Total Accruals = Net Income + Depreciation and Amortization - Cash Flow from Operations
-    - Operating Accruals = ΔAccounts Receivable + ΔInventory + ΔPrepaids - ΔAccounts Payable -
-      ΔTax Payables
-    - Non-Operating Accruals = Total Accruals - Operating Accruals
-    - Conservatism = -(Non-Operating Accruals summed over 3 years) / the average Total Assets
-      over those years
+    - Operating Accruals = Delta Accounts Receivable + Delta Inventory + Delta Prepaids -
+      Delta Accounts Payable - Delta Tax Payables
+    - Non Operating Accruals = Total Accruals - Operating Accruals
+    - Conservatism = -sum(j=0..Y-1, Non Operating Accruals(t-j)) / Average Total Assets
+    - Average Total Assets = sum(j=0..Y-1, Total Assets(t-j)) / Y
+
+    Delta is the change over the year, (t-j) j years earlier and Y = `years` (3 by default) the
+    number of years accumulated.
 
     A higher value means more conservative accounting.
 
@@ -1457,11 +1509,15 @@ def get_earnings_consistency(
 
     The formulas are as follows:
 
-    - ΔEPS (t) = EPS (t) - EPS (t - one year)
-    - Earnings Increase Streak = the number of consecutive periods up to t with ΔEPS > 0,
-      at most 8
-    - Earnings Consistency = mean(ΔEPS) / mean(|ΔEPS|) over the `window` years up to t, from -1
-      (every change a decline) to 1 (every change an increase)
+    - Delta EPS = EPS - EPS(t-lag)
+    - Earnings Increase Streak = min(Earnings Increase Streak(t-1) + 1, `longest_streak`) if Delta EPS > 0
+    - Earnings Increase Streak = 0 if Delta EPS <= 0
+    - Earnings Consistency = mean(Delta EPS) / mean(abs(Delta EPS))
+
+    EPS(t-lag) is the EPS a year earlier, so the streak counts the consecutive periods up to t
+    with a rise, at most `longest_streak` (8 by default); a period with an unknown change is NaN
+    and starts the count again. The means run over the `window` years up to t, so the
+    consistency runs from -1 (every change a decline) to 1 (every change an increase).
 
     Companies with long streaks and consistent growth earn higher returns afterwards, as
     investors underreact to a gradual series of good news.

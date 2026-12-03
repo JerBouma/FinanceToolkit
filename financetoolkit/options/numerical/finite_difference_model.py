@@ -222,9 +222,9 @@ def _psor(
     """
     Solves the linear complementarity problem A * V ≥ b, V ≥ g, (A * V - b) * (V - g) = 0
     of a tridiagonal A with constant coefficients by projected successive over-relaxation
-    (Cryer, 1971): Gauss-Seidel sweeps over-relaxed by ω and projected onto V ≥ g.
+    (Cryer, 1971): Gauss-Seidel sweeps over-relaxed by ω and projected onto V ≥ g. The formula is as follows:
 
-    - V(i) = max(g(i), V(i) + ω * ((b(i) - l * V(i-1) - u * V(i+1)) / d - V(i)))
+    - V(i) = max(g(i), V(i) + omega * ((b(i) - l * V(i-1) - u * V(i+1)) / d - V(i)))
 
     Args:
         lower (float): The coefficient l of V(i-1) in row i.
@@ -278,11 +278,14 @@ def _theta_scheme(
 ) -> list[np.ndarray]:
     """
     Steps the Black-Scholes equation in the log price x from expiration back to today with
-    the θ-scheme, on a uniform grid with central differences:
+    the θ-scheme, on a uniform grid with central differences. The formula is as follows:
 
-    - V_τ = a * V_xx + b * V_x - r * V, a = σ² / 2, b = r - q - σ² / 2
-    - (I - θ * Δτ * L) * V(τ + Δτ) = (I + (1 - θ) * Δτ * L) * V(τ)
-    - L * V(i) = (a / Δx² - b / (2Δx)) * V(i-1) - (2a / Δx² + r) * V(i) + (a / Δx² + b / (2Δx)) * V(i+1)
+    - V_tau = a * V_xx + b * V_x - r * V
+    - a = sigma^2 / 2
+    - b = r - q - sigma^2 / 2
+    - (I - theta * Delta tau * L) * V(tau + Delta tau) = (I + (1 - theta) * Delta tau * L) * V(tau)
+    - L * V(i) = (a / Delta x^2 - b / (2 * Delta x)) * V(i-1) - (2 * a / Delta x^2 + r) * V(i) +
+      (a / Delta x^2 + b / (2 * Delta x)) * V(i+1)
 
     With θ = 0 (explicit), 1 (implicit) or 1/2 (Crank-Nicolson). The first rannacher_steps
     Crank-Nicolson steps are each taken as two implicit half steps (Rannacher, 1984), which
@@ -493,16 +496,21 @@ def get_finite_difference_option_values(
     exact European value for a stock price of 100 and a volatility up to 100%, where one
     grid for the whole range is off by up to 2.6e-2 a day from expiration.
 
-    The formulas are as follows:
+    The value is V(S, K, τ) = K * v(ln(S / K), τ), with v solving the equation below and L as in
+    get_finite_difference_option. For an American option every step keeps v at or above its exercise value.
+    The times to expiration are grouped with T_max / T_min ≤ 4, each group solved on its own grid. The
+    formula is as follows:
 
-    - V(S, K, τ) = K * v(ln(S / K), τ), v solving v_τ = a * v_xx + b * v_x - r * v, a = σ² / 2, b = r - q - σ² / 2
-    - (I - θ * Δτ * L) * v(τ + Δτ) = (I + (1 - θ) * Δτ * L) * v(τ), with L as in get_finite_difference_option
-    - American: v(τ + Δτ) ≥ φ * (e^x - 1) at every step
-    - Groups of times to expiration with T_max / T_min ≤ 4, each solved on its own grid
+    - v_tau = a * v_xx + b * v_x - r * v
+    - a = sigma^2 / 2
+    - b = r - q - sigma^2 / 2
+    - (I - theta * Delta tau * L) * v(tau + Delta tau) = (I + (1 - theta) * Delta tau * L) * v(tau)
+    - v(tau + Delta tau) >= phi * (exp(x) - 1)
 
     Where τ is the time to expiration, x = ln(S / K), r the continuously compounded risk-free
     rate, q the continuous dividend yield, σ the volatility, φ = 1 for a call and -1 for a
-    put and θ = 0, 1 or 1/2 for the explicit, implicit and Crank-Nicolson schemes.
+    put and θ = 0, 1 or 1/2 for the explicit, implicit and Crank-Nicolson schemes. The last line is the
+    exercise constraint of an American option.
 
     Shares similar logic:
     - QuantLib, FdBlackScholesVanillaEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_fd_black_scholes_vanilla_engine.html
@@ -666,14 +674,18 @@ def get_finite_difference_option(
     The equation is solved backwards from the payoff at expiration on a uniform grid of
     the log moneyness x = ln(S / K), with central differences in x and the θ-scheme in time.
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - V_τ = a * V_xx + b * V_x - r * V, a = σ² / 2, b = r - q - σ² / 2
-    - (I - θ * Δτ * L) * V(τ + Δτ) = (I + (1 - θ) * Δτ * L) * V(τ)
-    - L * V(i) = (a / Δx² - b / (2Δx)) * V(i-1) - (2a / Δx² + r) * V(i) + (a / Δx² + b / (2Δx)) * V(i+1)
-    - American: V(τ + Δτ) ≥ φ * (S - K) at every step
+    - V_tau = a * V_xx + b * V_x - r * V
+    - a = sigma^2 / 2
+    - b = r - q - sigma^2 / 2
+    - (I - theta * Delta tau * L) * V(tau + Delta tau) = (I + (1 - theta) * Delta tau * L) * V(tau)
+    - L * V(i) = (a / Delta x^2 - b / (2 * Delta x)) * V(i-1) - (2 * a / Delta x^2 + r) * V(i) +
+      (a / Delta x^2 + b / (2 * Delta x)) * V(i+1)
+    - V(tau + Delta tau) >= phi * (S - K)
 
-    Where τ is the time to expiration, r the continuously compounded risk-free rate, q the
+    Where the last line is the exercise constraint of an American option at every step, τ is the time to
+    expiration, r the continuously compounded risk-free rate, q the
     continuous dividend yield, σ the volatility, φ = 1 for a call and -1 for a put, and
     θ = 0 for the explicit scheme, 1 for the implicit scheme and 1/2 for Crank-Nicolson
     (1947). The explicit scheme is only stable for Δτ ≤ Δx² / σ² (and raises otherwise); the
@@ -882,12 +894,15 @@ def get_finite_difference_barrier_option(
     rebate, plus the rebate paid at expiration when the barrier was never hit (a no-touch
     claim solved on the same grid).
 
-    The formulas are as follows:
+    The knock-out solves the equation on the side of the barrier with the rebate as its value at the
+    barrier, and the knock-in is priced from the knock-out without rebate. The formula is as follows:
 
-    - Knock-out: V_τ = a * V_xx + b * V_x - r * V on the side of the barrier, V(H, τ) = R
-    - Knock-in = Black-Scholes - Knock-out (R = 0) + R * No-touch
+    - V_tau = a * V_xx + b * V_x - r * V
+    - V(H, tau) = R
+    - Knock In = Black Scholes - Knock Out_0 + R * No Touch
 
-    Where H is the barrier, R the rebate, and a and b as in get_finite_difference_option.
+    Where H is the barrier, R the rebate, Knock Out_0 the knock-out value with R = 0, No Touch the value of
+    the no-touch claim and a and b as in get_finite_difference_option.
     The closed forms of Reiner and Rubinstein (1991) are in exotics_model.get_barrier_option.
 
     Shares similar logic:
@@ -1074,12 +1089,13 @@ def get_finite_difference_shout_option(
     at-the-money option on the rest of the life, so the shout is an American-style right
     with that as its exercise value (Thomas, 1993).
 
-    The formulas are as follows:
+    The formula is as follows:
 
-    - V(S, τ) ≥ φ * e^(-r * τ) * (S - K) + BS(S, S, τ)
-    - BS(S, S, τ) = S * BS(1, 1, τ), the at-the-money Black-Scholes option
+    - V(S, tau) >= phi * exp(-r * tau) * (S - K) + BS(S, S, tau)
+    - BS(S, S, tau) = S * BS(1, 1, tau)
 
-    Where τ is the time to expiration, φ = 1 for a call and -1 for a put and BS the
+    Where BS(S, S, τ) is the at-the-money Black-Scholes option, τ is the time to expiration, φ = 1 for a call
+    and -1 for a put and BS the
     Black-Scholes value of the same type. Every time step solves this constraint by
     Brennan-Schwartz or PSOR, as for an American option.
 

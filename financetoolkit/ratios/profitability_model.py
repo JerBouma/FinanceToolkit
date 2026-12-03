@@ -75,7 +75,7 @@ def get_ebitda_margin(
 
     The formula is as follows:
 
-        EBITDA Margin = (Operating Income + Depreciation and Amortization) / Revenue
+    - EBITDA Margin = (Operating Income + Depreciation and Amortization) / Revenue
 
     Also known as: EBITDA-to-revenue ratio.
 
@@ -110,7 +110,7 @@ def get_interest_burden_ratio(
 
     The formula is as follows:
 
-        Interest Burden Ratio = Income Before Tax / Operating Income
+    - Interest Burden Ratio = Income Before Tax / Operating Income
 
     Also known as: EBT to EBIT ratio.
 
@@ -197,7 +197,7 @@ def get_cash_return_on_assets(
 
     The formula is as follows:
 
-        Cash Return on Assets = Operating Cash Flow / Average Total Assets
+    - Cash Return on Assets = Operating Cash Flow / Average Total Assets
 
     Also known as: cash ROA.
 
@@ -251,8 +251,8 @@ def get_return_on_invested_capital(
 
     The formula is as follows:
 
-        Return on Invested Capital = Operating Income x (1 - Effective Tax Rate) /
-            (Average Total Equity + Average Total Debt)
+    - Return on Invested Capital = Operating Income * (1 - Effective Tax Rate) / (Average Total Equity + Average Total
+      Debt)
 
     Also known as: ROIC, return on capital (ROC).
 
@@ -302,8 +302,8 @@ def get_net_financial_obligations(
 
     The formula is as follows:
 
-        Net Financial Obligations = Total Debt + Preferred Stock -
-            Cash and Short Term Investments - Long Term Investments
+    - Net Financial Obligations = Total Debt + Preferred Stock -
+      Cash and Short Term Investments - Long Term Investments
 
     Also known as: NFO, net debt (Nissim-Penman).
 
@@ -342,7 +342,7 @@ def get_net_financial_expense(
 
     The formula is as follows:
 
-        Net Financial Expense = (Interest Expense - Interest Income) x (1 - Effective Tax Rate)
+    - Net Financial Expense = (Interest Expense - Interest Income) * (1 - Effective Tax Rate)
 
     Also known as: NFE, after-tax net interest expense.
 
@@ -384,8 +384,8 @@ def get_return_on_net_operating_assets(
 
     The formula is as follows:
 
-        Return on Net Operating Assets = (Net Income + Net Financial Expense) /
-            (Average Net Financial Obligations + Average Common Equity)
+    - Return on Net Operating Assets = (Net Income + Net Financial Expense) /
+      (Average Net Financial Obligations + Average Common Equity)
 
     Also known as: RNOA, return on operating assets.
 
@@ -418,7 +418,7 @@ def get_net_borrowing_cost(
 
     The formula is as follows:
 
-        Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
+    - Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
 
     Also known as: NBC, after-tax cost of net debt.
 
@@ -470,7 +470,7 @@ def get_financial_leverage(
 
     The formula is as follows:
 
-        Financial Leverage = Average Net Financial Obligations / Average Common Equity
+    - Financial Leverage = Average Net Financial Obligations / Average Common Equity
 
     Also known as: FLEV, net financial leverage.
 
@@ -520,8 +520,8 @@ def get_return_on_tangible_assets(
 
     The formula is as follows:
 
-        Return on Tangible Assets = Net Income / (Average Total Assets -
-            Average Goodwill and Intangible Assets)
+    - Return on Tangible Assets = Net Income / (Average Total Assets -
+      Average Goodwill and Intangible Assets)
 
     Args:
         net_income (float or pd.Series): The net income of the company.
@@ -551,7 +551,7 @@ def get_return_on_capital_employed(
 
     The formula is as follows:
 
-        Return on Capital Employed = EBIT / (Total Assets - Total Current Liabilities)
+    - Return on Capital Employed = EBIT / (Total Assets - Total Current Liabilities)
 
     Operating income is used as EBIT, so non-operating income and expenses do not enter
     the return.
@@ -601,7 +601,7 @@ def get_free_cash_flow_margin(
 
     The formula is as follows:
 
-        Free Cash Flow Margin = Free Cash Flow / Revenue
+    - Free Cash Flow Margin = Free Cash Flow / Revenue
 
     Args:
         free_cash_flow (float or pd.Series): Free cash flow of the company.
@@ -692,7 +692,7 @@ def get_gross_profitability(
 
     The formula is as follows:
 
-        Gross Profitability = (Revenue - Cost of Goods Sold) / Total Assets
+    - Gross Profitability = (Revenue - Cost of Goods Sold) / Total Assets
 
     The paper takes the total assets at the end of the fiscal year, the same date as
     the gross profit, so the assets are given as a point in time and not averaged.
@@ -724,12 +724,14 @@ def get_operating_profitability(
     Calculate the operating profitability of Fama and French (2015): the operating profit after interest a company
     earns on its book equity, the measure behind their RMW (robust minus weak) factor.
 
+    SGA Expenses and RD Expenses are the selling, general and administrative expenses and the research and
+    development expenses.
+
     The formula is as follows:
 
-        Operating Profitability = (Revenue - Cost of Goods Sold - Selling, General and
-            Administrative Expenses - Interest Expense) / Book Equity
-
-        Book Equity = Total Shareholder Equity + Deferred Tax Liabilities - Preferred Stock
+    - Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses - RD Expenses - Interest Expense) /
+      Book Equity
+    - Book Equity = Total Shareholder Equity + Deferred Tax Liabilities - Preferred Stock
 
     The selling, general and administrative expenses of Compustat (XSGA), which Fama
     and French use, include research and development, while the statements here report
@@ -791,12 +793,12 @@ def get_cash_based_operating_profitability(
 
     The formula is as follows:
 
-        Cash-Based Operating Profitability = (Revenue - Cost of Goods Sold - Selling,
-            General and Administrative Expenses (without research and development) -
-            Δ Receivables - Δ Inventory - Δ Prepaids + Δ Deferred Revenue +
-            Δ Accounts Payable + Δ Accrued Expenses) / Beginning Total Assets
+    - Cash Based Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses - Delta Receivables -
+      Delta Inventory - Delta Prepaids + Delta Deferred Revenue + Delta Accounts Payable + Delta Accrued Expenses) /
+      Beginning Total Assets
 
-    Research and development is not deducted, as the paper adds it back (XSGA - XRD in
+    SGA Expenses are the selling, general and administrative expenses without research and development and Delta
+    is the change of a balance. Research and development is not deducted, as the paper adds it back (XSGA - XRD in
     Compustat): it is an investment rather than an expense of the period. The changes
     are those of the balances over the window of the flows, and the total assets are
     those at the start of it (the end of the period before), as in Ball et al. (2016).
@@ -849,8 +851,8 @@ def get_cash_return_on_invested_capital(
 
     The formula is as follows:
 
-        Cash Return on Invested Capital = Free Cash Flow / (Average Total Equity +
-            Average Total Debt)
+    - Cash Return on Invested Capital = Free Cash Flow / (Average Total Equity +
+      Average Total Debt)
 
     The invested capital is the same as in the return on invested capital, so the two
     can be compared directly: a CROIC well below the ROIC means the operating profit is
@@ -878,7 +880,7 @@ def get_free_cash_flow_conversion(
 
     The formula is as follows:
 
-        Free Cash Flow Conversion = Free Cash Flow / Net Income
+    - Free Cash Flow Conversion = Free Cash Flow / Net Income
 
     With a loss the ratio has no meaning (it flips sign), so a net income of zero or
     less gives NaN.
@@ -906,8 +908,8 @@ def get_free_cash_flow_to_ebitda_ratio(
 
     The formula is as follows:
 
-        Free Cash Flow to EBITDA = Free Cash Flow / (Operating Income + Depreciation
-            and Amortization)
+    - Free Cash Flow to EBITDA = Free Cash Flow / (Operating Income + Depreciation
+      and Amortization)
 
     A non-positive EBITDA gives NaN, as the ratio flips sign.
 
@@ -940,7 +942,7 @@ def get_percent_accruals(
 
     The formula is as follows:
 
-        Percent Accruals = (Net Income - Cash Flow from Operations) / |Net Income|
+    - Percent Accruals = (Net Income - Cash Flow from Operations) / abs(Net Income)
 
     A net income of zero gives NaN.
 
@@ -966,7 +968,7 @@ def get_operating_return_on_assets(
 
     The formula is as follows:
 
-        Operating Return on Assets = Operating Income / Average Total Assets
+    - Operating Return on Assets = Operating Income / Average Total Assets
 
     Args:
         operating_income (float or pd.Series): Operating income of the company.
@@ -988,7 +990,7 @@ def get_continuing_operations_profit_margin(
 
     The formula is as follows:
 
-        Continuing Operations Profit Margin = Net Income from Continuing Operations / Revenue
+    - Continuing Operations Profit Margin = Net Income from Continuing Operations / Revenue
 
     Args:
         net_income_from_continuing_operations (float or pd.Series): Net income from
@@ -1015,7 +1017,7 @@ def get_cash_return_on_equity(
 
     The formula is as follows:
 
-        Cash Return on Equity = Cash Flow from Operations / Average Total Equity
+    - Cash Return on Equity = Cash Flow from Operations / Average Total Equity
 
     Also known as: cash ROE, cash flow return on equity.
 
@@ -1042,9 +1044,8 @@ def get_tax_to_book_income_ratio(
 
     The formula is as follows:
 
-        Taxable Income = (Income Tax Expense - Deferred Income Tax) / Statutory Tax Rate
-
-        Tax to Book Income = Taxable Income / Net Income
+    - Taxable Income = (Income Tax Expense - Deferred Income Tax) / Statutory Tax Rate
+    - Tax to Book Income = Taxable Income / Net Income
 
     The current tax expense is the income tax expense less its deferred part. A net income
     of zero or less gives NaN.
@@ -1077,10 +1078,10 @@ def get_tax_expense_surprise(
 
     The formula is as follows:
 
-        Tax Expense Surprise = (Income Tax Expense_t - Income Tax Expense_(t-1 year)) /
-            Total Assets_(t-1 year)
+    - Tax Expense Surprise = (Income Tax Expense - Income Tax Expense(t-1)) / Total Assets(t-1)
 
-    Total assets of zero or less give NaN.
+    Income Tax Expense(t-1) and Total Assets(t-1) are those of a year earlier. Total assets of zero or less
+    give NaN.
 
     Also known as: tax expense surprise, ΔTax, ChTax.
 
@@ -1115,8 +1116,11 @@ def get_dirty_surplus(
 
     The formula is as follows:
 
-        Dirty Surplus = (ΔBook Equity - (Net Income - |Dividends Paid| + Net Stock Issued)) /
-            Book Equity_(t-1)
+    - Dirty Surplus = (Delta Book Equity - (Net Income - abs(Dividends Paid) + Net Stock Issued)) /
+      Book Equity(t-1)
+
+    Delta Book Equity is the change in book equity over the period and Book Equity(t-1) the book equity at its
+    start.
 
     Passing the change in accumulated other comprehensive income as change_in_book_equity,
     with zero net income, dividends and stock issued, gives the other comprehensive income
@@ -1154,12 +1158,11 @@ def get_research_and_development_adjusted_operating_profitability(
 
     The formula is as follows:
 
-        Operating Profitability = (Revenue - Cost of Goods Sold - (Selling, General and
-            Administrative Expenses - Research and Development Expenses)) / Total Assets
+    - Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses) / Total Assets
 
     The selling, general and administrative expenses of Compustat include research and
-    development, which Ball et al. add back. The statements here report it separately, so
-    only the selling, general and administrative expenses without it are deducted. Total
+    development, which Ball et al. add back (XSGA - XRD). The statements here report it separately, so
+    only the selling, general and administrative expenses without it (SGA Expenses) are deducted. Total
     assets of zero or less give NaN.
 
     Also known as: Ball operating profitability, R&D-adjusted operating profitability.

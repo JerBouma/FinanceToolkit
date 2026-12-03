@@ -157,7 +157,7 @@ def get_log_of_tangible_total_assets(
 
     The formula is as follows:
 
-        - V7 = ln(Tangible Total Assets)
+        - V_7 = ln(Tangible Total Assets)
 
     Args:
         tangible_total_assets (float | pd.Series | pd.DataFrame): The Tangible Total Assets of the company.
@@ -227,7 +227,7 @@ def get_log_of_ebit_to_interest_expense_ratio(
 
     The formula is as follows:
 
-        - V9 = ln(EBIT / Interest Expense)
+        - V_9 = ln(EBIT / Interest Expense)
 
     Args:
         ebit (float | pd.Series | pd.DataFrame): Earnings before interest and taxes.
@@ -270,22 +270,22 @@ def get_fulmer_h_score(
     of roughly $455,000 at the time of the study), and uses nine financial ratios derived
     via step-wise multiple discriminant analysis from an initial pool of 40 ratios.
 
-    The formula is as follows:
+    The formula, with H Score the H-Score, is as follows:
 
-        H-Score = 5.528 * V1 + 0.212 * V2 + 0.073 * V3 + 1.270 * V4 - 0.120 * V5 + 2.335 * V6 +
-          0.575 * V7 + 1.083 * V8 + 0.894 * V9 - 6.075
+        - H Score = 5.528 * V_1 + 0.212 * V_2 + 0.073 * V_3 + 1.270 * V_4 - 0.120 * V_5 + 2.335 * V_6 +
+          0.575 * V_7 + 1.083 * V_8 + 0.894 * V_9 - 6.075
 
     The nine variables are:
 
-        - V1: Retained Earnings to Total Assets Ratio
-        - V2: Sales to Total Assets Ratio
-        - V3: EBT to Equity Ratio
-        - V4: Cash Flow to Total Liabilities Ratio
-        - V5: Debt to Total Assets Ratio
-        - V6: Current Liabilities to Total Assets Ratio
-        - V7: Log of Tangible Total Assets
-        - V8: Working Capital to Total Liabilities Ratio
-        - V9: Log of the EBIT to Interest Expense Ratio
+        - V_1: Retained Earnings to Total Assets Ratio
+        - V_2: Sales to Total Assets Ratio
+        - V_3: EBT to Equity Ratio
+        - V_4: Cash Flow to Total Liabilities Ratio
+        - V_5: Debt to Total Assets Ratio
+        - V_6: Current Liabilities to Total Assets Ratio
+        - V_7: Log of Tangible Total Assets
+        - V_8: Working Capital to Total Liabilities Ratio
+        - V_9: Log of the EBIT to Interest Expense Ratio
 
     Also known as: Fulmer H-Score, H factor, bankruptcy prediction, financial distress score.
 

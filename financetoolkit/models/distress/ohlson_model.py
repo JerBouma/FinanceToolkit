@@ -21,7 +21,7 @@ def get_log_of_total_assets(
 
     The formula is as follows:
 
-        - SIZE = ln(Total Assets / GNP Price-Level Index)
+        - SIZE = ln(Total Assets / GNP Price Level Index)
 
     Args:
         total_assets (float | pd.Series | pd.DataFrame): The sum of a company's current and non-current
@@ -127,7 +127,8 @@ def get_negative_equity_indicator(
 
     The formula is as follows:
 
-        - OENEG = 1 if Total Liabilities > Total Assets else 0
+        - OENEG = 1 if Total Liabilities > Total Assets
+        - OENEG = 0 if Total Liabilities <= Total Assets
 
     Args:
         total_liabilities (float | pd.Series | pd.DataFrame): The sum of a company's current and
@@ -225,9 +226,13 @@ def get_negative_income_indicator(
     The Negative Income Indicator (INTWO) flags companies that reported a net loss in both
     the current period and the prior period.
 
+    INTWO is 1 when the net income is negative in both the current and the prior period, `lag`
+    periods (k) earlier, and 0 otherwise.
+
     The formula is as follows:
 
-        - INTWO = 1 if Net Income < 0 for both the current and prior period else 0
+        - INTWO = 1 if max(Net Income, Net Income(t-k)) < 0
+        - INTWO = 0 if max(Net Income, Net Income(t-k)) >= 0
 
     Args:
         net_income (pd.Series | pd.DataFrame): The net income (or loss) of a company, as a time-series.
@@ -260,9 +265,11 @@ def get_change_in_net_income_ratio(
     It is scaled by the combined absolute size of both periods' net income so that the
     measure stays bounded between -1 and 1.
 
+    The prior period lies `lag` periods (k) earlier.
+
     The formula is as follows:
 
-        - CHIN = (Net Income (t) - Net Income (t-1)) / (|Net Income (t)| + |Net Income (t-1)|)
+        - CHIN = (Net Income - Net Income(t-k)) / (abs(Net Income) + abs(Net Income(t-k)))
 
     Args:
         net_income (pd.Series | pd.DataFrame): The net income (or loss) of a company, as a time-series.
@@ -304,9 +311,9 @@ def get_ohlson_o_score(
     through the logistic transform (see `get_ohlson_bankruptcy_probability`), is directly
     interpretable as a probability of bankruptcy between 0 and 1.
 
-    The formula is as follows:
+    The formula, with O Score the O-Score, is as follows:
 
-        O-Score = -1.32 - 0.407 * SIZE + 6.03 * TLTA - 1.43 * WCTA + 0.0757 * CLCA - 1.72 * OENEG -
+        - O Score = -1.32 - 0.407 * SIZE + 6.03 * TLTA - 1.43 * WCTA + 0.0757 * CLCA - 1.72 * OENEG -
           2.37 * NITA - 1.83 * FUTL + 0.285 * INTWO - 0.521 * CHIN
 
     The nine variables are:
@@ -396,7 +403,7 @@ def get_ohlson_bankruptcy_probability(
 
     The formula is as follows:
 
-        - P(bankruptcy) = 1 / (1 + e^(-O-Score))
+        - Bankruptcy Probability = 1 / (1 + exp(-O Score))
 
     Args:
         ohlson_o_score (float | pd.Series | pd.DataFrame): The Ohlson O-Score.

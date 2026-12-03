@@ -34,8 +34,11 @@ def assign_breakpoint_portfolios(
 
     The formula is as follows:
 
-    - b(k, t) = the breakpoints[k] percentile of c(i, t) over the tickers i with a value on date t
-    - Portfolio of i on date t = 1 + the number of breakpoints b(k, t) below c(i, t)
+    - Portfolio_{i,t} = 1 + sum(k=1..K, B_{k,i,t})
+
+    Where b_{k,t} is the `breakpoints` k percentile of the characteristic c_{i,t} over the tickers i
+    with a value on date t, B_{k,i,t} is 1 when b_{k,t} < c_{i,t} and 0 otherwise, and K is the number
+    of breakpoints, so a ticker's portfolio is 1 plus the number of breakpoints below its value.
 
     For more information, see the following papers:
 
@@ -138,9 +141,13 @@ def get_sorted_portfolio_weights(
 
     The formula is as follows:
 
-    - Members of p in period t = the tickers sorted into p on the rebalancing date s ≤ t, with the sort of s − lag
-    - Equal weight: w(i, t) = 1 / N(p, t), with N(p, t) the members with a return in period t
-    - Value weight: w(i, t) = ME(i, t − 1) / Σ_j ME(j, t − 1) over the members j with a return in period t
+    - w_{i,t} = 1 / N_{p,t}
+    - w_{i,t} = ME_{i,t-1} / sum(j=1..N_{p,t}, ME_{j,t-1})
+
+    The first line is the equal weight and the second the value weight. The members of portfolio p in
+    period t are the tickers sorted into p on the last rebalancing date s <= t, with the sort of s − lag,
+    N_{p,t} is the number of members with a return in period t, the sum runs over those members and
+    ME_{i,t-1} is the market cap of ticker i at the end of the previous period.
 
     For more information, see the following papers:
 
@@ -238,7 +245,9 @@ def get_sorted_portfolio_returns(
 
     The formula is as follows:
 
-    - R(p, t) = Σ_i w(i, t) × R(i, t) over the tickers i in portfolio p in period t
+    - R_{p,t} = sum(i=1..N, w_{i,t} * R_{i,t})
+
+    Where the sum runs over the N tickers i in portfolio p in period t.
 
     Args:
         weights (pd.DataFrame): The weight per period and portfolio and ticker (see get_sorted_portfolio_weights).
@@ -306,9 +315,11 @@ def get_quantile_portfolios(
 
     The formula is as follows:
 
-    - Breakpoints: the 1 / n, 2 / n, ..., (n − 1) / n percentiles of the characteristic per date
-    - R(q, t) = Σ_i w(i, t) × R(i, t) over the tickers i in quantile q in period t
-    - Top Minus Bottom(t) = R(n, t) − R(1, t)
+    - R_{q,t} = sum(i=1..N, w_{i,t} * R_{i,t})
+    - Top Minus Bottom_t = R_{n,t} - R_{1,t}
+
+    Where the breakpoints are the 1 / n, 2 / n, ..., (n − 1) / n percentiles of the characteristic per date
+    and the sum runs over the N tickers i in quantile q in period t.
 
     For more information, see the following papers:
 
@@ -421,8 +432,10 @@ def get_double_sort_portfolios(
 
     The formula for the 2 × 3 sort is as follows:
 
-    - Size Factor (SMB) = 1/3 (Small Low + Small Neutral + Small High) − 1/3 (Big Low + Big Neutral + Big High)
-    - Characteristic Factor (HML for the book-to-market) = 1/2 (Small High + Big High) − 1/2 (Small Low + Big Low)
+    - Size Factor = (Small Low + Small Neutral + Small High) / 3 - (Big Low + Big Neutral + Big High) / 3
+    - Characteristic Factor = (Small High + Big High) / 2 - (Small Low + Big Low) / 2
+
+    Where the Size Factor is the SMB and the Characteristic Factor is the HML for the book-to-market.
 
     For more information, see the following papers:
 
@@ -569,8 +582,10 @@ def get_portfolio_turnover(
 
     The formula is as follows:
 
-    - Drifted weight: w̃(i, t − 1) = w(i, t − 1) × (1 + R(i, t − 1)) / Σ_j w(j, t − 1) × (1 + R(j, t − 1))
-    - Turnover(p, t) = 1/2 × Σ_i |w(i, t) − w̃(i, t − 1)| over the tickers in p in period t or t − 1
+    - Drifted Weight_{i,t-1} = w_{i,t-1} * (1 + R_{i,t-1}) / sum(j=1..N, w_{j,t-1} * (1 + R_{j,t-1}))
+    - Turnover_{p,t} = sum(i=1..N, abs(w_{i,t} - Drifted Weight_{i,t-1})) / 2
+
+    Where the sums run over the N tickers in portfolio p in period t or t − 1.
 
     For more information, see the following paper:
 
@@ -652,10 +667,13 @@ def get_factor_statistics(
 
     The formula is as follows:
 
-    - Long-run variance: S = γ(0) + 2 × Σ_{l=1}^{L} (1 − l / (L + 1)) × γ(l), with γ(l) the autocovariance at lag l
-    - Newey-West Standard Error = √(S / T)
-    - t-Statistic = Mean Return / Newey-West Standard Error
-    - Sharpe Ratio = Mean Return / Standard Deviation × √(periods per year)
+    - S = gamma_0 + 2 * sum(l=1..L, (1 - l / (L + 1)) * gamma_l)
+    - Newey West Standard Error = sqrt(S / T)
+    - T Statistic = Mean Return / Newey West Standard Error
+    - Sharpe Ratio = Mean Return / Standard Deviation * sqrt(P)
+
+    Where S is the long-run variance, gamma_l the autocovariance at lag l, T the number of periods and P
+    the periods per year.
 
     For more information, see the following papers:
 
@@ -781,11 +799,17 @@ def get_monotonicity_test(
 
     The formula is as follows:
 
-    - Δ(k) = mean R(k + 1) − mean R(k) for the neighbouring portfolios k = 1, ..., n − 1
-    - J = min_k Δ(k)
-    - J*(b) = min_k (Δ*(k, b) − Δ(k)) for the bootstrap samples b = 1, ..., B
-    - P-Value = share of the bootstrap samples with J*(b) > J
-    - Spearman Rank Correlation = rank correlation of k and mean R(k)
+    - Delta_k = mean(R_{k+1}) - mean(R_k)
+    - J = min(Delta_k)
+    - J_b = min(Delta_{k,b} - Delta_k)
+    - I_b = 1 if J_b > J
+    - I_b = 0 if J_b <= J
+    - P Value = sum(b=1..B, I_b) / B
+    - Spearman Rank Correlation = Spearman(k, mean(R_k))
+
+    Where R_k are the returns of portfolio k, the minimum runs over the neighbouring portfolios
+    k = 1, ..., n − 1, Delta_{k,b} is Delta_k in the bootstrap sample b of B, and Spearman is the rank
+    correlation over the n portfolios.
 
     For more information, see the following papers:
 

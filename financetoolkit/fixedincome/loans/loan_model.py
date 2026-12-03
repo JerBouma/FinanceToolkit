@@ -18,7 +18,8 @@ def get_loan_payment(
 
     The formula is as follows:
 
-    - Payment = L * r / (1 - (1 + r)^-n), or L / n when r is zero
+    - Payment = L * r / (1 - (1 + r)^(-n)) if r != 0
+    - Payment = L / n if r = 0
 
     Where L is the principal, r = annual rate / payments per year the rate per payment and
     n = years * payments per year the number of payments. The annual rate is a nominal rate
@@ -66,7 +67,8 @@ def get_affordable_loan(
 
     The formula is as follows:
 
-    - Loan = P * (1 - (1 + r)^-n) / r, or P * n when r is zero
+    - Loan = P * (1 - (1 + r)^(-n)) / r if r != 0
+    - Loan = P * n if r = 0
 
     Where P is the payment, r = annual rate / payments per year the rate per payment and
     n = years * payments per year the number of payments, with the annual rate a nominal rate
@@ -114,7 +116,8 @@ def get_amortization_schedule(
 
     - Interest(k) = Balance(k - 1) * r
     - Principal(k) = Payment - Interest(k)
-    - Balance(k) = Balance(k - 1) - Principal(k), with Balance(0) = L
+    - Balance(k) = Balance(k - 1) - Principal(k)
+    - Balance(0) = L
 
     Where L is the principal, r = annual rate / payments per year and Payment the annuity
     payment of `get_loan_payment`. The balance after the last payment is zero.

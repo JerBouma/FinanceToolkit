@@ -399,9 +399,9 @@ def garch_log_maximization(
     Calculate the negative Gaussian log-likelihood of a GARCH(1, 1) model, up to constants: the
     objective the GARCH fit minimizes, lower for weights that fit the returns better.
 
-    The formula is as follows:
+    The formula is as follows, with u_i the returns and v_i the conditional variances:
 
-    - -SUM(-ln(v_i) - (u_i ^ 2) / v_i)
+    - Objective = -sum(i=1..t, -ln(v_i) - u_i^2 / v_i)
 
     Args:
         weights (list): List with the values for omega, alpha and beta
@@ -739,9 +739,9 @@ def gjr_garch_log_maximization(
     Calculate the negative Gaussian log-likelihood of a GJR-GARCH model, up to constants: the
     objective the GJR-GARCH fit minimizes, lower for weights that fit the returns better.
 
-    The formula is as follows:
+    The formula is as follows, with u_i the returns and v_i the conditional variances:
 
-    - -SUM(-ln(v_i) - (u_i ^ 2) / v_i)
+    - Objective = -sum(i=1..t, -ln(v_i) - u_i^2 / v_i)
 
     Args:
         weights (list): List with the values for omega, alpha, gamma and beta.
@@ -1098,9 +1098,9 @@ def egarch_log_maximization(
     Calculate the negative Gaussian log-likelihood of an EGARCH model, up to constants: the objective
     the EGARCH fit minimizes, lower for weights that fit the returns better.
 
-    The formula is as follows:
+    The formula is as follows, with u_i the returns and v_i the conditional variances:
 
-    - -SUM(-ln(v_i) - (u_i ^ 2) / v_i)
+    - Objective = -sum(i=1..t, -ln(v_i) - u_i^2 / v_i)
 
     Args:
         weights (list): List with the values for omega, alpha, gamma and beta.
@@ -1631,23 +1631,54 @@ def get_standardized_log_density(
     Calculate the log density of a standardized innovation distribution (mean 0 and Variance 1) at the
     standardized residuals z = epsilon / sigma: how likely every shock is under the distribution.
 
-    The formula is as follows, with Shape and Skew the distribution parameters:
+    The formulas follow per distribution, with Shape and Skew the distribution parameters, Gamma the gamma
+    function and Sinh, Cosh and Asinh the hyperbolic sine, cosine and inverse sine.
 
-    - Normal: ln f(z) = -(ln(2π) + z^2) / 2
-    - Student-t (Bollerslev, 1987), Shape v > 2: ln f(z) = ln Γ((v + 1) / 2) - ln Γ(v / 2) - ln(π (v - 2)) / 2
-      - (v + 1) / 2 * ln(1 + z^2 / (v - 2))
-    - Hansen's skewed Student-t (Hansen, 1994), Shape η > 2 and Skew λ in (-1, 1):
-      f(z) = b c (1 + ((b z + a) / (1 ± λ))^2 / (η - 2))^(-(η + 1) / 2), with 1 - λ below z = -a / b and 1 + λ
-      above it, c = Γ((η + 1) / 2) / (√(π (η - 2)) Γ(η / 2)), a = 4 λ c (η - 2) / (η - 1) and b^2 = 1 + 3 λ^2 - a^2
-    - Fernández and Steel's skewed Student-t (1998), Shape v > 2 and Skew ξ > 0: the standardized Student-t g
-      scaled by ξ above zero and by 1 / ξ below it, f(x) = 2 / (ξ + 1 / ξ) * g(x / ξ) for x >= 0 and g(x ξ) for
-      x < 0, then standardized with its mean m = M1 (ξ - 1 / ξ) and Variance s^2 = ξ^2 + 1 / ξ^2 - 1 - m^2,
-      M1 = 2 √(v - 2) Γ((v + 1) / 2) / (√π (v - 1) Γ(v / 2)), so f(z) = s f(m + s z)
-    - Generalized error distribution (Nelson, 1991), Shape v > 0: ln f(z) = ln v - ln λ - (1 + 1 / v) ln 2 - ln Γ(1 / v)
-      - |z / λ|^v / 2, with λ = √(2^(-2 / v) Γ(1 / v) / Γ(3 / v))
-    - Johnson SU (Johnson, 1949), Shape δ > 0 and Skew γ: x = sinh((n - γ) / δ) for a standard normal n,
-      f(x) = δ / (√(2π) √(1 + x^2)) exp(-(γ + δ asinh(x))^2 / 2), standardized with its mean
-      m = -exp(1 / (2 δ^2)) sinh(γ / δ) and Variance s^2 = (exp(1 / δ^2) - 1) (exp(1 / δ^2) cosh(2 γ / δ) + 1) / 2
+    The formula for the normal distribution is as follows:
+
+    - ln(f(z)) = -(ln(2 * pi) + z^2) / 2
+
+    The formula for the Student-t distribution (Bollerslev, 1987), with Shape v > 2, is as follows:
+
+    - ln(f(z)) = ln(Gamma((v + 1) / 2)) - ln(Gamma(v / 2)) - ln(pi * (v - 2)) / 2 - (v + 1) / 2 * ln(1 + z^2 / (v - 2))
+
+    The formula for Hansen's skewed Student-t distribution (Hansen, 1994), with Shape eta > 2 and Skew lambda
+    in (-1, 1), is as follows:
+
+    - f(z) = b * c * (1 + ((b * z + a) / (1 - lambda))^2 / (eta - 2))^(-(eta + 1) / 2) if z < -a / b
+    - f(z) = b * c * (1 + ((b * z + a) / (1 + lambda))^2 / (eta - 2))^(-(eta + 1) / 2) if z >= -a / b
+    - c = Gamma((eta + 1) / 2) / (sqrt(pi * (eta - 2)) * Gamma(eta / 2))
+    - a = 4 * lambda * c * (eta - 2) / (eta - 1)
+    - b = sqrt(1 + 3 * lambda^2 - a^2)
+
+    The formula for Fernández and Steel's skewed Student-t distribution (1998), with Shape v > 2 and Skew
+    xi > 0, is as follows:
+
+    - f(z) = s * h(m + s * z)
+    - h(x) = 2 / (xi + 1 / xi) * g(x / xi) if x >= 0
+    - h(x) = 2 / (xi + 1 / xi) * g(x * xi) if x < 0
+    - m = M_1 * (xi - 1 / xi)
+    - s = sqrt(xi^2 + 1 / xi^2 - 1 - m^2)
+    - M_1 = 2 * sqrt(v - 2) * Gamma((v + 1) / 2) / (sqrt(pi) * (v - 1) * Gamma(v / 2))
+
+    Where g is the standardized Student-t density, which h scales by xi above zero and by 1 / xi below it, and m
+    and s are the mean and standard deviation of h.
+
+    The formula for the generalized error distribution (Nelson, 1991), with Shape v > 0, is as follows:
+
+    - ln(f(z)) = ln(v) - ln(lambda) - (1 + 1 / v) * ln(2) - ln(Gamma(1 / v)) - abs(z / lambda)^v / 2
+    - lambda = sqrt(2^(-2 / v) * Gamma(1 / v) / Gamma(3 / v))
+
+    The formula for the Johnson SU distribution (Johnson, 1949), with Shape delta > 0 and Skew gamma, is as
+    follows:
+
+    - f(z) = s * g(m + s * z)
+    - g(x) = delta / (sqrt(2 * pi) * sqrt(1 + x^2)) * exp(-(gamma + delta * Asinh(x))^2 / 2)
+    - m = -exp(1 / (2 * delta^2)) * Sinh(gamma / delta)
+    - s^2 = (exp(1 / delta^2) - 1) * (exp(1 / delta^2) * Cosh(2 * gamma / delta) + 1) / 2
+
+    Where g is the density of x = Sinh((n - gamma) / delta) for a standard normal n, with mean m and variance
+    s^2.
 
     A negative Skew of Hansen's distribution, a Skew below 1 of Fernández and Steel's and a positive
     Skew of the Johnson SU make large negative shocks more likely than large positive ones.
@@ -2028,18 +2059,24 @@ def get_garch_family_persistence(
 
     The formula is as follows, with z a standardized innovation of the chosen distribution:
 
-    - GARCH: Alpha + Beta
-    - IGARCH: 1
-    - GJR-GARCH: Alpha + Gamma * E[z^2 1(z < 0)] + Beta, with E[z^2 1(z < 0)] = 1 / 2 for a symmetric distribution
-    - EGARCH: Beta, the persistence of the log variance
-    - APARCH, TGARCH and NGARCH: Alpha * E[(|z| - Gamma * z)^Delta] + Beta
-    - AVGARCH and NAGARCH: Alpha * E[(|z - Shift| - Gamma * (z - Shift))^d] + Beta, with d = 1 and 2
-    - Component GARCH: Rho, the persistence of the long-run component (the short-run component fades with
-      Alpha + Beta, which is smaller)
-    - FIGARCH: the sum of the ARCH(∞) weights of the untruncated model, 1 for D > 0 (a shock fades
-      hyperbolically, never as a fixed factor per period) and Phi for D = 0, where FIGARCH is GARCH(1, 1)
-      with Alpha = Phi - Beta
-    - Realized GARCH: Beta + Gamma * Phi, the persistence of the log variance (Hansen, Huang and Shek, 2012)
+    - Persistence = Alpha + Beta
+    - Persistence = 1
+    - Persistence = Alpha + Gamma * E(min(z, 0)^2) + Beta
+    - Persistence = Beta
+    - Persistence = Alpha * E((abs(z) - Gamma * z)^Delta) + Beta
+    - Persistence = Alpha * E((abs(z - Shift) - Gamma * (z - Shift))^d) + Beta
+    - Persistence = Rho
+    - Persistence = 1 if D > 0
+    - Persistence = Phi if D = 0
+    - Persistence = Beta + Gamma * Phi
+
+    The lines are, in order: GARCH; IGARCH; GJR-GARCH, with E(min(z, 0)^2) = 1 / 2 for a symmetric
+    distribution; EGARCH, the persistence of the log variance; APARCH, TGARCH and NGARCH; AVGARCH (d = 1) and
+    NAGARCH (d = 2); component GARCH, the persistence of the long-run component (the short-run component fades
+    with Alpha + Beta, which is smaller); FIGARCH in two lines, the sum of the ARCH(∞) weights of the
+    untruncated model (with D > 0 a shock fades hyperbolically, never as a fixed factor per period, and with
+    D = 0 FIGARCH is GARCH(1, 1) with Alpha = Phi - Beta); and the realized GARCH, the persistence of the log
+    variance (Hansen, Huang and Shek, 2012).
 
     For more information, see the following papers:
 
@@ -2912,7 +2949,7 @@ def get_garch_family_log_likelihood(
 
     The formula is as follows:
 
-    - Log-Likelihood = Σ (ln f(e_t / sigma_t) - ln(sigma_t^2) / 2)
+    - Log Likelihood = sum(t=1..n, ln(f(e_t / sigma_t)) - ln(sigma_t^2) / 2)
 
     Where e_t are the residuals of the mean model, sigma_t^2 the conditional variance and f
     the density of the standardized innovation distribution (see
@@ -2921,10 +2958,10 @@ def get_garch_family_log_likelihood(
 
     The realized GARCH of Hansen, Huang and Shek (2012) adds the normal density of the
     measurement equation on every day with a realized measure x_t (the joint likelihood of
-    the returns and the measure):
+    the returns and the measure). The formula for that likelihood is as follows:
 
-    - u_t = ln x_t - Xi - Phi * ln sigma_t^2 - Tau 1 * z_t - Tau 2 * (z_t^2 - 1)
-    - Log-Likelihood += Σ (-(ln(2π) + 2 ln(Sigma U) + u_t^2 / Sigma U^2) / 2)
+    - u_t = ln(x_t) - Xi - Phi * ln(sigma_t^2) - Tau_1 * z_t - Tau_2 * (z_t^2 - 1)
+    - Joint Log Likelihood = Log Likelihood + sum(t=1..n, -(ln(2 * pi) + 2 * ln(Sigma U) + u_t^2 / Sigma U^2) / 2)
 
     Referenced against:
     - arch, GARCH, EGARCH, APARCH and ARCHInMean (with ZeroMean, ConstantMean and ARX): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
@@ -3653,14 +3690,17 @@ def get_garch_family_unconditional_variance(
 
     The formula is as follows:
 
-    - sigma^2 = (Omega / (1 - P))^(2 / d), with P the persistence (see
-      `get_garch_family_persistence`) and d the power of the model (2, Delta, or 1 for TGARCH and AVGARCH)
-    - Component GARCH: Omega / (1 - Rho)
-    - EGARCH: exp(Omega / (1 - Beta)), the exponential of the long-run log variance, which
-      understates the expected variance somewhat (Jensen's inequality)
-    - Realized GARCH: exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi)), likewise
-    - FIGARCH: Omega / (1 - Phi) for D = 0 (GARCH(1, 1)); none for D > 0, where the model is not
-      covariance stationary (Baillie, Bollerslev and Mikkelsen, 1996)
+    - sigma^2 = (Omega / (1 - P))^(2 / d)
+    - sigma^2 = Omega / (1 - Rho)
+    - sigma^2 = exp(Omega / (1 - Beta))
+    - sigma^2 = exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi))
+    - sigma^2 = Omega / (1 - Phi) if D = 0
+
+    Where P is the persistence (see `get_garch_family_persistence`) and d the power of the model (2, Delta, or
+    1 for TGARCH and AVGARCH). The lines are the GARCH models with a power, component GARCH, EGARCH (the
+    exponential of the long-run log variance, which understates the expected variance somewhat by Jensen's
+    inequality), the realized GARCH (likewise) and FIGARCH with D = 0 (GARCH(1, 1)). FIGARCH with D > 0 has
+    none, as the model is not covariance stationary (Baillie, Bollerslev and Mikkelsen, 1996).
 
     Shares similar logic:
     - rugarch (R), uncvariance: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L3036
@@ -3818,9 +3858,11 @@ def get_garch_family_scores(
 
     The formula is as follows:
 
-    - s_t,j = d ln l_t / d w_j
+    - s_{t,j} = (ln(l_t(w + h * u_j)) - ln(l_t(w - h * u_j))) / (2 * h)
 
-    The derivatives are central finite differences on returns scaled to a unit Variance,
+    Where l_t(w) is the likelihood of observation t at the weights w, u_j the unit vector of weight j and h a
+    small step, so s_{t,j} is the derivative of ln(l_t) to the weight w_j. The derivatives are central finite
+    differences on returns scaled to a unit Variance,
     converted to the weights of the returns with the inverse of the Jacobian of
     `_rescale_weights` (the chain rule), as the robust standard errors of
     `get_garch_family_diagnostics` take them. At the maximum-likelihood weights the scores of
@@ -3866,19 +3908,21 @@ def get_garch_family_diagnostics(
     well and how precisely the model fits, its persistence, half-life and unconditional variance, the
     log-likelihood and information criteria and the standard errors of the weights.
 
-    The formula is as follows, with LL the log-likelihood, k the number of estimated
-    weights and n the number of returns in the likelihood:
+    The persistence P comes from `get_garch_family_persistence` and the unconditional variance from
+    `get_garch_family_unconditional_variance`. The formula for the other diagnostics is as follows, with LL
+    the log-likelihood, k the number of estimated weights, n the number of returns in the likelihood, H the
+    negative Hessian of LL, s_t the scores of every observation and Diag the diagonal of a matrix:
 
-    - Persistence = P, see `get_garch_family_persistence`
-    - Half-Life = ln(0.5) / ln(P), in periods
-    - Unconditional Variance, see `get_garch_family_unconditional_variance`
-    - AIC = (-2 LL + 2 k) / n
-    - BIC = (-2 LL + k ln(n)) / n
-    - Shibata = -2 LL / n + ln((n + 2 k) / n)
-    - Hannan-Quinn = (-2 LL + 2 k ln(ln(n))) / n
-    - Standard Error = √diag(H^-1), with H the negative Hessian of LL
-    - Robust Standard Error = √diag(H^-1 J H^-1), with J = Σ s_t s_t' the outer product of the
-      scores s_t of every observation (Bollerslev and Wooldridge, 1992)
+    - Half Life = ln(0.5) / ln(P)
+    - AIC = (-2 * LL + 2 * k) / n
+    - BIC = (-2 * LL + k * ln(n)) / n
+    - Shibata = -2 * LL / n + ln((n + 2 * k) / n)
+    - Hannan Quinn = (-2 * LL + 2 * k * ln(ln(n))) / n
+    - Standard Error = sqrt(Diag(H^(-1)))
+    - Robust Standard Error = sqrt(Diag(H^(-1) * J * H^(-1)))
+    - J = sum(t=1..n, s_t * s_t')
+
+    The half-life is in periods and J is the outer product of the scores (Bollerslev and Wooldridge, 1992).
 
     The information criteria are per observation, as in R's rugarch. The Hessian and the
     scores are central finite differences of the log-likelihood on returns scaled to a unit
@@ -4010,18 +4054,21 @@ def get_news_impact_curve(
     period's volatility, the conditional variance of the next period as a function of this period's
     shock, with the variance of this period at the unconditional variance sigma^2 of the model.
 
-    The formula is as follows:
+    The formula is as follows, with the residual e_t = z * sigma and the variance sigma_t^2 = sigma^2 put into
+    the variance recursion of the model:
 
-    - News Impact(z) = sigma_(t+1)^2 given e_t = z * sigma and sigma_t^2 = sigma^2
+    - News Impact(z) = sigma(t+1)^2
 
     Where z is the shock in unconditional standard deviations, sigma^2 the unconditional
     variance (see `get_garch_family_unconditional_variance`) and, for the component model,
     the long-run component also at sigma^2. IGARCH and FIGARCH (with D > 0) have no
-    unconditional variance, so their curve is NaN. For the realized GARCH the shock moves the
-    next log variance through the measurement equation (Hansen, Huang and Shek, 2012), with
-    the measurement error at its mean of 0:
+    unconditional variance, so their curve is NaN.
 
-    - News Impact(z) = exp(ln sigma^2 + Gamma * (Tau 1 * z + Tau 2 * (z^2 - 1)))
+    The formula for the realized GARCH, whose shock moves the next log variance through the measurement
+    equation (Hansen, Huang and Shek, 2012) with the measurement error at its mean of 0, is as follows:
+
+    - News Impact(z) = exp(ln(sigma^2) + Gamma * (Tau_1 * z + Tau_2 * (z^2 - 1)))
+
     A curve that rises faster to the left than to the right shows the
     leverage effect: bad news raises volatility by more than good news of the same size.
 
@@ -4466,18 +4513,24 @@ def get_standardized_cdf(
     Calculate the distribution function F(z) = P(Z <= z) of a standardized innovation distribution
     (mean 0 and Variance 1): the probability of a shock at or below z.
 
-    The formula is as follows, with G the standardized Student-t distribution function
-    G(x) = T_v(x √(v / (v - 2))) and the constants a, b, m and s of `get_standardized_log_density`:
+    The formula is as follows, with Phi the standard normal distribution function, T_v the Student-t
+    distribution function with v degrees of freedom, Gamma_P the regularized lower incomplete gamma function,
+    Asinh the inverse hyperbolic sine and the constants a, b, m, s and lambda of `get_standardized_log_density`:
 
-    - Normal: F(z) = Φ(z)
-    - Student-t: F(z) = G(z)
-    - Hansen's skewed Student-t (Hansen, 1994): F(z) = (1 - λ) G((b z + a) / (1 - λ)) below z = -a / b and
-      (1 - λ) / 2 + (1 + λ) (G((b z + a) / (1 + λ)) - 1 / 2) above it
-    - Fernández and Steel's skewed Student-t: with x = m + s z, F = 2 / (ξ + 1 / ξ) G(x ξ) / ξ below zero and
-      1 / (1 + ξ^2) + 2 ξ / (ξ + 1 / ξ) (G(x / ξ) - 1 / 2) above it
-    - Generalized error distribution: F(z) = 1 / 2 + sign(z) P(Γ(1 / v), |z / λ|^v / 2) / 2, with P the regularized
-      lower incomplete gamma function
-    - Johnson SU: F(z) = Φ(γ + δ asinh(m + s z))
+    - F(z) = Phi(z)
+    - F(z) = G(z)
+    - where G(x) = T_v(x * sqrt(v / (v - 2)))
+    - F(z) = (1 - lambda) * G((b * z + a) / (1 - lambda)) if z < -a / b
+    - F(z) = (1 - lambda) / 2 + (1 + lambda) * (G((b * z + a) / (1 + lambda)) - 1 / 2) if z >= -a / b
+    - F(z) = 2 / (xi + 1 / xi) * G(x * xi) / xi if x < 0
+    - F(z) = 1 / (1 + xi^2) + 2 * xi / (xi + 1 / xi) * (G(x / xi) - 1 / 2) if x >= 0
+    - x = m + s * z
+    - F(z) = 1 / 2 + sign(z) * Gamma_P(1 / v, abs(z / lambda)^v / 2) / 2
+    - F(z) = Phi(gamma + delta * Asinh(m + s * z))
+
+    The lines are the normal distribution, the Student-t (with G the standardized Student-t distribution
+    function), Hansen's skewed Student-t (Hansen, 1994) in two lines, Fernández and Steel's skewed Student-t in
+    three lines, the generalized error distribution and the Johnson SU.
 
     Shares similar logic:
     - rugarch (R), pdist: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-distributions.R#L1736
@@ -4555,16 +4608,25 @@ def get_standardized_quantile(
     Calculate the quantile F^-1(p) of a standardized innovation distribution (mean 0 and Variance 1):
     the shock that a share p of the shocks falls below, the inverse of `get_standardized_cdf`.
 
-    The formula, in closed form, is as follows:
+    The formula, in closed form, is as follows, with Phi_inv the standard normal quantile, T_inv the quantile
+    of the Student-t distribution with v degrees of freedom, Gamma_Q the inverse of the regularized lower
+    incomplete gamma function in its second argument, Sinh the hyperbolic sine and the constants a, b, m, s
+    and lambda of `get_standardized_log_density`:
 
-    - Normal: Φ^-1(p)
-    - Student-t: G^-1(p) = T_v^-1(p) √((v - 2) / v)
-    - Hansen's skewed Student-t (Hansen, 1994): z = ((1 - λ) G^-1(p / (1 - λ)) - a) / b for p < (1 - λ) / 2 and
-      z = ((1 + λ) G^-1(1 / 2 + (p - (1 - λ) / 2) / (1 + λ)) - a) / b otherwise
-    - Fernández and Steel's skewed Student-t: x = G^-1(p ξ (ξ + 1 / ξ) / 2) / ξ for p < 1 / (1 + ξ^2) and
-      x = ξ G^-1(1 / 2 + (p - 1 / (1 + ξ^2)) (ξ + 1 / ξ) / (2 ξ)) otherwise, z = (x - m) / s
-    - Generalized error distribution: z = sign(p - 1 / 2) λ (2 P^-1(1 / v, |2 p - 1|))^(1 / v)
-    - Johnson SU: z = (sinh((Φ^-1(p) - γ) / δ) - m) / s
+    - z = Phi_inv(p)
+    - z = G_inv(p)
+    - where G_inv(p) = T_inv(p) * sqrt((v - 2) / v)
+    - z = ((1 - lambda) * G_inv(p / (1 - lambda)) - a) / b if p < (1 - lambda) / 2
+    - z = ((1 + lambda) * G_inv(1 / 2 + (p - (1 - lambda) / 2) / (1 + lambda)) - a) / b if p >= (1 - lambda) / 2
+    - x = G_inv(p * xi * (xi + 1 / xi) / 2) / xi if p < 1 / (1 + xi^2)
+    - x = xi * G_inv(1 / 2 + (p - 1 / (1 + xi^2)) * (xi + 1 / xi) / (2 * xi)) if p >= 1 / (1 + xi^2)
+    - z = (x - m) / s
+    - z = sign(p - 1 / 2) * lambda * (2 * Gamma_Q(1 / v, abs(2 * p - 1)))^(1 / v)
+    - z = (Sinh((Phi_inv(p) - gamma) / delta) - m) / s
+
+    The lines are the normal distribution, the Student-t (with G_inv the standardized Student-t quantile),
+    Hansen's skewed Student-t (Hansen, 1994) in two lines, Fernández and Steel's skewed Student-t in three
+    lines, the generalized error distribution and the Johnson SU.
 
     Referenced against:
     - arch, Normal, StudentsT, SkewStudent and GeneralizedError (ppf): https://bashtage.github.io/arch/univariate/generated/arch.univariate.SkewStudent.html
@@ -4655,12 +4717,17 @@ def get_standardized_expected_shortfall(
 
     The formula is as follows:
 
-    - ES(p) = E[z | z <= F^-1(p)] = (1 / p) ∫_0^p F^-1(u) du
+    - ES(p) = Integral(F_inv, 0, p) / p
 
-    The normal and Student-t distributions have closed forms, ES = -φ(Φ^-1(p)) / p and
-    ES = -√((v - 2) / v) (v + t^2) / (v - 1) f_v(t) / p with t = T_v^-1(p) and f_v the Student-t
-    density; the other distributions integrate their quantile (see
-    `get_standardized_quantile`) numerically.
+    Where F_inv is the quantile function (see `get_standardized_quantile`) and Integral(F_inv, 0, p) its
+    integral from 0 to p, so ES(p) is the mean of z at or below F_inv(p). The other distributions integrate
+    their quantile numerically; the normal and Student-t distributions have a closed form. The formula for
+    those is as follows, with phi and Phi_inv the standard normal density and quantile, f_v the Student-t
+    density and T_inv its quantile:
+
+    - ES = -phi(Phi_inv(p)) / p
+    - ES = -sqrt((v - 2) / v) * (v + t^2) / (v - 1) * f_v(t) / p
+    - t = T_inv(p)
 
     Args:
         probability (float): The tail probability (e.g., 0.05).

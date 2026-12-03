@@ -131,10 +131,10 @@ def get_floating_rate_note_accrued_interest(
 
     The formula is as follows:
 
-    - Accrued Interest = Σ_j 100 * max(r_j + s, 0) / 360
+    - Accrued Interest = sum(100 * max(r_j + s, 0) / 360)
 
-    where r_j is the index rate of day j (see get_daily_index_rates) from the dated date or
-    the last interest payment date up to the settlement date and s the spread.
+    where the sum runs over the days j, r_j is the index rate of day j (see get_daily_index_rates) from the dated date
+    or the last interest payment date up to the settlement date and s the spread.
 
     Args:
         daily_index_rates (pd.Series): The index rate of each day of the accrual (decimals).
@@ -167,18 +167,19 @@ def get_frn_price(
 
     The formula is as follows:
 
-    - a = 100 * max(r + s, 0) / 360, the projected daily interest
-    - A_1 = a * (T_1 - T_0) + AI and A_i = a * (T_i - T_(i-1)) for later payments, plus 100 at
-      maturity
-    - B_i = 1 + (r + m) * (T_i - T_(i-1)) / 360
-    - Dirty Price = Σ_i A_i / Π_(k<=i) B_k
+    - a = 100 * max(r + s, 0) / 360
+    - A_1 = a * (T_1 - T_0) + AI
+    - A_i = a * (T_i - T_{i-1})
+    - B_i = 1 + (r + m) * (T_i - T_{i-1}) / 360
+    - Dirty Price = sum(i=1..n, A_i / prod(k=1..i, B_k))
     - Clean Price = Dirty Price - AI
 
-    where r is the index rate, s the spread, m the discount margin, T_0 the settlement date,
-    T_i the interest payment dates and AI the accrued interest (see get_floating_rate_note_accrued_interest).
-    For a new note the discount margin of the auction is its spread. The Treasury's auction
-    of 91282CRD5 reopened on 25 September 2026 at a discount margin of 0.040% prices at
-    100.015499, as the Treasury announced.
+    where a is the projected daily interest, the A_i line holds for the later payments i > 1,
+    100 is added to the last payment A_n at maturity, r is the index rate, s the spread, m the discount margin, T_0
+    the settlement date, T_i the interest payment dates and AI the accrued interest (see
+    get_floating_rate_note_accrued_interest). For a new note the discount margin of the auction is its spread. The
+    Treasury's auction of 91282CRD5 reopened on 25 September 2026 at a discount margin of 0.040% prices at 100.015499,
+    as the Treasury announced.
 
     Referenced against:
     - FinancePy, BondFRN.dirty_price_from_dm: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/bonds/bond_frn.py#L107

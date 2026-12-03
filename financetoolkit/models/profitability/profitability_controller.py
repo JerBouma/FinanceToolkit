@@ -57,16 +57,14 @@ class ProfitabilityModels:
         Burden and the Operating Profit Margin — so that the effect of taxation, of financing costs and of
         operating performance on the return on equity can be read separately.
 
-        The formula is as follows:
-
-        For the standard (three-factor) analysis:
+        The formula for the standard (three-factor) analysis is as follows:
 
             - Net Profit Margin = Net Income / Revenue
             - Asset Turnover = Revenue / Average Total Assets
             - Equity Multiplier = Average Total Assets / Average Total Shareholder Equity
             - ROE = Net Profit Margin * Asset Turnover * Equity Multiplier
 
-        For the extended (five-factor) analysis:
+        The formula for the extended (five-factor) analysis is as follows:
 
             - Interest Burden Ratio = Income Before Tax / Operating Income
             - Tax Burden Ratio = Net Income / Income Before Tax
@@ -74,7 +72,7 @@ class ProfitabilityModels:
             - Asset Turnover = Revenue / Average Total Assets
             - Equity Multiplier = Average Total Assets / Average Total Shareholder Equity
             - ROE = Interest Burden Ratio * Tax Burden Ratio * Operating Profit Margin *
-            Asset Turnover * Equity Multiplier
+              Asset Turnover * Equity Multiplier
 
         The value of the decomposition is in comparing the factors with peers and over time: a
         retailer earns its return on equity through asset turnover, a software company through its margin
@@ -254,29 +252,35 @@ class ProfitabilityModels:
         a company with net financial assets (negative FLEV) has a return on equity below its
         RNOA when its financial assets earn less than its operations.
 
+        RNOA is the Return on Net Operating Assets, NBC the Net Borrowing Cost, FLEV the Financial
+        Leverage and ROCE the Return on Common Equity.
+
         The formula is as follows:
 
-            - Net Financial Expense = (Interest Expense - Interest Income) x (1 - Effective Tax Rate)
+            - Net Financial Expense = (Interest Expense - Interest Income) * (1 - Effective Tax Rate)
             - Operating Income = Net Income + Net Financial Expense
             - Net Financial Obligations = Total Debt + Preferred Stock - Cash and Short Term Investments -
               Long Term Investments
             - Common Equity = Total Shareholder Equity - Preferred Stock
             - Net Operating Assets = Net Financial Obligations + Common Equity
-            - Return on Net Operating Assets (RNOA) = Operating Income / Average Net Operating Assets
-            - Net Borrowing Cost (NBC) = Net Financial Expense / Average Net Financial Obligations
+            - RNOA = Operating Income / Average Net Operating Assets
+            - NBC = Net Financial Expense / Average Net Financial Obligations
             - Spread = RNOA - NBC
-            - Financial Leverage (FLEV) = Average Net Financial Obligations / Average Common Equity
-            - Leverage Effect = FLEV x Spread
-            - Return on Common Equity (ROCE) = RNOA + Leverage Effect
+            - FLEV = Average Net Financial Obligations / Average Common Equity
+            - Leverage Effect = FLEV * Spread
+            - ROCE = RNOA + Leverage Effect
 
         The return on net operating assets is the product of the margin and the turnover of the
         operations. Soliman (2008) finds that the changes in the two predict future changes in the
         RNOA and stock returns that analysts and investors only partly anticipate (the changes are
-        the result with growth or a "diff" transform):
+        the result with growth or a "diff" transform). PM is the Operating Profit Margin and ATO the
+        Net Operating Asset Turnover.
 
-            - Operating Profit Margin (PM) = Operating Income / Revenue
-            - Net Operating Asset Turnover (ATO) = Revenue / Average Net Operating Assets
-            - RNOA = PM x ATO
+        The formula for the margin and the turnover is as follows:
+
+            - PM = Operating Income / Revenue
+            - ATO = Revenue / Average Net Operating Assets
+            - RNOA = PM * ATO
 
         The balance sheet is split into operating and financial items:
 
@@ -494,16 +498,23 @@ class ProfitabilityModels:
         attribution (e.g. Bogle, "Common Sense on Mutual Funds", and the building blocks of
         Grinold and Kroner, "The Equity Risk Premium", 2002).
 
+        The window spans k periods (`lag`), so Price(t-k) and EPS(t-k) are those at its start, PE
+        Change is the P/E Change and Window Dividends the Dividends per Share paid over the window.
+
         The formula is as follows:
 
-            - 1 + Price Return = (1 + EPS Growth) * (1 + P/E Change)
-            - EPS Growth = EPS_t / EPS_t-lag - 1
-            - P/E Change = (Price_t / EPS_t) / (Price_t-lag / EPS_t-lag) - 1
-            - Dividend Return = Dividends per Share paid over the window / Price_t-lag
+            - 1 + Price Return = (1 + EPS Growth) * (1 + PE Change)
+            - EPS Growth = EPS / EPS(t-k) - 1
+            - PE Change = (Price / EPS) / (Price(t-k) / EPS(t-k)) - 1
+            - Window Dividends = sum(j=0..k-1, Dividends per Share(t-j))
+            - Dividend Return = Window Dividends / Price(t-k)
             - Total Return = Price Return + Dividend Return
 
-        In logarithmic form the parts are log returns that add up:
-        ln(1 + Total Return) = ln(1 + EPS Growth) + ln(1 + P/E Change) + ln(1 + Dividends / Price_t).
+        In logarithmic form the parts are log returns that add up.
+
+        The formula for the logarithmic form is as follows:
+
+            - ln(1 + Total Return) = ln(1 + EPS Growth) + ln(1 + PE Change) + ln(1 + Window Dividends / Price)
 
         Also known as: earnings and multiple decomposition, P/E expansion and contraction,
         multiple expansion, return attribution by earnings growth and re-rating.
@@ -666,9 +677,12 @@ class ProfitabilityModels:
 
         It uses internally generated funds only.
 
+        Beginning Total Shareholder Equity is the Total Shareholder Equity at the beginning of the
+        period.
+
         The formula is as follows:
 
-            - Return on Equity = Net Income / Total Shareholder Equity at the beginning of the period
+            - Return on Equity = Net Income / Beginning Total Shareholder Equity
             - Retention Ratio = 1 - Dividend Payout Ratio
             - SGR = Return on Equity * Retention Ratio
 
@@ -776,9 +790,11 @@ class ProfitabilityModels:
 
         It raises no external financing, neither debt nor equity.
 
+        Ending Total Assets are the Total Assets at the end of the period.
+
         The formula is as follows:
 
-            - Return on Assets = Net Income / Total Assets at the end of the period
+            - Return on Assets = Net Income / Ending Total Assets
             - Retention Ratio = 1 - Dividend Payout Ratio
             - IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
 
@@ -906,9 +922,11 @@ class ProfitabilityModels:
             - Reinvestment = Net Capital Expenditure + Change in Working Capital
             - Reinvestment Rate = Reinvestment / NOPAT
             - Invested Capital = Total Equity + Total Debt - Cash and Short Term Investments
-            - Return on Invested Capital = NOPAT / Invested Capital at the beginning of the period
+            - Return on Invested Capital = NOPAT / Beginning Invested Capital
             - Fundamental Growth Rate = Reinvestment Rate * Return on Invested Capital
-            - Sales to Capital = Revenue / Invested Capital at the beginning of the period
+            - Sales to Capital = Revenue / Beginning Invested Capital
+
+        Beginning Invested Capital is the Invested Capital at the beginning of the period.
 
         The reinvestment is NOPAT minus the Free Cash Flow to Firm of `get_free_cash_flow_to_firm`,
         so a company that reinvests less than its depreciation has a negative reinvestment rate and
@@ -1066,11 +1084,16 @@ class ProfitabilityModels:
         A score of 40% (0.40) or more is seen as healthy: a company growing 30% a year should
         keep a margin of at least 10%, one that grows 10% a margin of 30%.
 
+        Revenue(t-1) is the revenue a year earlier, and Score is the Rule of 40 Score. The Score
+        adds the Free Cash Flow Margin or, with the EBITDA margin, the EBITDA Margin.
+
         The formula is as follows:
 
-            - Revenue Growth = Revenue / Revenue a year earlier - 1
-            - Free Cash Flow Margin = Free Cash Flow / Revenue (or EBITDA Margin = EBITDA / Revenue)
-            - Rule of 40 Score = Revenue Growth + Free Cash Flow Margin (or EBITDA Margin)
+            - Revenue Growth = Revenue / Revenue(t-1) - 1
+            - Free Cash Flow Margin = Free Cash Flow / Revenue
+            - EBITDA Margin = EBITDA / Revenue
+            - Score = Revenue Growth + Free Cash Flow Margin
+            - Score = Revenue Growth + EBITDA Margin
 
         The rule comes from venture capital practice for software companies (attributed to Brad
         Feld, 2015) and has no academic source; investors use the free cash flow margin and the

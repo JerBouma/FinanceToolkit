@@ -92,13 +92,15 @@ class LoansFixedIncome:
 
         The loan is an annuity, repaid in equal payments. The formula is as follows:
 
-        - Payment = L * r / (1 - (1 + r)^-n), or L / n when r is zero
+        - Payment = L * r / (1 - (1 + r)^(-n)) if r != 0
+        - Payment = L / n if r = 0
         - Total Interest = Payment * n - L
         - First Payment Interest = L * r
-        - Change = Payment / Payment(first date) - 1
+        - Change = Payment / Payment_0 - 1
 
         Where:
 
+        - Payment_0 = Payment on the first date
         - L = Principal, the amount borrowed
         - r = Rate / payments per year, the rate per payment
         - n = years * payments per year, the number of payments
@@ -193,11 +195,13 @@ class LoansFixedIncome:
 
         The loan is an annuity, repaid in equal payments. The formula is as follows:
 
-        - Affordable Loan = P * (1 - (1 + r)^-n) / r, or P * n when r is zero
-        - Change = Affordable Loan / Affordable Loan(first date) - 1
+        - Affordable Loan = P * (1 - (1 + r)^(-n)) / r if r != 0
+        - Affordable Loan = P * n if r = 0
+        - Change = Affordable Loan / Affordable Loan_0 - 1
 
         Where:
 
+        - Affordable Loan_0 = Affordable Loan on the first date
         - P = Payment per period
         - r = Rate / payments per year, the rate per payment
         - n = years * payments per year, the number of payments
@@ -300,7 +304,8 @@ class LoansFixedIncome:
 
         - Interest(k) = Balance(k - 1) * r
         - Principal(k) = Payment - Interest(k)
-        - Balance(k) = Balance(k - 1) - Principal(k), with Balance(0) = L
+        - Balance(k) = Balance(k - 1) - Principal(k)
+        - Balance(0) = L
 
         Where L is the principal, r = Rate / payments per year the rate per payment and Payment
         the annuity payment of `get_loan_payment`. US mortgage rates are quoted as a nominal

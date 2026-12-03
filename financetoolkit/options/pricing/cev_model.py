@@ -37,11 +37,13 @@ def _noncentral_chi_squared(
     chi-squared distribution or, with upper, its complement P(χ² > value): scipy's below
     SANKARAN_DEGREES degrees of freedom and SANKARAN_NONCENTRALITY, and otherwise the
     approximation of Sankaran (1963), which Schroder (1989) recommends for the CEV model with
-    large arguments:
+    large arguments. The formula is as follows:
 
-    - h = 1 — 2/3 * (k + λ)(k + 3λ) / (k + 2λ)², p = (k + 2λ) / (k + λ)², m = (h — 1)(1 — 3h)
-    - P(χ² ≤ z) = N([(z / (k + λ))^h — 1 + h * p * (1 — h + (2 — h) * m * p / 2)] /
-      (h * √(2p) * (1 + m * p / 2)))
+    - h = 1 - 2 / 3 * (k + lambda) * (k + 3 * lambda) / (k + 2 * lambda)^2
+    - p = (k + 2 * lambda) / (k + lambda)^2
+    - m = (h - 1) * (1 - 3 * h)
+    - Chi Sq(z, k, lambda) = N(((z / (k + lambda))^h - 1 + h * p * (1 - h + (2 - h) * m * p / 2)) /
+      (h * sqrt(2 * p) * (1 + m * p / 2)))
 
     The power less one is taken as expm1(h * log1p(·)), as z lies within a few standard
     deviations √(2(k + 2λ)) of k + λ, which is huge, and the complement as N(—·), so that
@@ -108,16 +110,20 @@ def get_cev(
 
     The formulas are as follows:
 
-    - δ = σ * S^(1 — β), F = S * e^((r — q)T), ν = 1 / (1 — β)
-    - v = δ² * (e^(2(r — q)(1 — β)T) — 1) / (2(r — q)(1 — β)), or δ² * T when r = q
-    - x = F^(2(1 — β)) / ((1 — β)² * v), y = K^(2(1 — β)) / ((1 — β)² * v)
-    - Call = e^(—rT) * [F * (1 — χ²(y; ν + 2, x)) — K * χ²(x; ν, y)]
-    - Put = e^(—rT) * [K * (1 — χ²(x; ν, y)) — F * χ²(y; ν + 2, x)]
+    - delta = sigma * S^(1 - beta)
+    - F = S * exp((r - q) * T)
+    - nu = 1 / (1 - beta)
+    - v = delta^2 * (exp(2 * (r - q) * (1 - beta) * T) - 1) / (2 * (r - q) * (1 - beta)) if r != q
+    - v = delta^2 * T if r = q
+    - x = F^(2 * (1 - beta)) / ((1 - beta)^2 * v)
+    - y = K^(2 * (1 - beta)) / ((1 - beta)^2 * v)
+    - Call = exp(-r * T) * (F * (1 - Chi Sq(y, nu + 2, x)) - K * Chi Sq(x, nu, y))
+    - Put = exp(-r * T) * (K * (1 - Chi Sq(x, nu, y)) - F * Chi Sq(y, nu + 2, x))
 
     Where S is the stock price, K is the strike price, r is the continuously compounded
     risk-free rate, q is the continuous dividend yield, σ is the local volatility at S,
-    β is the elasticity, T is the time to expiration in years and χ²(z; k, λ) is the
-    distribution function of the non-central chi-squared distribution with k degrees of
+    β is the elasticity, T is the time to expiration in years and Chi Sq(z, k, λ) is the
+    distribution function of the non-central chi-squared distribution at z with k degrees of
     freedom and non-centrality λ. The call and put satisfy put-call parity.
 
     As β approaches 1 the degrees of freedom ν and the non-centralities x and y grow without

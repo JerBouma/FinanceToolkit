@@ -42,14 +42,17 @@ def get_event_study(
 
     The formula is as follows:
 
-    - Market model (fit over the estimation window): Return_t = alpha + beta *
-      Market_Return_t + e_t
-    - Abnormal Return: AR_t = Return_t - (alpha + beta * Market_Return_t)
-    - Cumulative Abnormal Return: CAR = SUM(AR_t) over the event window
-    - Var(CAR) = L2 * sigma_e^2, where L2 is the number of days in the event window
-      and sigma_e^2 is the market model's estimation-window residual variance
-    - t-statistic: CAR / sqrt(Var(CAR)), tested against a Student-T distribution with
-      the estimation window's residual degrees of freedom
+    - Return_t = alpha + beta * Market Return_t + e_t
+    - AR_t = Return_t - (alpha + beta * Market Return_t)
+    - CAR = sum(AR_t)
+    - var(CAR) = L_2 * sigma_e^2
+    - t = CAR / sqrt(var(CAR))
+
+    The market model is fitted over the estimation window and the CAR sums the abnormal
+    returns over the event window. L_2 is the number of days in the event window and
+    sigma_e^2 the market model's estimation-window residual variance. The t-statistic is
+    tested against a Student-t distribution with the estimation window's residual degrees
+    of freedom.
 
     Also known as: CAR analysis, abnormal returns analysis, market model event study.
 

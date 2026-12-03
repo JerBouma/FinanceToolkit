@@ -103,12 +103,14 @@ def _peizer_pratt_inversion(z: float, time_steps: int) -> tuple[float, float]:
     """
     Helper function with the Peizer-Pratt (method 2) inversion of Leisen and Reimer (1996):
     the probability p for which a binomial distribution of n (odd) steps exceeds (n — 1) / 2
-    up moves with probability about N(z), and its complement 1 — p.
+    up moves with probability about N(z), and its complement 1 — p. The formula is as follows:
 
-    - h(z) = 1/2 + sign(z) * 1/2 * √(1 — e^(—(z / (n + 1/3 + 0.1 / (n + 1)))² * (n + 1/6)))
+    - h(z) = 1 / 2 + sign(z) / 2 * sqrt(1 - exp(-w))
+    - w = (z / (n + 1 / 3 + 0.1 / (n + 1)))^2 * (n + 1 / 6)
+    - min(h, 1 - h) = 1 / 2 * exp(-w) / (1 + sqrt(1 - exp(-w)))
 
-    The smaller of h and 1 — h is 1/2 * e^(—w) / (1 + √(1 — e^(—w))), with w the exponent above,
-    so that it keeps its digits where h itself rounds to 0 or 1 (a large |z|).
+    The last line keeps the digits of the smaller of h and 1 - h where h itself rounds to 0 or 1 (a large
+    absolute z).
     """
     exponent = (z / (time_steps + 1 / 3 + 0.1 / (time_steps + 1))) ** 2 * (
         time_steps + 1 / 6
@@ -155,21 +157,45 @@ def calculate_tree_movements(
     Calculate the up movement, down movement and probability of an up movement of a binomial
     tree variant: how far the stock price moves in a time step and how likely a rise is.
 
-    With Δt = T / n, b = r — q and ν = b — σ² / 2:
+    With Δt = T / n, b = r - q and ν = b - σ² / 2, the formula for the Cox-Ross-Rubinstein (1979) tree is
+    as follows:
 
-    - Cox-Ross-Rubinstein (1979): u = e^(σ√Δt), d = 1 / u, p = (e^(bΔt) — d) / (u — d)
-    - Jarrow-Rudd (1983), equal probabilities: u = e^(νΔt + σ√Δt), d = e^(νΔt — σ√Δt), p = 1/2
-    - Tian (1993), the first three moments matched: v = e^(σ²Δt),
-      u = e^(bΔt) * v / 2 * (v + 1 + √(v² + 2v — 3)), d = e^(bΔt) * v / 2 * (v + 1 — √(v² + 2v — 3)),
-      p = (e^(bΔt) — d) / (u — d)
-    - Trigeorgis (1991), the log-transformed tree: Δx = √(σ²Δt + ν²Δt²), u = e^(Δx), d = 1 / u,
-      p = 1/2 + νΔt / (2Δx)
-    - Leisen-Reimer (1996), centred on the strike: p = h(d2), p' = h(d1), u = e^(bΔt) * p' / p,
-      d = (e^(bΔt) — p * u) / (1 — p) = e^(bΔt) * (1 — p') / (1 — p), with h the Peizer-Pratt inversion
-    - Exact inversion: the Leisen-Reimer tree with h the exact inversion of the binomial distribution,
-      which Joshi (2010) expands to fourth order
+    - u = exp(sigma * sqrt(Delta t))
+    - d = 1 / u
+    - p = (exp(b * Delta t) - d) / (u - d)
 
-    Where d1 = (ln(S / K) + (b + σ² / 2) * T) / (σ√T) and d2 = d1 — σ√T. The Leisen-Reimer
+    The formula for the Jarrow-Rudd (1983) tree, with equal probabilities, is as follows:
+
+    - u = exp(nu * Delta t + sigma * sqrt(Delta t))
+    - d = exp(nu * Delta t - sigma * sqrt(Delta t))
+    - p = 1 / 2
+
+    The formula for the Tian (1993) tree, with the first three moments matched, is as follows:
+
+    - v = exp(sigma^2 * Delta t)
+    - u = exp(b * Delta t) * v / 2 * (v + 1 + sqrt(v^2 + 2 * v - 3))
+    - d = exp(b * Delta t) * v / 2 * (v + 1 - sqrt(v^2 + 2 * v - 3))
+    - p = (exp(b * Delta t) - d) / (u - d)
+
+    The formula for the Trigeorgis (1991) tree, the log-transformed tree, is as follows:
+
+    - Delta x = sqrt(sigma^2 * Delta t + nu^2 * Delta t^2)
+    - u = exp(Delta x)
+    - d = 1 / u
+    - p = 1 / 2 + nu * Delta t / (2 * Delta x)
+
+    The formula for the Leisen-Reimer (1996) tree, centred on the strike, is as follows:
+
+    - p = h(d_2)
+    - p_Prime = h(d_1)
+    - u = exp(b * Delta t) * p_Prime / p
+    - d = (exp(b * Delta t) - p * u) / (1 - p)
+    - d = exp(b * Delta t) * (1 - p_Prime) / (1 - p)
+    - d_1 = (ln(S / K) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
+    - d_2 = d_1 - sigma * sqrt(T)
+
+    Where h is the Peizer-Pratt inversion. The exact inversion tree is the Leisen-Reimer tree with h the
+    exact inversion of the binomial distribution, which Joshi (2010) expands to fourth order. The Leisen-Reimer
     and exact inversion trees need an odd number of steps and a positive strike. Where the
     option is so far in or out of the money that 1 — p' or p is 0 in floating point, the
     outcome is certain: p is 1 with u = e^(bΔt), or 0 with d = e^(bΔt), so the tree prices

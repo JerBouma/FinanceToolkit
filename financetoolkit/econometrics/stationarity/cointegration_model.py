@@ -318,7 +318,8 @@ def get_long_run_covariance(residuals: np.ndarray, lags: int) -> np.ndarray:
 
     The formula is as follows:
 
-    - Ω̂ = Γ̂₀ + Σ(s=1..l) (1 - s / (l + 1))·(Γ̂ₛ + Γ̂ₛ'), with Γ̂ₛ = (1 / n)·Σ(t=s+1..n) ξₜ·ξₜ₋ₛ'
+    - hat(Omega) = hat(Gamma_0) + sum(s=1..l, (1 - s / (l + 1)) * (hat(Gamma_s) + hat(Gamma_s)'))
+    - where hat(Gamma_s) = sum(t=s+1..n, xi_t * xi(t-s)') / n
 
     Args:
         residuals (np.ndarray): The residuals, shape `(n, k)`.
@@ -347,10 +348,15 @@ def get_phillips_ouliaris_residual_statistics(
 
     The formula is as follows:
 
-    - ûₜ = ρ̂·ûₜ₋₁ + k̂ₜ by OLS without a constant, t = 2..T, with n = T - 1 observations
-    - s²ₖ = Σk̂ₜ² / n and s²ₗ = the Newey-West long-run variance of k̂ₜ with truncation lag l
-    - Ẑα = n·(ρ̂ - 1) - ½·(s²ₗ - s²ₖ) / (Σûₜ₋₁² / n²)
-    - Ẑt = (ρ̂ - 1)·√(Σûₜ₋₁²) / sₗ - ½·(s²ₗ - s²ₖ) / (sₗ·√(Σûₜ₋₁² / n²))
+    - hat(u_t) = hat(rho) * hat(u(t-1)) + hat(k_t)
+    - s_k^2 = sum(t=2..T, hat(k_t)^2) / n
+    - Z_alpha = n * (hat(rho) - 1) - 0.5 * (s_l^2 - s_k^2) / (sum(t=2..T, hat(u(t-1))^2) / n^2)
+    - Z_t = (hat(rho) - 1) * sqrt(U) / s_l - 0.5 * (s_l^2 - s_k^2) / (s_l * sqrt(U / n^2))
+    - where U = sum(t=2..T, hat(u(t-1))^2)
+
+    The autoregression is fitted by OLS without a constant on t = 2, ..., T, with n = T - 1
+    observations, and s_l^2 is the Newey-West long-run variance of hat(k_t) with truncation
+    lag l.
 
     Args:
         residuals (np.ndarray): The residuals of the cointegrating regression.
@@ -388,16 +394,22 @@ def get_phillips_ouliaris_cointegration(
 
     The formula is as follows:
 
-    - Aₜ = α + β·Bₜ + ûₜ, the OLS regression of the dependent on the independent series
-    - Ẑα and Ẑt, the Phillips-Perron corrected statistics of the autoregression of ûₜ (see
-      `get_phillips_ouliaris_residual_statistics`)
-    - ξ̂ₜ = the residuals of the first-order vector autoregression zₜ = c + Π·zₜ₋₁ + ξₜ of the pair
-      zₜ = (Aₜ, Bₜ)', and Ω̂ their Newey-West long-run covariance
-    - P̂u = n·ω̂₁₁.₂ / (Σûₜ² / T), with ω̂₁₁.₂ = ω̂₁₁ - ω̂₁₂·ω̂₂₂⁻¹·ω̂₂₁ and n = T - 1
-    - P̂z = n·tr(Ω̂·M⁻¹), with M = Σz̃ₜz̃ₜ' / T of the demeaned pair z̃ₜ, which does not depend on
-      which series is dependent
-    - l = `lags`, which defaults to the Schwert (1989) rule, capped for short samples as in
-      `get_unit_root_test`
+    - A_t = alpha + beta * B_t + hat(u_t)
+    - z_t = c + Pi * z(t-1) + xi_t
+    - P_u = n * omega_c / (sum(t=1..T, hat(u_t)^2) / T)
+    - where omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
+    - P_z = n * Tr(hat(Omega) * M^(-1))
+    - where M = sum(t=1..T, z_{d,t} * z_{d,t}') / T
+    - n = T - 1
+
+    The first line is the OLS regression of the dependent on the independent series. Z_alpha
+    and Z_t are the Phillips-Perron corrected statistics of the autoregression of hat(u_t)
+    (see `get_phillips_ouliaris_residual_statistics`). The vector autoregression is of first
+    order on the pair z_t = (A_t, B_t)', and hat(Omega) is the Newey-West long-run covariance
+    of its residuals hat(xi_t), with elements hat(omega_{i,j}). M uses the demeaned pair
+    z_{d,t}, which does not depend on which series is dependent, and Tr is the trace. The
+    truncation lag l = `lags` defaults to the Schwert (1989) rule, capped for short samples as
+    in `get_unit_root_test`.
 
     Ẑt has the same limit as the Engle-Granger statistic, so its p-value and critical values are
     MacKinnon's (1994, 2010) for two variables. Ẑα rejects below, P̂u and P̂z above the asymptotic
@@ -503,16 +515,22 @@ def get_gregory_hansen_cointegration(
 
     The formula is as follows:
 
-    - φₜ(τ) = 1 from the break date [T·τ] on and 0 before it
-    - Level shift: Aₜ = μ₁ + μ₂·φₜ(τ) + α·Bₜ + eₜ
-    - Level shift with trend: Aₜ = μ₁ + μ₂·φₜ(τ) + β·t + α·Bₜ + eₜ
-    - Regime shift: Aₜ = μ₁ + μ₂·φₜ(τ) + α₁·Bₜ + α₂·Bₜ·φₜ(τ) + eₜ
-    - ADF*, Zt* and Zα* = the smallest Augmented Dickey-Fuller statistic (without deterministic
-      terms) and Phillips-Ouliaris Ẑt and Ẑα (see `get_phillips_ouliaris_residual_statistics`,
-      truncation lag `lags`) of êₜ over every break date with τ in [`trim`, 1 - `trim`]
-    - The ADF lags = the number that minimises the AIC up to `max_lag` on the residuals of the
-      regression without a break (as in `get_engle_granger_cointegration`), used for every
-      break date
+    - phi_t(tau) = 1 if t >= floor(T * tau)
+    - phi_t(tau) = 0 if t < floor(T * tau)
+    - A_t = mu_1 + mu_2 * phi_t(tau) + alpha * B_t + e_t
+    - A_t = mu_1 + mu_2 * phi_t(tau) + beta * t + alpha * B_t + e_t
+    - A_t = mu_1 + mu_2 * phi_t(tau) + alpha_1 * B_t + alpha_2 * B_t * phi_t(tau) + e_t
+    - ADF_star = min(ADF(tau))
+    - Z_{t,star} = min(Z_t(tau))
+    - Z_{alpha,star} = min(Z_alpha(tau))
+
+    The three regressions are the level shift, the level shift with trend and the regime
+    shift. ADF_star, Z_{t,star} and Z_{alpha,star} (ADF*, Zt* and Z alpha*) are the smallest
+    Augmented Dickey-Fuller statistic (without deterministic terms) and Phillips-Ouliaris
+    Z_t and Z_alpha (see `get_phillips_ouliaris_residual_statistics`, truncation lag `lags`)
+    of the residuals over every break date with tau from `trim` to 1 - `trim`. The ADF lags
+    are the number that minimises the AIC up to `max_lag` on the residuals of the regression
+    without a break (as in `get_engle_granger_cointegration`), used for every break date.
 
     All three reject no cointegration when they are below the asymptotic critical values of
     Gregory and Hansen (1996) for one regressor; the paper gives no p-values. The rejection
@@ -700,12 +718,13 @@ def get_dynamic_ols(
 
     The formula is as follows:
 
-    - Aₜ = α + β·Bₜ + Σ(j=-p..p) γⱼ·ΔBₜ₋ⱼ + eₜ by OLS, on the observations that have every lead
-      and lag
-    - p = `leads_lags`, or the p in 0..int(T^(1/3)) that minimises the BIC, every p fitted on the
-      sample of the largest
-    - Cov(α̂, β̂) = ω̂²·[(X'X)⁻¹] for the intercept and slope, with ω̂² the Newey-West long-run
-      variance of êₜ (truncation lag `bandwidth`)
+    - A_t = alpha + beta * B_t + sum(j=-p..p, gamma_j * Delta B(t-j)) + e_t
+    - cov(hat(alpha), hat(beta)) = hat(omega)^2 * (X' * X)^(-1)
+
+    fitted by OLS on the observations that have every lead and lag, with p = `leads_lags`,
+    or the p from 0 to floor(T^(1/3)) that minimises the BIC, every p fitted on the sample of
+    the largest. The covariance covers the intercept and slope, with hat(omega)^2 the
+    Newey-West long-run variance of the residuals (truncation lag `bandwidth`).
 
     For more information about the method, see the following paper:
 
@@ -783,16 +802,28 @@ def get_fully_modified_ols(
 
     The formula for the Fully Modified OLS is as follows:
 
-    - A⁺ₜ = Aₜ - (ω̂₁₂ / ω̂₂₂)·ΔBₜ and δ̂⁺ = Δ̂₂₁ - Δ̂₂₂·ω̂₂₁ / ω̂₂₂
-    - (α̂, β̂)' = (Z'Z)⁻¹·(Z'A⁺ - n·(0, δ̂⁺)'), with Zₜ = (1, Bₜ)
-    - Cov(α̂, β̂) = ω̂₁₁.₂·(Z'Z)⁻¹
+    - A_{plus,t} = A_t - (hat(omega_{1,2}) / hat(omega_{2,2})) * Delta B_t
+    - hat(delta_plus) = hat(Delta_{2,1}) - hat(Delta_{2,2}) * hat(omega_{2,1}) / hat(omega_{2,2})
+    - hat(theta) = (Z' * Z)^(-1) * (Z' * A_plus - n * e_2 * hat(delta_plus))
+    - cov(hat(theta)) = omega_c * (Z' * Z)^(-1)
+    - where omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
+
+    with hat(theta) = (hat(alpha), hat(beta))', Z_t = (1, B_t), e_2 = (0, 1)' and
+    hat(omega_{i,j}) and hat(Delta_{i,j}) the elements of the long-run and one-sided long-run
+    covariances.
 
     The formula for the Canonical Cointegrating Regression is as follows:
 
-    - Γ̂₂ = the second column of Δ̂', (Δ̂₂₁, Δ̂₂₂)'
-    - B*ₜ = Bₜ - (Σ̂⁻¹·Γ̂₂)'·wₜ
-    - A*ₜ = Aₜ - (Σ̂⁻¹·Γ̂₂·β̂_OLS + (0, ω̂₁₂ / ω̂₂₂)')'·wₜ
-    - (α̂, β̂) = the OLS regression of A*ₜ on (1, B*ₜ), Cov(α̂, β̂) = ω̂₁₁.₂·(Z*'Z*)⁻¹
+    - B_{star,t} = B_t - G' * w_t
+    - where G = hat(Sigma)^(-1) * hat(Gamma_2)
+    - A_{star,t} = A_t - H' * w_t
+    - where H = G * hat(beta_OLS) + e_2 * hat(omega_{1,2}) / hat(omega_{2,2})
+    - hat(theta) = (Z_star' * Z_star)^(-1) * Z_star' * A_star
+    - cov(hat(theta)) = omega_c * (Z_star' * Z_star)^(-1)
+
+    with hat(Gamma_2) the second column of hat(Delta)', (hat(Delta_{2,1}), hat(Delta_{2,2}))',
+    e_2 = (0, 1)', Z_{star,t} = (1, B_{star,t}) and hat(theta) = (hat(alpha), hat(beta))', the
+    OLS regression of A_star on Z_star.
 
     For more information about the methods, see the following papers:
 
@@ -946,14 +977,19 @@ def get_ardl_bounds_test(
 
     The formula is as follows:
 
-    - Δyₜ = c₀ + [c₁·t] + π_y·yₜ₋₁ + π_x·xₜ₋₁ + Σ(i=1..p-1) φᵢ·Δyₜ₋ᵢ + Σ(j=0..q-1) ψⱼ·Δxₜ₋ⱼ + uₜ, the
-      conditional error correction form of an ARDL(p, q), by OLS
-    - p and q = `lags` and `exogenous_lags`, or the pair in 1..`max_lag` that minimises the AIC,
-      every pair fitted on the same sample
-    - F = ((SSR_restricted - SSR) / 2) / (SSR / (n - k)), the Wald F-statistic of π_y = π_x = 0,
-      with the restricted regression leaving out yₜ₋₁ and xₜ₋₁
-    - t = π̂_y / SE(π̂_y)
-    - θ = -π̂_x / π̂_y, the long-run coefficient of x, and π̂_y the speed of adjustment
+    - Delta y_t = c_0 + c_1 * t + pi_y * y(t-1) + pi_x * x(t-1) + S_{y,t} + S_{x,t} + u_t
+    - where S_{y,t} = sum(i=1..p-1, phi_i * Delta y(t-i))
+    - where S_{x,t} = sum(j=0..q-1, psi_j * Delta x(t-j))
+    - F = ((SSR_restricted - SSR) / 2) / (SSR / (n - k))
+    - t = hat(pi_y) / SE(hat(pi_y))
+    - theta = -hat(pi_x) / hat(pi_y)
+
+    The first line is the conditional error correction form of an ARDL(p, q), fitted by OLS,
+    with the trend c_1 * t only when one is included. p and q are `lags` and
+    `exogenous_lags`, or the pair from 1 to `max_lag` that minimises the AIC, every pair
+    fitted on the same sample. F is the Wald F-statistic of pi_y = 0 and pi_x = 0, with the
+    restricted regression leaving out y(t-1) and x(t-1). theta is the long-run coefficient
+    of x and hat(pi_y) the speed of adjustment.
 
     The F-statistic is compared with the asymptotic bounds of Pesaran, Shin and Smith (2001)
     for one regressor: above the upper (I(1)) bound a long-run relation exists, below the lower
@@ -1088,9 +1124,11 @@ def get_johansen_moments(
 
     The formula is as follows:
 
-    - R₀ₜ and R₁ₜ = the residuals of ΔYₜ and Yₜ₋₁ on ΔYₜ₋₁..ΔYₜ₋ₖ and the deterministic terms
-      (none, a constant or a constant and trend), k = `lags`
-    - Sᵢⱼ = Σ RᵢₜRⱼₜ' / T, with T the observations of the regression
+    - S_{i,j} = sum(t=1..T, R_{i,t} * R_{j,t}') / T
+
+    with R_{0,t} and R_{1,t} the residuals of Delta Y_t and Y(t-1) on Delta Y(t-1), ...,
+    Delta Y(t-k) and the deterministic terms (none, a constant or a constant and trend),
+    k = `lags`, and T the observations of the regression.
 
     Args:
         data (np.ndarray): The levels, shape `(observations, series)`.
@@ -1136,7 +1174,9 @@ def get_reduced_rank_eigenvalues(
 
     The formula is as follows:
 
-    - λ solves |λ·S₁₁ - S₁₀·S₀₀⁻¹·S₀₁| = 0
+    - Det(lambda * S_{1,1} - S_{1,0} * S_{0,0}^(-1) * S_{0,1}) = 0
+
+    with Det the determinant; the eigenvalues lambda are its solutions.
 
     Args:
         s00 (np.ndarray): S₀₀.
@@ -1169,14 +1209,19 @@ def get_johansen_restriction_test(
 
     The formula is as follows:
 
-    - λ̂₁ ≥ ... ≥ λ̂_N: the eigenvalues of the unrestricted reduced rank regression, see
-      `get_reduced_rank_eigenvalues`, with S₀₀, S₀₁ and S₁₁ from `get_johansen_moments`
-    - Exclusion of series i (β = H·φ, H the identity without column i): λ̃ solves
-      |λ·H'S₁₁H - H'S₁₀S₀₀⁻¹S₀₁H| = 0
-    - Weak exogeneity of series i (α = A·ψ, A the identity without column i, A⊥ = eᵢ): λ̃ are the
-      eigenvalues of the same problem with S₀₀, S₀₁ and S₁₁ replaced by A'S₀₀A, A'S₀₁ and S₁₁
-      each corrected for A⊥'R₀ₜ (the differences of series i)
-    - LR = T·Σ(j=1..r) ln((1 - λ̃ⱼ) / (1 - λ̂ⱼ)), χ² with r degrees of freedom under the restriction
+    - Det(lambda_U * S_{1,1} - S_{1,0} * S_{0,0}^(-1) * S_{0,1}) = 0
+    - Det(lambda_R * H' * S_{1,1} * H - H' * S_{1,0} * S_{0,0}^(-1) * S_{0,1} * H) = 0
+    - LR = T * sum(j=1..r, ln((1 - lambda_{R,j}) / (1 - lambda_{U,j})))
+
+    with lambda_{U,1} >= ... >= lambda_{U,N} the eigenvalues of the unrestricted reduced rank
+    regression (see `get_reduced_rank_eigenvalues`), S_{0,0}, S_{0,1} and S_{1,1} from
+    `get_johansen_moments` and Det the determinant. The second line is the exclusion of
+    series i (beta = H * phi, H the identity without column i). For the weak exogeneity of
+    series i (alpha = A * psi, A the identity without column i and its complement e_i), the
+    restricted eigenvalues lambda_R solve the first problem with S_{0,0}, S_{0,1} and S_{1,1}
+    replaced by A' * S_{0,0} * A, A' * S_{0,1} and S_{1,1}, each corrected for the
+    differences of series i. LR is chi-squared with r degrees of freedom under the
+    restriction.
 
     For more information about the method, see the following papers:
 

@@ -35,8 +35,8 @@ def get_mcclellan_oscillator(
 
     The formula is as follows:
 
-    - McClellan Oscillator = EMA(Advancers - Decliners, short_ema_window) - EMA(Advancers -
-      Decliners, long_ema_window)
+    - McClellan Oscillator = EMA(Advancers - Decliners, `short_ema_window`) - EMA(Advancers - Decliners,
+      `long_ema_window`)
 
     Also known as: McClellan Oscillator.
 
@@ -87,9 +87,11 @@ def get_advancers_decliners(
     yields a simple directional signal for that security: +1 on a day it closed higher than
     the prior day, -1 on a day it closed lower, and 0 on an unchanged day.
 
+    The Signal is +1 when the close rose, -1 when it fell and 0 when it was unchanged.
+
     The formula is as follows:
 
-    - Signal = +1 if Close(t) > Close(t-1), -1 if Close(t) < Close(t-1), else 0
+    - Signal = sign(Close - Close(t-1))
 
     Also known as: advance/decline signal, market breadth (in its traditional, cross-
     sectional form).
@@ -135,11 +137,12 @@ def get_on_balance_volume(
     lead price: a rising OBV alongside flat or falling price signals accumulation that may
     precede a price breakout, and vice versa for a falling OBV.
 
+    The OBV adds the volume when the close rose, subtracts it when the close fell and stays the same when the close
+    was unchanged.
+
     The formula is as follows:
 
-    - OBV(t) = OBV(t-1) + Volume(t), if Close(t) > Close(t-1)
-    - OBV(t) = OBV(t-1) - Volume(t), if Close(t) < Close(t-1)
-    - OBV(t) = OBV(t-1), if Close(t) = Close(t-1)
+    - OBV = OBV(t-1) + sign(Close - Close(t-1)) * Volume
 
     Also known as: OBV.
 
@@ -190,10 +193,11 @@ def get_price_volume_trend(prices_close: pd.Series, volumes: pd.Series) -> pd.Se
     A rising PVT confirms an uptrend carried by volume, and a divergence from price warns
     that the move lacks participation.
 
+    The PVT is 0 on the first date, which has no previous close.
+
     The formula is as follows:
 
-    - PVT(t) = PVT(t-1) + Volume(t) * (Close(t) - Close(t-1)) / Close(t-1)
-    - PVT = 0 on the first observation, which has no previous close
+    - PVT = PVT(t-1) + Volume * (Close - Close(t-1)) / Close(t-1)
 
     Also known as: PVT, Price and Volume Trend, Volume Price Trend.
 
@@ -362,9 +366,11 @@ def get_new_highs_new_lows(prices_close: pd.DataFrame, window: int) -> pd.Series
     window. It is a cross-sectional market breadth indicator, meaning it is calculated
     across the columns (tickers) of the provided data rather than per ticker over time.
 
+    New Highs and New Lows are the numbers of tickers at a `window`-period high and low.
+
     The formula is as follows:
 
-    - New Highs - New Lows = (Number of tickers at a window-period high) - (Number of tickers at a window-period low)
+    - Net New Highs = New Highs - New Lows
 
     A new high is a close above the highest close of the previous window - 1 periods, so
     the highest of the last `window` periods; a close that only equals the previous high is
@@ -409,10 +415,11 @@ def get_chaikin_oscillator(
     flow before they necessarily show up in price, and is typically read as an early signal
     of a change in accumulation/distribution pressure.
 
+    ADL is the Accumulation/Distribution Line.
+
     The formula is as follows:
 
-    - Chaikin Oscillator = EMA(Accumulation/Distribution Line, short_window) - EMA
-      (Accumulation/Distribution Line, long_window)
+    - Chaikin Oscillator = EMA(ADL, `short_window`) - EMA(ADL, `long_window`)
 
     Also known as: Chaikin Oscillator.
 
@@ -471,7 +478,7 @@ def get_chaikin_money_flow(
 
     - Money Flow Multiplier = ((Close - Low) - (High - Close)) / (High - Low)
     - Money Flow Volume = Money Flow Multiplier * Volume
-    - CMF = Sum(Money Flow Volume, window) / Sum(Volume, window)
+    - CMF = Sum(Money Flow Volume, `window`) / Sum(Volume, `window`)
 
     Also known as: CMF, Chaikin Money Flow.
 
@@ -539,9 +546,9 @@ def get_ease_of_movement(
     The formula is as follows:
 
     - Distance Moved = (High(t) + Low(t)) / 2 - (High(t-1) + Low(t-1)) / 2
-    - Box Ratio = (Volume / volume_divisor) / (High - Low)
+    - Box Ratio = (Volume / `volume_divisor`) / (High - Low)
     - Raw EMV = Distance Moved / Box Ratio
-    - EMV = SMA(Raw EMV, window)
+    - EMV = SMA(Raw EMV, `window`)
 
     Also known as: EMV, Ease of Movement.
 
@@ -635,10 +642,12 @@ def get_negative_volume_index(
     low-volume (quiet) days, so tracking price behaviour specifically on those days isolates
     informed trading from the noise of high-volume, crowd-driven days.
 
+    The Index keeps its value of the period before unless the volume fell.
+
     The formula is as follows:
 
-    - Index(t) = Index(t-1) * (1 + (Close(t) / Close(t-1) - 1)) if Volume(t) < Volume(t-1)
-    - Index(t) = Index(t-1) otherwise
+    - Index = Index(t-1) * (1 + (Close / Close(t-1) - 1)) if Volume < Volume(t-1)
+    - Index = Index(t-1) if Volume >= Volume(t-1)
 
     Also known as: NVI, Negative Volume Index.
 
@@ -679,10 +688,12 @@ def get_positive_volume_index(
     Index isolates price behaviour on high-volume (crowd-driven) days, which is traditionally
     read as tracking less-informed, sentiment-driven trading.
 
+    The Index keeps its value of the period before unless the volume rose.
+
     The formula is as follows:
 
-    - Index(t) = Index(t-1) * (1 + (Close(t) / Close(t-1) - 1)) if Volume(t) > Volume(t-1)
-    - Index(t) = Index(t-1) otherwise
+    - Index = Index(t-1) * (1 + (Close / Close(t-1) - 1)) if Volume > Volume(t-1)
+    - Index = Index(t-1) if Volume <= Volume(t-1)
 
     Also known as: PVI, Positive Volume Index.
 
@@ -884,15 +895,19 @@ def get_klinger_volume_oscillator(
     Klinger meant it to catch the long-term flow of money while staying sensitive enough for
     short-term reversals.
 
+    HLC is High + Low + Close.
+
     The formula is as follows:
 
-    - Trend = +1 if High + Low + Close > the previous High + Low + Close, -1 if lower, and the
-      previous Trend if unchanged
-    - dm = High - Low
-    - cm = cm(t-1) + dm if the Trend is unchanged, else dm(t-1) + dm
-    - Volume Force = Volume * |2 * dm / cm - 1| * Trend * 100
-    - KVO = EMA(Volume Force, short_window) - EMA(Volume Force, long_window)
-    - Signal Line = EMA(KVO, signal_window)
+    - Trend = 1 if HLC > HLC(t-1)
+    - Trend = -1 if HLC < HLC(t-1)
+    - Trend = Trend(t-1) if HLC = HLC(t-1)
+    - DM = High - Low
+    - CM = CM(t-1) + DM if Trend = Trend(t-1)
+    - CM = DM(t-1) + DM if Trend != Trend(t-1)
+    - Volume Force = Volume * abs(2 * DM / CM - 1) * Trend * 100
+    - KVO = EMA(Volume Force, `short_window`) - EMA(Volume Force, `long_window`)
+    - Signal Line = EMA(KVO, `signal_window`)
 
     The conventional parameters are 34, 55 and 13 periods.
 
@@ -988,7 +1003,7 @@ def get_market_facilitation_index(
 
     The formula is as follows:
 
-    - Market Facilitation Index = (High - Low) / (Volume / volume_divisor)
+    - Market Facilitation Index = (High - Low) / (Volume / `volume_divisor`)
 
     Also known as: BW MFI, Market Facilitation Index, MARKETFI.
 
@@ -1034,12 +1049,16 @@ def get_williams_accumulation_distribution(
     It uses no volume. Williams traded the divergences: price making a new high while the
     line does not points to distribution, and the other way around.
 
+    AD is the accumulation or distribution of the period, and the WAD starts at 0 on the first observation.
+
     The formula is as follows:
 
-    - True High = max(High, Close(t-1)), True Low = min(Low, Close(t-1))
-    - A/D(t) = Close - True Low if Close > Close(t-1), Close - True High if Close < Close(t-1),
-      else 0
-    - WAD(t) = WAD(t-1) + A/D(t), starting at 0 on the first observation
+    - True High = max(High, Close(t-1))
+    - True Low = min(Low, Close(t-1))
+    - AD = Close - True Low if Close > Close(t-1)
+    - AD = Close - True High if Close < Close(t-1)
+    - AD = 0 if Close = Close(t-1)
+    - WAD = WAD(t-1) + AD
 
     Also known as: WAD, Williams A/D, Williams Accumulation Distribution.
 
@@ -1096,9 +1115,11 @@ def get_relative_volume(volumes: pd.Series, window: int) -> pd.Series:
     volume carries more conviction than one on thin trading, and traders use it to screen for
     stocks "in play".
 
+    The average covers the `window` periods before the current one.
+
     The formula is as follows:
 
-    - RVOL = Volume(t) / SMA(Volume, window)(t-1)
+    - RVOL = Volume / SMA(Volume(t-1), `window`)
 
     The average covers the `window` periods before the current one, so a single spike does
     not raise its own benchmark.
@@ -1150,16 +1171,21 @@ def get_volume_flow_indicator(
     short EMA. Katsanos read a VFI above zero as a bullish flow of money and below zero as a
     bearish one, and divergences from price as early warnings.
 
+    The Volatility is the population standard deviation of the log changes of the Typical Price over 30 periods, and
+    the Average Volume covers the `window` periods before the current one.
+
     The formula is as follows:
 
     - Typical Price = (High + Low + Close) / 3
-    - Volatility = Population Standard Deviation(ln(Typical Price / Typical Price(t-1)), 30)
-    - Cutoff = coefficient * Volatility * Close
-    - Average Volume = SMA(Volume, window)(t-1)
-    - Capped Volume = min(Volume, volume_coefficient * Average Volume)
-    - Signed Volume = +Capped Volume if Typical Price - Typical Price(t-1) > Cutoff, -Capped
-      Volume if it is below -Cutoff, else 0
-    - VFI = EMA(Sum(Signed Volume, window) / Average Volume, smooth_window)
+    - Volatility = StdDev(ln(Typical Price / Typical Price(t-1)), 30)
+    - Cutoff = `coefficient` * Volatility * Close
+    - Average Volume = SMA(Volume(t-1), `window`)
+    - Capped Volume = min(Volume, `volume_coefficient` * Average Volume)
+    - Change = Typical Price - Typical Price(t-1)
+    - Signed Volume = Capped Volume if Change > Cutoff
+    - Signed Volume = -Capped Volume if Change < -Cutoff
+    - Signed Volume = 0 if abs(Change) <= Cutoff
+    - VFI = EMA(Sum(Signed Volume, `window`) / Average Volume, `smooth_window`)
 
     The conventional parameters are a window of 130 days (about six months), a coefficient
     of 0.2, a volume coefficient of 2.5 and a smoothing of 3 periods.
@@ -1257,11 +1283,12 @@ def get_finite_volume_elements(
 
     The formula is as follows:
 
-    - Money Flow = Close - (High + Low) / 2 + Typical Price - Typical Price(t-1), with
-      Typical Price = (High + Low + Close) / 3
-    - Signed Volume = +Volume if Money Flow > cutoff * Close, -Volume if Money Flow < -cutoff
-      * Close, else 0
-    - FVE = Sum(Signed Volume, window) / Sum(Volume, window)
+    - Typical Price = (High + Low + Close) / 3
+    - Money Flow = Close - (High + Low) / 2 + Typical Price - Typical Price(t-1)
+    - Signed Volume = Volume if Money Flow > `cutoff` * Close
+    - Signed Volume = -Volume if Money Flow < -`cutoff` * Close
+    - Signed Volume = 0 if abs(Money Flow) <= `cutoff` * Close
+    - FVE = Sum(Signed Volume, `window`) / Sum(Volume, `window`)
 
     The conventional parameters are 22 periods (a month of trading days) and a cutoff of
     0.3% of the close.
@@ -1329,10 +1356,10 @@ def get_twiggs_money_flow(
 
     The formula is as follows:
 
-    - True High = max(High, Close(t-1)), True Low = min(Low, Close(t-1))
-    - Money Flow Volume = Volume * ((Close - True Low) - (True High - Close)) / (True High -
-      True Low)
-    - TMF = Wilder MA(Money Flow Volume, window) / Wilder MA(Volume, window)
+    - True High = max(High, Close(t-1))
+    - True Low = min(Low, Close(t-1))
+    - Money Flow Volume = Volume * ((Close - True Low) - (True High - Close)) / (True High - True Low)
+    - TMF = Wilder MA(Money Flow Volume, `window`) / Wilder MA(Volume, `window`)
 
     The conventional window is 21 periods.
 
@@ -1393,7 +1420,7 @@ def get_volume_zone_oscillator(
     The formula is as follows:
 
     - Signed Volume = sign(Close - Close(t-1)) * Volume
-    - VZO = EMA(Signed Volume, window) / EMA(Volume, window)
+    - VZO = EMA(Signed Volume, `window`) / EMA(Volume, `window`)
 
     Also known as: VZO, Volume Zone Oscillator.
 
@@ -1447,8 +1474,8 @@ def get_cumulative_force_index(
 
     The formula is as follows:
 
-    - Force(t) = (Close(t) - Close(t-1)) * Volume(t)
-    - CFI(t) = CFI(t-1) + EMA(Force, window)(t)
+    - Force = (Close - Close(t-1)) * Volume
+    - CFI = CFI(t-1) + EMA(Force, `window`)
 
     Also known as: CFI, Cumulative Force Index, Weighted On-Balance Volume (WOBV, with a
     window of 1).
@@ -1547,12 +1574,16 @@ def get_price_volume_rank(prices_close: pd.Series, volumes: pd.Series) -> pd.Ser
     and a falling price on falling volume (4). An unchanged close or volume counts as
     rising. A smoothed rank below 2.5 is read as bullish, above it as bearish.
 
+    The PVR is 1 when both the close and the volume are at least those of the period before, 2 when only the volume is
+    lower, 3 when only the close is lower and 4 when both are lower.
+
     The formula is as follows:
 
-    - PVR = 1 if Close >= Close(t-1) and Volume >= Volume(t-1)
-    - PVR = 2 if Close >= Close(t-1) and Volume < Volume(t-1)
-    - PVR = 3 if Close < Close(t-1) and Volume >= Volume(t-1)
-    - PVR = 4 if Close < Close(t-1) and Volume < Volume(t-1)
+    - Lower Close = 1 if Close < Close(t-1)
+    - Lower Close = 0 if Close >= Close(t-1)
+    - Lower Volume = 1 if Volume < Volume(t-1)
+    - Lower Volume = 0 if Volume >= Volume(t-1)
+    - PVR = 1 + 2 * Lower Close + Lower Volume
 
     Also known as: PVR, Price Volume Rank.
 
@@ -1598,12 +1629,14 @@ def get_volume_profile(
     resistance when price returns to them; the bin with the most volume is the point of
     control.
 
+    The closes are split into `bins` bins between the lowest and highest close, with edges Bin Edge_k for k from 0 to
+    `bins`. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose (Close >
+    Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell (Close < Close(t-1)), and the
+    Total Volume that of all periods whose close lies in the bin.
+
     The formula is as follows:
 
-    - Bin edges = Min(Close) + k * (Max(Close) - Min(Close)) / bins, for k = 0 to bins
-    - Up Volume = Sum(Volume of the periods with Close > Close(t-1) and Close in the bin)
-    - Down Volume = Sum(Volume of the periods with Close < Close(t-1) and Close in the bin)
-    - Total Volume = Sum(Volume of all periods with Close in the bin)
+    - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / `bins`
 
     Also known as: VP, Volume by Price, Volume at Price, Market Profile (in its volume form).
 
@@ -1694,12 +1727,12 @@ def get_buying_selling_pressure(
 
     The formula is as follows:
 
-    - Buying Pressure (raw) = Close - Low, Selling Pressure (raw) = High - Close
-    - Relative Volume = Volume / EMA(Volume, window)
-    - Buying Pressure = EMA(Buying Pressure (raw) / EMA(Buying Pressure (raw), window) *
-      Relative Volume, smooth_window)
-    - Selling Pressure = EMA(Selling Pressure (raw) / EMA(Selling Pressure (raw), window) *
-      Relative Volume, smooth_window)
+    - Raw Buying Pressure = Close - Low
+    - Raw Selling Pressure = High - Close
+    - Relative Volume = Volume / EMA(Volume, `window`)
+    - Buying Pressure = EMA(Raw Buying Pressure / EMA(Raw Buying Pressure, `window`) * Relative Volume, `smooth_window`)
+    - Selling Pressure = EMA(Raw Selling Pressure / EMA(Raw Selling Pressure, `window`) * Relative Volume,
+      `smooth_window`)
 
     Also known as: BASP, BASPN (normalized Buying and Selling Pressure).
 
@@ -1770,15 +1803,18 @@ def get_archer_on_balance_volume(
     potential bottom); a "short run" is one in which the fast average fell (a falling trend
     or a potential top). The rolling minimum and maximum of OBV mark its recent range.
 
+    The Long Run is 1 when the Fast Change is positive and the Slow Change is not zero, else 0; the Short Run is 1 when
+    the Fast Change is negative and the Slow Change is not zero, else 0.
+
     The formula is as follows:
 
-    - OBV = Cumulative Sum(sign(Close - Close(t-1)) * Volume)
-    - Fast Average = EMA(OBV, short_window), Slow Average = EMA(OBV, long_window)
-    - Minimum = Min(OBV, extreme_window), Maximum = Max(OBV, extreme_window)
-    - Long Run = 1 if Fast Average(t) > Fast Average(t - run_window) and Slow Average(t) !=
-      Slow Average(t - run_window), else 0
-    - Short Run = 1 if Fast Average(t) < Fast Average(t - run_window) and Slow Average(t) !=
-      Slow Average(t - run_window), else 0
+    - OBV = OBV(t-1) + sign(Close - Close(t-1)) * Volume
+    - Fast Average = EMA(OBV, `short_window`)
+    - Slow Average = EMA(OBV, `long_window`)
+    - Minimum = Min(OBV, `extreme_window`)
+    - Maximum = Max(OBV, `extreme_window`)
+    - Fast Change = Fast Average - Fast Average(t-`run_window`)
+    - Slow Change = Slow Average - Slow Average(t-`run_window`)
 
     Also known as: AOBV, Archer OBV.
 
@@ -1840,9 +1876,11 @@ def get_volume_z_score(volumes: pd.Series, window: int) -> pd.Series:
     heat map: below -0.5 extremely cold, up to 1 cold, up to 2.5 medium, up to 4 hot and
     above 4 extremely hot.
 
+    The average and standard deviation cover the `window` periods before the current one.
+
     The formula is as follows:
 
-    - Z = (Volume(t) - SMA(Volume, window)(t-1)) / StdDev(Volume, window)(t-1)
+    - Z = (Volume - SMA(Volume(t-1), `window`)) / StdDev(Volume(t-1), `window`)
 
     The average and the sample standard deviation (ddof=1) cover the `window` periods before
     the current one, as the Relative Volume does, so a single spike does not raise its own
@@ -1891,8 +1929,8 @@ def get_time_segmented_volume(
 
     The formula is as follows:
 
-    - TSV = Σ (Close(t) - Close(t-1)) * Volume(t), over the window
-    - Signal Line = SMA(TSV, signal_window)
+    - TSV = Sum((Close - Close(t-1)) * Volume, `window`)
+    - Signal Line = SMA(TSV, `signal_window`)
 
     Also known as: TSV, Time Segmented Volume.
 

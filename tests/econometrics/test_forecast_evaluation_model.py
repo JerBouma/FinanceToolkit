@@ -937,3 +937,13 @@ def test_get_stationary_bootstrap_variance_weighs_the_autocovariances():
         expected,
         rtol=1e-12,
     )
+
+
+@pytest.mark.parametrize("model", ["garch", "gaussian", "ewma"])
+def test_a_constant_series_has_no_probability_integral_transform(model):
+    returns = pd.Series(0.0, index=pd.period_range("2020-01-01", periods=300, freq="D"))
+
+    with pytest.raises(ValueError, match="C has constant returns"):
+        forecast_evaluation_model.get_probability_integral_transform(
+            returns.rename("C"), model, 200, 0.94, 100, "garch", "normal"
+        )

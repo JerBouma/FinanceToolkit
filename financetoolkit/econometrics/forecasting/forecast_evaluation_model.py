@@ -673,6 +673,13 @@ def get_probability_integral_transform(
 
     clean_returns = returns.dropna()
 
+    # A constant series has no volatility to forecast: every model divides by 0, and the
+    # GARCH fit hands LAPACK a zero scale.
+    if len(clean_returns) > 1 and (clean_returns == clean_returns.iloc[0]).all():
+        raise ValueError(
+            f"{returns.name} has constant returns, so there is no volatility to forecast."
+        )
+
     if model == "gaussian":
         window = clean_returns.rolling(window=window_size)
         return pd.Series(

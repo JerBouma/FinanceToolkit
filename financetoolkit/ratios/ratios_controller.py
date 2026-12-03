@@ -7751,7 +7751,7 @@ class Ratios:
         - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate
           Investment." Review of Financial Studies, 20(5), 1429-1460.
         - Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment Option."
-          Journal of Financial Economics, 42(2), 257-287.
+          Journal of Financial Economics, 42(2), 259-287.
         - Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity." Journal of
           Financial and Quantitative Analysis, 47(2), 333-364.
         - Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the Cross-Section of Stock
@@ -7765,7 +7765,7 @@ class Ratios:
         - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate Investment." Review
           of Financial Studies, 20(5), 1429-1460.
         - Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment Option." Journal of Financial
-          Economics, 42(2), 257-287.
+          Economics, 42(2), 259-287.
         - Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity." Journal of Financial and
           Quantitative Analysis, 47(2), 333-364.
         - Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the Cross-Section of Stock Returns." The

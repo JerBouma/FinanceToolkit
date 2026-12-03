@@ -3218,11 +3218,11 @@ class ValuationModels:
 
         Which returns:
 
-        |                                              |       2020 |        2021 |        2022 |        2023 |
-        |:---------------------------------------------|-----------:|------------:|------------:|------------:|
-        | Selling, General and Administrative Expenses | 2.4709e+10 | 2.5224e+10  | 2.7725e+10  | 3.0334e+10  |
-        | Organization Capital                         | 9.8836e+10 | 1.15146e+11 | 1.31916e+11 | 1.46221e+11 |
-        | Organization Capital to Assets               | 0.328      | 0.345       | 0.3616      | 0.3549      |
+        |                                              |        2022 |        2023 |        2024 |        2025 |
+        |:---------------------------------------------|------------:|------------:|------------:|------------:|
+        | Selling, General and Administrative Expenses | 2.7725e+10  | 3.0334e+10  | 3.2065e+10  | 3.2877e+10  |
+        | Organization Capital                         | 1.60166e+11 | 1.70518e+11 | 1.81312e+11 | 1.91106e+11 |
+        | Organization Capital to Assets               | 0.439       | 0.4139      | 0.354       | 0.3087      |
         """
         if not 0 < depreciation_rate < 1:
             raise InvalidArgumentError(

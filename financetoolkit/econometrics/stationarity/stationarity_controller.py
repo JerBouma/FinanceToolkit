@@ -967,12 +967,8 @@ class StationarityEconometrics:
 
         |               |   Intercept |   Slope |   Slope Standard Error |   Slope P-Value |
         |:--------------|------------:|--------:|-----------------------:|----------------:|
-        | ('KO', 'PEP') |      35.95  |  0.1389 |                 0.0687 |          0.0431 |
-        | ('PEP', 'KO') |     117.556 |  0.4902 |                 0.2451 |          0.0455 |
-        |               |   Intercept |   Slope |   Slope Standard Error |   Slope P-Value |
-        |:--------------|------------:|--------:|-----------------------:|----------------:|
-        | ('KO', 'PEP') |      35.95  |  0.1389 |                 0.0687 |          0.0431 |
-        | ('PEP', 'KO') |     117.556 |  0.4902 |                 0.2451 |          0.0455 |
+        | ('KO', 'PEP') |      35.951 |  0.1389 |                 0.0687 |          0.0431 |
+        | ('PEP', 'KO') |     117.559 |  0.4902 |                 0.2451 |          0.0455 |
         """
         check_option(
             "method",
@@ -1124,11 +1120,7 @@ class StationarityEconometrics:
         |               |   F Statistic |   F Upper Bound 5% | Bounds Decision (5%)   |   Long-Run Coefficient |
         |:--------------|--------------:|-------------------:|:-----------------------|-----------------------:|
         | ('KO', 'PEP') |        0.1158 |               5.73 | Not Cointegrated       |                 0.0174 |
-        | ('PEP', 'KO') |        1.5995 |               5.73 | Not Cointegrated       |                -0.5912 |
-        |               |   F Statistic |   F Upper Bound 5% | Bounds Decision (5%)   |   Long-Run Coefficient |
-        |:--------------|--------------:|-------------------:|:-----------------------|-----------------------:|
-        | ('KO', 'PEP') |        0.1158 |               5.73 | Not Cointegrated       |                 0.0174 |
-        | ('PEP', 'KO') |        1.5995 |               5.73 | Not Cointegrated       |                -0.5912 |
+        | ('PEP', 'KO') |        1.5994 |               5.73 | Not Cointegrated       |                -0.5913 |
         """
         period = period if period else "daily"
         prices = self._get_series_column(period, column)
@@ -1256,8 +1248,8 @@ class StationarityEconometrics:
 
         |     |   Exclusion Statistic |   Exclusion P-Value |   Weak Exogeneity Statistic |   Weak Exogeneity P-Value |
         |:----|----------------------:|--------------------:|----------------------------:|--------------------------:|
-        | KO  |                1.0152 |              0.3137 |                      3.5955 |                    0.0579 |
-        | PEP |                3.8687 |              0.0492 |                      6.4528 |                    0.0111 |
+        | KO  |                1.0151 |              0.3137 |                      3.5952 |                    0.0579 |
+        | PEP |                3.8688 |              0.0492 |                      6.4527 |                    0.0111 |
         """
         period = period if period else "daily"
         tickers = self._get_tickers(include_benchmark=include_benchmark)

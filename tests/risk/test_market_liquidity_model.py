@@ -894,3 +894,171 @@ def test_the_rolling_amihud_illiquidity_is_that_of_the_last_returns():
             returns["B"].iloc[-21:], dollar_volume["B"].iloc[-21:]
         )
     )
+
+
+def _trading_days(count: int) -> pd.PeriodIndex:
+    days = pd.period_range("2024-01-01", periods=count * 2, freq="D")
+    return pd.PeriodIndex(
+        [day for day in days if day.to_timestamp().weekday() < 5][:count], freq="D"
+    )
+
+
+def test_the_pastor_stambaugh_gamma_matches_ordinary_least_squares():
+    import statsmodels.api as sm  # noqa: PLC0415
+
+    rng = np.random.default_rng(3)
+    index = _trading_days(250)
+    market = pd.Series(rng.normal(0, 0.01, 250), index=index)
+    returns = (0.8 * market + rng.normal(0, 0.015, 250)).rename("A")
+    dollar_volume = pd.Series(rng.uniform(1e6, 5e6, 250), index=index, name="A")
+
+    gamma = market_liquidity_model.get_pastor_stambaugh_liquidity(
+        returns, market, dollar_volume, scale=1_000_000
+    )
+
+    month = index.asfreq("M") == pd.Period("2024-03", "M")
+    excess = (returns - market)[month].to_numpy()
+    design = np.column_stack(
+        [
+            np.ones(month.sum() - 1),
+            returns[month].to_numpy()[:-1],
+            np.sign(excess[:-1]) * dollar_volume[month].to_numpy()[:-1] / 1e6,
+        ]
+    )
+    expected = sm.OLS(excess[1:], design).fit().params[2]
+
+    assert gamma.loc[pd.Period("2024-03", "M")] == pytest.approx(expected)
+    # A month needs 15 pairs of days.
+    short = market_liquidity_model.get_pastor_stambaugh_liquidity(
+        returns.iloc[:10], market, dollar_volume.iloc[:10]
+    )
+    assert short.isna().all()
+
+
+def test_the_fht_spread_by_hand():
+    index = _trading_days(21)
+    returns = pd.Series(
+        np.tile([0.01, -0.01, 0.0, 0.02, 0.0, -0.015, 0.005], 3), index=index
+    )
+
+    spread = market_liquidity_model.get_fong_holden_trzcinka_spread(returns)
+    month = returns[index.asfreq("M") == index.asfreq("M")[0]]
+    zeros = (month == 0).mean()
+
+    assert spread.iloc[0] == pytest.approx(
+        2 * month.std() * stats.norm.ppf((1 + zeros) / 2)
+    )
+
+
+def test_the_price_delay_matches_ordinary_least_squares():
+    import statsmodels.api as sm  # noqa: PLC0415
+
+    rng = np.random.default_rng(5)
+    weeks = pd.period_range("2015-01-02", periods=260, freq="W")
+    market = pd.Series(rng.normal(0, 0.02, 260), index=weeks)
+    returns = (
+        0.5 * market + 0.3 * market.shift(1).fillna(0) + rng.normal(0, 0.02, 260)
+    ).rename("A")
+    lags = pd.concat([market.shift(lag) for lag in range(5)], axis=1)
+    data = pd.concat([returns, lags], axis=1).dropna()
+    year = data.index.asfreq("Y") == pd.Period("2017", "Y")
+    unrestricted = sm.OLS(
+        data[year].iloc[:, 0], sm.add_constant(data[year].iloc[:, 1:])
+    ).fit()
+    restricted = sm.OLS(
+        data[year].iloc[:, 0], sm.add_constant(data[year].iloc[:, 1])
+    ).fit()
+    slopes, t_values = (
+        unrestricted.params.to_numpy()[1:],
+        unrestricted.tvalues.to_numpy()[1:],
+    )
+    weights = np.arange(1, 5)
+
+    expected = {
+        "d1": 1 - restricted.rsquared / unrestricted.rsquared,
+        "d2": (weights * slopes[1:]).sum() / slopes.sum(),
+        "d3": (weights * t_values[1:]).sum() / t_values.sum(),
+    }
+    for method, value in expected.items():
+        delay = market_liquidity_model.get_price_delay(returns, market, method=method)
+        assert delay.loc[pd.Period("2017", "Y")] == pytest.approx(value)
+
+
+def test_the_liquidity_ratios_by_hand():
+    index = _trading_days(5)
+    close = pd.Series([10.0, 10.5, 10.2, 10.2, 11.0], index=index)
+    volume = pd.Series([100.0, 200.0, 0.0, 400.0, 500.0], index=index)
+    returns = close.pct_change()
+    dollar_volume = close * volume
+
+    amivest = market_liquidity_model.get_amivest_liquidity(
+        returns, dollar_volume, scale=1
+    )
+    assert amivest.iloc[0] == pytest.approx(
+        dollar_volume.iloc[1:].sum() / returns.abs().sum()
+    )
+
+    martin = market_liquidity_model.get_martin_liquidity(close, volume, scale=1)
+    # The day without volume is left out, so the change after it is from 10.5.
+    assert martin.iloc[0] == pytest.approx(0.5**2 / 200 + 0.3**2 / 400 + 0.8**2 / 500)
+
+    invariance = market_liquidity_model.get_invariance_illiquidity(
+        returns, dollar_volume
+    )
+    assert invariance.iloc[0] == pytest.approx(
+        np.cbrt(returns.var() / dollar_volume.iloc[1:].mean())
+    )
+
+    shares = pd.Series(1_000.0, index=index)
+    turnover = volume / shares
+    ratio = market_liquidity_model.get_return_to_turnover(returns, turnover)
+    assert ratio.iloc[0] == pytest.approx(
+        (returns.abs() / turnover.where(turnover > 0)).dropna().mean()
+    )
+
+    hui_heubel = market_liquidity_model.get_hui_heubel_liquidity(
+        close + 0.1, close - 0.1, close, volume, shares, period="monthly"
+    )
+    assert hui_heubel.iloc[0] == pytest.approx(
+        (11.1 / 9.9 - 1) / (dollar_volume.sum() / (1_000 * close.mean()))
+    )
+
+
+def test_the_zero_trading_days_and_liu_measure_by_hand():
+    index = _trading_days(20)
+    returns = pd.Series([0.0, 0.01] * 10, index=index)
+    volume = pd.Series([0.0] + [100.0] * 19, index=index)
+    turnover = volume / 10_000
+
+    zero_return = market_liquidity_model.get_zero_trading_days(returns, volume)
+    zero_volume = market_liquidity_model.get_zero_trading_days(
+        returns, volume, method="zero_volume"
+    )
+    liu = market_liquidity_model.get_zero_trading_days(
+        returns, volume, turnover, method="liu"
+    )
+
+    days = (index.asfreq("M") == index.asfreq("M")[0]).sum()
+    first = index.asfreq("M") == index.asfreq("M")[0]
+    assert zero_return.iloc[0] == pytest.approx((returns[first] == 0).mean())
+    assert zero_volume.iloc[0] == pytest.approx(1 / days)
+    assert liu.iloc[0] == pytest.approx(
+        (1 + (1 / turnover[first].sum()) / 480_000) * 21 / days
+    )
+
+
+def test_the_turnover_variability():
+    months = pd.period_range("2020-01", periods=8, freq="M")
+    turnover = pd.DataFrame(
+        {"A": [0.1, 0.2, 0.15, 0.3, 0.1, 0.2, 0.25, 0.1]}, index=months
+    )
+
+    volatility = market_liquidity_model.get_turnover_variability(turnover, window=4)
+    variation = market_liquidity_model.get_turnover_variability(
+        turnover, window=4, method="coefficient_of_variation"
+    )
+
+    window = turnover["A"].iloc[-4:]
+    assert volatility["A"].iloc[-1] == pytest.approx(window.std())
+    assert variation["A"].iloc[-1] == pytest.approx(window.std() / window.mean())
+    assert np.isnan(volatility["A"].iloc[2])

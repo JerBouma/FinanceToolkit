@@ -824,3 +824,32 @@ def get_paired_windows(
     ):
         rows = np.asarray((periods > end - window) & (periods <= end))
         yield end, asset[rows], market[rows]
+
+
+def apply_per_column(function, frame: pd.DataFrame, *others, **kwargs) -> pd.DataFrame:
+    """
+    Apply a function of one asset to every column of a DataFrame, passing the same column of
+    every DataFrame in `others` and anything else (a market's Series, a period) as it is.
+
+    Args:
+        function (Callable): The function of one asset, taking a Series first.
+        frame (pd.DataFrame): The assets as columns.
+        *others: The further positional arguments.
+        **kwargs: The keyword arguments.
+
+    Returns:
+        pd.DataFrame: The results per asset as columns.
+    """
+    return pd.DataFrame(
+        {
+            column: function(
+                frame[column],
+                *(
+                    other[column] if isinstance(other, pd.DataFrame) else other
+                    for other in others
+                ),
+                **kwargs,
+            )
+            for column in frame.columns
+        }
+    )

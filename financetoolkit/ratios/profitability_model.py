@@ -1003,3 +1003,154 @@ def get_cash_return_on_equity(
         float | pd.Series: The cash return on equity.
     """
     return operating_cash_flow / average_total_equity
+
+
+def get_tax_to_book_income_ratio(
+    income_tax_expense: pd.Series | pd.DataFrame,
+    deferred_income_tax: pd.Series | pd.DataFrame,
+    net_income: pd.Series | pd.DataFrame,
+    statutory_tax_rate: float = 0.21,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the taxable income to book income ratio of Lev and Nissim (2004): the income on the tax return,
+    estimated from the current tax expense, against the net income of the income statement.
+
+    The formula is as follows:
+
+        Taxable Income = (Income Tax Expense - Deferred Income Tax) / Statutory Tax Rate
+
+        Tax to Book Income = Taxable Income / Net Income
+
+    The current tax expense is the income tax expense less its deferred part. A net income
+    of zero or less gives NaN.
+
+    Also known as: tax-to-book income ratio, taxable income to book income, Tax.
+
+    Args:
+        income_tax_expense (float or pd.Series): Income tax expense.
+        deferred_income_tax (float or pd.Series): The deferred part of the income tax
+            expense (the cash flow statement adjustment).
+        net_income (float or pd.Series): Net income.
+        statutory_tax_rate (float, optional): The statutory tax rate. Defaults to 0.21.
+
+    Returns:
+        float | pd.Series: The tax to book income ratio.
+    """
+    taxable_income = (income_tax_expense - deferred_income_tax) / statutory_tax_rate
+
+    return taxable_income / net_income.where(net_income > 0)
+
+
+def get_tax_expense_surprise(
+    income_tax_expense: pd.Series | pd.DataFrame,
+    previous_income_tax_expense: pd.Series | pd.DataFrame,
+    previous_total_assets: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the tax expense surprise of Thomas and Zhang (2011): the change in the income tax expense against the
+    same period a year earlier, scaled by the total assets then.
+
+    The formula is as follows:
+
+        Tax Expense Surprise = (Income Tax Expense_t - Income Tax Expense_(t-1 year)) /
+            Total Assets_(t-1 year)
+
+    Total assets of zero or less give NaN.
+
+    Also known as: tax expense surprise, ΔTax, ChTax.
+
+    Args:
+        income_tax_expense (float or pd.Series): Income tax expense of the period.
+        previous_income_tax_expense (float or pd.Series): Income tax expense of the same
+            period a year earlier.
+        previous_total_assets (float or pd.Series): Total assets a year earlier.
+
+    Returns:
+        float | pd.Series: The tax expense surprise.
+    """
+    return (income_tax_expense - previous_income_tax_expense) / (
+        previous_total_assets.where(previous_total_assets > 0)
+    )
+
+
+def get_dirty_surplus(
+    change_in_book_equity: pd.Series | pd.DataFrame,
+    net_income: pd.Series | pd.DataFrame,
+    dividends: pd.Series | pd.DataFrame,
+    net_stock_issued: pd.Series | pd.DataFrame,
+    previous_book_equity: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the dirty surplus: the change in book equity that neither the net income nor the transactions with
+    shareholders explain, relative to the book equity at the start of the period.
+
+    Under clean surplus accounting the book equity grows by the net income less the net
+    payout to shareholders; the rest passes through other comprehensive income (currency
+    translation, pension and hedge remeasurements) or other direct equity entries.
+
+    The formula is as follows:
+
+        Dirty Surplus = (ΔBook Equity - (Net Income - |Dividends Paid| + Net Stock Issued)) /
+            Book Equity_(t-1)
+
+    Passing the change in accumulated other comprehensive income as change_in_book_equity,
+    with zero net income, dividends and stock issued, gives the other comprehensive income
+    of the period. A book equity of zero or less gives NaN.
+
+    Also known as: dirty surplus accounting, other comprehensive income to equity, RDS.
+
+    Args:
+        change_in_book_equity (float or pd.Series): The change in book equity over the period.
+        net_income (float or pd.Series): Net income.
+        dividends (float or pd.Series): Dividends paid as reported (negative), of which the
+            magnitude is used.
+        net_stock_issued (float or pd.Series): Stock issued minus stock repurchased.
+        previous_book_equity (float or pd.Series): Book equity at the start of the period.
+
+    Returns:
+        float | pd.Series: The dirty surplus as a share of the starting book equity.
+    """
+    clean_surplus = net_income - abs(dividends) + net_stock_issued
+
+    return (change_in_book_equity - clean_surplus) / previous_book_equity.where(
+        previous_book_equity > 0
+    )
+
+
+def get_research_and_development_adjusted_operating_profitability(
+    revenue: pd.Series | pd.DataFrame,
+    cost_of_goods_sold: pd.Series | pd.DataFrame,
+    selling_general_and_administrative_expenses: pd.Series | pd.DataFrame,
+    total_assets: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the operating profitability of Ball, Gerakos, Linnainmaa and Nikolaev (2015): the operating profit
+    before research and development over the total assets.
+
+    The formula is as follows:
+
+        Operating Profitability = (Revenue - Cost of Goods Sold - (Selling, General and
+            Administrative Expenses - Research and Development Expenses)) / Total Assets
+
+    The selling, general and administrative expenses of Compustat include research and
+    development, which Ball et al. add back. The statements here report it separately, so
+    only the selling, general and administrative expenses without it are deducted. Total
+    assets of zero or less give NaN.
+
+    Also known as: Ball operating profitability, R&D-adjusted operating profitability.
+
+    Args:
+        revenue (float or pd.Series): Revenue.
+        cost_of_goods_sold (float or pd.Series): Cost of goods sold.
+        selling_general_and_administrative_expenses (float or pd.Series): Selling, general
+            and administrative expenses without research and development.
+        total_assets (float or pd.Series): Total assets.
+
+    Returns:
+        float | pd.Series: The operating profitability.
+    """
+    operating_profit = (
+        revenue - cost_of_goods_sold - selling_general_and_administrative_expenses
+    )
+
+    return operating_profit / total_assets.where(total_assets > 0)

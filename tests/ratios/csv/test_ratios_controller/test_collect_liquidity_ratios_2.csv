@@ -23,6 +23,12 @@ AAPL,Short Term Coverage Ratio,Lag 3,,,,0.1936
 AAPL,Defensive Interval Ratio,Lag 1,,-0.3328,-0.2,0.2208
 AAPL,Defensive Interval Ratio,Lag 2,,,-0.4662,-0.0234
 AAPL,Defensive Interval Ratio,Lag 3,,,,-0.3483
+AAPL,Cash to Assets,Lag 1,,-0.3644,-0.2327,0.2749
+AAPL,Cash to Assets,Lag 2,,,-0.5123,-0.0217
+AAPL,Cash to Assets,Lag 3,,,,-0.3782
+AAPL,Asset Tangibility,Lag 1,,-0.1709,-0.0578,0.1231
+AAPL,Asset Tangibility,Lag 2,,,-0.2188,0.0581
+AAPL,Asset Tangibility,Lag 3,,,,-0.1227
 MSFT,Current Ratio,Lag 1,,-0.1732,-0.142,-0.0087
 MSFT,Current Ratio,Lag 2,,,-0.2906,-0.1494
 MSFT,Current Ratio,Lag 3,,,,-0.2968
@@ -47,3 +53,9 @@ MSFT,Short Term Coverage Ratio,Lag 3,,,,0.0314
 MSFT,Defensive Interval Ratio,Lag 1,,-0.1079,-0.2375,-0.0158
 MSFT,Defensive Interval Ratio,Lag 2,,,-0.3198,-0.2496
 MSFT,Defensive Interval Ratio,Lag 3,,,,-0.3306
+MSFT,Cash to Assets,Lag 1,,-0.1387,-0.2643,-0.0594
+MSFT,Cash to Assets,Lag 2,,,-0.3664,-0.308
+MSFT,Cash to Assets,Lag 3,,,,-0.404
+MSFT,Asset Tangibility,Lag 1,,-0.0589,-0.1386,-0.014
+MSFT,Asset Tangibility,Lag 2,,,-0.1893,-0.1507
+MSFT,Asset Tangibility,Lag 3,,,,-0.2007

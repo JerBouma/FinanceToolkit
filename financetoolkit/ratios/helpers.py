@@ -3,6 +3,7 @@
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.statistics_model import shift_periods
 
 logger = logger_model.get_logger()
 
@@ -193,3 +194,23 @@ def report_unreported_interest_paid(
             ratio_name,
             ", ".join(unreported.index[unreported].astype(str)),
         )
+
+
+def expected_change(values: pd.DataFrame, year: int) -> pd.DataFrame:
+    """
+    The change of a statement item against the average of the two years before (or the year
+    before when only that is known), as a decimal, the expected change of Abarbanell and
+    Bushee (1997); an expectation of zero or less gives NaN.
+
+    Args:
+        values (pd.DataFrame): The item per ticker (rows) and period (columns).
+        year (int): The number of periods in a year (4 for quarterly data).
+
+    Returns:
+        pd.DataFrame: The change against the expectation.
+    """
+    previous = shift_periods(values, year)
+    expected = ((previous + shift_periods(values, 2 * year)) / 2).fillna(previous)
+    expected = expected.where(expected > 0)
+
+    return (values - expected) / expected

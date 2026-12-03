@@ -203,3 +203,95 @@ def get_short_term_coverage_ratio(
         float | pd.Series: The short term coverage ratio value.
     """
     return operating_cash_flow / short_term_debt
+
+
+def get_cash_to_assets_ratio(
+    cash_and_short_term_investments: pd.Series | pd.DataFrame,
+    total_assets: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the cash to assets ratio of Palazzo (2012): the share of the assets a company holds as cash and
+    short-term investments.
+
+    The formula is as follows:
+
+        Cash to Assets = Cash and Short Term Investments / Total Assets
+
+    Total assets of zero or less give NaN.
+
+    Also known as: cash holdings, cash ratio to assets, cash intensity.
+
+    Args:
+        cash_and_short_term_investments (float or pd.Series): Cash and short-term investments.
+        total_assets (float or pd.Series): Total assets.
+
+    Returns:
+        float | pd.Series: The cash to assets ratio.
+    """
+    return cash_and_short_term_investments / total_assets.where(total_assets > 0)
+
+
+def get_asset_liquidity(
+    cash_and_short_term_investments: pd.Series | pd.DataFrame,
+    receivables: pd.Series | pd.DataFrame,
+    inventory: pd.Series | pd.DataFrame,
+    property_plant_and_equipment: pd.Series | pd.DataFrame,
+    total_current_assets: pd.Series | pd.DataFrame,
+    goodwill_and_intangible_assets: pd.Series | pd.DataFrame,
+    total_assets: pd.Series | pd.DataFrame,
+    scale: pd.Series | pd.DataFrame,
+    method: str = "tangibility",
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the liquidation value of a company's assets as a share of its assets: the asset tangibility of
+    Berger, Ofek and Swary (1996) or the asset liquidity of Gopalan, Kadan and Pevzner (2012).
+
+    The formula for the asset tangibility is as follows:
+
+        Tangibility = (Cash and Short Term Investments + 0.715 * Receivables + 0.547 *
+            Inventory + 0.535 * Property, Plant and Equipment) / Scale
+
+    The formula for the asset liquidity is as follows:
+
+        Asset Liquidity = (Cash and Short Term Investments + 0.75 * (Total Current Assets -
+            Cash and Short Term Investments) + 0.5 * (Total Assets - Total Current Assets -
+            Goodwill and Intangible Assets)) / Scale
+
+    The weights are the cents a dollar of each asset fetches in a liquidation. A scale of
+    zero or less gives NaN.
+
+    Also known as: tangibility, liquidation value, asset redeployability.
+
+    Args:
+        cash_and_short_term_investments (float or pd.Series): Cash and short-term investments.
+        receivables (float or pd.Series): Net receivables.
+        inventory (float or pd.Series): Inventory (0 for a company without one).
+        property_plant_and_equipment (float or pd.Series): Net property, plant and equipment.
+        total_current_assets (float or pd.Series): Total current assets.
+        goodwill_and_intangible_assets (float or pd.Series): Goodwill and intangible assets
+            (0 for a company without them).
+        total_assets (float or pd.Series): Total assets.
+        scale (float or pd.Series): What the liquidation value is divided by, such as the
+            total assets or the market value of the assets.
+        method (str, optional): The measure. Options are: "tangibility" (the asset
+            tangibility), "liquidity" (the asset liquidity). Defaults to "tangibility".
+
+    Returns:
+        float | pd.Series: The asset tangibility or liquidity as a share of the scale.
+    """
+    if method == "tangibility":
+        liquidation_value = (
+            cash_and_short_term_investments
+            + 0.715 * receivables
+            + 0.547 * inventory
+            + 0.535 * property_plant_and_equipment
+        )
+    else:
+        liquidation_value = (
+            cash_and_short_term_investments
+            + 0.75 * (total_current_assets - cash_and_short_term_investments)
+            + 0.5
+            * (total_assets - total_current_assets - goodwill_and_intangible_assets)
+        )
+
+    return liquidation_value / scale.where(scale > 0)

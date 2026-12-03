@@ -5,6 +5,7 @@ __docformat__ = "google"
 
 import pandas as pd
 
+from financetoolkit.ratios.helpers import expected_change
 from financetoolkit.utilities.statistics_model import shift_periods
 
 
@@ -904,3 +905,243 @@ def get_cash_turnover_ratio(
     return sales / average_cash_and_short_term_investments.where(
         average_cash_and_short_term_investments > 0
     )
+
+
+def get_fixed_asset_age(
+    depreciation_and_amortization: pd.Series | pd.DataFrame,
+    property_plant_and_equipment: pd.Series | pd.DataFrame,
+    accumulated_depreciation: pd.Series | pd.DataFrame,
+    gross_property_plant_and_equipment: pd.Series | pd.DataFrame,
+    method: str = "depreciation_rate",
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate how fast the fixed assets are written off and how old they are: the depreciation rate, the average
+    age, the useful life and the remaining life of the property, plant and equipment.
+
+    The formulas are as follows:
+
+        Depreciation Rate = Depreciation and Amortization / Net Property, Plant and Equipment
+
+        Average Age = Accumulated Depreciation / Depreciation and Amortization
+
+        Useful Life = Gross Property, Plant and Equipment / Depreciation and Amortization
+
+        Remaining Life = Net Property, Plant and Equipment / Depreciation and Amortization
+
+    A depreciation or property, plant and equipment of zero or less gives NaN.
+
+    Also known as: depreciation rate, average age of fixed assets, asset age.
+
+    Args:
+        depreciation_and_amortization (float or pd.Series): Depreciation and amortization of
+            the period (a year).
+        property_plant_and_equipment (float or pd.Series): Net property, plant and equipment.
+        accumulated_depreciation (float or pd.Series): Accumulated depreciation (a positive
+            amount).
+        gross_property_plant_and_equipment (float or pd.Series): Gross property, plant and
+            equipment.
+        method (str, optional): The measure. Options are: "depreciation_rate", "average_age",
+            "useful_life", "remaining_life". Defaults to "depreciation_rate".
+
+    Returns:
+        float | pd.Series: The depreciation rate (a decimal) or the age or life in years.
+    """
+    depreciation = depreciation_and_amortization.where(
+        depreciation_and_amortization > 0
+    )
+
+    if method == "depreciation_rate":
+        return depreciation_and_amortization / property_plant_and_equipment.where(
+            property_plant_and_equipment > 0
+        )
+    if method == "average_age":
+        return abs(accumulated_depreciation) / depreciation
+    if method == "useful_life":
+        return gross_property_plant_and_equipment / depreciation
+
+    return property_plant_and_equipment / depreciation
+
+
+def get_net_long_term_asset_turnover(
+    sales: pd.Series | pd.DataFrame,
+    average_net_long_term_assets: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the net long-term asset turnover of Palepu, Healy and Peek: the revenue per unit of long-term assets
+    net of the long-term liabilities that bear no interest.
+
+    The formula is as follows:
+
+        Net Long-Term Asset Turnover = Revenue / Average Net Long-Term Assets
+
+        Net Long-Term Assets = (Total Assets - Total Current Assets) - (Total Non Current
+            Liabilities - Long Term Debt)
+
+    Net long-term assets of zero or less give NaN.
+
+    Also known as: net long-term asset turnover, NLTA turnover.
+
+    Args:
+        sales (float or pd.Series): Revenue.
+        average_net_long_term_assets (float or pd.Series): Average net long-term assets.
+
+    Returns:
+        float | pd.Series: The net long-term asset turnover.
+    """
+    return sales / average_net_long_term_assets.where(average_net_long_term_assets > 0)
+
+
+def get_fundamental_signals(
+    inventory: pd.DataFrame,
+    receivables: pd.DataFrame,
+    revenue: pd.DataFrame,
+    gross_profit: pd.DataFrame,
+    selling_general_and_administrative_expenses: pd.DataFrame,
+    effective_tax_rate: pd.DataFrame,
+    earnings_per_share: pd.DataFrame,
+    share_price: pd.DataFrame,
+    year: int = 1,
+) -> pd.DataFrame:
+    """
+    Calculate the fundamental signals of Lev and Thiagarajan (1993) as Abarbanell and Bushee (1997) define them:
+    the growth of inventory, receivables, gross margin and overhead against the growth of the sales, and the change
+    of the effective tax rate, each a sign of earnings that will not last when positive.
+
+    The formula is as follows:
+
+        - %ΔX = (X_t - E[X_t]) / E[X_t], E[X_t] = (X_(t-1) + X_(t-2)) / 2
+        - Inventory = %ΔInventory - %ΔSales
+        - Receivables = %ΔReceivables - %ΔSales
+        - Gross Margin = %ΔSales - %ΔGross Profit
+        - Selling and Administrative = %ΔSG&A - %ΔSales
+        - Effective Tax Rate = (Mean ETR_(t-1 .. t-3) - ETR_t) * (EPS_t - EPS_(t-1)) / Price_(t-1)
+
+    The expectation is the average of the two years before, or the year before when only
+    that is known; an expectation of zero or less gives NaN.
+
+    Also known as: Abarbanell-Bushee signals, Lev-Thiagarajan signals, GrSaleToGrInv.
+
+    Args:
+        inventory (pd.DataFrame): Inventory per ticker (rows) and period (columns).
+        receivables (pd.DataFrame): Net receivables.
+        revenue (pd.DataFrame): Revenue of the year.
+        gross_profit (pd.DataFrame): Gross profit of the year.
+        selling_general_and_administrative_expenses (pd.DataFrame): Selling, general and
+            administrative expenses of the year.
+        effective_tax_rate (pd.DataFrame): Income tax expense over income before tax.
+        earnings_per_share (pd.DataFrame): Earnings per share of the year.
+        share_price (pd.DataFrame): Share price at the end of each period.
+        year (int, optional): The number of periods in a year (4 for quarterly data with
+            trailing twelve month flows). Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The signals per ticker and signal (rows) and period (columns).
+    """
+    signals = {
+        "Inventory": expected_change(inventory, year) - expected_change(revenue, year),
+        "Receivables": expected_change(receivables, year)
+        - expected_change(revenue, year),
+        "Gross Margin": expected_change(revenue, year)
+        - expected_change(gross_profit, year),
+        "Selling and Administrative": expected_change(
+            selling_general_and_administrative_expenses, year
+        )
+        - expected_change(revenue, year),
+        "Effective Tax Rate": (
+            sum(shift_periods(effective_tax_rate, year * lag) for lag in (1, 2, 3)) / 3
+            - effective_tax_rate
+        )
+        * (earnings_per_share - shift_periods(earnings_per_share, year))
+        / shift_periods(share_price, year).where(shift_periods(share_price, year) > 0),
+    }
+
+    return (
+        pd.concat(signals)
+        .swaplevel(0, 1)
+        .sort_index(level=0, sort_remaining=False)
+        .reindex(list(signals), level=1)
+    )
+
+
+def get_research_and_development_surprise(
+    research_and_development: pd.DataFrame,
+    revenue: pd.DataFrame,
+    total_assets: pd.DataFrame,
+    year: int = 1,
+    threshold: float = 0.05,
+) -> pd.DataFrame:
+    """
+    Calculate the R&D surprise of Eberhart, Maxwell and Siddique (2004): whether a company that does research
+    raised its research and development expenses by an economically large amount.
+
+    The formula is as follows:
+
+        R&D Surprise = 1 when R&D / Revenue > 5%, R&D / Total Assets > 5%, the growth of R&D >
+            5% and the growth of R&D / Total Assets > 5% over the year, else 0
+
+    A period without the values of a year earlier is NaN.
+
+    Also known as: SurpriseRD, R&D increase, unexpected R&D increase.
+
+    Args:
+        research_and_development (pd.DataFrame): Research and development expenses per ticker
+            (rows) and period (columns).
+        revenue (pd.DataFrame): Revenue.
+        total_assets (pd.DataFrame): Total assets.
+        year (int, optional): The number of periods in a year (4 for quarterly data with
+            trailing twelve month flows). Defaults to 1.
+        threshold (float, optional): The 5% threshold. Defaults to 0.05.
+
+    Returns:
+        pd.DataFrame: 1 for an R&D surprise, 0 otherwise.
+    """
+    intensity = research_and_development / total_assets.where(total_assets > 0)
+    previous = shift_periods(research_and_development, year)
+    previous_intensity = shift_periods(intensity, year)
+
+    surprise = (
+        (research_and_development / revenue.where(revenue > 0) > threshold)
+        & (intensity > threshold)
+        & (research_and_development / previous.where(previous > 0) - 1 > threshold)
+        & (intensity / previous_intensity.where(previous_intensity > 0) - 1 > threshold)
+    )
+
+    return surprise.astype(float).where(
+        research_and_development.notna() & previous.notna() & total_assets.notna()
+    )
+
+
+def get_research_and_development_capital(
+    research_and_development: pd.DataFrame, total_assets: pd.DataFrame, year: int = 1
+) -> pd.DataFrame:
+    """
+    Calculate the R&D capital to assets of Li (2011): the research and development of the past five years, each
+    year 20% depreciated, against the total assets.
+
+    The formula is as follows:
+
+        R&D Capital = R&D_t + 0.8 * R&D_(t-1) + 0.6 * R&D_(t-2) + 0.4 * R&D_(t-3) + 0.2 * R&D_(t-4)
+
+        R&D Capital to Assets = R&D Capital / Total Assets
+
+    A year without a reported expense leaves the capital NaN. Total assets of zero or less
+    give NaN.
+
+    Also known as: RDcap, R&D capital, research capital to assets.
+
+    Args:
+        research_and_development (pd.DataFrame): Research and development expenses per ticker
+            (rows) and period (columns).
+        total_assets (pd.DataFrame): Total assets.
+        year (int, optional): The number of periods in a year (4 for quarterly data with
+            trailing twelve month flows). Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The R&D capital to assets.
+    """
+    research_capital = sum(
+        (1 - 0.2 * lag) * shift_periods(research_and_development, year * lag)
+        for lag in range(5)
+    )
+
+    return research_capital / total_assets.where(total_assets > 0)

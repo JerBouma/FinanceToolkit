@@ -224,9 +224,10 @@ class ValuationModels:
 
         # The steps run before the growth, as in every other method.
         if transform:
-            enterprise_value_breakdown = transform_time_series(
-                enterprise_value_breakdown, transform
-            ).round(rounding if rounding is not None else self._rounding)
+            enterprise_value_breakdown = apply_rounding(
+                transform_time_series(enterprise_value_breakdown, transform),
+                rounding if rounding is not None else self._rounding,
+            )
 
         if growth:
             enterprise_value_breakdown = calculate_growth(
@@ -765,9 +766,10 @@ class ValuationModels:
         )
         # The steps run before the growth, as in every other method.
         if transform:
-            weighted_average_cost_of_capital = transform_time_series(
-                weighted_average_cost_of_capital, transform
-            ).round(rounding if rounding is not None else self._rounding)
+            weighted_average_cost_of_capital = apply_rounding(
+                transform_time_series(weighted_average_cost_of_capital, transform),
+                rounding if rounding is not None else self._rounding,
+            )
 
         if growth:
             weighted_average_cost_of_capital = calculate_growth(
@@ -2917,7 +2919,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Dividends_t - Dividends_t-1 = a + b * Net Income_t - c * Dividends_t-1 + e_t
+            - Dividends_t - Dividends(t-1) = a + b * Net Income_t - c * Dividends(t-1) + e_t
             - Speed of Adjustment = c
             - Target Payout Ratio = b / c
 
@@ -3000,7 +3002,9 @@ class ValuationModels:
             }
         ).T
 
-        return results.round(rounding if rounding is not None else self._rounding)
+        return apply_rounding(
+            results, rounding if rounding is not None else self._rounding
+        )
 
     @handle_errors
     def get_relative_valuation(
@@ -4485,8 +4489,8 @@ class ValuationModels:
         capital grow at the growth rate, so the return on capital stays that of the latest year, and the
         continuing value is McKinsey's economic profit formula, the value driver formula in other terms:
 
-            - Economic Profit_t = NOPAT_t - WACC * Invested Capital_t-1
-            - Continuing Value = Economic Profit_T+1 / WACC + NOPAT_T+1 * (Perpetual Growth Rate / RONIC) *
+            - Economic Profit_t = NOPAT_t - WACC * Invested Capital(t-1)
+            - Continuing Value = Economic Profit(T+1) / WACC + NOPAT(T+1) * (Perpetual Growth Rate / RONIC) *
             (RONIC - WACC) / (WACC * (WACC - Perpetual Growth Rate))
             - Enterprise Value = Invested Capital + Present Value of Economic Profits + Present Value of
             Continuing Value
@@ -6297,7 +6301,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity_t-1)
+            - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity(t-1))
 
         Also known as: RI, economic profit (equity variant), abnormal earnings.
 

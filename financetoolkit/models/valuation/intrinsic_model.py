@@ -245,8 +245,8 @@ def get_economic_profit_value(
 
         - NOPAT_t = NOPAT * (1 + Growth Rate)^t and Invested Capital_t = Invested Capital * (1 +
           Growth Rate)^t
-        - Economic Profit_t = NOPAT_t - WACC * Invested Capital_t-1
-        - Continuing Value = Economic Profit_T+1 / WACC + NOPAT_T+1 * (g / RONIC) * (RONIC - WACC) /
+        - Economic Profit_t = NOPAT_t - WACC * Invested Capital(t-1)
+        - Continuing Value = Economic Profit(T+1) / WACC + NOPAT(T+1) * (g / RONIC) * (RONIC - WACC) /
           (WACC * (WACC - g)), with g the Perpetual Growth Rate, NOPAT_T+1 = NOPAT_T * (1 + g) and
           Economic Profit_T+1 = NOPAT_T+1 - WACC * Invested Capital_T
         - Enterprise Value = Invested Capital + Sum of Economic Profit_t / (1 + WACC)^t for t = 1 to
@@ -861,7 +861,7 @@ def get_residual_income(
 
     The formula is as follows:
 
-        - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity_t-1)
+        - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity(t-1))
 
     Also known as: RI, economic profit (equity variant), abnormal earnings.
 

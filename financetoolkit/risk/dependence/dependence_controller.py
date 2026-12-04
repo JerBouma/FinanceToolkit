@@ -685,7 +685,7 @@ class DependenceRisk:
 
         The formula is as follows:
 
-        - AIC = 2 * k - 2 * Log-Likelihood
+        - AIC = 2 * k - 2 * Log Likelihood
 
         Where the Log-Likelihood is that of each family fitted as in `get_copula_parameters` and k the number of
         fitted parameters (2 for the Student-T copula, 1 for the others).

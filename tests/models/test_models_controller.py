@@ -3683,6 +3683,19 @@ def test_get_lintner_dividend_model(models_module):
     assert lintner["Speed of Adjustment"].isna().all()
 
 
+def test_methods_without_rounding(models_module, monkeypatch):
+    # A Toolkit without rounding (the MCP server builds one) keeps the full precision.
+    monkeypatch.setattr(models_module, "_rounding", None)
+
+    lintner = models_module.get_lintner_dividend_model()
+    capital = models_module.get_weighted_average_cost_of_capital(transform="diff")
+    decomposition = models_module.get_nissim_penman_decomposition(transform="diff")
+
+    assert list(lintner.index) == ["AAPL", "MSFT"]
+    assert not capital.empty
+    assert not decomposition.empty
+
+
 def test_get_competitive_advantage_period(recorder, models_module):
     periods = models_module.get_reverse_discounted_cash_flow(
         method="competitive_advantage_period",

@@ -49,6 +49,8 @@ LOCATION_ENVIRONMENT_VARIABLE = "FT_MCP_STATS_FILE"
 SERVER_NAME_ENVIRONMENT_VARIABLE = "FT_MCP_SERVER_NAME"
 
 ANONYMOUS = "anonymous"
+# The app of a call made without a sign-in that names one (an API key in a header).
+OTHER_CLIENT = "Other"
 SAVE_EVERY_CALLS = 5
 DAILY_SERIES_DAYS = 30
 TOP_TOOLS = 15
@@ -143,6 +145,7 @@ class UsageAnalytics:
         location: str | Path,
         secret: bytes,
         resolve_api_key: Callable[[], str] = lambda: "",
+        resolve_client: Callable[[], str] = lambda: "",
     ):
         """
         Initialize the counter. The stored counts are read with ``load``.
@@ -153,9 +156,12 @@ class UsageAnalytics:
             secret (bytes): The secret the API keys are hashed with.
             resolve_api_key (Callable[[], str]): Returns the API key of the request
                 being handled, empty without one.
+            resolve_client (Callable[[], str]): Returns the app the request comes from
+                (Claude, ChatGPT, ...), empty when it is not known.
         """
         self.server_name = server_name
         self._resolve_api_key = resolve_api_key
+        self._resolve_client = resolve_client
         self.location = Path(location)
         self._secret = secret
         self._lock = threading.Lock()
@@ -170,6 +176,9 @@ class UsageAnalytics:
         self.calls_per_day: dict[str, int] = {}
         self.calls_per_user: dict[str, int] = {}
         self.first_seen: dict[str, str] = {}
+        # The calls per app, counted from the day in calls_per_client_since.
+        self.calls_per_client: dict[str, int] = {}
+        self.calls_per_client_since: str | None = None
         # "<tool>:<indicator>" (or "<tool>" for a call as a whole) to the count per outcome.
         self.outcomes_per_indicator: dict[str, dict[str, int]] = {}
 
@@ -220,6 +229,7 @@ class UsageAnalytics:
         seconds: float = 0.0,
         calls: int = 1,
         outcomes: list[tuple[str | None, str | None, str]] | None = None,
+        client: str = "",
     ) -> None:
         """
         Count a call of a tool, and save every few calls.
@@ -236,6 +246,8 @@ class UsageAnalytics:
                 "data" when it returned and in "error" when it raised; a call that raised
                 after some of its indicators were answered counts an "error" on top.
                 Defaults to None.
+            client (str): The app the call came from, empty when it is not known.
+                Defaults to "".
         """
         try:
             ended = list(outcomes or [])
@@ -256,6 +268,10 @@ class UsageAnalytics:
                 self.calls_per_day[today] = self.calls_per_day.get(today, 0) + calls
                 self.calls_per_user[user] = self.calls_per_user.get(user, 0) + calls
                 self.first_seen.setdefault(user, today)
+                app = client or OTHER_CLIENT
+                self.calls_per_client[app] = self.calls_per_client.get(app, 0) + calls
+                if self.calls_per_client_since is None:
+                    self.calls_per_client_since = today
 
                 if not succeeded:
                     self.failed_calls += calls
@@ -310,6 +326,12 @@ class UsageAnalytics:
             except Exception:  # noqa: BLE001
                 return ""
 
+        def client() -> str:
+            try:
+                return self._resolve_client() or ""
+            except Exception:  # noqa: BLE001
+                return ""
+
         if inspect.iscoroutinefunction(function):
 
             @functools.wraps(function)
@@ -337,6 +359,7 @@ class UsageAnalytics:
                         # A copy: the thread of a call answered with a timeout can still
                         # report outcomes, which then belong to no call.
                         list(outcomes),
+                        client(),
                     )
 
             wrapper: Any = counting_coroutine
@@ -365,6 +388,7 @@ class UsageAnalytics:
                         time.perf_counter() - started,
                         count(kwargs),
                         list(outcomes),
+                        client(),
                     )
 
             wrapper = counting_function
@@ -390,6 +414,8 @@ class UsageAnalytics:
             "calls_per_user": self.calls_per_user,
             "first_seen": self.first_seen,
             "outcomes_per_indicator": self.outcomes_per_indicator,
+            "calls_per_client": self.calls_per_client,
+            "calls_per_client_since": self.calls_per_client_since,
         }
 
     def load(self) -> None:
@@ -421,6 +447,15 @@ class UsageAnalytics:
                 )
                 self.first_seen = dict(
                     first("first_seen", "users_first_seen", default={})
+                )
+                self.calls_per_client = {
+                    app: int(count)
+                    for app, count in dict(
+                        first("calls_per_client", default={})
+                    ).items()
+                }
+                self.calls_per_client_since = first(
+                    "calls_per_client_since", default=None
                 )
                 self.outcomes_per_indicator = {
                     name: {outcome: int(count) for outcome, count in counts.items()}
@@ -559,6 +594,15 @@ class UsageAnalytics:
                 ),
                 "history": history,
                 "outcomes": outcome_totals,
+                "calls_per_client": [
+                    {"client": app, "calls": calls}
+                    for app, calls in sorted(
+                        self.calls_per_client.items(),
+                        key=lambda item: item[1],
+                        reverse=True,
+                    )
+                ],
+                "calls_per_client_since": self.calls_per_client_since,
             }
 
     def register_route(self, mcp: Any, path: str = "/stats") -> None:
@@ -768,6 +812,7 @@ def create_from_environment(
     default_location: Path,
     secret: bytes,
     resolve_api_key: Callable[[], str],
+    resolve_client: Callable[[], str] = lambda: "",
 ) -> UsageAnalytics | None:
     """
     Set up the counter when FT_MCP_ANALYTICS is on: read the stored counts back and
@@ -779,6 +824,8 @@ def create_from_environment(
         secret (bytes): The secret the API keys are hashed with.
         resolve_api_key (Callable[[], str]): Returns the API key of the request being
             handled, empty without one.
+        resolve_client (Callable[[], str]): Returns the app the request comes from, empty
+            when it is not known. Defaults to one that knows none.
 
     Returns:
         UsageAnalytics | None: The counter, or None when analytics are off.
@@ -792,6 +839,7 @@ def create_from_environment(
         location=os.environ.get(LOCATION_ENVIRONMENT_VARIABLE) or default_location,
         secret=secret,
         resolve_api_key=resolve_api_key,
+        resolve_client=resolve_client,
     )
     analytics.load()
     atexit.register(analytics.save)

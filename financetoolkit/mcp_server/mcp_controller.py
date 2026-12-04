@@ -34,6 +34,7 @@ from financetoolkit.mcp_server.auth.auth_model import (
     get_secret_key,
     register_auth_routes,
     resolve_api_key,
+    resolve_client_app,
     resolve_fred_api_key,
 )
 from financetoolkit.mcp_server.inspection.inspection_controller import (
@@ -342,6 +343,7 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
         default_location=setup_model.get_global_env_path().parent / "mcp_stats.json",
         secret=get_secret_key(),
         resolve_api_key=resolve_api_key,
+        resolve_client=resolve_client_app,
     )
 
     controller_inspector = ControllerInspector(

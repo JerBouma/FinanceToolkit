@@ -263,3 +263,35 @@ def test_a_reentrant_hold_does_not_give_up_the_slot():
     with hold_lock(lock), hold_lock(lock):
         assert lock._is_owned()  # noqa: SLF001
     assert not lock._is_owned()  # noqa: SLF001
+
+
+def test_calls_are_counted_per_app(tmp_path):
+    mcp = FastMCP("test")
+    apps = iter(["Claude", "Claude", "ChatGPT", ""])
+    analytics = analytics_model.UsageAnalytics(
+        server_name="Test Server",
+        location=tmp_path / "mcp_stats.json",
+        secret=b"secret",
+        resolve_api_key=lambda: "KEY",
+        resolve_client=lambda: next(apps),
+    )
+    tool = analytics.counted("ratios", get_ratio)
+    for _ in range(4):
+        tool("AAPL")
+    analytics.register_route(mcp)
+
+    # A call without an app it can be told from counts as "Other".
+    assert analytics.calls_per_client == {"Claude": 2, "ChatGPT": 1, "Other": 1}
+
+    analytics.save()
+    restarted = make_analytics(tmp_path)
+    restarted.load()
+    assert restarted.calls_per_client == analytics.calls_per_client
+
+    client = TestClient(mcp.streamable_http_app())
+    stats = client.get("/stats").json()
+    assert stats["calls_per_client"][0] == {"client": "Claude", "calls": 2}
+    assert stats["calls_per_client_since"] == analytics.calls_per_client_since
+    page = client.get("/stats", headers={"accept": "text/html"}).text
+    assert "Calls per app" in page
+    assert "ChatGPT" in page

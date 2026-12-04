@@ -128,6 +128,21 @@ def _tools_table(tools: list[dict[str, Any]], total: int) -> str:
     return head + rows
 
 
+def _clients_table(clients: list[dict[str, Any]]) -> str:
+    """The calls per app, with their share of the calls counted per app."""
+    if not clients:
+        return '<p class="muted">No calls yet.</p>'
+    top = clients[0]["calls"]
+    total = sum(client["calls"] for client in clients) or 1
+    return "".join(
+        f'<div class="tool"><span class="name">{html.escape(str(client["client"]))}</span>'
+        f'<span class="bar"><i style="width:{client["calls"] / top * 100:.1f}%"></i></span>'
+        f'<span class="num">{_number(client["calls"])}</span>'
+        f'<span class="num muted">{client["calls"] / total * 100:.1f}%</span><span></span></div>'
+        for client in clients
+    )
+
+
 def _observations(summary: dict[str, Any]) -> list[str]:
     """A few plain-language observations drawn from the totals."""
     history = summary.get("history") or []
@@ -196,6 +211,13 @@ def render(summary: dict[str, Any]) -> str:
     )
     notes = "".join(f"<li>{note}</li>" for note in _observations(summary))
     since_text = f" since {_month_day(since)} {since[:4]}" if since else ""
+    clients_from = summary.get("calls_per_client_since")
+    # The apps are counted from a later day than the rest.
+    clients_since = (
+        f' <span class="muted">since {_month_day(clients_from)} {clients_from[:4]}</span>'
+        if clients_from
+        else ""
+    )
     charts = ""
     if history:
         charts = (
@@ -277,6 +299,7 @@ def render(summary: dict[str, Any]) -> str:
   {f'<div class="notes"><ul>{notes}</ul></div>' if notes else ""}
   {charts}
   <section><h2>Most used tools</h2>{_tools_table(summary.get("top_tools") or [], total or 1)}</section>
+  <section><h2>Calls per app{clients_since}</h2>{_clients_table(summary.get("calls_per_client") or [])}</section>
   <footer>Updates every 5 minutes. The same figures as JSON: <code>curl {html.escape("https://financetoolkit.jeroenbouma.com/stats")}</code>.
   Set it up yourself: <a href="https://www.jeroenbouma.com/projects/financetoolkit/mcp">Finance Toolkit MCP</a>.</footer>
 </main>

@@ -2715,6 +2715,154 @@ class JobsEconomics:
             row_slice=True,
         )
 
+    @handle_errors
+    def get_household_survey(
+        self,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the levels of the US household survey from the Bureau of Labor Statistics: how many people are in the
+        labour force, employed, unemployed and outside the labour force each month.
+
+        The household survey (Current Population Survey) asks about 60,000 households each
+        month about the work of everyone aged 16 and over. It is the source of the
+        unemployment rate, while nonfarm payrolls (see `get_nonfarm_payrolls`) come from a
+        separate survey of employers, so the two employment counts can move apart in a month.
+        The levels show what lies behind a change in the unemployment rate: a fall can come
+        from more people employed or from fewer people looking for work, who then count as
+        outside the labour force.
+
+        The levels are in thousands of persons, seasonally adjusted, so 170000 is 170
+        million people. The labour force is the employed plus the unemployed, and the
+        unemployment rate is the unemployed divided by the labour force. Use the growth or
+        transform="diff" for the change from month to month.
+
+        Without a FRED API key the data comes from the Bureau of Labor Statistics' API,
+        which gives the same figures but only for about the last three years. The
+        full history, from 1948, comes from FRED when a FRED API key is set
+        on the Economics class.
+
+        See definition: https://www.bls.gov/cps/definitions.htm
+
+        Also known as: Current Population Survey, CPS, household employment, civilian labor force.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Civilian Labor Force Level (CLF16OV):
+          https://fred.stlouisfed.org/series/CLF16OV
+        - FRED (Federal Reserve Bank of St. Louis), Employment Level (CE16OV):
+          https://fred.stlouisfed.org/series/CE16OV
+        - FRED (Federal Reserve Bank of St. Louis), Unemployment Level (UNEMPLOY):
+          https://fred.stlouisfed.org/series/UNEMPLOY
+        - FRED (Federal Reserve Bank of St. Louis), Not in Labor Force (LNS15000000):
+          https://fred.stlouisfed.org/series/LNS15000000
+        - U.S. Bureau of Labor Statistics, Labor force status, seasonally adjusted (LNS11000000,
+          LNS12000000, LNS13000000, LNS15000000): https://www.bls.gov/cps/
+
+        Args:
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+            moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over
+            trailing periods. Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The levels in thousands of persons, a column per level ("Labour Force",
+            "Employed", "Unemployed", "Not in Labour Force"), indexed by month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2025-01-01',
+            fred_api_key='FRED_API_KEY',
+            end_date="2025-12-31",
+        )
+
+        economics.get_household_survey()
+        ```
+
+        Which returns:
+
+        |         |   Labour Force |   Employed |   Unemployed |   Not in Labour Force |
+        |:--------|---------------:|-----------:|-------------:|----------------------:|
+        | 2025-01 |         170696 |     163831 |         6865 |                101989 |
+        | 2025-02 |         170441 |     163338 |         7104 |                102405 |
+        | 2025-03 |         170641 |     163509 |         7132 |                102382 |
+        | 2025-04 |         171054 |     163898 |         7155 |                102143 |
+        | 2025-05 |         170492 |     163244 |         7248 |                102893 |
+        | 2025-06 |         170380 |     163327 |         7054 |                103205 |
+        | 2025-07 |         170412 |     163140 |         7272 |                103373 |
+        | 2025-08 |         170750 |     163370 |         7380 |                103251 |
+        | 2025-09 |         171261 |     163656 |         7605 |                102964 |
+        | 2025-10 |         171401 |     163708 |         7693 |                103028 |
+        | 2025-11 |         171541 |     163760 |         7781 |                103092 |
+        | 2025-12 |         171495 |     163992 |         7503 |                103321 |
+        """
+        # FRED republishes these figures, so it is used when a key is set and the
+        # publisher otherwise.
+        household_survey = (
+            fred_model.get_household_survey(
+                self._start_date, self._end_date, self._fred_api_key
+            )
+            if self._fred_api_key
+            else bls_model.get_household_survey()
+        )
+
+        if (
+            not self._fred_api_key
+            and not household_survey.empty
+            and household_survey.index.min().to_timestamp()
+            > pd.Timestamp(self._start_date)
+        ):
+            logger.warning(
+                "Without a FRED API key, the household survey starts in %s: the keyless BLS "
+                "API only returns about the last three years. Set a FRED API key for the "
+                "history from 1948.",
+                household_survey.index.min().strftime("%Y-%m"),
+            )
+
+        return finalize_dataset(
+            dataset=household_survey,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
     def _get_weekly_claims(
         self,
         fred_source,

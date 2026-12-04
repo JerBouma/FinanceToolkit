@@ -412,6 +412,11 @@ def test_get_nonfarm_payrolls(recorder, economics_module):
     recorder.capture(economics_module.get_nonfarm_payrolls(growth=True))
 
 
+def test_get_household_survey(recorder, economics_module):
+    recorder.capture(economics_module.get_household_survey())
+    recorder.capture(economics_module.get_household_survey(transform="diff"))
+
+
 def test_get_initial_jobless_claims(recorder, economics_module):
     recorder.capture(economics_module.get_initial_jobless_claims())
     recorder.capture(economics_module.get_initial_jobless_claims(growth=True))

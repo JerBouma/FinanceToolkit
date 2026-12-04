@@ -22,6 +22,13 @@ RECENT_YEARS = 3
 SERIES = {
     # Unemployment rate, 16 years and over, seasonally adjusted (Current Population Survey).
     "unemployment_rate": "LNS14000000",
+    # The household survey levels in thousands of persons, 16 years and over, seasonally
+    # adjusted (Current Population Survey): the labour force, the employed, the unemployed
+    # and the people outside the labour force.
+    "labour_force": "LNS11000000",
+    "employed": "LNS12000000",
+    "unemployed": "LNS13000000",
+    "not_in_labour_force": "LNS15000000",
     # Total nonfarm employment in thousands, seasonally adjusted (Current Employment
     # Statistics), the source of FRED's PAYEMS series.
     "nonfarm_payrolls": "CES0000000001",
@@ -183,6 +190,36 @@ def get_unemployment_rate() -> pd.DataFrame:
         )
         / 100
     )
+
+
+def get_household_survey() -> pd.DataFrame:
+    """
+    Retrieves the latest months of the US household survey (Current Population Survey) levels: the labour force,
+    the employed, the unemployed and the people outside the labour force, in thousands of persons and seasonally
+    adjusted, in one request.
+
+    The BLS API returns about the last three years, so the full history, from
+    1948, requires a FRED API key.
+
+    Returns:
+        pd.DataFrame: A column per level ("Labour Force", "Employed", "Unemployed",
+        "Not in Labour Force"), indexed by month.
+    """
+    columns = {
+        SERIES["labour_force"]: "Labour Force",
+        SERIES["employed"]: "Employed",
+        SERIES["unemployed"]: "Unemployed",
+        SERIES["not_in_labour_force"]: "Not in Labour Force",
+    }
+    survey = collect_recent_bls_series(
+        SERIES["labour_force"], "US household survey", columns=columns
+    )
+
+    # A refused or failed request has been logged and leaves an empty frame.
+    if survey.empty:
+        return survey
+
+    return survey[[name for name in columns.values() if name in survey.columns]]
 
 
 def get_nonfarm_payrolls() -> pd.DataFrame:

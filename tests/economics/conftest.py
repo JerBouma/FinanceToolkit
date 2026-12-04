@@ -9,6 +9,7 @@ import pytest
 # running --live sees these skip rather than error.
 FRED_BACKED_TESTS = [
     "nonfarm_payrolls",
+    "household_survey",
     "initial_jobless_claims",
     "continuing_jobless_claims",
     "insured_unemployment_rate",

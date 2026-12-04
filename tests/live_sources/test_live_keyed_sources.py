@@ -121,6 +121,11 @@ FMP_SOURCES = {
     "FMP price targets": lambda: toolkit().get_price_targets(),
     "FMP price target history": lambda: toolkit().get_price_target_history(),
     "FMP analyst recommendations": lambda: toolkit().get_analyst_recommendations(),
+    "FMP analyst consensus": lambda: toolkit().get_analyst_consensus(),
+    "FMP congressional trades": lambda: toolkit().get_congressional_trades(),
+    "FMP beneficial ownership": lambda: toolkit().get_beneficial_ownership(),
+    "FMP mutual fund holders": lambda: toolkit().get_mutual_fund_holders(),
+    "FMP ESG ratings": lambda: toolkit().get_esg_ratings(),
     "FMP earnings call transcripts": lambda: toolkit().get_earnings_call_transcripts(),
     "FMP mergers and acquisitions": (
         lambda: toolkit("CVX", "2021-01-01").get_mergers_acquisitions()
@@ -180,6 +185,12 @@ FMP_SOURCES = {
     "FMP market earnings calendar": lambda: discovery().get_earnings_calendar(),
     "FMP 8-K filings": lambda: discovery().get_sec_filings_8k(),
     "FMP latest insider trading": lambda: discovery().get_insider_trading_latest(),
+    "FMP latest congressional trades": (
+        lambda: discovery().get_congressional_trades_latest()
+    ),
+    "FMP exchange market hours": lambda: discovery().get_exchange_market_hours(),
+    "FMP exchange holidays": lambda: discovery().get_exchange_holidays(),
+    "FMP ESG benchmark": lambda: discovery().get_esg_benchmark(),
     # Funds. The lambdas keep the Toolkit from being created when the module is imported.
     "FMP ETF holdings": lambda: fund().etf.get_holdings(),  # noqa: PLW0108
     "FMP ETF information": lambda: fund().etf.get_information(),  # noqa: PLW0108
@@ -189,6 +200,7 @@ FMP_SOURCES = {
     "FMP ETF sector weightings": (
         lambda: fund().etf.get_sector_weightings()  # noqa: PLW0108
     ),
+    "FMP ETF holders": lambda: toolkit().etf.get_holders(),  # noqa: PLW0108
 }
 
 # The FinancialModelingPrep data that must also be current: the latest close, and the
@@ -259,6 +271,38 @@ FRED_SOURCES = {
         ),
         "daily",
     ),
+    # The Cleveland Fed's measures, monthly: the CPI ones about ten days into the next month.
+    "FRED Cleveland Fed median and trimmed-mean CPI": (
+        lambda: economics_fred_model.get_underlying_inflation_index(
+            START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
+    "FRED Cleveland Fed expected inflation": (
+        lambda: economics_fred_model.get_expected_inflation(
+            [1, 10], START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
+    # The Chicago Fed indices: the NFCI is weekly, a week behind, and the CFNAI monthly.
+    "FRED Chicago Fed National Financial Conditions Index": (
+        lambda: economics_fred_model.get_financial_conditions_index(
+            START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
+    "FRED Chicago Fed National Activity Index": (
+        lambda: economics_fred_model.get_national_activity_index(
+            START, END, FRED_API_KEY
+        ),
+        "monthly",
+    ),
+    # GDPNow nowcasts the running quarter, dated on its first day, so it is never older
+    # than a month or two.
+    "FRED Atlanta Fed GDPNow": (
+        lambda: economics_fred_model.get_gdpnow(START, END, FRED_API_KEY),
+        "monthly",
+    ),
 }
 
 
@@ -300,3 +344,16 @@ def test_fred_source_is_current(name, caplog):
     assert latest >= pd.Timestamp(
         TODAY - timedelta(days=max_age)
     ), f"{name} is not current: the latest observation is of {latest.date()}"
+
+
+@needs_fred
+def test_fred_first_releases_are_served_with_their_publication_days():
+    # Nonfarm payrolls of October 2024 as the Employment Situation report of 1 November 2024
+    # published them (ALFRED's vintage of that day), before the revisions and benchmark since.
+    with fred_model.collect_first_releases() as publication_dates:
+        payrolls = fred_model.fetch_single_series(
+            "PAYEMS", "2024-10-01", "2024-10-31", FRED_API_KEY
+        )
+
+    assert payrolls["PAYEMS"].iloc[0] == 159005
+    assert publication_dates["PAYEMS"].iloc[0] == pd.Timestamp("2024-11-01")

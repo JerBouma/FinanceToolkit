@@ -6,6 +6,7 @@ import warnings
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from financetoolkit.econometrics.helpers import import_optional
 from financetoolkit.econometrics.least_squares_model import (
@@ -387,6 +388,278 @@ def get_ols(
     )
 
     return _to_regression_result(fit, feature_names, x_values, cov_type)
+
+
+def get_rolling_ols(
+    y: pd.Series,
+    x: pd.DataFrame,
+    window: int = 252,
+    expanding: bool = False,
+) -> pd.DataFrame:
+    """
+    Fit an OLS regression with a constant on a moving (or growing) window of observations:
+    how the coefficients change over time.
+
+    The formula is as follows, for every date t from the `window`-th observation on, with the
+    observations s in the window (t - window + 1..t, or 1..t when expanding):
+
+    - hat(beta_t) = sum(x_s * x_s')^(-1) * sum(x_s * y_s)
+    - SE(hat(beta_t)) = sqrt(Diag(hat(sigma_t)^2 * sum(x_s * x_s')^(-1)))
+    - where hat(sigma_t)^2 = sum((y_s - x_s' * hat(beta_t))^2) / (m - k)
+
+    with x_s the regressors and a constant, the sums over the observations s in the window,
+    Diag the diagonal of a matrix, m the observations in the window and k the coefficients.
+
+    Every estimate only uses the observations up to its date.
+
+    For more information, see the following book:
+
+    - Zivot, E. and Wang, J. (2006). "Modeling Financial Time Series with S-PLUS." Springer,
+    2nd edition, chapter 9.
+
+    Referenced against:
+    - statsmodels, RollingOLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
+
+    Args:
+        y (pd.Series): The dependent variable.
+        x (pd.DataFrame): The regressors, without a constant.
+        window (int, optional): The observations in every window, or the first window when
+            expanding. Defaults to 252.
+        expanding (bool, optional): Whether the window grows from the first observation instead
+            of moving. Defaults to False.
+
+    Returns:
+        pd.DataFrame: Per date the coefficients ("Intercept" and one per regressor) and their
+        standard errors (with " Standard Error" appended), NaN before the first full window.
+    """
+    data = pd.concat([y, x], axis=1).dropna()
+    target = data.iloc[:, 0].to_numpy(dtype=float)
+    design = np.column_stack(
+        [np.ones(len(data)), data.iloc[:, 1:].to_numpy(dtype=float)]
+    )
+    observations, parameters = design.shape
+    names = ["Intercept", *[str(column) for column in x.columns]]
+
+    if window <= parameters or observations < window:
+        raise ValueError(
+            f"The window ({window}) needs more observations than coefficients ({parameters}) "
+            f"and at most the {observations} observations there are."
+        )
+
+    # Running sums of the cross products, so that every window costs a difference of two sums.
+    cross = np.concatenate(
+        [
+            np.zeros((1, parameters, parameters)),
+            np.cumsum(design[:, :, None] * design[:, None, :], axis=0),
+        ]
+    )
+    moments = np.concatenate(
+        [np.zeros((1, parameters)), np.cumsum(design * target[:, None], axis=0)]
+    )
+    squares = np.concatenate([[0.0], np.cumsum(target**2)])
+
+    ends = np.arange(window, observations + 1)
+    starts = np.zeros_like(ends) if expanding else ends - window
+    sizes = ends - starts
+
+    window_cross = cross[ends] - cross[starts]
+    window_moments = moments[ends] - moments[starts]
+    coefficients = np.linalg.solve(window_cross, window_moments[:, :, None])[:, :, 0]
+    residual_squares = (squares[ends] - squares[starts]) - np.sum(
+        coefficients * window_moments, axis=1
+    )
+    variance = np.maximum(residual_squares, 0.0) / (sizes - parameters)
+    standard_errors = np.sqrt(
+        variance[:, None] * np.diagonal(np.linalg.inv(window_cross), axis1=1, axis2=2)
+    )
+
+    result = pd.DataFrame(
+        np.nan,
+        index=data.index,
+        columns=[*names, *[f"{name} Standard Error" for name in names]],
+    )
+    result.iloc[window - 1 :] = np.column_stack([coefficients, standard_errors])
+
+    return result
+
+
+# The tuning constants of the robust regressions, 95% efficient at normal errors.
+ROBUST_TUNING = {"huber": 1.345, "bisquare": 4.685}
+ROBUST_MAX_ITERATIONS = 100
+ROBUST_TOLERANCE = 1e-8
+# The median absolute deviation of a standard normal variable, which makes the MAD a
+# consistent estimate of the standard deviation.
+NORMAL_MAD = 0.6744897501960817
+
+
+def get_robust_weights(
+    scaled: np.ndarray, method: str
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """
+    Calculate the weights ψ(u) / u, the influence ψ(u) and its derivative ψ'(u) of a robust
+    regression at the scaled residuals u.
+
+    - Huber: ψ(u) = u for |u| ≤ c and c·sign(u) otherwise, c = 1.345
+    - Tukey bisquare: ψ(u) = u·(1 - (u / c)²)² for |u| ≤ c and 0 otherwise, c = 4.685
+
+    Args:
+        scaled (np.ndarray): The residuals divided by their scale.
+        method (str): The influence function. Options are: "huber" (Huber), "bisquare" (Tukey
+            bisquare).
+
+    Returns:
+        tuple[np.ndarray, np.ndarray, np.ndarray]: The weights, ψ(u) and ψ'(u).
+    """
+    tuning = ROBUST_TUNING[method]
+    inside = np.abs(scaled) <= tuning
+
+    if method == "huber":
+        influence = np.clip(scaled, -tuning, tuning)
+        derivative = inside.astype(float)
+        weights = np.where(inside, 1.0, tuning / np.maximum(np.abs(scaled), tuning))
+    else:
+        share = (scaled / tuning) ** 2
+        weights = np.where(inside, (1 - share) ** 2, 0.0)
+        influence = scaled * weights
+        derivative = np.where(inside, (1 - share) * (1 - 5 * share), 0.0)
+
+    return weights, influence, derivative
+
+
+def get_robust_loss(scaled: np.ndarray, method: str) -> np.ndarray:
+    """
+    Calculate the loss ρ(u) of a robust regression at the scaled residuals u.
+
+    - Huber: ρ(u) = u² / 2 for |u| ≤ c and c·|u| - c² / 2 otherwise
+    - Tukey bisquare: ρ(u) = c² / 6·(1 - (1 - (u / c)²)³) for |u| ≤ c and c² / 6 otherwise
+
+    Args:
+        scaled (np.ndarray): The residuals divided by their scale.
+        method (str): The loss. Options are: "huber" (Huber), "bisquare" (Tukey bisquare).
+
+    Returns:
+        np.ndarray: The loss per residual.
+    """
+    tuning = ROBUST_TUNING[method]
+    inside = np.abs(scaled) <= tuning
+
+    if method == "huber":
+        return np.where(inside, scaled**2 / 2, tuning * np.abs(scaled) - tuning**2 / 2)
+
+    return np.where(
+        inside,
+        tuning**2 / 6 * (1 - (1 - (scaled / tuning) ** 2) ** 3),
+        tuning**2 / 6,
+    )
+
+
+def get_robust_regression(
+    y: pd.Series | np.ndarray,
+    x: pd.DataFrame | pd.Series | np.ndarray,
+    add_constant: bool = True,
+    method: str = "huber",
+) -> dict:
+    """
+    Fit a robust (M-estimation) regression: the coefficients of a linear regression that
+    large outliers, such as the returns of a crash, do not dominate.
+
+    OLS squares every residual, so a few extreme observations can move the coefficients far.
+    An M-estimator weights each observation down once its residual is large relative to the
+    scale of the residuals: Huber's weights fall off gradually and never reach zero, Tukey's
+    bisquare ignores the observations beyond about 4.7 standard deviations entirely.
+
+    The formula is as follows, by iteratively reweighted least squares from the OLS fit:
+
+    - s = Median(abs(e_t)) / 0.6745
+    - w_t = psi(e_t / s) / (e_t / s)
+    - hat(beta) = (X' * W * X)^(-1) * X' * W * y
+    - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' * X)^(-1)
+    - where u_t = e_t / s
+    - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
+    - z = hat(beta_j) / SE(hat(beta_j))
+
+    with s the median absolute residual scaled to a standard deviation, updated every
+    iteration, psi of Huber (c = 1.345) or Tukey's bisquare (c = 4.685) and psi_d its
+    derivative. The weighted fit repeats until the sum of rho(e_t / s) stops changing (by
+    less than 1e-8). The covariance is Huber's (1981) first covariance, and z has p-values
+    from the standard normal distribution.
+
+    For more information, see the following papers:
+
+    - Huber, P.J. (1964). "Robust Estimation of a Location Parameter." Annals of
+    Mathematical Statistics, 35(1), 73-101.
+    - Beaton, A.E. and Tukey, J.W. (1974). "The Fitting of Power Series, Meaning Polynomials,
+    Illustrated on Band-Spectroscopic Data." Technometrics, 16(2), 147-185.
+    - Huber, P.J. (1981). "Robust Statistics." Wiley, section 7.6.
+
+    Referenced against:
+    - statsmodels, RLM: https://www.statsmodels.org/stable/generated/statsmodels.robust.robust_linear_model.RLM.html
+
+    Args:
+        y (pd.Series | np.ndarray): The dependent variable.
+        x (pd.DataFrame | pd.Series | np.ndarray): The regressors.
+        add_constant (bool, optional): Whether to add an intercept. Defaults to True.
+        method (str, optional): The influence function. Options are: "huber" (Huber),
+            "bisquare" (Tukey bisquare). Defaults to "huber".
+
+    Returns:
+        dict: The coefficients, standard errors, z-statistics (as "t_statistics"), p-values,
+        feature names, the scale, the final weights and the number of iterations.
+    """
+    check_option("method", method, tuple(ROBUST_TUNING))
+
+    design, feature_names = _to_design_matrix(x, add_constant)
+    target = _to_target_vector(y)
+    _validate_design(design, target)
+    observations, parameters = design.shape
+
+    coefficients = np.linalg.lstsq(design, target, rcond=None)[0]
+    previous = np.inf
+    for iteration in range(1, ROBUST_MAX_ITERATIONS + 1):
+        residuals = target - design @ coefficients
+        scale = np.median(np.abs(residuals)) / NORMAL_MAD
+        if scale <= 0:
+            raise ValueError(
+                "The residuals have no spread (half or more of them are equal), so a robust "
+                "regression has no scale."
+            )
+        weights = get_robust_weights(residuals / scale, method)[0]
+        root = np.sqrt(weights)
+        coefficients = np.linalg.lstsq(
+            design * root[:, None], target * root, rcond=None
+        )[0]
+
+        residuals = target - design @ coefficients
+        deviance = float(np.sum(get_robust_loss(residuals / scale, method)))
+        if abs(deviance - previous) <= ROBUST_TOLERANCE:
+            break
+        previous = deviance
+
+    residuals = target - design @ coefficients
+    scale = np.median(np.abs(residuals)) / NORMAL_MAD
+    weights, influence, derivative = get_robust_weights(residuals / scale, method)
+    mean_derivative = derivative.mean()
+    correction = 1 + parameters / observations * derivative.var() / mean_derivative**2
+    covariance = (
+        correction**2
+        * scale**2
+        * (np.sum(influence**2) / (observations - parameters))
+        / mean_derivative**2
+        * np.linalg.inv(design.T @ design)
+    )
+    standard_errors = np.sqrt(np.diag(covariance))
+    statistics = coefficients / standard_errors
+
+    return {
+        "coefficients": coefficients,
+        "standard_errors": standard_errors,
+        "t_statistics": statistics,
+        "p_values": 2 * stats.norm.sf(np.abs(statistics)),
+        "feature_names": feature_names,
+        "scale": float(scale),
+        "weights": weights,
+        "iterations": iteration,
+    }
 
 
 def get_wls(

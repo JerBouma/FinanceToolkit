@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.econometrics.helpers import import_optional
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Returns are scaled up before the Markov model is fitted, as the optimizer handles a
 # daily variance of 1e-4 poorly, and scaled back afterwards.
@@ -18,15 +18,22 @@ SEARCH_SEED = 0
 
 
 def get_markov_regime_switching(
-    series: pd.Series, regimes: int = 2, switching_variance: bool = True
+    series: pd.Series,
+    regimes: int = 2,
+    switching_variance: bool = True,
+    ar_order: int = 0,
 ) -> tuple[dict[str, float], pd.DataFrame]:
     """
     Fit a Markov regime switching model (Hamilton, 1989): the hidden regimes, such as calm and
     turbulent markets, that set the mean (and the variance) of a series.
 
     The regime is not observed and switches with fixed probabilities, and the model is
-    fitted with statsmodels' MarkovRegression. With returns, two regimes typically separate calm markets (a higher
-    mean and a low volatility) from turbulent ones (a lower mean and a high volatility).
+    fitted with statsmodels' MarkovRegression, or with an autoregression its MarkovAutoregression:
+    with `ar_order` = p > 0 the deviations from the regime mean follow an AR(p) whose
+    coefficients all regimes share, yₜ - μ_Sₜ = φ₁·(yₜ₋₁ - μ_Sₜ₋₁) + ... + φₚ·(yₜ₋ₚ - μ_Sₜ₋ₚ) + σ_Sₜ·εₜ,
+    the model of Hamilton (1989) for the growth of GNP (p = 4). With returns, two regimes
+    typically separate calm markets (a higher mean and a low volatility) from turbulent ones
+    (a lower mean and a high volatility).
     The regimes are ordered from the lowest to the highest volatility (or mean, without a
     switching variance).
 
@@ -43,12 +50,15 @@ def get_markov_regime_switching(
         regimes (int, optional): The number of regimes. Defaults to 2.
         switching_variance (bool, optional): Whether the variance switches with the regime
             as well as the mean. Defaults to True.
+        ar_order (int, optional): The order p of the autoregression of the deviations from the
+            regime mean. Defaults to 0, which has none.
 
     Returns:
         tuple[dict[str, float], pd.DataFrame]: Per regime its Mean, Volatility, Probability
         of Staying, Expected Duration (in periods) and Share of the periods it most likely
-        held, then the Current Regime and its probability; and the smoothed probability of
-        every regime per date.
+        held, then the AR coefficients (with `ar_order`), the Current Regime and its
+        probability; and the smoothed probability of every regime per date (from the date
+        after the first p).
     """
     values = series.dropna()
     if len(values) < 30 * regimes:  # noqa: PLR2004
@@ -56,16 +66,34 @@ def get_markov_regime_switching(
             f"At least {30 * regimes} observations are needed for {regimes} regimes."
         )
 
-    markov_regression = import_optional(
-        "statsmodels.tsa.regime_switching.markov_regression",
-        "The Markov regime switching model",
-    )
-    model = markov_regression.MarkovRegression(
-        values.to_numpy(dtype=float) * SCALE,
-        k_regimes=regimes,
-        trend="c",
-        switching_variance=switching_variance,
-    )
+    if ar_order < 0:
+        raise InvalidArgumentError(f"ar_order must be 0 or more, not {ar_order}.")
+
+    if ar_order:
+        markov_autoregression = import_optional(
+            "statsmodels.tsa.regime_switching.markov_autoregression",
+            "The Markov switching autoregression",
+        )
+        # Hamilton (1989): the regime shifts the mean, and the AR coefficients are shared.
+        model = markov_autoregression.MarkovAutoregression(
+            values.to_numpy(dtype=float) * SCALE,
+            k_regimes=regimes,
+            order=ar_order,
+            trend="c",
+            switching_ar=False,
+            switching_variance=switching_variance,
+        )
+    else:
+        markov_regression = import_optional(
+            "statsmodels.tsa.regime_switching.markov_regression",
+            "The Markov regime switching model",
+        )
+        model = markov_regression.MarkovRegression(
+            values.to_numpy(dtype=float) * SCALE,
+            k_regimes=regimes,
+            trend="c",
+            switching_variance=switching_variance,
+        )
     # Several starting points, as the likelihood of a mixture has local optima. The
     # statsmodels search draws from NumPy's global random state and takes no seed, so it
     # runs from a fixed seed (the same series gives the same fit) and the caller's state
@@ -113,6 +141,8 @@ def get_markov_regime_switching(
             1 / (1 - staying) if staying < 1 else np.inf
         )
         summary[f"Regime {number} Share"] = float(np.mean(most_likely == number - 1))
+    for lag in range(1, ar_order + 1):
+        summary[f"AR({lag})"] = float(parameters[f"ar.L{lag}"])
     summary["Current Regime"] = float(most_likely[-1] + 1)
     summary["Current Regime Probability"] = float(
         probabilities[-1, order[most_likely[-1]]]
@@ -120,7 +150,7 @@ def get_markov_regime_switching(
 
     smoothed = pd.DataFrame(
         probabilities[:, order],
-        index=values.index,
+        index=values.index[ar_order:],
         columns=[f"Regime {number}" for number in range(1, regimes + 1)],
     )
     return summary, smoothed
@@ -275,16 +305,25 @@ def get_change_points(
     The formula is as follows, with yₜ the series, n observations and a segment s of nₛ
     observations:
 
-    - Mean cost: C(s) = Σ(t in s) (yₜ - ȳₛ)² / σ̂², with σ̂ = MAD(Δy) / (0.6745·√2) the robust
-      standard deviation of the series from its changes, which a shift in the mean hardly moves
-    - Variance cost: C(s) = nₛ·ln(Σ(t in s) (yₜ - ȳ)² / nₛ), with ȳ the mean of the whole series
-    - Mean and variance cost: C(s) = nₛ·ln(Σ(t in s) (yₜ - ȳₛ)² / nₛ)
-    - F(t) = min over τ of F(τ) + C(y_(τ+1..t)) + β, with F(0) = -β, every segment at least
-      `minimum_segment` = m observations long (5 by default); once F(τ) + C(y_(τ+1..t)) > F(t), τ is
-      dropped from the candidates from t + m on, which never drops the optimum (K = 0 for these costs;
-      the segment after t needs m observations, so with m = 1 this is the pruning of PELT itself)
-    - β = (p + 1)·ln(n), the BIC with p the parameters per segment (1 for the mean and the variance
-      cost, 2 for the mean and variance cost) plus the change point itself, unless `penalty` is given
+    - C(s) = sum((y_t - bar(y_s))^2) / hat(sigma)^2
+    - where hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
+    - C(s) = n_s * ln(sum((y_t - bar(y))^2) / n_s)
+    - C(s) = n_s * ln(sum((y_t - bar(y_s))^2) / n_s)
+    - F(t) = min(F(tau) + C(tau + 1, t) + beta)
+    - F(0) = -beta
+    - beta = (p + 1) * ln(n)
+
+    The costs are, in order, the mean cost, the variance cost and the mean and variance cost,
+    with the sums over the dates t of segment s, hat(sigma) the robust standard deviation of
+    the series from its changes, which a shift in the mean hardly moves, and bar(y) the mean
+    of the whole series. F(t) takes the minimum over tau, with C(tau + 1, t) the cost of the
+    segment from tau + 1 to t and every segment at least `minimum_segment` = m observations
+    long (5 by default); once F(tau) + C(tau + 1, t) > F(t), tau is dropped from the
+    candidates from t + m on, which never drops the optimum (K = 0 for these costs; the
+    segment after t needs m observations, so with m = 1 this is the pruning of PELT itself).
+    beta is the BIC penalty with p the parameters per segment (1 for the mean and the
+    variance cost, 2 for the mean and variance cost) plus the change point itself, unless
+    `penalty` is given.
 
     Constant terms of the log-likelihood are left out, as they add the same n·(1 + ln 2π) to
     every segmentation.

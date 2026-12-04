@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.api as sm
+from scipy import stats
 
 from financetoolkit.econometrics.forecasting import forecast_evaluation_model
 
@@ -704,3 +706,244 @@ def test_hong_li_test_is_nan_for_pits_without_variation():
         result = forecast_evaluation_model.get_hong_li_test(pd.Series(constant), 4)
         assert result.drop("Observations").isna().all()
         assert result["Observations"] == 300
+
+
+@pytest.mark.parametrize("lags", [0, 4])
+def test_the_mincer_zarnowitz_test_matches_statsmodels(lags):
+    rng = np.random.default_rng(3)
+    forecast = pd.Series(rng.standard_normal(300))
+    actual = 0.1 + 0.8 * forecast + 0.5 * rng.standard_normal(300)
+    result = forecast_evaluation_model.get_mincer_zarnowitz_test(actual, forecast, lags)
+
+    model = sm.OLS(actual.to_numpy(), sm.add_constant(forecast.to_numpy()))
+    fit = (
+        model.fit()
+        if lags == 0
+        else model.fit(
+            cov_type="HAC", cov_kwds={"maxlags": lags, "use_correction": False}
+        )
+    )
+    wald = fit.wald_test((np.eye(2), np.array([0.0, 1.0])), use_f=True, scalar=True)
+
+    assert result["Intercept"] == pytest.approx(fit.params[0])
+    assert result["Slope"] == pytest.approx(fit.params[1])
+    assert result["R Squared"] == pytest.approx(fit.rsquared)
+    assert result["F-Statistic"] == pytest.approx(wald.statistic)
+    assert result["P-Value"] == pytest.approx(wald.pvalue)
+
+
+def test_an_unbiased_forecast_passes_the_mincer_zarnowitz_test():
+    rng = np.random.default_rng(4)
+    forecast = pd.DataFrame({"A": rng.standard_normal(500)})
+    actual = forecast + rng.standard_normal((500, 1))
+    result = forecast_evaluation_model.get_mincer_zarnowitz_test(actual, forecast)
+
+    assert result.loc["P-Value", "A"] > SIGNIFICANCE_LEVEL
+    assert result.loc["Observations", "A"] == 500
+
+
+@pytest.mark.parametrize("lags", [0, 3])
+def test_the_clark_west_test_matches_its_regression_on_a_constant(lags):
+    rng = np.random.default_rng(5)
+    predictor = pd.Series(rng.standard_normal(400))
+    actual = 0.2 * predictor + rng.standard_normal(400)
+    restricted = pd.Series(np.zeros(400))
+    unrestricted = 0.15 * predictor
+    result = forecast_evaluation_model.get_clark_west_test(
+        actual, restricted, unrestricted, lags
+    )
+
+    adjusted = (actual - restricted) ** 2 - (
+        (actual - unrestricted) ** 2 - (restricted - unrestricted) ** 2
+    )
+    model = sm.OLS(adjusted.to_numpy(), np.ones(400))
+    fit = (
+        model.fit()
+        if lags == 0
+        else model.fit(
+            cov_type="HAC", cov_kwds={"maxlags": lags, "use_correction": False}
+        )
+    )
+
+    assert result["Clark-West Statistic"] == pytest.approx(fit.tvalues[0])
+    assert result["P-Value"] == pytest.approx(1 - stats.norm.cdf(fit.tvalues[0]))
+    assert result["MSPE Restricted"] == pytest.approx(np.mean(actual**2))
+    # The larger model wins: a predictor with a true slope of 0.2.
+    assert result["P-Value"] < SIGNIFICANCE_LEVEL
+
+
+def test_the_clark_west_test_needs_observations():
+    result = forecast_evaluation_model.get_clark_west_test(
+        pd.Series([0.1, 0.2]), pd.Series([0.0, 0.0]), pd.Series([0.1, 0.1])
+    )
+    assert np.isnan(result["Clark-West Statistic"])
+    assert result["Observations"] == 2
+
+
+def _strategy_returns(edges, n=600, seed=3):
+    """Returns of strategies with the given edges over a benchmark, sharing a common factor."""
+    rng = np.random.default_rng(seed)
+    benchmark = rng.standard_normal(n) * 0.01
+    strategies = (
+        benchmark[:, None] + rng.standard_normal((n, len(edges))) * 0.004 + edges
+    )
+    return benchmark, pd.DataFrame(
+        strategies, columns=[f"S{i}" for i in range(len(edges))]
+    )
+
+
+def _arch_bootstrap_indices(bootstrap, n, block_size, reps, seed):
+    """The periods arch's SPA resamples: its stationary bootstrap draws the same periods for any data."""
+    return np.array(
+        [
+            data[0]
+            for data, _ in bootstrap.StationaryBootstrap(
+                block_size, np.arange(n), seed=seed
+            ).bootstrap(reps)
+        ]
+    )
+
+
+def test_get_data_snooping_test_matches_the_arch_package(monkeypatch):
+    bootstrap = pytest.importorskip("arch.bootstrap")
+    from financetoolkit.portfolio.construction.optimization import (  # noqa: PLC0415
+        estimation_model,
+    )
+
+    benchmark, strategies = _strategy_returns(np.linspace(-0.0015, 0.0006, 8), seed=5)
+    differences = strategies.sub(benchmark, axis=0)
+    # arch's SPA takes losses, lower being better: the negative returns.
+    reference = bootstrap.SPA(
+        -benchmark, -strategies.to_numpy(), block_size=9, reps=2000, seed=5
+    )
+    reference.compute()
+
+    indices = _arch_bootstrap_indices(bootstrap, 600, 9, 2000, 5)
+    monkeypatch.setattr(
+        estimation_model, "get_bootstrap_indices", lambda *args, **kwargs: indices
+    )
+
+    # arch's SPA does not divide by the standard deviations, so it is the unstudentized test.
+    result = forecast_evaluation_model.get_data_snooping_test(
+        differences, "spa", n_bootstrap=2000, block_size=9, studentize=False
+    )["SPA"]
+    np.testing.assert_allclose(
+        result[["Lower P-Value", "Consistent P-Value", "Upper P-Value"]].astype(float),
+        reference.pvalues.to_numpy(),
+        atol=1e-12,
+    )
+    # White's Reality Check is the upper p-value of the unstudentized test.
+    reality_check = forecast_evaluation_model.get_data_snooping_test(
+        differences, "reality_check", n_bootstrap=2000, block_size=9
+    )["Reality Check"]
+    assert reality_check["P-Value"] == pytest.approx(reference.pvalues["upper"])
+    assert reality_check["Best Strategy"] == "S7"
+    np.testing.assert_allclose(
+        forecast_evaluation_model.get_stationary_bootstrap_variance(
+            differences.to_numpy(), 9
+        ),
+        reference._loss_diff_var,
+        rtol=1e-10,
+    )
+
+
+def test_get_data_snooping_test_stepm_matches_the_arch_package(monkeypatch):
+    bootstrap = pytest.importorskip("arch.bootstrap")
+    from financetoolkit.portfolio.construction.optimization import (  # noqa: PLC0415
+        estimation_model,
+    )
+
+    benchmark, strategies = _strategy_returns(
+        np.array([0.0012, 0.0008, 0.0005, 0.0002, 0.0, 0.0001]), n=500, seed=11
+    )
+    reference = bootstrap.StepM(
+        -benchmark, -strategies.to_numpy(), size=0.05, block_size=7, reps=1000, seed=2
+    )
+    reference.compute()
+
+    indices = _arch_bootstrap_indices(bootstrap, 500, 7, 1000, 2)
+    monkeypatch.setattr(
+        estimation_model, "get_bootstrap_indices", lambda *args, **kwargs: indices
+    )
+
+    # No strategy is far below the benchmark, so arch's consistent recentering is Romano and Wolf's.
+    result = forecast_evaluation_model.get_data_snooping_test(
+        strategies.sub(benchmark, axis=0),
+        "stepm",
+        n_bootstrap=1000,
+        block_size=7,
+        studentize=False,
+    )
+    assert set(result.index[result["Outperforms"]]) == {
+        strategies.columns[i] for i in reference.superior_models
+    }
+    # The fourth strategy is only found in the second step, once the three best are left out.
+    assert result["Step"].tolist()[:4] == [1, 1, 1, 2]
+
+
+def test_get_data_snooping_test_studentized(recorder):
+    benchmark, strategies = _strategy_returns(
+        np.array([0.001, 0.0004, 0.0, -0.0005, -0.002])
+    )
+    differences = strategies.sub(benchmark, axis=0)
+
+    spa = forecast_evaluation_model.get_data_snooping_test(differences)["SPA"]
+    assert spa["Best Strategy"] == "S0"
+    assert spa["Statistic"] == pytest.approx(
+        np.sqrt(600)
+        * differences["S0"].mean()
+        / np.sqrt(
+            forecast_evaluation_model.get_stationary_bootstrap_variance(
+                differences[["S0"]].to_numpy(), 8
+            )[0]
+        )
+    )
+    assert spa["Lower P-Value"] <= spa["Consistent P-Value"] <= spa["Upper P-Value"]
+    assert spa["Consistent P-Value"] < 0.05  # noqa: PLR2004
+
+    stepm = forecast_evaluation_model.get_data_snooping_test(differences, "stepm")
+    assert stepm.index[0] == "S0"
+    assert stepm.loc["S0", "Outperforms"]
+    assert not stepm.loc[["S2", "S3", "S4"], "Outperforms"].any()
+    recorder.capture(stepm.round(4))
+
+    # Strategies without an edge: the best of them is not significant after the search.
+    _, no_edge = _strategy_returns(np.zeros(20), seed=8)
+    assert (
+        forecast_evaluation_model.get_data_snooping_test(
+            no_edge.sub(_strategy_returns(np.zeros(20), seed=8)[0], axis=0)
+        ).loc["Consistent P-Value", "SPA"]
+        > 0.1  # noqa: PLR2004
+    )
+
+    with pytest.raises(ValueError, match="at least one strategy and 10 periods"):
+        forecast_evaluation_model.get_data_snooping_test(differences.iloc[:5])
+    with pytest.raises(ValueError, match="'spa', 'reality_check' or 'stepm'"):
+        forecast_evaluation_model.get_data_snooping_test(differences, "white")
+
+
+def test_get_stationary_bootstrap_variance_weighs_the_autocovariances():
+    rng = np.random.default_rng(1)
+    values = rng.standard_normal((50, 2)).cumsum(axis=0) * 0.1
+    n, q = 50, 1 / 4
+    demeaned = values - values.mean(axis=0)
+    expected = (demeaned**2).sum(axis=0) / n
+    for lag in range(1, n):
+        kappa = (1 - lag / n) * (1 - q) ** lag + (lag / n) * (1 - q) ** (n - lag)
+        expected += 2 * kappa * (demeaned[:-lag] * demeaned[lag:]).sum(axis=0) / n
+
+    np.testing.assert_allclose(
+        forecast_evaluation_model.get_stationary_bootstrap_variance(values, 4),
+        expected,
+        rtol=1e-12,
+    )
+
+
+@pytest.mark.parametrize("model", ["garch", "gaussian", "ewma"])
+def test_a_constant_series_has_no_probability_integral_transform(model):
+    returns = pd.Series(0.0, index=pd.period_range("2020-01-01", periods=300, freq="D"))
+
+    with pytest.raises(ValueError, match="C has constant returns"):
+        forecast_evaluation_model.get_probability_integral_transform(
+            returns.rename("C"), model, 200, 0.94, 100, "garch", "normal"
+        )

@@ -6,7 +6,6 @@
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-grey?logo=Linkedin&logoColor=white)](https://www.linkedin.com/in/boumajeroen/)
 [![MCP Server](https://img.shields.io/badge/MCP_Server-grey?logo=modelcontextprotocol)](https://www.jeroenbouma.com/projects/financetoolkit/mcp)
 [![Download MCP Bundle](https://img.shields.io/badge/Download_MCP_Bundle-grey?logo=anthropic)](https://github.com/JerBouma/FinanceToolkit/releases/latest/download/financetoolkit.mcpb)
-[![Smithery](https://img.shields.io/badge/Smithery-grey?logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTM1IiBoZWlnaHQ9IjE1OSIgdmlld0JveD0iMCAwIDEzNSAxNTkiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTMxLjM1MDggNTguNDA1M0gwVjc4Ljk0OTJDMCA5MC44ODcyIDkuNjc1NzggMTAwLjU2MyAyMS42MTM4IDEwMC41NjNINDIuMTU3N1Y2OS4yMTIyQzQyLjE1NzcgNjMuMjQzMiAzNy4zMTk4IDU4LjQwNTMgMzEuMzUwOCA1OC40MDUzWiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNNDYuMjMyNyA2OS4yMTIyVjEwMC41NjNINzcuNTgzNUM4My41NTI1IDEwMC41NjMgODguMzkwNCA5NS43MjUxIDg4LjM5MDQgODkuNzU2MVY1OC40MDUzSDU3LjAzOTZDNTEuMDcwNiA1OC40MDUzIDQ2LjIzMjcgNjMuMjQzMiA0Ni4yMzI3IDY5LjIxMjJaIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik0xMTMuMDEzIDU4LjQwNTNIOTIuNDY5NVY4OS43NTYxQzkyLjQ2OTUgOTUuNzI1MSA5Ny4zMDc0IDEwMC41NjMgMTAzLjI3NiAxMDAuNTYzSDEzNC42MjdWODAuMDE5MUMxMzQuNjI3IDY4LjA4MTEgMTI0Ljk1MSA1OC40MDUzIDExMy4wMTMgNTguNDA1M1oiIGZpbGw9IndoaXRlIi8+PHBhdGggZD0iTTAuMDAwMjQ0MTQxIDM3LjU1MzVWNTQuMzUxSDMxLjM1MTFDMzcuMzIwMSA1NC4zNTEgNDIuMTU4IDQ5LjUxMzEgNDIuMTU4IDQzLjU0NDFWNi4wMTUzNEM0MC45MzMyIDUuOTc1NzIgMzkuNjYxNiA1Ljk1NDEgMzguMzMyMyA1Ljk1NDFDMTcuOTg2NSA1Ljk1NDEgMC4wMDAyNDQxNDEgMTUuOTAwMSAwLjAwMDI0NDE0MSAzNy41NTM1WiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNNDYuMjMyNyA0My41MzMyQzQ2LjIzMjcgNDkuNTAyMiA1MS4wNzA2IDU0LjM0MDEgNTcuMDM5NiA1NC4zNDAxSDg4LjM5MDRWMTQuNDczNUM3MS4wOTkzIDEyLjg1OTYgNjQuMTEwOSA3LjQ3NDE4IDQ2LjIzMjcgNi4yMTMzOFY0My41MzY4VjQzLjUzMzJaIiBmaWxsPSJ3aGl0ZSIvPjxwYXRoIGQ9Ik05OC44NjM2IDE0LjkzNTFDOTYuNTgzMyAxNC45MzUxIDk0LjQ2MTYgMTQuODc3NSA5Mi40Njk1IDE0Ljc3M1Y1NC4zNDQzSDExMy4wMTNDMTI0Ljk1MSA1NC4zNDQzIDEzNC42MjcgNDQuNjY4NSAxMzQuNjI3IDMyLjczMDVWMEMxMjcuOTQ1IDguOTEyMDkgMTE2LjA5NyAxNC45MzUxIDk4Ljg2MzYgMTQuOTM1MVoiIGZpbGw9IndoaXRlIi8+PHBhdGggZD0iTTM1Ljc2OTcgMTQ0LjA2OEMzOC4wNSAxNDQuMDY4IDQwLjE3MTggMTQ0LjEyNiA0Mi4xNjM4IDE0NC4yM1YxMDQuNjU5SDIxLjYxOTlDOS42ODE4OCAxMDQuNjU5IDAuMDA2MTAzNTIgMTE0LjMzNSAwLjAwNjEwMzUyIDEyNi4yNzNWMTU5QzYuNjg4MzcgMTUwLjA4OCAxOC41MzYzIDE0NC4wNjUgMzUuNzczMyAxNDQuMDY1TDM1Ljc2OTcgMTQ0LjA2OFoiIGZpbGw9IndoaXRlIi8+PHBhdGggZD0iTTg4LjM5MDQgMTE1LjQ2NkM4OC4zOTA0IDEwOS40OTcgODMuNTUyNSAxMDQuNjU5IDc3LjU4MzUgMTA0LjY1OUg0Ni4yMzI3VjE0NC41MjlDNjMuNTIzNyAxNDYuMTQzIDcwLjUxMjIgMTUxLjUyOSA4OC4zOTA0IDE1Mi43OVYxMTUuNDY2WiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNMTM0LjYyNyAxMjEuNVYxMDQuNjU5SDEwMy4yNzZDOTcuMzA3NCAxMDQuNjU5IDkyLjQ2OTUgMTA5LjQ5NyA5Mi40Njk1IDExNS40NjZWMTUyLjk5NUM5My42OTQzIDE1My4wMzQgOTQuOTY1OSAxNTMuMDUyIDk2LjI5NTEgMTUzLjA1MkMxMTYuNjMgMTUzLjA1MiAxMzQuNjA2IDE0My4xMjEgMTM0LjYyNyAxMjEuNDk2VjEyMS41WiIgZmlsbD0id2hpdGUiLz48L3N2Zz4=)](https://smithery.ai/servers/jer-bouma/financetoolkit)
 [![Glama](https://img.shields.io/badge/Glama-grey?logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzMwIiBoZWlnaHQ9IjMzMCIgdmlld0JveD0iMCAwIDMzMCAzMzAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTk1IDE1SDc1VjE1NUg5NVYxNVpNMjU1IDE1SDIzNVYxNTVIMjU1VjE1Wk03NSAyNUg2NVYxMjVINzVWMjVaTTI2NSAyNUgyNTVWMTI1SDI2NVYyNVpNNjUgMzVINTVWOTVINjVWMzVaTTI3NSAzNUgyNjVWOTVIMjc1VjM1Wk0xMDUgNzVIOTVWMTU1SDEwNVY3NVpNMjM1IDc1SDIyNVYxNTVIMjM1Vjc1Wk0yMDUgODVIMTI1VjE4NUgyMDVWODVaTTEyNSA5NUgxMDVWMTU1SDEyNVY5NVpNMjI1IDk1SDIwNVYxNTVIMjI1Vjk1Wk03NSAxNDVINjVWMTU1SDc1VjE0NVpNMjY1IDE0NUgyNTVWMTU1SDI2NVYxNDVaTTEyNSAxNTVIMTE1VjIyNUgxMjVWMTU1Wk0yMTUgMTU1SDIwNVYyMjVIMjE1VjE1NVpNODUgMTY1SDc1VjMxNUg4NVYxNjVaTTExNSAxNjVIMTA1VjMxNUgxMTVWMTY1Wk0yMjUgMTY1SDIxNVYzMTVIMjI1VjE2NVpNMjU1IDE2NUgyNDVWMzE1SDI1NVYxNjVaTTEwNSAxNzVIODVWMzE1SDEwNVYxNzVaTTI0NSAxNzVIMjI1VjMxNUgyNDVWMTc1Wk0xMzUgMTg1SDEyNVYyMzVIMTM1VjE4NVpNMTg1IDE4NUgxNDVWMTk1SDE4NVYxODVaTTIwNSAxODVIMTk1VjIzNUgyMDVWMTg1Wk03NSAxOTVINjVWMjc1SDc1VjE5NVpNMTQ1IDE5NUgxMzVWMjM1SDE0NVYxOTVaTTE5NSAxOTVIMTg1VjIzNUgxOTVWMTk1Wk0yNjUgMTk1SDI1NVYyNzVIMjY1VjE5NVpNMTU1IDIwNUgxNDVWMjM1SDE1NVYyMDVaTTE4NSAyMDVIMTc1VjIzNUgxODVWMjA1Wk0xMjUgMjM1SDExNVYzMTVIMTI1VjIzNVpNMjE1IDIzNUgyMDVWMzE1SDIxNVYyMzVaTTE0NSAyNDVIMTI1VjMxNUgxNDVWMjQ1Wk0yMDUgMjQ1SDE4NVYzMTVIMjA1VjI0NVpNMTg1IDI2NUgxNDVWMzE1SDE4NVYyNjVaIiBmaWxsPSJ3aGl0ZSIvPjwvc3ZnPg==)](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit)
 [![Documentation](https://img.shields.io/badge/Documentation-grey?logo=readme)](https://www.jeroenbouma.com/projects/financetoolkit/docs)
 [![Supported Python Versions](https://img.shields.io/pypi/pyversions/financetoolkit)](https://pypi.org/project/FinanceToolkit/)
@@ -17,7 +16,7 @@ While browsing a variety of websites, I repeatedly observed significant fluctuat
 
 For example, Microsoft's Price-to-Earnings (PE) ratio on the 6th of May, 2023 is reported to be 28.93 (Stockopedia), 32.05 (Morningstar), 32.66 (Macrotrends), 33.09 (Finance Charts), 33.66 (Y Charts), 33.67 (Wall Street Journal), 33.80 (Yahoo Finance) and 34.4 (Companies Market Cap). All of these calculations are correct, however the method of calculation varies leading to different results. Therefore, collecting data from multiple sources can lead to wrong interpretation of the results given that one source could apply a different definition than another. And that is, if that definition is even available as often the underlying methods are hidden behind a paid subscription.
 
-**This is why I designed the FinanceToolkit**, this is an open-source toolkit in which all relevant financial methods ([1100+](https://www.jeroenbouma.com/projects/financetoolkit/docs)) are written down in the most simplistic way allowing for complete transparency of the method of calculation ([proof](https://github.com/JerBouma/FinanceToolkit/blob/main/financetoolkit/ratios/valuation_model.py)). This enables you to avoid dependence on metrics from other providers that do not provide their methods. With a large selection of financial statements in hand, it facilitates streamlined calculations, promoting the adoption of a consistent and universally understood methods and formulas.
+**This is why I designed the FinanceToolkit**, this is an open-source toolkit in which all relevant financial methods ([1400+](https://www.jeroenbouma.com/projects/financetoolkit/docs)) are written down in the most simplistic way allowing for complete transparency of the method of calculation ([proof](https://github.com/JerBouma/FinanceToolkit/blob/main/financetoolkit/ratios/valuation_model.py)). This enables you to avoid dependence on metrics from other providers that do not provide their methods. With a large selection of financial statements in hand, it facilitates streamlined calculations, promoting the adoption of a consistent and universally understood methods and formulas.
 
 Beyond Equities, it supports Options, Currencies, Cryptocurrencies, ETFs, Mutual Funds, Indices, Money Markets, Commodities, Key Economic Indicators and more, allowing you to obtain historical data as well as important performance and risk measurements such as the Sharpe Ratio and Value at Risk.
 
@@ -26,12 +25,12 @@ Complementing this is the [Finance Database 🌎](https://github.com/JerBouma/Fi
 ___
 **🔌 The Finance Toolkit is also available as an [MCP Server](https://www.jeroenbouma.com/projects/financetoolkit/mcp)**
 
-Query 1100+ methods from Claude, Copilot, Cursor, Devin Desktop (Windsurf) or any MCP-compatible client without writing code.
+Query 1400+ methods from Claude, Copilot, Cursor, Devin Desktop (Windsurf) or any MCP-compatible client without writing code.
 
 - **Hosted:** connect to `https://financetoolkit.jeroenbouma.com/mcp` — OAuth handles the rest on first use.
 - **Local:** `uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup` — sets up your client config and API key automatically. See [MCP Server Documentation](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) for manual setup.
 
-Also on [Smithery](https://smithery.ai/servers/jer-bouma/financetoolkit), [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.
+Also on [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.
 ___
 
 # Table of Contents
@@ -98,7 +97,9 @@ ___
 <b><div align="center">Find the Documentation, including the Getting Started guides, <a href="https://www.jeroenbouma.com/projects/financetoolkit/docs">here</a>.</div></b>
 ___
 
-The sections below follow one analysis of the semiconductor sector from start to finish, where each step answers the question the previous one raises: which companies make up the sector, how their shares did, what drives their profits, how much risk came with the returns, what the option market expects next, how the economy shaped all of it, whether a fund is the better way in and how the sector fits into a diversified portfolio. Every module of the Finance Toolkit appears once, but each holds far more than shown here: 1100+ methods in total, all described with examples in the [documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs).
+Each method page shows its formula, where it has one, and the paper, library or data source it is checked against. The [project page](https://www.jeroenbouma.com/projects/financetoolkit) shows the analysis below with interactive charts.
+
+The sections below follow one analysis of the semiconductor sector from start to finish, where each step answers the question the previous one raises: which companies make up the sector, how their shares did, what drives their profits, how much risk came with the returns, what the option market expects next, how the economy shaped all of it, whether a fund is the better way in and how the sector fits into a diversified portfolio. Every module of the Finance Toolkit appears once, but each holds far more than shown here: 1400+ methods in total, all described with examples in the [documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs). The full analysis, with the reasoning behind each step, is in the article [Semiconductor Sector Analysis: How NVIDIA Overtook Intel](https://www.jeroenbouma.com/articles/semiconductor-sector-analysis-finance-toolkit).
 
 ## Discovering the Sector
 
@@ -141,6 +142,8 @@ And below all of them are ranked by market cap.
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/discovery-dark.png">
   <img alt="Discovering the Sector" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/discovery-light.png">
 </picture>
+
+More in the [Discovery](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery) documentation, including the methods used here: [`get_stock_screener`](https://www.jeroenbouma.com/projects/financetoolkit/docs/discovery#get_stock_screener).
 
 ## Following the Market
 
@@ -190,6 +193,8 @@ And below the cumulative returns of all three are plotted against the S&P 500, w
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/historical-dark.png">
   <img alt="Following the Market" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/historical-light.png">
 </picture>
+
+More in the [Toolkit](https://www.jeroenbouma.com/projects/financetoolkit/docs) and [Technicals](https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals) documentation, including the methods used here: [`get_historical_data`](https://www.jeroenbouma.com/projects/financetoolkit/docs#get_historical_data), [`get_relative_strength_index`](https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals#get_relative_strength_index).
 
 ## Zooming in on Competitors
 
@@ -250,6 +255,8 @@ And below each component is shown for every fiscal year, with the latest value o
 
 Other models include the [Weighted Average Cost of Capital](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_weighted_average_cost_of_capital), [Altman Z-Score](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_altman_z_score), [Piotroski F-Score](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_piotroski_score) and [Intrinsic Valuation](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_intrinsic_valuation). Almost every function also accepts `growth=True` for the growth from one period to the next, `trailing=4` for trailing twelve-month figures, `standardize=True` for Z-Scores and `transform=` for time series steps on the result, applied in order, such as `"yoy"`, `"sma:4"`, `"zscore:20"` or `"hp_trend"` (Hodrick-Prescott).
 
+More in the [Ratios](https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios) and [Models](https://www.jeroenbouma.com/projects/financetoolkit/docs/models) documentation, including the methods used here: [`collect_profitability_ratios`](https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios#collect_profitability_ratios), [`get_dupont_analysis`](https://www.jeroenbouma.com/projects/financetoolkit/docs/models#get_dupont_analysis).
+
 ## Weighing Risk and Return
 
 Strong businesses do not make for smooth shares. The market data feeds the [performance](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance) and [risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk) modules, which calculate their metrics for any period, from intraday to yearly:
@@ -285,7 +292,9 @@ And below both are plotted for each year, the maximum drawdown together with the
   <img alt="Sharpe Ratio and Maximum Drawdown" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/risk-light.png">
 </picture>
 
-Together the two modules cover 140+ metrics, such as [Value at Risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_value_at_risk), [GARCH](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_garch), [L-moments](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_l_moment), [Jensen's Alpha](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_alpha), the [Capital Asset Pricing Model](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_capital_asset_pricing_model) and the [Fama-French factors](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_fama_and_french_model). Most of them also accept `rolling=<n>` for a value that moves through time.
+Together the two modules cover 140+ metrics, such as [Value at Risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_value_at_risk), [GARCH](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_garch), [L-moments](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_l_moment), [Jensen's Alpha](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_alpha), the [Capital Asset Pricing Model](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_capital_asset_pricing_model) and the [Fama-French factors](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_fama_and_french_model). Most of them also accept `rolling=<n>` for a value that moves through time. With `currency="EUR"` on the Toolkit, they calculate in the currency of the investor, as every other module does: the prices are converted from each ticker's listing currency at each day's exchange rate before the returns are taken.
+
+More in the [Risk](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk) and [Performance](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance) documentation, including the methods used here: [`get_maximum_drawdown`](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk#get_maximum_drawdown), [`get_sharpe_ratio`](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance#get_sharpe_ratio).
 
 ## What the Option Market Expects
 
@@ -313,6 +322,8 @@ Options usually price more risk than follows, as their sellers want to be paid f
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/options-market-dark.png">
   <img alt="Implied and Realized Volatility" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/options-market-light.png">
 </picture>
+
+More in the [Options](https://www.jeroenbouma.com/projects/financetoolkit/docs/options) documentation, including the methods used here: [`get_volatility_risk_premium`](https://www.jeroenbouma.com/projects/financetoolkit/docs/options#get_volatility_risk_premium).
 
 ## The Economic Environment
 
@@ -351,6 +362,8 @@ And below the yield curve at the end of each year is plotted. It went from almos
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/economics-dark.png">
   <img alt="US Inflation, Policy Rate and Yield Curve" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/economics-light.png">
 </picture>
+
+More in the [Economics](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics) and [Fixed Income](https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome) documentation, including the methods used here: [`get_inflation_rate`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_inflation_rate), [`get_central_bank_policy_rate`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_central_bank_policy_rate), [`get_treasury_rates`](https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome#get_treasury_rates).
 
 ## Economic Relations
 
@@ -406,6 +419,8 @@ And below each coefficient is shown with its 95% confidence interval. A rise of 
 
 The module also covers unit root and cointegration tests, fractional differentiation, bubble tests (SADF, GSADF) with the dates of each bubble, Granger causality, panel data, causal inference, ARIMA, VAR and VECM forecasts, regime switching, a time-varying beta and pairs trading.
 
+More in the [Economics](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics) and [Econometrics](https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics) documentation, including the methods used here: [`get_real_yield_curve`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_real_yield_curve), [`get_breakeven_inflation_expectations`](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics#get_breakeven_inflation_expectations), [`get_ols`](https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics#get_ols).
+
 ## Comparing the Sector's ETFs
 
 Rather than picking three companies, a fund holds the whole industry. The [ETF](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf) module analyzes the holdings, sector and country weightings, tracking, concentration, overlap, valuation and liquidity of any fund. Below it compares six semiconductor funds: three focused on the United States (SOXX, XSD and PSI), one global fund (SMH) and two that hold a single country, China (SMHC) and South Korea (KCHP):
@@ -446,9 +461,11 @@ The three US funds and SMH largely hold the same companies, with SOXX and SMH sh
   <img alt="Comparing the Sector's ETFs" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/etf-light.png">
 </picture>
 
+More in the [ETF](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf) documentation, including the methods used here: [`get_country_weightings`](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf#get_country_weightings), [`get_concentration`](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf#get_concentration), [`get_overlap`](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf#get_overlap).
+
 ## Building a Diversified Portfolio
 
-A fund spreads the risk over the sector, but the sector still moves as one. The [portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization) module builds portfolios from the tickers of any Toolkit: minimum variance, maximum Sharpe ratio, mean-variance, mean-risk (such as mean absolute deviation, semideviation and Gini mean difference), risk parity, inverse volatility, Hierarchical Risk Parity, Hierarchical Equal Risk Contribution and Nested Clustered Optimization (also with CVaR, CDaR and other risk measures, and on the Directed Bubble Hierarchical Tree), Schur Complementary Allocation, stacking, minimum CVaR, minimum drawdown, maximum Omega and CVaR ratio, Black-Litterman, maximum diversification, minimum tracking error, growth optimal (Kelly), resampled (Michaud), worst-case mean-variance and distributionally robust CVaR weights, the efficient frontier and its corner portfolios (critical line algorithm), a walk-forward backtest of the optimizers, whole-share allocations, risk contributions, stress tests and attribution, and shows the estimates behind them: shrunk (Bayes-Stein, James-Stein, Bodnar-Okhrin-Parolya) and compounded expected returns, entropy pooling views, shrunk, Gerber, denoised, robust (minimum covariance determinant), graph-based (j-LoGo) and detoned covariances, distance correlation, mutual information and tail dependence matrices, coskewness and cokurtosis and bootstrapped estimation uncertainty. Below the semiconductor fund is combined with health care (XLV), energy (XLE), long-term Treasuries (TLT) and gold (GLD):
+A fund spreads the risk over the sector, but the sector still moves as one. The [portfolio optimization](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization) module builds portfolios from the tickers of any Toolkit: minimum variance, maximum Sharpe ratio, mean-variance, mean-risk (such as mean absolute deviation, semideviation and Gini mean difference), risk parity, inverse volatility, Hierarchical Risk Parity, Hierarchical Equal Risk Contribution and Nested Clustered Optimization (also with CVaR, CDaR and other risk measures, and on the Directed Bubble Hierarchical Tree), Schur Complementary Allocation, stacking, minimum CVaR, minimum drawdown, maximum Omega and CVaR ratio, Black-Litterman, maximum diversification, minimum tracking error, growth optimal (Kelly), resampled (Michaud), worst-case mean-variance and distributionally robust CVaR weights, the efficient frontier and its corner portfolios (critical line algorithm), a walk-forward backtest of the optimizers, whole-share allocations, risk contributions, stress tests and attribution, and shows the estimates behind them: shrunk (Bayes-Stein, James-Stein, Bodnar-Okhrin-Parolya) and compounded expected returns, entropy pooling views, shrunk, Gerber, denoised, robust (minimum covariance determinant), graph-based (j-LoGo) and detoned covariances, distance correlation, mutual information and tail dependence matrices, coskewness and cokurtosis and bootstrapped estimation uncertainty. Below the semiconductor fund is combined with health care (XLV), energy (XLE), long-term Treasuries (TLT) and gold (GLD):
 
 ```python
 # Initialize the Toolkit for funds across sectors and asset classes from 2021 to 2025
@@ -487,6 +504,8 @@ And below the efficient frontier is plotted with both portfolios and each asset 
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/portfolio-optimization-dark.png">
   <img alt="Building a Diversified Portfolio" src="https://raw.githubusercontent.com/JerBouma/FinanceToolkit/main/assets/readme/portfolio-optimization-light.png">
 </picture>
+
+More in the [Portfolio Optimization](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization) documentation, including the methods used here: [`get_efficient_frontier`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization#get_efficient_frontier), [`get_maximum_sharpe_weights`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization#get_maximum_sharpe_weights), [`get_risk_parity_weights`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization#get_risk_parity_weights).
 
 ## Following the Portfolio
 
@@ -530,9 +549,11 @@ And below the return of each position is plotted against the return of the bench
 
 With `portfolio.toolkit` the portfolio, the time-weighted sum of all positions, is loaded into the Toolkit, so every metric above can be calculated for it as well.
 
+More in the [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio) documentation, including the methods used here: [`get_portfolio_overview`](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio#get_portfolio_overview).
+
 # MCP Server
 
-The Finance Toolkit MCP Server exposes 1100+ financial methods directly to any AI assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Ask questions in plain English — the AI fetches live financial data on your behalf, backed by the transparent, open-source calculation methods of the Finance Toolkit.
+The Finance Toolkit MCP Server exposes 1400+ financial methods directly to any AI assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Ask questions in plain English — the AI fetches live financial data on your behalf, backed by the transparent, open-source calculation methods of the Finance Toolkit.
 
 See an example of the Finance Toolkit MCP server in action in Claude Desktop below:
 
@@ -575,6 +596,8 @@ For manual config, add the following to your client's MCP config file (e.g. `cla
 
 Alternatively, download the [Finance Toolkit MCPB bundle](https://github.com/JerBouma/FinanceToolkit/releases/latest/download/financetoolkit.mcpb) and open it with Claude Desktop. An installation dialog will prompt for your FMP API key.
 
+To see what the server can do before installing anything, browse example conversations on [MCP Chat](https://www.jeroenbouma.com/projects/mcp-chat). The article [How to Connect Claude to Live Financial Data for Stock Analysis](https://www.jeroenbouma.com/articles/connect-claude-to-financial-data) walks through using it, and the [MCP architecture](https://www.jeroenbouma.com/projects/financetoolkit/mcp/architecture) page explains how it is built, for those who run their own. AI assistants can read every method with its description and link in [llms-financetoolkit-docs.txt](https://www.jeroenbouma.com/llms-financetoolkit-docs.txt).
+
 # Questions & Answers
 
 This section includes frequently asked questions and is meant to clear up confusion about certain results and/or deviations from other sources. If you have any questions that are not answered here, feel free to reach out to me via the contact details below.
@@ -585,7 +608,7 @@ For any financial statement, I make sure to line it up with the corresponding *c
 
 > **Why do the numbers in the financial statements sometimes deviate from the data from FinancialModelingPrep?**
 
-When looking at a company such as Hyundai Motor Company (ticker: 005380.KS), you will notice that the financial statements are reported in KRW (South Korean won). As this specific ticker is listed on the Korean Exchange, the historical market data will also be reported in KRW. However, if you use the ticker HYMTF, which is listed on the American OTC market, the historical market data will be reported in USD. To deal with this discrepancy, the financial statements are converted to USD as accounting standards (IAS 21) prescribe: the balance sheet at the exchange rate of the fiscal period end, the income and cash flow statements at the average rate over the fiscal period, and the cash at the beginning of the period at the opening rate, with the difference shown as Forex Changes on Cash. When a company changes its reporting currency, each period is converted from the currency it was reported in. This is done to prevent ratio calculations such as the Free Cash Flow Yield (which is based on the market capitalization) or Price Earnings Ratio (which is based on the stock price) from being incorrect. This can be disabled by setting `convert_currency=False` in the Toolkit initialization. It is recommended to always use the ticker that is listed on the exchange where the company is based.
+When looking at a company such as Hyundai Motor Company (ticker: 005380.KS), you will notice that the financial statements are reported in KRW (South Korean won). As this specific ticker is listed on the Korean Exchange, the historical market data will also be reported in KRW. However, if you use the ticker HYMTF, which is listed on the American OTC market, the historical market data will be reported in USD. To deal with this discrepancy, the financial statements are converted to USD as accounting standards (IAS 21) prescribe: the balance sheet at the exchange rate of the fiscal period end, the income and cash flow statements at the average rate over the fiscal period, and the cash at the beginning of the period at the opening rate, with the difference shown as Forex Changes on Cash. When a company changes its reporting currency, each period is converted from the currency it was reported in. This is done to prevent ratio calculations such as the Free Cash Flow Yield (which is based on the market capitalization) or Price Earnings Ratio (which is based on the stock price) from being incorrect. This can be disabled by setting `convert_currency=False` in the Toolkit initialization. It is recommended to always use the ticker that is listed on the exchange where the company is based. To see everything in one currency of your own, pass it to the Toolkit, e.g. `Toolkit(["AAPL", "ASML.AS"], currency="EUR")`: the historical data (at each day's exchange rate, with the returns calculated again), the financial statements (converted the same way from the currency they are reported in), quotes, profiles and analyst estimates are then all in euros, and so are the ratios, models, technical indicators and the performance, risk and portfolio measures calculated from them. Rates, yields and option chains stay as they are.
 
 > **How can I get TTM (Trailing Twelve Months) and Growth metrics?**
 

@@ -407,11 +407,12 @@ class PatternTechnicals:
         one colour, often without a shadow on the side of the open, and a small body with long shadows on both sides
         hints at a turn.
 
+        The HA Open starts from (Open + Close) / 2 on the first candle.
+
         The formula is as follows:
 
         - HA Close = (Open + High + Low + Close) / 4
-        - HA Open = (previous HA Open + previous HA Close) / 2, starting from (Open + Close) / 2
-          on the first candle
+        - HA Open = (HA Open(t-1) + HA Close(t-1)) / 2
         - HA High = max(High, HA Open, HA Close)
         - HA Low = min(Low, HA Open, HA Close)
 
@@ -540,12 +541,13 @@ class PatternTechnicals:
         the prices up to that date, so it can be used in a backtest as it is. The fractal's price
         is the High (Low) `right_bars` periods before the marked date.
 
+        Other High and Other Low are the highest high and the lowest low of the other periods from t - `left_bars` -
+        `right_bars` to t, besides t - `right_bars`. Each fractal is 1 when its condition holds, else 0.
+
         The formula is as follows:
 
-        - Up Fractal (t) = 1 if High (t - right_bars) > every other High from t - left_bars -
-          right_bars to t, else 0
-        - Down Fractal (t) = 1 if Low (t - right_bars) < every other Low from t - left_bars -
-          right_bars to t, else 0
+        - Up Fractal = 1 if High(t-`right_bars`) > Other High
+        - Down Fractal = 1 if Low(t-`right_bars`) < Other Low
 
         For more information, see the following sources:
 
@@ -790,14 +792,18 @@ class PatternTechnicals:
         Traders read it as a stop hunt that has run its course, so a sweep below the lows (bullish) hints at a move
         up and a sweep above the highs (bearish) at a move down.
 
+        The swings cover the `window` bars before the candle. A Bullish Sweep (1) needs Low < Swing Low, Close > Swing
+        Low, Close > Open and a Lower Shadow above `wick_multiple` times the Real Body; a Bearish Sweep (-1) needs
+        High > Swing High, Close < Swing High, Close < Open and an Upper Shadow above `wick_multiple` times the Real
+        Body.
+
         The formula is as follows:
 
-        - Swing Low = lowest Low of the `window` bars before the candle, Swing High = their
-          highest High
-        - Bullish Sweep (1): Low < Swing Low, Close > Swing Low, Close > Open and lower shadow >
-          wick_multiple x real body
-        - Bearish Sweep (-1): High > Swing High, Close < Swing High, Close < Open and upper
-          shadow > wick_multiple x real body
+        - Swing Low = Min(Low(t-1), `window`)
+        - Swing High = Max(High(t-1), `window`)
+        - Real Body = abs(Close - Open)
+        - Lower Shadow = min(Open, Close) - Low
+        - Upper Shadow = High - max(Open, Close)
 
         The real body is |Close - Open|, the lower shadow runs from the bottom of the body to
         the Low and the upper shadow from the top of the body to the High.
@@ -895,6 +901,139 @@ class PatternTechnicals:
             sweeps = sweeps[sweeps.abs().gt(0).any(axis=1)]
 
         return sweeps
+
+    @handle_errors
+    def get_fair_value_gaps(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        order_block_window: int = 10,
+        signals_only: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Mark the fair value gaps and their order blocks in every ticker's candles: three-candle price imbalances that
+        a fast move leaves behind and the last opposite candle before that move, levels that prices often return to.
+
+        A fair value gap is the part of the middle candle of three that the first and the third candle do not
+        overlap: in a bullish gap the low of the third candle lies above the high of the first, so the price range in
+        between traded only once, in one direction. A bearish gap is the mirror image. Traders expect prices to come
+        back to fill the gap, and read the gap as support (bullish) or resistance (bearish) when they do. The order
+        block is the last candle against the move before the middle (displacement) candle: the last down candle
+        before a bullish gap, the last up candle before a bearish one, where the large orders behind the move are
+        taken to rest.
+
+        A Bullish Gap (1) has Low > High(t-2) and a Bearish Gap (-1) High < Low(t-2). The Order Block is the High and
+        Low of the last candle with Close < Open (bullish gap) or Close > Open (bearish gap) among the
+        `order_block_window` candles before t-1.
+
+        The formula is as follows:
+
+        - Gap Top = Low if Low > High(t-2)
+        - Gap Bottom = High(t-2) if Low > High(t-2)
+        - Gap Top = Low(t-2) if High < Low(t-2)
+        - Gap Bottom = High if High < Low(t-2)
+        - Gap Size = Gap Top - Gap Bottom
+
+        Fair value gaps and order blocks come from the ICT (Inner Circle Trader) and Smart Money Concepts
+        community, without a primary publication; the three-candle definition is the one these sources share.
+
+        Shares similar logic:
+        - pandas-ta, smc: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/momentum/smc.py#L18
+
+        Also known as: fair value gap, FVG, imbalance, price imbalance, order block, smart money concepts, SMC,
+        ICT.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close", in which case the open, high and low prices are adjusted
+                for dividends in the same way. "Close" uses the candles as traded (split-adjusted).
+            order_block_window (int, optional): The number of candles before the displacement candle searched for
+                the order block. Defaults to 10.
+            signals_only (bool, optional): Whether to return only the periods in which at least one ticker has a
+                gap. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per date and ticker the Fair Value Gap (1 bullish, -1 bearish, 0 none), the Gap Top, Gap
+            Bottom and Gap Size and the Order Block High and Order Block Low, in price units and NaN on the periods
+            without a gap.
+
+        Notes:
+        - A gap is marked on its third candle, the first period it is known, so nothing is taken from later prices.
+          Whether and when a gap is filled shows from the later prices against its top and bottom.
+        - The gap sizes equal pandas-ta's smc imbalances where it flags them; pandas-ta also requires a gap of more
+          than 1% of the range of the last 14 candles and carries its values forward.
+        - The candles are each ticker's own complete candles (with an open, high, low and close).
+        - A gap without an opposite candle in the window has no order block (NaN).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-12-31",
+        )
+
+        gaps = toolkit.technicals.get_fair_value_gaps().xs("AAPL", level=1, axis="columns")
+
+        gaps.loc[gaps["Fair Value Gap"] != 0, ["Fair Value Gap", "Gap Top", "Gap Bottom", "Order Block Low"]].tail()
+        ```
+
+        Which returns:
+
+        | Date       |   Fair Value Gap |   Gap Top |   Gap Bottom |   Order Block Low |
+        |:-----------|-----------------:|----------:|-------------:|------------------:|
+        | 2025-11-25 |                1 |   274.294 |      272.381 |           264.997 |
+        | 2025-12-02 |                1 |   281.649 |      278.031 |           264.997 |
+        | 2025-12-05 |               -1 |   282.317 |      280.164 |           281.649 |
+        | 2025-12-16 |               -1 |   275.859 |      274.543 |           275.859 |
+        | 2025-12-26 |                1 |   271.913 |      271.554 |           269.571 |
+        """
+        self._check_arguments(
+            period, close_column, order_block_window=order_block_window
+        )
+        check_period(period, PERIODS)
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._get_historical_data(period, close_column)
+
+        fair_value_gaps = calculate_per_ticker(
+            historical_data,
+            ["Open", "High", "Low", close_column],
+            calculate_on_complete_bars,
+            indicator=pattern_model.get_fair_value_gaps,
+            order_block_window=order_block_window,
+        ).loc[self._start_date : self._end_date]
+
+        if signals_only:
+            # A gap is an event, so most periods have none.
+            fair_value_gaps = fair_value_gaps[
+                fair_value_gaps["Fair Value Gap"].abs().gt(0).any(axis=1)
+            ]
+
+        return apply_rounding(
+            fair_value_gaps, rounding if rounding is not None else self._rounding
+        )
 
     @handle_errors
     def get_signals(
@@ -1097,15 +1236,16 @@ class PatternTechnicals:
         daily values behind it.
 
         Each value is ranked against its own history up to that date, so the percentile of a
-        crossing in the past only uses the values known at that time:
+        crossing in the past only uses the values known at that time. Count_t is the number of values up to and
+        including date t that are at most the value on t and N_t the number of values up to t, so a Rank of 1 is the
+        lowest value so far and N_t the highest. The Forward Return runs from the close of the crossing to the close n
+        trading periods later, on the dividend and split adjusted close.
 
-        - Percentile = share of the values up to and including the date that are at most the
-          value on that date
-        - Rank = number of values up to and including the date that are at most the value on
-          that date: 1 is the lowest value so far, the number of observations the highest
-        - Forward Return (n periods) = Price(t + n) / Price(t) - 1, from the close of the
-          crossing to the close n trading periods later, on the dividend and split adjusted
-          close
+        The formula is as follows:
+
+        - Percentile = Count_t / N_t
+        - Rank = Count_t
+        - Forward Return_n = Price(t+n) / Price - 1
 
         A crossing below `below` is the period the indicator falls below the line, entering the
         zone, and a crossing above `above` the period it rises above the line (the same

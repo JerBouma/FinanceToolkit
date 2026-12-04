@@ -3,12 +3,14 @@
 __docformat__ = "google"
 
 import io
+from datetime import date
 
 import pandas as pd
 import requests
 
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
+from financetoolkit.economics.helpers import collect_cached_data
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.requests_model import get_request
 
@@ -252,4 +254,91 @@ def get_overnight_rate() -> pd.DataFrame:
         rate[["Rate"]].rename(columns={"Rate": "United States"})
         if not rate.empty
         else rate
+    )
+
+
+# The results of the New York Fed's repo and reverse repo operations, from 2013, under the
+# New York Fed's terms of use (use, copy and distribute with attribution):
+# https://www.newyorkfed.org/privacy/termsofuse
+REPO_OPERATIONS_URL = "https://markets.newyorkfed.org/api/rp/results/search.json"
+REVERSE_REPO_FIRST_DATE = "2013-01-01"
+
+
+def get_overnight_reverse_repo() -> pd.DataFrame:
+    """
+    Retrieves the daily results of the Federal Reserve's overnight reverse repurchase agreement (ON RRP) facility from
+    2013: the amount money market funds, banks, government-sponsored enterprises and primary dealers placed with the
+    Fed overnight against Treasury collateral, the rate it paid and how many counterparties took part.
+
+    Term operations are left out. A day with more than one overnight operation (a small value exercise beside the
+    daily operation) adds their amounts and takes the rate and counterparties of the largest.
+
+    Returns:
+        pd.DataFrame: The amount accepted in millions of US dollars, the award rate as a
+        decimal and the number of accepted counterparties, indexed by day.
+
+    Raises:
+        ValueError: When the response has no operations in the expected format.
+    """
+    description = "overnight reverse repo operations"
+
+    def fetch() -> pd.DataFrame:
+        response = get_request(
+            f"{REPO_OPERATIONS_URL}?startDate={REVERSE_REPO_FIRST_DATE}"
+            f"&endDate={date.today().isoformat()}&operationTypes=reverserepo",
+            timeout=120,
+        ).json()
+        operations = (
+            response.get("repo", {}).get("operations")
+            if isinstance(response, dict)
+            else None
+        )
+
+        if operations is None:
+            raise ValueError(
+                f"The New York Fed response for the {description} has no operations, "
+                "which means the markets API changed."
+            )
+
+        records = [
+            {
+                "Date": operation.get("operationDate"),
+                # Published in dollars.
+                "Amount": pd.to_numeric(
+                    operation.get("totalAmtAccepted"), errors="coerce"
+                )
+                / 1e6,
+                "Award Rate": pd.to_numeric(
+                    (operation.get("details") or [{}])[0].get("percentAwardRate"),
+                    errors="coerce",
+                )
+                / 100,
+                "Counterparties": pd.to_numeric(
+                    operation.get("acceptedCpty"), errors="coerce"
+                ),
+            }
+            for operation in operations
+            if operation.get("term") == "Overnight"
+            and operation.get("auctionStatus") == "Results"
+        ]
+
+        if not records:
+            return pd.DataFrame()
+
+        data = pd.DataFrame(records).dropna(subset=["Date"])
+        data["Date"] = pd.PeriodIndex(pd.to_datetime(data["Date"]), freq="D")
+        data = data.sort_values(["Date", "Amount"])
+        daily = data.groupby("Date").agg(
+            {"Amount": "sum", "Award Rate": "last", "Counterparties": "last"}
+        )
+        daily.index.name = None
+
+        return daily.rename(columns={"Amount": "Amount Accepted"})
+
+    return collect_cached_data(
+        source=policy_model.FEDERAL_RESERVE,
+        dataset="series",
+        entity="overnight_reverse_repo",
+        fetch=fetch,
+        description=description,
     )

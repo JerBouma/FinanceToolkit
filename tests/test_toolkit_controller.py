@@ -677,49 +677,283 @@ def test_toolkit_dates_and_tickers_are_checked_after_their_defaults():
     assert toolkit._benchmark_ticker == "SPY"
 
 
-def test_point_in_time_leaves_out_periods_filed_after_the_end_date():
-    def toolkit(end_date, point_in_time):
-        instance = Toolkit(
-            tickers=["AAPL", "MSFT"],
-            historical=pd.read_pickle("tests/datasets/historical_dataset.pickle"),
-            balance=pd.read_pickle("tests/datasets/balance_dataset.pickle"),
-            income=pd.read_pickle("tests/datasets/income_dataset.pickle"),
-            cash=pd.read_pickle("tests/datasets/cash_dataset.pickle"),
-            convert_currency=False,
-            start_date="2019-12-31",
-            end_date=end_date,
-            sleep_timer=False,
-            point_in_time=point_in_time,
-        )
-        # The daily ratios need the risk-free rate; supplied, so nothing is retrieved.
-        instance._daily_risk_free_rate = risk_free_rate
-        instance._daily_treasury_data = treasury_data
-        return instance
+# FinancialModelingPrep's statistics: AAPL filed with the SEC 40 days after each year (labelled
+# 2020 to 2022), while for MSFT, as for a company that does not file with the SEC, the Filing
+# Date is the period end, which is not a filing date.
+POINT_IN_TIME_STATISTICS = pd.DataFrame(
+    [
+        ["2021-02-09", "2022-02-09", "2023-02-09"],
+        ["2020-12-31", "2021-12-31", "2022-12-31"],
+    ],
+    index=pd.MultiIndex.from_tuples([("AAPL", "Filing Date"), ("MSFT", "Filing Date")]),
+    columns=["2020", "2021", "2022"],
+)
 
-    # Supplied statements have no filing dates, so a year counts from 120 days after it ends:
-    # 2022 is public from 30 April 2023 on.
-    before = toolkit("2023-03-31", point_in_time=True)
-    after = toolkit("2023-06-30", point_in_time=True)
+POINT_IN_TIME_STATEMENTS = {
+    "balance": balance_dataset,
+    "income": income_dataset,
+    "cashflow": cash_dataset,
+}
 
-    assert pd.Period("2022") not in before.get_income_statement().columns
-    assert pd.Period("2022") in after.get_income_statement().columns
+# Today's consensus as FinancialModelingPrep gives it, for fiscal years reported and to come.
+ANALYST_ESTIMATES = pd.DataFrame(
+    [
+        [6.0, 6.5, 7.0, 7.5, 8.0],
+        [6.6, 7.2, 7.7, 8.3, 8.8],
+        [5.4, 5.9, 6.3, 6.8, 7.2],
+        [30, 30, 30, 20, 10],
+        [9.0, 10.0, 11.0, 12.0, 13.0],
+        [9.9, 11.0, 12.1, 13.2, 14.3],
+        [8.1, 9.0, 9.9, 10.8, 11.7],
+        [30, 30, 30, 20, 10],
+    ],
+    index=pd.MultiIndex.from_product(
+        [
+            ["AAPL", "MSFT"],
+            [
+                "Estimated EPS Average",
+                "Estimated EPS High",
+                "Estimated EPS Low",
+                "Number of Analysts EPS",
+            ],
+        ]
+    ),
+    columns=pd.PeriodIndex(["2022", "2023", "2024", "2025", "2026"], freq="Y"),
+)
+
+
+def _point_in_time_toolkit(monkeypatch, statistics, end_date, point_in_time=True):
+    """A Toolkit retrieving the test statements, without 2023, with the given statistics."""
+    from financetoolkit import toolkit_controller  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        toolkit_controller,
+        "collect_financial_statements",
+        lambda tickers, statement, **kwargs: (  # noqa: ARG005
+            POINT_IN_TIME_STATEMENTS[statement].loc[tickers, :"2022"],
+            statistics,
+            [],
+            {},
+        ),
+    )
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        api_key="KEY",
+        historical=historical_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date=end_date,
+        sleep_timer=False,
+        point_in_time=point_in_time,
+    )
+    toolkit._daily_risk_free_rate = risk_free_rate
+    toolkit._daily_treasury_data = treasury_data
+
+    return toolkit
+
+
+def _with_analyst_estimates(monkeypatch, toolkit):
+    """Serves ANALYST_ESTIMATES to the Toolkit and to its Ratios and Models."""
+    from financetoolkit.ratios import ratios_controller  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        ratios_controller.ticker_model,
+        "collect_per_ticker",
+        lambda **kwargs: (ANALYST_ESTIMATES.copy(), []),  # noqa: ARG005
+    )
+    monkeypatch.setattr(
+        toolkit,
+        "_collect_per_ticker",
+        lambda **kwargs: (ANALYST_ESTIMATES.copy(), []),  # noqa: ARG005
+    )
+
+    return toolkit
+
+
+def test_point_in_time_leaves_out_tickers_without_filing_dates(
+    monkeypatch, known_fmp_plan, caplog
+):
+    toolkit = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30"
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        income = toolkit.get_income_statement()
+        balance = toolkit.get_balance_sheet_statement()
+        price_to_earnings = toolkit.ratios.get_price_to_earnings_ratio()
+
+    # MSFT's filing dates are its period ends, so it is left out of the statements and of
+    # everything calculated from them, and that is logged once.
+    assert income.index.get_level_values(0).unique().tolist() == ["AAPL"]
+    assert balance.index.get_level_values(0).unique().tolist() == ["AAPL"]
+    assert price_to_earnings.index.tolist() == ["AAPL"]
+    left_out = [
+        record for record in caplog.records if "MSFT is left out" in record.message
+    ]
+    assert len(left_out) == 1
+
+    # Prices do not come from the statements and keep every ticker.
+    assert "MSFT" in toolkit.get_historical_data()["Close"].columns
+
+    # Without point_in_time both tickers are there.
+    regular = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30", point_in_time=False
+    )
+    assert regular.get_income_statement().index.get_level_values(
+        0
+    ).unique().tolist() == [
+        "AAPL",
+        "MSFT",
+    ]
+
+
+def test_point_in_time_keeps_the_periods_with_filing_dates(monkeypatch, known_fmp_plan):
+    # AAPL has a filing date for 2022 only, MSFT for every year.
+    statistics = pd.DataFrame(
+        [
+            [None, None, "2023-02-02 18:30:00"],
+            ["2021-01-20", "2022-01-20", "2023-01-20"],
+        ],
+        index=pd.MultiIndex.from_tuples(
+            [("AAPL", "Accepted Date"), ("MSFT", "Filing Date")]
+        ),
+        columns=["2020", "2021", "2022"],
+    )
+    toolkit = _point_in_time_toolkit(monkeypatch, statistics, "2023-06-30")
+    revenue = toolkit.get_income_statement().xs("Revenue", level=1)
+
+    assert revenue.index.tolist() == ["AAPL", "MSFT"]
+    assert revenue.loc["AAPL", ["2020", "2021"]].isna().all()
     assert (
-        pd.Period("2022") in toolkit("2023-03-31", False).get_income_statement().columns
+        revenue.loc["AAPL", "2022"] == income_dataset.loc[("AAPL", "Revenue"), "2022"]
+    )
+    assert revenue.loc["MSFT"].notna().all()
+
+    # An end date before AAPL's filing (accepted after the close, so public on 3 February)
+    # leaves its 2022 out as well, while MSFT had filed it.
+    before = _point_in_time_toolkit(monkeypatch, statistics, "2023-02-02")
+    revenue = before.get_income_statement().xs("Revenue", level=1)
+    assert revenue.loc["AAPL"].isna().all()
+    assert revenue.loc["MSFT"].notna().all()
+
+
+def test_point_in_time_leaves_out_supplied_statements(caplog):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        historical=historical_dataset,
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date="2023-06-30",
+        sleep_timer=False,
+        point_in_time=True,
     )
 
-    # Daily ratios apply 2021 from its availability day (30 April 2022) instead of from its
-    # period end, so the first months of 2022 still use the figures of 2020.
-    daily = after.ratios.get_price_to_earnings_ratio(show_daily=True)
-    regular = toolkit("2023-06-30", False).ratios.get_price_to_earnings_ratio(
-        show_daily=True
-    )
-    january = daily.loc["2022-01-03":"2022-04-29"]
-    may = daily.loc["2022-05-02":]
+    # Supplied statements carry no filing dates, so no ticker is left.
+    assert toolkit.get_income_statement().empty
+    assert any("AAPL, MSFT are left out" in record.message for record in caplog.records)
+    # The models say why they have nothing to calculate from.
+    assert toolkit.models.get_altman_z_score().empty
+    assert any("have no filing dates" in record.message for record in caplog.records)
 
-    assert not january.empty and not may.empty
 
+def test_point_in_time_daily_ratios_apply_figures_from_the_filing_day(
+    monkeypatch, known_fmp_plan
+):
+    daily = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30"
+    ).ratios.get_price_to_earnings_ratio(show_daily=True)["AAPL"]
+    regular = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30", point_in_time=False
+    ).ratios.get_price_to_earnings_ratio(show_daily=True)["AAPL"]
+
+    # AAPL's 2021 was filed on 9 February 2022 and is public from the 10th, so the days
+    # before still use the figures of 2020; from then on they match the period ends.
+    january = daily.loc["2022-01-03":"2022-02-09"]
+    later = daily.loc["2022-02-10":]
+
+    assert not january.empty and not later.empty
     assert not january.equals(regular.loc[january.index])
-    pd.testing.assert_frame_equal(may, regular.loc[may.index])
+    pd.testing.assert_series_equal(later, regular.loc[later.index])
+
+
+def test_point_in_time_analyst_estimates_are_empty_before_today(
+    monkeypatch, known_fmp_plan, caplog
+):
+    toolkit = _with_analyst_estimates(
+        monkeypatch,
+        _point_in_time_toolkit(monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30"),
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        assert toolkit.get_analyst_estimates().empty
+        assert toolkit.ratios.get_forward_price_earnings_ratio() is None
+        assert toolkit.models.get_analyst_forecast_dispersion().empty
+
+    reasons = [
+        record
+        for record in caplog.records
+        if "only has today's estimates" in record.message
+    ]
+    assert len(reasons) == 1
+
+
+def test_point_in_time_analyst_estimates_only_count_for_the_latest_period(
+    monkeypatch, known_fmp_plan
+):
+    today = pd.Timestamp.today().strftime("%Y-%m-%d")
+    toolkit = _with_analyst_estimates(
+        monkeypatch,
+        _point_in_time_toolkit(monkeypatch, POINT_IN_TIME_STATISTICS, today),
+    )
+
+    # AAPL's last filed year is 2022, so its estimates for 2022 (made today) are left out,
+    # and MSFT has no filing dates at all.
+    estimates = toolkit.get_analyst_estimates()
+    assert estimates.index.get_level_values(0).unique().tolist() == ["AAPL"]
+    assert [str(period) for period in estimates.columns] == [
+        "2023",
+        "2024",
+        "2025",
+        "2026",
+    ]
+
+    forward = toolkit.ratios.get_forward_price_earnings_ratio()
+    assert [str(period) for period in forward.columns] == [
+        "2023",
+        "2024",
+        "2025",
+        "2026",
+    ]
+
+    dispersion = toolkit.models.get_analyst_forecast_dispersion()
+    assert [str(period) for period in dispersion.columns] == [
+        "2023",
+        "2024",
+        "2025",
+        "2026",
+    ]
+    assert dispersion.loc["AAPL"].notna().all()
+
+    # The implied cost of capital of a period takes the estimates of the year after it, so
+    # only the last statement period has one; without point_in_time the earlier periods use
+    # today's estimates as well.
+    implied = toolkit.models.get_implied_cost_of_capital(method="gordon")
+    assert implied.loc["AAPL", ["2020", "2021"]].isna().all()
+    assert implied.loc["AAPL", "2022"] > 0
+
+    regular = _with_analyst_estimates(
+        monkeypatch,
+        _point_in_time_toolkit(
+            monkeypatch, POINT_IN_TIME_STATISTICS, today, point_in_time=False
+        ),
+    )
+    assert (
+        regular.models.get_implied_cost_of_capital(method="gordon").loc["AAPL", "2021"]
+        > 0
+    )
 
 
 def test_statistics_come_from_the_balance_sheet_getter(monkeypatch, known_fmp_plan):
@@ -1227,14 +1461,30 @@ class PeerToolkitBuilt(Exception):
 
 
 @pytest.mark.parametrize("quarterly", [False, True])
-def test_peer_comparison_uses_the_settings_of_the_toolkit(monkeypatch, quarterly):
+def test_peer_comparison_uses_the_settings_of_the_toolkit(
+    monkeypatch, known_fmp_plan, quarterly
+):
     from financetoolkit import toolkit_controller
 
+    # Point in time takes the filing dates of FinancialModelingPrep.
+    monkeypatch.setattr(
+        toolkit_controller,
+        "collect_financial_statements",
+        lambda tickers, statement, **kwargs: (  # noqa: ARG005
+            POINT_IN_TIME_STATEMENTS[statement].loc[tickers],
+            pd.concat(
+                {
+                    ticker: POINT_IN_TIME_STATISTICS.loc[["AAPL"]].droplevel(0)
+                    for ticker in tickers
+                }
+            ),
+            [],
+            {},
+        ),
+    )
     toolkit = Toolkit(
         tickers=["AAPL", "MSFT"],
-        balance=balance_dataset,
-        income=income_dataset,
-        cash=cash_dataset,
+        api_key="KEY",
         convert_currency=False,
         start_date="2019-12-31",
         end_date="2021-12-31",
@@ -1377,3 +1627,623 @@ def test_a_trailing_window_longer_than_the_statements_is_reported(statement, cap
     with caplog.at_level("WARNING", logger="financetoolkit"):
         getattr(toolkit, statement)(trailing=100)
     assert caplog.text.count("The trailing window of 100 periods is longer than") == 1
+
+
+CURRENCY_DAYS = pd.period_range("2022-01-03", "2022-01-07", freq="D")
+# The dollar falls a fifth against the euro over the week; the pound stays at 0.8 euros.
+CURRENCY_RATES = {
+    "EURUSD=X": [1.0, 1.0625, 1.125, 1.1875, 1.25],
+    "EURGBP=X": [1.25] * 5,
+}
+
+
+def _currency_frame(prices, days=CURRENCY_DAYS):
+    """Daily historical data with a constant price per ticker (or a list per day)."""
+    data = {
+        (column, ticker): pd.Series(price, index=days, dtype=float)
+        for column in ["Open", "High", "Low", "Close", "Adj Close"]
+        for ticker, price in prices.items()
+    }
+    for ticker in prices:
+        data[("Volume", ticker)] = pd.Series(10.0, index=days)
+        data[("Dividends", ticker)] = pd.Series(0.0, index=days)
+        data[("Return", ticker)] = data[("Adj Close", ticker)].pct_change()
+        data[("Cumulative Return", ticker)] = (
+            data[("Adj Close", ticker)] / data[("Adj Close", ticker)].iloc[0]
+        )
+    return pd.DataFrame(data)
+
+
+class _Rates:
+    """The Toolkit of the exchange rates (and of the Benchmark's listing currency)."""
+
+    requested: list = []
+    rates: dict = CURRENCY_RATES
+    benchmark_currency = "USD"
+
+    def __init__(self, tickers, start, end, currency=None):
+        self.tickers = tickers
+        _Rates.requested.append((tickers, start, end, currency))
+
+    def _get_listing_currencies(self):
+        return pd.Series(dict.fromkeys(self.tickers, _Rates.benchmark_currency))
+
+    def get_historical_data(self, period):
+        frame = _currency_frame(
+            {ticker: _Rates.rates[ticker] for ticker in self.tickers}
+        )
+        # One ticker comes back without the ticker level.
+        return (
+            frame.xs(self.tickers[0], level=1, axis=1)
+            if len(self.tickers) == 1
+            else frame
+        )
+
+
+def _currency_toolkit(
+    monkeypatch, currency, listed, prices=None, benchmark=None, edit=None
+):
+    """A Toolkit of a fund at 100 dollars and one at 50 euros while the dollar falls a fifth."""
+    from financetoolkit import toolkit_controller
+
+    data = _currency_frame(prices or {"US": 100.0, "EU": 50.0})
+    if edit is not None:
+        data = edit(data)
+    monkeypatch.setattr(
+        toolkit_controller, "_get_historical_data", lambda **kwargs: (data.copy(), [])
+    )
+    monkeypatch.setattr(_Rates, "requested", [])
+    monkeypatch.setattr(_Rates, "rates", dict(CURRENCY_RATES))
+
+    toolkit = Toolkit(
+        tickers=[ticker for ticker in data["Close"].columns if ticker != benchmark],
+        start_date="2022-01-03",
+        end_date="2022-01-07",
+        benchmark_ticker=benchmark,
+        currency=currency,
+        sleep_timer=False,
+        rounding=None,
+    )
+    toolkit._daily_risk_free_rate = risk_free_rate
+    toolkit._daily_treasury_data = treasury_data
+    toolkit._historical_statistics = pd.DataFrame({"Currency": listed}).T
+
+    monkeypatch.setattr(toolkit, "_other_toolkit", _Rates)
+
+    return toolkit, _Rates
+
+
+def test_toolkit_currency_converts_the_historical_data_where_it_is_retrieved(
+    monkeypatch,
+):
+    weights = {"US": 0.5, "EU": 0.5}
+    listed, _ = _currency_toolkit(monkeypatch, None, {"US": "USD", "EU": "EUR"})
+    listed_allocation_error = pytest.raises(
+        InvalidArgumentError, match="different currencies"
+    )
+    with listed_allocation_error:
+        listed.portfolio.get_discrete_allocation(weights=weights, portfolio_value=1000)
+    toolkit, rates = _currency_toolkit(monkeypatch, "eur", {"US": "USD", "EU": "EUR"})
+
+    converted = toolkit.get_historical_data(rounding=None)
+
+    # 100 dollars are 100 euros at a rate of 1 and 80 euros at 1.25; the euro fund stays.
+    assert converted[("Close", "US")].tolist() == pytest.approx(
+        [100.0, 100 / 1.0625, 100 / 1.125, 100 / 1.1875, 80.0]
+    )
+    assert converted[("Close", "EU")].eq(50.0).all()
+    assert converted[("Return", "US")].iloc[-1] == pytest.approx(1.1875 / 1.25 - 1)
+    assert converted[("Cumulative Return", "US")].iloc[-1] == pytest.approx(0.8)
+    # The rates are retrieved once, from ten days before the prices the indicators look back on.
+    toolkit.get_historical_data(period="weekly")
+    toolkit._get_lookback_historical_data("daily")
+    # Up to today, so a quote takes the latest rate.
+    today = pd.Timestamp.now().strftime("%Y-%m-%d")
+    assert rates.requested == [(["EURUSD=X"], "2020-12-23", today, None)]
+
+    # Every period, the modules and the prices the indicators look back on are in euros.
+    weekly = toolkit.get_historical_data(period="weekly", rounding=None)
+    assert weekly[("Open", "US")].iloc[0] == pytest.approx(100.0)
+    assert weekly[("Low", "US")].iloc[0] == pytest.approx(80.0)
+    for module in (toolkit.risk, toolkit.performance, toolkit.portfolio):
+        pd.testing.assert_frame_equal(module._historical_data["daily"], converted)
+    assert toolkit._get_lookback_historical_data("daily")[("Close", "US")].iloc[
+        -1
+    ] == pytest.approx(80.0)
+    assert toolkit.risk.get_maximum_drawdown(period="daily", within_period=False)[
+        "US"
+    ] == pytest.approx(-0.2)
+    assert listed.risk.get_maximum_drawdown(period="daily", within_period=False)[
+        "US"
+    ] == pytest.approx(0.0)
+
+    # The prices are all in euros, so their amounts add up.
+    assert toolkit._get_listing_currencies().to_dict() == {"US": "EUR", "EU": "EUR"}
+    assert toolkit._get_listing_currencies(as_listed=True).to_dict() == {
+        "US": "USD",
+        "EU": "EUR",
+    }
+    allocation = toolkit.portfolio.get_discrete_allocation(
+        weights=weights, portfolio_value=1000
+    )
+    assert allocation.loc[["US", "EU"], "Price"].tolist() == pytest.approx([80.0, 50.0])
+
+
+def test_toolkit_currency_names_a_ticker_without_a_currency(monkeypatch, caplog):
+    toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD"})
+
+    converted = toolkit.get_historical_data(rounding=None)
+
+    assert converted[("Close", "US")].iloc[-1] == pytest.approx(80.0)
+    assert converted[("Close", "EU")].eq(50.0).all()
+    assert (
+        "No currency found for EU, so their prices are taken to be in EUR"
+        in caplog.text
+    )
+
+    # Every request says so, as the MCP server keeps a Toolkit, without a new retrieval.
+    caplog.clear()
+    toolkit.get_historical_data()
+    assert "No currency found for EU" in caplog.text
+    assert len(rates.requested) == 1
+
+
+def test_toolkit_currency_is_checked():
+    assert Toolkit("AAPL", currency="GBp")._currency == "GBP"
+    assert Toolkit("AAPL")._currency is None
+    # A currency converts the financial statements, whatever convert_currency says.
+    assert Toolkit("AAPL", currency="EUR", convert_currency=False)._convert_currency
+
+    with pytest.raises(ValueError, match="valid currency code"):
+        Toolkit("AAPL", currency="EURO")
+    # Prices passed to the Toolkit come without the currency they are listed in.
+    with pytest.raises(ValueError, match="no currency to convert from"):
+        Toolkit(["AAPL", "MSFT"], historical=historical_dataset, currency="EUR")
+
+
+def test_toolkit_currency_converts_the_benchmark_and_leaves_a_yield(monkeypatch):
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"EU": "EUR", "^IRX": "USD"},
+        prices={"EU": 50.0, "^IRX": 4.0, "SPY": 400.0},
+        benchmark="SPY",
+    )
+    monkeypatch.setitem(_Rates.rates, "EURUSD=X", [1.25] * 5)
+
+    converted = toolkit.get_historical_data(rounding=None)
+
+    # The benchmark is listed in dollars, although the Toolkit names it "Benchmark".
+    assert converted[("Close", "Benchmark")].eq(320.0).all()
+    # A Treasury yield is a rate in percent, not an amount of dollars.
+    assert converted[("Close", "^IRX")].eq(4.0).all()
+    assert toolkit._currency_warnings == []
+
+
+def test_toolkit_currency_names_prices_from_before_the_exchange_rate(
+    monkeypatch, caplog
+):
+    toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    # The rate starts on the third day: the two days before it have no price in euros.
+    monkeypatch.setitem(
+        rates.rates, "EURUSD=X", [float("nan"), float("nan"), 1.125, 1.1875, 1.25]
+    )
+
+    converted = toolkit.get_historical_data(rounding=None)
+
+    assert converted[("Close", "US")].isna().tolist() == [
+        True,
+        True,
+        False,
+        False,
+        False,
+    ]
+    assert converted[("Return", "US")].notna().tolist() == [
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]
+    assert (
+        "No exchange rate to EUR is available up to 2022-01-04 for US, so their prices up to "
+        "that date are left out" in caplog.text
+    )
+
+
+def test_toolkit_currency_names_the_date_of_each_ticker_without_an_exchange_rate(
+    monkeypatch, caplog
+):
+    def did_not_trade(data):
+        # EU did not trade on the day the rate starts, so its first price in euros is a day later.
+        data.loc["2022-01-05", ("Return", "EU")] = float("nan")
+        return data
+
+    toolkit, rates = _currency_toolkit(
+        monkeypatch, "EUR", {"US": "USD", "EU": "USD"}, edit=did_not_trade
+    )
+    monkeypatch.setitem(
+        rates.rates, "EURUSD=X", [float("nan"), float("nan"), 1.125, 1.1875, 1.25]
+    )
+
+    converted = toolkit.get_historical_data(rounding=None)
+
+    assert converted["Close"].notna().idxmax().astype(str).to_dict() == {
+        "US": "2022-01-05",
+        "EU": "2022-01-06",
+    }
+    assert "up to 2022-01-04 for US, so" in caplog.text
+    assert "up to 2022-01-05 for EU, so" in caplog.text
+
+
+def test_toolkit_currency_names_a_ticker_without_any_exchange_rate(monkeypatch, caplog):
+    toolkit, rates = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    monkeypatch.setitem(rates.rates, "EURUSD=X", [float("nan")] * 5)
+
+    converted = toolkit.get_historical_data(rounding=None)
+
+    # The fund in euros keeps its prices, so a stress test still covers that part.
+    assert converted[("Close", "US")].isna().all()
+    assert converted[("Close", "EU")].eq(50.0).all()
+    assert toolkit._get_currency_prices()["US"].isna().all()
+    assert (
+        "No exchange rate to EUR is available for US (USD), so they have no prices in EUR."
+        in caplog.text
+    )
+
+
+def test_toolkit_currency_without_any_exchange_rate_names_it(monkeypatch):
+    toolkit, rates = _currency_toolkit(
+        monkeypatch, "EUR", {"US": "USD"}, prices={"US": 100.0}
+    )
+    monkeypatch.setitem(rates.rates, "EURUSD=X", [float("nan")] * 5)
+
+    # A valuation without a price in euros for any ticker says which rate is missing.
+    with pytest.raises(
+        ValueError,
+        match=r"No exchange rate to EUR is available between 2022-01-03 and 2022-01-07 "
+        r"for US \(EURUSD=X\)",
+    ):
+        toolkit._get_currency_prices()
+
+    # A rate that was not found is retrieved again when it is needed again.
+    monkeypatch.setitem(rates.rates, "EURUSD=X", CURRENCY_RATES["EURUSD=X"])
+    assert toolkit._get_exchange_rates({"US": "USD"})["EURUSD=X"].iloc[
+        -1
+    ] == pytest.approx(1.25)
+
+
+@pytest.mark.parametrize(
+    "rate",
+    [
+        [1.0, 1.0625, 1.125, 1.1875, 1.25],
+        # At one on every trading day the daily data needs no converting.
+        [1.0, 1.0, 1.25, 1.0, 1.0],
+    ],
+)
+def test_toolkit_currency_values_a_date_at_the_exchange_rate_of_that_date(
+    monkeypatch, rate
+):
+    # Neither fund traded on the third day, while the rate went on.
+    toolkit, rates = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "EU": "EUR"},
+        edit=lambda data: data.drop(index=pd.Period("2022-01-05", freq="D")),
+    )
+    monkeypatch.setitem(rates.rates, "EURUSD=X", rate)
+
+    traded = toolkit.get_historical_data(rounding=None)
+    valued = toolkit._get_currency_prices()
+
+    # The daily data has the trading days, the valuation also the day between them: 100
+    # dollars at the rate of each date.
+    assert len(traded) == len(valued) - 1
+    assert valued["US"].tolist() == pytest.approx([100 / value for value in rate])
+    # A fund in euros (or a yield, which is averaged) is not carried to a date it has none.
+    assert valued["EU"].isna().tolist() == [False, False, True, False, False]
+    assert valued["EU"].dropna().eq(50.0).all()
+
+
+def test_toolkit_currency_values_the_assets_of_an_attribution_as_their_sector_funds(
+    monkeypatch,
+):
+    rate = pd.Series(CURRENCY_RATES["EURUSD=X"])
+
+    def follow_the_dollar(data):
+        # The fund in euros follows the one in dollars, whose exchange is closed on Thursday
+        # while the range goes on: a flat bar without a return.
+        for column in ["Open", "High", "Low", "Close", "Adj Close"]:
+            data[(column, "EU")] = (100 / rate).to_numpy()
+        data[("Return", "EU")] = data[("Adj Close", "EU")].pct_change()
+        data.loc["2022-01-06", ("Return", "US")] = float("nan")
+        return data
+
+    toolkit, _ = _currency_toolkit(
+        monkeypatch, "EUR", {"US": "USD", "EU": "EUR"}, edit=follow_the_dollar
+    )
+
+    portfolio = toolkit.portfolio
+    portfolio._benchmark_name = "SPY"
+    portfolio._profile_function = lambda: pd.DataFrame(
+        {"US": {"Sector": "Technology"}, "EU": {"Sector": "Technology"}}
+    )
+    portfolio._fund_function = lambda kind, tickers: pd.DataFrame(
+        {ticker: {"Technology": 1.0} for ticker in tickers if ticker == "SPY"}
+    )
+    # The sector fund is the fund in dollars, valued at the exchange rate of each date.
+    portfolio._price_function = lambda tickers, start, end: (
+        toolkit._get_currency_prices()[["US"]].set_axis(tickers, axis=1)
+    )
+    toolkit._end_date = portfolio._end_date = "2022-01-06"
+
+    attribution = portfolio.get_brinson_attribution(rounding=10)
+
+    # Both went from 100 to 100 / 1.1875 euros, so nothing is left for the selection.
+    technology = attribution.loc["Technology"]
+    assert technology["Portfolio Return"] == pytest.approx(1 / 1.1875 - 1)
+    assert technology["Benchmark Return"] == pytest.approx(1 / 1.1875 - 1)
+    assert technology["Selection Effect"] == pytest.approx(0.0)
+
+
+def test_other_prices_and_returns_are_in_the_currency_of_the_toolkit(
+    monkeypatch, caplog
+):
+    from financetoolkit.portfolio.sources import funds_model
+
+    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    asked = []
+
+    converted = toolkit.get_historical_data(rounding=None)
+    valued = toolkit._get_currency_prices()
+
+    class Other:
+        def __init__(self, tickers, start, end, currency=None):
+            self.tickers = tickers
+            asked.append((tickers, start, end, currency))
+
+        def get_historical_data(self, period):
+            return converted
+
+        def _get_currency_prices(self):
+            if self.tickers == ["OLD"]:
+                raise ValueError("No exchange rate to EUR is available for OLD.")
+            return valued
+
+    monkeypatch.setattr(toolkit, "_other_toolkit", Other)
+
+    prices = funds_model.get_prices(
+        ["US"], "2021-01-01", "2021-06-30", toolkit._other_toolkit, toolkit._currency
+    )
+    returns = toolkit._other_returns(["US"], "daily")
+
+    assert asked[0] == (["US"], "2021-01-01", "2021-06-30", "EUR")
+    assert asked[1] == (["US"], "2022-01-03", "2022-01-07", "EUR")
+    # The prices of a stress scenario are valued at each date, the returns are between
+    # trading days.
+    pd.testing.assert_frame_equal(prices, valued)
+    pd.testing.assert_frame_equal(returns, converted["Return"])
+
+    # A crisis from before the exchange rate starts is left out, with the reason.
+    empty = funds_model.get_prices(
+        ["OLD"], "2000-03-24", "2002-10-09", toolkit._other_toolkit, toolkit._currency
+    )
+    assert empty.empty and list(empty.columns) == ["OLD"]
+    assert "The prices between 2000-03-24 and 2002-10-09 are left out." in caplog.text
+
+
+def test_toolkit_currency_converts_the_statements_to_it(monkeypatch):
+    from financetoolkit import toolkit_controller
+
+    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    toolkit._statistics_statement = pd.DataFrame(
+        {"2021": ["USD", "GBP"]},
+        index=pd.MultiIndex.from_tuples(
+            [("US", "Reported Currency"), ("EU", "Reported Currency")]
+        ),
+    )
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_historical_data",
+        lambda **kwargs: (_currency_frame({"USDEUR=X": 0.8, "GBPEUR=X": 1.2}), []),
+    )
+
+    toolkit.get_exchange_rates()
+
+    # From the currency each company reports in to the euro, not to the listing currency.
+    assert toolkit._statement_currencies.to_dict() == {
+        "US": "USDEUR=X",
+        "EU": "GBPEUR=X",
+    }
+    statement = pd.DataFrame(
+        {"2021": [10.0, 10.0]},
+        index=pd.MultiIndex.from_tuples([("US", "Revenue"), ("EU", "Revenue")]),
+    )
+    converted = toolkit_controller.currencies_model.convert_currencies(
+        statement,
+        toolkit._statement_currencies,
+        pd.DataFrame({"USDEUR=X": [0.8], "GBPEUR=X": [1.2]}, index=["2021"]),
+    )
+    assert converted["2021"].tolist() == pytest.approx([8.0, 12.0])
+
+
+def test_toolkit_currency_converts_quotes_and_estimates_at_the_rate_of_the_end_date(
+    monkeypatch,
+):
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "UK": "GBp"},
+        prices={"US": 100.0, "UK": 1000.0},
+    )
+    profile = pd.DataFrame(
+        {
+            "US": {
+                "Price": 100.0,
+                "Market Capitalization": 1e9,
+                "Range": "90-110",
+                "Currency": "USD",
+                "Beta": 1.1,
+            },
+            "UK": {
+                "Price": 1000.0,
+                "Market Capitalization": 1e9,
+                "Range": "900-1100",
+                "Currency": "GBp",
+                "Beta": 0.9,
+            },
+        }
+    )
+
+    converted = toolkit._convert_at_latest_rate(
+        profile, ["Price"], major_rows=("Market Capitalization",)
+    )
+
+    # At 1.25 dollars to the euro; a London price is in pence and its market cap in pounds.
+    assert converted.loc["Price"].tolist() == pytest.approx([80.0, 1000 / 100 / 1.25])
+    assert converted.loc["Market Capitalization"].tolist() == pytest.approx(
+        [8e8, 1e9 / 1.25]
+    )
+    assert converted.loc["Range"].tolist() == ["72.0-88.0", "7.2-8.8"]
+    assert converted.loc["Currency"].tolist() == ["EUR", "EUR"]
+    assert converted.loc["Beta"].tolist() == [1.1, 0.9]
+
+    # The estimates from the currency each company reports in, without the analyst counts.
+    monkeypatch.setattr(toolkit, "get_exchange_rates", lambda: None)
+    toolkit._statement_currencies = pd.Series({"US": "USDEUR=X", "UK": "EUREUR=X"})
+    toolkit._daily_exchange_rate_data = pd.DataFrame(
+        {("Adj Close", "USDEUR=X"): [0.9, 0.8, float("nan")]},
+        index=pd.period_range("2022-01-05", periods=3, freq="D"),
+    )
+    estimates = pd.DataFrame(
+        {"2023": [10.0, 5.0, 4.0, 3.0]},
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("US", "Estimated EPS Average"),
+                ("US", "Number of Analysts EPS"),
+                ("UK", "Estimated EPS Average"),
+                ("UK", "Number of Analysts EPS"),
+            ]
+        ),
+    )
+
+    assert toolkit._convert_analyst_estimates(estimates)[
+        "2023"
+    ].tolist() == pytest.approx([8.0, 5.0, 4.0, 3.0])
+
+    # Without a currency, the estimates follow the statements to the currency of the prices,
+    # so a forward P/E divides a price by earnings in the same currency.
+    toolkit._currency = None
+    toolkit._convert_currency = True
+    assert toolkit._convert_analyst_estimates(estimates)[
+        "2023"
+    ].tolist() == pytest.approx([8.0, 5.0, 4.0, 3.0])
+
+    toolkit._convert_currency = False
+    assert toolkit._convert_analyst_estimates(estimates).equals(estimates)
+
+
+def test_point_in_time_basket_total_is_public_once_every_ticker_filed(
+    monkeypatch, known_fmp_plan
+):
+    statistics = pd.DataFrame(
+        [
+            ["2021-02-09", "2022-02-09", "2023-02-09"],
+            ["2021-03-01", "2022-01-20", None],
+            ["USD", "USD", "USD"],
+            ["USD", "USD", "USD"],
+        ],
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("AAPL", "Filing Date"),
+                ("MSFT", "Filing Date"),
+                ("AAPL", "Reported Currency"),
+                ("MSFT", "Reported Currency"),
+            ]
+        ),
+        columns=["2020", "2021", "2022"],
+    )
+    toolkit = _point_in_time_toolkit(monkeypatch, statistics, "2023-06-30")
+    toolkit._basket = True
+    statement = toolkit.get_income_statement()
+
+    availability = toolkit._get_availability_dates(statement)
+
+    # The latest filing of the two, and none where one of them has no filing date.
+    assert availability.loc["Total"].tolist()[:2] == list(
+        pd.to_datetime(["2021-03-02", "2022-02-10"])
+    )
+    assert pd.isna(availability.loc["Total"].iloc[2])
+
+
+def test_a_ticker_without_statements_returns_empty_statements(monkeypatch):
+    """A ticker no source has statements for gives empty statements, while the currency
+    conversion would otherwise ask for the statistics, and so the balance sheet, again.
+    """
+    from financetoolkit import toolkit_controller
+
+    calls = {"count": 0}
+
+    def no_statements(**kwargs):  # noqa: ARG001
+        calls["count"] += 1
+        return pd.DataFrame(), pd.DataFrame(), ["XXQQZ1"], {}
+
+    monkeypatch.setattr(
+        toolkit_controller, "collect_financial_statements", no_statements
+    )
+
+    toolkit = Toolkit(
+        ["XXQQZ1"],
+        api_key="",
+        start_date="2023-01-01",
+        end_date="2024-12-31",
+        convert_currency=True,
+        benchmark_ticker=None,
+    )
+
+    assert toolkit.get_cash_flow_statement().empty
+    assert toolkit.get_income_statement().empty
+    assert toolkit.get_balance_sheet_statement().empty
+    assert calls["count"] < 20  # noqa: PLR2004
+
+
+def test_toolkit_currency_gives_the_options_the_prices_as_listed(monkeypatch):
+    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+
+    # The strikes of the option chains are in the listing currency, so are the prices
+    # the Options module calculates on.
+    assert toolkit.get_historical_data(rounding=None)[("Close", "US")].iloc[
+        -1
+    ] == pytest.approx(80.0)
+    assert toolkit._get_listed_historical_data("daily")[("Close", "US")].eq(100.0).all()
+    assert toolkit._get_listed_historical_data("yearly")[("Close", "US")].iloc[
+        -1
+    ] == pytest.approx(100.0)
+    assert toolkit.options._daily_historical[("Close", "US")].eq(100.0).all()
+
+
+def test_toolkit_currency_retrieves_the_rates_from_the_earliest_fiscal_period(
+    monkeypatch,
+):
+    toolkit, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    statement = pd.DataFrame(
+        [[1.0, 2.0]],
+        index=pd.MultiIndex.from_tuples([("US", "Revenue")]),
+        columns=pd.PeriodIndex(["2021", "2022"], freq="Y"),
+    )
+    monkeypatch.setattr(
+        toolkit,
+        "_get_period_end_dates",
+        lambda statement=None: pd.DataFrame(
+            {
+                "2021": [pd.Timestamp("2021-09-25")],
+                "2022": [pd.Timestamp("2022-09-24")],
+            },
+            index=["US"],
+        ),
+    )
+
+    # A fiscal year that ends before the lookback start date (2021-01-02) has its average
+    # rate from its start, a year before its end.
+    assert toolkit._lookback_start_date == "2021-01-02"
+    assert toolkit._get_exchange_rate_start_date(statement) == "2020-09-10"

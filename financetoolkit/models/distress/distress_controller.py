@@ -2,6 +2,9 @@
 
 __docformat__ = "google"
 
+from typing import Literal
+
+import numpy as np
 import pandas as pd
 
 from financetoolkit.economics.sources import bea_model
@@ -29,7 +32,11 @@ from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.options import options_model
 from financetoolkit.ratios import liquidity_model, valuation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
@@ -40,6 +47,49 @@ from financetoolkit.utilities.transform_model import transform_result
 # ruff: noqa: E501
 
 logger = get_logger()
+
+# The rows of get_merton_distance_to_default per method after the equity value, equity
+# volatility and default point, the probability of default last: the score the factor
+# analysis ranks the companies on.
+MERTON_METHOD_METRICS = {
+    "merton": [
+        "Asset Value",
+        "Asset Volatility",
+        "Debt Value",
+        "Credit Spread",
+        "Recovery Rate",
+        "Expected Loss",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "iterative": [
+        "Asset Value",
+        "Asset Volatility",
+        "Asset Drift",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "naive": [
+        "Past Return",
+        "Asset Value",
+        "Asset Volatility",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "black_cox": [
+        "Asset Value",
+        "Asset Volatility",
+        "Distance to Default",
+        "Probability of Default",
+    ],
+    "creditgrades": [
+        "Debt Per Share",
+        "Asset Volatility",
+        "Survival Probability",
+        "Credit Spread",
+        "Probability of Default",
+    ],
+}
 
 
 @check_trailing
@@ -65,6 +115,7 @@ class DistressModels:
         standardize: bool = False,
         trailing: int | None = None,
         zone: bool = False,
+        rating: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -80,19 +131,27 @@ class DistressModels:
         manufacturers, the Z''-Score for non-manufacturers and the Z''-EM score for emerging
         market companies.
 
+        X_1 is the Working Capital to Total Assets, X_2 the Retained Earnings to Total Assets, X_3 the EBIT to
+        Total Assets, X_4 the Market Value to Total Liabilities in the original model and the Book Value to
+        Total Liabilities in the other models, and X_5 the Sales to Total Assets, which only the original and
+        private models use. Original Z is the original model (Altman 1968), Private Z the private model
+        (Altman 1983), Non Manufacturing Z the non-manufacturing model (Altman, Hartzell and Peck 1995) and
+        Emerging Z the emerging market model (Altman 2005).
+
         The formula is as follows:
 
-            - Working Capital to Total Assets (X1) = Working Capital / Total Assets
-            - Retained Earnings to Total Assets (X2) = Retained Earnings / Total Assets
-            - EBIT to Total Assets (X3) = EBIT / Total Assets
-            - Market Value to Total Liabilities (X4, the original model) = Market Value of
-              Equity / Total Liabilities
-            - Book Value to Total Liabilities (X4, the other models) = Total Shareholder Equity / Total Liabilities
-            - Sales to Total Assets (X5, the original and private models) = Sales / Total Assets
-            - Original (Altman 1968): Z = 1.2 X1 + 1.4 X2 + 3.3 X3 + 0.6 X4 + 1.0 X5
-            - Private (Altman 1983): Z' = 0.717 X1 + 0.847 X2 + 3.107 X3 + 0.420 X4 + 0.998 X5
-            - Non-manufacturing (Altman, Hartzell and Peck 1995): Z'' = 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4
-            - Emerging (Altman 2005): Z''-EM = 3.25 + 6.56 X1 + 3.26 X2 + 6.72 X3 + 1.05 X4
+            - X_1 = Working Capital / Total Assets
+            - X_2 = Retained Earnings / Total Assets
+            - X_3 = EBIT / Total Assets
+            - X_4 = Market Value of Equity / Total Liabilities
+            - X_4 = Total Shareholder Equity / Total Liabilities
+            - X_5 = Sales / Total Assets
+            - Original Z = 1.2 * X_1 + 1.4 * X_2 + 3.3 * X_3 + 0.6 * X_4 + 1.0 * X_5
+            - Private Z = 0.717 * X_1 + 0.847 * X_2 + 3.107 * X_3 + 0.420 * X_4 + 0.998 * X_5
+            - Non Manufacturing Z = 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+            - Emerging Z = 3.25 + 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+
+        The first X_4 line is that of the original model, the second that of the other three.
 
         The Altman Z-Score can be interpreted with the zones of each model (distress below the lower cut-off,
         grey zone in between, safe above the upper one):
@@ -134,6 +193,11 @@ class DistressModels:
             zone (bool, optional): Whether to add a "Zone" row per ticker: "Distress" below the lower cut-off of
                 the chosen model, "Grey" up to the upper one and "Safe" from it (see above). Not with growth or
                 standardize. Defaults to False.
+            rating (bool, optional): Whether to add a "Rating Equivalent" row per ticker: the S&P rating
+                whose median score is nearest, from Altman's bond rating equivalents of the Z''-EM score
+                (the Z''-Score plus 3.25), the US medians per rating of 2013 (AAA/AA+ 8.80, A 6.94,
+                BBB 5.75, BB 5.52, B 4.03, CCC 2.57, CC/D 0.05). Only with the "non-manufacturing" and
+                "emerging" methods, and not with growth or standardize. Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -198,6 +262,12 @@ class DistressModels:
         if trailing is None and self._quarterly:
             trailing = 4
         check_option("method", method, altman_model.ALTMAN_COEFFICIENTS)
+        if rating and method not in ("non-manufacturing", "emerging"):
+            raise InvalidArgumentError(
+                "The rating equivalents are those of the Z''-EM score, so rating=True needs "
+                'method="emerging" or method="non-manufacturing", not method="'
+                f'{method}".'
+            )
 
         altman_z_score = {}
 
@@ -329,6 +399,26 @@ class DistressModels:
                 ["Distress", "Grey", "Safe"],
             )
 
+        if rating and not growth and not standardize:
+            # The medians are of the Z''-EM score, the Z''-Score plus its constant of 3.25.
+            offset = (
+                0.0
+                if method == "emerging"
+                else altman_model.ALTMAN_COEFFICIENTS["emerging"][-1]
+            )
+            ratings = list(reversed(credit_model.ALTMAN_RATING_MEDIANS))
+            medians = list(reversed(credit_model.ALTMAN_RATING_MEDIANS.values()))
+            altman_results = add_score_zone(
+                altman_results,
+                "Altman Z-Score",
+                [
+                    (lower + upper) / 2 - offset
+                    for lower, upper in zip(medians, medians[1:], strict=False)
+                ],
+                ratings,
+                name="Rating Equivalent",
+            )
+
         return altman_results
 
     def _gross_national_product_price_level(self, columns: pd.PeriodIndex) -> pd.Series:
@@ -379,20 +469,27 @@ class DistressModels:
         empirically derived threshold bands, while the O-Score is directly interpretable as a
         probability of bankruptcy once passed through the logistic transform.
 
+        OENEG is 1 when the total liabilities exceed the total assets and 0 otherwise. INTWO is 1 when
+        the net income was negative in both of the last two years and 0 otherwise. Net Income(t-1) is
+        the net income of the year before, on quarterly data that of the same quarter a year earlier.
+        O Score is the O-Score.
+
         The formula is as follows:
 
-            - SIZE = ln(Total Assets / GNP Price-Level Index)
+            - SIZE = ln(Total Assets / GNP Price Level Index)
             - TLTA = Total Liabilities / Total Assets
             - WCTA = Working Capital / Total Assets
             - CLCA = Current Liabilities / Current Assets
-            - OENEG = 1 if Total Liabilities > Total Assets else 0
+            - OENEG = 1 if Total Liabilities > Total Assets
+            - OENEG = 0 if Total Liabilities <= Total Assets
             - NITA = Net Income / Total Assets
             - FUTL = Operating Cash Flow / Total Liabilities
-            - INTWO = 1 if Net Income was negative for the last two years else 0
-            - CHIN = (Net Income (t) - Net Income (t-1)) / (|Net Income (t)| + |Net Income (t-1)|)
-            - O-Score = -1.32 - 0.407 * SIZE + 6.03 * TLTA - 1.43 * WCTA + 0.0757 * CLCA -
+            - INTWO = 1 if max(Net Income, Net Income(t-1)) < 0
+            - INTWO = 0 if max(Net Income, Net Income(t-1)) >= 0
+            - CHIN = (Net Income - Net Income(t-1)) / (abs(Net Income) + abs(Net Income(t-1)))
+            - O Score = -1.32 - 0.407 * SIZE + 6.03 * TLTA - 1.43 * WCTA + 0.0757 * CLCA -
               1.72 * OENEG - 2.37 * NITA - 1.83 * FUTL + 0.285 * INTWO - 0.521 * CHIN
-            - Bankruptcy Probability = 1 / (1 + e^(-O-Score))
+            - Bankruptcy Probability = 1 / (1 + exp(-O Score))
 
         The Ohlson O-Score can be interpreted as follows:
 
@@ -634,7 +731,9 @@ class DistressModels:
             - Current Assets to Current Liabilities = Current Assets / Current Liabilities
             - X = -4.336 - 4.513 * Net Income to Total Assets + 5.679 * Total Liabilities to Total Assets -
               0.004 * Current Assets to Current Liabilities
-            - Bankruptcy Probability = Phi(X), the standard normal cumulative distribution function
+            - Bankruptcy Probability = Phi(X)
+
+        Phi is the standard normal cumulative distribution function.
 
         The Zmijewski Score can be interpreted as follows:
 
@@ -1124,19 +1223,21 @@ class DistressModels:
         and non-failed U.S. companies, using nine financial ratios selected via step-wise
         multiple discriminant analysis.
 
+        Income Before Tax is the EBT, EBIT the reported Operating Income and H Score the H-Score.
+
         The formula is as follows:
 
-        - V1 = Retained Earnings / Total Assets
-        - V2 = Revenue / Total Assets
-        - V3 = Income Before Tax (EBT) / Total Equity
-        - V4 = Operating Cash Flow / Total Liabilities
-        - V5 = Total Debt / Total Assets
-        - V6 = Total Current Liabilities / Total Assets
-        - V7 = ln(Total Assets - Goodwill and Intangible Assets)
-        - V8 = (Total Current Assets - Total Current Liabilities) / Total Liabilities
-        - V9 = ln(EBIT / Interest Expense), with EBIT the reported Operating Income
-        - H-Score = 5.528 * V1 + 0.212 * V2 + 0.073 * V3 + 1.270 * V4 - 0.120 * V5 + 2.335 * V6 + 0.575 * V7 +
-          1.083 * V8 + 0.894 * V9 - 6.075
+        - V_1 = Retained Earnings / Total Assets
+        - V_2 = Revenue / Total Assets
+        - V_3 = Income Before Tax / Total Equity
+        - V_4 = Operating Cash Flow / Total Liabilities
+        - V_5 = Total Debt / Total Assets
+        - V_6 = Total Current Liabilities / Total Assets
+        - V_7 = ln(Total Assets - Goodwill and Intangible Assets)
+        - V_8 = (Total Current Assets - Total Current Liabilities) / Total Liabilities
+        - V_9 = ln(EBIT / Interest Expense)
+        - H Score = 5.528 * V_1 + 0.212 * V_2 + 0.073 * V_3 + 1.270 * V_4 - 0.120 * V_5 + 2.335 * V_6 +
+          0.575 * V_7 + 1.083 * V_8 + 0.894 * V_9 - 6.075
 
         With `trailing`, the flows are summed over the trailing periods and the balance sheet items are those at
         the end of the period, the statement-date balances the score was estimated on.
@@ -1368,15 +1469,19 @@ class DistressModels:
         and Taffler (2007) showed that it kept its predictive ability over 25 years of UK data.
         A negative score places a company in the at-risk region.
 
+        X_1 is the Profit Before Tax to Current Liabilities, X_2 the Current Assets to Total
+        Liabilities, X_3 the Current Liabilities to Total Assets and X_4 the No-Credit Interval in days.
+        Taffler Z is the Taffler z-score.
+
         The formula is as follows:
 
-            - Profit Before Tax to Current Liabilities (X1) = Income Before Tax / Total Current Liabilities
-            - Current Assets to Total Liabilities (X2) = Total Current Assets / Total Liabilities
-            - Current Liabilities to Total Assets (X3) = Total Current Liabilities / Total Assets
+            - X_1 = Income Before Tax / Total Current Liabilities
+            - X_2 = Total Current Assets / Total Liabilities
+            - X_3 = Total Current Liabilities / Total Assets
             - Daily Operating Expenses = (Revenue - Income Before Tax - Depreciation and Amortization) / Days
-            - No-Credit Interval (X4) = (Total Current Assets - Inventory - Total Current Liabilities) /
-            Daily Operating Expenses
-            - Taffler z-score = 3.20 + 12.18 X1 + 2.50 X2 - 10.68 X3 + 0.029 X4
+            - X_4 = (Total Current Assets - Inventory - Total Current Liabilities) /
+              Daily Operating Expenses
+            - Taffler Z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
 
         The Taffler z-score can be interpreted as follows:
 
@@ -1545,6 +1650,9 @@ class DistressModels:
     @transform_result
     def get_merton_distance_to_default(
         self,
+        method: Literal[
+            "merton", "iterative", "naive", "black_cox", "creditgrades"
+        ] = "merton",
         time_horizon: float = 1.0,
         rounding: int | None = None,
         transform: str | list[str] | None = None,
@@ -1555,25 +1663,97 @@ class DistressModels:
         structural credit model.
 
         Equity is seen as a call option on the company's assets with its debt as strike price:
-        shareholders receive what is left after the debt is repaid. The market value and
-        volatility of the assets, which cannot be observed, are solved from the market value and
-        volatility of the equity:
+        shareholders receive what is left after the debt is repaid. The market value V and
+        volatility sigma_V of the assets, which cannot be observed, are solved from the market
+        value and volatility of the equity with the first two lines.
 
-            - E = V N(d1) - D e^(-rT) N(d2)
-            - σ_E E = N(d1) σ_V V
-            - Distance to Default = (ln(V/D) + (r - σ_V²/2) T) / (σ_V √T)
+        The formula is as follows:
+
+            - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
+            - sigma_E * E = N(d_1) * sigma_V * V
+            - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+            - where d_2 = d_1 - sigma_V * sqrt(T)
+            - Distance to Default = (ln(V / D) + (r - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
             - Probability of Default = N(-Distance to Default)
             - Debt Value = V - E
             - Credit Spread = -ln(Debt Value / D) / T - r
 
-        where E is the market capitalization, σ_E the volatility of the share price over the
+        where E is the market capitalization, sigma_E the volatility of the share price over the
         year before, D the default point (short-term debt plus half of the long-term debt,
-        the KMV convention), r the risk free rate and T the time horizon. The distance to
+        the KMV convention), r the risk free rate, T the time horizon and N the standard normal
+        cumulative distribution function. The distance to
         default is the number of standard deviations the asset value is above the default
         point; it reacts to the share price immediately, long before a rating changes.
         The debt is a risk-free bond with face value D less a put on the assets, so its value
         is what the assets are worth beyond the equity, and the credit spread is the yield it
         pays over the risk free rate, both continuously compounded.
+
+        With the default method, the Recovery Rate is the average asset value below the default
+        point at the horizon as a share of it, and the Expected Loss the probability of default
+        times the share of the default point lost.
+
+        The formula for the Recovery Rate and the Expected Loss is as follows:
+
+            - Recovery Rate = V * exp(r * T) * N(-d_1) / (D * N(-d_2))
+            - Expected Loss = Probability of Default * (1 - Recovery Rate)
+
+        The other methods are variants of the model.
+
+        Iterative (Crosbie and Bohn, 2003; Vassalou and Xing, 2004): the asset value of every day
+        of the year before follows from that day's market capitalization, and the asset volatility
+        from those asset values, repeated until the volatility changes by less than 0.0001. The
+        distance to default uses the assets' own drift mu (the annualized mean log return of the
+        daily asset values V_t plus sigma_V^2 / 2), so its probability is an actual rather than a
+        risk-neutral one.
+
+        The formula for the iterative method is as follows:
+
+            - sigma_V = sqrt(252) * std(ln(V_t / V_{t-1}))
+            - mu = 252 * mean(ln(V_t / V_{t-1})) + sigma_V^2 / 2
+            - Distance to Default = (ln(V / D) + (mu - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+
+        Naive (Bharath and Shumway, 2008): no equations are solved. F is the default point and mu
+        the stock's return over the past year. In the paper it forecasts default as well as the
+        solved model.
+
+        The formula for the naive method is as follows:
+
+            - Asset Value = E + F
+            - Asset Volatility = E / (E + F) * sigma_E + F / (E + F) * (0.05 + 0.25 * sigma_E)
+            - Distance to Default = (ln((E + F) / F) + (mu - Asset Volatility^2 / 2) * T) /
+              (Asset Volatility * sqrt(T))
+
+        Black-Cox (Black and Cox, 1976): the assets of the Merton solution default when they first
+        reach the default point at any time before the horizon, not only at it, so the probability
+        is at least the Merton probability. The Distance to Default stays Merton's.
+
+        The formula for the Black-Cox method is as follows:
+
+            - x = ln(V / D)
+            - nu = r - sigma_V^2 / 2
+            - Probability of Default = N((-x - nu * T) / (sigma_V * sqrt(T))) +
+              (D / V)^(2 * nu / sigma_V^2) * N((-x + nu * T) / (sigma_V * sqrt(T)))
+
+        CreditGrades (Finger et al., 2002): a first passage model whose default barrier, the share L
+        of the debt per share D recovered, is uncertain (lambda = 0.3, L = 0.5), so short horizons
+        have a spread as well. S is the share price, sigma_S its volatility, sigma the asset
+        volatility and t the horizon. The Credit Spread is the premium of a credit default swap to
+        the horizon with a recovery R of 0.5, and H(t) is that of the technical document. The debt
+        is all of the short- and long-term debt.
+
+        The formula for the CreditGrades method is as follows:
+
+            - sigma = sigma_S * S / (S + L * D)
+            - d = (S + L * D) / (L * D) * exp(lambda^2)
+            - A(t) = sqrt(sigma^2 * t + lambda^2)
+            - Survival(t) = N(-A(t) / 2 + ln(d) / A(t)) - d * N(-A(t) / 2 - ln(d) / A(t))
+            - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) /
+              (Survival(0) - Survival(t) * exp(-r * t) - H(t))
+            - where H(t) = exp(r * xi) * (G(t + xi) - G(xi))
+            - where G(u) = d^(z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) - z * sigma * sqrt(u)) +
+              d^(-z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) + z * sigma * sqrt(u))
+            - where xi = lambda^2 / sigma^2
+            - where z = sqrt(1 / 4 + 2 * r / sigma^2)
 
         The market capitalization, the equity volatility and the risk free rate are measured
         on the last trading day of each fiscal period (the filing day with point_in_time), the
@@ -1594,8 +1774,13 @@ class DistressModels:
           Finance, 59(2), 831-868.
         - Bharath, S.T. and Shumway, T. (2008). "Forecasting Default with the Merton Distance
           to Default Model." The Review of Financial Studies, 21(3), 1339-1369.
+        - Black, F. and Cox, J.C. (1976). "Valuing Corporate Securities: Some Effects of Bond
+          Indenture Provisions." The Journal of Finance, 31(2), 351-367.
+        - Finger, C.C., Finkelstein, V., Lardy, J.-P., Pan, G., Ta, T. and Tierney, J. (2002).
+          "CreditGrades Technical Document." RiskMetrics Group.
 
-        Also known as: KMV model, structural credit model, expected default frequency, Merton
+        Also known as: KMV model, naive distance to default, first passage model, CreditGrades,
+        equity-implied credit spread, structural credit model, expected default frequency, Merton
         credit spread.
 
         Referenced against:
@@ -1603,8 +1788,14 @@ class DistressModels:
         - FinancePy, MertonFirm.debt_value: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/merton_firm.py#L109
 
         Args:
+            method (str, optional): The variant of the model. Options are: "merton" (Merton's
+                two equations on the last day of the period, with the recovery rate and expected
+                loss), "iterative" (the KMV procedure on a year of daily market values), "naive"
+                (Bharath and Shumway's closed form), "black_cox" (default at the first passage of
+                the default point) and "creditgrades" (an uncertain default barrier, with a credit
+                default swap spread). Defaults to "merton".
             time_horizon (float, optional): The horizon in years over which default is
-                measured. Defaults to 1.
+                measured, and the maturity of the CreditGrades spread. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the Toolkit's rounding.
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
@@ -1618,15 +1809,24 @@ class DistressModels:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: Per ticker and period the Equity Value, Equity Volatility, Default
-            Point, Asset Value, Asset Volatility, Debt Value, Credit Spread (a decimal),
-            Distance to Default and Probability of Default (a decimal).
+            pd.DataFrame: Per ticker and period the Equity Value, Equity Volatility and Default
+            Point, then per method: the Asset Value, Asset Volatility, Debt Value, Credit Spread
+            (a decimal), Recovery Rate and Expected Loss ("merton"); the Asset Value, Asset
+            Volatility and Asset Drift ("iterative"); the Past Return, Asset Value and Asset
+            Volatility ("naive"); the Asset Value and Asset Volatility ("black_cox"); the Debt Per
+            Share, Asset Volatility, Survival Probability and Credit Spread ("creditgrades"); and
+            for every method but CreditGrades the Distance to Default, with the Probability of
+            Default (a decimal) as the last row.
 
         Notes:
         - The probability is the model's risk-neutral probability; it ranks companies by
           credit risk well but tends to understate the actual default rate of safe ones.
         - Financial companies, whose debt is their raw material, are outside the model's
-          intended use.
+          intended use, and so is the debt of a captive finance arm (a carmaker's lending
+          business), which raises the default point and the CreditGrades spread.
+        - The iterative and naive methods use the past year's return of the assets or the
+          shares as the expected return, so their probabilities rise after a year of losses
+          and fall after a year of gains, as in the papers; the other methods are risk-neutral.
         - The credit spread of a one-year horizon is close to zero for all but the riskiest
           companies, well below the spreads their bonds trade at, a known shortfall of the
           model (Jones, Mason and Rosenfeld, 1984, The Journal of Finance, 39(3)).
@@ -1657,17 +1857,24 @@ class DistressModels:
         | Asset Volatility       | 0.1979      | 0.1675      | 0.1207      | 0.1007      | 0.1088      |
         | Debt Value             | 9.24864e+10 | 9.09604e+10 | 9.57091e+10 | 1.02551e+11 | 1.06838e+11 |
         | Credit Spread          | 0           | 0.0005      | 0           | 0           | 0           |
+        | Recovery Rate          | 0.9487      | 0.947       | 0.9697      | 0.9736      | 0.974       |
+        | Expected Loss          | 0           | 0.0005      | 0           | 0           | 0           |
         | Distance to Default    | 3.1593      | 2.387       | 3.3801      | 3.2055      | 3.6038      |
         | Probability of Default | 0.0008      | 0.0085      | 0.0004      | 0.0007      | 0.0002      |
         """
+        check_option(
+            "method",
+            method,
+            ("merton", "iterative", "naive", "black_cox", "creditgrades"),
+        )
         balance = self._balance_sheet_statement
         shares = self._rows(self._income_statement, "Weighted Average Shares Diluted")
         equity_value = (self._period_prices() * shares).reindex(
             index=self._tickers, columns=balance.columns
         )
-        default_point = self._rows(balance, "Short Term Debt").fillna(
-            0
-        ) + 0.5 * self._rows(balance, "Long Term Debt").fillna(0)
+        short_term_debt = self._rows(balance, "Short Term Debt").fillna(0)
+        long_term_debt = self._rows(balance, "Long Term Debt").fillna(0)
+        default_point = short_term_debt + 0.5 * long_term_debt
 
         # The volatility of the daily returns over the 252 trading days (at least 60) up to
         # the day the period's market value is taken on (the fiscal period end, or the filing
@@ -1681,26 +1888,17 @@ class DistressModels:
         # The risk free rate on that same day, and the period's rate where the daily rates do
         # not reach it. The Treasury yield is quoted semi-annually (bond-equivalent) and the
         # model discounts with e^(-rT), so it is converted to its continuous equivalent.
+        daily_risk_free = self._risk_free_rate_data["daily"]["Adj Close"]
         period_risk_free = self._period_risk_free_rate(balance.columns)
         risk_free = options_model.get_continuously_compounded_rate(
-            self._values_at_market_dates(
-                self._risk_free_rate_data["daily"]["Adj Close"]
-            ).fillna(period_risk_free)
+            self._values_at_market_dates(daily_risk_free).fillna(period_risk_free)
         )
 
-        model_metrics = [
-            "Default Point",
-            "Asset Value",
-            "Asset Volatility",
-            "Debt Value",
-            "Credit Spread",
-            "Distance to Default",
-            # The last row, the score the factor analysis ranks the companies on.
-            "Probability of Default",
-        ]
+        model_metrics = MERTON_METHOD_METRICS[method]
         results = {
             "Equity Value": equity_value,
             "Equity Volatility": equity_volatility,
+            "Default Point": default_point,
             **{
                 metric: pd.DataFrame(
                     index=self._tickers, columns=balance.columns, dtype=float
@@ -1708,20 +1906,152 @@ class DistressModels:
                 for metric in model_metrics
             },
         }
+        inputs = {
+            "past_return": (
+                self._values_at_market_dates(
+                    (1 + daily_returns)
+                    .rolling(252, min_periods=200)
+                    .apply(np.prod, raw=True)
+                    - 1
+                )
+                if method == "naive"
+                else None
+            ),
+            "debt_per_share": (short_term_debt + long_term_debt) / shares,
+            "share_price": self._period_prices(),
+            "market_dates": self._market_dates(),
+        }
 
         for ticker in self._tickers:
             for period in balance.columns:
-                model = credit_model.get_merton_model(
-                    equity_value=float(equity_value.loc[ticker, period]),
-                    equity_volatility=float(equity_volatility.loc[ticker, period]),
-                    default_point=float(default_point.loc[ticker, period]),
-                    risk_free_rate=float(risk_free.loc[ticker, period]),
-                    time_horizon=time_horizon,
+                model = self._merton_variant(
+                    method,
+                    ticker,
+                    period,
+                    equity_value,
+                    equity_volatility,
+                    default_point,
+                    risk_free,
+                    daily_risk_free,
+                    shares,
+                    inputs,
+                    time_horizon,
                 )
                 for metric in model_metrics:
-                    results[metric].loc[ticker, period] = model[metric]
+                    results[metric].loc[ticker, period] = model.get(metric, np.nan)
 
         return self._finish_score(results, rounding, first_columns=0)
+
+    def _merton_variant(
+        self,
+        method: str,
+        ticker: str,
+        period: pd.Period,
+        equity_value: pd.DataFrame,
+        equity_volatility: pd.DataFrame,
+        default_point: pd.DataFrame,
+        risk_free: pd.DataFrame,
+        daily_risk_free: pd.Series,
+        shares: pd.DataFrame,
+        inputs: dict,
+        time_horizon: float,
+    ) -> pd.Series:
+        """
+        One ticker and period of get_merton_distance_to_default with the chosen method.
+
+        Args:
+            method (str): The method, see get_merton_distance_to_default.
+            ticker (str): The ticker.
+            period (pd.Period): The statement period.
+            equity_value (pd.DataFrame): The market capitalization per ticker and period.
+            equity_volatility (pd.DataFrame): The annualized equity volatility.
+            default_point (pd.DataFrame): The default point.
+            risk_free (pd.DataFrame): The continuously compounded risk free rate on the
+                market date of each period.
+            daily_risk_free (pd.Series): The daily risk free rate as quoted.
+            shares (pd.DataFrame): The diluted shares of every period.
+            inputs (dict): The past return, debt per share, share price and market date per
+                ticker and period.
+            time_horizon (float): The horizon in years.
+
+        Returns:
+            pd.Series: The model's values.
+        """
+        equity = float(equity_value.loc[ticker, period])
+        sigma_e = float(equity_volatility.loc[ticker, period])
+        point = float(default_point.loc[ticker, period])
+        rate = float(risk_free.loc[ticker, period])
+
+        if method == "naive":
+            model = credit_model.get_naive_distance_to_default(
+                equity,
+                sigma_e,
+                point,
+                float(inputs["past_return"].loc[ticker, period]),
+                time_horizon,
+            )
+            model["Past Return"] = float(inputs["past_return"].loc[ticker, period])
+            return model
+
+        if method == "creditgrades":
+            model = credit_model.get_creditgrades_model(
+                float(inputs["share_price"].loc[ticker, period]),
+                sigma_e,
+                float(inputs["debt_per_share"].loc[ticker, period]),
+                rate,
+                time_horizon,
+            )
+            model["Debt Per Share"] = float(
+                inputs["debt_per_share"].loc[ticker, period]
+            )
+            return model
+
+        if method == "iterative":
+            market_date = inputs["market_dates"].loc[ticker, period]
+            close = self._historical_data["daily"]["Close"][ticker].copy()
+            rates = daily_risk_free.copy()
+            for daily in (close, rates):
+                if isinstance(daily.index, pd.PeriodIndex):
+                    daily.index = daily.index.to_timestamp()
+            year = close.loc[:market_date].dropna().iloc[-credit_model.TRADING_DAYS :]
+            # As for the other methods, a period whose market date the prices do not reach
+            # (within 10 days) has no market value rather than an older one.
+            if year.empty or (market_date - year.index[-1]).days > 10:  # noqa: PLR2004
+                return pd.Series(dtype=float)
+            rates = options_model.get_continuously_compounded_rate(
+                rates.reindex(year.index).ffill().fillna(rate)
+            )
+            return credit_model.get_iterative_merton_model(
+                year * float(shares.loc[ticker, period]), point, rates, time_horizon
+            )
+
+        model = credit_model.get_merton_model(
+            equity_value=equity,
+            equity_volatility=sigma_e,
+            default_point=point,
+            risk_free_rate=rate,
+            time_horizon=time_horizon,
+        )
+        if method == "black_cox":
+            model["Probability of Default"] = (
+                credit_model.get_black_cox_default_probability(
+                    model["Asset Value"],
+                    model["Asset Volatility"],
+                    point,
+                    rate,
+                    time_horizon,
+                )
+                if point > 0
+                else 0.0
+            )
+            return model
+
+        recovery = credit_model.get_merton_recovery_rate(
+            model["Asset Value"], model["Asset Volatility"], point, rate, time_horizon
+        )
+        model["Recovery Rate"] = recovery
+        model["Expected Loss"] = model["Probability of Default"] * (1 - recovery)
+        return model
 
     def _sp500_market_data(
         self, close: pd.DataFrame, consequence: str
@@ -1782,31 +2112,34 @@ class DistressModels:
         its cash, its market-to-book ratio and its share price. In the paper it predicts failure
         better than Shumway's (2001) model and than the Merton distance to default.
 
-        The model is the 12-month-ahead logit of Table IV, column (3), of the paper:
+        The model is the 12-month-ahead logit of Table IV, column (3), of the paper. MTA is the
+        market value of total assets. NIMTAAVG is the average of NIMTA over four quarters
+        (NIMTA(t-k) is that of k quarters before) and EXRETAVG the average of the monthly EXRET
+        over twelve months (EXRET(t-k) is that of k months before), with weights that halve every
+        quarter. Index Return is the return of the S&P 500 and Index Market Value the total market
+        value of the S&P 500. The Adjusted Book Equity follows Cohen, Polk and Vuolteenaho (2003),
+        and a value that is still not positive becomes 1. SIGMA is the annualized volatility around
+        zero of the N daily returns r_i of the three months before, NaN with fewer than five
+        non-zero returns.
 
-            - LPFD = -9.164 - 20.264 NIMTAAVG + 1.416 TLMTA - 7.129 EXRETAVG + 1.411 SIGMA -
-              0.045 RSIZE - 2.132 CASHMTA + 0.075 MB - 0.058 PRICE
-            - Failure Probability = 1 / (1 + e^(-LPFD))
+        The formula is as follows:
 
-        with:
-
-            - MTA = Market Value of Equity + Total Liabilities (the market value of total
-              assets)
-            - NIMTA = Quarterly Net Income / MTA, and NIMTAAVG its average over four quarters
-              with weights that halve every quarter: (1 - φ³) / (1 - φ¹²) × (NIMTA(t) +
-              φ³ NIMTA(t-1) + φ⁶ NIMTA(t-2) + φ⁹ NIMTA(t-3)), φ = 2^(-1/3)
-            - EXRET = ln(1 + Return) - ln(1 + S&P 500 Return) per month, and EXRETAVG its
-              average over twelve months: (1 - φ) / (1 - φ¹²) × (EXRET(t) + φ EXRET(t-1) +
-              ... + φ¹¹ EXRET(t-11))
+            - LPFD = -9.164 - 20.264 * NIMTAAVG + 1.416 * TLMTA - 7.129 * EXRETAVG + 1.411 * SIGMA -
+              0.045 * RSIZE - 2.132 * CASHMTA + 0.075 * MB - 0.058 * PRICE
+            - Failure Probability = 1 / (1 + exp(-LPFD))
+            - MTA = Market Value of Equity + Total Liabilities
+            - NIMTA = Quarterly Net Income / MTA
+            - NIMTAAVG = (1 - phi^3) / (1 - phi^12) * (NIMTA + phi^3 * NIMTA(t-1) + phi^6 * NIMTA(t-2) +
+              phi^9 * NIMTA(t-3))
+            - EXRET = ln(1 + Return) - ln(1 + Index Return)
+            - EXRETAVG = (1 - phi) / (1 - phi^12) * sum(k=0..11, phi^k * EXRET(t-k))
+            - where phi = 2^(-1 / 3)
             - TLMTA = Total Liabilities / MTA
             - CASHMTA = Cash and Short Term Investments / MTA
-            - MB = Market Value of Equity / Adjusted Book Equity, where Adjusted Book Equity =
-              Book Equity + 0.1 × (Market Value of Equity - Book Equity) (Cohen, Polk and
-              Vuolteenaho, 2003), and a value that is still not positive becomes 1
-            - SIGMA = sqrt(252 / (N - 1) × Σ r²), the annualized volatility around zero of
-              the N daily returns of the three months before, NaN with fewer than five
-              non-zero returns
-            - RSIZE = ln(Market Value of Equity / Total Market Value of the S&P 500)
+            - Adjusted Book Equity = Book Equity + 0.1 * (Market Value of Equity - Book Equity)
+            - MB = Market Value of Equity / Adjusted Book Equity
+            - SIGMA = sqrt(252 / (N - 1) * sum(i=1..N, r_i^2))
+            - RSIZE = ln(Market Value of Equity / Index Market Value)
             - PRICE = ln(min(Share Price, 15))
 
         Book Equity is Total Shareholder Equity plus Deferred Tax Liabilities minus Preferred
@@ -2064,23 +2397,27 @@ class DistressModels:
         uses every year a company is observed rather than one per company, and found that the
         market variables predict bankruptcy better than most accounting ratios.
 
-        The model is Table 6 of the paper, panel B (the combined model) or panel A (the market model):
+        The model is Table 6 of the paper: Combined H is panel B (the combined model) and Market H
+        panel A (the market model), and H in the probability is the score of the chosen model. NITA
+        is the NI/TA and TLTA the TL/TA. EXRET is the return of the shares over the past twelve
+        months, cumulated from the monthly returns Return_m, minus that of the S&P 500 total return
+        index (Index Return_m), and Index Market Value is the total market value of the S&P 500.
+        SIGMA is the standard deviation of the residuals e_m of a regression of the twelve monthly
+        returns of the shares on those of the S&P 500 (the standard error of the regression), a
+        monthly figure.
 
-            - Combined: H = -13.303 - 1.982 NI/TA + 3.593 TL/TA - 0.467 RELSIZE - 1.809 EXRET +
-              5.791 SIGMA
-            - Market: H = -12.027 - 0.503 RELSIZE - 2.072 EXRET + 9.834 SIGMA
-            - Bankruptcy Probability = e^H / (1 + e^H)
+        The formula is as follows:
 
-        with:
-
-            - NI/TA = Net Income / Total Assets
-            - TL/TA = Total Liabilities / Total Assets
-            - RELSIZE = ln(Market Value of Equity / Total Market Value of the S&P 500)
-            - EXRET = the return of the shares over the past twelve months (cumulated from the
-              monthly returns) minus that of the S&P 500 total return index
-            - SIGMA = the standard deviation of the residuals of a regression of the twelve
-              monthly returns of the shares on those of the S&P 500 (the standard error of the
-              regression, sqrt(Σ e² / (12 - 2))), a monthly figure
+            - Combined H = -13.303 - 1.982 * NITA + 3.593 * TLTA - 0.467 * RELSIZE - 1.809 * EXRET +
+              5.791 * SIGMA
+            - Market H = -12.027 - 0.503 * RELSIZE - 2.072 * EXRET + 9.834 * SIGMA
+            - Bankruptcy Probability = exp(H) / (1 + exp(H))
+            - NITA = Net Income / Total Assets
+            - TLTA = Total Liabilities / Total Assets
+            - RELSIZE = ln(Market Value of Equity / Index Market Value)
+            - EXRET = prod(m=1..12, 1 + Return_m) - prod(m=1..12, 1 + Index Return_m)
+            - Return_m = a + b * Index Return_m + e_m
+            - SIGMA = sqrt(sum(m=1..12, e_m^2) / (12 - 2))
 
         The probability is that of a bankruptcy filing in the year after the period, the
         statements and market data being known at its end. For comparison, 300 of the 39,745 firm
@@ -2278,11 +2615,14 @@ class DistressModels:
 
         Most companies have no traded bonds or rating of their own; the coverage ratio is the
         measure that explains ratings best, so it is mapped to the rating that companies with a
-        similar ratio have, and to that rating's default spread over the risk free rate:
+        similar ratio have, and to that rating's default spread over the risk free rate. The Rating
+        and Default Spread come from Damodaran's synthetic rating table, and Pre Tax Cost of Debt is
+        the Pre-tax Cost of Debt.
+
+        The formula is as follows:
 
             - Interest Coverage Ratio = EBIT / Interest Expense
-            - Rating and Default Spread from Damodaran's synthetic rating table
-            - Pre-tax Cost of Debt = Risk Free Rate + Default Spread
+            - Pre Tax Cost of Debt = Risk Free Rate + Default Spread
 
         The table, with this year's default spreads, is read from Damodaran's website. Large
         and small companies use different coverage ranges, as smaller companies need a

@@ -401,7 +401,7 @@ def test_treasury_requests_only_the_years_in_the_range(monkeypatch):
     years = []
 
     def fake(url, timeout):
-        year = url.split("daily-treasury-rates.csv/")[1][:4]
+        year = url.split("par-yield-curve-rates-")[1][:4]
         years.append(year)
         return FakeResponse(text=f'Date,"10 Yr"\n01/02/{year},4.00\n')
 
@@ -411,6 +411,37 @@ def test_treasury_requests_only_the_years_in_the_range(monkeypatch):
 
     assert sorted(years) == ["2024", "2025"]
     assert yields["United States"].tolist() == [0.04, 0.04]
+
+
+def test_treasury_archives_are_read_once_and_cut_to_the_years_asked(monkeypatch):
+    urls = []
+
+    def fake(url, timeout):
+        urls.append(url.rsplit("/", 1)[1])
+        if "2010-2019" in url:
+            # The 2010s archive writes two-digit years and leaves out the 2-month bill.
+            return FakeResponse(
+                text="Date,1 Mo,3 Mo,10 Yr,30 Yr\n1/4/10,0.05,0.08,3.85,4.65\n"
+                "12/31/14,0.03,0.04,2.17,2.75\n12/31/19,1.48,1.55,1.92,2.39\n"
+            )
+        # The 2020-2023 archive writes its headers in lower case and four-digit years.
+        return FakeResponse(
+            text="date,1 mo,2 mo,4 mo,10 yr,30 yr\n01/02/2020,1.53,1.55,,1.88,2.33\n"
+            "12/29/2023,5.6,5.59,5.41,3.88,4.03\n"
+        )
+
+    monkeypatch.setattr(treasury_model, "get_request", fake)
+
+    curve = treasury_model.get_yield_curve("nominal", "2019-01-01", "2020-12-31")
+
+    assert sorted(urls) == [
+        "par-yield-curve-rates-2010-2019.csv",
+        "par-yield-curve-rates-2020-2023.csv",
+    ]
+    assert curve.index.astype(str).tolist() == ["2019-12-31", "2020-01-02"]
+    # The 4-month bill has no yield in 2019 or 2020, so it is left out as before.
+    assert curve.columns.tolist() == ["1 Mo", "2 Mo", "3 Mo", "10 Yr", "30 Yr"]
+    assert curve["10 Yr"].tolist() == pytest.approx([0.0192, 0.0188])
 
 
 def test_a_faster_publisher_extends_matching_history():
@@ -606,7 +637,7 @@ def test_recession_indicator_follows_freds_usrec_rules(monkeypatch):
 
 def test_breakeven_inflation_and_the_five_year_forward(monkeypatch):
     def fake(url, timeout):
-        if "real_yield_curve" in url:
+        if "par-real-yield-curve-rates" in url:
             return FakeResponse(
                 text='Date,"5 YR","7 YR","10 YR","20 YR","30 YR"\n10/02/2026,2.69,2.80,2.92,3.19,3.34\n'
             )
@@ -2532,7 +2563,9 @@ def test_single_country_sources_are_chosen_for_short_forms_and_any_casing(monkey
         (source("Japan"), "Japan"),
     ]
 
-    combined = Economics._combine_sources_for(sources, "usa, united kingdom")
+    combined = Economics(use_cached_data=False)._combine_sources_for(
+        sources, "usa, united kingdom"
+    )
 
     assert sorted(fetched) == ["United Kingdom", "United States"]
     assert sorted(combined.columns) == ["United Kingdom", "United States"]
@@ -3847,3 +3880,723 @@ def test_a_missing_series_does_not_stop_the_source(monkeypatch):
                 description=f"Cboe {entity} index",
             ).empty
         assert "Cboe" not in helpers._UNREACHABLE_SOURCES.get()
+
+
+def test_the_ofr_financial_stress_index_is_the_sum_of_its_contributions(monkeypatch):
+    from financetoolkit.economics.sources import ofr_model
+
+    text = (
+        "Date,OFR FSI,Credit,Equity valuation,Safe assets,Funding,Volatility,"
+        "United States,Other advanced economies,Emerging markets\n"
+        "2026-11-26,-1.126,-0.759,-0.332,-0.283,-0.054,0.303,-0.508,-0.187,-0.431\n"
+        "2026-11-27,-1.426,-0.775,-0.361,-0.287,-0.057,0.053,-0.656,-0.331,-0.44\n"
+    )
+    monkeypatch.setattr(
+        ofr_model, "get_request", lambda url, timeout: FakeResponse(text=text)
+    )
+
+    stress = ofr_model.get_financial_stress_index()
+
+    assert stress.index.tolist() == [
+        pd.Period("2026-11-26", "D"),
+        pd.Period("2026-11-27", "D"),
+    ]
+    latest = stress.iloc[-1]
+    assert latest["Financial Stress Index"] == -1.426
+    # The OFR rounds each published figure to three decimals.
+    categories = ["Credit", "Equity Valuation", "Safe Assets", "Funding", "Volatility"]
+    regions = ["United States", "Other Advanced Economies", "Emerging Markets"]
+    assert latest[categories].sum() == pytest.approx(-1.426, abs=0.002)
+    assert latest[regions].sum() == pytest.approx(-1.426, abs=0.002)
+
+
+def test_an_ofr_file_without_its_categories_is_a_changed_format(monkeypatch):
+    from financetoolkit.economics.sources import ofr_model
+
+    monkeypatch.setattr(
+        ofr_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(text="Date,OFR FSI\n2026-11-27,-1.426\n"),
+    )
+
+    with pytest.raises(ValueError, match="OFR Financial Stress Index"):
+        ofr_model.get_financial_stress_index()
+
+
+def test_economic_policy_uncertainty_names_countries_and_takes_the_us_file(
+    monkeypatch,
+):
+    from financetoolkit.economics.sources import uncertainty_model
+
+    countries = pd.DataFrame(
+        {
+            "Year": [2026, 2026, None, "Citation: Davis (2016)."],
+            "Month": [6, 7, None, None],
+            "GEPU_current": [282.7, 241.7, None, None],
+            "GEPU_ppp": [279.0, 236.3, None, None],
+            "Korea": [392.5, 369.4, None, None],
+            "UK": [296.9, 288.6, None, None],
+            "US": [269.8, 219.3, None, None],
+            "Mainland China": [231.5, None, None, None],
+        }
+    )
+    # The US file is ordered from the latest month and runs ahead of the all-country file.
+    united_states = pd.DataFrame(
+        {
+            "Year": [2026, 2026, 2026],
+            "Month": [8, 7, 6],
+            "News_Based_Policy_Uncert_Index": [215.8, 222.6, 269.8],
+        }
+    )
+
+    def fake(url, timeout):
+        if url == uncertainty_model.EPU_UNITED_STATES_URL:
+            return WorkbookResponse({"Main News Index": united_states})
+        return WorkbookResponse({"EPU": countries})
+
+    monkeypatch.setattr(uncertainty_model, "get_request", fake)
+
+    uncertainty = uncertainty_model.get_economic_policy_uncertainty()
+
+    assert list(uncertainty.columns) == [
+        "World",
+        "South Korea",
+        "United Kingdom",
+        "United States",
+    ]
+    assert uncertainty.index.tolist() == list(
+        pd.period_range("2026-06", "2026-08", freq="M")
+    )
+    assert uncertainty["United States"].tolist() == [269.8, 222.6, 215.8]
+    assert uncertainty.loc[pd.Period("2026-07", "M"), "World"] == 241.7
+    assert pd.isna(uncertainty.loc[pd.Period("2026-08", "M"), "United Kingdom"])
+
+
+def test_the_geopolitical_risk_index_splits_the_index_and_the_shares(monkeypatch):
+    from financetoolkit.economics.sources import uncertainty_model
+
+    sheet = pd.DataFrame(
+        {
+            "month": pd.to_datetime(["2026-10-01", "2026-11-01", None]),
+            "GPR": [159.204666, 119.035881, None],
+            "GPRT": [165.463318, 133.369171, None],
+            "GPRA": [173.762115, 113.274521, None],
+            "GPRH": [137.2556, 104.632896, None],
+            "GPRHT": [183.231781, 136.635788, None],
+            "GPRHA": [127.201691, 87.372169, None],
+            "SHARE_GPR": [4.775159, 3.570343, None],
+            "SHARE_GPRH": [4.951394, 3.774554, None],
+            "GPRC_RUS": [1.818519, 1.344576, None],
+            "GPRHC_RUS": [1.7, 1.2, None],
+            "var_name": ["GPRC_RUS", "GPRHC_RUS", "GPR"],
+            "var_label": [
+                "Country GPR: Percent of articles (Russia)",
+                "Country GPR Historical: Percent of articles (Russia)",
+                "Recent GPR (Index: 1985:2019=100)",
+            ],
+        }
+    )
+    monkeypatch.setattr(
+        uncertainty_model,
+        "get_request",
+        lambda url, timeout: WorkbookResponse({"Sheet1": sheet}),
+    )
+
+    recent = uncertainty_model.get_geopolitical_risk()
+    historical = uncertainty_model.get_geopolitical_risk(historical=True)
+
+    november = pd.Period("2026-11", "M")
+    assert recent.index.name is None
+    assert list(recent["Index"].columns) == ["World", "World Threats", "World Acts"]
+    assert recent.loc[november, ("Index", "World")] == pytest.approx(119.035881)
+    # The shares are published in percent.
+    assert recent.loc[november, ("Share", "World")] == pytest.approx(0.03570343)
+    assert recent.loc[november, ("Share", "Russia")] == pytest.approx(0.01344576)
+    assert historical.loc[november, ("Index", "World Acts")] == pytest.approx(87.372169)
+    assert historical.loc[november, ("Share", "Russia")] == pytest.approx(0.012)
+
+
+def test_the_chicago_fed_indices_are_named_and_credit_the_chicago_fed(monkeypatch):
+    from financetoolkit.economics.sources import fred_model
+    from financetoolkit.utilities.sources_model import collect_sources
+
+    def fake(series_ids, start_date, end_date, api_key):
+        index = pd.PeriodIndex(["2026-09-01", "2026-10-01"], freq="D")
+        return pd.DataFrame(
+            {series_id: [0.05, -0.06] for series_id in series_ids}, index=index
+        )
+
+    monkeypatch.setattr(fred_model, "get_fred_data", fake)
+
+    with collect_sources() as sources:
+        activity = fred_model.get_national_activity_index(
+            "2026-09-01", "2026-10-31", "key"
+        )
+        conditions = fred_model.get_financial_conditions_index(
+            "2026-09-01", "2026-10-31", "key"
+        )
+
+    assert "ChicagoFed" in sources
+    assert list(activity.columns) == ["CFNAI", "CFNAI-MA3", "Diffusion Index"]
+    assert activity.index.tolist() == [
+        pd.Period("2026-09", "M"),
+        pd.Period("2026-10", "M"),
+    ]
+    assert list(conditions.columns) == [
+        "NFCI",
+        "ANFCI",
+        "Risk",
+        "Credit",
+        "Leverage",
+        "Nonfinancial Leverage",
+    ]
+
+
+def test_the_financial_conditions_index_averages_complete_months(monkeypatch, caplog):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import fred_model
+
+    # The Fridays of September and October 2026 and the first of November.
+    fridays = pd.period_range("2026-09-04", "2026-11-06", freq="W-FRI")
+    days = pd.PeriodIndex([friday.end_time for friday in fridays], freq="D")
+    weekly = pd.DataFrame({"NFCI": range(len(days))}, index=days, dtype=float)
+    monkeypatch.setattr(
+        fred_model, "get_financial_conditions_index", lambda *args: weekly
+    )
+
+    economics = Economics(
+        start_date="2026-09-01", end_date="2026-11-30", fred_api_key="key"
+    )
+    monthly = economics.get_financial_conditions_index(period="monthly")
+
+    # September has four Fridays (0 to 3) and October five (4 to 8); November is incomplete.
+    assert monthly["NFCI"].to_dict() == {
+        pd.Period("2026-09", "M"): 1.5,
+        pd.Period("2026-10", "M"): 6.0,
+    }
+    assert economics.get_financial_conditions_index(period="weekly").shape[0] == 10
+
+    without_key = Economics(start_date="2026-09-01", fred_api_key="")
+    assert without_key.get_financial_conditions_index().empty
+    assert "FRED API key" in caplog.text
+
+
+def test_the_cleveland_fed_measures_are_named_monthly_and_credit_the_cleveland_fed(
+    monkeypatch,
+):
+    from financetoolkit.economics.sources import fred_model
+    from financetoolkit.utilities.sources_model import collect_sources
+
+    def fake(series_ids, start_date, end_date, api_key):
+        index = pd.PeriodIndex(["2026-09-01", "2026-10-01"], freq="D")
+        return pd.DataFrame(
+            {series_id: [2.5, 2.7] for series_id in series_ids}, index=index
+        )
+
+    monkeypatch.setattr(fred_model, "get_fred_data", fake)
+
+    with collect_sources() as sources:
+        index = fred_model.get_underlying_inflation_index(
+            "2026-09-01", "2026-10-31", "key"
+        )
+        expected = fred_model.get_expected_inflation(
+            [1, 10], "2026-09-01", "2026-10-31", "key"
+        )
+
+    assert "ClevelandFed" in sources
+    assert list(index.columns) == ["Median CPI", "16% Trimmed-Mean CPI"]
+    assert index.index.tolist() == [
+        pd.Period("2026-09", "M"),
+        pd.Period("2026-10", "M"),
+    ]
+    # Expected inflation is published in percent.
+    assert list(expected.columns) == ["1Y", "10Y"]
+    assert expected.loc[pd.Period("2026-10", "M"), "10Y"] == pytest.approx(0.027)
+
+
+def test_the_underlying_inflation_is_the_change_of_the_cleveland_fed_index(
+    monkeypatch, caplog
+):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import fred_model
+
+    months = pd.period_range("2025-10", "2026-10", freq="M")
+    # The median CPI index of FRED (MEDCPIM094SFRBCLE) for September and October 2026, whose
+    # monthly change the Cleveland Fed reports as 0.3% (0.30040% on FRED's MEDCPIM157SFRBCLE)
+    # and 3.66% at an annual rate (MEDCPIM158SFRBCLE).
+    median = [364.0] + [370.0] * 10 + [374.953702507600, 376.080069966100]
+    index = pd.DataFrame(
+        {"Median CPI": median, "16% Trimmed-Mean CPI": median}, index=months
+    )
+    monkeypatch.setattr(
+        fred_model, "get_underlying_inflation_index", lambda *args: index
+    )
+
+    economics = Economics(
+        start_date="2026-10-01", end_date="2026-10-31", fred_api_key="key", rounding=8
+    )
+    october = pd.Period("2026-10", "M")
+
+    assert economics.get_underlying_inflation().loc[october, "Median CPI"] == (
+        pytest.approx(376.080069966100 / 364.0 - 1, abs=1e-8)
+    )
+    assert economics.get_underlying_inflation(change="monthly").loc[
+        october, "Median CPI"
+    ] == pytest.approx(0.0030040, abs=1e-7)
+    assert economics.get_underlying_inflation(change="annualized").loc[
+        october, "Median CPI"
+    ] == pytest.approx(0.0366498, abs=1e-6)
+
+    with pytest.raises(InvalidArgumentError, match="year_over_year"):
+        economics.get_underlying_inflation(change="quarterly")
+
+    without_key = Economics(start_date="2026-09-01", fred_api_key="")
+    assert without_key.get_underlying_inflation().empty
+    assert "FRED API key" in caplog.text
+
+
+def test_the_model_inflation_expectations_take_horizons_of_1_to_30_years(monkeypatch):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import fred_model
+
+    asked = []
+
+    def fake(maturity_years, start_date, end_date, api_key):
+        asked.append(maturity_years)
+        return pd.DataFrame(
+            {f"{years}Y": [0.03] for years in maturity_years},
+            index=pd.PeriodIndex(["2026-11"], freq="M"),
+        )
+
+    monkeypatch.setattr(fred_model, "get_expected_inflation", fake)
+
+    economics = Economics(
+        start_date="2026-11-01", end_date="2026-11-30", fred_api_key="key"
+    )
+    default = economics.get_model_inflation_expectations()
+    chosen = economics.get_model_inflation_expectations(maturity_years="3,7")
+
+    assert asked == [[1, 2, 5, 10, 20, 30], [3, 7]]
+    assert list(default.columns) == ["1Y", "2Y", "5Y", "10Y", "20Y", "30Y"]
+    assert list(chosen.columns) == ["3Y", "7Y"]
+
+    with pytest.raises(InvalidArgumentError, match="1 to 30"):
+        economics.get_model_inflation_expectations(maturity_years=[40])
+
+
+def test_the_geopolitical_risk_index_keeps_countries_for_the_share(monkeypatch):
+    from financetoolkit import Economics
+    from financetoolkit.economics.sources import uncertainty_model
+
+    months = pd.period_range("2026-10", "2026-11", freq="M")
+    data = pd.concat(
+        {
+            "Index": pd.DataFrame(
+                {"World": [159.2, 119.0], "World Threats": [165.5, 133.4]},
+                index=months,
+            ),
+            "Share": pd.DataFrame(
+                {"World": [0.048, 0.036], "Russia": [0.018, 0.013]}, index=months
+            ),
+        },
+        axis=1,
+    )
+    monkeypatch.setattr(
+        uncertainty_model, "get_geopolitical_risk", lambda historical: data
+    )
+    economics = Economics(start_date="2026-10-01", end_date="2026-11-30")
+
+    index = economics.get_geopolitical_risk_index(countries="Russia")
+    share = economics.get_geopolitical_risk_index(countries="Russia", measure="share")
+
+    assert list(index.columns) == ["World", "World Threats"]
+    assert list(share.columns) == ["Russia"]
+    assert share["Russia"].tolist() == [0.018, 0.013]
+
+    with pytest.raises(InvalidArgumentError, match="measure"):
+        economics.get_geopolitical_risk_index(measure="level")
+
+
+def test_the_treasury_general_account_follows_the_renamed_closing_balance(monkeypatch):
+    from financetoolkit.fixedincome.sources import fiscaldata_model
+
+    # The three names of the closing balance line, with the amount in the closing field
+    # until April 2022 and in the opening field since; the other lines are left out.
+    records = [
+        ["2021-09-30", "Federal Reserve Account", "215160", "173745"],
+        ["2021-09-30", "Short-Term Cash Investments (Table V)", "0", "0"],
+        ["2021-10-01", "Treasury General Account (TGA)", "132452", "215160"],
+        [
+            "2022-04-20",
+            "Treasury General Account (TGA) Opening Balance",
+            "null",
+            "893351",
+        ],
+        [
+            "2022-04-20",
+            "Treasury General Account (TGA) Closing Balance",
+            "null",
+            "907526",
+        ],
+    ]
+    payload = {
+        "data": [
+            dict(
+                zip(
+                    [
+                        "record_date",
+                        "account_type",
+                        "close_today_bal",
+                        "open_today_bal",
+                    ],
+                    record,
+                    strict=True,
+                )
+            )
+            for record in records
+        ],
+        "meta": {"total-pages": 1},
+    }
+    monkeypatch.setattr(
+        fiscaldata_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(payload=payload),
+    )
+
+    balance = fiscaldata_model.get_treasury_general_account()
+
+    assert balance.index.tolist() == [
+        pd.Period("2021-09-30", "D"),
+        pd.Period("2021-10-01", "D"),
+        pd.Period("2022-04-20", "D"),
+    ]
+    assert balance["Treasury General Account"].tolist() == [215160, 132452, 907526]
+
+
+def test_the_overnight_reverse_repo_adds_a_small_value_exercise(monkeypatch):
+    from financetoolkit.fixedincome.sources import fed_model
+
+    def operation(day, amount, rate, counterparties, term="Overnight"):
+        return {
+            "operationDate": day,
+            "auctionStatus": "Results",
+            "term": term,
+            "totalAmtAccepted": amount,
+            "acceptedCpty": counterparties,
+            "details": [{"percentAwardRate": rate}],
+        }
+
+    payload = {
+        "repo": {
+            "operations": [
+                operation("2026-05-13", 3609000000, 3.75, 20),
+                operation("2026-05-13", 110000000, 3.75, 5),
+                operation("2026-05-14", 2500000000, 3.75, 18),
+                operation("2026-05-14", 1000000000, 3.80, 3, term="Term"),
+            ]
+        }
+    }
+    monkeypatch.setattr(
+        fed_model, "get_request", lambda url, timeout: FakeResponse(payload=payload)
+    )
+
+    reverse_repo = fed_model.get_overnight_reverse_repo()
+
+    assert reverse_repo["Amount Accepted"].tolist() == [3719.0, 2500.0]
+    assert reverse_repo["Award Rate"].tolist() == [0.0375, 0.0375]
+    # The counterparties of the day's own operation, not of the exercise beside it.
+    assert reverse_repo["Counterparties"].tolist() == [20, 18]
+
+
+def test_the_fed_total_assets_are_read_below_the_series_description(monkeypatch):
+    from financetoolkit.economics.sources import frb_model
+
+    text = (
+        '"Series Description","Total assets: Wednesday level","Reserve balances"\n'
+        '"Unit:","Currency","Currency"\n'
+        '"Multiplier:","1000000","1000000"\n'
+        '"Currency:","USD","USD"\n'
+        '"Unique Identifier: ","H41/H41/RESPPMA_N.WW","H41/H41/RESPPLLOP_N.WW"\n'
+        '"Time Period","RESPPMA_N.WW","RESPPLLOP_N.WW"\n'
+        "2026-11-18,6741452,2900000\n"
+        "2026-11-25,6732044,2910000\n"
+    )
+    monkeypatch.setattr(
+        frb_model, "get_request", lambda url, timeout: FakeResponse(text=text)
+    )
+
+    total_assets = frb_model.get_total_assets()
+
+    assert total_assets.index.tolist() == [
+        pd.Period("2026-11-18", "D"),
+        pd.Period("2026-11-25", "D"),
+    ]
+    assert total_assets["United States"].tolist() == [6741452, 6732044]
+
+
+def test_the_eurosystem_week_is_dated_on_its_friday(monkeypatch):
+    from financetoolkit.economics.sources import ecb_model
+
+    text = (
+        "KEY,FREQ,TIME_PERIOD,OBS_VALUE\n"
+        "ILM.W.U2.C.T000000.Z5.Z01,W,2026-W47,5923063\n"
+        "ILM.W.U2.C.T000000.Z5.Z01,W,2026-W48,5917480\n"
+    )
+    monkeypatch.setattr(
+        ecb_model, "get_request", lambda url, timeout: FakeResponse(text=text)
+    )
+
+    total_assets = ecb_model.get_total_assets()
+
+    # Fridays 20 and 27 November 2026.
+    assert total_assets.index.tolist() == [
+        pd.Period("2026-11-20", "D"),
+        pd.Period("2026-11-27", "D"),
+    ]
+    assert total_assets["Euro Area"].tolist() == [5923063, 5917480]
+
+
+def test_the_bank_of_japan_total_assets_are_in_millions_of_yen(monkeypatch):
+    payload = {
+        "STATUS": 200,
+        "RESULTSET": [
+            {
+                "VALUES": {
+                    "SURVEY_DATES": [202609, 202610, 202611],
+                    "VALUES": [6250253, 6261882, None],
+                }
+            }
+        ],
+    }
+    monkeypatch.setattr(
+        boj_model, "get_request", lambda url, timeout: FakeResponse(payload=payload)
+    )
+
+    total_assets = boj_model.get_total_assets()
+
+    # Published in 100 million yen; November is listed before it is published.
+    assert total_assets.index.tolist() == [
+        pd.Period("2026-09", "M"),
+        pd.Period("2026-10", "M"),
+    ]
+    assert total_assets["Japan"].tolist() == [625025300, 626188200]
+
+
+def test_the_bank_of_england_total_assets_are_quarterly(monkeypatch):
+    text = "DATE,RPQB75A\n31 Mar 2025,861868\n30 Jun 2025,855389\n"
+    monkeypatch.setattr(
+        boe_model,
+        "get_request",
+        lambda url, timeout, extra_headers: FakeResponse(
+            text=text, content_type="application/csv"
+        ),
+    )
+
+    total_assets = boe_model.get_total_assets()
+
+    assert total_assets.index.tolist() == [
+        pd.Period("2025Q1", "Q"),
+        pd.Period("2025Q2", "Q"),
+    ]
+    assert total_assets["United Kingdom"].tolist() == [861868, 855389]
+
+
+def test_the_bank_of_canada_and_rba_total_assets(monkeypatch):
+    from financetoolkit.fixedincome.sources import boc_model, rba_model
+
+    payload = {
+        "observations": [
+            {"d": "2026-11-18", "V36610": {"v": "230803"}},
+            {"d": "2026-11-25", "V36610": {"v": "235861"}},
+        ]
+    }
+    monkeypatch.setattr(
+        boc_model, "get_request", lambda url, timeout: FakeResponse(payload=payload)
+    )
+    table = pd.DataFrame(
+        {"ARBAATAW": [344956, 353482], "ARBALNOIW": [110862, 111580]},
+        index=pd.PeriodIndex(["2026-11-18", "2026-11-25"], freq="D"),
+    )
+    monkeypatch.setattr(rba_model, "get_table", lambda table_name: table)
+
+    canada = boc_model.get_total_assets()
+    australia = rba_model.get_total_assets()
+
+    assert canada["Canada"].tolist() == [230803, 235861]
+    assert canada.index[-1] == pd.Period("2026-11-25", "D")
+    assert list(australia.columns) == ["Australia"]
+    assert australia["Australia"].tolist() == [344956, 353482]
+
+
+def _holston_laubach_williams_sheet():
+    """The layout of the HLW workbook: notes, a row of component groups over a row of
+    countries, then a row per quarter (in percent)."""
+    groups = [
+        "Trend Growth (g), Annualized",
+        "Other Determinants (z)",
+        "Natural Rate (r*)",
+        "Output Gap",
+    ]
+    group_row = [None, None]
+    country_row = ["Date", None]
+    for group in groups:
+        group_row += [group, None, None, None]
+        country_row += ["US", "Canada", "Euro Area", None]
+    rows = [
+        ["Final data point: 2026Q2"] + [None] * 17,
+        group_row,
+        country_row,
+        [pd.Timestamp("2026-01-01"), None, 2.44, 1.88, 1.25, None, -1.62, -0.41, -1.20, None,
+         1.09, 1.72, 0.00, None, 0.07, 1.53, -0.14, None],
+        [pd.Timestamp("2026-04-01"), None, 2.41, 1.94, 1.27, None, -1.67, -0.44, -1.14, None,
+         1.01, 1.76, 0.09, None, -0.11, 1.45, -0.18, None],
+    ]  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def test_the_holston_laubach_williams_estimates_per_country(monkeypatch):
+    from financetoolkit.economics.sources import nyfed_model
+
+    sheet = _holston_laubach_williams_sheet()
+    monkeypatch.setattr(
+        nyfed_model,
+        "read_excel",
+        lambda source, description, sheet_name, header: sheet,
+    )
+    monkeypatch.setattr(
+        nyfed_model, "get_request", lambda url, timeout: FakeResponse(text="")
+    )
+
+    natural_rate = nyfed_model.get_natural_rate_of_interest("holston_laubach_williams")
+
+    assert natural_rate.index.tolist() == [
+        pd.Period("2026Q1", "Q"),
+        pd.Period("2026Q2", "Q"),
+    ]
+    assert natural_rate.columns.get_level_values("Country").unique().tolist() == [
+        "United States",
+        "Canada",
+        "Euro Area",
+    ]
+    assert natural_rate.columns.get_level_values("Component")[:4].tolist() == [
+        "Natural Rate",
+        "Trend Growth",
+        "Other Determinants",
+        "Output Gap",
+    ]
+    assert natural_rate.loc[
+        "2026Q2", ("United States", "Natural Rate")
+    ] == pytest.approx(0.0101)
+    assert natural_rate.loc["2026Q2", ("Canada", "Trend Growth")] == pytest.approx(
+        0.0194
+    )
+    assert natural_rate.loc["2026Q1", ("Euro Area", "Output Gap")] == pytest.approx(
+        -0.0014
+    )
+
+
+def test_the_laubach_williams_estimates_are_the_one_sided_ones(monkeypatch):
+    from financetoolkit.economics.sources import nyfed_model
+
+    names = [
+        "Date",
+        None,
+        "rstar",
+        "g",
+        "z",
+        "Output gap",
+        None,
+        "rstar",
+        "g",
+        "z",
+        "Output gap",
+    ]
+    sheet = pd.DataFrame(
+        [
+            [None, None, "One-Sided Estimates", None, None, None, None, "Two-Sided Estimates", None, None, None],
+            names,
+            [pd.Timestamp("2026-07-01"), None, 1.54, 2.64, -1.22, 0.37, None, 1.40, 2.60, -1.20, 0.20],
+        ]
+    )  # fmt: skip
+    monkeypatch.setattr(
+        nyfed_model,
+        "read_excel",
+        lambda source, description, sheet_name, header: sheet,
+    )
+    monkeypatch.setattr(
+        nyfed_model, "get_request", lambda url, timeout: FakeResponse(text="")
+    )
+
+    natural_rate = nyfed_model.get_natural_rate_of_interest("laubach_williams")
+
+    assert natural_rate.loc[
+        "2026Q3", ("United States", "Natural Rate")
+    ] == pytest.approx(0.0154)
+    assert natural_rate.loc["2026Q3", ("United States", "Output Gap")] == pytest.approx(
+        0.0037
+    )
+
+
+def test_the_consumer_inflation_expectations_per_statistic_and_horizon(monkeypatch):
+    from financetoolkit.economics.sources import nyfed_model
+
+    sheet = pd.DataFrame(
+        [
+            ["Source: Survey of Consumer Expectations", None, None, None, None, None],
+            [None, None, None, None, None, None],
+            [
+                None,
+                "Median one-year ahead expected inflation rate",
+                "Median three-year ahead expected inflation rate",
+                "Median point prediction one-year ahead inflation rate",
+                None,
+                "Median five-year ahead expected inflation rate",
+            ],
+            [202609, 3.902743, 3.25033, 4.825336, None, 2.995079],
+            [202610, 3.914411, 3.288007, 4.098253, None, 3.0],
+        ]
+    )
+    monkeypatch.setattr(
+        nyfed_model,
+        "read_excel",
+        lambda source, description, sheet_name, header: sheet,
+    )
+    monkeypatch.setattr(
+        nyfed_model, "get_request", lambda url, timeout: FakeResponse(text="")
+    )
+
+    expectations = nyfed_model.get_consumer_inflation_expectations()
+
+    assert expectations.columns.tolist() == [
+        ("Median", "1Y"),
+        ("Median", "3Y"),
+        ("Median", "5Y"),
+        ("Median Point Prediction", "1Y"),
+    ]
+    assert expectations.index.tolist() == [
+        pd.Period("2026-09", "M"),
+        pd.Period("2026-10", "M"),
+    ]
+    assert expectations.loc["2026-10", ("Median", "1Y")] == pytest.approx(0.03914411)
+    assert expectations.loc["2026-10", ("Median", "5Y")] == pytest.approx(0.03)
+
+
+def test_gdpnow_is_dated_by_quarter(monkeypatch):
+    from financetoolkit.economics.sources import fred_model
+
+    monkeypatch.setattr(
+        fred_model,
+        "fetch_single_series",
+        lambda series_id, start_date, end_date, api_key: pd.DataFrame(
+            {series_id: [3.2721, 3.1036]},
+            index=pd.PeriodIndex(["2026-07-01", "2026-10-01"], freq="D"),
+        ),
+    )
+
+    nowcast = fred_model.get_gdpnow("2026-01-01", "2026-12-31", "key")
+
+    assert nowcast.index.tolist() == [
+        pd.Period("2026Q3", "Q"),
+        pd.Period("2026Q4", "Q"),
+    ]
+    assert nowcast["United States"].tolist() == pytest.approx([0.032721, 0.031036])

@@ -230,3 +230,32 @@ def test_return_histogram_counts_returns_in_bins_centred_on_the_width():
 def test_return_histogram_needs_a_positive_width():
     with pytest.raises(ValueError, match="bin_width must be a positive"):
         dispersion_model.get_return_histogram(pd.DataFrame({"A": [0.01]}), 0)
+
+
+def test_mean_absolute_deviation_matches_riskfolio():
+    # riskfolio-lib 7.4.1 RiskFunctions.MAD on RETURNS.
+    result = risk_model.get_mean_absolute_deviation(
+        RETURNS, period="yearly", groups=np.zeros(len(RETURNS))
+    )
+
+    assert result.iloc[0] == pytest.approx(0.01675, rel=1e-12)
+
+
+def test_coefficient_of_variation_matches_scipy():
+    # scipy 1.16.3 stats.variation(RETURNS, ddof=1).
+    result = risk_model.get_coefficient_of_variation(
+        RETURNS, period="yearly", groups=np.zeros(len(RETURNS))
+    )
+
+    assert result.iloc[0] == pytest.approx(20.007099825860273, rel=1e-12)
+
+
+def test_return_histogram_matches_scipy_binned_statistic():
+    # scipy 1.16.3 stats.binned_statistic(RETURNS, RETURNS, statistic="count") with edges
+    # half a width either side of the multiples of 0.01, from -0.045 to 0.045.
+    result = dispersion_model.get_return_histogram(RETURNS.to_frame("A"), 0.01)
+
+    assert result.index.tolist() == pytest.approx(
+        [-0.04, -0.03, -0.02, -0.01, 0.0, 0.01, 0.02, 0.03, 0.04]
+    )
+    assert result["A"].tolist() == [1, 1, 2, 3, 4, 4, 2, 2, 1]

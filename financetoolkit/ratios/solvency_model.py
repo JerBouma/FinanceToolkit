@@ -57,7 +57,7 @@ def get_interest_coverage_ratio(
 
     The formula is as follows (CFA Institute):
 
-        Interest Coverage Ratio = EBIT / Interest Expense
+    - Interest Coverage Ratio = EBIT / Interest Expense
 
     A zero interest expense gives no meaningful coverage (an infinite ratio), so those
     periods are returned as NaN.
@@ -100,8 +100,8 @@ def get_debt_service_coverage_ratio(
 
     The formula is as follows:
 
-        Debt Service Coverage Ratio = (Operating Income + Depreciation and Amortization) /
-            (Interest Expense + Short Term Debt x Window Years)
+    - Debt Service Coverage Ratio = (Operating Income + Depreciation and Amortization) / (Interest Expense + Short Term
+      Debt * Window Years)
 
     A zero debt service gives no meaningful coverage, so those periods are returned as NaN.
 
@@ -177,7 +177,7 @@ def get_net_debt_to_ebitda_ratio(
 
     The formula is as follows:
 
-        Net Debt to EBITDA Ratio = Net Debt / (Operating Income + Depreciation and Amortization)
+    - Net Debt to EBITDA Ratio = Net Debt / (Operating Income + Depreciation and Amortization)
 
     A multiple of a negative or zero EBITDA does not measure leverage, so those periods
     are NaN.
@@ -206,7 +206,7 @@ def get_net_debt_to_equity_ratio(
 
     The formula is as follows:
 
-        Net Debt to Equity Ratio = Net Debt / Total Equity
+    - Net Debt to Equity Ratio = Net Debt / Total Equity
 
     With an equity of zero or less the ratio no longer measures leverage (a negative ratio
     would read as a net cash position), so those periods are NaN.
@@ -239,7 +239,7 @@ def get_gross_debt_to_ebitda_ratio(
 
     The formula is as follows:
 
-        Gross Debt to EBITDA Ratio = Total Debt / (Operating Income + Depreciation and Amortization)
+    - Gross Debt to EBITDA Ratio = Total Debt / (Operating Income + Depreciation and Amortization)
 
     A multiple of a negative or zero EBITDA does not measure leverage, so those periods
     are NaN.
@@ -280,8 +280,7 @@ def get_asset_coverage_ratio(
 
     The formula is as follows:
 
-        Asset Coverage Ratio = [(Total Assets - Intangible Assets) -
-            (Current Liabilities - Short-Term Debt)] / Total Debt
+    - Asset Coverage Ratio = ((Total Assets - Intangible Assets) - (Current Liabilities - Short Term Debt)) / Total Debt
 
     Args:
         total_assets (float or pd.Series): Total assets of the company.
@@ -420,9 +419,10 @@ def get_interest_paid_to_expense_ratio(
             in the Income Statement.
 
     Returns:
-        float | pd.Series: The interest paid to interest expense ratio value.
+        float | pd.Series: The interest paid to interest expense ratio value, NaN where no interest paid is
+        reported (0), as a statement without it gives 0.
     """
-    return interest_paid / interest_expense
+    return interest_paid.where(interest_paid != 0) / interest_expense
 
 
 def get_ebitda_interest_coverage_ratio(
@@ -436,8 +436,8 @@ def get_ebitda_interest_coverage_ratio(
 
     The formula is as follows (S&P Global Ratings, Moody's):
 
-        EBITDA Interest Coverage = (Operating Income + Depreciation and Amortization)
-            / Interest Expense
+    - EBITDA Interest Coverage = (Operating Income + Depreciation and Amortization)
+      / Interest Expense
 
     The interest expense is the gross expense, without netting the interest income, as
     S&P Global Ratings does. A zero interest expense gives no meaningful coverage, so
@@ -472,8 +472,8 @@ def get_ebitda_minus_capex_interest_coverage_ratio(
 
     The formula is as follows (Moody's):
 
-        (EBITDA - CapEx) / Interest = (Operating Income + Depreciation and Amortization -
-            |Capital Expenditure|) / Interest Expense
+    - EBITDA Minus Capex Interest Coverage = (Operating Income + Depreciation and Amortization -
+      abs(Capital Expenditure)) / Interest Expense
 
     Capital expenditure is reported as a negative cash outflow, so its magnitude is
     deducted. A zero interest expense gives NaN.
@@ -510,8 +510,8 @@ def get_cash_interest_coverage_ratio(
 
     The formula is as follows (CFA Institute):
 
-        Cash Interest Coverage = (Cash Flow from Operations + Interest Paid +
-            Income Taxes Paid) / Interest Paid
+    - Cash Interest Coverage = (Cash Flow from Operations + Interest Paid +
+      Income Taxes Paid) / Interest Paid
 
     The interest and taxes paid are added back because the cash flow from operations
     is after both (US GAAP). A zero interest paid gives NaN.
@@ -547,12 +547,9 @@ def get_funds_from_operations_to_debt_ratio(
 
     The formula is as follows (S&P Global Ratings):
 
-        FFO = EBITDA - Cash Interest Paid - Cash Tax Paid
-
-        EBITDA = Operating Income + Depreciation and Amortization + Stock-Based
-            Compensation
-
-        FFO to Debt = FFO / Total Debt
+    - FFO = EBITDA - Cash Interest Paid - Cash Tax Paid
+    - EBITDA = Operating Income + Depreciation and Amortization + Stock Based Compensation
+    - FFO to Debt = FFO / Total Debt
 
     S&P excludes share-based compensation expense payable in shares from its EBITDA,
     so it is added back. A company with debt pays interest, so an interest paid of zero
@@ -598,10 +595,8 @@ def get_discretionary_cash_flow_to_debt_ratio(
 
     The formula is as follows (S&P Global Ratings):
 
-        DCF = Cash Flow from Operations - |Capital Expenditure| - |Dividends Paid| -
-            |Share Buybacks|
-
-        DCF to Debt = DCF / Total Debt
+    - DCF = Cash Flow from Operations - abs(Capital Expenditure) - abs(Dividends Paid) - abs(Share Buybacks)
+    - DCF to Debt = DCF / Total Debt
 
     Capital expenditure, dividends and buybacks are reported as negative cash outflows,
     so their magnitudes are deducted. A total debt of zero or less gives NaN.
@@ -640,16 +635,18 @@ def get_degree_of_leverage(
 
     The formula is as follows:
 
-        Degree of Leverage = %Δ Result / %Δ Driver
+    - Result Growth = (Result - Result(t-lag)) / abs(Result(t-lag))
+    - Driver Growth = (Driver - Driver(t-lag)) / abs(Driver(t-lag))
+    - Degree of Leverage = Result Growth / Driver Growth
 
-    with the operating income as result and the revenue as driver for the degree of
+    With the operating income as result and the revenue as driver for the degree of
     operating leverage (DOL), the net income and operating income for the degree of
     financial leverage (DFL) and the net income and revenue for the degree of total
     leverage (DTL = DOL x DFL).
 
-    Each percentage change is (Value - Previous Value) / |Previous Value|, so a change
-    from a negative base keeps its sign. A driver that does not change, or a change
-    from a base of zero, gives NaN.
+    Result(t-lag) and Driver(t-lag) are the values `lag` periods earlier. Each percentage change is
+    taken over the absolute previous value, so a change from a negative base keeps its sign. A driver
+    that does not change, or a change from a base of zero, gives NaN.
 
     Args:
         result (pd.Series | pd.DataFrame): The result, e.g. the operating income. A
@@ -681,7 +678,7 @@ def get_long_term_debt_to_capitalization_ratio(
 
     The formula is as follows:
 
-        Long-Term Debt to Capitalization = Long Term Debt / (Long Term Debt + Total Equity)
+    - Long Term Debt to Capitalization = Long Term Debt / (Long Term Debt + Total Equity)
 
     Args:
         long_term_debt (float or pd.Series): Long-term debt of the company (without the
@@ -703,7 +700,7 @@ def get_debt_to_market_cap_ratio(
 
     The formula is as follows:
 
-        Debt to Market Cap = Total Debt / Market Capitalization
+    - Debt to Market Cap = Total Debt / Market Capitalization
 
     Also known as: debt to market value of equity, market debt to equity.
 
@@ -728,7 +725,7 @@ def get_solvency_ratio(
 
     The formula is as follows:
 
-        Solvency Ratio = (Net Income + Depreciation and Amortization) / Total Liabilities
+    - Solvency Ratio = (Net Income + Depreciation and Amortization) / Total Liabilities
 
     Args:
         net_income (float or pd.Series): Net income of the company.
@@ -739,3 +736,172 @@ def get_solvency_ratio(
         float | pd.Series: The solvency ratio.
     """
     return (net_income + depreciation_and_amortization) / total_liabilities
+
+
+def get_cash_dividend_coverage_ratio(
+    cash_flow_from_operations: pd.Series | pd.DataFrame,
+    dividends: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the cash dividend coverage ratio: the number of times the cash flow from operations covers the
+    dividends paid.
+
+    The formula is as follows (CFA Institute):
+
+    - Cash Dividend Coverage = Cash Flow from Operations / abs(Dividends Paid)
+
+    Dividends are reported as a negative cash outflow, so their magnitude is used. A
+    company that pays no dividends gives NaN.
+
+    Also known as: dividend payment ratio, cash flow dividend coverage.
+
+    Args:
+        cash_flow_from_operations (float or pd.Series): Cash flow from operations.
+        dividends (float or pd.Series): Dividends paid, as reported in the Cash Flow
+            Statement.
+
+    Returns:
+        float | pd.Series: The cash dividend coverage ratio, NaN where no dividends are paid.
+    """
+    dividends_paid = abs(dividends)
+
+    return cash_flow_from_operations / dividends_paid.where(dividends_paid != 0)
+
+
+def get_short_term_debt_ratio(
+    short_term_debt: pd.Series | pd.DataFrame, total_debt: pd.Series | pd.DataFrame
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the short-term debt ratio: the share of the debt that is due within a year.
+
+    The formula is as follows (Barclay and Smith, 1995):
+
+    - Short Term Debt Ratio = Short Term Debt / Total Debt
+
+    Debt that falls due within a year has to be repaid or refinanced soon, so a high
+    share is a refinancing risk. A total debt of zero or less gives NaN.
+
+    Also known as: debt maturity, short-term debt share, current debt to total debt.
+
+    Args:
+        short_term_debt (float or pd.Series): Debt due within a year, including the
+            current portion of long-term debt.
+        total_debt (float or pd.Series): Total debt.
+
+    Returns:
+        float | pd.Series: The short-term debt ratio, NaN where there is no debt.
+    """
+    return short_term_debt / total_debt.where(total_debt > 0)
+
+
+def get_debt_to_enterprise_value_ratio(
+    total_debt: pd.Series | pd.DataFrame,
+    enterprise_value: pd.Series | pd.DataFrame,
+    cash_and_short_term_investments: pd.Series | pd.DataFrame | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the debt to enterprise value ratio: the debt as a share of the market value of the whole firm.
+
+    The formula is as follows (Damodaran, 2012):
+
+    - Debt to Enterprise Value = Total Debt / Enterprise Value
+    - Net Debt to Enterprise Value = (Total Debt - Cash and Short Term Investments)
+      / Enterprise Value
+
+    An enterprise value of zero or less gives NaN.
+
+    Also known as: market leverage, debt to firm value.
+
+    Args:
+        total_debt (float or pd.Series): Total debt.
+        enterprise_value (float or pd.Series): Enterprise value.
+        cash_and_short_term_investments (float or pd.Series, optional): Cash and short
+            term investments, subtracted from the debt for the net debt ratio. Defaults to
+            None, which gives the gross debt ratio.
+
+    Returns:
+        float | pd.Series: The (net) debt to enterprise value ratio.
+    """
+    debt = (
+        total_debt
+        if cash_and_short_term_investments is None
+        else total_debt - cash_and_short_term_investments
+    )
+
+    return debt / enterprise_value.where(enterprise_value > 0)
+
+
+def get_free_operating_cash_flow_to_debt_ratio(
+    cash_flow_from_operations: pd.Series | pd.DataFrame,
+    capital_expenditure: pd.Series | pd.DataFrame,
+    total_debt: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the free operating cash flow (FOCF) to debt ratio of S&P Global Ratings: the cash flow left after
+    capital expenditure as a share of the debt.
+
+    The formula is as follows (S&P Global Ratings):
+
+    - FOCF = Cash Flow from Operations - abs(Capital Expenditure)
+    - FOCF to Debt = FOCF / Total Debt
+
+    A total debt of zero or less gives NaN.
+
+    Also known as: FOCF/debt, free operating cash flow to debt.
+
+    Args:
+        cash_flow_from_operations (float or pd.Series): Cash flow from operations.
+        capital_expenditure (float or pd.Series): Capital expenditure, as reported (a
+            negative outflow) in the Cash Flow Statement, of which the magnitude is used.
+        total_debt (float or pd.Series): Total debt at the end of the period.
+
+    Returns:
+        float | pd.Series: The FOCF to debt ratio, NaN where there is no debt.
+    """
+    free_operating_cash_flow = cash_flow_from_operations - abs(capital_expenditure)
+
+    return free_operating_cash_flow / total_debt.where(total_debt > 0)
+
+
+def get_funds_from_operations_interest_coverage_ratio(
+    operating_income: pd.Series | pd.DataFrame,
+    depreciation_and_amortization: pd.Series | pd.DataFrame,
+    stock_based_compensation: pd.Series | pd.DataFrame,
+    interest_paid: pd.Series | pd.DataFrame,
+    income_taxes_paid: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the FFO cash interest coverage of S&P Global Ratings: the number of times the funds from operations
+    before interest cover the interest paid in cash.
+
+    The formula is as follows (S&P Global Ratings):
+
+    - FFO = EBITDA - Cash Interest Paid - Cash Tax Paid
+    - EBITDA = Operating Income + Depreciation and Amortization + Stock Based Compensation
+    - FFO Cash Interest Coverage = (FFO + Cash Interest Paid) / Cash Interest Paid
+
+    The FFO is defined as in `get_funds_from_operations_to_debt_ratio`. A zero interest
+    paid gives NaN.
+
+    Also known as: FFO interest coverage, FFO cash interest cover.
+
+    Args:
+        operating_income (float or pd.Series): Operating income (EBIT).
+        depreciation_and_amortization (float or pd.Series): Depreciation and amortization.
+        stock_based_compensation (float or pd.Series): Stock-based compensation.
+        interest_paid (float or pd.Series): Interest paid in cash.
+        income_taxes_paid (float or pd.Series): Income taxes paid in cash.
+
+    Returns:
+        float | pd.Series: The FFO cash interest coverage, NaN where no interest is paid.
+    """
+    interest = interest_paid.where(interest_paid != 0)
+    funds_from_operations = (
+        operating_income
+        + depreciation_and_amortization
+        + stock_based_compensation
+        - interest
+        - income_taxes_paid
+    )
+
+    return (funds_from_operations + interest) / interest

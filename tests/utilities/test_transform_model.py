@@ -3,6 +3,10 @@
 import numpy as np
 import pandas as pd
 import pytest
+import statsmodels.api as sm
+from scipy import stats
+from statsmodels.tsa.filters.bk_filter import bkfilter
+from statsmodels.tsa.filters.cf_filter import cffilter
 from statsmodels.tsa.filters.hp_filter import hpfilter
 
 from financetoolkit.utilities import statistics_model, transform_model
@@ -105,6 +109,58 @@ def test_the_hodrick_prescott_filter_matches_statsmodels():
         transform_model.apply_transform(as_monthly, "hp_cycle")["B"],
         monthly_cycle,
         atol=1e-8,
+    )
+
+
+def test_the_hamilton_filter_matches_a_regression_two_years_ahead():
+    rng = np.random.default_rng(1)
+    data = pd.DataFrame(
+        {"A": rng.normal(0.5, 1, 100).cumsum()},
+        index=pd.period_range("2000Q1", periods=100, freq="Q"),
+    )
+    values = data["A"].to_numpy()
+    dates = np.arange(3, 100 - 8)
+    design = sm.add_constant(np.column_stack([values[dates - lag] for lag in range(4)]))
+    fitted = sm.OLS(values[dates + 8], design).fit().fittedvalues
+
+    trend = transform_model.apply_transform(data, "hamilton_trend")["A"]
+    cycle = transform_model.apply_transform(data, "hamilton_cycle")["A"]
+
+    assert trend.iloc[:11].isna().all()
+    np.testing.assert_allclose(trend.iloc[11:], fitted, atol=1e-10)
+    np.testing.assert_allclose(cycle.iloc[11:], values[11:] - fitted, atol=1e-10)
+    # A horizon of its own keeps the year of values (4 quarters) as the regressors.
+    assert (
+        transform_model.apply_transform(data, "hamilton_cycle:4")["A"].notna().sum()
+        == 93
+    )
+
+
+def test_the_band_pass_filters_match_statsmodels():
+    rng = np.random.default_rng(2)
+    data = pd.DataFrame(
+        {"A": rng.normal(0.3, 1, 120).cumsum()},
+        index=pd.period_range("1990Q1", periods=120, freq="Q"),
+    )
+
+    baxter_king = transform_model.apply_transform(data, "bk_cycle")["A"]
+    np.testing.assert_allclose(
+        baxter_king.dropna(), bkfilter(data["A"].to_numpy(), 6, 32, 12), atol=1e-10
+    )
+    assert baxter_king.iloc[:12].isna().all() and baxter_king.iloc[-12:].isna().all()
+
+    christiano_fitzgerald = transform_model.apply_transform(data, "cf_cycle")["A"]
+    np.testing.assert_allclose(
+        christiano_fitzgerald,
+        cffilter(data["A"].to_numpy(), 6, 32, drift=True)[0],
+        atol=1e-10,
+    )
+
+    as_monthly = data.set_axis(pd.period_range("1990-01", periods=120, freq="M"))
+    np.testing.assert_allclose(
+        transform_model.apply_transform(as_monthly, "cf_cycle")["A"],
+        cffilter(data["A"].to_numpy(), 18, 96, drift=True)[0],
+        atol=1e-10,
     )
 
 
@@ -263,3 +319,210 @@ def test_a_gap_is_named_only_for_the_countries_asked_for(caplog):
 
     assert "United States has no value for 2020-03" in caplog.text
     assert "G7" not in caplog.text
+
+
+def test_a_window_longer_than_the_history_says_how_far_back_to_start(caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (
+        missing_data_notes,
+    )
+
+    data = monthly(
+        [[float(value), float(value)] for value in range(84)], ["Euro Area", "Japan"]
+    )
+    data.index = pd.period_range("2019-12", periods=84, freq="M")
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = statistics_model.finalize_dataset(
+            data,
+            start_date="2021-12-02",
+            end_date="2026-12-01",
+            default_rounding=None,
+            axis="rows",
+            row_slice=True,
+            transform="percentile:359",
+            countries="Euro Area",
+        )
+
+    message = (
+        "transform='percentile:359' needs 359 monthly periods of Euro Area, and the data "
+        "from 2019-12 to 2026-11 has 84, so every value between 2021-12-02 and 2026-12-01 "
+        "is empty. Set start_date to 1997-01 or earlier, or use a shorter window."
+    )
+    assert result["Euro Area"].isna().all()
+    assert caplog.messages == [message]
+    # The MCP server passes it on as a note of the answer.
+    assert missing_data_notes([message]) == [message]
+
+
+def test_the_periods_a_transform_needs_add_up_over_its_steps():
+    data = monthly(list(range(30)))
+
+    assert transform_model.periods_needed(data, [("sma", 12.0), ("diff", 1.0)]) == 13
+    assert transform_model.periods_needed(data, [("yoy", None), ("log", None)]) == 13
+    assert transform_model.periods_needed(data, [("hp_trend", None)]) == 1
+    assert transform_model.periods_needed(data, [("hamilton_cycle", None)]) == 36
+    assert transform_model.periods_needed(data, [("bk_cycle", None)]) == 73
+
+
+def test_the_added_rolling_steps_match_their_definitions():
+    rng = np.random.default_rng(1)
+    values = 100 + np.cumsum(rng.normal(0, 1, 40))
+    data = monthly(list(values))
+    last = values[-20:]
+
+    weighted = transform_model.apply_transform(data, "wma:4").iloc[-1, 0]
+    assert weighted == pytest.approx(values[-4:] @ np.arange(1, 5) / 10)
+    assert transform_model.apply_transform(data, "skew:20").iloc[
+        -1, 0
+    ] == pytest.approx(stats.skew(last, bias=False))
+    assert transform_model.apply_transform(data, "kurt:20").iloc[
+        -1, 0
+    ] == pytest.approx(stats.kurtosis(last, bias=False))
+    assert transform_model.apply_transform(data, "minmax:20").iloc[
+        -1, 0
+    ] == pytest.approx((last[-1] - last.min()) / (last.max() - last.min()))
+    # A window without a range has no position in it.
+    assert np.isnan(
+        transform_model.apply_transform(monthly([5.0] * 4), "minmax:3").iloc[-1, 0]
+    )
+
+
+def test_the_added_level_steps_follow_their_definitions():
+    returns = monthly([0.1, -0.05, np.nan, 0.02])
+    levels = monthly([100.0, 120.0, 90.0, 130.0, 117.0])
+    rates = monthly([0.03 + 0.001 * month for month in range(14)])
+
+    assert transform_model.apply_transform(returns, "compound").iloc[:, 0].round(
+        6
+    ).tolist()[:2] == [0.1, 0.045]
+    assert transform_model.apply_transform(returns, "compound").iloc[
+        -1, 0
+    ] == pytest.approx(1.1 * 0.95 * 1.02 - 1)
+    assert transform_model.apply_transform(levels, "drawdown").iloc[
+        :, 0
+    ].tolist() == pytest.approx([0, 0, -0.25, 0, -0.1])
+    assert transform_model.apply_transform(rates, "yoy_diff").iloc[
+        -1, 0
+    ] == pytest.approx(0.012)
+    assert transform_model.apply_transform(levels, "shift:2").iloc[-1, 0] == 90
+    assert transform_model.apply_transform(
+        monthly([20.0, 0.0, -5.0]), "reciprocal"
+    ).iloc[:, 0].tolist() == pytest.approx([0.05, np.nan, -0.2], nan_ok=True)
+
+
+def test_the_seasonal_adjustment_matches_statsmodels_stl():
+    months = np.arange(96)
+    rng = np.random.default_rng(2)
+    values = 100 + 0.5 * months + 10 * np.sin(months * 2 * np.pi / 12)
+    values = values + rng.normal(0, 1, 96)
+    data = monthly(list(values))
+    fit = sm.tsa.STL(values, period=12, robust=True).fit()
+
+    seasonal = transform_model.apply_transform(data, "stl_seasonal").iloc[:, 0]
+    adjusted = transform_model.apply_transform(data, "deseasonalize").iloc[:, 0]
+    trend = transform_model.apply_transform(data, "stl_trend").iloc[:, 0]
+
+    assert seasonal.to_numpy() == pytest.approx(fit.seasonal)
+    assert adjusted.to_numpy() == pytest.approx(values - fit.seasonal)
+    assert trend.to_numpy() == pytest.approx(fit.trend)
+    # Fewer than two years have no season to estimate.
+    assert (
+        transform_model.apply_transform(monthly(list(values[:20])), "deseasonalize")
+        .iloc[:, 0]
+        .isna()
+        .all()
+    )
+    with pytest.raises(InvalidArgumentError, match="no season"):
+        transform_model.apply_transform(
+            pd.DataFrame(
+                {"A": [1.0, 2.0]}, index=pd.period_range("2020", periods=2, freq="Y")
+            ),
+            "deseasonalize",
+        )
+    assert (
+        transform_model.periods_needed(data, [("deseasonalize", None)])
+        == 24  # noqa: PLR2004
+    )
+
+
+def beveridge_nelson_data() -> pd.DataFrame:
+    rng = np.random.default_rng(3)
+    growth = np.zeros(240)
+    for t in range(1, 240):
+        growth[t] = 0.005 + 0.4 * (growth[t - 1] - 0.005) + rng.normal(0, 0.01)
+    index = pd.period_range("1960Q1", periods=240, freq="Q")
+    return pd.DataFrame({"A": np.cumsum(growth)}, index=index)
+
+
+def test_the_beveridge_nelson_cycle_of_an_ar1():
+    # With xₜ = φ·xₜ₋₁ + eₜ the expected growth above average over every later period is
+    # φ/(1 - φ)·xₜ, so the cycle is -φ/(1 - φ)·xₜ (Beveridge and Nelson, 1981).
+    levels = beveridge_nelson_data()["A"]
+    trend = transform_model.get_beveridge_nelson_trend(levels, None, 1)
+    deviations = np.diff(levels.to_numpy()) - np.diff(levels.to_numpy()).mean()
+    lagged = np.concatenate([[0.0], deviations[:-1]])
+    phi = lagged @ deviations / (lagged @ lagged)
+
+    cycle = (levels - trend).to_numpy()
+    assert np.isnan(cycle[0])
+    assert cycle[1:] == pytest.approx(-phi / (1 - phi) * deviations)
+
+
+@pytest.mark.parametrize("signal_to_noise", [None, 0.25])
+def test_the_beveridge_nelson_cycle_is_the_long_run_forecast(signal_to_noise):
+    # The cycle is minus the sum of the forecasts of the growth above average, here run
+    # forward 3,000 periods instead of in closed form, with the AR(4) fitted by least squares
+    # under the restriction that its coefficients sum to 1 - 1 / √δ (Kamber, Morley and Wong,
+    # 2018), substituted for the first coefficient.
+    levels = beveridge_nelson_data()["A"]
+    lags = 4
+    deviations = np.diff(levels.to_numpy()) - np.diff(levels.to_numpy()).mean()
+    padded = np.concatenate([np.zeros(lags), deviations])
+    design = np.column_stack(
+        [padded[lags - lag : len(padded) - lag] for lag in range(1, lags + 1)]
+    )
+    if signal_to_noise is None:
+        coefficients = np.linalg.lstsq(design, padded[lags:], rcond=None)[0]
+    else:
+        persistence = 1 - 1 / np.sqrt(signal_to_noise)
+        rest = np.linalg.lstsq(
+            design[:, 1:] - design[:, [0]],
+            padded[lags:] - persistence * design[:, 0],
+            rcond=None,
+        )[0]
+        coefficients = np.concatenate([[persistence - rest.sum()], rest])
+        assert coefficients.sum() == pytest.approx(-1)
+
+    expected = []
+    for date in range(len(deviations)):
+        state = list(padded[lags + date :: -1][:lags])
+        total = 0.0
+        for _ in range(3000):
+            forecast = float(np.dot(coefficients, state))
+            total += forecast
+            state = [forecast, *state[:-1]]
+        expected.append(-total)
+
+    trend = transform_model.get_beveridge_nelson_trend(levels, signal_to_noise, lags)
+    assert (levels - trend).to_numpy()[1:] == pytest.approx(
+        np.array(expected), abs=1e-12
+    )
+
+
+def test_the_bn_filter_steps():
+    data = beveridge_nelson_data()
+    trend = transform_model.apply_transform(data, "bn_trend")["A"]
+    cycle = transform_model.apply_transform(data, "bn_cycle:0.25")["A"]
+
+    # Quarterly data takes 12 lags and δ = 0.25 by default.
+    expected = transform_model.get_beveridge_nelson_trend(data["A"], 0.25, 12)
+    assert trend.to_numpy() == pytest.approx(expected.to_numpy(), nan_ok=True)
+    assert (trend + cycle).dropna().to_numpy() == pytest.approx(
+        data["A"][1:].to_numpy()
+    )
+    assert (
+        transform_model.beveridge_nelson_lags(data.resample("Y").last(), "bn_cycle")
+        == 3
+    )
+    with pytest.raises(InvalidArgumentError, match="positive number"):
+        transform_model.parse_transform("bn_cycle:-1")

@@ -12,13 +12,16 @@ from financetoolkit.economics.helpers import (
     change_over_periods,
     check_period_type,
     compound_overnight_rate,
+    normalize_requested_countries,
     rebase_to_first,
     resample_to_period,
     validate_consumer_price_measure,
     validate_period,
     warn_about_long_run_prices,
 )
+from financetoolkit.economics.prices import inflation_model
 from financetoolkit.economics.sources import (
+    bea_model,
     bis_model,
     bls_model,
     boj_model,
@@ -31,6 +34,7 @@ from financetoolkit.economics.sources import (
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
+    check_option,
     handle_errors,
 )
 from financetoolkit.utilities.logger_model import get_logger
@@ -44,12 +48,15 @@ from financetoolkit.utilities.statistics_model import (
 
 logger = get_logger()
 
+# The price indices of personal consumption expenditures, published by the Bureau of Economic Analysis.
+PERSONAL_CONSUMPTION_MEASURES = ("pce", "core_pce")
+
 
 @filter_shown_columns
 @track_sources
 class PricesEconomics:
     """
-    Prices: consumer prices and inflation, purchasing power, producer, export and import prices, house, rent and commercial real estate prices, and commodity prices.
+    Prices: consumer prices and inflation (including PCE), purchasing power, the terms of trade, producer, export and import prices, house, rent and commercial real estate prices, and commodity prices.
     """
 
     def _get_monthly_industrial_prices(
@@ -224,6 +231,26 @@ class PricesEconomics:
         Also known as: CPI, cost of living index, core CPI, CPI components, energy prices,
         food prices, shelter costs.
 
+        Data source:
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - OECD, Key economic indicators, consumer price index (DSD_KEI@DF_KEI, CP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_KEI%40DF_KEI&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -244,8 +271,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -343,12 +372,63 @@ class PricesEconomics:
             and period.lower() == "monthly",
         )
 
+    def _get_seasonally_adjusted_price_index(
+        self, measure: str, countries: list[str] | str | None
+    ) -> pd.DataFrame:
+        """
+        The seasonally adjusted US price index of a measure: the PCE price index of the Bureau of Economic Analysis
+        or the seasonally adjusted CPI-U (from FRED with a FRED API key, the last three years from the BLS
+        otherwise). The other requested countries are named in a warning, as their indices are not seasonally
+        adjusted.
+
+        Args:
+            measure (str): "all", "core", "pce" or "core_pce".
+            countries (list[str] | str | None): The requested countries.
+
+        Returns:
+            pd.DataFrame: A single "United States" column indexed by month.
+        """
+        requested = normalize_requested_countries(countries, ["United States"])
+        if requested and (
+            other := [country for country in requested if country != "United States"]
+        ):
+            logger.warning(
+                "The %s is published seasonally adjusted for the United States only, so %s left out.",
+                (
+                    "PCE price index"
+                    if measure in PERSONAL_CONSUMPTION_MEASURES
+                    else "consumer price index a horizon below 12 months needs"
+                ),
+                (
+                    "the other countries are"
+                    if requested is None
+                    else f"{', '.join(other)} is"
+                ),
+            )
+        if requested is not None and "United States" not in requested:
+            return pd.DataFrame()
+
+        if measure in PERSONAL_CONSUMPTION_MEASURES:
+            index = bea_model.get_personal_consumption_price_index()[[measure]]
+        elif self._fred_api_key:
+            index = fred_model.get_price_index(
+                f"consumer_adjusted_{measure}",
+                buffered_start_date(self._start_date, "monthly"),
+                self._end_date,
+                self._fred_api_key,
+            )
+        else:
+            index = bls_model.get_seasonally_adjusted_consumer_price_index()[[measure]]
+
+        return index.set_axis(["United States"], axis="columns")
+
     @handle_errors
     def get_inflation_rate(
         self,
         countries: list[str] | str | None = None,
         period: str | None = None,
         measure: str = "all",
+        horizon: int = 12,
         rolling: int | None = None,
         trailing: int | None = None,
         transform: str | list[str] | None = None,
@@ -394,6 +474,20 @@ class PricesEconomics:
         seasonally adjusted, 1982-84 = 100; the full history through FRED when a FRED API
         key is set, the last three years otherwise). Other countries have all items only.
 
+        The measure also selects the inflation of the price index of personal consumption expenditures (PCE) and
+        of PCE excluding food and energy (core PCE), the measures the Federal Reserve's 2% target refers to, from the
+        Bureau of Economic Analysis (NIPA table 2.8.4, chain-type, seasonally adjusted, 2017 = 100, monthly from
+        1959), for the United States only. PCE covers what households and the non-profits serving them buy and what
+        is bought on their behalf (such as medical care paid by insurers and the government), with weights that
+        follow spending each month, so it usually runs a few tenths of a percentage point below CPI inflation (U.S.
+        Bureau of Economic Analysis, NIPA Handbook, chapter 5, "Personal Consumption Expenditures").
+
+        The horizon annualizes the inflation over fewer months, the inflation momentum the Federal Reserve and markets
+        follow (the three and six-month annualized rates), from seasonally adjusted indices only: the PCE indices and,
+        for all items and the core index, the US CPI-U, seasonally adjusted (BLS, the last three years; the full
+        history through FRED when a FRED API key is set). Other countries publish indices that are not seasonally
+        adjusted, whose seasonal pattern the annualization would compound, so they are left out with a warning.
+
         The US index of the BIS is the BLS's CPI-U rebased to 2010 = 100, which the BIS
         publishes a few days after the BLS. The months the BLS has published since are
         added to it, so a release appears the same day.
@@ -409,10 +503,15 @@ class PricesEconomics:
         Countries that publish their consumer prices quarterly, such as Australia and New
         Zealand, have a value in the last month of each quarter only.
 
-        The formula is as follows:
+        The monthly rate is the annual rate of change for every month, the yearly rate the Global Macro Database's annual
+        figure and the annualized rate the change over a horizon of h months. The formula is as follows:
 
-        - Monthly Inflation Rate (t) = CPI (t) / CPI (t-12 months) - 1, the annual rate of change for every month
-        - Yearly Inflation Rate (t) = CPI (t) / CPI (t-1 year) - 1, the Global Macro Database's annual figure
+        - Monthly Inflation Rate = CPI / CPI(t-12) - 1
+        - Yearly Inflation Rate = CPI / CPI(t-1) - 1
+        - Annualized Inflation Rate = (Price Index / Price Index(t-h))^(12 / h) - 1
+
+        Where CPI(t-12) is the index 12 months earlier, CPI(t-1) the index a year earlier on yearly data and
+        Price Index(t-h) the index h months earlier.
 
         Headline inflation is what most central banks target, usually at 2% a year, but they
         read it together with core inflation, which excludes energy and food, to see past
@@ -422,7 +521,34 @@ class PricesEconomics:
         example in leaving out the costs of owner-occupied housing.
 
         Also known as: CPI-based inflation, price increases, consumer prices, core
-        inflation, energy inflation, food inflation, services inflation, shelter inflation.
+        inflation, energy inflation, food inflation, services inflation, shelter inflation, PCE
+        inflation, core PCE, PCE deflator, three-month annualized inflation, inflation momentum.
+
+        Data source:
+        - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI annual rate 00: all items (D7G7):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - International Monetary Fund, Consumer Price Index, year-over-year change (CPI, YOY_PCH_PA_PT):
+          https://data.imf.org/en/datasets/IMF.STA:CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and core, seasonally adjusted (CPIAUCSL, CPILFESL):
+          https://fred.stlouisfed.org/series/CPIAUCSL
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and core, seasonally adjusted (CUSR0000SA0, CUSR0000SA0L1E):
+          https://data.bls.gov/timeseries/CUSR0000SA0
+        - U.S. Bureau of Economic Analysis, PCE and core PCE price indices (DPCERG, DPCCRG):
+          https://apps.bea.gov/national/Release/TXT/NipaDataM.txt
+        - Global Macro Database, Inflation rate (infl):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -430,14 +556,21 @@ class PricesEconomics:
                 (yearly data). Defaults to None, which is the monthly data.
             measure (str, optional): The basket of the index. Options are: "all" (all items), "core" (all items less
                 food and energy), "energy" (energy), "food" (food), "goods" (goods), "services" (services), "shelter"
-                (shelter, United States only). Other measures than "all" are monthly. Defaults to "all".
+                (shelter, United States only), "pce" (the PCE price index, United States only), "core_pce" (the PCE
+                price index excluding food and energy, United States only). Other measures than "all" are monthly.
+                Defaults to "all".
+            horizon (int, optional): The number of months the inflation is measured over and annualized, from 1 to
+                12. A horizon below 12 is monthly and for the United States (the measures "all", "core", "pce" and
+                "core_pce"), as it needs a seasonally adjusted index. Defaults to 12, the year-over-year rate.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
             trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -486,9 +619,26 @@ class PricesEconomics:
             ["monthly", "yearly"],
             "inflation rate",
         )
-        measure = validate_consumer_price_measure(measure, period)
+        measure = validate_consumer_price_measure(
+            measure, period, extra_measures=PERSONAL_CONSUMPTION_MEASURES
+        )
+        if not 1 <= horizon <= 12 or (  # noqa: PLR2004
+            horizon != 12  # noqa: PLR2004
+            and (
+                period != "monthly" or measure not in ("all", "core", "pce", "core_pce")
+            )
+        ):
+            raise InvalidArgumentError(
+                f"The horizon of the inflation rate is a number of months from 1 to 12, not {horizon}; a horizon "
+                "below 12 is monthly, for the measures 'all', 'core', 'pce' and 'core_pce'."
+            )
 
-        if period == "monthly":
+        if measure in PERSONAL_CONSUMPTION_MEASURES or horizon != 12:  # noqa: PLR2004
+            inflation_rate = inflation_model.get_annualized_inflation_rate(
+                self._get_seasonally_adjusted_price_index(measure, countries),
+                horizon,
+            )
+        elif period == "monthly":
             inflation_rate = self._get_monthly_price_data(
                 "inflation_rate", countries, measure
             )
@@ -522,6 +672,139 @@ class PricesEconomics:
         )
 
     @handle_errors
+    def get_underlying_inflation(
+        self,
+        change: str = "year_over_year",
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the median CPI and the 16% trimmed-mean CPI of the Federal Reserve Bank of Cleveland: how fast US prices
+        rise once the components with the most extreme price changes of the month are set aside, monthly from 1983.
+
+        Core inflation leaves out food and energy by decision; these measures leave out whatever moved most in the
+        month. Every month the Cleveland Fed ranks the monthly price changes of the components of the Consumer Price
+        Index by size, each with its expenditure weight in the CPI. The median CPI is the price change of the component at
+        the middle of the weights, and the 16% trimmed-mean CPI the weighted average of the components left after the
+        8% of the weights with the smallest changes and the 8% with the largest are cut off. Bryan and Cecchetti found
+        such measures to track the trend of inflation better than the CPI and core CPI, as single prices with large
+        moves (weather, oil, tax changes) no longer drive them.
+
+        Bryan, M. F., & Cecchetti, S. G. (1994). Measuring Core Inflation. In N. G. Mankiw (Ed.), Monetary Policy
+        (pp. 195-219). University of Chicago Press. https://www.nber.org/papers/w4303
+
+        The Cleveland Fed publishes each measure as a seasonally adjusted index (December 1982 = 100), from which the
+        changes are calculated. The formula for each change of the index I in month t is as follows:
+
+        - Year over Year = I(t) / I(t - 12) - 1
+        - Monthly = I(t) / I(t - 1) - 1
+        - Annualized = (I(t) / I(t - 1))^12 - 1
+
+        The data is the Federal Reserve Bank of Cleveland's, retrieved from FRED, which republishes it with
+        attribution to the Cleveland Fed; it requires a FRED API key.
+
+        See definition: https://www.clevelandfed.org/indicators-and-data/median-cpi
+
+        Also known as: median CPI, trimmed-mean CPI, Cleveland Fed median CPI, underlying inflation, trend inflation.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Median Consumer Price Index (Federal Reserve Bank of Cleveland)
+          (MEDCPIM094SFRBCLE):
+          https://fred.stlouisfed.org/series/MEDCPIM094SFRBCLE
+        - FRED (Federal Reserve Bank of St. Louis), 16% Trimmed-Mean Consumer Price Index (Federal Reserve Bank of
+          Cleveland) (TRMMEANCPIM094SFRBCLE):
+          https://fred.stlouisfed.org/series/TRMMEANCPIM094SFRBCLE
+
+        Args:
+            change (str, optional): The change of the index. Options are: "year_over_year" (the change on the same
+                month a year earlier), "monthly" (the change on the month before, the figure the Cleveland Fed leads
+                with), "annualized" (the change on the month before at an annual rate). Defaults to "year_over_year".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1983, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The inflation as decimals, indexed by month with the columns "Median CPI" and "16%
+            Trimmed-Mean CPI".
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-05-01', end_date='2026-10-31', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_underlying_inflation()
+        ```
+
+        Which returns:
+
+        |         |   Median CPI |   16% Trimmed-Mean CPI |
+        |:--------|-------------:|-----------------------:|
+        | 2026-05 |       0.0285 |                 0.0291 |
+        | 2026-06 |       0.0271 |                 0.0263 |
+        | 2026-07 |       0.0269 |                 0.026  |
+        | 2026-08 |       0.0258 |                 0.0257 |
+        | 2026-09 |       0.0261 |                 0.0266 |
+        | 2026-10 |       0.028  |                 0.0289 |
+        """
+        check_option("change", change, ("year_over_year", "monthly", "annualized"))
+        helpers.require_fred_api_key(
+            self._fred_api_key, "the median and trimmed-mean CPI"
+        )
+
+        # Asked for in full, so the first changes and the windows of the first rows shown do
+        # not depend on the start date.
+        index = fred_model.get_underlying_inflation_index(
+            "1982-12-01", self._end_date, self._fred_api_key
+        )
+        underlying_inflation = change_over_periods(
+            index, 12 if change == "year_over_year" else 1
+        )
+
+        if change == "annualized":
+            underlying_inflation = (1 + underlying_inflation) ** 12 - 1
+
+        return finalize_dataset(
+            dataset=underlying_inflation,
+            indicator_name="Underlying Inflation",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_purchasing_power(
         self,
         countries: list[str] | str | None = None,
@@ -550,10 +833,10 @@ class PricesEconomics:
         Countries without an overnight rate are left out with a note. A euro member earns
         €STR over the whole range, also before it adopted the euro.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Start the index in the first period of the date range:
 
-        - Purchasing Power (t) = 100 × CPI (start) / CPI (t)
-        - Purchasing Power of Cash (t) = 100 × Overnight Rate Growth (t) × CPI (start) / CPI (t)
+        - Purchasing Power = 100 * CPI_Start / CPI
+        - Purchasing Power of Cash = 100 * Overnight Rate Growth * CPI_Start / CPI
 
         CPI (start) is each country's index in the first period of the date range (its own
         first period when it starts later). The cash growth starts at 1 on the first day of
@@ -564,6 +847,32 @@ class PricesEconomics:
 
         Also known as: real value of money, value of money, real value of cash, real return
         on cash, inflation erosion.
+
+        Data source:
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
+        - European Central Bank, Euro short-term rate (€STR) (EST/B.EU000A2X2A25.WT):
+          https://data.ecb.europa.eu/data/datasets/EST
+        - Bank of England, Sterling Overnight Index Average (SONIA) (IUDSOIA):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Bank of Japan, Uncollateralized overnight call rate (TONA) (FM01, STRDCLUCON):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Federal Reserve Bank of New York, Secured Overnight Financing Rate (SOFR):
+          https://www.newyorkfed.org/markets/reference-rates/sofr
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data.
@@ -705,12 +1014,12 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 35 European countries:
           the industrial producer prices on the domestic market (industry except
-          construction, sewerage and waste management), 2021 = 100.
+          construction, sewerage and waste management), indexed to 100 in 2021.
         - The Bureau of Labor Statistics for the United States: the PPI for final demand,
-          November 2009 = 100. The BLS API returns about the last three years; with a FRED
+          indexed to 100 in November 2009. The BLS API returns about the last three years; with a FRED
           API key the full history comes from FRED, which republishes it.
-        - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), 2020 =
-          100, from 1960.
+        - The Bank of Japan for Japan: the Corporate Goods Price Index (domestic), indexed
+          to 100 in 2020, from 1960.
 
         China is not included: the National Bureau of Statistics of China publishes its
         producer prices as changes rather than as an index, and its database refuses
@@ -725,6 +1034,16 @@ class PricesEconomics:
 
         Also known as: PPI, wholesale prices, factory gate prices, upstream inflation.
 
+        Data source:
+        - Eurostat, Producer prices in industry, domestic market, monthly data (sts_inppd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Producer price index, United States (PPIFID):
+          https://fred.stlouisfed.org/series/PPIFID
+        - U.S. Bureau of Labor Statistics, Producer price index, United States (WPUFD4):
+          https://data.bls.gov/timeseries/WPUFD4
+        - Bank of Japan, Corporate Goods Price Index, producer price index (PR01, PRCG20_2200000000):
+          https://www.stat-search.boj.or.jp/index_en.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -735,8 +1054,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -840,12 +1161,12 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 35 European countries:
           the industrial producer prices on the non-domestic market (industry except
-          construction, sewerage and waste management), 2021 = 100. For the euro area these
+          construction, sewerage and waste management), indexed to 100 in 2021. For the euro area these
           include sales to other members.
         - The Bureau of Labor Statistics for the United States: the export price index of
-          all commodities, 2000 = 100. The BLS API returns about the last three years; with
+          all commodities, indexed to 100 in 2000. The BLS API returns about the last three years; with
           a FRED API key the full history comes from FRED.
-        - The Bank of Japan for Japan: the export price index in yen, 2020 = 100, from 1960.
+        - The Bank of Japan for Japan: the export price index in yen, indexed to 100 in 2020, from 1960.
 
         All indices are not seasonally adjusted, so changes are best taken year over year
         (the growth over a lag of 12 on monthly data), which returns them as decimals (0.057 for
@@ -855,6 +1176,16 @@ class PricesEconomics:
         See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: export prices, XPI, trade prices.
+
+        Data source:
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
+          https://fred.stlouisfed.org/series/IQ
+        - U.S. Bureau of Labor Statistics, Export price index, United States (EIUIQ):
+          https://data.bls.gov/timeseries/EIUIQ
+        - Bank of Japan, Corporate Goods Price Index, export price index (PR01, PRCG20_2400000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -866,8 +1197,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -971,11 +1304,11 @@ class PricesEconomics:
 
         - Eurostat for the euro area, the European Union and around 20 European countries:
           the import prices of industrial products (mining, manufacturing and energy
-          supply), 2021 = 100. For the euro area these include imports from other members.
+          supply), indexed to 100 in 2021. For the euro area these include imports from other members.
         - The Bureau of Labor Statistics for the United States: the import price index of
-          all commodities, 2000 = 100. The BLS API returns about the last three years; with
+          all commodities, indexed to 100 in 2000. The BLS API returns about the last three years; with
           a FRED API key the full history comes from FRED.
-        - The Bank of Japan for Japan: the import price index in yen, 2020 = 100, from 1960.
+        - The Bank of Japan for Japan: the import price index in yen, indexed to 100 in 2020, from 1960.
 
         All indices are not seasonally adjusted, so changes are best taken year over year
         (the growth over a lag of 12 on monthly data), which returns them as decimals (0.057 for
@@ -985,6 +1318,16 @@ class PricesEconomics:
         See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: import prices, MPI, trade prices.
+
+        Data source:
+        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
+          https://fred.stlouisfed.org/series/IR
+        - U.S. Bureau of Labor Statistics, Import price index, United States (EIUIR):
+          https://data.bls.gov/timeseries/EIUIR
+        - Bank of Japan, Corporate Goods Price Index, import price index (PR01, PRCG20_2600000000):
+          https://www.stat-search.boj.or.jp/index_en.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -996,8 +1339,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1123,11 +1468,167 @@ class PricesEconomics:
         return house_prices.join(china.rename("China"), how="outer")
 
     @handle_errors
+    def get_terms_of_trade(
+        self,
+        countries: list[str] | str | None = None,
+        period: str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the terms of trade of a variety of countries: the prices a country receives for its exports relative to
+        the prices it pays for its imports, how many imports a unit of exports buys.
+
+        Rising terms of trade raise a country's real income without any change in what it produces: an oil exporter
+        gains when oil prices rise, an energy importer such as the euro area loses, as in 2022. They move the current
+        account and, for commodity exporters, the exchange rate.
+
+        For more information, see the following source:
+
+        - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
+          "Terms of Trade and Real Gross Domestic Income".
+
+        The formula is as follows:
+
+        - Terms of Trade = Export Price Index / Import Price Index * 100
+
+        The export and import price indices are those of get_export_price_index and get_import_price_index, monthly
+        from each country's official publisher: Eurostat for the euro area, the European Union and around 35
+        European countries (industrial producer prices on the non-domestic market over the import prices of
+        industrial products, both 2021 = 100), the Bureau of Labor Statistics for the United States (the export and
+        import price indices of all commodities, 2000 = 100; the last three years without a FRED API key) and the
+        Bank of Japan for Japan (in yen, 2020 = 100). Both indices of a country have the same base year, so the terms
+        of trade are 100 in that year; they cover goods (for Eurostat industrial goods), not services. The indices
+        are not seasonally adjusted, which matters little for their ratio. Quarterly and yearly values are the ratio
+        of the averages of the months, for complete periods only.
+
+        See definition: https://www.imf.org/external/np/sta/tegeipi/
+
+        Also known as: terms of trade index, TOT, export to import price ratio, net barter terms of trade.
+
+        Data source:
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
+          https://fred.stlouisfed.org/series/IQ
+        - U.S. Bureau of Labor Statistics, Export price index, United States (EIUIQ):
+          https://data.bls.gov/timeseries/EIUIQ
+        - Bank of Japan, Corporate Goods Price Index, export price index (PR01, PRCG20_2400000000):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+          https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
+        - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
+          https://fred.stlouisfed.org/series/IR
+        - U.S. Bureau of Labor Statistics, Import price index, United States (EIUIR):
+          https://data.bls.gov/timeseries/EIUIR
+        - Bank of Japan, Corporate Goods Price Index, import price index (PR01, PRCG20_2600000000):
+          https://www.stat-search.boj.or.jp/index_en.html
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
+                "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is quarterly when the
+                Economics class was initialized with quarterly=True and monthly otherwise.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods.
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least two years of monthly and three years of quarterly
+                data before the start date, so a longer window needs an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The terms of trade as an index (100 in the base year of the price indices), a column per
+            country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2021-01-01', end_date='2025-12-31')
+
+        economics.get_terms_of_trade(
+            countries=['Euro Area', 'Germany', 'Spain', 'Japan'], period='yearly'
+        )
+        ```
+
+        Which returns:
+
+        |      |   Euro Area |   Germany |    Spain |   Japan |
+        |:-----|------------:|----------:|---------:|--------:|
+        | 2021 |     99.9833 |  100      | 100.008  | 89.0671 |
+        | 2022 |     93.6775 |   92.9962 |  93.4469 | 74.4419 |
+        | 2023 |     99.769  |  100.381  |  96.8774 | 81.2096 |
+        | 2024 |    101.58   |  102.155  |  97.3472 | 84.6061 |
+        | 2025 |    102.809  |  103.835  |  98.9871 | 87.777  |
+        """
+        check_period_type(period)
+        period = validate_period(
+            self._default_period(period, "monthly"),
+            ["monthly", "quarterly", "yearly"],
+            "terms of trade",
+        )
+
+        export_prices = average_monthly_index(
+            self._get_monthly_industrial_prices("export", countries), period
+        )
+        import_prices = average_monthly_index(
+            self._get_monthly_industrial_prices("import", countries), period
+        )
+        shared_countries = export_prices.columns.intersection(import_prices.columns)
+        terms_of_trade = (
+            export_prices[shared_countries]
+            / import_prices[shared_countries].reindex(export_prices.index)
+            * 100
+        )
+
+        return finalize_dataset(
+            dataset=terms_of_trade,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Terms of Trade",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_house_prices(
         self,
         countries: list[str] | str | None = None,
         quarterly: bool | None = None,
         inflation_adjusted: bool = False,
+        measure: str = "index",
         gmdb_source: bool | None = None,
         rolling: int | None = None,
         trailing: int | None = None,
@@ -1160,9 +1661,33 @@ class PricesEconomics:
 
         Both are an index based on 2015 = 100.
 
+        The measure also selects two of the OECD's analytical house price indicators that value housing against
+        fundamentals: the price-to-income ratio, house prices over the nominal disposable income per head, and the
+        price-to-rent ratio, house prices over rents, the housing counterpart of a price-earnings ratio. Both are
+        indices with 2015 = 100, so a value of 120 means housing is 20% more expensive relative to incomes or rents
+        than in 2015; a ratio far above its long-term average points to overvaluation. They come from the OECD's
+        analytical house price indicators (dataflow DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, quarterly or annual), for
+        its members and some partner countries, not from the GMDB or the BIS.
+
+        The formula for each ratio is as follows, with Income Index the nominal disposable income per head index and the
+        names the columns Price-to-Income Ratio and Price-to-Rent Ratio:
+
+        - Price to Income Ratio = Nominal House Price Index / Income Index * 100
+        - Price to Rent Ratio = Nominal House Price Index / Rent Price Index * 100
+
         See definition: https://data.oecd.org/price/housing-prices.htm
 
-        Also known as: real estate prices, property prices, housing index.
+        Also known as: real estate prices, property prices, housing index, price to income ratio, price to rent
+        ratio, housing affordability, housing valuation.
+
+        Data source:
+        - OECD, Analytical house prices indicators, nominal and real house prices and the price-to-income and
+          price-to-rent ratios (DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, HPI, RHP, HPI_YDH, HPI_RPI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_AN_HOUSE_PRICES%40DF_HOUSE_PRICES&df[ag]=OECD.ECO.MPD
+        - Bank for International Settlements, Selected residential property prices, China (WS_SPP):
+          https://data.bis.org/topics/RPP
+        - Global Macro Database, House price index, nominal and real (HPI, rHPI):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1171,6 +1696,9 @@ class PricesEconomics:
                 highest frequency the OECD publishes.
             inflation_adjusted (bool, optional): Whether to return the inflation adjusted data or the nominal data.
                 Defaults to False.
+            measure (str, optional): The measure. Options are: "index" (the house price index), "price_to_income"
+                (the price-to-income ratio), "price_to_rent" (the price-to-rent ratio). The ratios come from the
+                OECD and are the same in real terms, so they do not take inflation_adjusted. Defaults to "index".
             gmdb_source (bool | None, optional): Whether to get the data from the Global Macro Database (GMDB),
                 which is annual. Defaults to None, which uses the OECD for quarterly data and the GMDB for
                 annual data; asking for the GMDB together with quarterly data logs a warning.
@@ -1179,8 +1707,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1228,6 +1758,12 @@ class PricesEconomics:
         | 2022 | 121.069 |       150.691 |   145.71  |
         | 2023 | 119.632 |       145.341 |   141.362 |
         """
+        check_option("measure", measure, ("index", *oecd_model.HOUSE_PRICE_RATIOS))
+        if measure != "index" and inflation_adjusted:
+            raise InvalidArgumentError(
+                "The price-to-income and price-to-rent ratios divide two nominal indices, so they are the same in "
+                "real terms: leave inflation_adjusted at False."
+            )
         # Quarterly is the highest frequency these indicators are published at.
         quarterly = True if quarterly is None else quarterly
         source_chosen = gmdb_source is not None
@@ -1244,7 +1780,18 @@ class PricesEconomics:
             else:
                 gmdb_source = False
 
-        if gmdb_source:
+        if measure != "index":
+            if gmdb_source and source_chosen:
+                logger.warning(
+                    "The price-to-income and price-to-rent ratios come from the OECD, not the Global Macro Database."
+                )
+            house_prices = oecd_model.get_house_price_ratio(
+                measure,
+                quarterly=quarterly,
+                start_date=self._start_date,
+                end_date=self._end_date,
+            )
+        elif gmdb_source:
             # The real index is the nominal one deflated by consumer prices.
             house_prices = (
                 self._get_gmdb_series("rHPI", gmdb_forecasts=gmdb_forecasts)
@@ -1269,7 +1816,9 @@ class PricesEconomics:
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
-            indicator_name="House Prices",
+            indicator_name=(
+                "House Prices" if measure == "index" else "House Price Ratio"
+            ),
             countries=countries,
             rolling=rolling,
             transform=transform,
@@ -1309,6 +1858,10 @@ class PricesEconomics:
 
         Also known as: rental prices, housing costs, rent index.
 
+        Data source:
+        - OECD, Analytical house prices indicators, rent prices (DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES, RPI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_AN_HOUSE_PRICES%40DF_HOUSE_PRICES&df[ag]=OECD.ECO.MPD
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             quarterly (bool | None, optional): Whether to return the quarterly data (True) or the
@@ -1319,8 +1872,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1426,6 +1981,12 @@ class PricesEconomics:
 
         Also known as: commercial property price index, CRE price index.
 
+        Data source:
+        - Bank for International Settlements, Commercial property prices (WS_CPP):
+          https://data.bis.org/topics/CPP
+        - FRED (Federal Reserve Bank of St. Louis), Commercial Real Estate Prices for United States (COMREPUSQ159N):
+          https://fred.stlouisfed.org/series/COMREPUSQ159N
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
@@ -1435,8 +1996,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1473,11 +2036,18 @@ class PricesEconomics:
         | 2025Q4 |          0.0109 |      0.0189 |  0.0104 |    0.0207 |
         """
         # The index is turned into its change on the same quarter a year earlier, the
-        # measure FRED publishes, so both sources mean the same thing.
-        index = bis_model.get_commercial_property_prices(
-            buffered_start_date(self._start_date, "monthly"), self._end_date
+        # measure FRED publishes, so both sources mean the same thing. With point_in_time,
+        # the BIS is not asked, as it keeps no first releases.
+        commercial_real_estate_prices = (
+            pd.DataFrame()
+            if self._point_in_time
+            else change_over_periods(
+                bis_model.get_commercial_property_prices(
+                    buffered_start_date(self._start_date, "monthly"), self._end_date
+                ),
+                4,
+            )
         )
-        commercial_real_estate_prices = change_over_periods(index, 4)
 
         if self._fred_api_key:
             united_states = fred_model.get_commercial_real_estate_prices(
@@ -1550,13 +2120,13 @@ class PricesEconomics:
         country whose money the currency is, e.g. euros deflated with the Euro
         Area for prices in euros of the latest month of the euro area consumer price index.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Latest the index of the latest month:
 
-        - Price in Currency (t) = Price in US Dollars (t) * Exchange Rate (t)
-        - Real Price (t) = Price (t) * CPI (latest month) / CPI (t)
+        - Price in Currency = Price in US Dollars * Exchange Rate
+        - Real Price = Price * CPI_Latest / CPI
 
-        Where the Exchange Rate (t) is the average of month t in units of the currency per US
-        dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price (t) is
+        Where the Exchange Rate is the average of the month in units of the currency per US
+        dollar (e.g. 0.854 euro per US dollar, an EUR/USD rate of 1.171) and the Price is
         the price in US dollars, or in the currency when one is given.
 
         The units are those of the World Bank: US dollars per barrel ($/bbl) for crude oil,
@@ -1571,6 +2141,26 @@ class PricesEconomics:
         Also known as: Pink Sheet, commodity price history, long-run gold price, real gold
         price, real oil price, inflation-adjusted commodity prices, oil price in euros, gold
         price in local currency.
+
+        Data source:
+        - World Bank, Commodity Price Data (The Pink Sheet), monthly prices (CMO-Historical-Data-Monthly):
+          https://www.worldbank.org/en/research/commodity-markets
+        - Bank for International Settlements, US dollar exchange rates, monthly averages (WS_XRU):
+          https://data.bis.org/topics/XRU
+        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI index 00: all items (D7BT):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
 
         Args:
             commodity (str | list[str] | None, optional): The commodities, e.g. "Gold" or
@@ -1595,8 +2185,10 @@ class PricesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none

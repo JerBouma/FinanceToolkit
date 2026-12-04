@@ -1,0 +1,8 @@
+,AAPL,MSFT
+Point-Optimal Statistic,14.8825,0.1712
+Lags Used,0,5
+Observations,37,37
+Critical Value 1%,4.22,4.22
+Critical Value 5%,5.72,5.72
+Critical Value 10%,6.77,6.77
+Reject Unit Root (5%),False,True

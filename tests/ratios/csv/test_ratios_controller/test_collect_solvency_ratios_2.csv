@@ -68,6 +68,15 @@ AAPL,FFO to Debt,Lag 3,,,,0.7535
 AAPL,DCF to Debt,Lag 1,,0.4872,1.9913,0.1609
 AAPL,DCF to Debt,Lag 2,,,1.5083,2.1508
 AAPL,DCF to Debt,Lag 3,,,,1.5901
+AAPL,FOCF to Debt,Lag 1,,0.1348,0.2355,0.0657
+AAPL,FOCF to Debt,Lag 2,,,0.402,0.3166
+AAPL,FOCF to Debt,Lag 3,,,,0.4941
+AAPL,Short-Term Debt Ratio,Lag 1,,0.0156,0.3933,-0.107
+AAPL,Short-Term Debt Ratio,Lag 2,,,0.4151,0.2442
+AAPL,Short-Term Debt Ratio,Lag 3,,,,0.2637
+AAPL,Debt to Enterprise Value,Lag 1,,-0.1424,0.3502,
+AAPL,Debt to Enterprise Value,Lag 2,,,0.158,
+AAPL,Debt to Enterprise Value,Lag 3,,,,
 AAPL,Degree of Operating Leverage,Lag 1,,,-0.3617,0.2432
 AAPL,Degree of Operating Leverage,Lag 2,,,,-0.2064
 AAPL,Degree of Operating Leverage,Lag 3,,,,
@@ -146,6 +155,15 @@ MSFT,FFO to Debt,Lag 3,,,,
 MSFT,DCF to Debt,Lag 1,,0.7945,0.2969,0.2438
 MSFT,DCF to Debt,Lag 2,,,1.3273,0.6132
 MSFT,DCF to Debt,Lag 3,,,,1.8948
+MSFT,FOCF to Debt,Lag 1,,0.2996,0.2842,-0.0672
+MSFT,FOCF to Debt,Lag 2,,,0.6689,0.1979
+MSFT,FOCF to Debt,Lag 3,,,,0.5567
+MSFT,Short-Term Debt Ratio,Lag 1,,1.2555,-0.6233,0.9502
+MSFT,Short-Term Debt Ratio,Lag 2,,,-0.1503,-0.2653
+MSFT,Short-Term Debt Ratio,Lag 3,,,,0.6571
+MSFT,Debt to Enterprise Value,Lag 1,,-0.3716,0.2787,
+MSFT,Debt to Enterprise Value,Lag 2,,,-0.1964,
+MSFT,Debt to Enterprise Value,Lag 3,,,,
 MSFT,Degree of Operating Leverage,Lag 1,,,-0.4126,-0.165
 MSFT,Degree of Operating Leverage,Lag 2,,,,-0.5096
 MSFT,Degree of Operating Leverage,Lag 3,,,,

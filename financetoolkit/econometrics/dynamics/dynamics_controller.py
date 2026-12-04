@@ -2,6 +2,8 @@
 
 __docformat__ = "google"
 
+from typing import Literal
+
 import numpy as np
 import pandas as pd
 
@@ -10,10 +12,15 @@ from financetoolkit.econometrics.dynamics import (
     regime_model,
     state_space_model,
 )
-from financetoolkit.econometrics.helpers import BENCHMARK_TICKER
+from financetoolkit.econometrics.helpers import (
+    BENCHMARK_TICKER,
+    get_observations_per_year,
+)
+from financetoolkit.econometrics.regression import regression_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
+    check_option,
     handle_errors,
     validate_window,
 )
@@ -24,6 +31,9 @@ from financetoolkit.utilities.transform_model import transform_result
 
 logger = get_logger()
 
+# The business cycle of Harvey and Jaeger (1993) and statsmodels: 1.5 to 12 years.
+BUSINESS_CYCLE_YEARS = (1.5, 12)
+
 # ruff: noqa: E501
 
 
@@ -31,7 +41,7 @@ logger = get_logger()
 @track_sources
 class DynamicsEconometrics:
     """
-    Regimes and changing relationships: Markov regime switching, structural breaks, PELT change points, the time-varying beta, DCC-GARCH, pairs trading and optimal trading rules on an Ornstein-Uhlenbeck process.
+    Regimes and changing relationships: Markov regime switching (also autoregressive), the unobserved components model, structural breaks, PELT change points, the time-varying beta, DCC-GARCH, pairs trading and optimal trading rules on an Ornstein-Uhlenbeck process.
     """
 
     @handle_errors
@@ -41,6 +51,7 @@ class DynamicsEconometrics:
         column: str = "Return",
         regimes: int = 2,
         switching_variance: bool = True,
+        ar_order: int = 0,
         probabilities: bool = False,
         include_benchmark: bool = False,
         rounding: int | None = None,
@@ -72,15 +83,28 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = μ_Sₜ + σ_Sₜ·εₜ, with yₜ the `column` series (Return by default), εₜ standard normal and
-          Sₜ ∈ {1, ..., K} the regime, K = `regimes` (2 by default); σ_Sₜ = σ for every regime without a
-          switching variance
-        - P(Sₜ = j | Sₜ₋₁ = i) = pᵢⱼ, a first-order Markov chain with constant transition probabilities
-        - μ, σ and pᵢⱼ are fitted by Maximum Likelihood with the Hamilton filter (statsmodels
-          MarkovRegression), keeping the best of the default start and 20 random perturbations
-        - Smoothed probabilities P(Sₜ = j | y₁..y_T) per date; Expected Duration = 1 / (1 - pⱼⱼ) periods;
-          Share = the fraction of dates where regime j has the highest smoothed probability; Current
-          Regime = that regime on the last date, with its smoothed probability
+        - y_t = mu(S_t) + sigma(S_t) * epsilon_t
+        - Expected Duration_j = 1 / (1 - p_{j,j})
+
+        with y_t the `column` series (Return by default), epsilon_t standard normal and S_t the
+        regime of date t, one of 1, ..., K with K = `regimes` (2 by default); sigma(S_t) is the
+        same sigma for every regime without a switching variance. The regime follows a
+        first-order Markov chain with constant transition probabilities p_{i,j}, the
+        probability of regime j after regime i. mu, sigma and p_{i,j} are fitted by Maximum
+        Likelihood with the Hamilton filter (statsmodels MarkovRegression), keeping the best of
+        the default start and 20 random perturbations. The smoothed probabilities are those of
+        each regime per date given the whole sample; the Expected Duration is in periods; the
+        Share is the fraction of dates where regime j has the highest smoothed probability; the
+        Current Regime is that regime on the last date, with its smoothed probability.
+
+        The formula for the Markov switching autoregression (`ar_order` p above 0) is as follows:
+
+        - y_t - mu(S_t) = sum(i=1..p, phi_i * (y(t-i) - mu(S(t-i)))) + sigma(S_t) * epsilon_t
+
+        The deviations from the mean of the regime of each date follow an AR(p) whose
+        coefficients every regime shares, the model of Hamilton (1989) for the growth of GNP
+        (p = 4), fitted with statsmodels' MarkovAutoregression; a shift of the regime moves the
+        mean at once, while a shock fades with the autoregression.
 
         For more information, see the following paper:
 
@@ -88,7 +112,7 @@ class DynamicsEconometrics:
           Time Series and the Business Cycle." Econometrica, 57(2), 357-384.
 
         Also known as: Markov switching model, hidden Markov model, regime detection,
-        bull and bear regimes.
+        bull and bear regimes, MS-AR, Markov switching autoregression.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -97,6 +121,9 @@ class DynamicsEconometrics:
             regimes (int, optional): The number of regimes. Defaults to 2.
             switching_variance (bool, optional): Whether the volatility switches with the
                 regime as well as the mean. Defaults to True.
+            ar_order (int, optional): The order p of the autoregression of the deviations from
+                the regime mean, as in Hamilton (1989), which has p = 4 for quarterly GNP growth.
+                Defaults to 0, which has none.
             probabilities (bool, optional): Whether to return the smoothed probability of
                 every regime per date instead of the summary. Defaults to False.
             include_benchmark (bool, optional): Whether to include "Benchmark" among the
@@ -110,8 +137,9 @@ class DynamicsEconometrics:
 
         Returns:
             pd.DataFrame: Per asset the Mean, Volatility, Probability of Staying, Expected
-            Duration and Share of every regime, and the Current Regime with its probability;
-            or, with probabilities=True, the probability of every regime per date.
+            Duration and Share of every regime, the AR coefficients with an autoregression, and
+            the Current Regime with its probability; or, with probabilities=True, the probability
+            of every regime per date.
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -159,7 +187,10 @@ class DynamicsEconometrics:
         for ticker in data.columns:
             try:
                 fits[ticker] = regime_model.get_markov_regime_switching(
-                    data[ticker], regimes=regimes, switching_variance=switching_variance
+                    data[ticker],
+                    regimes=regimes,
+                    switching_variance=switching_variance,
+                    ar_order=ar_order,
                 )
             except InvalidArgumentError:
                 # A mistake in the call is not a reason to skip a ticker.
@@ -183,6 +214,167 @@ class DynamicsEconometrics:
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_unobserved_components(
+        self,
+        period: str | None = None,
+        column: str = "Adj Close",
+        trend: str = "local_linear_trend",
+        cycle: bool = True,
+        cycle_period_bounds: list[float] | None = None,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Decompose every series into a stochastic trend, a cycle and noise with an unobserved
+        components model: where the series is heading, how far it is above or below that path
+        in its cycle, and how certain the trend is.
+
+        The structural time series model of Harvey (1989) writes the series as the sum of
+        components that are not observed, each a simple stochastic process, and estimates them
+        with the Kalman filter and smoother. Unlike the Hodrick-Prescott filter, the
+        smoothness of the trend and the length of the cycle are estimated from the data, and
+        the trend comes with a standard error, so a band of ±1.96 standard errors shows how
+        uncertain it is. A business cycle of GDP or industrial production, or a long swing in
+        an asset price, shows up as the cycle.
+
+        The formula is as follows:
+
+        - y_t = mu_t + psi_t + epsilon_t
+        - mu(t+1) = mu_t + eta_t
+        - mu(t+1) = mu_t + beta_t + eta_t
+        - mu(t+1) = mu_t + beta_t
+        - beta(t+1) = beta_t + zeta_t
+        - psi(t+1) = rho * (cos(lambda) * psi_t + sin(lambda) * psi_{star,t}) + kappa_t
+        - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
+        - Cycle Period = 2 * pi / lambda
+        - Irregular_t = y_t - mu_t - psi_t
+
+        with y_t the `column` series (Adj Close by default), mu_t the trend, psi_t the cycle and
+        epsilon_t the irregular noise, normal with mean 0. The trend is the local level
+        (mu(t+1) = mu_t + eta_t), the local linear trend (mu(t+1) = mu_t + beta_t + eta_t with the
+        slope beta_t, a level and a slope that drift) or the smooth trend (mu(t+1) = mu_t + beta_t
+        with the same slope, an integrated random walk). The cycle is damped (0 < rho < 1) and
+        stochastic. The variances, rho and lambda are fitted by Maximum Likelihood with the
+        Kalman filter, and the components are the smoothed estimates given the whole sample;
+        the Trend Standard Error is the square root of the smoothed variance of mu_t.
+
+        For more information, see the following sources:
+
+        - Harvey, A.C. (1989). "Forecasting, Structural Time Series Models and the Kalman
+          Filter." Cambridge University Press.
+        - Harvey, A.C. and Jaeger, A. (1993). "Detrending, Stylized Facts and the Business
+          Cycle." Journal of Applied Econometrics, 8(3), 231-247.
+
+        Also known as: UCM, structural time series model, local level model, local linear trend,
+        trend-cycle decomposition, output gap.
+
+        Shares similar logic:
+        - statsmodels, UnobservedComponents: https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.structural.UnobservedComponents.html
+
+        Args:
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to decompose. Defaults to "Adj Close".
+            trend (str, optional): The trend. Options are: "local_level" (local level, a random walk),
+                "local_linear_trend" (local linear trend), "smooth_trend" (smooth trend, an integrated
+                random walk). Defaults to "local_linear_trend".
+            cycle (bool, optional): Whether the model has a cycle. Defaults to True.
+            cycle_period_bounds (list[float] | None, optional): The shortest and longest
+                period of the cycle, in periods. Defaults to None, which takes the business cycle
+                of 1.5 to 12 years for monthly, quarterly and yearly observations (by the spacing
+                of the dates), and 2 periods without an upper bound for daily and weekly ones.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset and date the Trend, the Trend Standard Error, the Cycle (with a
+            cycle), the Irregular part and the Cycle Period (in periods, the estimated length of
+            the cycle, the same on every date).
+
+        Notes:
+        - The smoothed components use the whole sample, so the latest values move as new data
+          arrives.
+        - A variance estimated at zero makes its component deterministic: a trend whose standard
+          error is zero follows the data exactly, with nothing left as noise.
+        - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+
+        As an example:
+
+        ```python
+        import numpy as np
+
+        from financetoolkit import Economics, Econometrics
+
+        economics = Economics(start_date="1990-01-01", end_date="2025-12-31")
+
+        production = np.log(economics.get_industrial_production_index())
+
+        econometrics = Econometrics(data=production)
+
+        econometrics.get_unobserved_components(period="quarterly")["United States"].tail(8)
+        ```
+
+        Which returns:
+
+        |        |   Trend |   Trend Standard Error |   Cycle |   Irregular |   Cycle Period |
+        |:-------|--------:|-----------------------:|--------:|------------:|---------------:|
+        | 2024Q1 |  4.6134 |                 0.0111 | -0.0037 |           0 |        14.6433 |
+        | 2024Q2 |  4.6154 |                 0.0111 | -0.0013 |           0 |        14.6433 |
+        | 2024Q3 |  4.6126 |                 0.0111 | -0.0094 |           0 |        14.6433 |
+        | 2024Q4 |  4.6143 |                 0.0112 | -0.0058 |           0 |        14.6433 |
+        | 2025Q1 |  4.6162 |                 0.0116 | -0.0007 |           0 |        14.6433 |
+        | 2025Q2 |  4.6173 |                 0.0124 |  0.0025 |           0 |        14.6433 |
+        | 2025Q3 |  4.618  |                 0.0137 |  0.0038 |           0 |        14.6433 |
+        | 2025Q4 |  4.6177 |                 0.0156 |  0.0023 |           0 |        14.6433 |
+        """
+        check_option(
+            "trend", trend, list(state_space_model.UNOBSERVED_COMPONENTS_TRENDS)
+        )
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        components = {}
+        for ticker in data.columns:
+            series = data[ticker].dropna()
+            observations = get_observations_per_year(series.index)
+            try:
+                components[ticker] = state_space_model.get_unobserved_components(
+                    series,
+                    trend=trend,
+                    cycle=cycle,
+                    cycle_period_bounds=(
+                        cycle_period_bounds
+                        if cycle_period_bounds is not None
+                        or observations > 12  # noqa: PLR2004
+                        else (
+                            BUSINESS_CYCLE_YEARS[0] * observations,
+                            BUSINESS_CYCLE_YEARS[1] * observations,
+                        )
+                    ),
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning("No unobserved components fit for %s: %s", ticker, error)
+
+        if not components:
+            raise ValueError("None of the assets has enough data for the model.")
+
+        return apply_rounding(
+            pd.concat(components, axis=1).reindex(data.index),
+            rounding if rounding is not None else self._rounding,
         )
 
     @handle_errors
@@ -220,14 +412,18 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = μⱼ + εₜ for the dates of segment j = 1, ..., m + 1, with yₜ the `column` series (Return by
-          default) and m breaks
-        - SSR(m) = min over the break dates of Σⱼ Σ(t in segment j) (yₜ - ȳⱼ)², found exactly by dynamic
-          programming, with every segment at least h = max(⌊`minimum_segment`·T⌋, 2) observations
-          (`minimum_segment` = 0.15 by default)
-        - BIC(m) = T·ln(SSR(m) / T) + (2m + 1)·ln(T), for m = 0, ..., `max_breaks` (5 by default); the m
-          with the lowest BIC is chosen unless `breaks` is given
-        - Per segment: its Start, End, Observations, Mean ȳⱼ and Standard Deviation (ddof=1)
+        - y_t = mu_j + epsilon_t
+        - SSR(m) = min(sum(j=1..m+1, sum((y_t - bar(y_j))^2)))
+        - h = max(floor(`minimum_segment` * T), 2)
+        - BIC(m) = T * ln(SSR(m) / T) + (2 * m + 1) * ln(T)
+
+        with y_t the `column` series (Return by default) on the dates of segment j = 1, ...,
+        m + 1 and m breaks. The inner sum runs over the dates of segment j and the minimum over
+        the break dates, found exactly by dynamic programming, with every segment at least h
+        observations (`minimum_segment` = 0.15 by default). BIC(m) is computed for m = 0, ...,
+        `max_breaks` (5 by default) and the m with the lowest BIC is chosen unless `breaks` is
+        given. Per segment come its Start, End, Observations, Mean bar(y_j) and Standard
+        Deviation (ddof=1).
 
         For more information, see the following papers:
 
@@ -351,15 +547,22 @@ class DynamicsEconometrics:
         The formula is as follows, with yₜ the `column` series (Return by default), n observations
         and a segment s of nₛ observations:
 
-        - Mean and variance cost: C(s) = nₛ·ln(σ̂ₛ²), with σ̂ₛ² = Σ(t in s) (yₜ - ȳₛ)² / nₛ
-        - Variance cost: C(s) = nₛ·ln(Σ(t in s) (yₜ - ȳ)² / nₛ), with ȳ the mean of the whole series
-        - Mean cost: C(s) = Σ(t in s) (yₜ - ȳₛ)² / σ̂², with σ̂ = MAD(Δy) / (0.6745·√2) the robust
-          standard deviation from the changes of the series
-        - The segmentation minimizes Σ C(s) + β·(number of changes), every segment at least
-          `minimum_segment` observations (5 by default)
-        - β = (p + 1)·ln(n), the BIC, with p = 2 parameters per segment for the mean and variance cost and 1
-          for the mean or the variance cost plus 1 for the date of the change, unless `penalty` is given
-        - Per segment: its Start, End, Observations, Mean and Standard Deviation (ddof=1)
+        - C(s) = n_s * ln(hat(sigma_s)^2)
+        - where hat(sigma_s)^2 = sum((y_t - bar(y_s))^2) / n_s
+        - C(s) = n_s * ln(sum((y_t - bar(y))^2) / n_s)
+        - C(s) = sum((y_t - bar(y_s))^2) / hat(sigma)^2
+        - where hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
+        - Objective = sum(C(s)) + beta * N_changes
+        - beta = (p + 1) * ln(n)
+
+        The costs are, in order, the mean and variance cost, the variance cost and the mean
+        cost, with the sums over the dates t of segment s, bar(y) the mean of the whole series
+        and hat(sigma) the robust standard deviation from the changes of the series. The
+        segmentation minimizes the Objective over the N_changes change points, every segment at
+        least `minimum_segment` observations (5 by default). beta is the BIC penalty, with
+        p = 2 parameters per segment for the mean and variance cost and 1 for the mean or the
+        variance cost plus 1 for the date of the change, unless `penalty` is given. Per segment
+        come its Start, End, Observations, Mean and Standard Deviation (ddof=1).
 
         For more information, see the following papers:
 
@@ -482,10 +685,12 @@ class DynamicsEconometrics:
         rounding: int | None = None,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        method: Literal["kalman", "rolling", "expanding"] = "kalman",
+        window: int = 252,
     ) -> pd.DataFrame:
         """
-        Estimate a time-varying regression of every asset with the Kalman filter: its alpha and
-        beta as they change over time.
+        Estimate a time-varying regression of every asset with the Kalman filter, or by OLS on a
+        rolling or expanding window: its alpha and beta as they change over time.
 
         The model is a statsmodels MLEModel state space model. The regression
         y_t = α_t + β_t x_t + ε_t lets both coefficients take a random step every period; how large
@@ -506,21 +711,42 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = αₜ + βₜ·xₜ + εₜ, εₜ ~ N(0, σ²_ε), with yₜ the asset's and xₜ the independent asset's `column`
-          series (Return by default), on the dates both have
-        - αₜ = αₜ₋₁ + ηₜ and βₜ = βₜ₋₁ + ζₜ, ηₜ ~ N(0, σ²_α) and ζₜ ~ N(0, σ²_β): random walks
-        - σ²_ε, σ²_α and σ²_β are fitted by Maximum Likelihood with the Kalman filter (diffusely
-          initialized) on the series divided by their standard deviations, and scaled back
-        - Alpha and Beta are the filtered states E[αₜ, βₜ | y₁..yₜ]; the Beta Standard Error is the square
-          root of the filtered variance of βₜ
+        - y_t = alpha_t + beta_t * x_t + epsilon_t
+        - alpha_t = alpha(t-1) + eta_t
+        - beta_t = beta(t-1) + zeta_t
+
+        with y_t the asset's and x_t the independent asset's `column` series (Return by
+        default), on the dates both have, and epsilon_t, eta_t and zeta_t normal with mean 0 and
+        variances sigma_epsilon^2, sigma_alpha^2 and sigma_beta^2: alpha and beta are random
+        walks. The variances are fitted by Maximum Likelihood with the Kalman filter (diffusely
+        initialized) on the series divided by their standard deviations, and scaled back. Alpha
+        and Beta are the filtered states given y_1, ..., y_t; the Beta Standard Error is the
+        square root of the filtered variance of beta_t.
+
+        The rolling and expanding regressions fit OLS on the last `window` dates (252 by
+        default), or on every date up to t from the `window`-th on:
+
+        - (α̂ₜ, β̂ₜ)' = (Σₛ xₛxₛ')⁻¹·Σₛ xₛyₛ over the dates s in the window, with xₛ = (1, xₛ)'
+        - SE(β̂ₜ) = √(σ̂ₜ²·[(Σₛ xₛxₛ')⁻¹]₂₂), with σ̂ₜ² the sum of squared residuals in the window over m - 2
+          and m its number of dates
+
+        A rolling window forgets the past at a fixed pace and an expanding one never does,
+        while the Kalman filter estimates how fast the coefficients move. Every rolling and
+        expanding estimate only uses the dates up to it.
 
         For more information, see the following book:
 
         - Durbin, J. and Koopman, S.J. (2012). "Time Series Analysis by State Space
           Methods." Oxford University Press, 2nd edition.
+        - Zivot, E. and Wang, J. (2006). "Modeling Financial Time Series with S-PLUS."
+          Springer, 2nd edition, chapter 9.
 
         Also known as: Kalman filter beta, rolling beta, dynamic beta, state space
+        regression, rolling regression, rolling OLS, recursive regression, expanding window
         regression.
+
+        Referenced against:
+        - statsmodels, RollingOLS (rolling and expanding regressions): https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
 
         Args:
             dependent_tickers (str | list[str] | None, optional): The assets whose beta is
@@ -541,10 +767,16 @@ class DynamicsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            method (str, optional): The estimator. Options are: "kalman" (Kalman filter),
+                "rolling" (OLS on a rolling window), "expanding" (OLS on an expanding window).
+                Defaults to "kalman".
+            window (int, optional): The dates in every rolling window, or in the first expanding
+                one; not used by the Kalman filter. Defaults to 252.
 
         Returns:
             pd.DataFrame: Per date and asset the Alpha, the Beta and the standard error of
-            the beta, NaN on the first date(s) where they are not yet identified.
+            the beta, NaN on the first date(s) where they are not yet identified (before the
+            first full window for the rolling and expanding regressions).
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -576,6 +808,8 @@ class DynamicsEconometrics:
         | 2022-02 | 1.2496 | 0.9853 |
         | 2024-02 | 1.2526 | 0.9525 |
         """
+        check_option("method", method, ("kalman", "rolling", "expanding"))
+
         period = period if period else "daily"
         # Every pair is aligned on its own common dates by the model.
         data = self._get_series_column(period, column)
@@ -607,9 +841,26 @@ class DynamicsEconometrics:
         betas = {}
         for ticker in dependent:
             try:
-                betas[ticker] = state_space_model.get_time_varying_beta(
-                    data[ticker], data[independent_ticker]
-                )[0]
+                if method == "kalman":
+                    betas[ticker] = state_space_model.get_time_varying_beta(
+                        data[ticker], data[independent_ticker]
+                    )[0]
+                else:
+                    fit = regression_model.get_rolling_ols(
+                        data[ticker],
+                        data[[independent_ticker]],
+                        window=window,
+                        expanding=method == "expanding",
+                    )
+                    betas[ticker] = pd.DataFrame(
+                        {
+                            "Alpha": fit["Intercept"],
+                            "Beta": fit[independent_ticker],
+                            "Beta Standard Error": fit[
+                                f"{independent_ticker} Standard Error"
+                            ],
+                        }
+                    )
             except InvalidArgumentError:
                 # A mistake in the call is not a reason to skip a ticker.
                 raise
@@ -651,13 +902,18 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - zᵢ,ₜ = (rᵢ,ₜ - mean(rᵢ)) / σᵢ,ₜ, with rᵢ,ₜ the `column` series (Return by default) on the dates all
-          assets have and σ²ᵢ,ₜ = ω + α·uᵢ,ₜ₋₁² + β·σ²ᵢ,ₜ₋₁ each asset's GARCH(1,1) variance of the demeaned
-          returns u (GARCH Persistence = α + β)
-        - Qₜ = (1 - a - b)·Q̄ + a·zₜ₋₁·zₜ₋₁' + b·Qₜ₋₁, with Q̄ the sample correlation of z and Q₀ = Q̄
-        - Rₜ = diag(Qₜ)^(-1/2)·Qₜ·diag(Qₜ)^(-1/2), the conditional correlations
-        - a and b maximize the correlation log-likelihood -½·Σₜ (ln|Rₜ| + zₜ'·Rₜ⁻¹·zₜ), with a, b ≥ 0 and
-          a + b < 1
+        - z_{i,t} = (r_{i,t} - mean(r_i)) / sigma_{i,t}
+        - sigma_{i,t}^2 = omega + alpha * u_{i,t-1}^2 + beta * sigma_{i,t-1}^2
+        - GARCH Persistence = alpha + beta
+        - Q_t = (1 - a - b) * bar(Q) + a * z(t-1) * z(t-1)' + b * Q(t-1)
+        - R_{i,j,t} = Q_{i,j,t} / sqrt(Q_{i,i,t} * Q_{j,j,t})
+        - Log Likelihood = -0.5 * sum(t=1..T, ln(Det(R_t)) + z_t' * R_t^(-1) * z_t)
+
+        with r_{i,t} the `column` series (Return by default) on the dates all assets have and
+        sigma_{i,t}^2 each asset's GARCH(1,1) variance of the demeaned returns u. bar(Q) is the
+        sample correlation of z and Q_0 = bar(Q). R_t holds the conditional correlations and
+        Det is the determinant. a and b maximize the correlation log-likelihood, with a >= 0,
+        b >= 0 and a + b < 1.
 
         For more information, see the following paper:
 
@@ -784,15 +1040,20 @@ class DynamicsEconometrics:
 
         The formula is as follows:
 
-        - yₜ = c + h·xₜ + sₜ, fitted by OLS on the dates both have, with yₜ and xₜ the (log, by
-          default) `column` levels (Adj Close by default): h the Hedge Ratio, c the Intercept and
-          sₜ the Spread
-        - Z-Scoreₜ = (sₜ - mean(s)) / std(s) (ddof=1), over the full sample or a rolling window
-        - Signal: -1 from Z > `entry_z_score` until Z < `exit_z_score`, +1 from Z < -`entry_z_score`
-          until Z > -`exit_z_score`, 0 otherwise (2.0 and 0.5 by default)
-        - Half-Life = -ln(2) / ln(1 + λ), with λ from Δsₜ = a + λ·sₜ₋₁ + εₜ (infinite when λ is (nearly)
-          zero or positive)
-        - Cointegration P-Value: the Engle-Granger test of yₜ on xₜ
+        - y_t = c + h * x_t + s_t
+        - Z_t = (s_t - mean(s)) / std(s)
+        - Signal_t = -1 if Z_t > `entry_z_score`
+        - Signal_t = 1 if Z_t < -`entry_z_score`
+        - Delta s_t = a + lambda * s(t-1) + epsilon_t
+        - Half Life = -ln(2) / ln(1 + lambda)
+
+        with y_t and x_t the (log, by default) `column` levels (Adj Close by default) on the
+        dates both have, fitted by OLS: h is the Hedge Ratio, c the Intercept and s_t the
+        Spread. The Z-Score Z_t uses the standard deviation with ddof=1, over the full sample or
+        a rolling window. A short signal (-1) holds until Z_t < `exit_z_score` and a long signal
+        (+1) until Z_t > -`exit_z_score`, with 0 otherwise (2.0 and 0.5 by default). The
+        Half-Life is infinite when lambda is (nearly) zero or positive. The Cointegration
+        P-Value is that of the Engle-Granger test of y_t on x_t.
 
         For more information, see the following papers:
 
@@ -930,18 +1191,26 @@ class DynamicsEconometrics:
         price that hardly reverts (Phi close to 1, a long Half-Life) the Sharpe ratios are
         close to zero and the rule matters little.
 
-        The formula is as follows, with pₜ the log of the `column` (Adj Close by default):
+        The formula is as follows, with p_t the log of the `column` (Adj Close by default):
 
-        - pₜ = c + φ·pₜ₋₁ + σ·εₜ by OLS, with σ the standard deviation of the residuals (n - 2 degrees of
-          freedom), Long-Run Mean = c / (1 - φ), Half-Life = -ln(2) / ln(φ) and
-          Forecast = (Long-Run Mean - p₀) / σ, with p₀ the last log price
-        - yₜ = (pₜ - p₀) / σ = (1 - φ)·Forecast + φ·yₜ₋₁ + εₜ, y₀ = 0, εₜ ~ N(0, 1), for `simulations` paths
-          (10,000 by default) of at most `maximum_holding_period` steps (100 by default)
-        - For every profit-taking π̄ and stop-loss π̲ in {h, 2h, ..., `maximum_threshold`},
-          h = `maximum_threshold` / `grid_size` (0.5 to 10 by default): the gain of a path is yₜ at the
-          first t with yₜ > π̄ or yₜ < -π̲, or at the maximum holding period
-        - Sharpe Ratio = mean / standard deviation (ddof=1) of the gains; the rule with the highest
-          is reported with its Mean and Standard Deviation (in σ) and Average Holding Period
+        - p_t = c + phi * p(t-1) + sigma * epsilon_t
+        - Long Run Mean = c / (1 - phi)
+        - Half Life = -ln(2) / ln(phi)
+        - Forecast = (Long Run Mean - p_0) / sigma
+        - y_t = (p_t - p_0) / sigma
+        - y_t = (1 - phi) * Forecast + phi * y(t-1) + epsilon_t
+        - h = `maximum_threshold` / `grid_size`
+        - Sharpe Ratio = mean(Gain) / std(Gain)
+
+        The first line is fitted by OLS, with sigma the standard deviation of the residuals
+        (n - 2 degrees of freedom) and p_0 the last log price. The paths of y_t start at y_0 = 0
+        with standard normal epsilon_t, for `simulations` paths (10,000 by default) of at most
+        `maximum_holding_period` steps (100 by default). For every profit-taking and stop-loss
+        threshold in h, 2h, ..., `maximum_threshold` (0.5 to 10 by default), the Gain of a path
+        is y_t at the first t where it is above the profit-taking threshold or below minus the
+        stop-loss, or at the maximum holding period. The standard deviation uses ddof=1; the rule
+        with the highest Sharpe Ratio is reported with its Mean and Standard Deviation (in sigma)
+        and Average Holding Period.
 
         For more information, see the following book:
 

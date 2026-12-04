@@ -1,4 +1,4 @@
-"""Time-Varying Beta and Dynamic Conditional Correlation Model"""
+"""Time-Varying Beta, Dynamic Conditional Correlation and Unobserved Components Model"""
 
 __docformat__ = "google"
 
@@ -10,6 +10,7 @@ from scipy import optimize, signal
 
 from financetoolkit.econometrics.helpers import import_optional
 from financetoolkit.risk.volatility import garch_model
+from financetoolkit.utilities.error_model import check_option
 
 
 def _time_varying_regression(endog: np.ndarray, exog: np.ndarray):
@@ -260,3 +261,100 @@ def get_dcc_garch(returns: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, float]
         for j in range(i + 1, data.shape[1])
     }
     return pd.DataFrame(pairs, index=data.index), parameters
+
+
+# The trend specifications of the unobserved components model, by the name statsmodels gives them.
+UNOBSERVED_COMPONENTS_TRENDS = {
+    "local_level": "local level",
+    "local_linear_trend": "local linear trend",
+    "smooth_trend": "smooth trend",
+}
+
+
+def get_unobserved_components(
+    series: pd.Series,
+    trend: str = "local_linear_trend",
+    cycle: bool = True,
+    cycle_period_bounds: list[float] | None = None,
+) -> pd.DataFrame:
+    """
+    Decompose a series into a stochastic trend, a cycle and noise with a structural time series
+    (unobserved components) model (Harvey, 1989), estimated with the Kalman filter and smoother.
+
+    The formula is as follows:
+
+    - y_t = mu_t + psi_t + epsilon_t
+    - mu(t+1) = mu_t + eta_t
+    - mu(t+1) = mu_t + beta_t + eta_t
+    - mu(t+1) = mu_t + beta_t
+    - beta(t+1) = beta_t + zeta_t
+    - psi(t+1) = rho * (cos(lambda) * psi_t + sin(lambda) * psi_{star,t}) + kappa_t
+    - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
+    - Cycle Period = 2 * pi / lambda
+
+    with mu_t the trend, psi_t the cycle and epsilon_t the irregular noise, normal with mean 0.
+    The trend is the local level (mu(t+1) = mu_t + eta_t), the local linear trend
+    (mu(t+1) = mu_t + beta_t + eta_t with the slope beta_t) or the smooth trend (the local linear
+    trend without eta_t, an integrated random walk). The cycle is damped (0 < rho < 1) and
+    stochastic, of frequency lambda. The variances, rho and lambda are fitted by Maximum
+    Likelihood with the Kalman filter, and the components are the smoothed estimates, which
+    use the whole sample (statsmodels UnobservedComponents).
+
+    Args:
+        series (pd.Series): The values, in time order.
+        trend (str, optional): The trend. Options are: "local_level" (local level, a random walk),
+            "local_linear_trend" (local linear trend), "smooth_trend" (smooth trend). Defaults to
+            "local_linear_trend".
+        cycle (bool, optional): Whether the model has a cycle. Defaults to True.
+        cycle_period_bounds (list[float] | None, optional): The shortest and longest
+            period of the cycle, in periods. Defaults to None, which takes 2 periods and no upper
+            bound.
+
+    Returns:
+        pd.DataFrame: The smoothed Trend with its Standard Error, the Cycle (when the model has
+        one), the Irregular part and the Cycle Period (in periods, the same on every date) on the
+        dates of the series.
+    """
+    check_option("trend", trend, list(UNOBSERVED_COMPONENTS_TRENDS))
+    values = series.dropna()
+    if len(values) < 20:  # noqa: PLR2004
+        raise ValueError(f"At least 20 values are needed, not {len(values)}.")
+
+    structural = import_optional(
+        "statsmodels.tsa.statespace.structural", "The unobserved components model"
+    )
+    data = values.to_numpy(dtype=float)
+    model = structural.UnobservedComponents(
+        data,
+        level=UNOBSERVED_COMPONENTS_TRENDS[trend],
+        cycle=cycle,
+        stochastic_cycle=cycle,
+        damped_cycle=cycle,
+        cycle_period_bounds=(
+            tuple(float(bound) for bound in cycle_period_bounds)
+            if cycle_period_bounds is not None
+            else None
+        ),
+    )
+    with warnings.catch_warnings():
+        # The optimizer warns when a variance ends at zero (a deterministic component), which is a valid fit.  # noqa: E501
+        warnings.simplefilter("ignore")
+        fit = model.fit(disp=False, maxiter=500)
+
+    trend_values = np.asarray(fit.level.smoothed)
+    components = {
+        "Trend": trend_values,
+        "Trend Standard Error": np.sqrt(
+            np.maximum(np.asarray(fit.level.smoothed_cov), 0)
+        ),
+    }
+    cycle_values = np.zeros(len(data))
+    if cycle:
+        cycle_values = np.asarray(fit.cycle.smoothed)
+        components["Cycle"] = cycle_values
+    components["Irregular"] = data - trend_values - cycle_values
+    if cycle:
+        frequency = float(fit.params[fit.model.param_names.index("frequency.cycle")])
+        components["Cycle Period"] = np.full(len(data), 2 * np.pi / frequency)
+
+    return pd.DataFrame(components, index=values.index).reindex(series.index)

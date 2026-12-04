@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 import warnings
+from typing import Literal
 
 import numpy as np
 import pandas as pd
@@ -13,9 +14,11 @@ from financetoolkit.economics.helpers import (
     resample_to_period,
     validate_period,
 )
+from financetoolkit.economics.history import stock_market_model
 from financetoolkit.economics.prices.prices_controller import PricesEconomics
 from financetoolkit.economics.sources import (
     boe_model,
+    damodaran_model,
     dnb_model,
     macrohistory_model,
     shiller_model,
@@ -51,7 +54,7 @@ ASSET_CLASS_PROXIES = {
 @track_sources
 class HistoryEconomics(PricesEconomics):
     """
-    Long-run data and scenario sets: long-run asset returns, the Bank of England's millennium of macroeconomic data, Shiller's stock market data, DNB's pension scenario set and asset class proxies.
+    Long-run data and scenario sets: long-run asset returns, the Bank of England's millennium of macroeconomic data, Shiller's stock market data with the Excess CAPE Yield and the equity-bond yield gap, DNB's pension scenario set and asset class proxies.
     """
 
     @handle_errors
@@ -99,6 +102,10 @@ class HistoryEconomics(PricesEconomics):
         Also known as: rate of return on everything, long-run returns, JST macrohistory,
         historical equity premium.
 
+        Data source:
+        - Jordà-Schularick-Taylor Macrohistory Database, JST Macrohistory Database (R6):
+          https://www.macrohistory.net/database/
+
         Args:
             asset_class (str, optional): The asset class. Options are: "equity" (dividends reinvested),
                 "housing" (rental income included), "bonds" (long-term government bonds, coupons included),
@@ -117,8 +124,10 @@ class HistoryEconomics(PricesEconomics):
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -232,12 +241,20 @@ class HistoryEconomics(PricesEconomics):
         real value. Only deflate series in money, such as prices, in the currency of that
         country: rates, indices and growth rates are not amounts of money.
 
-        - Real Value (t) = Value (t) * CPI (latest year) / CPI (t)
+        The formula is as follows, with CPI_Latest the index of the latest year:
+
+        - Real Value = Value * CPI_Latest / CPI
 
         See definition: https://www.bankofengland.co.uk/statistics/research-datasets
 
         Also known as: three centuries of macroeconomic data, BoE millennium dataset, long
         run UK data.
+
+        Data source:
+        - Bank of England, A millennium of macroeconomic data for the UK (A1. Headline series):
+          https://www.bankofengland.co.uk/statistics/research-datasets
+        - Global Macro Database, Consumer price index (CPI):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             series (list[str] | str | None, optional): The series to include, matched on
@@ -252,8 +269,10 @@ class HistoryEconomics(PricesEconomics):
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -391,6 +410,10 @@ class HistoryEconomics(PricesEconomics):
 
         Also known as: DNB scenarioset, uniform scenario set, CP2022 scenarios, P-set,
         Q-set, regulatory economic scenario generator.
+
+        Data source:
+        - De Nederlandsche Bank, Scenario set for pension funds, P and Q scenario sets (cp2022 scenarioset-20k):
+          https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/pensioenfondsen/
 
         Args:
             authority (str, optional): The regulator. Options are: "dnb" (De Nederlandsche Bank). Defaults
@@ -545,6 +568,15 @@ class HistoryEconomics(PricesEconomics):
         Also known as: private market proxies, listed private equity, alternative asset
         returns, hedge fund replication.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data, PSP, IGF, QAI, MNA, BIZD, VNQ, LQD and HYG
+          (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - Yahoo Finance, historical prices (PSP, IGF, QAI, MNA, BIZD, VNQ, LQD, HYG):
+          https://finance.yahoo.com/quote/PSP/history/
+
         Args:
             asset_classes (list[str] | str | None, optional): The asset classes to include. Options are:
                 "Private Equity", "Infrastructure", "Hedge Funds", "Merger Arbitrage",
@@ -559,8 +591,10 @@ class HistoryEconomics(PricesEconomics):
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             standardize (bool, optional): Whether to standardize (Z-Score) the result.
                 Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -713,6 +747,10 @@ class HistoryEconomics(PricesEconomics):
 
         Also known as: Shiller data, CAPE, Shiller PE, long-run stock returns.
 
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
@@ -724,8 +762,10 @@ class HistoryEconomics(PricesEconomics):
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -772,4 +812,355 @@ class HistoryEconomics(PricesEconomics):
             transform=transform,
             axis="rows",
             row_slice=True,
+        )
+
+    @handle_errors
+    def get_implied_equity_risk_premium(
+        self,
+        period: Literal["monthly", "yearly"] | None = None,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the implied equity risk premium of the US stock market: the return above the 10-year Treasury bond rate
+        that investors expect from the S&P 500 at its current level, given the cash it is expected to pay out.
+
+        Aswath Damodaran (NYU Stern) estimates it at the start of every month since September 2008 and at the end of
+        every year since 1960. Rather than averaging past returns, which depends on the period chosen and moves the
+        wrong way (a crash lowers the historical premium just when investors demand more), it solves for the discount
+        rate at which the expected cash flows to shareholders, dividends and buybacks, are worth the index today. It
+        rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
+
+        The formula is as follows, with Index Level the level of the S&P 500 and r the expected return that solves the
+        first line:
+
+        - Index Level = sum(t=1..5, Cash Flow * (1 + g)^t / (1 + r)^t) + Cash Flow * (1 + g)^5 *
+          (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
+        - Implied Equity Risk Premium = r - Treasury Bond Rate
+
+        The Cash Flow is the dividends and buybacks of the trailing twelve months in index points and g the
+        expected growth of the earnings over the next five years (the analysts' consensus), after which the cash
+        flows grow at the Treasury bond rate. The variants replace the trailing cash flow by one that the company
+        can sustain (the earnings times the payout that the expected growth leaves, 1 - g / ROE), by the average
+        of the last ten years (normalized), or the ten-year average payout with the average growth of the last
+        ten years (smoothed); the yearly series also has the premium of the dividends alone. The Expected Return is
+        the Treasury bond rate plus the premium.
+
+        Damodaran, A. (2025). "Equity Risk Premiums (ERP): Determinants, Estimation and Implications." SSRN Working
+        Paper 5168609, updated yearly.
+
+        See definition: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
+
+        Also known as: implied ERP, forward-looking equity risk premium, market risk premium.
+
+        Data source:
+        - Aswath Damodaran (NYU Stern), Implied Equity Risk Premiums for the US market (ERPbymonth, histimpl):
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
+
+        Args:
+            period (str | None, optional): The frequency. Options are: "monthly" (the start of each month,
+                since September 2008), "yearly" (the end of each year, since 1960). Defaults to None, which is
+                "monthly".
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the growth data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The S&P 500, the Treasury Bond Rate, the Cash Flow, the Expected Growth Rate, the
+            Implied Equity Risk Premium and its variants and, monthly, the Expected Return, as decimals, indexed
+            by month or year.
+
+        Notes:
+        - The monthly figures are those of the first day of the month, the yearly ones of the last day of the
+          year. Damodaran keeps each estimate as he made it, with the cash flows and growth known then, so the
+          series has no look-ahead.
+        - Not every column goes back as far: yearly, the Cash Flow with buybacks and the premium with a
+          sustainable payout start in 2001 and the Expected Growth Rate in 1985, while the premium itself starts
+          in 1961; monthly, the Cash Flow and Expected Growth Rate start in January 2009, the smoothed premium in
+          2012, the normalized one in October 2015 and the one with a sustainable payout in 2016.
+        - The premium is the one a company in the United States (a mature market) uses in the Capital Asset
+          Pricing Model; get_market_risk_premium adds the country risk premium of other countries.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2026-01-01", end_date="2026-12-31")
+
+        economics.get_implied_equity_risk_premium(
+            show_columns=["S&P 500", "Treasury Bond Rate", "Implied Equity Risk Premium", "Expected Return"]
+        )
+        ```
+
+        Which returns:
+
+        |         |   S&P 500 |   Treasury Bond Rate |   Implied Equity Risk Premium |   Expected Return |
+        |:--------|----------:|---------------------:|------------------------------:|------------------:|
+        | 2026-01 |   6846    |               0.0418 |                        0.0423 |            0.0841 |
+        | 2026-02 |   6939    |               0.0426 |                        0.0425 |            0.0851 |
+        | 2026-03 |   6879    |               0.0395 |                        0.0437 |            0.0832 |
+        | 2026-04 |   6528    |               0.0432 |                        0.0477 |            0.0909 |
+        | 2026-05 |   7209    |               0.044  |                        0.0436 |            0.0876 |
+        | 2026-06 |   7580    |               0.0444 |                        0.0431 |            0.0875 |
+        | 2026-07 |   7499    |               0.0445 |                        0.042  |            0.0865 |
+        | 2026-08 |   7490    |               0.0474 |                        0.0423 |            0.0897 |
+        | 2026-09 |   7686.14 |               0.0475 |                        0.0409 |            0.0884 |
+        | 2026-10 |   7652    |               0.0529 |                        0.037  |            0.0899 |
+        | 2026-11 |   7580    |               0.0494 |                        0.0379 |            0.0873 |
+        | 2026-12 |   7345    |               0.0496 |                        0.0397 |            0.0893 |
+        TABLE
+        """
+        period = self._default_period(period, "monthly", quarterly_available=False)
+        check_option("period", period, ("monthly", "yearly"))
+
+        premium = damodaran_model.get_implied_equity_risk_premium(period)
+
+        return finalize_dataset(
+            dataset=premium,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            growth=growth,
+            lag=lag,
+            standardize=standardize,
+            transform=transform,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_excess_cape_yield(
+        self,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the Excess CAPE Yield of the US stock market: the earnings yield of the cyclically adjusted
+        price-earnings ratio (CAPE) above the real 10-year Treasury yield, how much more stocks earn than bonds after
+        inflation.
+
+        Shiller, Black and Jivraj (2020) introduced the Excess CAPE Yield because the CAPE alone ignores the level of
+        interest rates: a high CAPE is less stretched when real bond yields are low. It tracks the subsequent ten
+        years of US stock returns over bonds more closely than the CAPE does. The real bond yield takes the
+        annualized inflation of the previous ten years as the expected inflation.
+
+        For more information, see the following source:
+
+        - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
+          Syndicate, November 2020.
+
+        The formula is as follows, with CPI(t-120) the index of 120 months earlier:
+
+        - CAPE Yield = 1 / CAPE
+        - Trailing Inflation = (CPI / CPI(t-120))^(1 / 10) - 1
+        - Real Bond Yield = Long Interest Rate - Trailing Inflation
+        - Excess CAPE Yield = CAPE Yield - Real Bond Yield
+
+        The inputs are those of `get_shiller_stock_market_data`: the CAPE of the S&P Composite, the consumer price
+        index and the 10-year Treasury yield (GS10, a monthly average of bond-equivalent yields), monthly from 1881,
+        when ten years of inflation are available. The result equals the Excess CAPE Yield column of Shiller's own
+        file. Every value is a decimal (0.03 for 3%), and the trailing inflation is annually compounded.
+
+        Also known as: ECY, excess CAPE yield, CAPE yield spread, real equity risk premium.
+
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
+
+        Args:
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The CAPE Yield, Trailing Inflation, Real Bond Yield and Excess CAPE Yield per month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-01-01', end_date='2026-11-30')
+
+        economics.get_excess_cape_yield()
+        ```
+
+        Which returns:
+
+        |         |   CAPE Yield |   Trailing Inflation |   Real Bond Yield |   Excess CAPE Yield |
+        |:--------|-------------:|---------------------:|------------------:|--------------------:|
+        | 2026-01 |       0.0252 |               0.0322 |            0.0099 |              0.0153 |
+        | 2026-02 |       0.0256 |               0.0326 |            0.0087 |              0.0169 |
+        | 2026-03 |       0.027  |               0.0332 |            0.0093 |              0.0177 |
+        | 2026-04 |       0.0262 |               0.0336 |            0.0096 |              0.0166 |
+        | 2026-05 |       0.0248 |               0.0339 |            0.0109 |              0.0139 |
+        | 2026-06 |       0.0248 |               0.0332 |            0.0115 |              0.0132 |
+        | 2026-07 |       0.0248 |               0.0333 |            0.0127 |              0.0121 |
+        | 2026-08 |       0.0243 |               0.0335 |            0.0133 |              0.0111 |
+        | 2026-09 |       0.0248 |               0.0341 |            0.0158 |              0.009  |
+        | 2026-10 |       0.0249 |               0.0343 |            0.017  |              0.008  |
+        | 2026-11 |       0.0254 |               0.0347 |            0.0141 |              0.0113 |
+        """
+        stock_market_data = shiller_model.get_stock_market_data()
+
+        if stock_market_data.empty:
+            raise ValueError("Shiller's stock market data could not be retrieved.")
+
+        excess_cape_yield = stock_market_model.get_excess_cape_yield(
+            stock_market_data["CAPE"],
+            stock_market_data["Consumer Price Index"],
+            stock_market_data["Long Interest Rate"],
+        )
+
+        return finalize_dataset(
+            dataset=excess_cape_yield,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_equity_bond_yield_gap(
+        self,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the equity-bond yield gap of the US stock market: the earnings yield of the S&P Composite minus the
+        10-year Treasury yield, the comparison known as the Fed model.
+
+        The comparison of the earnings yield with the nominal bond yield became known as the Fed model after the
+        Federal Reserve's Humphrey-Hawkins report of July 1997, which noted that the two had moved together. Asness
+        (2003) showed that it compares a real yield (earnings grow with inflation) with a nominal one and does not
+        predict long-term stock returns; the Excess CAPE Yield (`get_excess_cape_yield`) compares with a real bond
+        yield instead.
+
+        For more information, see the following paper:
+
+        - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
+
+        The earnings are those of the twelve months up to the month. The formula is as follows, with Equity Bond Yield Gap
+        the column Equity-Bond Yield Gap:
+
+        - Earnings Yield = Earnings / Price
+        - Equity Bond Yield Gap = Earnings Yield - Long Interest Rate
+
+        The inputs are those of `get_shiller_stock_market_data`: the S&P Composite's monthly average price, its
+        trailing twelve-month earnings (the latest months are not published yet, so they are empty) and the 10-year
+        Treasury yield (GS10, a monthly average of bond-equivalent yields). Every value is a decimal (0.05 for 5%).
+
+        Also known as: Fed model, equity risk premium proxy, earnings yield gap, yield gap.
+
+        Data source:
+        - Robert Shiller (Yale), U.S. Stock Markets 1871-Present and CAPE Ratio (ie_data):
+          https://shillerdata.com/
+
+        Args:
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Earnings Yield, Bond Yield and Equity-Bond Yield Gap per month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2025-01-01', end_date='2025-12-31')
+
+        economics.get_equity_bond_yield_gap()
+        ```
+
+        Which returns:
+
+        |         |   Earnings Yield |   Bond Yield |   Equity-Bond Yield Gap |
+        |:--------|-----------------:|-------------:|------------------------:|
+        | 2025-01 |           0.0355 |       0.0463 |                 -0.0108 |
+        | 2025-02 |           0.0355 |       0.0445 |                 -0.009  |
+        | 2025-03 |           0.0381 |       0.0428 |                 -0.0047 |
+        | 2025-04 |           0.0407 |       0.0428 |                 -0.0021 |
+        | 2025-05 |           0.038  |       0.0442 |                 -0.0062 |
+        | 2025-06 |           0.0369 |       0.0438 |                 -0.0069 |
+        | 2025-07 |           0.036  |       0.0439 |                 -0.0079 |
+        | 2025-08 |           0.036  |       0.0426 |                 -0.0066 |
+        | 2025-09 |           0.0357 |       0.0412 |                 -0.0055 |
+        | 2025-10 |           0.035  |       0.0406 |                 -0.0056 |
+        | 2025-11 |           0.035  |       0.0409 |                 -0.0059 |
+        | 2025-12 |           0.0344 |       0.0414 |                 -0.007  |
+        """
+        stock_market_data = shiller_model.get_stock_market_data()
+
+        if stock_market_data.empty:
+            raise ValueError("Shiller's stock market data could not be retrieved.")
+
+        equity_bond_yield_gap = stock_market_model.get_equity_bond_yield_gap(
+            stock_market_data["Price"],
+            stock_market_data["Earnings"],
+            stock_market_data["Long Interest Rate"],
+        )
+
+        return finalize_dataset(
+            dataset=equity_bond_yield_gap,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )

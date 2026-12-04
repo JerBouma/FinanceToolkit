@@ -7,7 +7,7 @@ import re
 from collections import Counter
 from datetime import datetime
 
-from financetoolkit import yfinance_model
+from financetoolkit import currencies_model, yfinance_model
 from financetoolkit.utilities import logger_model
 
 logger = logger_model.get_logger()
@@ -87,6 +87,7 @@ def validate_toolkit_parameters(
     api_key: str,
     intraday_period: str | None,
     benchmark_ticker: str | None,
+    currency: str | None = None,
 ) -> list[str]:
     """
     Validates the user-facing Toolkit parameters and normalizes the tickers, split out
@@ -110,6 +111,8 @@ def validate_toolkit_parameters(
         enforced FinancialModelingPrep source actually has one.
         intraday_period (str | None): The intraday period, if any.
         benchmark_ticker (str | None): The benchmark ticker, if any.
+        currency (str | None, optional): The currency of the investor, if any. Defaults
+            to None.
 
     Returns:
         list[str]: The normalized ticker list.
@@ -146,6 +149,13 @@ def validate_toolkit_parameters(
             "Please input an API key from FinancialModelingPrep if you wish to use "
             "historical data from FinancialModelingPrep."
         )
+
+    if currency and (
+        not isinstance(currency, str)
+        or currencies_model.get_major_currency(currency.strip()).upper()
+        not in currencies_model.CURRENCY_CODES
+    ):
+        raise ValueError("Please input a valid currency code like 'EUR' or 'USD'")
 
     if intraday_period and intraday_period not in INTRADAY_PERIOD_OPTIONS:
         raise ValueError(

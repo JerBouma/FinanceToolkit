@@ -23,11 +23,15 @@ def get_linear_regression(prices: pd.Series, window: int = 14) -> pd.DataFrame:
 
     The formula is as follows:
 
-    - Slope (b1) = Sum((x - Mean(x)) * (Close - Mean(Close))) / Sum((x - Mean(x))^2), x = 0, ..., window - 1
-    - Intercept (b0) = Mean(Close) - b1 * Mean(x), the line at the oldest period of the window
-    - Linear Regression = b0 + b1 * (window - 1), the line at the latest period
-    - Time Series Forecast = b0 + b1 * window, the line one period ahead
-    - Angle = arctan(b1) in degrees
+    - b_1 = sum((x - mean(x)) * (Close - mean(Close))) / sum((x - mean(x))^2)
+    - b_0 = mean(Close) - b_1 * mean(x)
+    - Linear Regression = b_0 + b_1 * (`window` - 1)
+    - Time Series Forecast = b_0 + b_1 * `window`
+    - Angle = arctan(b_1) * 180 / pi
+
+    with x = 0, ..., `window` - 1, the Slope b_1 and the Intercept b_0, the line at the
+    oldest period of the window. The Linear Regression is the line at the latest period, the
+    Time Series Forecast the line one period ahead and the Angle is in degrees.
 
     Also known as: LINEARREG, linear regression indicator, end-point moving average, least
     squares moving average, LSMA, TSF, time series forecast, regression slope.
@@ -90,8 +94,8 @@ def get_slope(prices: pd.Series, window: int = 1, as_angle: bool = False) -> pd.
 
     The formula is as follows:
 
-    - Slope = (Close - Close(t - window)) / window
-    - Angle = arctan(Slope) in degrees
+    - Slope = (Close - Close(t-window)) / `window`
+    - Angle = arctan(Slope) * 180 / pi
 
     Also known as: slope, rise over run, average change per period.
 
@@ -136,7 +140,9 @@ def get_correlation(
 
     The formula is as follows:
 
-    - Correlation = Covariance(X, Y) / (StdDev(X) * StdDev(Y)), over the window
+    - Correlation = cov(X, Y) / (std(X) * std(Y))
+
+    over the window.
 
     Also known as: CORREL, Pearson correlation coefficient, rolling correlation.
 
@@ -173,6 +179,41 @@ def get_correlation(
     )
 
 
+def get_cross_correlation(
+    prices: pd.Series, other_prices: pd.Series, lags: int = 10
+) -> pd.Series:
+    """
+    Calculate the cross-correlation of two series: the correlation of one with the other
+    shifted forward or back, which shows whether one leads the other and by how many periods.
+
+    The formula is as follows, for every lag k from -`lags` to `lags`:
+
+    - rho(k) = corr(X_t, Y(t+k))
+
+    the Pearson correlation over the dates where both X_t and Y(t+k) exist.
+
+    A large ρ(k) at a positive k means X moves first and Y follows k periods later; at a
+    negative k, Y leads X.
+
+    For more information, see the following book:
+
+    - Box, G.E.P. and Jenkins, G.M. (1970). "Time Series Analysis: Forecasting and Control."
+    Holden-Day, chapter 11.
+
+    Args:
+        prices (pd.Series): The series X.
+        other_prices (pd.Series): The series Y, on the same dates.
+        lags (int, optional): The largest lag k in both directions. Defaults to 10.
+
+    Returns:
+        pd.Series: The correlation per lag from -`lags` to `lags`.
+    """
+    return pd.Series(
+        {lag: prices.corr(other_prices.shift(-lag)) for lag in range(-lags, lags + 1)},
+        dtype=float,
+    ).rename_axis("Lag")
+
+
 def get_percentile(
     prices: pd.Series,
     window: int | None = None,
@@ -188,11 +229,17 @@ def get_percentile(
 
     The formula is as follows, per method, with n the number of observations:
 
-    - Linear: interpolated between the two values around position percentile * (n - 1) of
-      the sorted values, with positions from 0 (Hyndman and Fan's definition 7); the 0.5
-      percentile is the median, the middle value or the mean of the two middle values
-    - Nearest rank: the k-th smallest value, k = ceil(percentile * n) (Hyndman and Fan's
-      definition 1, the inverse of the empirical distribution function)
+    - Position = `percentile` * (n - 1)
+    - Linear = y_j + (Position - j) * (y_{j+1} - y_j)
+    - where j = floor(Position)
+    - Nearest Rank = y_{k-1}
+    - where k = ceil(`percentile` * n)
+
+    with y_0 <= ... <= y_(n - 1) the sorted values, positions counted from 0. Linear
+    interpolates between the two values around the position (Hyndman and Fan's definition 7);
+    the 0.5 percentile is the median, the middle value or the mean of the two middle values.
+    Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1, the inverse of
+    the empirical distribution function).
 
     Also known as: PERCENTILE, MEDIAN, quantile, rolling quantile, moving percentile, moving
     median, simple moving median, SMM.
@@ -274,9 +321,11 @@ def get_percent_rank(prices: pd.Series, window: int | None = None) -> pd.Series 
 
     The formula is as follows:
 
-    - Percent Rank = Count(Close(t - i) < Close(t), i = 1, ..., window) / window
+    - Percent Rank = sum(i=1..`window`, I_i) / `window`
+    - I_i = 1 if Close(t - i) < Close(t)
+    - I_i = 0 if Close(t - i) >= Close(t)
 
-    with window = n - 1, every earlier observation, over the whole sample.
+    with `window` = n - 1, every earlier observation, over the whole sample.
 
     Also known as: PERCENTRANK, percentile rank, percent rank.
 
@@ -320,9 +369,9 @@ def get_z_score(prices: pd.Series, window: int | None = None) -> pd.Series | flo
 
     The formula is as follows:
 
-    - Z-Score = (Close - Mean(Close)) / StdDev(Close), over the window
+    - Z Score = (Close - mean(Close)) / std(Close)
 
-    with the sample standard deviation (ddof=1).
+    over the window, with the sample standard deviation (ddof=1).
 
     Also known as: z-score, standard score, ZSCORE, normalized price.
 
@@ -371,7 +420,7 @@ def get_mean_absolute_deviation(
 
     The formula is as follows:
 
-    - Mean Absolute Deviation = Mean(|Close(t - i) - Mean(Close)|, i = 0, ..., window - 1)
+    - Mean Absolute Deviation = sum(i=0..`window`-1, abs(Close(t - i) - mean(Close))) / `window`
 
     with the average of the window itself for every price of the window.
 
@@ -428,9 +477,9 @@ def get_standard_error(
 
     The formula is as follows:
 
-    - Standard Error = StdDev(Close) / sqrt(window), over the window
+    - Standard Error = std(Close) / sqrt(`window`)
 
-    with the sample standard deviation (ddof=1).
+    over the window, with the sample standard deviation (ddof=1).
 
     Also known as: STDERR, standard error of the mean, SEM.
 

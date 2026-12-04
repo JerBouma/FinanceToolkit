@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import stats
 
 from financetoolkit.econometrics.regression import regression_model
@@ -428,3 +429,144 @@ def test_get_wald_test_reports_the_independent_restrictions():
         result, np.array([[0, 1, 0], [0, 2, 0]])
     )
     assert outcome["Restrictions (q)"] == 1
+
+
+def grs_residual_determinant(excess_returns, design):
+    coefficients, *_ = np.linalg.lstsq(design, excess_returns, rcond=None)
+    residuals = excess_returns - design @ coefficients
+    return np.linalg.det(residuals.T @ residuals / len(design))
+
+
+def test_the_grs_test_equals_its_likelihood_ratio_form():
+    rng = np.random.default_rng(5)
+    observations, assets = 240, 6
+    factors = pd.DataFrame(
+        rng.normal(0.005, 0.04, (observations, 3)), columns=["Mkt-RF", "SMB", "HML"]
+    )
+    excess_returns = pd.DataFrame(
+        factors.to_numpy() @ rng.normal(1, 0.3, (3, assets))
+        + rng.normal(0.002, 0.02, (observations, assets))
+    )
+    result = hypothesis_testing_model.get_grs_test(excess_returns, factors)
+
+    # Gibbons, Ross and Shanken (1989): the statistic is also ((T - N - L) / N) times the ratio
+    # of the determinants of the residual covariances without and with the intercepts, minus 1.
+    with_intercept = grs_residual_determinant(
+        excess_returns.to_numpy(), np.column_stack([np.ones(observations), factors])
+    )
+    without_intercept = grs_residual_determinant(
+        excess_returns.to_numpy(), factors.to_numpy()
+    )
+    expected = (
+        (observations - assets - 3) / assets * (without_intercept / with_intercept - 1)
+    )
+
+    assert abs(result["GRS Statistic"] - expected) < 1e-10
+    assert (
+        abs(result["P-Value"] - stats.f.sf(expected, assets, observations - assets - 3))
+        < 1e-12
+    )
+    assert result["P-Value"] < 0.05
+    assert (
+        result["Squared Sharpe Ratio Factors and Assets"]
+        > result["Squared Sharpe Ratio Factors"]
+    )
+
+
+def test_the_grs_test_rejects_zero_alphas_at_its_size():
+    # With zero alphas and normal errors the statistic is exactly F(N, T - N - L), so the test
+    # rejects about 5% of the samples at the 5% level.
+    rng = np.random.default_rng(6)
+    rejections = 0
+    for _ in range(400):
+        factors = pd.DataFrame(rng.normal(0.0005, 0.01, (120, 1)), columns=["Mkt-RF"])
+        excess_returns = pd.DataFrame(
+            factors.to_numpy() * np.array([0.8, 1.0, 1.2])
+            + rng.normal(0, 0.005, (120, 3))
+        )
+        rejections += (
+            hypothesis_testing_model.get_grs_test(excess_returns, factors)["P-Value"]
+            < 0.05
+        )
+
+    assert 0.025 < rejections / 400 < 0.08
+    assert np.isnan(
+        hypothesis_testing_model.get_grs_test(excess_returns.iloc[:3], factors)[
+            "GRS Statistic"
+        ]
+    )
+
+
+def test_two_sample_nonparametric_tests_match_scipy():
+    generator = np.random.default_rng(3)
+    sample_a = np.round(generator.standard_t(4, 300) * 0.01, 3)
+    sample_b = np.round(generator.standard_t(4, 250) * 0.012 + 0.002, 3)
+
+    mann_whitney = hypothesis_testing_model.get_two_sample_location_test(
+        sample_a, sample_b, method="mann_whitney"
+    )
+    reference = stats.mannwhitneyu(sample_a, sample_b, method="asymptotic")
+    np.testing.assert_allclose(
+        [mann_whitney["Mann-Whitney U Statistic"], mann_whitney["P-Value"]],
+        [reference.statistic, reference.pvalue],
+        rtol=1e-10,
+    )
+    kolmogorov = hypothesis_testing_model.get_two_sample_location_test(
+        sample_a, sample_b, method="kolmogorov_smirnov"
+    )
+    reference = stats.ks_2samp(sample_a, sample_b, method="asymp")
+    np.testing.assert_allclose(
+        [kolmogorov["Kolmogorov-Smirnov Statistic"], kolmogorov["P-Value"]],
+        [reference.statistic, reference.pvalue],
+        rtol=1e-10,
+    )
+    wilcoxon = hypothesis_testing_model.get_two_sample_location_test(
+        sample_a[:250], sample_b, method="wilcoxon_signed_rank"
+    )
+    reference = stats.wilcoxon(
+        sample_a[:250], sample_b, method="approx", correction=False
+    )
+    np.testing.assert_allclose(
+        [wilcoxon["Wilcoxon Signed-Rank Statistic"], wilcoxon["P-Value"]],
+        [reference.statistic, reference.pvalue],
+        rtol=1e-10,
+    )
+
+    for method, reference in (
+        ("levene", stats.levene(sample_a, sample_b, center="mean")),
+        ("brown_forsythe", stats.levene(sample_a, sample_b, center="median")),
+        ("bartlett", stats.bartlett(sample_a, sample_b)),
+    ):
+        ours = hypothesis_testing_model.get_two_sample_dispersion_test(
+            sample_a, sample_b, method=method
+        )
+        np.testing.assert_allclose(
+            ours.iloc[:2].to_numpy(dtype=float),
+            [reference.statistic, reference.pvalue],
+            rtol=1e-10,
+        )
+
+
+def test_multiple_testing_adjustment_matches_statsmodels():
+    multitest = pytest.importorskip("statsmodels.stats.multitest")
+    p_values = np.random.default_rng(0).uniform(size=30) ** 3
+    for method, reference_method in (
+        ("bonferroni", "bonferroni"),
+        ("holm", "holm"),
+        ("hochberg", "simes-hochberg"),
+        ("benjamini_hochberg", "fdr_bh"),
+        ("benjamini_yekutieli", "fdr_by"),
+    ):
+        np.testing.assert_allclose(
+            hypothesis_testing_model.get_multiple_testing_adjustment(p_values, method),
+            multitest.multipletests(p_values, method=reference_method)[1],
+            atol=1e-14,
+        )
+
+    # NaN values stay NaN and are left out of the count; the shape is kept.
+    frame = pd.DataFrame({"A": [0.01, np.nan], "B": [0.02, 0.04]})
+    adjusted = hypothesis_testing_model.get_multiple_testing_adjustment(
+        frame, "bonferroni"
+    )
+    assert np.isnan(adjusted.loc[1, "A"])
+    assert adjusted.loc[0, "B"] == pytest.approx(0.06)

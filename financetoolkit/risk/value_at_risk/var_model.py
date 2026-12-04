@@ -66,7 +66,9 @@ def get_var_historic(
 
     The formula is as follows:
 
-        - VaR = Quantile(Return, alpha), with linear interpolation between observations
+    - VaR = Quantile(Return, alpha)
+
+    Where the quantile interpolates linearly between observations.
 
     Shares similar logic:
     - PerformanceAnalytics (R), VaR: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/VaR.R#L329
@@ -95,6 +97,84 @@ def get_var_historic(
         return returns.rolling(window=window).quantile(alpha, interpolation="linear")
 
     return risk_model.get_quantile(returns, alpha)
+
+
+def get_expectile(returns: np.ndarray, alpha: float) -> float:
+    """
+    The alpha expectile of a sample: the value e at which the asymmetrically weighted gains above it
+    and losses below it balance, alpha * SUM(max(r - e, 0)) = (1 - alpha) * SUM(max(e - r, 0)).
+
+    Args:
+        returns (np.ndarray): The returns, without NaN.
+        alpha (float): The tail probability, between 0 and 1.
+
+    Returns:
+        float: The expectile, NaN with fewer than two distinct returns.
+    """
+    if len(returns) < 2 or returns.min() == returns.max():  # noqa: PLR2004
+        return np.nan
+
+    # The balance falls from positive at the lowest return to negative at the highest, so it has one root.
+    return brentq(
+        lambda level: alpha * np.clip(returns - level, 0, None).sum()
+        - (1 - alpha) * np.clip(level - returns, 0, None).sum(),
+        returns.min(),
+        returns.max(),
+    )
+
+
+def get_var_expectile(
+    returns: pd.Series | pd.DataFrame, alpha: float
+) -> pd.Series | pd.DataFrame | float:
+    """
+    Calculate the expectile Value at Risk of returns: the alpha expectile, the level below which the expected
+    shortfall weighted by 1 - alpha balances the expected gain above it weighted by alpha.
+
+    The formula is as follows:
+
+    - VaR = e
+    - alpha * E(max(Return - e, 0)) = (1 - alpha) * E(max(e - Return, 0))
+
+    Where e is the expectile that solves the second line.
+
+    Expectiles are the asymmetric least squares counterparts of quantiles (Newey and Powell, 1987). Unlike the
+    quantile they take the size of the losses into account, not only how often they occur, and the expectile is
+    the only risk measure that is both coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014;
+    Ziegel, 2016), so forecasts of it can be compared with a scoring function. An expectile at a given alpha
+    lies closer to the mean than the quantile at that alpha: for normal returns the 1% quantile matches about
+    the 0.15% expectile.
+
+    - Newey, W.K. and Powell, J.L. (1987). "Asymmetric Least Squares Estimation and Testing." Econometrica,
+    55(4), 819-847.
+    - Bellini, F., Klar, B., Müller, A. and Rosazza Gianin, E. (2014). "Generalized Quantiles as Risk
+    Measures." Insurance: Mathematics and Economics, 54, 41-48.
+    - Ziegel, J.F. (2016). "Coherence and Elicitability." Mathematical Finance, 26(4), 901-918.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns, or a 'within period' (period,
+            date) MultiIndex for one value per period.
+        alpha (float): The tail probability (e.g., 0.05).
+
+    Returns:
+        pd.Series | pd.DataFrame | float: The expectile as a float for a Series, per column for a DataFrame and
+        per period and column for a within period index; NaN with fewer than two distinct returns.
+    """
+    if isinstance(returns, pd.Series):
+        return get_expectile(returns.dropna().to_numpy(dtype=float), alpha)
+    if not isinstance(returns, pd.DataFrame):
+        raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+        result = returns.groupby(level=0, sort=False).agg(
+            lambda column: get_expectile(column.dropna().to_numpy(dtype=float), alpha)
+        )
+        result.index.name = None
+
+        return result
+
+    return returns.apply(
+        lambda column: get_expectile(column.dropna().to_numpy(dtype=float), alpha)
+    )
 
 
 def get_var_gaussian(
@@ -229,8 +309,10 @@ def get_var_kernel(
 
     The formula is as follows:
 
-    - VaR solves mean(Φ((VaR - Return_i) / h)) = alpha
-    - h = Std * (4 / (3 * n))^(1/5)
+    - mean(Phi((VaR - Return_i) / h)) = alpha
+    - h = Std * (4 / (3 * n))^(1 / 5)
+
+    Where the VaR solves the first line and Phi is the standard normal distribution.
 
     For more information see:
 
@@ -417,14 +499,16 @@ def get_generalized_pareto_fit(
 
     The formula is as follows:
 
-    - Losses = -Returns, Excesses y_i = Loss_i - u for every Loss_i > u
-    - (xi, beta) maximize Σ ln f(y_i) with ln f(y) = -ln(beta) - (1 + 1 / xi) * ln(1 + xi * y / beta)
-    - Shape Standard Error = (1 + xi) / √Nu
-    - Scale Standard Error = beta * √(2 * (1 + xi) / Nu)
-    - Exceedance Probability = Nu / n
+    - Loss_i = -Return_i
+    - y_i = Loss_i - u
+    - ln(f(y)) = -ln(beta) - (1 + 1 / xi) * ln(1 + xi * y / beta)
+    - Shape Standard Error = (1 + xi) / sqrt(N_u)
+    - Scale Standard Error = beta * sqrt(2 * (1 + xi) / N_u)
+    - Exceedance Probability = N_u / n
 
-    Where u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
-    `threshold`, Nu the number of losses above u and n the number of losses. The standard errors are
+    Where y_i are the excesses of every Loss_i > u, the shape xi and the scale beta maximize the sum of
+    ln(f(y_i)), u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
+    `threshold`, N_u the number of losses above u and n the number of losses. The standard errors are
     the asymptotic ones of the Maximum Likelihood estimator (the inverse Fisher information), which hold
     for xi > -0.5; below that they are NaN.
 
@@ -639,10 +723,11 @@ def get_mean_excess_function(
 
     The formula is as follows:
 
-    - Losses = -Returns
-    - e(u) = Σ (Loss_i - u) * 1{Loss_i > u} / Σ 1{Loss_i > u}
+    - Loss_i = -Return_i
+    - e(u) = sum(i=1..n, max(Loss_i - u, 0)) / N_u
 
-    Where u is the quantile of the losses at each of `quantiles` (linear interpolation).
+    Where N_u is the number of losses above u, so e(u) is the average excess of those losses, and u is the quantile of
+    the losses at each of `quantiles` (linear interpolation).
 
     For more information about the method, see the following sources:
 
@@ -813,8 +898,10 @@ def get_var_evt(
 
     The formula is as follows:
 
-    - VaR = -(u + (sigma / xi) * ((alpha / p)^(-xi) - 1))
-    - VaR = -(u - sigma * ln(alpha / p)) for xi = 0 (the exponential limit)
+    - VaR = -(u + (sigma / xi) * ((alpha / p)^(-xi) - 1)) if xi != 0
+    - VaR = -(u - sigma * ln(alpha / p)) if xi = 0
+
+    The second line is the exponential limit.
 
     Where `u` is the loss threshold, `xi` and `sigma` the fitted GPD shape and scale (see
     `get_generalized_pareto_fit`) and `p` the fraction of losses above the threshold. The
@@ -1006,11 +1093,11 @@ def get_var_cornish_fisher(
 
     The formula is as follows:
 
-    - z_cf = z + (z^2 - 1) * S / 6 + (z^3 - 3z) * K / 24 - (2z^3 - 5z) * S^2 / 36
-    - VaR = mean + z_cf * std
+    - z_cf = z + (z^2 - 1) * S / 6 + (z^3 - 3 * z) * K / 24 - (2 * z^3 - 5 * z) * S^2 / 36
+    - VaR = Mean + z_cf * Std
 
-    Where `z` is the gaussian quantile at `alpha`, `S` is the skewness, `K` is the
-    excess (Fisher) kurtosis and `std` the sample standard deviation (with n - 1 in the
+    Where z is the gaussian quantile at `alpha`, S is the skewness, K is the
+    excess (Fisher) kurtosis and Mean and Std the mean and the sample standard deviation (with n - 1 in the
     denominator) of `returns`.
 
     The expansion is only a valid quantile function while it is monotone in `z`, which
@@ -1383,6 +1470,7 @@ def get_var_garch(
     method: str = "garch",
     distribution: str = "normal",
     expected_shortfall: bool = False,
+    filtered: bool = False,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the conditional Value at Risk (VaR) of returns from a GARCH-family model: the
@@ -1390,21 +1478,34 @@ def get_var_garch(
 
     The formula is as follows:
 
-    - VaR_(t+1) = Mu + Volatility_(t+1) * F^-1(alpha)
-    - CVaR_(t+1) = Mu + Volatility_(t+1) * ES_F(alpha), for the Conditional Value at Risk
+    - VaR(t+1) = Mu + Volatility(t+1) * F_inv(alpha)
+    - CVaR(t+1) = Mu + Volatility(t+1) * ES_F(alpha)
 
-    Where Mu and Volatility_(t+1) are the constant mean and the one-step volatility forecast of
-    the model fitted by maximum likelihood (see
-    `garch_model.get_garch_family_rolling_forecast`), F^-1 the quantile of its standardized
-    innovation distribution and ES_F(alpha) = E[z | z <= F^-1(alpha)] its expected shortfall
-    (see `garch_model.get_standardized_quantile` and
-    `garch_model.get_standardized_expected_shortfall`), both with the fitted Shape and Skew.
+    The formula for the filtered historical simulation (`filtered=True`) is as follows:
+
+    - z_s = (Return_s - Mu) / Volatility_s
+    - VaR(t+1) = Mu + Volatility(t+1) * Quantile(z, alpha)
+    - CVaR(t+1) = Mu + Volatility(t+1) * bar(z_alpha)
+
+    Where CVaR is the Conditional Value at Risk, z_s are the standardized residuals of the fitted returns, bar(z_alpha)
+    their mean at or below Quantile(z, alpha), Mu and Volatility(t+1) are the constant mean and the one-step volatility
+    forecast of the model fitted by maximum likelihood (see `garch_model.get_garch_family_rolling_forecast`), F_inv the
+    quantile of its standardized innovation distribution and ES_F(alpha) = E[z | z <= F^-1(alpha)] its expected
+    shortfall (see `garch_model.get_standardized_quantile` and `garch_model.get_standardized_expected_shortfall`), both
+    with the fitted Shape and Skew.
 
     Without a window size the model is fitted on all returns of every column (or of every
     period of a 'within period' index) and the result is the VaR of the period after the last
     return. With a window size the result is the path of the VaR of the next period at every
     date, from a model refitted every `refit_every` returns on the `window_size` returns
     before it, so each value only uses the returns up to its date.
+
+    The filtered historical simulation replaces the quantile of the assumed innovation
+    distribution with the empirical quantile of the standardized residuals (linearly
+    interpolated, as the historic VaR), so the tail takes the skewness and fat tails the
+    residuals show while the volatility still responds to the latest returns. The residuals of
+    a rolling path are those of the `window_size` returns up to each date, filtered with the
+    weights of the fit the forecast uses.
 
     For more information, see the following sources:
 
@@ -1413,6 +1514,10 @@ def get_var_garch(
     - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for
     Heteroscedastic Financial Time Series: An Extreme Value Approach." Journal of Empirical
     Finance, 7(3-4), 271-300.
+    - Barone-Adesi, G., Giannopoulos, K. and Vosper, L. (1999). "VaR without Correlations for
+    Portfolios of Derivative Securities." Journal of Futures Markets, 19(5), 583-602.
+    - Hull, J. and White, A. (1998). "Incorporating Volatility Updating into the Historical
+    Simulation Method for Value-at-Risk." Journal of Risk, 1(1), 5-19.
 
     Referenced against:
     - arch, GARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
@@ -1439,6 +1544,9 @@ def get_var_garch(
             "normal".
         expected_shortfall (bool, optional): Whether to return the Conditional Value at Risk
             (expected shortfall) instead. Defaults to False.
+        filtered (bool, optional): Whether to use the empirical tail of the standardized
+            residuals (filtered historical simulation) instead of that of `distribution`, which
+            then only serves the fit. Defaults to False.
 
     Returns:
         pd.Series | pd.DataFrame | float: The VaR (or CVaR) of the next period as a float for a
@@ -1451,6 +1559,7 @@ def get_var_garch(
         "method": method,
         "distribution": distribution,
         "expected_shortfall": expected_shortfall,
+        "filtered": filtered,
     }
 
     if isinstance(returns, pd.DataFrame):
@@ -1494,6 +1603,17 @@ def get_var_garch(
             len(returns),
         )
         return float("nan") if window_size is None else pd.Series(dtype=float)
+
+    if filtered:
+        forecast = garch_model.get_garch_family_rolling_forecast(
+            returns, window_size, refit_every, method, distribution, "constant", alpha
+        )
+        standardized = forecast[
+            "Filtered Shortfall" if expected_shortfall else "Filtered Quantile"
+        ]
+        value_at_risk = forecast["Mean"] + forecast["Volatility"] * standardized
+
+        return float(value_at_risk.iloc[-1]) if window_size is None else value_at_risk
 
     forecast = garch_model.get_garch_family_rolling_forecast(
         returns, window_size, refit_every, method, distribution, "constant"

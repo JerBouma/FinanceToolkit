@@ -93,16 +93,16 @@ class PricingOptions:
         full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
         the Toolkit's start_date a year or more before the pricing date to avoid this.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — q + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Option Price = S * e^(—q * t) * N(d1) — K * e^(—r * t) * N(d2)
-        - Put Option Price = K * e^(—r * t) * N(—d2) — S * e^(—q * t) * N(—d1)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Option Price = S * exp(-q * t) * N(d_1) - K * exp(-r * t) * N(d_2)
+        - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-q * t) * N(-d_1)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, t is the time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2) is the
-        the cumulative normal distribution of d2.
+        Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
+        continuous dividend yield, σ is the volatility, t is the time to expiration and N is the cumulative standard
+        normal distribution.
 
         The model price is only as good as its volatility input, and here that input is realised (historical)
         volatility, while traded options are priced off implied volatility, which usually differs from it and varies
@@ -118,15 +118,24 @@ class PricingOptions:
         dividend per share before the pricing date, repeated at the median interval between its last ex-dates
         (see options_model.get_projected_dividends), so a past pricing date only uses what was known on that date.
 
-        - Escrowed (Hull, 2022, chapter 17): the Black-Scholes formula with q = 0 on S* = S — Σ D_i * e^(—r * t_i),
-          the stock price net of the present value of the dividends up to expiration.
-        - Haug-Haug-Lewis (Haug, Haug and Lewis, 2003): the stock price drops by D_i at t_i and the option value
-          is integrated over the lognormal stock price at each ex-date, from the Black-Scholes value after the
-          last dividend backwards: V_i(x) = e^(—r * (t_(i+1) — t_i)) * E[V_(i+1)(S_(t_(i+1)) — D_(i+1))].
+        The escrowed model (Hull, 2022, chapter 17) applies the Black-Scholes formula with q = 0 to the stock price
+        net of the present value of the dividends up to expiration. The formula for the escrowed model is as follows:
 
-        Where D_i is the cash dividend with ex-date t_i years after the pricing date. The escrowed model is the
-        market convention; it applies the volatility to S* instead of S, which the Haug-Haug-Lewis method does not,
-        so the latter gives slightly higher prices when the dividends are large.
+        - S_star = S - sum(i=1..m, D_i * exp(-r * t_i))
+        - Escrowed Call = S_star * N(d_1) - K * exp(-r * t) * N(d_2)
+        - Escrowed Put = K * exp(-r * t) * N(-d_2) - S_star * N(-d_1)
+
+        With d_1 and d_2 those of the Black-Scholes formula on S_star with q = 0. In the Haug-Haug-Lewis model (Haug,
+        Haug and Lewis, 2003) the stock price drops by D_i at t_i and the option value is integrated over the
+        lognormal stock price at each ex-date, from the Black-Scholes value after the last dividend backwards. The
+        formula for the Haug-Haug-Lewis model is as follows:
+
+        - V_i(x) = exp(-r * (t_{i+1} - t_i)) * E(V_{i+1}(S(t_{i+1}) - D_{i+1}))
+
+        Where D_i is the cash dividend with ex-date t_i years after the pricing date, m is the number of dividends up
+        to expiration and E is the expectation over the lognormal stock price S(t_{i+1}) given S(t_i) = x. The
+        escrowed model is the market convention; it applies the volatility to S_star instead of S, which the
+        Haug-Haug-Lewis method does not, so the latter gives slightly higher prices when the dividends are large.
 
         Also known as: BSM, Black-Scholes-Merton, option pricing model, escrowed dividend model, discrete dividends.
 
@@ -383,40 +392,67 @@ class PricingOptions:
         full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
         the Toolkit's start_date a year or more before the pricing date to avoid this.
 
-        The formulas are as follows:
+        The formula for the Cox-Ross-Rubinstein tree (the default) is as follows:
 
-        - time step (Δt) = T / n
-        - up movement (u) = e^(σ * sqrt(Δt))
-        - down movement (d) = 1 / u
-        - risk neutral probability (p) = (e^((r — q) * Δt) — d) / (u — d)
-        - Jarrow-Rudd: u = e^(νΔt + σ√Δt), d = e^(νΔt — σ√Δt), p = 1/2
-        - Tian: v = e^(σ²Δt), u = e^((r — q)Δt) * v / 2 * (v + 1 + √(v² + 2v — 3)), d = e^((r — q)Δt) * v / 2 *
-          (v + 1 — √(v² + 2v — 3)), p = (e^((r — q)Δt) — d) / (u — d)
-        - Trigeorgis: Δx = √(σ²Δt + ν²Δt²), u = e^(Δx), d = 1 / u, p = 1/2 + νΔt / (2Δx)
-        - Leisen-Reimer and exact inversion: p = h(d2), u = e^((r — q)Δt) * h(d1) / h(d2), d = (e^((r — q)Δt) — p * u) / (1 — p)
-        - Peizer-Pratt (Leisen-Reimer): h(z) = 1/2 + sign(z) / 2 * √(1 — e^(—(z / (n + 1/3 + 0.1 / (n + 1)))² *
-          (n + 1/6)))
-        - exact inversion: h(z) is the p at which I_p((n + 1) / 2, (n + 1) / 2) = N(z)
-        - stock price at each node = S * u^j * d^(n — j)
-        - call option price at expiration date = max(S — K, 0)
-        - put option price at expiration date = max(K — S, 0)
+        - Delta t = T / n
+        - u = exp(sigma * sqrt(Delta t))
+        - d = 1 / u
+        - p = (exp((r - q) * Delta t) - d) / (u - d)
 
-        For European Style options:
+        The formula for the Jarrow-Rudd tree is as follows:
 
-        - call option price at each node = (p * C_u + (1 — p) * C_d) * e^(—r * Δt)
-        - put option price at each node = (p * P_u + (1 — p) * P_d) * e^(—r * Δt)
+        - u = exp(nu * Delta t + sigma * sqrt(Delta t))
+        - d = exp(nu * Delta t - sigma * sqrt(Delta t))
+        - p = 1 / 2
 
-        For American Style options:
+        The formula for the Tian tree is as follows:
 
-        - call option price at each node = max(S — K, (p * C_u + (1 — p) * C_d) * e^(—r * Δt))
-        - put option price at each node = max(K — S, (p * P_u + (1 — p) * P_d) * e^(—r * Δt))
+        - v = exp(sigma^2 * Delta t)
+        - u = exp((r - q) * Delta t) * v / 2 * (v + 1 + sqrt(v^2 + 2 * v - 3))
+        - d = exp((r - q) * Delta t) * v / 2 * (v + 1 - sqrt(v^2 + 2 * v - 3))
+        - p = (exp((r - q) * Delta t) - d) / (u - d)
 
-        Where S is the stock price, K is the strike price, r is the risk free rate, q is the dividend yield, σ is the
-        volatility, T is the time to expiration, Δt is the length of one time step, j is the number of up movements,
-        ν = r — q — σ² / 2, d1 = (ln(S / K) + (r — q + σ² / 2) * T) / (σ√T), d2 = d1 — σ√T, I_p is the regularized
-        incomplete beta function, n is the number of time steps, C_u is the call option price at the up
-        movement, C_d is the call option price at the down movement, P_u is the put option price at the up movement and
-        P_d is the put option price at the down movement.
+        The formula for the Trigeorgis tree is as follows:
+
+        - Delta x = sqrt(sigma^2 * Delta t + nu^2 * Delta t^2)
+        - u = exp(Delta x)
+        - d = 1 / u
+        - p = 1 / 2 + nu * Delta t / (2 * Delta x)
+
+        The formula for the Leisen-Reimer and exact inversion trees is as follows:
+
+        - p = h(d_2)
+        - u = exp((r - q) * Delta t) * h(d_1) / h(d_2)
+        - d = (exp((r - q) * Delta t) - p * u) / (1 - p)
+        - where h(z) = 1 / 2 + sign(z) / 2 * sqrt(1 - exp(-(z / (n + 1 / 3 + 0.1 / (n + 1)))^2 * (n + 1 / 6)))
+        - where I_h((n + 1) / 2, (n + 1) / 2) = N(z)
+
+        The first where line is the Peizer-Pratt inversion of the Leisen-Reimer tree; the exact inversion tree takes
+        for h(z) the probability that solves the second where line instead. The formula for the tree and the
+        payoffs at expiration is as follows:
+
+        - Stock Price_j = S * u^j * d^(n - j)
+        - Call Option Price = max(S - K, 0)
+        - Put Option Price = max(K - S, 0)
+
+        The formula for the price of a European option at each node is as follows:
+
+        - Call Option Price = (p * C_u + (1 - p) * C_d) * exp(-r * Delta t)
+        - Put Option Price = (p * P_u + (1 - p) * P_d) * exp(-r * Delta t)
+
+        The formula for the price of an American option at each node is as follows:
+
+        - Call Option Price = max(S - K, (p * C_u + (1 - p) * C_d) * exp(-r * Delta t))
+        - Put Option Price = max(K - S, (p * P_u + (1 - p) * P_d) * exp(-r * Delta t))
+
+        Where S is the stock price (at the node), K is the strike price, r is the continuously compounded risk free
+        rate, q is the continuous dividend yield, σ is the volatility, T is the time to expiration, Δt is the length
+        of one time step, u and d are the up and down movements, p is the risk neutral probability, j is the number of
+        up movements, ν = r - q - σ² / 2, d_1 = (ln(S / K) + (r - q + σ² / 2) * T) / (σ√T), d_2 = d_1 - σ√T, I_x(a, b)
+        is the regularized incomplete beta function, n is the number of time steps, N is the cumulative standard normal
+        distribution, C_u is the call option price at the up movement, C_d is the call option price at the down
+        movement, P_u is the put option price at the up movement and P_d is the put option price at the down
+        movement.
 
         The resulting output is a DataFrame containing the tickers, strike prices and movements as the index and the
         time to expiration as the columns. The movements index contains the number of up movements and the number of
@@ -678,15 +714,16 @@ class PricingOptions:
         is the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
         for a ticker that trades every day), so an earlier start date only uses what was known on that date.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - up movement (u) = e^(σ * sqrt(Δt))
-        - down movement (d) = 1 / u
-        - stock price at each node = S * u^j * d^(n — j)
+        - u = exp(sigma * sqrt(Delta t))
+        - d = 1 / u
+        - Stock Price_j = S * u^j * d^(n - j)
 
         Where S is the stock price, σ is the volatility, Δt is the length of a time step (the time to
-        expiration divided by the number of time steps), j is the number of up movements and n is the
-        number of time steps. The risk free rate and the dividend yield do not affect the tree.
+        expiration divided by the number of time steps), u and d are the up and down movements, j is the number of
+        up movements and n is the number of time steps. The risk free rate and the dividend yield do not affect
+        the tree.
 
         The resulting output is a DataFrame containing the tickers and movements as the index and the
         time to expiration as the columns. The movements index contains the number of up movements and the number of
@@ -698,6 +735,12 @@ class PricingOptions:
         For example for below's example use `stock_price_simulation.loc['AMD'].T.plot(legend=False)`
 
         Also known as: binomial tree, stock price tree, stock price path, lattice.
+
+        For more information, see the following sources:
+
+        - Cox, J.C., Ross, S.A. and Rubinstein, M. (1979). "Option Pricing: A Simplified Approach." Journal of Financial
+          Economics, 7(3), 229-263.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 13.
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -898,6 +941,12 @@ class PricingOptions:
         Also known as: Put-Call Parity, PCP, the no-arbitrage relationship between calls
         and puts.
 
+        For more information, see the following sources:
+
+        - Stoll, H.R. (1969). "The Relationship Between Put and Call Option Prices." The Journal of Finance, 24(5),
+          801-824.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 11.
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -1066,20 +1115,29 @@ class PricingOptions:
         foreign risk-free rate in place of the dividend yield used in the standard
         Black-Scholes model.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - d1 = (ln(S / K) + (r — r_f + (σ^2) / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 — σ * sqrt(t)
-        - Call Option Price = S * e^(—r_f * t) * N(d1) — K * e^(—r * t) * N(d2)
-        - Put Option Price = K * e^(—r * t) * N(—d2) — S * e^(—r_f * t) * N(—d1)
+        - d_1 = (ln(S / K) + (r - r_f + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Option Price = S * exp(-r_f * t) * N(d_1) - K * exp(-r * t) * N(d_2)
+        - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-r_f * t) * N(-d_1)
 
-        Where S is the spot exchange rate, K is the strike price, r is the domestic
-        risk-free rate, r_f is the foreign risk-free rate, σ is the volatility, t is the
-        time to expiration, N(d1) is the cumulative normal distribution of d1 and N(d2)
-        is the cumulative normal distribution of d2.
+        Where S is the spot exchange rate, K is the strike price, r is the continuously compounded domestic
+        risk-free rate, r_f is the continuously compounded foreign risk-free rate, σ is the volatility, t is the
+        time to expiration and N is the cumulative standard normal distribution.
 
         Also known as: the Black-Scholes model for currency options, FX option pricing
         model.
+
+        For more information, see the following sources:
+
+        - Garman, M.B. and Kohlhagen, S.W. (1983). "Foreign Currency Option Values." Journal of International Money and
+          Finance, 2(3), 231-237.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 17.
+
+        Referenced against:
+        - QuantLib, GarmanKohlagenProcess: https://www.quantlib.org/reference/class_quant_lib_1_1_garman_kohlagen_process.html
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -1246,16 +1304,17 @@ class PricingOptions:
         of the underlying asset if the option expires
         in-the-money.
 
-        The formula is as follows:
+        The cash payout defaults to 1. The formula is as follows:
 
-        - d1 = (ln(S / K) + (r - q + σ² / 2) * t) / (σ * √t)
-        - d2 = d1 - σ * √t
-        - Cash-or-Nothing Call = Cash Payout * e^(-r * t) * N(d2), with Cash Payout defaulting to 1
-        - Cash-or-Nothing Put = Cash Payout * e^(-r * t) * N(-d2)
-        - Asset-or-Nothing Call = S * e^(-q * t) * N(d1)
-        - Asset-or-Nothing Put = S * e^(-q * t) * N(-d1)
+        - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Cash Call = `cash_payout` * exp(-r * t) * N(d_2)
+        - Cash Put = `cash_payout` * exp(-r * t) * N(-d_2)
+        - Asset Call = S * exp(-q * t) * N(d_1)
+        - Asset Put = S * exp(-q * t) * N(-d_1)
 
-        Where S is the stock price (the traded close on the pricing date), K is the strike
+        Where Cash Call and Cash Put are the cash-or-nothing options, Asset Call and Asset Put the asset-or-nothing
+        options, S is the stock price (the traded close on the pricing date), K is the strike
         price, r is the continuously compounded risk-free rate, q is the continuous dividend
         yield (ln(1 + dividend yield)), σ is the annualized volatility (the standard deviation
         of the daily returns over the trailing 252 trading days times √252), t is the time to
@@ -1263,6 +1322,16 @@ class PricingOptions:
 
         Also known as: digital option, all-or-nothing option, cash-or-nothing option,
         asset-or-nothing option.
+
+        For more information, see the following sources:
+
+        - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 26.
+
+        Referenced against:
+        - QuantLib, CashOrNothingPayoff (cash-or-nothing): https://www.quantlib.org/reference/class_quant_lib_1_1_cash_or_nothing_payoff.html
+        - QuantLib, AssetOrNothingPayoff (asset-or-nothing): https://www.quantlib.org/reference/class_quant_lib_1_1_asset_or_nothing_payoff.html
+        - QuantLib, AnalyticEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -1482,48 +1551,69 @@ class PricingOptions:
         - Bjerksund-Stensland (1993): the original version, with one flat trigger price over the option's whole
           life, which is faster and slightly further below the exact American value.
 
-        The formulas are as follows, with φ = 1 for a call and -1 for a put:
+        The formula for the quadratic approximations, QD+ and finite differences is as follows, with φ = 1 for a
+        call and -1 for a put:
 
-        - α = 2r / σ², β = 2(r - q) / σ², h = 1 - e^(-rT)
-        - λ = [-(β - 1) + φ * √((β - 1)² + 4α / h)] / 2
-        - S* solves φ * (S* - K) = V_E(S*) + φ * (1 - e^(-qT) * N(φ * d1(S*))) * S* / λ
-        - Barone-Adesi-Whaley = V_E(S) + φ * (1 - e^(-qT) * N(φ * d1(S*))) * S* / λ * (S / S*)^λ
-        - Ju-Zhong = V_E(S) + (φ * (S* - K) - V_E(S*)) * (S / S*)^λ / (1 - b * ln(S / S*)² - c * ln(S / S*))
-        - QD+ Put = p(S) + ∫_0^T [r * K * e^(-rt) * N(-d2(t, S / B(T - t))) - q * S * e^(-qt) * N(-d1(t, S / B(T - t)))] dt
-        - QD fixed point: B(τ) = K * e^(-(r - q)τ) * N(τ, B) / D(τ, B), iterated at 25 Chebyshev nodes in √τ, with N
-          and D the integrals of the FP-A equation of Andersen, Lake and Offengenden (2016), and the put priced with
-          the integral of QD+
-        - QD+ Call (S, K, r, q) = QD+ Put (K, S, q, r), the put-call symmetry of McDonald and Schroder (1998)
-        - Finite differences: V_τ = σ²/2 * V_xx + (r - q - σ²/2) * V_x - r * V on x = ln(S / K), stepped with
-          (I - Δτ/2 * L) * V(τ + Δτ) = (I + Δτ/2 * L) * V(τ) subject to V ≥ φ * (S - K)
+        - alpha = 2 * r / sigma^2
+        - beta = 2 * (r - q) / sigma^2
+        - h = 1 - exp(-r * T)
+        - lambda = (-(beta - 1) + phi * sqrt((beta - 1)^2 + 4 * alpha / h)) / 2
+        - phi * (S_star - K) = V_E(S_star) + phi * (1 - exp(-q * T) * N(phi * d_1(S_star))) * S_star / lambda
+        - Barone Adesi Whaley = V_E(S) + phi * (1 - exp(-q * T) * N(phi * d_1(S_star))) * S_star / lambda *
+          (S / S_star)^lambda
+        - Ju Zhong = V_E(S) + (phi * (S_star - K) - V_E(S_star)) * (S / S_star)^lambda /
+          (1 - b_JZ * ln(S / S_star)^2 - c_JZ * ln(S / S_star))
+        - QD Plus Put = p(S) + Integral(0, T, r * K * exp(-r * t) * N(-d_2(t, S / B(T - t))) -
+          q * S * exp(-q * t) * N(-d_1(t, S / B(T - t))))
+        - B(tau) = K * exp(-(r - q) * tau) * N_FP(tau, B) / D_FP(tau, B)
+        - QD Plus Call(S, K, r, q) = QD Plus Put(K, S, q, r)
+        - V_tau = sigma^2 / 2 * V_xx + (r - q - sigma^2 / 2) * V_x - r * V
+        - (I - Delta tau / 2 * L) * V(tau + Delta tau) = (I + Delta tau / 2 * L) * V(tau)
+        - V >= phi * (S - K)
 
-        The Bjerksund-Stensland formulas are as follows (for a call, with cost of carry b = r - q smaller than r):
+        The critical stock price S_star solves the fifth line. Integral(0, T, f) is the integral of f over t from 0
+        to T. The QD fixed point method iterates the boundary B(τ) of the ninth line at 25 Chebyshev nodes in √τ,
+        with N_FP and D_FP the integrals of the FP-A equation of Andersen, Lake and Offengenden (2016), and prices
+        the put with the integral of QD+. The QD+ call follows from the put by the put-call
+        symmetry of McDonald and Schroder (1998). The last three lines are the finite differences: the Black-Scholes
+        equation on x = ln(S / K), stepped with Crank-Nicolson, where L is the discretized operator of its right-hand
+        side and I the identity, subject to the exercise constraint.
 
-        - β = (0.5 - b / σ²) + √((b / σ² - 0.5)² + 2r / σ²)
-        - B∞ = β / (β - 1) * K
-        - B0 = MAX(K, r / (r - b) * K)
-        - h(t) = -(b * t + 2σ√t) * K² / ((B∞ - B0) * B0)
-        - I(t) = B0 + (B∞ - B0) * (1 - e^h(t)), with I1 = I(t1) and I2 = I(T)
-        - Call (2002) = MAX(Approximation, European Black-Scholes Call, MAX(S - K, 0)), where the Approximation is
-          S - K when S ≥ I2 and otherwise combines univariate (first period) and bivariate (both periods)
-          normal terms, see ``black_scholes_model.get_bjerksund_stensland``
-        - Put (S, K, T, r, b, σ) = Call (K, S, T, r - b, -b, σ), the put-call transformation
+        The formula for Bjerksund-Stensland (2002) is as follows (for a call, with cost of carry b = r - q smaller
+        than r):
 
-        The 1993 version keeps one flat trigger price over the option's whole life:
+        - beta = (0.5 - b / sigma^2) + sqrt((b / sigma^2 - 0.5)^2 + 2 * r / sigma^2)
+        - B_Infinity = beta / (beta - 1) * K
+        - B_0 = max(K, r / (r - b) * K)
+        - h(t) = -(b * t + 2 * sigma * sqrt(t)) * K^2 / ((B_Infinity - B_0) * B_0)
+        - I(t) = B_0 + (B_Infinity - B_0) * (1 - exp(h(t)))
+        - I_1 = I(t_1)
+        - I_2 = I(T)
+        - Approximation = S - K if S >= I_2
+        - Call = max(Approximation, European Call, max(S - K, 0))
+        - Put(S, K, T, r, b, sigma) = Call(K, S, T, r - b, -b, sigma)
 
-        - h(T) = -(b * T + 2σ√T) * B0 / (B∞ - B0)
-        - I = B0 + (B∞ - B0) * (1 - e^h(T)), α = (I - K) * I^(-β)
-        - Call (1993) = α * S^β - α * φ(S, T, β, I, I) + φ(S, T, 1, I, I) - φ(S, T, 1, K, I) - K * φ(S, T, 0, I, I) +
-          K * φ(S, T, 0, K, I), with φ the univariate knock-out claim of ``black_scholes_model._phi``
+        Below I_2 the Approximation combines univariate (first period) and bivariate (both periods) normal terms,
+        see ``black_scholes_model.get_bjerksund_stensland``. The European Call is the Black-Scholes call and the put
+        follows from the call by the put-call transformation. The 1993 version keeps one flat trigger price over
+        the option's whole life. The formula for Bjerksund-Stensland (1993) is as follows:
 
-        Where each formula holds on the side of S* (or of the boundary B(T)) where holding the option is optimal,
-        and the option is worth its exercise value φ * (S - K) beyond it. S is the stock price (the traded close on
+        - h(T) = -(b * T + 2 * sigma * sqrt(T)) * B_0 / (B_Infinity - B_0)
+        - I = B_0 + (B_Infinity - B_0) * (1 - exp(h(T)))
+        - alpha = (I - K) * I^(-beta)
+        - Call = alpha * S^beta - alpha * Claim(S, T, beta, I, I) + Claim(S, T, 1, I, I) - Claim(S, T, 1, K, I) -
+          K * Claim(S, T, 0, I, I) + K * Claim(S, T, 0, K, I)
+
+        Where Claim is the univariate knock-out claim φ of ``black_scholes_model._phi``. Each formula holds on the
+        side of S_star (or of the boundary B(T)) where holding the option is optimal, and the option is worth its
+        exercise value φ * (S - K) beyond it. S is the stock price (the traded close on
         the pricing date), K is the strike price, r is the continuously compounded risk-free rate, q is the
         continuous dividend yield (ln(1 + dividend yield)), σ is the annualized volatility (the standard deviation
         of the daily returns over the trailing 252 trading days times √252), T is the time to expiration in years
-        (days / 365), V_E and p are the European Black-Scholes prices, d1 and d2 are those of the Black-Scholes
-        model, b and c are the Ju-Zhong coefficients (see ``american_model.get_ju_zhong``) and B(τ) is the QD+
-        exercise boundary of a put with τ years to expiration (see ``american_model.get_qd_plus``).
+        (days / 365), V_E and p are the European Black-Scholes prices, d_1 and d_2 are those of the Black-Scholes
+        model, b_JZ and c_JZ are the Ju-Zhong coefficients (see ``american_model.get_ju_zhong``), N is the
+        cumulative standard normal distribution and B(τ) is the QD+ exercise boundary of a put with τ years to
+        expiration (see ``american_model.get_qd_plus``).
 
         A call on a stock without dividends is never exercised early and a put at a non-positive rate neither;
         these are worth the Black-Scholes price, floored at the exercise value. With Bjerksund-Stensland, a call
@@ -1858,21 +1948,25 @@ class PricingOptions:
         at-the-money options are priced close to Black-Scholes and β only adds the skew. β is a model choice rather
         than data: fitted to an option chain it is typically between 0 and 1 for stocks and indices.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - δ = σ * S^(1 - β), F = S * e^((r - q)T), ν = 1 / (1 - β)
-        - v = δ² * (e^(2(r - q)(1 - β)T) - 1) / (2(r - q)(1 - β)), or δ² * T when r = q
-        - x = F^(2(1 - β)) / ((1 - β)² * v), y = K^(2(1 - β)) / ((1 - β)² * v)
-        - Call = e^(-rT) * [F * (1 - χ²(y; ν + 2, x)) - K * χ²(x; ν, y)]
-        - Put = e^(-rT) * [K * (1 - χ²(x; ν, y)) - F * χ²(y; ν + 2, x)]
+        - delta = sigma * S^(1 - beta)
+        - F = S * exp((r - q) * T)
+        - nu = 1 / (1 - beta)
+        - v = delta^2 * (exp(2 * (r - q) * (1 - beta) * T) - 1) / (2 * (r - q) * (1 - beta)) if r != q
+        - v = delta^2 * T if r = q
+        - x = F^(2 * (1 - beta)) / ((1 - beta)^2 * v)
+        - y = K^(2 * (1 - beta)) / ((1 - beta)^2 * v)
+        - Call = exp(-r * T) * (F * (1 - Chi Sq(y, nu + 2, x)) - K * Chi Sq(x, nu, y))
+        - Put = exp(-r * T) * (K * (1 - Chi Sq(x, nu, y)) - F * Chi Sq(y, nu + 2, x))
 
         Where S is the stock price (the traded close on the pricing date), K is the strike price, r is the
         continuously compounded risk-free rate, q is the continuous dividend yield (ln(1 + dividend yield)), σ is the
         annualized volatility (the standard deviation of the daily returns over the trailing 252 trading days times
         √252), β is the elasticity, T is the time to expiration in years (days / 365), F is the futures price of the
-        expiration and χ²(z; k, λ) is the distribution function of the non-central chi-squared distribution with k
-        degrees of freedom and non-centrality λ. With β = 1 the values are those of the Black-Scholes model. At zero
-        days to expiration the value is the exercise value.
+        expiration and Chi Sq(z, k, λ) is the distribution function of the non-central chi-squared distribution with
+        k degrees of freedom and non-centrality λ. With β = 1 the values are those of the Black-Scholes model. At
+        zero days to expiration the value is the exercise value.
 
         See: Cox, J. C. (1975), "Notes on Option Pricing I: Constant Elasticity of Variance Diffusions", working paper,
         Stanford University (reprinted in The Journal of Portfolio Management, 23(2), 1996); Schroder, M. (1989),
@@ -2068,12 +2162,12 @@ class PricingOptions:
         futures price of each expiration is the one quoted today; for an option that expires before its futures
         contract the price is the same with the time to the option's expiration.
 
-        The formulas are as follows:
+        The formula is as follows:
 
-        - d1 = (ln(F / K) + (σ^2 / 2) * t) / (σ * sqrt(t))
-        - d2 = d1 - σ * sqrt(t)
-        - Call Option Price = e^(-r * t) * (F * N(d1) - K * N(d2))
-        - Put Option Price = e^(-r * t) * (K * N(-d2) - F * N(-d1))
+        - d_1 = (ln(F / K) + (sigma^2 / 2) * t) / (sigma * sqrt(t))
+        - d_2 = d_1 - sigma * sqrt(t)
+        - Call Option Price = exp(-r * t) * (F * N(d_1) - K * N(d_2))
+        - Put Option Price = exp(-r * t) * (K * N(-d_2) - F * N(-d_1))
 
         Where F is the futures price (the traded close on the pricing date), K is the strike price, r is the
         continuously compounded risk-free rate, σ is the annualized volatility of the futures price (the standard
@@ -2256,43 +2350,54 @@ class PricingOptions:
         computing the option's payoff at expiration for each simulated path, and then
         discounting the average payoff back to the present.
 
-        The formula is as follows:
+        The paths are simulated over `time_steps` steps (100 by default) and the payoffs averaged over the simulated
+        paths (10,000 by default). The formula is as follows:
 
-        - Δt = T / Time Steps, with Time Steps defaulting to 100
-        - S(t + Δt) = S(t) * e^((r - q - σ² / 2) * Δt + σ * √Δt * Z)
-        - Call Price = e^(-r * T) * MEAN(MAX(S(T) - K, 0)), averaged over the simulated paths (10,000 by default)
-        - Put Price = e^(-r * T) * MEAN(MAX(K - S(T), 0))
-        - Standard Error = Sample Standard Deviation (ddof=1) of the Discounted Payoffs / √Simulations
+        - Delta t = T / `time_steps`
+        - S(t+Delta t) = S(t) * exp((r - q - sigma^2 / 2) * Delta t + sigma * sqrt(Delta t) * Z)
+        - Call Price = exp(-r * T) * mean(max(S(T) - K, 0))
+        - Put Price = exp(-r * T) * mean(max(K - S(T), 0))
+        - Standard Error = std(Discounted Payoff) / sqrt(`simulations`)
 
         Where S(t) is the stock price at time t (starting from the traded close on the pricing
         date), K is the strike price, r is the continuously compounded risk-free rate, q is the
         continuous dividend yield (ln(1 + dividend yield)), σ is the annualized volatility (the
         standard deviation of the daily returns over the trailing 252 trading days times √252),
-        T is the time to expiration in years (days / 365) and Z is a standard normal random
-        variable.
+        T is the time to expiration in years (days / 365), Z is a standard normal random
+        variable and std is the sample standard deviation (ddof=1) over the paths.
 
         An American option can be exercised at each of the time steps: stepping
         back from expiration, the discounted cash flows of the paths in the money are regressed
         on a constant and the weighted Laguerre polynomials e^(-x/2) * L_n(x), n = 0, 1, 2, of
         x = S(t) / K, and a path is exercised where its exercise value beats the fitted
-        continuation value (see ``monte_carlo_model.get_longstaff_schwartz_option``):
+        continuation value (see ``monte_carlo_model.get_longstaff_schwartz_option``). The formula for the American
+        option is as follows, with φ = 1 for a call and -1 for a put:
 
-        - C(t) = β_0 + Σ β_n * e^(-x/2) * L_n(x), fitted on the in-the-money paths at t
-        - Cash Flow(t) = φ * (S(t) - K) if φ * (S(t) - K) > C(t), else e^(-r * Δt) * Cash Flow(t + Δt)
-        - American Price = MAX(φ * (S - K), MEAN(e^(-r * Δt) * Cash Flow(Δt)))
+        - C(t) = beta_0 + sum(n=1..2, beta_n * exp(-x / 2) * L_n(x))
+        - Cash Flow(t) = phi * (S(t) - K) if phi * (S(t) - K) > C(t)
+        - Cash Flow(t) = exp(-r * Delta t) * Cash Flow(t+Delta t) if phi * (S(t) - K) <= C(t)
+        - American Price = max(phi * (S - K), mean(exp(-r * Delta t) * Cash Flow(Delta t)))
+
+        Where C(t) is the continuation value, fitted on the in-the-money paths at t.
 
         Two variance reductions and quasi-random numbers narrow the standard error at the same
         number of paths (Glasserman, 2003, chapters 4 and 5):
 
         - Antithetic variates: every path Z is paired with -Z (simulations must be
           even) and the standard error comes from the averages of the pairs.
-        - Control variate: Price = MEAN(Y - β * (X - E[X])), β = Cov(Y, X) /
-          Var(X), with X the discounted stock price at expiration (E[X] = S * e^(-q * T)) for a
+        - Control variate: X is the discounted stock price at expiration (E[X] = S * e^(-q * T)) for a
           European option and the discounted European payoff (E[X] its Black-Scholes price) for
-          an American option.
+          an American option, with the formula below.
         - Sobol sequence: scrambled Sobol points with a Brownian bridge in 16 independently
           scrambled replications, whose spread gives the standard error; the error shrinks
           close to 1 / simulations rather than 1 / √simulations.
+
+        The formula for the control variate is as follows:
+
+        - Price = mean(Y - beta * (X - E(X)))
+        - beta = cov(Y, X) / var(X)
+
+        Where Y is the discounted payoff of a path.
 
         All strike prices of an expiry are priced on the same simulated paths (common
         random numbers), which keeps the prices consistent across strikes and means the
@@ -2616,46 +2721,96 @@ class PricingOptions:
           1/52 or 1/12 (Broadie, Glasserman & Kou, 1997). A daily barrier is crossed noticeably less often than
           a continuous one, so it is worth setting for a knock-out with a barrier close to the stock price.
 
-        The formula is as follows (Reiner & Rubinstein, 1991, in the notation of Haug, 2007):
+        The formula for a single barrier is as follows (Reiner & Rubinstein, 1991, in the notation of Haug, 2007),
+        with H = `barrier_percentage` * S (0.9 by default), φ = 1 for a call and -1 for a put and η = 1 for a down
+        barrier and -1 for an up barrier:
 
-        - H = Barrier Percentage * S, with Barrier Percentage defaulting to 0.9
-        - b = r - q, μ = (b - σ² / 2) / σ², λ = √(μ² + 2r / σ²), φ = 1 for a call and -1 for a put, η = 1 for a
-          down barrier and -1 for an up barrier
-        - x1 = ln(S / K) / (σ√T) + (1 + μ)σ√T, x2 = ln(S / H) / (σ√T) + (1 + μ)σ√T
-        - y1 = ln(H² / (S * K)) / (σ√T) + (1 + μ)σ√T, y2 = ln(H / S) / (σ√T) + (1 + μ)σ√T
-        - z = ln(H / S) / (σ√T) + λσ√T
-        - A = φS * e^((b - r)T) * N(φx1) - φK * e^(-rT) * N(φx1 - φσ√T), and B the same with x2 in place of x1
-        - C = φS * e^((b - r)T) * (H / S)^(2(μ + 1)) * N(ηy1) - φK * e^(-rT) * (H / S)^(2μ) * N(ηy1 - ησ√T),
-          and D the same with y2 in place of y1
-        - E = Rebate * e^(-rT) * (N(ηx2 - ησ√T) - (H / S)^(2μ) * N(ηy2 - ησ√T))
-        - F = Rebate * ((H / S)^(μ + λ) * N(ηz) + (H / S)^(μ - λ) * N(ηz - 2ηλσ√T))
-        - Down-and-Out Call (the default) = A - C + F if K > H, else B - D + F
-        - Down-and-In Call = C + E if K > H, else A - B + D + E
-        - Up-and-Out Call = F if K > H, else A - B + C - D + F
-        - Up-and-In Call = A + E if K > H, else B - C + D + E
-        - Down-and-Out Put = A - B + C - D + F if K > H, else F
-        - Down-and-In Put = B - C + D + E if K > H, else A + E
-        - Up-and-Out Put = B - D + F if K > H, else A - C + F
-        - Up-and-In Put = A - B + D + E if K > H, else C + E
-        - Double Knock-out Call = S * e^((b - r)T) * Σ_n [(U^n / L^n)^μ' * (N(d1) - N(d2)) - (L^(n+1) / (U^n * S))^μ' * (N(d3) - N(d4))]
-          - K * e^(-rT) * Σ_n [(U^n / L^n)^(μ' - 2) * (N(d1 - σ√T) - N(d2 - σ√T)) - (L^(n+1) / (U^n * S))^(μ' - 2) * (N(d3 - σ√T) - N(d4 - σ√T))],
-          with μ' = 2b / σ² + 1, d1 = (ln(S * U^2n / (K' * L^2n)) + (b + σ²/2)T) / (σ√T), d2 the same with U in place of K',
-          d3 = (ln(L^(2n+2) / (K' * S * U^2n)) + (b + σ²/2)T) / (σ√T), d4 the same with U in place of K', K' = max(K, L), and
-          the put the same way over the prices between L and min(K, U)
-        - Partial-time Knock-out, start window up to t1 = Window Share * T: e^(-r t1) * {E[BS(S(t1)) * 1{ηS(t1) > ηH}]
-          - (H / S)^(2μ) * E[BS(S(t1) * (H / S)²) * 1{ηS(t1) * (H / S)² > ηH}]}, with BS the Black-Scholes price over T - t1
-        - Partial-time Knock-out, end window from t1 = (1 - Window Share) * T: e^(-r t1) * E[KO(S(t1)) * 1{ηS(t1) > ηH}], with
-          KO the knock-out price above over T - t1; both expectations are closed form with the bivariate normal distribution
-        - Soft Knock-out = 1 / (U - L) * ∫_L^U Knock-out(H) dH over the band [L, U]
-        - Discrete monitoring: H → H * e^(0.5826 * σ * √Δt) for a barrier above and H * e^(-0.5826 * σ * √Δt) for one below S
-        - Every Knock-in of the double, partial-time and soft barriers = Black-Scholes price - Knock-out
+        - b = r - q
+        - mu = (b - sigma^2 / 2) / sigma^2
+        - lambda = sqrt(mu^2 + 2 * r / sigma^2)
+        - x_1 = ln(S / K) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
+        - x_2 = ln(S / H) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
+        - y_1 = ln(H^2 / (S * K)) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
+        - y_2 = ln(H / S) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
+        - z = ln(H / S) / (sigma * sqrt(T)) + lambda * sigma * sqrt(T)
+        - A = phi * S * exp((b - r) * T) * N(phi * x_1) - phi * K * exp(-r * T) * N(phi * x_1 - phi * sigma * sqrt(T))
+        - B = phi * S * exp((b - r) * T) * N(phi * x_2) - phi * K * exp(-r * T) * N(phi * x_2 - phi * sigma * sqrt(T))
+        - C = phi * S * exp((b - r) * T) * (H / S)^(2 * (mu + 1)) * N(eta * y_1) -
+          phi * K * exp(-r * T) * (H / S)^(2 * mu) * N(eta * y_1 - eta * sigma * sqrt(T))
+        - D = phi * S * exp((b - r) * T) * (H / S)^(2 * (mu + 1)) * N(eta * y_2) -
+          phi * K * exp(-r * T) * (H / S)^(2 * mu) * N(eta * y_2 - eta * sigma * sqrt(T))
+        - E = `rebate` * exp(-r * T) * (N(eta * x_2 - eta * sigma * sqrt(T)) - (H / S)^(2 * mu) *
+          N(eta * y_2 - eta * sigma * sqrt(T)))
+        - F = `rebate` * ((H / S)^(mu + lambda) * N(eta * z) + (H / S)^(mu - lambda) *
+          N(eta * z - 2 * eta * lambda * sigma * sqrt(T)))
+        - Down and Out Call = A - C + F if K > H
+        - Down and Out Call = B - D + F if K <= H
+        - Down and In Call = C + E if K > H
+        - Down and In Call = A - B + D + E if K <= H
+        - Up and Out Call = F if K > H
+        - Up and Out Call = A - B + C - D + F if K <= H
+        - Up and In Call = A + E if K > H
+        - Up and In Call = B - C + D + E if K <= H
+        - Down and Out Put = A - B + C - D + F if K > H
+        - Down and Out Put = F if K <= H
+        - Down and In Put = B - C + D + E if K > H
+        - Down and In Put = A + E if K <= H
+        - Up and Out Put = B - D + F if K > H
+        - Up and Out Put = A - C + F if K <= H
+        - Up and In Put = A - B + D + E if K > H
+        - Up and In Put = C + E if K <= H
+
+        The down-and-out call is the default. The formula for the double knock-out is as follows, with the lower
+        barrier L = `barrier_percentage` * S and the upper barrier U = `upper_barrier_percentage` * S:
+
+        - Double Knock Out Call = S * exp((b - r) * T) * sum(n=-Infinity..Infinity, (U^n / L^n)^mu_D *
+          (N(d_{1,n}) - N(d_{2,n})) - (L^(n + 1) / (U^n * S))^mu_D * (N(d_{3,n}) - N(d_{4,n}))) -
+          K * exp(-r * T) * sum(n=-Infinity..Infinity, (U^n / L^n)^(mu_D - 2) * (N(d_{1,n} - sigma * sqrt(T)) -
+          N(d_{2,n} - sigma * sqrt(T))) - (L^(n + 1) / (U^n * S))^(mu_D - 2) * (N(d_{3,n} - sigma * sqrt(T)) -
+          N(d_{4,n} - sigma * sqrt(T))))
+        - d_{1,n} = (ln(S * U^(2 * n) / (K_L * L^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
+        - d_{2,n} = (ln(S * U^(2 * n) / (U * L^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
+        - d_{3,n} = (ln(L^(2 * n + 2) / (K_L * S * U^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
+        - d_{4,n} = (ln(L^(2 * n + 2) / (U * S * U^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
+        - mu_D = 2 * b / sigma^2 + 1
+        - K_L = max(K, L)
+
+        K_L is the lowest price at which the call pays; the put is priced the same way over the prices between L
+        and min(K, U). With t_1 = `window_share` * T for a start window, BS the Black-Scholes price over T - t_1 and
+        I_S = 1 when η * S(t_1) > η * H and 0 otherwise, the formula for the partial-time knock-out with a start
+        window is as follows:
+
+        - Start Window Knock Out = exp(-r * t_1) * (E(BS(S(t_1)) * I_S) - (H / S)^(2 * mu) * E(BS(S(t_1) * (H / S)^2) *
+          I_R))
+
+        Where I_R = 1 when η * S(t_1) * (H / S)^2 > η * H and 0 otherwise. With t_1 = (1 - `window_share`) * T for an
+        end window and KO the single barrier knock-out price above over T - t_1, the formula for the partial-time
+        knock-out with an end window is as follows:
+
+        - End Window Knock Out = exp(-r * t_1) * E(KO(S(t_1)) * I_S)
+
+        Both expectations are closed form with the bivariate normal distribution. With the soft barrier band from
+        L to U (the barrier and the soft barrier), the formula for the soft knock-out is as follows:
+
+        - Soft Knock Out = 1 / (U - L) * Integral(L, U, Knock Out(H))
+
+        Where Integral(L, U, f) is the integral of f over H from L to U. A discretely watched barrier moves away
+        from the stock price, with Δt = 1/252, 1/52 or 1/12 for daily, weekly or monthly monitoring. The formula for
+        discrete monitoring is as follows:
+
+        - H_Discrete = H * exp(0.5826 * sigma * sqrt(Delta t)) if H > S
+        - H_Discrete = H * exp(-0.5826 * sigma * sqrt(Delta t)) if H < S
+
+        The formula for every knock-in of the double, partial-time and soft barriers is as follows:
+
+        - Knock In = Black Scholes Price - Knock Out
 
         Where S is the stock price (the traded close on the pricing date), K is the strike
         price, H is the barrier, r is the continuously compounded risk-free rate, q is the
         continuous dividend yield (ln(1 + dividend yield)), σ is the annualized volatility (the
         standard deviation of the daily returns over the trailing 252 trading days times √252),
         T is the time to expiration in years (days / 365), N is the cumulative standard normal
-        distribution and the Rebate defaults to 0.
+        distribution and the rebate defaults to 0.
 
         A useful identity is in-out parity: without a rebate, a knock-in option plus its
         corresponding knock-out option (same direction and barrier) equals the price of
@@ -3012,27 +3167,58 @@ class PricingOptions:
           times more precise than a plain simulation. A continuous average is approximated by a number of
           fixings.
 
-        The formula is as follows:
+        The formula for the geometric average is as follows:
 
-        - Geometric: E[ln G] = ln S + (b - σ²/2) * T / 2 and Var[ln G] = σ² * T / 3 for a continuous average,
-          E[ln G] = ln S + (b - σ²/2) * T * (n + 1) / (2n) and Var[ln G] = σ² * T * (n + 1)(2n + 1) / (6n²) for
-          n fixings, Call = e^(-rT) * (e^(E[ln G] + Var[ln G] / 2) * N(d1) - K * N(d2)),
-          d1 = (E[ln G] - ln K + Var[ln G]) / √Var[ln G], d2 = d1 - √Var[ln G]
-        - Turnbull-Wakeman: M1 = E[A] / S, M2 = E[A²] / S², F_A = S * M1, v = ln(M2 / M1²),
-          Call = e^(-rT) * (F_A * N(d1) - K * N(d2)), d1 = (ln(F_A / K) + v / 2) / √v, d2 = d1 - √v,
-          with M1 = (e^(bT) - 1) / (bT) and M2 = 2 / T² * ∫_0^T e^(bt) * (e^((b + σ²)t) - 1) / (b + σ²) dt for a
-          continuous average and M1 = Σ e^(b t_i) / n, M2 = Σ_i Σ_j e^(b(t_i + t_j) + σ² min(t_i, t_j)) / n²
-          for fixings t_i = iT / n
-        - Curran: μ_i = ln S + (b - σ²/2) * t_i, σ_i² = σ² * t_i, μ_G = Σ μ_i / n,
-          σ_G² = σ² * Σ_i Σ_j min(t_i, t_j) / n², σ_iG = σ² * Σ_j min(t_i, t_j) / n,
-          K̂ = 2K - Σ e^(μ_i + σ_iG / σ_G² * (ln K - μ_G) + (σ_i² - σ_iG² / σ_G²) / 2) / n,
-          Call = e^(-rT) * [Σ e^(μ_i + σ_i² / 2) * N((μ_G - ln K̂) / σ_G + σ_iG / σ_G) / n - K * N((μ_G - ln K̂) / σ_G)],
-          with integrals over [0, T] in place of the sums for a continuous average
-        - Monte Carlo: S(t_i) = S(t_i-1) * e^((b - σ²/2) * Δt + σ * √Δt * Z) at n fixings (time_steps for a
-          continuous average), Y = e^(-rT) * max(A - K, 0) and X = e^(-rT) * max(G - K, 0) per path,
-          Call = MEAN(Y) - β * (MEAN(X) - Geometric Call), β = Cov(Y, X) / Var(X) (ddof=1)
-        - Put = Call - e^(-rT) * (E[A] - K) by put-call parity of the average (the geometric put and the
-          Monte Carlo put are priced directly)
+        - E(ln G) = ln(S) + (b - sigma^2 / 2) * T / 2 if n = Infinity
+        - Var(ln G) = sigma^2 * T / 3 if n = Infinity
+        - E(ln G) = ln(S) + (b - sigma^2 / 2) * T * (n + 1) / (2 * n) if n < Infinity
+        - Var(ln G) = sigma^2 * T * (n + 1) * (2 * n + 1) / (6 * n^2) if n < Infinity
+        - Call = exp(-r * T) * (exp(E(ln G) + Var(ln G) / 2) * N(d_1) - K * N(d_2))
+        - d_1 = (E(ln G) - ln(K) + Var(ln G)) / sqrt(Var(ln G))
+        - d_2 = d_1 - sqrt(Var(ln G))
+
+        Where n = Infinity stands for a continuous average. The formula for Turnbull-Wakeman is as follows:
+
+        - M_1 = E(A) / S
+        - M_2 = E(A^2) / S^2
+        - F_A = S * M_1
+        - v = ln(M_2 / M_1^2)
+        - Call = exp(-r * T) * (F_A * N(d_1) - K * N(d_2))
+        - d_1 = (ln(F_A / K) + v / 2) / sqrt(v)
+        - d_2 = d_1 - sqrt(v)
+        - M_1 = (exp(b * T) - 1) / (b * T) if n = Infinity
+        - M_2 = 2 / T^2 * Integral(0, T, exp(b * t) * (exp((b + sigma^2) * t) - 1) / (b + sigma^2)) if n = Infinity
+        - M_1 = sum(i=1..n, exp(b * t_i)) / n if n < Infinity
+        - M_2 = sum(i=1..n, sum(j=1..n, exp(b * (t_i + t_j) + sigma^2 * min(t_i, t_j)))) / n^2 if n < Infinity
+
+        Where t_i = i * T / n are the fixings and Integral(0, T, f) is the integral of f over t from 0 to T. The
+        formula for Curran is as follows:
+
+        - mu_i = ln(S) + (b - sigma^2 / 2) * t_i
+        - sigma_i^2 = sigma^2 * t_i
+        - mu_G = sum(i=1..n, mu_i) / n
+        - sigma_G^2 = sigma^2 * sum(i=1..n, sum(j=1..n, min(t_i, t_j))) / n^2
+        - sigma_{i,G} = sigma^2 * sum(j=1..n, min(t_i, t_j)) / n
+        - K_hat = 2 * K - sum(i=1..n, exp(mu_i + sigma_{i,G} / sigma_G^2 * (ln(K) - mu_G) +
+          (sigma_i^2 - sigma_{i,G}^2 / sigma_G^2) / 2)) / n
+        - Call = exp(-r * T) * (sum(i=1..n, exp(mu_i + sigma_i^2 / 2) * N((mu_G - ln(K_hat)) / sigma_G +
+          sigma_{i,G} / sigma_G)) / n - K * N((mu_G - ln(K_hat)) / sigma_G))
+
+        With integrals over [0, T] in place of the sums for a continuous average. The Monte Carlo method simulates n
+        fixings (`time_steps` for a continuous average) and uses the geometric option as control variate. The
+        formula for the Monte Carlo method is as follows:
+
+        - S(t_i) = S(t_{i-1}) * exp((b - sigma^2 / 2) * Delta t + sigma * sqrt(Delta t) * Z)
+        - Y = exp(-r * T) * max(A - K, 0)
+        - X = exp(-r * T) * max(G - K, 0)
+        - Call = mean(Y) - beta * (mean(X) - Geometric Call)
+        - beta = cov(Y, X) / var(X)
+
+        Where Y and X are the payoffs per path and cov and var are sample estimates (ddof=1). The geometric put and
+        the Monte Carlo put are priced directly; the other puts follow from put-call parity of the average. The
+        formula for the put is as follows:
+
+        - Put = Call - exp(-r * T) * (E(A) - K)
 
         Where S is the stock price (the traded close on the pricing date), K is the strike price, r is the
         continuously compounded risk-free rate, q is the continuous dividend yield (ln(1 + dividend yield)),
@@ -3322,30 +3508,56 @@ class PricingOptions:
 
         The options start on the pricing date, so the highest and lowest price so far are the stock price.
 
-        The formula is as follows:
+        Every case shares x and the Correction, with E the extreme so far. The formula is as follows:
 
-        - x = (ln(S / E) + (b + σ² / 2) * T) / (σ√T), with E the extreme so far: E = max(S, K) for a fixed call,
-          min(S, K) for a fixed put and S for a floating strike
-        - Fixed Call = e^(-rT) * (E - K) + S * e^((b - r)T) * N(x) - E * e^(-rT) * N(x - σ√T)
-          + S * e^(-rT) * σ² / (2b) * [-(S / E)^(-2b / σ²) * N(x - 2b√T / σ) + e^(bT) * N(x)]
-        - Fixed Put = e^(-rT) * (K - E) - S * e^((b - r)T) * N(-x) + E * e^(-rT) * N(-x + σ√T)
-          + S * e^(-rT) * σ² / (2b) * [(S / E)^(-2b / σ²) * N(-x + 2b√T / σ) - e^(bT) * N(-x)]
-        - Floating Call = S * e^((b - r)T) * N(x) - E * e^(-rT) * N(x - σ√T)
-          + S * e^(-rT) * σ² / (2b) * [(S / E)^(-2b / σ²) * N(-x + 2b√T / σ) - e^(bT) * N(-x)]
-        - Floating Put = E * e^(-rT) * N(-x + σ√T) - S * e^((b - r)T) * N(-x)
-          + S * e^(-rT) * σ² / (2b) * [-(S / E)^(-2b / σ²) * N(x - 2b√T / σ) + e^(bT) * N(x)]
-        - Partial Fixed, watched from t1 = (1 - Lookback Period) * T: e^(-r t1) * E[Fixed(S(t1), T - t1)], in closed
-          form with the bivariate normal distribution
-        - Partial Floating, watched up to t1 = Lookback Period * T: S * e^((b - r) t1) * E'[c(e^(-X), T - t1)] for a call,
-          with c the Black-Scholes call on a unit stock price and X = ln(S(t1) / S_min(t1)), which is distributed as the
-          running maximum of a Brownian motion with drift b + σ² / 2 (time reversal), integrated over its density
+        - x = (ln(S / E) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
+        - where Correction(s) = s * sigma^2 / (2 * b) * (exp(b * T) * N(s * x) - (S / E)^(-2 * b / sigma^2) *
+          N(s * (x - 2 * b * sqrt(T) / sigma)))
+
+        The formula for the fixed strike call is as follows:
+
+        - E = max(S, K)
+        - Fixed Call = exp(-r * T) * (E - K) + S * exp((b - r) * T) * N(x) - E * exp(-r * T) * N(x - sigma * sqrt(T)) +
+          S * exp(-r * T) * Correction(1)
+
+        The formula for the fixed strike put is as follows:
+
+        - E = min(S, K)
+        - Fixed Put = exp(-r * T) * (K - E) - S * exp((b - r) * T) * N(-x) + E * exp(-r * T) * N(-x + sigma * sqrt(T)) +
+          S * exp(-r * T) * Correction(-1)
+
+        The formula for the floating strike call is as follows:
+
+        - E = S
+        - Floating Call = S * exp((b - r) * T) * N(x) - E * exp(-r * T) * N(x - sigma * sqrt(T)) +
+          S * exp(-r * T) * Correction(-1)
+
+        The formula for the floating strike put is as follows:
+
+        - E = S
+        - Floating Put = E * exp(-r * T) * N(-x + sigma * sqrt(T)) - S * exp((b - r) * T) * N(-x) +
+          S * exp(-r * T) * Correction(1)
+
+        A partial fixed strike lookback is watched from t_1 = (1 - `lookback_period`) * T and is the fixed strike
+        price above over T - t_1 at the stock price S(t_1), in closed form with the bivariate normal distribution.
+        The formula for the partial fixed strike lookback is as follows:
+
+        - Partial Fixed = exp(-r * t_1) * E(Fixed(S(t_1), T - t_1))
+
+        A partial floating strike lookback is watched up to t_1 = `lookback_period` * T. Its call takes c, the
+        Black-Scholes call on a unit stock price, at the strike exp(-X), with X = ln(S(t_1) / S_min(t_1)), which is
+        distributed as the running maximum of a Brownian motion with drift b + σ² / 2 (time reversal); the
+        expectation is integrated over its density. The formula for the partial floating strike call is as
+        follows:
+
+        - Partial Floating Call = S * exp((b - r) * t_1) * E(c(exp(-X), T - t_1))
 
         Where S is the stock price (the traded close on the pricing date), K is the strike price, r is the
         continuously compounded risk-free rate, q is the continuous dividend yield (ln(1 + dividend yield)),
         b = r - q is the cost of carry, σ is the annualized volatility (the standard deviation of the daily returns
-        over the trailing 252 trading days times √252), T is the time to expiration in years (days / 365) and N is
-        the cumulative standard normal distribution. Where b = 0 the formulas are taken at b = ±0.00001 and
-        averaged, which equals their limit to within O(b²).
+        over the trailing 252 trading days times √252), T is the time to expiration in years (days / 365), E() in the
+        partial lookbacks is the risk-neutral expectation and N is the cumulative standard normal distribution.
+        Where b = 0 the formulas are taken at b = ±0.00001 and averaged, which equals their limit to within O(b²).
 
         See: Goldman, M. B., Sosin, H. B., & Gatto, M. A. (1979), "Path Dependent Options: Buy at the Low, Sell at
         the High", The Journal of Finance, 34(5), 1111-1127; Conze, A., & Viswanathan (1991), "Path Dependent
@@ -3584,19 +3796,31 @@ class PricingOptions:
         is the discounted risk-neutral probability of touching the barrier, so with a cash payout of 1 and the
         discounting removed it reads as that probability.
 
-        The formula is as follows:
+        The cash payout defaults to 1. The formula for the single barrier is as follows:
 
-        - P(touch) = N(η(h - νT) / (σ√T)) + (H / S)^(2μ) * N(η(h + νT) / (σ√T))
-        - One-touch, paid at expiration = Cash * e^(-rT) * P(touch), with Cash defaulting to 1
-        - One-touch, paid at the hit = Cash * [(H / S)^(μ + λ) * N(ηz) + (H / S)^(μ - λ) * N(ηz - 2ηλσ√T)],
-          z = h / (σ√T) + λσ√T
-        - No-touch = Cash * e^(-rT) * (1 - P(touch))
-        - P(stay) = Σ_n [e^(2nZν / σ²) * (N((u - 2nZ - νT) / (σ√T)) - N((l - 2nZ - νT) / (σ√T)))
-          - e^(2ν(l - nZ) / σ²) * (N((u - 2l + 2nZ - νT) / (σ√T)) - N((-l + 2nZ - νT) / (σ√T)))]
-        - Double no-touch = Cash * e^(-rT) * P(stay)
-        - Double one-touch = Cash * e^(-rT) * (1 - P(stay))
-        - Discrete monitoring: H → H * e^(0.5826 * σ * √Δt) for a barrier above and H * e^(-0.5826 * σ * √Δt) for
-          one below the stock price, with Δt = 1/252, 1/52 or 1/12 (Broadie, Glasserman & Kou, 1997)
+        - P_Touch = N(eta * (h - nu * T) / (sigma * sqrt(T))) + (H / S)^(2 * mu) *
+          N(eta * (h + nu * T) / (sigma * sqrt(T)))
+        - One Touch at Expiration = `cash_payout` * exp(-r * T) * P_Touch
+        - One Touch at Hit = `cash_payout` * ((H / S)^(mu + lambda) * N(eta * z) + (H / S)^(mu - lambda) *
+          N(eta * z - 2 * eta * lambda * sigma * sqrt(T)))
+        - z = h / (sigma * sqrt(T)) + lambda * sigma * sqrt(T)
+        - No Touch = `cash_payout` * exp(-r * T) * (1 - P_Touch)
+
+        The formula for the double barrier is as follows:
+
+        - P_Stay = sum(n=-Infinity..Infinity, exp(2 * n * Z * nu / sigma^2) *
+          (N((u - 2 * n * Z - nu * T) / (sigma * sqrt(T))) - N((l - 2 * n * Z - nu * T) / (sigma * sqrt(T)))) -
+          exp(2 * nu * (l - n * Z) / sigma^2) * (N((u - 2 * l + 2 * n * Z - nu * T) / (sigma * sqrt(T))) -
+          N((-l + 2 * n * Z - nu * T) / (sigma * sqrt(T)))))
+        - Double No Touch = `cash_payout` * exp(-r * T) * P_Stay
+        - Double One Touch = `cash_payout` * exp(-r * T) * (1 - P_Stay)
+
+        A discretely watched barrier moves away from the stock price, with Δt = 1/252, 1/52 or 1/12 for daily,
+        weekly or monthly monitoring (Broadie, Glasserman & Kou, 1997). The formula for discrete monitoring is as
+        follows:
+
+        - H_Discrete = H * exp(0.5826 * sigma * sqrt(Delta t)) if H > S
+        - H_Discrete = H * exp(-0.5826 * sigma * sqrt(Delta t)) if H < S
 
         Where S is the stock price (the traded close on the pricing date), H is the barrier, h = ln(H / S),
         l = ln(L / S) and u = ln(U / S) with L and U the lower and upper barrier, Z = u - l, r is the continuously
@@ -3604,9 +3828,9 @@ class PricingOptions:
         μ = ν / σ², λ = √(μ² + 2r / σ²), η = 1 for a barrier below and -1 for one above the stock price, σ is the
         annualized volatility (the standard deviation of the daily returns over the trailing 252 trading days times
         √252), T is the time to expiration in years (days / 365) and N is the cumulative standard normal
-        distribution. P(stay) is the probability of staying between the barriers from the method of images,
-        summed until its terms are below machine precision; Hui (1996) writes the same probability as a sine
-        series.
+        distribution. P_Touch is the probability of touching the barrier and P_Stay the probability of staying
+        between the barriers from the method of images, summed until its terms are below machine precision; Hui
+        (1996) writes the same probability as a sine series.
 
         See: Reiner, E., & Rubinstein, M. (1991), "Unscrambling the Binary Code", Risk, 4(9), 75-83; Hui, C. H.
         (1996), "One-Touch Double Barrier Binary Option Values", Applied Financial Economics, 6(4), 343-346;
@@ -3861,10 +4085,11 @@ class PricingOptions:
 
         The formula is as follows:
 
-        - t = Choice Period * T
-        - d = (ln(S / K) + (r - q + σ² / 2) * T) / (σ√T)
-        - y = (ln(S / K) + (r - q) * T + σ² * t / 2) / (σ√t)
-        - Chooser = S * e^(-qT) * N(d) - K * e^(-rT) * N(d - σ√T) - S * e^(-qT) * N(-y) + K * e^(-rT) * N(-y + σ√t)
+        - t = `choice_period` * T
+        - d = (ln(S / K) + (r - q + sigma^2 / 2) * T) / (sigma * sqrt(T))
+        - y = (ln(S / K) + (r - q) * T + sigma^2 * t / 2) / (sigma * sqrt(t))
+        - Chooser = S * exp(-q * T) * N(d) - K * exp(-r * T) * N(d - sigma * sqrt(T)) - S * exp(-q * T) * N(-y) +
+          K * exp(-r * T) * N(-y + sigma * sqrt(t))
 
         Where S is the stock price (the traded close on the pricing date), K is the strike price, r is the
         continuously compounded risk-free rate, q is the continuous dividend yield (ln(1 + dividend yield)), σ is the
@@ -4081,15 +4306,19 @@ class PricingOptions:
 
         The options have no strike today, so the result has a row per ticker.
 
-        The formula is as follows:
+        With t_1 = `start_period` * T and the periods from t_1 to T split in `periods` equal parts, the formula is
+        as follows:
 
-        - t1 = Start Period * T, ti = t1 + (i - 1) * (T - t1) / Periods and t(Periods + 1) = T
-        - Forward Start = Σ S * e^(-q ti) * BS(1, α, t(i+1) - ti)
-        - Performance = Σ e^(-r ti) * BS(1, α, t(i+1) - ti)
-        - BS(1, α, τ) = e^(-qτ) * N(d1) - α * e^(-rτ) * N(d1 - σ√τ) for a call and α * e^(-rτ) * N(-d1 + σ√τ)
-          - e^(-qτ) * N(-d1) for a put, d1 = (ln(1 / α) + (r - q + σ² / 2) * τ) / (σ√τ)
+        - t_i = t_1 + (i - 1) * (T - t_1) / m
+        - t_{m+1} = T
+        - Forward Start = sum(i=1..m, S * exp(-q * t_i) * BS(1, alpha, t_{i+1} - t_i))
+        - Performance = sum(i=1..m, exp(-r * t_i) * BS(1, alpha, t_{i+1} - t_i))
+        - where BS(1, alpha, tau) = exp(-q * tau) * N(d_1) - alpha * exp(-r * tau) * N(d_1 - sigma * sqrt(tau))
+        - where BS(1, alpha, tau) = alpha * exp(-r * tau) * N(-d_1 + sigma * sqrt(tau)) - exp(-q * tau) * N(-d_1)
+        - where d_1 = (ln(1 / alpha) + (r - q + sigma^2 / 2) * tau) / (sigma * sqrt(tau))
 
-        Where S is the stock price (the traded close on the pricing date), α is the moneyness, r is the continuously
+        The first BS line is the call and the second the put. Where m is the number of periods, S is the stock price
+        (the traded close on the pricing date), α is the moneyness, r is the continuously
         compounded risk-free rate, q is the continuous dividend yield (ln(1 + dividend yield)), σ is the annualized
         volatility (the standard deviation of the daily returns over the trailing 252 trading days times √252), T is
         the time to expiration in years (days / 365) and N is the cumulative standard normal distribution. A
@@ -4327,16 +4556,22 @@ class PricingOptions:
 
         The formula is as follows, for each stock price at expiration S(T) and one unit per leg:
 
-        - Call Leg Value = MAX(S(T) - K, 0)
-        - Put Leg Value = MAX(K - S(T), 0)
+        - Call Leg Value = max(S(T) - K, 0)
+        - Put Leg Value = max(K - S(T), 0)
         - Stock Leg Value = S(T)
-        - Leg P&L = Leg Value - Premium for a long leg, Premium - Leg Value for a short leg
-        - Strategy P&L = SUM(Leg P&L) over all legs
+        - Leg PnL = Leg Value - Premium
+        - Leg PnL = Premium - Leg Value
+        - Strategy PnL = sum(l=1..L, Leg PnL_l)
 
-        Where K is the leg's strike price and the premium is the price paid (long) or received
-        (short) for the leg, or the entry price of a stock leg. The P&L is not discounted.
+        The first Leg PnL line is a long leg and the second a short leg, and L is the number of legs. Where K is the
+        leg's strike price and the premium is the price paid (long) or received (short) for the leg, or the entry
+        price of a stock leg. The P&L (PnL) is not discounted.
 
         Also known as: option strategy payoff diagram, P&L profile.
+
+        For more information, see the following book:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 12.
 
         Args:
             legs (list[dict] | None, optional): A list of leg dictionaries as described above. Must

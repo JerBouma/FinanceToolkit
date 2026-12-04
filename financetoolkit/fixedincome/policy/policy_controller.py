@@ -53,6 +53,11 @@ class PolicyFixedIncome:
 
         Also known as: euro interbank offered rate, eurozone money market.
 
+        Data source:
+        - European Central Bank, Euribor 1-month, 3-month, 6-month and 1-year, historical close, average of observations
+          through period (FM/M.U2.EUR.RT.MM.EURIBOR1MD_.HSTA to EURIBOR1YD_):
+          https://data.ecb.europa.eu/data/datasets/FM
+
         Args:
             maturities (str | list | None, optional): The maturities to retrieve, as a list or a comma-separated
                 string ("1M,3M"). Options are: "1M", "3M", "6M", "1Y", None (all four). Defaults to None.
@@ -220,6 +225,14 @@ class PolicyFixedIncome:
 
         Also known as: ECB rates, deposit facility rate.
 
+        Data source:
+        - European Central Bank, Main refinancing operations, fixed rate tenders (FM/D.U2.EUR.4F.KR.MRR_RT.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+        - European Central Bank, Marginal lending facility rate (FM/D.U2.EUR.4F.KR.MLFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+        - European Central Bank, Deposit facility rate (FM/D.U2.EUR.4F.KR.DFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+
         Args:
             rate (str, optional): The rate to return. Options are: "refinancing" (the main refinancing operations
                 rate), "lending" (the marginal lending facility rate), "deposit" (the deposit facility rate), None
@@ -364,6 +377,18 @@ class PolicyFixedIncome:
         See source: https://www.newyorkfed.org/markets/reference-rates/
 
         Also known as: Fed rates, federal funds rate, FOMC rate.
+
+        Data source:
+        - Federal Reserve Bank of New York, Effective Federal Funds Rate (EFFR):
+          https://www.newyorkfed.org/markets/reference-rates/effr
+        - Federal Reserve Bank of New York, Overnight Bank Funding Rate (OBFR):
+          https://www.newyorkfed.org/markets/reference-rates/obfr
+        - Federal Reserve Bank of New York, Tri-Party General Collateral Rate (TGCR):
+          https://www.newyorkfed.org/markets/reference-rates/tgcr
+        - Federal Reserve Bank of New York, Broad General Collateral Rate (BGCR):
+          https://www.newyorkfed.org/markets/reference-rates/bgcr
+        - Federal Reserve Bank of New York, Secured Overnight Financing Rate (SOFR):
+          https://www.newyorkfed.org/markets/reference-rates/sofr
 
         Args:
             rate (str): The rate to return. Options are: "EFFR" (Effective Federal Funds Rate), "OBFR" (Overnight

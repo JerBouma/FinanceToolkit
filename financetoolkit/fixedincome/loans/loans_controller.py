@@ -92,13 +92,15 @@ class LoansFixedIncome:
 
         The loan is an annuity, repaid in equal payments. The formula is as follows:
 
-        - Payment = L * r / (1 - (1 + r)^-n), or L / n when r is zero
+        - Payment = L * r / (1 - (1 + r)^(-n)) if r != 0
+        - Payment = L / n if r = 0
         - Total Interest = Payment * n - L
         - First Payment Interest = L * r
-        - Change = Payment / Payment(first date) - 1
+        - Change = Payment / Payment_0 - 1
 
         Where:
 
+        - Payment_0 = Payment on the first date
         - L = Principal, the amount borrowed
         - r = Rate / payments per year, the rate per payment
         - n = years * payments per year, the number of payments
@@ -112,6 +114,17 @@ class LoansFixedIncome:
 
         Also known as: mortgage payment, monthly payment, annuity payment, mortgage calculator,
         loan calculator, cost of a mortgage.
+
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
 
         Args:
             principal (float, optional): The amount borrowed, above 0. Defaults to 400,000.
@@ -193,11 +206,13 @@ class LoansFixedIncome:
 
         The loan is an annuity, repaid in equal payments. The formula is as follows:
 
-        - Affordable Loan = P * (1 - (1 + r)^-n) / r, or P * n when r is zero
-        - Change = Affordable Loan / Affordable Loan(first date) - 1
+        - Affordable Loan = P * (1 - (1 + r)^(-n)) / r if r != 0
+        - Affordable Loan = P * n if r = 0
+        - Change = Affordable Loan / Affordable Loan_0 - 1
 
         Where:
 
+        - Affordable Loan_0 = Affordable Loan on the first date
         - P = Payment per period
         - r = Rate / payments per year, the rate per payment
         - n = years * payments per year, the number of payments
@@ -210,6 +225,17 @@ class LoansFixedIncome:
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
         capacity, loan amount from payment.
+
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
 
         Args:
             payment (float | None, optional): The payment per period, above 0. Defaults to None, the
@@ -300,7 +326,8 @@ class LoansFixedIncome:
 
         - Interest(k) = Balance(k - 1) * r
         - Principal(k) = Payment - Interest(k)
-        - Balance(k) = Balance(k - 1) - Principal(k), with Balance(0) = L
+        - Balance(k) = Balance(k - 1) - Principal(k)
+        - Balance(0) = L
 
         Where L is the principal, r = Rate / payments per year the rate per payment and Payment
         the annuity payment of `get_loan_payment`. US mortgage rates are quoted as a nominal
@@ -311,6 +338,17 @@ class LoansFixedIncome:
 
         Also known as: amortization table, mortgage schedule, repayment schedule, interest and
         principal per payment, remaining balance.
+
+        For more information, see the following book:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
 
         Args:
             principal (float, optional): The amount borrowed, above 0. Defaults to 400,000.

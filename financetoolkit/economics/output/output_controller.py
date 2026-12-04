@@ -2,8 +2,13 @@
 
 __docformat__ = "google"
 
-from financetoolkit.economics.helpers import buffered_start_date, validate_period
+from financetoolkit.economics.helpers import (
+    buffered_start_date,
+    check_period_type,
+    validate_period,
+)
 from financetoolkit.economics.sources import (
+    bea_model,
     eurostat_model,
     gmdb_model,
     imf_model,
@@ -30,7 +35,7 @@ logger = get_logger()
 @track_sources
 class OutputEconomics:
     """
-    National accounts and trade: GDP, its growth and deflator, real GDP per capita, the output gap, consumption, investment, exports, imports, the trade balance, the current account, the net international investment position and foreign exchange reserves.
+    National accounts and trade: GDP, its growth and deflator, real GDP per capita, the output gap, corporate profits, consumption, investment, exports, imports, the trade balance, the current account, the net international investment position and foreign exchange reserves.
     """
 
     @staticmethod
@@ -96,6 +101,12 @@ class OutputEconomics:
 
         Also known as: GDP, national income, economic growth, real GDP, real GDP in USD, cross-country comparable GDP.
 
+        Data source:
+        - Global Macro Database, Nominal and real GDP (nGDP, rGDP, nGDP_USD, rGDP_USD):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Annual GDP per head, US dollars, current PPPs (DSD_NAMAIN10@DF_TABLE1_EXPENDITURE_HCPC, B1GQ_POP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NAMAIN10%40DF_TABLE1_EXPENDITURE_HCPC&df[ag]=OECD.SDD.NAD
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             inflation_adjusted (bool, optional): Whether to return the inflation adjusted data. Defaults to False.
@@ -106,8 +117,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -229,10 +242,10 @@ class OutputEconomics:
 
         The growth is the source's own figure, published in percent and divided by 100 here.
 
-        The formula is as follows:
+        The formula is as follows, the first line quarter on quarter (the default) and the second year over year:
 
-        - GDP Growth (quarter on quarter) = Real GDP (t) / Real GDP (t-1) - 1
-        - GDP Growth (year over year) = Real GDP (t) / Real GDP (t-4) - 1
+        - GDP Growth = Real GDP / Real GDP(t-1) - 1
+        - GDP Growth = Real GDP / Real GDP(t-4) - 1
 
         Where Real GDP is the seasonally and calendar adjusted GDP in chain-linked volumes.
 
@@ -240,6 +253,16 @@ class OutputEconomics:
 
         Also known as: GDP growth, real GDP growth, economic growth, quarter-on-quarter
         growth.
+
+        Data source:
+        - Eurostat, GDP and main components, quarterly, chain linked volumes (namq_10_gdp, B1GQ):
+          https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table
+        - Office for National Statistics, GDP quarter on quarter growth, chained volume measures (IHYQ):
+          https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyq/qna
+        - Office for National Statistics, GDP year on year growth, chained volume measures (IHYR):
+          https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyr/qna
+        - OECD, Quarterly GDP growth, expenditure approach (DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_OECD, B1GQ):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NAMAIN1%40DF_QNA_EXPENDITURE_GROWTH_OECD&df[ag]=OECD.SDD.NAD
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -250,8 +273,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -369,6 +394,10 @@ class OutputEconomics:
 
         Also known as: GDP deflator, implicit price deflator.
 
+        Data source:
+        - Global Macro Database, GDP deflator (deflator):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -376,8 +405,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -472,15 +503,20 @@ class OutputEconomics:
         rather than dividing GDP by population manually, which avoids subtle mismatches that can arise
         from differences in population coverage or timing between the two underlying series.
 
+        The GDP is in national currency at constant prices, or in US dollars as converted by the Global Macro Database.
+
         The formula is as follows:
 
-        - Real GDP per Capita = Real Gross Domestic Product / Population, in national currency at constant
-          prices, or in US dollars as converted by the Global Macro Database
+        - Real GDP per Capita = Real Gross Domestic Product / Population
 
         Data comes from the Global Macro Database (GMDB), further information about the
         variable can be found within https://www.globalmacrodata.com/documentation.html
 
         Also known as: real GDP per capita, real income per capita, standard of living.
+
+        Data source:
+        - Global Macro Database, Real GDP per capita (rGDP_pc, rGDP_pc_USD):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -490,8 +526,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -590,9 +628,9 @@ class OutputEconomics:
 
         The output gap is the OECD's own estimate (the source's figure, divided by 100 here).
 
-        The formula is as follows:
+        Both GDP measures are in real terms. The formula is as follows:
 
-        - Output Gap = (Actual GDP - Potential GDP) / Potential GDP, with both GDP measures in real terms
+        - Output Gap = (Actual GDP - Potential GDP) / Potential GDP
 
         This data is only available on a yearly basis, since the OECD Economic Outlook is
         published as a set of annual projections and estimates.
@@ -612,6 +650,10 @@ class OutputEconomics:
 
         Also known as: business cycle gap, GDP gap.
 
+        Data source:
+        - OECD, Economic Outlook, output gap of the total economy (DSD_EO@DF_EO, GAP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_EO%40DF_EO&df[ag]=OECD.ECO.MAD
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -619,8 +661,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -713,6 +757,11 @@ class OutputEconomics:
         Also known as: final consumption expenditure, household consumption, private
         consumption, government consumption.
 
+        Data source:
+        - Global Macro Database, Total, household and government consumption, GDP deflator (cons, hcons, gcons, cons_USD,
+          deflator):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             inflation_adjusted (bool, optional): Whether to return the inflation adjusted data. Defaults to False.
@@ -725,8 +774,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -842,13 +893,18 @@ class OutputEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The consumption is the total (households, the non-profit institutions serving them and the government), household
+        or government part selected (the total by default).
+
         The formula is as follows:
 
-        - Consumption to GDP Ratio = Final Consumption Expenditure / Nominal GDP, with the total (households, the
-          non-profit institutions serving them and the government), household or government part selected
-          (the total by default)
+        - Consumption to GDP Ratio = Final Consumption Expenditure / Nominal GDP
 
         Also known as: consumption share of GDP.
+
+        Data source:
+        - Global Macro Database, Total, household and government consumption to GDP (cons_GDP, hcons_GDP, gcons_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -860,8 +916,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -958,6 +1016,10 @@ class OutputEconomics:
 
         Also known as: total investment, capital formation.
 
+        Data source:
+        - Global Macro Database, Investment (inv, inv_USD):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             usd (bool, optional): Whether to return the values in millions of US dollars, converted by the Global Macro Database, instead of millions of national currency, which makes levels comparable across countries. Defaults to False.
@@ -966,8 +1028,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1066,10 +1130,14 @@ class OutputEconomics:
 
         The formula is as follows:
 
-        - Investment to GDP Ratio = Gross Capital Formation / Nominal GDP, with Gross Capital Formation = Gross Fixed
-          Capital Formation + Change in Inventories
+        - Investment to GDP Ratio = Gross Capital Formation / Nominal GDP
+        - where Gross Capital Formation = Gross Fixed Capital Formation + Change in Inventories
 
         Also known as: investment rate.
+
+        Data source:
+        - Global Macro Database, Investment to GDP (inv_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1078,8 +1146,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1173,6 +1243,10 @@ class OutputEconomics:
 
         Also known as: gross fixed capital formation, capital investment.
 
+        Data source:
+        - Global Macro Database, Gross fixed capital formation (finv, finv_USD):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             usd (bool, optional): Whether to return the values in millions of US dollars, converted by the Global Macro Database, instead of millions of national currency, which makes levels comparable across countries. Defaults to False.
@@ -1181,8 +1255,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1279,6 +1355,10 @@ class OutputEconomics:
 
         Also known as: investment to GDP ratio.
 
+        Data source:
+        - Global Macro Database, Gross fixed capital formation to GDP (finv_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -1286,8 +1366,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1384,6 +1466,10 @@ class OutputEconomics:
 
         Also known as: exports, trade exports.
 
+        Data source:
+        - Global Macro Database, Exports (exports, exports_USD):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             usd (bool, optional): Whether to return the values in millions of US dollars, converted by the Global Macro Database, instead of millions of national currency, which makes levels comparable across countries. Defaults to False.
@@ -1392,8 +1478,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1493,6 +1581,10 @@ class OutputEconomics:
 
         Also known as: exports to GDP ratio, trade openness.
 
+        Data source:
+        - Global Macro Database, Exports to GDP (exports_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -1500,8 +1592,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1597,6 +1691,10 @@ class OutputEconomics:
 
         Also known as: imports, trade imports.
 
+        Data source:
+        - Global Macro Database, Imports (imports, imports_USD):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             usd (bool, optional): Whether to return the values in millions of US dollars, converted by the Global Macro Database, instead of millions of national currency, which makes levels comparable across countries. Defaults to False.
@@ -1605,8 +1703,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1712,6 +1812,10 @@ class OutputEconomics:
 
         Also known as: imports to GDP ratio.
 
+        Data source:
+        - Global Macro Database, Imports to GDP (imports_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -1719,8 +1823,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1795,6 +1901,143 @@ class OutputEconomics:
         )
 
     @handle_errors
+    def get_corporate_profits(
+        self,
+        period: str | None = None,
+        share_of_income: bool = False,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the US corporate profits of the national accounts: what all US corporations earn from current production,
+        before and after tax, in billions of dollars or as a share of national income, the profit cycle.
+
+        Corporate profits with inventory valuation and capital consumption adjustments are the national accounts'
+        measure of profits from current production: the inventory valuation adjustment takes out the gains and losses
+        from holding inventories at changing prices, and the capital consumption adjustment replaces the depreciation
+        the tax code allows with depreciation at current cost over the assets' economic lives. Profits before tax
+        leave both adjustments out, so they follow company accounts and the S&P 500's earnings more closely. Profits
+        as a share of gross domestic income, the profit share, rise in recoveries and peak before recessions, when
+        labour costs and interest squeeze margins.
+
+        - U.S. Bureau of Economic Analysis. NIPA Handbook: Concepts and Methods of the U.S. National Income and
+          Product Accounts, chapter 13, "Corporate Profits".
+
+        The formula is as follows:
+
+        - Corporate Profits = Profits Before Tax + Inventory Valuation Adjustment + Capital Consumption Adjustment
+        - Profits After Tax = Corporate Profits - Taxes on Corporate Income
+        - Profit Share = Profits / Gross Domestic Income
+
+        The data is the Bureau of Economic Analysis's (NIPA table 1.12, lines 13, 15 and 43, and table 1.10, line 1),
+        quarterly from 1947, seasonally adjusted at annual rates (a quarter's profits times four); a year is the
+        average of its quarters, for complete years only. Profits include those the rest of the world pays US
+        corporations and exclude those US subsidiaries of foreign companies send abroad.
+
+        See definition: https://www.bea.gov/data/income-saving/corporate-profits
+
+        Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
+        profit share, profit margin of the economy.
+
+        Data source:
+        - U.S. Bureau of Economic Analysis, NIPA corporate profits and gross domestic income (A051RC, A053RC, A551RC,
+          A261RC):
+          https://www.bea.gov/data/income-saving/corporate-profits
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "quarterly" (quarterly data),
+                "yearly" (yearly data). Defaults to None, which is quarterly.
+            share_of_income (bool, optional): Whether to return the profits as a share of gross domestic income
+                instead of in billions of dollars. Defaults to False.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average).
+                Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods.
+                Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                full history from 1947, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Corporate Profits, Profits Before Tax and Profits After Tax, in billions of dollars at
+            an annual rate or as decimals of gross domestic income, indexed by quarter or year.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2025-01-01', end_date='2026-09-30')
+
+        economics.get_corporate_profits(share_of_income=True)
+        ```
+
+        Which returns:
+
+        |        |   Corporate Profits |   Profits Before Tax |   Profits After Tax |
+        |:-------|--------------------:|---------------------:|--------------------:|
+        | 2025Q1 |              0.1286 |               0.1313 |              0.1085 |
+        | 2025Q2 |              0.1272 |               0.1305 |              0.1071 |
+        | 2025Q3 |              0.13   |               0.1361 |              0.1092 |
+        | 2025Q4 |              0.1348 |               0.1412 |              0.1133 |
+        | 2026Q1 |              0.1349 |               0.1458 |              0.1123 |
+        | 2026Q2 |              0.1439 |               0.1562 |              0.1185 |
+        | 2026Q3 |              0.1479 |               0.1598 |              0.1212 |
+        """
+        check_period_type(period)
+        period = validate_period(
+            self._default_period(period, "quarterly"),
+            ["quarterly", "yearly"],
+            "corporate profits",
+        )
+
+        profits = bea_model.get_corporate_profits()
+
+        if period == "yearly":
+            quarters = profits.groupby(profits.index.asfreq("Y"))
+            profits = quarters.mean().where(quarters.count() == 4)  # noqa: PLR2004
+
+        income = profits.pop("Gross Domestic Income")
+        if share_of_income:
+            profits = profits.div(income, axis="index")
+
+        return finalize_dataset(
+            dataset=profits,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Corporate Profits",
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_trade_balance(
         self,
         countries: list[str] | str | None = None,
@@ -1816,10 +2059,11 @@ class OutputEconomics:
         A positive trade balance (a "trade surplus") means a country exports more than it imports, while a negative
         trade balance (a "trade deficit") means a country imports more than it exports.
 
+        Both are the Global Macro Database's figures in millions of national currency (or of US dollars).
+
         The formula is as follows:
 
-        - Trade Balance = Exports of Goods and Services - Imports of Goods and Services, both the Global Macro
-          Database's figures in millions of national currency (or of US dollars)
+        - Trade Balance = Exports of Goods and Services - Imports of Goods and Services
 
         The balance is annual and expressed in millions of national currency, with a negative
         value marking a trade deficit and a positive value a surplus.
@@ -1829,6 +2073,10 @@ class OutputEconomics:
 
         Also known as: net exports, balance of trade.
 
+        Data source:
+        - Global Macro Database, Exports and imports (exports, imports, exports_USD, imports_USD):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             usd (bool, optional): Whether to return the values in millions of US dollars, converted by the Global Macro Database, instead of millions of national currency, which makes levels comparable across countries. Defaults to False.
@@ -1837,8 +2085,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1932,6 +2182,10 @@ class OutputEconomics:
 
         Also known as: current account, trade balance, balance of payments.
 
+        Data source:
+        - Global Macro Database, Current account balance (CA, CA_USD):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             usd (bool, optional): Whether to return the values in millions of US dollars, converted by the Global Macro Database, instead of millions of national currency, which makes levels comparable across countries. Defaults to False.
@@ -1940,8 +2194,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2048,6 +2304,10 @@ class OutputEconomics:
 
         Also known as: current account to GDP.
 
+        Data source:
+        - Global Macro Database, Current account balance to GDP (CA_GDP):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -2055,8 +2315,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2166,10 +2428,11 @@ class OutputEconomics:
           Edition (BPM6), chapter 7: https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
         - IMF International Investment Position dataset: https://data.imf.org
 
+        The position is taken at the end of the quarter (quarterly data) or the year (yearly data).
+
         The formula is as follows:
 
-        - Net International Investment Position = External Financial Assets - External Liabilities, at the end of the
-          quarter (quarterly data) or the year (yearly data)
+        - Net International Investment Position = External Financial Assets - External Liabilities
 
         Also known as: NIIP, net foreign assets, net external position, net external assets.
 
@@ -2183,8 +2446,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2304,13 +2569,16 @@ class OutputEconomics:
 
         The ratio is expressed as a decimal fraction (-0.35 for -35% of GDP).
 
+        The assets and liabilities are in US dollars, the Exchange Rate is the national currency per US dollar at the end
+        of the period and the Nominal GDP is in national currency.
+
         The formula is as follows:
 
-        - Net International Investment Position to GDP Ratio = (External Financial Assets - External Liabilities) in US
-          Dollars x National Currency per US Dollar at the End of the Period / Nominal GDP in National Currency
-        - The position is the stock at the end of the quarter or year; the GDP is summed over the four quarters up to and
-          including that quarter (not seasonally adjusted) for quarterly data or over the calendar year for
-          yearly data
+        - Net International Investment Position to GDP Ratio = (External Financial Assets - External Liabilities)
+          * Exchange Rate / Nominal GDP
+
+        The position is the stock at the end of the quarter or year; the GDP is summed over the four quarters up to and
+        including that quarter (not seasonally adjusted) for quarterly data or over the calendar year for yearly data.
 
         Also known as: NIIP to GDP, net foreign assets to GDP, net external position.
 
@@ -2324,8 +2592,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2438,6 +2708,10 @@ class OutputEconomics:
 
         Also known as: international reserves, FX reserves, official reserve assets.
 
+        Data source:
+        - World Bank, Total reserves (includes gold, current US$) (FI.RES.TOTL.CD):
+          https://data.worldbank.org/indicator/FI.RES.TOTL.CD
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -2445,8 +2719,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2554,6 +2830,10 @@ class OutputEconomics:
 
         Also known as: import cover, reserves in months of imports, reserve adequacy.
 
+        Data source:
+        - World Bank, Total reserves in months of imports (FI.RES.TOTL.MO):
+          https://data.worldbank.org/indicator/FI.RES.TOTL.MO
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -2561,8 +2841,10 @@ class OutputEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When

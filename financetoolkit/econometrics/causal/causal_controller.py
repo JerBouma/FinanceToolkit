@@ -59,12 +59,24 @@ class CausalEconometrics:
 
         The formula is as follows:
 
-        - Z = [1, exogenous tickers, instruments] and X = [1, exogenous tickers, endogenous tickers], all
-          in `column` (Return by default), the constant only when one is added
-        - Stage 1: X̂ = Z(Z'Z)⁻¹Z'X, the fitted values of each endogenous ticker regressed on Z
-        - Stage 2: β̂ = (X̂'X)⁻¹X̂'y
-        - Cov(β̂) = σ̂²·(X̂'X̂)⁻¹, with σ̂² = Σ(yₜ - xₜ'β̂)² / (n - k) (linearmodels IV2SLS with the
-          unadjusted covariance and the small-sample correction)
+        - hat(X) = Z * (Z' * Z)^(-1) * Z' * X
+        - hat(beta) = (hat(X)' * X)^(-1) * hat(X)' * y
+        - cov(hat(beta)) = hat(sigma)^2 * (hat(X)' * hat(X))^(-1)
+        - where hat(sigma)^2 = sum(t=1..n, (y_t - x_t' * hat(beta))^2) / (n - k)
+
+        Z holds a constant (when one is added), the exogenous tickers and the instruments, and X
+        the constant, the exogenous tickers and the endogenous tickers, all in `column` (Return by
+        default). The first stage fits each endogenous ticker on Z (hat(X)), the second regresses
+        y on the fitted values. The covariance is the unadjusted one with the small-sample
+        correction (linearmodels IV2SLS), with n observations and k coefficients.
+
+        For more information, see the following book:
+
+        - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
+          2nd edition, chapter 5.
+
+        Referenced against:
+        - linearmodels, IV2SLS: https://bashtage.github.io/linearmodels/iv/iv/linearmodels.iv.model.IV2SLS.html
 
         Args:
             dependent_ticker (str): The dependent (predicted) asset.
@@ -205,10 +217,22 @@ class CausalEconometrics:
 
         The formula is as follows:
 
-        - yᵢₜ = β₀ + β₁·Treatedᵢ + β₂·Postₜ + δ·(Treatedᵢ × Postₜ) + εᵢₜ, fitted by OLS with classical
-          standard errors on the stacked (ticker, date) panel of `column` (Return by default)
-        - Treatedᵢ = 1 for `treated_tickers`, Postₜ = 1 on or after `treatment_date`
-        - δ̂ = (mean(y_treated,post) - mean(y_treated,pre)) - (mean(y_control,post) - mean(y_control,pre))
+        - y_{i,t} = beta_0 + beta_1 * Treated_i + beta_2 * Post_t + delta * Treated_i * Post_t + epsilon_{i,t}
+        - hat(delta) = (mean(y_{treated,post}) - mean(y_{treated,pre})) - (mean(y_{control,post}) - mean(y_{control,pre}))
+
+        The regression is fitted by OLS with classical standard errors on the stacked (ticker,
+        date) panel of `column` (Return by default). Treated_i is 1 for `treated_tickers` and 0
+        for the control tickers, and Post_t is 1 on or after `treatment_date` and 0 before it.
+
+        For more information, see the following sources:
+
+        - Card, D. and Krueger, A.B. (1994). "Minimum Wages and Employment: A Case Study of the
+          Fast-Food Industry in New Jersey and Pennsylvania." The American Economic Review, 84(4), 772-793.
+        - Angrist, J.D. and Pischke, J.-S. (2009). "Mostly Harmless Econometrics: An Empiricist's
+          Companion." Princeton University Press, chapter 5.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
 
         Args:
             treated_tickers (str | list[str]): The asset(s) subject to the event/treatment.
@@ -368,13 +392,29 @@ class CausalEconometrics:
 
         The formula is as follows:
 
-        - x̃ₜ = xₜ - cutoff, keeping the observations with |x̃ₜ| < h, where xₜ is the running ticker's
-          `column` (Return by default) and h = `bandwidth`, or half the range of xₜ by default
-        - Each side (x̃ₜ < 0 and x̃ₜ ≥ 0): yₜ = a + b·x̃ₜ + eₜ, fitted by OLS (the uniform kernel, the
-          default) or by WLS with weights 1 - |x̃ₜ| / h (the triangular kernel)
-        - Discontinuity = a_right - a_left, with SE = √(SE(a_right)² + SE(a_left)²)
-        - t = Discontinuity / SE, with a Student-t distribution on the two sides' residual degrees of
-          freedom combined
+        - d_t = x_t - `cutoff`
+        - y_t = a + b * d_t + e_t
+        - w_t = 1 - abs(d_t) / h
+        - Discontinuity = a_right - a_left
+        - SE = sqrt(SE(a_right)^2 + SE(a_left)^2)
+        - t = Discontinuity / SE
+
+        x_t is the running ticker's `column` (Return by default), and only the observations with
+        abs(d_t) < h are kept, with h = `bandwidth`, or half the range of x_t by default. The
+        local regression is fitted separately on each side (d_t < 0 and d_t >= 0), by
+        OLS for the uniform kernel (the default) or by WLS with the weights w_t for the triangular
+        kernel. The t-statistic follows a Student-t distribution with the two sides' residual
+        degrees of freedom combined.
+
+        For more information, see the following papers:
+
+        - Imbens, G.W. and Lemieux, T. (2008). "Regression Discontinuity Designs: A Guide to Practice."
+          Journal of Econometrics, 142(2), 615-635.
+        - Lee, D.S. and Lemieux, T. (2010). "Regression Discontinuity Designs in Economics." Journal of
+          Economic Literature, 48(2), 281-355.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
 
         Args:
             dependent_ticker (str): The outcome asset.
@@ -490,15 +530,33 @@ class CausalEconometrics:
 
         The formula is as follows:
 
-        - Dₜ = 1 if the treatment ticker's `column` (Return by default) is above `treatment_threshold`
-          (0 by default), else 0
-        - e(xₜ) = 1 / (1 + exp(-xₜ'β)), a logit of Dₜ on the covariate tickers (plus a constant)
-        - Matching on ℓₜ = ln(e / (1 - e)): each treated period, in order, takes the nearest unmatched
-          control period (one-to-one, without replacement) if |ℓ_treated - ℓ_control| ≤ caliper, which
-          defaults to 0.2 × the standard deviation (ddof=1) of ℓ
-        - ATT = (1 / m)·Σ(y_treated - y_control) over the m matched pairs
-        - SE = std(y_treated - y_control, ddof=1) / √m, with a Student-t distribution with m - 1 degrees
-          of freedom
+        - D_t = 1 if Treatment_t > `treatment_threshold`
+        - D_t = 0 if Treatment_t <= `treatment_threshold`
+        - e(x_t) = 1 / (1 + exp(-x_t' * beta))
+        - ell_t = ln(e(x_t) / (1 - e(x_t)))
+        - Default Caliper = 0.2 * std(ell)
+        - ATT = sum(j=1..m, y_{treated,j} - y_{control,j}) / m
+        - SE = std(y_treated - y_control) / sqrt(m)
+
+        Treatment_t is the treatment ticker's `column` (Return by default) and
+        `treatment_threshold` is 0 by default. The propensity score e(x_t) is a logit of D_t on
+        the covariate tickers plus a constant. Matching is on the logit ell_t: each treated
+        period, in order, takes the nearest unmatched control period (one-to-one, without
+        replacement) if abs(ell_treated - ell_control) <= caliper, with the default caliper
+        above (standard deviation with ddof=1). The m matched pairs give the ATT; its standard
+        error uses ddof=1 and the t-statistic a Student-t distribution with m - 1 degrees of
+        freedom.
+
+        For more information, see the following papers:
+
+        - Rosenbaum, P.R. and Rubin, D.B. (1983). "The Central Role of the Propensity Score in
+          Observational Studies for Causal Effects." Biometrika, 70(1), 41-55.
+        - Austin, P.C. (2011). "Optimal Caliper Widths for Propensity-Score Matching When Estimating
+          Differences in Means and Differences in Proportions in Observational Studies." Pharmaceutical
+          Statistics, 10(2), 150-161.
+
+        Referenced against:
+        - statsmodels, Logit: https://www.statsmodels.org/stable/generated/statsmodels.discrete.discrete_model.Logit.html
 
         Args:
             dependent_ticker (str): The outcome asset.
@@ -614,15 +672,16 @@ class CausalEconometrics:
 
         The formula is as follows:
 
-        - Weights: w* = argmin_w ||treated_pre - donors_pre @ w||^2, subject to w >= 0 and
-          sum(w) = 1 (SLSQP), with pre the dates before `treatment_period`
-        - Synthetic control: synthetic_t = donors_t @ w*, for every period t
-        - Treatment effect: gap_t = treated_t - synthetic_t, for every post-event period t
-        - Average Treatment Effect = mean of gap_t over the post-event periods
-        - RMSPE ratio = sqrt(mean(gap_post^2)) / sqrt(mean(gap_pre^2))
-        - P-Value = the share of the treated ticker's and every placebo donor's RMSPE ratios that are at
-          least the treated ticker's ratio
-        - All series are the tickers' `column` (Return by default)
+        - W = argmin(sum((Treated_pre - Donors_pre * W)^2))
+        - Synthetic_t = Donors_t * W
+        - Gap_t = Treated_t - Synthetic_t
+        - Average Treatment Effect = mean(Gap_post)
+        - RMSPE Ratio = sqrt(mean(Gap_post^2)) / sqrt(mean(Gap_pre^2))
+
+        All series are the tickers' `column` (Return by default); "pre" are the dates before
+        `treatment_period` and "post" the dates from it on. The weights W are found with SLSQP,
+        subject to W >= 0 and sum(W) = 1. The p-value is the share of the treated ticker's and
+        every placebo donor's RMSPE ratios that are at least the treated ticker's ratio.
 
         Unlike difference-in-differences, this does not require the treated and comparison
         units to follow parallel trends, as the synthetic control is built to match the
@@ -776,16 +835,30 @@ class CausalEconometrics:
 
         The formula is as follows:
 
-        - Market model: Rₜ = α + β·R_m,t + εₜ, fitted by OLS on the daily `column` (Return by default) of
-          the ticker and the Benchmark over the `estimation_window` (250) trading days that end
-          `gap_days` (30) trading days before the event
-        - ARₜ = Rₜ - (α̂ + β̂·R_m,t), for t = -`pre_event_days` .. +`post_event_days` (10 and 10)
-        - CAR = Σ ARₜ over the L = `pre_event_days` + `post_event_days` + 1 event-window days
-        - t = CAR / √(L·σ̂²), with σ̂² = Σε̂ₜ² / (N - 2) over the N estimation-window days and a Student-t
-          distribution with N - 2 degrees of freedom
+        - R_t = alpha + beta * R_{m,t} + epsilon_t
+        - AR_t = R_t - (hat(alpha) + hat(beta) * R_{m,t})
+        - CAR = sum(t=-`pre_event_days`..`post_event_days`, AR_t)
+        - L = `pre_event_days` + `post_event_days` + 1
+        - t = CAR / sqrt(L * hat(sigma)^2)
+        - where hat(sigma)^2 = sum(hat(epsilon_t)^2) / (N - 2)
+
+        The market model is fitted by OLS on the daily `column` (Return by default) of the ticker
+        (R_t) and the Benchmark (R_{m,t}) over the `estimation_window` (250) trading days that end
+        `gap_days` (30) trading days before the event. The event window runs from
+        `pre_event_days` before to `post_event_days` after the event (10 and 10). N is the
+        number of estimation-window days and the t-statistic follows a Student-t distribution
+        with N - 2 degrees of freedom.
 
         Also known as: CAR analysis, abnormal returns analysis, market model event
         study.
+
+        For more information, see the following paper:
+
+        - MacKinlay, A.C. (1997). "Event Studies in Economics and Finance." Journal of Economic
+          Literature, 35(1), 13-39.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
 
         Args:
             event_date (str): The date of the event (e.g. "2023-05-04"). Must fall

@@ -9,6 +9,10 @@ import numpy as np
 import pandas as pd
 from scipy import integrate, optimize, special, stats
 
+from financetoolkit.econometrics.least_squares_model import (
+    fit_least_squares,
+    get_wald_statistic,
+)
 from financetoolkit.portfolio.construction.optimization import estimation_model
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.volatility import garch_model
@@ -16,6 +20,12 @@ from financetoolkit.utilities.error_model import InvalidArgumentError, check_opt
 from financetoolkit.utilities.statistics_model import newey_west_long_run_variance
 
 MINIMUM_OBSERVATIONS_FOR_DM_TEST = 3
+
+# The Mincer-Zarnowitz regression has two coefficients and needs residual degrees of freedom.
+MINIMUM_OBSERVATIONS_FOR_MZ_TEST = 5
+
+# The Clark-West statistic is the t-statistic of a mean, which needs a few observations.
+MINIMUM_OBSERVATIONS_FOR_CW_TEST = 3
 
 # The exact AR(1) likelihood of the Berkowitz test has three parameters.
 MINIMUM_OBSERVATIONS_FOR_BERKOWITZ_TEST = 10
@@ -663,6 +673,13 @@ def get_probability_integral_transform(
 
     clean_returns = returns.dropna()
 
+    # A constant series has no volatility to forecast: every model divides by 0, and the
+    # GARCH fit hands LAPACK a zero scale.
+    if len(clean_returns) > 1 and (clean_returns == clean_returns.iloc[0]).all():
+        raise ValueError(
+            f"{returns.name} has constant returns, so there is no volatility to forecast."
+        )
+
     if model == "gaussian":
         window = clean_returns.rolling(window=window_size)
         return pd.Series(
@@ -1027,13 +1044,19 @@ def get_hong_li_test(
     [-1, 1], K_h its boundary-modified version (see the notes) and h = S_U n^(-1/6) the bandwidth,
     with S_U the standard deviation of U (ddof=1):
 
-    - g_j(x_1, x_2) = Σ_(t=j+1..n) K_h(x_1, U_t) K_h(x_2, U_(t-j)) / (n - j)
-    - M(j) = ∫_0^1 ∫_0^1 (g_j(x_1, x_2) - 1)^2 dx_1 dx_2
-    - A_h = [(h^-1 - 2) ∫ k^2(u) du + 2 ∫_0^1 ∫_(-1)^b k_b^2(u) du db]^2 - 1, with k_b = k / ∫_(-1)^b k(v) dv
-    - V_0 = 2 [∫_(-1)^1 (∫_(-1)^1 k(u + v) k(v) dv)^2 du]^2
-    - Q(j) = h ((n - j) M(j) - A_h) / √V_0, standard normal under the null as n grows
-    - W = Σ_(j=1..p) Q(j) / √p, the portmanteau statistic over p = `lags` lags, standard normal
-      under the null as n grows
+    - g_j(x_1, x_2) = sum(t=j+1..n, K_h(x_1, U_t) * K_h(x_2, U(t-j))) / (n - j)
+    - M(j) = Integral((g_j(x_1, x_2) - 1)^2)
+    - A_h = ((1 / h - 2) * Integral(k(u)^2) + 2 * Integral(k_b(u)^2))^2 - 1
+    - where k_b(u) = k(u) / Integral(k(v))
+    - V_0 = 2 * Integral(Integral(k(u + v) * k(v))^2)^2
+    - Q(j) = h * ((n - j) * M(j) - A_h) / sqrt(V_0)
+    - W = sum(j=1..p, Q(j)) / sqrt(p)
+
+    The Integral of M(j) runs over x_1 and x_2 from 0 to 1. In A_h the first Integral runs
+    over u from -1 to 1 and the second over u from -1 to b and over b from 0 to 1, with the
+    Integral of k_b over v from -1 to b. Both Integrals of V_0 run from -1 to 1, the inner one
+    over v and the outer one over u. Q(j) and the portmanteau statistic W over p = `lags`
+    lags are standard normal under the null as n grows.
 
     Only large values reject (the upper tail). The standard normal distribution is reached
     slowly, so the p-values come from the distribution of the statistics simulated under the
@@ -1496,3 +1519,475 @@ def get_model_confidence_set(
     )
 
     return result.iloc[::-1]
+
+
+# The data-snooping tests need a few periods to bootstrap, and the consistent p-value of the SPA test
+# needs ln(ln(n)) > 0.
+MINIMUM_OBSERVATIONS_FOR_DATA_SNOOPING = 10
+
+# The data-snooping tests and the name of their result.
+DATA_SNOOPING_TESTS = {
+    "spa": "SPA",
+    "reality_check": "Reality Check",
+    "stepm": "StepM",
+}
+
+
+def get_stationary_bootstrap_variance(
+    values: np.ndarray, block_size: float
+) -> np.ndarray:
+    """
+    Calculate the variance of √n times the mean of every column under the stationary bootstrap:
+    the long-run variance Hansen (2005) studentizes the Superior Predictive Ability test with.
+
+    The formula is as follows:
+
+    - omega^2 = gamma_0 + 2 * sum(i=1..n-1, kappa(n, i) * gamma_i)
+    - kappa(n, i) = (1 - i / n) * (1 - q)^i + (i / n) * (1 - q)^(n - i)
+    - q = 1 / `block_size`
+    - gamma_i = sum(t=1..n-i, (d_t - bar(d)) * (d(t+i) - bar(d))) / n
+
+    Where κ(n, i) is the weight the stationary bootstrap with an average block length of
+    1 / q gives to the autocovariance γᵢ of lag i (Politis and Romano, 1994).
+
+    For more information, see the following papers:
+
+    - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the
+    American Statistical Association, 89(428), 1303-1313.
+    - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business &
+    Economic Statistics, 23(4), 365-380.
+
+    Args:
+        values (np.ndarray): The observations, a column per series.
+        block_size (float): The average block length of the stationary bootstrap.
+
+    Returns:
+        np.ndarray: The variance ω² of every column.
+    """
+    values = np.asarray(values, dtype=float)
+    n = values.shape[0]
+    demeaned = values - values.mean(axis=0)
+
+    # Every autocovariance at once from the spectrum of the series padded to twice its length,
+    # so the products do not wrap around from the last observation to the first.
+    spectrum = np.fft.rfft(demeaned, n=2 * n, axis=0)
+    autocovariances = np.fft.irfft(np.abs(spectrum) ** 2, n=2 * n, axis=0)[:n] / n
+
+    lags = np.arange(n)
+    q = 1 / block_size
+    weights = 2 * (
+        (1 - lags / n) * (1 - q) ** lags + (lags / n) * (1 - q) ** (n - lags)
+    )
+    weights[0] = 1.0
+
+    return weights @ autocovariances
+
+
+def get_data_snooping_test(
+    differences: pd.DataFrame,
+    method: str = "spa",
+    alpha: float = 0.05,
+    n_bootstrap: int = 1000,
+    block_size: int | None = None,
+    studentize: bool = True,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """
+    Calculate a data-snooping test: whether the best of many strategies beats the benchmark
+    once the search for it is taken into account, with White's Reality Check, Hansen's test for
+    Superior Predictive Ability (SPA) or the stepwise test (StepM) of Romano and Wolf.
+
+    Testing the best of many strategies on its own overstates its significance: among enough
+    strategies without any edge, one beats the benchmark by chance. These tests judge the best
+    one against the distribution of the best of all of them, drawn with the stationary bootstrap
+    of the performance differentials dₖ,ₜ (the return of strategy k minus that of the
+    benchmark), so the null hypothesis is that no strategy beats the benchmark on average.
+
+    The formula for the Reality Check is as follows:
+
+    - V = max(sqrt(n) * bar(d_k))
+    - V_b = max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)))
+    - I_b = 1 if V_b > V
+    - I_b = 0 if V_b <= V
+    - P Value = sum(b=1..B, I_b) / B
+
+    with bar(d_k) the average differential of strategy k over the n periods, bar(d_{k,b}) the
+    average of the b-th bootstrap resample and the maximum over the strategies k.
+
+    The formula for the SPA test is as follows:
+
+    - T = max(max(sqrt(n) * bar(d_k) / hat(omega_k)), 0)
+    - T_b = max(max(sqrt(n) * (bar(d_{k,b}) - hat(mu_k)) / hat(omega_k)), 0)
+    - I_b = 1 if T_b > T
+    - I_b = 0 if T_b <= T
+    - P Value = sum(b=1..B, I_b) / B
+    - hat(mu_k) = max(bar(d_k), 0)
+    - hat(mu_k) = bar(d_k) if bar(d_k) >= -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+    - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+    - hat(mu_k) = bar(d_k)
+
+    with hat(omega_k)^2 the stationary bootstrap variance of sqrt(n) * bar(d_k) (see
+    `get_stationary_bootstrap_variance`) and the inner maximum over the strategies k.
+    hat(mu_k) is max(bar(d_k), 0) for the Lower test, the two piecewise lines for the
+    Consistent test and bar(d_k) for the Upper test.
+
+    The formula for the StepM test is as follows:
+
+    - t_k = sqrt(n) * bar(d_k) / hat(omega_k)
+    - c = Q_{1-alpha}(max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)) / hat(omega_k)))
+
+    with Q_{1-alpha} the 1 - alpha quantile over the B resamples and the maximum over the
+    active strategies; every strategy starts out active. Every active strategy with t_k > c
+    beats the benchmark and is no longer active; the step is repeated until it finds no
+    further strategy.
+
+    The Reality Check recenters every strategy at its average, as if each were as good as the
+    benchmark, so a strategy far worse than the benchmark still widens the distribution of the
+    best one and makes the test conservative. Hansen's SPA test divides every average by its
+    standard deviation, so a volatile strategy does not dominate the maximum, and leaves out
+    the strategies that are clearly worse: the consistent p-value is the one to use, the lower
+    and upper p-values bound it (the upper one is the studentized Reality Check). The StepM
+    test goes further than the question whether any strategy beats the benchmark: it names
+    every strategy that does, holding the probability of naming one that does not at alpha
+    (the familywise error rate).
+
+    For more information, see the following papers:
+
+    - White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
+    - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business &
+    Economic Statistics, 23(4), 365-380.
+    - Romano, J.P. and Wolf, M. (2005). "Stepwise Multiple Testing as Formalized Data Snooping."
+    Econometrica, 73(4), 1237-1282.
+    - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the
+    American Statistical Association, 89(428), 1303-1313.
+
+    Referenced against:
+    - arch, SPA: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
+    - arch, StepM: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.StepM.html
+
+    Args:
+        differences (pd.DataFrame): The performance differential of every strategy (a column)
+            against the benchmark in every period (a row), higher being better, such as the
+            return of each strategy minus that of the benchmark. Periods with a missing
+            differential are left out.
+        method (str, optional): The test. Options are: "spa" (Hansen's Superior Predictive
+            Ability), "reality_check" (White's Reality Check), "stepm" (Romano and Wolf's
+            StepM). Defaults to "spa".
+        alpha (float, optional): The familywise error rate of the StepM test. Defaults to 0.05.
+        n_bootstrap (int, optional): The number of bootstrap resamples B. Defaults to 1000.
+        block_size (int | None, optional): The average block length of the stationary
+            bootstrap. Defaults to None, which uses the cube root of the number of periods,
+            rounded.
+        studentize (bool, optional): Whether the SPA and StepM tests divide every average by
+            ω̂ₖ. Without it, the SPA test is the Reality Check with the lower and consistent
+            p-values and the StepM test that of the averages. The Reality Check is never
+            studentized. Defaults to True.
+        seed (int, optional): The seed of the bootstrap. Defaults to 0.
+
+    Returns:
+        pd.DataFrame: For the Reality Check and the SPA test one column with the Best Strategy
+        (the largest statistic), its Average Excess Return and Statistic, the P-Value (the Lower,
+        Consistent and Upper P-Value for the SPA test), the number of Strategies and
+        Observations. For the StepM test a row per strategy, the largest statistic first, with
+        its Average Excess Return, Statistic, whether it Outperforms the benchmark and the Step
+        at which it was found.
+    """
+    check_option("method", method, tuple(DATA_SNOOPING_TESTS))
+
+    differences = differences.dropna()
+    values = differences.to_numpy(dtype=float)
+    n, m = values.shape
+
+    if m < 1 or n < MINIMUM_OBSERVATIONS_FOR_DATA_SNOOPING:
+        raise ValueError(
+            f"A data-snooping test needs at least one strategy and "
+            f"{MINIMUM_OBSERVATIONS_FOR_DATA_SNOOPING} periods, received {m} and {n}."
+        )
+    if n_bootstrap < 1:
+        raise ValueError("The number of bootstrap resamples must be at least 1.")
+
+    block_size = block_size if block_size else max(int(round(n ** (1 / 3))), 1)
+    indices = estimation_model.get_bootstrap_indices(
+        n, "stationary", block_size, np.random.default_rng(seed), n_bootstrap
+    )
+    average = values.mean(axis=0)
+    # One strategy at a time, so only the resampled periods of one strategy are held at once.
+    bootstrap_average = np.column_stack(
+        [values[:, strategy][indices].mean(axis=1) for strategy in range(m)]
+    )
+    variance = get_stationary_bootstrap_variance(values, block_size)
+    # A differential without variation (a strategy that is the benchmark) has a statistic of 0.
+    deviation = np.where(
+        variance > 0, np.sqrt(np.maximum(variance, 0)), np.finfo(float).eps
+    )
+    scale = np.sqrt(n) / deviation if studentize else np.full(m, np.sqrt(n))
+
+    if method == "reality_check":
+        scale = np.full(m, np.sqrt(n))
+
+    statistic = scale * average
+    simulated = (bootstrap_average - average) * scale
+
+    if method == "stepm":
+        step = np.full(m, np.nan)
+        number = 0
+
+        while np.isnan(step).any():
+            number += 1
+            active = np.isnan(step)
+            critical = np.quantile(simulated[:, active].max(axis=1), 1 - alpha)
+            found = active & (statistic > critical)
+            if not found.any():
+                break
+            step[found] = number
+
+        result = pd.DataFrame(
+            {
+                "Average Excess Return": average,
+                "Statistic": statistic,
+                "Outperforms": ~np.isnan(step),
+                "Step": step,
+            },
+            index=differences.columns,
+        )
+
+        return result.sort_values("Statistic", ascending=False)
+
+    best = int(np.argmax(statistic))
+    result = {
+        "Best Strategy": differences.columns[best],
+        "Average Excess Return": average[best],
+    }
+
+    if method == "reality_check":
+        result["Statistic"] = statistic[best]
+        result["P-Value"] = float(np.mean(simulated.max(axis=1) > statistic[best]))
+    else:
+        observed = max(statistic[best], 0.0)
+        threshold = -np.sqrt(variance / n * 2 * np.log(np.log(n)))
+        recentering = {
+            "Lower P-Value": np.maximum(average, 0.0),
+            "Consistent P-Value": np.where(average >= threshold, average, 0.0),
+            "Upper P-Value": average,
+        }
+        result["Statistic"] = observed
+        for name, center in recentering.items():
+            maximum = np.maximum(
+                ((bootstrap_average - center) * scale).max(axis=1), 0.0
+            )
+            result[name] = float(np.mean(maximum > observed))
+
+    result["Strategies"] = m
+    result["Observations"] = n
+
+    return pd.Series(result, name=DATA_SNOOPING_TESTS[method]).to_frame()
+
+
+def _align_forecasts(*series: pd.Series) -> np.ndarray:
+    """The values of the series on the dates all of them have, a column per series."""
+    return pd.concat(series, axis=1, join="inner").dropna().to_numpy(dtype=float)
+
+
+def get_mincer_zarnowitz_test(
+    actual: pd.Series | pd.DataFrame,
+    forecast: pd.Series | pd.DataFrame,
+    lags: int = 0,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the Mincer-Zarnowitz test: whether a forecast is unbiased and efficient, judged
+    by regressing the realized values on the forecast and testing for an intercept of 0 and a
+    slope of 1.
+
+    An intercept away from 0 means the forecast is biased, and a slope below 1 that it moves
+    too much (the realized values move less than the forecast says), above 1 too little. The
+    R-squared of the regression shows how much of the realized variation the forecast
+    explains, which compares forecasts of the same series.
+
+    The formula is as follows:
+
+    - y_t = a + b * hat(y_t) + e_t
+    - W = D' * (R * cov(hat(beta)) * R')^(-1) * D
+    - where D = R * hat(beta) - r
+    - F = W / 2
+
+    with the regression fitted by least squares, hat(beta) = (a, b)', R the 2 x 2 identity
+    matrix and r = (0, 1)'. F is F-distributed with 2 and n - 2 degrees of freedom.
+    cov(hat(beta)) is the ordinary least squares covariance, or the Newey-West covariance
+    with `lags` lags, which an h-step forecast needs (h - 1 lags) as its errors overlap.
+
+    For more information, see the following paper:
+
+    - Mincer, J.A. and Zarnowitz, V. (1969). "The Evaluation of Economic Forecasts." In
+    Economic Forecasts and Expectations: Analysis of Forecasting Behavior and Performance,
+    NBER, 3-46.
+
+    Referenced against:
+    - statsmodels, RegressionResults.wald_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.wald_test.html
+
+    Args:
+        actual (pd.Series | pd.DataFrame): The realized values, a column per series.
+        forecast (pd.Series | pd.DataFrame): The forecasts of the same dates and columns.
+        lags (int, optional): The Newey-West lags of the covariance, 0 for the ordinary least
+            squares covariance. Defaults to 0.
+
+    Returns:
+        pd.Series | pd.DataFrame: The intercept, slope, R-squared, F-statistic, its p-value
+        and the observations, a column per series.
+    """
+    if isinstance(actual, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_mincer_zarnowitz_test(
+                    actual[column], forecast[column], lags
+                )
+                for column in actual.columns
+            }
+        )
+
+    values = _align_forecasts(actual, forecast)
+    count = len(values)
+    result = {
+        "Intercept": np.nan,
+        "Slope": np.nan,
+        "R Squared": np.nan,
+        "F-Statistic": np.nan,
+        "P-Value": np.nan,
+        "Observations": count,
+    }
+
+    if count < MINIMUM_OBSERVATIONS_FOR_MZ_TEST or np.ptp(values[:, 1]) == 0:
+        return pd.Series(result)
+
+    fit = fit_least_squares(
+        values[:, 0],
+        np.column_stack([np.ones(count), values[:, 1]]),
+        cov_type="HAC" if lags > 0 else "nonrobust",
+        lags=lags if lags > 0 else None,
+    )
+    statistic, restrictions = get_wald_statistic(
+        fit["coefficients"], fit["covariance_matrix"], np.eye(2), np.array([0.0, 1.0])
+    )
+    f_statistic = statistic / restrictions
+
+    return pd.Series(
+        result
+        | {
+            "Intercept": float(fit["coefficients"][0]),
+            "Slope": float(fit["coefficients"][1]),
+            "R Squared": fit["r_squared"],
+            "F-Statistic": f_statistic,
+            "P-Value": float(stats.f.sf(f_statistic, restrictions, count - 2)),
+        }
+    )
+
+
+def get_clark_west_test(
+    actual: pd.Series | pd.DataFrame,
+    forecast_restricted: pd.Series | pd.DataFrame,
+    forecast_unrestricted: pd.Series | pd.DataFrame,
+    lags: int = 0,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the Clark-West test: whether a larger forecasting model predicts better than a
+    smaller model nested in it, such as a predictive regression against the historical mean.
+
+    When the smaller model is true, the larger one estimates parameters whose true value is
+    zero, which adds noise to its forecasts, so its mean squared prediction error is expected
+    to be higher even though it nests the true model. The Diebold-Mariano test then rejects
+    too rarely. Clark and West adjust the larger model's error for that noise, the squared
+    difference between the two forecasts, and test the adjusted difference one-sided with
+    standard normal critical values (1.282 at 10% and 1.645 at 5%).
+
+    The formula is as follows:
+
+    - e_{1,t} = y_t - hat(y_{1,t})
+    - e_{2,t} = y_t - hat(y_{2,t})
+    - f_t = e_{1,t}^2 - (e_{2,t}^2 - (hat(y_{1,t}) - hat(y_{2,t}))^2)
+    - CW = mean(f) / SE(mean(f))
+    - SE(mean(f)) = s / sqrt(n)
+    - P Value = 1 - Phi(CW)
+
+    with model 1 the smaller, restricted model and model 2 the larger one. SE is the standard
+    error of a regression of f_t on a constant, with s the standard deviation of f (ddof = 1),
+    or its Newey-West version with `lags` lags for an h-step forecast (h - 1 lags). The
+    p-value is one-sided, with Phi the standard normal distribution function: a positive CW
+    favours the larger model.
+
+    For more information, see the following paper:
+
+    - Clark, T.E. and West, K.D. (2007). "Approximately Normal Tests for Equal Predictive
+    Accuracy in Nested Models." Journal of Econometrics, 138(1), 291-311.
+
+    Shares similar logic:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+    Args:
+        actual (pd.Series | pd.DataFrame): The realized values, a column per series.
+        forecast_restricted (pd.Series | pd.DataFrame): The forecasts of the smaller model,
+            on the same dates and columns.
+        forecast_unrestricted (pd.Series | pd.DataFrame): The forecasts of the larger model
+            that nests it.
+        lags (int, optional): The Newey-West lags of the standard error, 0 for the ordinary
+            one. Defaults to 0.
+
+    Returns:
+        pd.Series | pd.DataFrame: The Clark-West statistic, its one-sided p-value, the mean
+        squared prediction errors of both models, the adjusted one of the larger model and the
+        observations, a column per series.
+    """
+    if isinstance(actual, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_clark_west_test(
+                    actual[column],
+                    forecast_restricted[column],
+                    forecast_unrestricted[column],
+                    lags,
+                )
+                for column in actual.columns
+            }
+        )
+
+    values = _align_forecasts(actual, forecast_restricted, forecast_unrestricted)
+    count = len(values)
+    result = {
+        "Clark-West Statistic": np.nan,
+        "P-Value": np.nan,
+        "MSPE Restricted": np.nan,
+        "MSPE Unrestricted": np.nan,
+        "MSPE Unrestricted Adjusted": np.nan,
+        "Observations": count,
+    }
+
+    if count < MINIMUM_OBSERVATIONS_FOR_CW_TEST:
+        return pd.Series(result)
+
+    error_restricted = values[:, 0] - values[:, 1]
+    error_unrestricted = values[:, 0] - values[:, 2]
+    noise = (values[:, 1] - values[:, 2]) ** 2
+    adjusted = error_restricted**2 - (error_unrestricted**2 - noise)
+
+    result |= {
+        "MSPE Restricted": float(np.mean(error_restricted**2)),
+        "MSPE Unrestricted": float(np.mean(error_unrestricted**2)),
+        "MSPE Unrestricted Adjusted": float(np.mean(error_unrestricted**2 - noise)),
+    }
+
+    if np.ptp(adjusted) == 0:
+        return pd.Series(result)
+
+    fit = fit_least_squares(
+        adjusted,
+        np.ones((count, 1)),
+        cov_type="HAC" if lags > 0 else "nonrobust",
+        lags=lags if lags > 0 else None,
+    )
+    statistic = float(fit["t_statistics"][0])
+
+    return pd.Series(
+        result
+        | {
+            "Clark-West Statistic": statistic,
+            "P-Value": float(stats.norm.sf(statistic)),
+        }
+    )

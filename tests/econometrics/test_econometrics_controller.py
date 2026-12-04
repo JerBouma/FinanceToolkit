@@ -1033,6 +1033,20 @@ def test_level_significance_measures_the_ratio_of_two_series():
     assert significance.loc["Exports / GDP", "Latest Value"] == pytest.approx(0.2)
 
 
+def test_level_significance_takes_the_bins_as_text():
+    from financetoolkit import Econometrics
+
+    days = pd.bdate_range("2026-01-01", periods=6)
+    data = pd.DataFrame({"Percent B": [-0.1, 0.2, 0.6, 0.9, 1.2, 0.4]}, index=days)
+
+    significance = Econometrics(data=data).get_level_significance(bins="0, 0.5, 1")
+
+    assert significance.loc["Percent B", "Observations At Or Below 0"] == 1
+    assert significance.loc["Percent B", "Observations Above 0 To 0.5"] == 2
+    assert significance.loc["Percent B", "Observations Above 0.5 To 1"] == 2
+    assert significance.loc["Percent B", "Observations Above 1"] == 1
+
+
 def test_get_move_significance_measures_yield_moves_in_points():
     from financetoolkit import Econometrics
 
@@ -1521,6 +1535,18 @@ def test_get_model_confidence_set_needs_two_models(econometrics_module):
     assert econometrics_module.get_model_confidence_set(models=["ewma"]).empty
 
 
+def test_get_data_snooping_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_data_snooping_test())
+    recorder.capture(
+        econometrics_module.get_data_snooping_test(
+            method="reality_check", period="weekly"
+        )
+    )
+    recorder.capture(
+        econometrics_module.get_data_snooping_test(method="stepm", alpha=0.1)
+    )
+
+
 def test_get_arch_lm_test_weighted(recorder, econometrics_module):
     recorder.capture(econometrics_module.get_arch_lm_test(weighted=True))
     recorder.capture(
@@ -1939,3 +1965,317 @@ def test_get_rolling_connectedness(recorder, econometrics_module):
     recorder.capture(
         econometrics_module.get_rolling_connectedness(period="weekly", window=52)
     )
+
+
+def test_get_normality_test(recorder, econometrics_module):
+    for method in (
+        "shapiro_wilk",
+        "anderson_darling",
+        "lilliefors",
+        "dagostino_pearson",
+    ):
+        recorder.capture(econometrics_module.get_normality_test(method=method))
+    recorder.capture(econometrics_module.get_normality_test(period="monthly"))
+
+
+def test_get_normality_test_invalid_method(econometrics_module):
+    with pytest.raises(InvalidArgumentError, match="anderson_darling"):
+        econometrics_module.get_normality_test(method="jarque_bera")
+
+
+def test_get_runs_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_runs_test())
+    recorder.capture(econometrics_module.get_runs_test(cutoff="zero", period="weekly"))
+
+
+def test_get_bds_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_bds_test())
+    recorder.capture(econometrics_module.get_bds_test(dimension=3))
+
+
+def test_get_mincer_zarnowitz_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_mincer_zarnowitz_test())
+    recorder.capture(
+        econometrics_module.get_mincer_zarnowitz_test(method="rolling", lags=5)
+    )
+
+
+def test_get_clark_west_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_clark_west_test(window=100))
+    recorder.capture(
+        econometrics_module.get_clark_west_test(period="weekly", window=52, lags=2)
+    )
+
+
+def test_get_local_projections(recorder, econometrics_module):
+    result = econometrics_module.get_local_projections(period="weekly", periods=4)
+    # The default shock is the Benchmark, which is not among the responses.
+    assert "Benchmark" not in result.columns.get_level_values(0)
+    recorder.capture(result)
+    recorder.capture(
+        econometrics_module.get_local_projections(
+            independent_ticker="AAPL", periods=3, lags=2, cumulative=True
+        )
+    )
+
+
+def test_get_local_projections_invalid_arguments(econometrics_module):
+    with pytest.raises(InvalidArgumentError, match="independent_ticker"):
+        econometrics_module.get_local_projections(independent_ticker="XYZ")
+    with pytest.raises(InvalidArgumentError, match="confidence"):
+        econometrics_module.get_local_projections(confidence=95)
+
+
+def test_get_unit_root_test_gls_methods(recorder, econometrics_module):
+    for method in ["dickey_fuller_gls", "ers_point_optimal", "ng_perron"]:
+        recorder.capture(
+            econometrics_module.get_unit_root_test(period="weekly", method=method)
+        )
+        recorder.capture(
+            econometrics_module.get_unit_root_test(
+                period="monthly", method=method, regression="ct"
+            )
+        )
+
+
+def test_get_engle_granger_cointegration_methods(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_engle_granger_cointegration(
+            period="weekly", method="phillips_ouliaris"
+        )
+    )
+    gregory_hansen = econometrics_module.get_engle_granger_cointegration(
+        period="monthly", method="gregory_hansen", regression="cs"
+    )
+    assert "Break Date" in gregory_hansen.columns
+    recorder.capture(gregory_hansen.drop(columns="Break Date"))
+
+
+def test_get_cointegrating_regression(recorder, econometrics_module):
+    for method in [
+        "dynamic_ols",
+        "fully_modified_ols",
+        "canonical_cointegrating_regression",
+    ]:
+        recorder.capture(
+            econometrics_module.get_cointegrating_regression(
+                period="weekly", method=method
+            )
+        )
+    with pytest.raises(InvalidArgumentError, match="method"):
+        econometrics_module.get_cointegrating_regression(method="ols")
+
+
+def test_get_ardl_bounds_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_ardl_bounds_test(period="weekly"))
+    recorder.capture(
+        econometrics_module.get_ardl_bounds_test(
+            period="monthly", regression="ct", lags=2, exogenous_lags=1
+        )
+    )
+
+
+def test_get_johansen_restriction_test(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_johansen_restriction_test(period="weekly", rank=1)
+    )
+
+
+def test_get_durbin_watson_test_breusch_godfrey(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_durbin_watson_test(
+            independent_tickers=["MSFT", "Benchmark"],
+            period="weekly",
+            method="breusch_godfrey",
+        )
+    )
+    recorder.capture(
+        econometrics_module.get_durbin_watson_test(
+            independent_tickers="Benchmark", method="breusch_godfrey", lags=5
+        )
+    )
+
+
+def test_get_non_nested_test(recorder, econometrics_module):
+    for method in ("j_test", "encompassing", "cox"):
+        result = econometrics_module.get_non_nested_test(
+            independent_tickers="MSFT", period="weekly", method=method
+        )
+        assert list(result.index) == [
+            "Model A against Model B",
+            "Model B against Model A",
+        ]
+        recorder.capture(result)
+
+
+def test_get_specification_test_variants(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_heteroskedasticity_test(
+            independent_tickers=["MSFT", "Benchmark"],
+            period="weekly",
+            method="goldfeld_quandt",
+        )
+    )
+    for method in ("rainbow", "harvey_collier"):
+        recorder.capture(
+            econometrics_module.get_ramsey_reset_test(
+                independent_tickers=["MSFT", "Benchmark"],
+                period="weekly",
+                method=method,
+            )
+        )
+    quandt_andrews = econometrics_module.get_chow_test(
+        independent_tickers="Benchmark", period="weekly", method="quandt_andrews"
+    )
+    assert "Break Date" in quandt_andrews.index
+    recorder.capture(quandt_andrews)
+
+
+def test_get_chow_test_needs_break_date(econometrics_module):
+    # The Chow test without a break date has nothing to test.
+    with pytest.raises(InvalidArgumentError, match="break_date"):
+        econometrics_module.get_chow_test(independent_tickers="Benchmark")
+
+
+def test_get_diagnostic_variants(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_ljung_box_test(method="box_pierce"))
+    recorder.capture(
+        econometrics_module.get_ljung_box_test(method="box_pierce", weighted=True)
+    )
+    for method in ("chow_denning", "wright_rank", "wright_rank_score", "wright_sign"):
+        recorder.capture(econometrics_module.get_variance_ratio_test(method=method))
+    recorder.capture(econometrics_module.get_cusum_test(method="cusum_of_squares"))
+    hansen = econometrics_module.get_nyblom_test(method="ols")
+    assert "Beta Statistic" in hansen.index
+    recorder.capture(hansen)
+
+
+def test_get_two_sample_test_variants(recorder, econometrics_module):
+    for method in (
+        "mann_whitney",
+        "wilcoxon_signed_rank",
+        "kolmogorov_smirnov",
+        "levene",
+        "brown_forsythe",
+        "bartlett",
+    ):
+        recorder.capture(econometrics_module.get_two_sample_t_test(method=method))
+
+
+def test_get_ols_robust_and_rolling(recorder, econometrics_module):
+    for method in ("huber", "bisquare"):
+        recorder.capture(
+            econometrics_module.get_ols(independent_tickers="Benchmark", method=method)
+        )
+    with pytest.raises(InvalidArgumentError, match="cov_type"):
+        econometrics_module.get_ols(
+            independent_tickers="Benchmark", method="huber", cov_type="HC1"
+        )
+    for method in ("rolling", "expanding"):
+        result = econometrics_module.get_time_varying_beta(
+            method=method, window=60, period="weekly"
+        )
+        assert result.iloc[:59].isna().all().all()
+        recorder.capture(result.dropna().iloc[::20])
+
+
+def test_get_correlation_lags(recorder, econometrics_module):
+    result = econometrics_module.get_correlation(lags=5)
+    assert list(result.index) == list(range(-5, 6))
+    recorder.capture(result)
+
+
+def test_get_var_lag_order_and_diagnostics(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_var_lag_order(max_lag=4))
+    recorder.capture(econometrics_module.get_var_diagnostics(lags="bic"))
+    recorder.capture(econometrics_module.get_var_forecast(lags="aic"))
+
+
+def test_get_arima_forecast_select_order(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_arima_forecast(period="monthly", select_order=True)
+    )
+
+
+def test_get_exponential_smoothing_forecast(recorder, econometrics_module):
+    recorder.capture(
+        econometrics_module.get_exponential_smoothing_forecast(period="weekly").round(1)
+    )
+    recorder.capture(
+        econometrics_module.get_exponential_smoothing_forecast(
+            method="theta", period="monthly", forecast_steps=3
+        ).round(1)
+    )
+
+
+def test_get_seasonal_decomposition(recorder, econometrics_module):
+    decomposition = econometrics_module.get_seasonal_decomposition(period="monthly")
+    recorder.capture(decomposition.tail(6))
+    assert decomposition.columns.get_level_values(1).unique().tolist() == [
+        "Trend",
+        "Seasonal",
+        "Remainder",
+        "Seasonally Adjusted",
+    ]
+    recorder.capture(
+        econometrics_module.get_seasonal_decomposition(
+            method="classical", period="weekly", seasonal_periods=4
+        ).tail(6)
+    )
+
+
+def test_get_unobserved_components(recorder, econometrics_module):
+    components = econometrics_module.get_unobserved_components(
+        period="monthly", cycle=False
+    )
+    recorder.capture(components.tail(3).round(2))
+    for ticker in components.columns.get_level_values(0).unique():
+        parts = components[ticker]
+        prices = econometrics_module._get_series_column("monthly", "Adj Close")[ticker]
+        assert (
+            parts["Trend"] + parts["Irregular"]
+        ).dropna().to_numpy() == pytest.approx(prices.dropna().to_numpy())
+
+
+def test_get_markov_regime_switching_autoregression(recorder, econometrics_module):
+    summary = econometrics_module.get_markov_regime_switching(
+        period="weekly", ar_order=1
+    )
+    assert "AR(1)" in summary.index
+    recorder.capture(summary.loc[["AR(1)", "Current Regime"]].round(1))
+
+
+def test_get_spectral_density(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_spectral_density().head(10))
+    recorder.capture(
+        econometrics_module.get_spectral_density(
+            method="welch", segment_length=32
+        ).head(10)
+    )
+
+
+def test_get_coherence(recorder, econometrics_module):
+    coherence = econometrics_module.get_coherence(segment_length=32)
+    recorder.capture(coherence.head(10))
+    assert (coherence.xs("Coherence", axis=1, level=1) <= 1 + 1e-9).all().all()
+
+
+def test_get_long_memory_test(recorder, econometrics_module):
+    recorder.capture(econometrics_module.get_long_memory_test())
+    recorder.capture(
+        econometrics_module.get_long_memory_test(method="local_whittle", power=0.6)
+    )
+    recorder.capture(
+        econometrics_module.get_long_memory_test(method="modified_rescaled_range")
+    )
+
+
+def test_the_new_time_series_methods_refuse_an_unknown_method(econometrics_module):
+    for method_name in [
+        "get_exponential_smoothing_forecast",
+        "get_seasonal_decomposition",
+        "get_spectral_density",
+        "get_long_memory_test",
+    ]:
+        with pytest.raises(InvalidArgumentError, match="method"):
+            getattr(econometrics_module, method_name)(method="unknown")

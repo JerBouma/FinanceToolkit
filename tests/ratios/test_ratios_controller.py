@@ -1135,9 +1135,13 @@ def test_debt_to_capital_is_debt_over_debt_plus_equity(ratios_module):
 
 def test_interest_paid_to_expense_compares_cash_with_accrual(ratios_module):
     result = ratios_module.get_interest_paid_to_expense_ratio(rounding=None)
-    expected = _item(
+    interest_paid = _item(
         ratios_module._cash_flow_statement, "Interest Paid", result.columns
-    ) / _item(ratios_module._income_statement, "Interest Expense", result.columns)
+    )
+    # A statement without the interest paid gives 0, which is left out.
+    expected = interest_paid.where(interest_paid != 0) / _item(
+        ratios_module._income_statement, "Interest Expense", result.columns
+    )
 
     assert_rounded_equal(result, expected, check_names=False)
 
@@ -2046,6 +2050,22 @@ def test_get_net_borrowing_cost(recorder, ratios_module):
     recorder.capture(ratios_module.get_net_borrowing_cost())
 
 
+def test_get_pre_tax_cost_of_borrowing(recorder, ratios_module):
+    pre_tax = ratios_module.get_net_borrowing_cost(method="pre_tax", rounding=15)
+    recorder.capture(pre_tax.round(4))
+
+    balance = ratios_module._balance_sheet_statement
+    income = ratios_module._income_statement
+    period = pd.Period("2022", freq="Y")
+    debt = balance.loc[("MSFT", "Total Debt")]
+    assert pre_tax.loc["MSFT", period] == pytest.approx(
+        income.loc[("MSFT", "Interest Expense"), period]
+        / ((debt[period] + debt[period - 1]) / 2)
+    )
+    with pytest.raises(ValueError, match="method must be one of"):
+        ratios_module.get_net_borrowing_cost(method="gross")
+
+
 def test_get_financial_leverage(recorder, ratios_module):
     recorder.capture(ratios_module.get_financial_leverage())
 
@@ -2846,3 +2866,420 @@ def test_get_factor_portfolios_refuses_more_quantiles_than_tickers(ratios_module
         ratios_module.get_factor_portfolios(quantiles=5)
     with pytest.raises(InvalidArgumentError, match="one ratio"):
         ratios_module.get_factor_portfolios("valuation")
+
+
+def test_the_ratios_on_interest_paid_name_a_statement_without_it(caplog):
+    # FinancialModelingPrep gives 0 where a cash flow statement does not state the interest
+    # paid, so those periods are left out and the ticker is named rather than left silent.
+    cash = pd.read_pickle("tests/datasets/cash_dataset.pickle").copy()
+    cash.loc[("MSFT", "Interest Paid"), :] = 0
+    toolkit = _offline_toolkit(cash=cash)
+
+    for ratio in (
+        toolkit.ratios.get_funds_from_operations_to_debt_ratio(),
+        toolkit.ratios.get_cash_interest_coverage_ratio(),
+        toolkit.ratios.get_interest_paid_to_expense_ratio(),
+    ):
+        assert ratio.loc["MSFT"].isna().all()
+        assert ratio.loc["AAPL"].notna().any()
+
+    for name in ("FFO to debt", "cash interest coverage", "interest paid to expense"):
+        assert (
+            f"The {name} ratio needs the interest paid in cash, which the cash flow "
+            "statement does not report for MSFT" in caplog.text
+        )
+    assert "AAPL in some" not in caplog.text
+
+
+def test_get_abnormal_capital_investment(recorder, ratios_module):
+    recorder.capture(ratios_module.get_abnormal_capital_investment())
+    recorder.capture(ratios_module.get_abnormal_capital_investment(trailing=2))
+
+
+def test_get_investment_to_assets(recorder, ratios_module):
+    recorder.capture(ratios_module.get_investment_to_assets())
+    recorder.capture(ratios_module.get_investment_to_assets(growth=True))
+
+
+def test_get_operating_leverage(recorder, ratios_module):
+    recorder.capture(ratios_module.get_operating_leverage())
+    recorder.capture(ratios_module.get_operating_leverage(trailing=2))
+
+
+def test_payout_leverage_and_cash_flow_ratios_from_the_statement_lines(ratios_module):
+    balance = ratios_module._balance_sheet_statement
+    income = ratios_module._income_statement
+    cash = ratios_module._cash_flow_statement
+    previous = str(int(YEAR) - 1)
+
+    def at(statement, item, year=YEAR):
+        return _row(statement, item).loc[year]
+
+    cfo = at(cash, "Cash Flow from Operations")
+    capex = at(cash, "Capital Expenditure")
+    dividends = at(cash, "Dividends Paid")
+    repurchased = at(cash, "Common Stock Purchased")
+    total_debt = at(balance, "Total Debt")
+
+    def ratio(name, **kwargs):
+        return getattr(ratios_module, name)(rounding=8, **kwargs).loc["AAPL", YEAR]
+
+    assert ratio("get_income_quality_ratio", method="operating_income") == _approx(
+        cfo / at(income, "Operating Income")
+    )
+    assert ratio("get_capex_dividend_coverage_ratio", method="dividends") == _approx(
+        cfo / abs(dividends)
+    )
+    assert ratio("get_capex_coverage_ratio", method="reinvestment") == _approx(
+        cfo / (abs(capex) + max(-at(cash, "Acquisitions"), 0))
+    )
+    assert ratio("get_dividend_payout_ratio", method="total") == _approx(
+        (abs(dividends) + abs(repurchased)) / at(income, "Net Income")
+    )
+    assert ratio("get_dividend_payout_ratio", method="net_total") == _approx(
+        (abs(dividends) + abs(repurchased) - at(cash, "Common Stock Issued"))
+        / at(income, "Net Income")
+    )
+    assert ratio("get_debt_to_assets_ratio", method="total_liabilities") == _approx(
+        at(balance, "Total Liabilities") / at(balance, "Total Assets")
+    )
+    assert ratio("get_short_term_debt_ratio") == _approx(
+        at(balance, "Short Term Debt") / total_debt
+    )
+    assert ratio("get_free_operating_cash_flow_to_debt_ratio") == _approx(
+        (cfo - abs(capex)) / total_debt
+    )
+    interest_paid = at(cash, "Interest Paid")
+    funds_from_operations = (
+        at(income, "Operating Income")
+        + at(cash, "Depreciation and Amortization")
+        + at(cash, "Stock Based Compensation")
+        - interest_paid
+        - at(cash, "Income Taxes Paid")
+    )
+    assert ratio(
+        "get_cash_interest_coverage_ratio", method="funds_from_operations"
+    ) == _approx((funds_from_operations + interest_paid) / interest_paid)
+
+    def average(statement, item):
+        return (at(statement, item) + at(statement, item, previous)) / 2
+
+    assert ratio("get_cash_return_on_equity") == _approx(
+        cfo / average(balance, "Total Shareholder Equity")
+    )
+    assert ratio("get_inventory_turnover_ratio", method="revenue") == _approx(
+        at(income, "Revenue") / average(balance, "Inventory")
+    )
+    cash_and_investments = at(balance, "Cash and Cash Equivalents") + at(
+        balance, "Short Term Investments"
+    )
+    previous_cash_and_investments = at(
+        balance, "Cash and Cash Equivalents", previous
+    ) + at(balance, "Short Term Investments", previous)
+    assert ratio("get_cash_turnover_ratio") == _approx(
+        at(income, "Revenue")
+        / ((cash_and_investments + previous_cash_and_investments) / 2)
+    )
+    assert ratio("get_investment_to_assets", method="inventory") == _approx(
+        (at(balance, "Inventory") - at(balance, "Inventory", previous))
+        / average(balance, "Total Assets")
+    )
+    assert ratio("get_net_external_financing", method="debt") == _approx(
+        (at(cash, "Long Term Debt Issued") + at(cash, "Short Term Debt Issued"))
+        / average(balance, "Total Assets")
+    )
+    assert ratio("get_net_external_financing", method="equity") + ratio(
+        "get_net_external_financing", method="debt"
+    ) == _approx(ratio("get_net_external_financing"))
+    assert ratio("get_composite_debt_issuance", trailing=2) == _approx(
+        np.log(total_debt / at(balance, "Total Debt", str(int(YEAR) - 2)))
+    )
+
+
+def test_market_value_leverage_ratios(ratios_module):
+    balance = ratios_module._balance_sheet_statement
+    market_cap = ratios_module.get_market_cap(rounding=8).loc["AAPL", YEAR]
+    enterprise_value = ratios_module.get_enterprise_value(rounding=8).loc["AAPL", YEAR]
+    total_debt = _row(balance, "Total Debt").loc[YEAR]
+
+    def ratio(name, **kwargs):
+        return getattr(ratios_module, name)(rounding=8, **kwargs).loc["AAPL", YEAR]
+
+    assert ratio("get_debt_to_market_cap_ratio", method="total_liabilities") == _approx(
+        _row(balance, "Total Liabilities").loc[YEAR] / market_cap
+    )
+    assert ratio("get_debt_to_capital_ratio", method="market") == _approx(
+        total_debt / (total_debt + market_cap)
+    )
+    assert ratio("get_debt_to_enterprise_value_ratio") == _approx(
+        total_debt / enterprise_value
+    )
+    assert ratio("get_debt_to_enterprise_value_ratio", method="net") == _approx(
+        (
+            total_debt
+            - _row(balance, "Cash and Cash Equivalents").loc[YEAR]
+            - _row(balance, "Short Term Investments").loc[YEAR]
+        )
+        / enterprise_value
+    )
+
+
+def test_gross_payout_yield_adds_the_issuance_back(ratios_module):
+    cash = ratios_module._cash_flow_statement
+    market_cap = ratios_module.get_market_cap(rounding=8)
+    gross = ratios_module.get_shareholder_yield(method="gross", rounding=8)
+    net = ratios_module.get_shareholder_yield(rounding=8)
+    year = gross.columns[-1]
+
+    # The difference is the common stock issued over the market cap.
+    assert (gross - net).loc["AAPL", year] == pytest.approx(
+        _row(cash, "Common Stock Issued").loc[str(year)]
+        / market_cap.loc["AAPL", str(year)],
+        abs=1e-7,
+    )
+
+
+def test_dividend_growth_follows_the_dividends_per_share(ratios_module):
+    _, dividends = ratios_module._get_period_dividends(None)
+    growth = ratios_module.get_dividend_growth(rounding=8)
+    year = growth.columns[-1]
+
+    assert growth.loc["MSFT", year] == _approx(
+        dividends.loc["MSFT", year] / dividends.loc["MSFT", year - 1] - 1
+    )
+    streaks = ratios_module.get_dividend_growth(method="streak")
+    assert streaks.loc["MSFT"].dropna().tolist() == [1.0, 2.0]
+
+
+def test_capital_allocation_shares_add_up(ratios_module):
+    allocation = ratios_module.get_capital_allocation(rounding=8)
+    amounts = ratios_module.get_capital_allocation(relative=False)
+
+    assert allocation.loc["AAPL"].sum().tolist() == pytest.approx([1.0] * 4, abs=1e-6)
+    assert amounts.loc[("AAPL", "Share Repurchases"), YEAR] == abs(
+        _row(ratios_module._cash_flow_statement, "Common Stock Purchased").loc[YEAR]
+    )
+
+
+def test_get_payout_leverage_and_cash_flow_ratios(recorder, ratios_module):
+    recorder.capture(ratios_module.get_cash_return_on_equity())
+    recorder.capture(ratios_module.get_short_term_debt_ratio())
+    recorder.capture(ratios_module.get_debt_to_enterprise_value_ratio(method="net"))
+    recorder.capture(ratios_module.get_free_operating_cash_flow_to_debt_ratio())
+    recorder.capture(ratios_module.get_cash_turnover_ratio())
+    recorder.capture(ratios_module.get_composite_debt_issuance(trailing=2))
+    recorder.capture(ratios_module.get_capital_allocation())
+    recorder.capture(ratios_module.get_dividend_growth(method="streak"))
+    recorder.capture(ratios_module.get_dividend_payout_ratio(method="net_total"))
+    recorder.capture(ratios_module.get_shareholder_yield(method="gross"))
+    recorder.capture(ratios_module.get_net_external_financing(method="equity"))
+
+
+def test_payout_leverage_methods_reject_an_unknown_method(ratios_module):
+    for name in [
+        "get_income_quality_ratio",
+        "get_capex_dividend_coverage_ratio",
+        "get_capex_coverage_ratio",
+        "get_dividend_payout_ratio",
+        "get_debt_to_assets_ratio",
+        "get_debt_to_market_cap_ratio",
+        "get_debt_to_capital_ratio",
+        "get_shareholder_yield",
+        "get_inventory_turnover_ratio",
+        "get_investment_to_assets",
+        "get_net_external_financing",
+        "get_cash_interest_coverage_ratio",
+        "get_debt_to_enterprise_value_ratio",
+        "get_dividend_growth",
+    ]:
+        with pytest.raises(ValueError, match="method must be one of"):
+            getattr(ratios_module, name)(method="unknown")
+
+
+def test_characteristic_ratios_from_the_statement_lines(ratios_module):
+    balance = ratios_module._balance_sheet_statement
+    income = ratios_module._income_statement
+    cash = ratios_module._cash_flow_statement
+    previous = str(int(YEAR) - 1)
+
+    def at(statement, item, year=YEAR):
+        return _row(statement, item).loc[year]
+
+    def ratio(name, **kwargs):
+        return getattr(ratios_module, name)(rounding=8, **kwargs).loc["AAPL", YEAR]
+
+    total_assets = at(balance, "Total Assets")
+    cash_and_investments = at(balance, "Cash and Short Term Investments")
+
+    def operating_working_capital(year):
+        return (
+            at(balance, "Total Current Assets", year)
+            - at(balance, "Cash and Short Term Investments", year)
+            - at(balance, "Total Current Liabilities", year)
+            + at(balance, "Short Term Debt", year)
+        )
+
+    assert ratio("get_working_capital_turnover_ratio", method="operating") == _approx(
+        at(income, "Revenue")
+        / ((operating_working_capital(YEAR) + operating_working_capital(previous)) / 2)
+    )
+    assert ratio("get_operating_profitability", method="ball") == _approx(
+        (
+            at(income, "Revenue")
+            - at(income, "Cost of Goods Sold")
+            - at(income, "Selling, General and Administrative Expenses")
+        )
+        / total_assets
+    )
+    assert ratio("get_cash_to_assets_ratio") == _approx(
+        cash_and_investments / total_assets
+    )
+    assert ratio("get_asset_liquidity") == _approx(
+        (
+            cash_and_investments
+            + 0.715 * at(balance, "Net Receivables")
+            + 0.547 * at(balance, "Inventory")
+            + 0.535 * at(balance, "Property, Plant and Equipment")
+        )
+        / total_assets
+    )
+    assert ratio("get_fixed_asset_age", method="remaining_life") == _approx(
+        at(balance, "Property, Plant and Equipment")
+        / at(cash, "Depreciation and Amortization")
+    )
+    assert ratio("get_tax_to_book_income_ratio") == _approx(
+        (at(income, "Income Tax Expense") - at(cash, "Deferred Income Tax"))
+        / 0.21
+        / at(income, "Net Income")
+    )
+    assert ratio("get_tax_expense_surprise") == _approx(
+        (at(income, "Income Tax Expense") - at(income, "Income Tax Expense", previous))
+        / at(balance, "Total Assets", previous)
+    )
+    assert ratio("get_dirty_surplus") == _approx(
+        (
+            at(balance, "Total Shareholder Equity")
+            - at(balance, "Total Shareholder Equity", previous)
+            - at(income, "Net Income")
+            - at(cash, "Dividends Paid")
+            - at(cash, "Common Stock Issued")
+            - at(cash, "Common Stock Purchased")
+        )
+        / at(balance, "Total Shareholder Equity", previous)
+    )
+
+    def net_long_term_assets(year):
+        return (
+            at(balance, "Total Assets", year)
+            - at(balance, "Total Current Assets", year)
+            - at(balance, "Total Non Current Liabilities", year)
+            + at(balance, "Long Term Debt", year)
+        )
+
+    assert ratio("get_net_long_term_asset_turnover") == _approx(
+        at(income, "Revenue")
+        / ((net_long_term_assets(YEAR) + net_long_term_assets(previous)) / 2)
+    )
+
+
+def test_market_value_characteristic_ratios(ratios_module):
+    balance = ratios_module._balance_sheet_statement
+    income = ratios_module._income_statement
+    cash = ratios_module._cash_flow_statement
+    market_cap = ratios_module.get_market_cap(rounding=8).loc["AAPL", YEAR]
+
+    def at(statement, item):
+        return _row(statement, item).loc[YEAR]
+
+    def ratio(name, **kwargs):
+        return getattr(ratios_module, name)(rounding=8, **kwargs).loc["AAPL", YEAR]
+
+    net_debt = (
+        at(balance, "Total Debt")
+        + at(balance, "Preferred Stock")
+        - at(balance, "Cash and Short Term Investments")
+    )
+    book_equity = at(balance, "Total Shareholder Equity")
+
+    assert ratio("get_cash_productivity") == _approx(
+        (market_cap + at(balance, "Long Term Debt") - at(balance, "Total Assets"))
+        / at(balance, "Cash and Short Term Investments")
+    )
+    assert ratio("get_enterprise_book_to_price") == _approx(
+        (book_equity + net_debt) / (market_cap + net_debt)
+    )
+    assert ratio("get_enterprise_book_to_price", method="assets_to_market") == _approx(
+        at(balance, "Total Assets") / market_cap
+    )
+    assert ratio("get_research_and_development_ratio", method="market_cap") == _approx(
+        at(income, "Research and Development Expenses") / market_cap
+    )
+    assert ratio(
+        "get_price_to_cash_flow_ratio", method="earnings_plus_depreciation"
+    ) == _approx(
+        market_cap
+        / (at(income, "Net Income") + at(cash, "Depreciation and Amortization"))
+    )
+
+
+def test_firm_age_reads_the_ipo_date_of_the_profile(ratios_module, monkeypatch, caplog):
+    monkeypatch.setattr(
+        ratios_module,
+        "_profile_source",
+        pd.DataFrame(
+            {"AAPL": ["1980-12-12"], "MSFT": ["2021-12-31"]}, index=["IPO Date"]
+        ),
+    )
+
+    age = ratios_module.get_firm_age(rounding=8)
+    recent = ratios_module.get_firm_age(method="recent_ipo")
+
+    assert age.loc["AAPL"].dropna().diff().dropna().tolist() == pytest.approx(
+        [1.0] * (age.loc["AAPL"].notna().sum() - 1), abs=0.01
+    )
+    assert age.loc["AAPL"].iloc[0] > 39
+    # MSFT "listed" at the end of 2021: NaN before, recent a year later.
+    assert age.loc["MSFT", "2020"] != age.loc["MSFT", "2020"]
+    assert recent.loc["MSFT", "2022"] == 1.0
+    assert recent.loc["AAPL", "2022"] == 0.0
+
+    monkeypatch.setattr(ratios_module, "_profile_source", pd.DataFrame())
+    assert ratios_module.get_firm_age().isna().all().all()
+    assert "IPO dates" in caplog.text
+
+
+def test_get_characteristic_ratios(recorder, ratios_module):
+    recorder.capture(ratios_module.get_cash_to_assets_ratio())
+    recorder.capture(ratios_module.get_asset_liquidity(method="book"))
+    recorder.capture(ratios_module.get_fixed_asset_age())
+    recorder.capture(ratios_module.get_net_long_term_asset_turnover())
+    recorder.capture(ratios_module.get_fundamental_signals())
+    recorder.capture(ratios_module.get_tax_to_book_income_ratio())
+    recorder.capture(ratios_module.get_tax_expense_surprise())
+    recorder.capture(ratios_module.get_dirty_surplus(method="comprehensive_income"))
+    recorder.capture(ratios_module.get_cash_productivity())
+    recorder.capture(
+        ratios_module.get_enterprise_book_to_price(method="leverage_component")
+    )
+    recorder.capture(ratios_module.get_revenue_growth_rank(years=2))
+    recorder.capture(ratios_module.get_dividend_events(method="expected_yield"))
+    recorder.capture(
+        ratios_module.get_research_and_development_ratio(method="surprise")
+    )
+
+
+def test_characteristic_methods_reject_an_unknown_method(ratios_module):
+    for name in [
+        "get_working_capital_turnover_ratio",
+        "get_research_and_development_ratio",
+        "get_operating_profitability",
+        "get_price_to_cash_flow_ratio",
+        "get_asset_liquidity",
+        "get_fixed_asset_age",
+        "get_dirty_surplus",
+        "get_enterprise_book_to_price",
+        "get_firm_age",
+        "get_dividend_events",
+    ]:
+        with pytest.raises(ValueError, match="method must be one of"):
+            getattr(ratios_module, name)(method="unknown")

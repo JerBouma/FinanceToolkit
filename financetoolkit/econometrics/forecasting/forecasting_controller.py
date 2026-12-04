@@ -9,8 +9,10 @@ import pandas as pd
 
 from financetoolkit.econometrics.forecasting import (
     forecast_evaluation_model,
+    smoothing_model,
     time_series_model,
 )
+from financetoolkit.econometrics.helpers import BENCHMARK_TICKER, get_seasonal_periods
 from financetoolkit.helpers import handle_portfolio
 from financetoolkit.risk.volatility import garch_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -53,7 +55,7 @@ def _garch_window_size(period: str) -> int:
 @track_sources
 class ForecastingEconometrics:
     """
-    Forecasts and their evaluation: ARIMA, VAR and VECM forecasts, impulse responses, variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Berkowitz, Hong-Li and directional accuracy tests and the model confidence set.
+    Forecasts and their evaluation: ARIMA, exponential smoothing, Theta, VAR and VECM forecasts, the seasonal decomposition (STL, MSTL, classical), impulse responses (also by local projections), variance decomposition, Diebold-Yilmaz connectedness, RMSE, MAE, out-of-sample validation, the Diebold-Mariano, Mincer-Zarnowitz, Clark-West, Berkowitz, Hong-Li and directional accuracy tests, the model confidence set and the data-snooping tests (Reality Check, SPA, StepM).
     """
 
     @handle_portfolio
@@ -87,15 +89,21 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Realized Variance: rₜ²
-        - EWMA forecast: σₜ² = λ·σₜ₋₁² + (1 - λ)·rₜ₋₁², with λ = `lambda_` (0.94 by default), so
-          the forecast for t uses returns up to t - 1
-        - Rolling forecast: the sample variance (ddof=1) of the `window` (22 by default)
-          returns up to t - 1
-        - dₜ = L(rₜ² - f_a,ₜ) - L(rₜ² - f_b,ₜ), with L(e) = e² (squared loss) or |e| (absolute loss)
-        - DM = mean(d) / √(γ₀ / n)·√((n - 1) / n), with γ₀ = (1 / n)·Σ(dₜ - mean(d))² and the Harvey,
-          Leybourne and Newbold (1997) correction for a one-step horizon
-        - P-Value = 2·P(T > |DM|) for a Student-t distribution with n - 1 degrees of freedom
+        - Realized Variance_t = r_t^2
+        - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
+        - d_t = L(r_t^2 - f_{a,t}) - L(r_t^2 - f_{b,t})
+        - L(e) = e^2
+        - L(e) = abs(e)
+        - DM = mean(d) / sqrt(gamma_0 / n) * sqrt((n - 1) / n)
+        - gamma_0 = sum(t=1..n, (d_t - mean(d))^2) / n
+        - P Value = 2 * (1 - T_{n-1}(abs(DM)))
+
+        with sigma_t^2 the EWMA forecast, lambda = `lambda_` (0.94 by default), so the forecast for
+        t uses returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the
+        `window` (22 by default) returns up to t - 1. f_{a,t} and f_{b,t} are the two forecasts,
+        and the loss L is squared (e^2) or absolute (abs(e)). DM includes the Harvey, Leybourne
+        and Newbold (1997) correction for a one-step horizon, and T_{n-1} is the distribution
+        function of the Student-t distribution with n - 1 degrees of freedom.
 
         For more information about the method, see the following papers:
 
@@ -198,6 +206,416 @@ class ForecastingEconometrics:
             result, rounding if rounding is not None else self._rounding
         )
 
+    @handle_portfolio
+    @handle_errors
+    def get_mincer_zarnowitz_test(
+        self,
+        period: str | None = None,
+        method: str = "ewma",
+        window: int = 22,
+        lambda_: float = 0.94,
+        lags: int = 0,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Mincer-Zarnowitz test per asset: whether a volatility forecast is unbiased
+        and efficient, judged by regressing the realized variance on the forecast.
+
+        A good forecast has an intercept of 0 and a slope of 1: the realized variance is on
+        average what was forecast. A slope below 1 means the forecast moves more than the
+        variance that follows (it overreacts), above 1 that it moves too little. The R-squared
+        shows how much of the variation in the realized variance the forecast explains, the
+        usual way to rank volatility forecasts of the same asset (Andersen and Bollerslev, 1998).
+        The squared return is a noisy measure of the variance, so the R-squared stays low even
+        for a good forecast.
+
+        The formula is as follows:
+
+        - Realized Variance_t = r_t^2
+        - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
+        - r_t^2 = a + b * hat(sigma_t)^2 + e_t
+        - W = D' * cov(hat(beta))^(-1) * D
+        - where D = hat(beta) - beta_0
+        - F = W / 2
+
+        with sigma_t^2 the EWMA forecast, lambda = `lambda_` (0.94 by default), so the forecast for
+        t uses returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the
+        `window` (22 by default) returns up to t - 1. The regression is fitted by least squares
+        with hat(beta) = (a, b)' and beta_0 = (0, 1)', so W is the Wald statistic of a = 0 and
+        b = 1, and F is F-distributed with 2 and n - 2 degrees of freedom. cov(hat(beta)) is the
+        ordinary least squares covariance, or the Newey-West covariance with `lags` lags (0 by
+        default).
+
+        For more information about the method, see the following papers:
+
+        - Mincer, J.A. and Zarnowitz, V. (1969). "The Evaluation of Economic Forecasts." In
+        Economic Forecasts and Expectations: Analysis of Forecasting Behavior and Performance,
+        NBER, 3-46.
+        - Andersen, T.G. and Bollerslev, T. (1998). "Answering the Skeptics: Yes, Standard
+        Volatility Models do Provide Accurate Forecasts." International Economic Review, 39(4),
+        885-905.
+
+        Also known as: MZ regression, forecast efficiency test, forecast unbiasedness test.
+
+        Referenced against:
+        - statsmodels, RegressionResults.wald_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.wald_test.html
+
+        Args:
+            period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
+            Defaults to "daily", since `window` is expressed in return observations of this
+            frequency.
+            method (str, optional): The volatility forecasting method. Options are: "ewma"
+            (RiskMetrics EWMA), "rolling" (rolling sample variance). Defaults to "ewma".
+            window (int, optional): The rolling window size used by the rolling method, at least 2.
+            Defaults to 22 (approximately one trading month).
+            lambda_ (float, optional): The decay factor used by the EWMA method. Defaults to 0.94.
+            lags (int, optional): The Newey-West lags of the covariance of the coefficients, 0 for
+            the ordinary least squares covariance. Defaults to 0.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the
+            assets tested. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to
+            None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The intercept, slope, R-squared, F-statistic, its p-value and the number of
+            observations per asset.
+
+        Notes:
+        - The forecasts for period t use only the returns up to period t - 1, as in
+        `get_diebold_mariano_test`, which compares two of these forecasts with each other.
+        - Each asset uses its own return history.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XOM", "CVX", "SHEL", "BP"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_mincer_zarnowitz_test(lags=5)
+        ```
+
+        Which returns:
+
+        |              |       XOM |       CVX |      SHEL |        BP |
+        |:-------------|----------:|----------:|----------:|----------:|
+        | Intercept    |    0.0001 |    0.0001 |    0.0002 |    0.0002 |
+        | Slope        |    0.4378 |    0.6155 |    0.1938 |    0.2136 |
+        | R Squared    |    0.0447 |    0.0331 |    0.0218 |    0.0204 |
+        | F-Statistic  |   18.1866 |    4.1724 |   73.5504 |   75.3465 |
+        | P-Value      |    0      |    0.0156 |    0      |    0      |
+        | Observations | 1253      | 1253      | 1253      | 1253      |
+        """
+        validate_window("window", window, 2)
+        validate_window("lags", lags, 0)
+        check_option("method", method, ("ewma", "rolling"))
+
+        period = period if period else "daily"
+
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        returns = self._filter_benchmark(
+            self._historical_data[period]["Return"]
+            .loc[self._start_date : self._end_date]
+            .dropna(how="all"),
+            include_benchmark=include_benchmark,
+        )
+
+        forecast = forecast_evaluation_model.get_volatility_forecast(
+            returns, method, window, lambda_
+        )
+
+        result = forecast_evaluation_model.get_mincer_zarnowitz_test(
+            returns**2, forecast, lags=lags
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_clark_west_test(
+        self,
+        period: str | None = None,
+        window: int = 252,
+        lags: int = 0,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the Clark-West test per asset: whether an autoregressive forecast predicts the
+        next return better than the historical average, the model it nests.
+
+        The historical average is the benchmark of return predictability (Welch and Goyal,
+        2008); the AR(1) forecast adds yesterday's return as a predictor. The larger model has
+        to estimate a slope that is zero when returns are unpredictable, which adds noise to
+        its forecasts, so comparing the plain mean squared prediction errors (as the
+        Diebold-Mariano test does) favours the historical average too much. Clark and West
+        correct the larger model's errors for that noise and test one-sided: a positive
+        statistic above 1.645 (5%) means the AR(1) forecast is better.
+
+        The formula is as follows:
+
+        - hat(y_{1,t}) = sum(i=1..`window`, r(t-i)) / `window`
+        - hat(y_{2,t}) = a + b * r(t-1)
+        - f_t = (r_t - hat(y_{1,t}))^2 - ((r_t - hat(y_{2,t}))^2 - (hat(y_{1,t}) - hat(y_{2,t}))^2)
+        - CW = mean(f) / SE(mean(f))
+        - SE(mean(f)) = s / sqrt(n)
+        - P Value = 1 - Phi(CW)
+
+        with hat(y_{1,t}) the historical average of the `window` (252 by default) returns up to
+        t - 1 and hat(y_{2,t}) the AR(1) forecast, with a and b fitted by least squares on the
+        `window` pairs of returns up to t - 1. s is the standard deviation of f (ddof = 1); with
+        `lags` above 0 (0 by default) the standard error is its Newey-West version. The p-value
+        is one-sided, with Phi the standard normal distribution function.
+
+        For more information about the method, see the following papers:
+
+        - Clark, T.E. and West, K.D. (2007). "Approximately Normal Tests for Equal Predictive
+        Accuracy in Nested Models." Journal of Econometrics, 138(1), 291-311.
+        - Welch, I. and Goyal, A. (2008). "A Comprehensive Look at the Empirical Performance of
+        Equity Premium Prediction." The Review of Financial Studies, 21(4), 1455-1508.
+
+        Also known as: CW test, MSPE-adjusted test, nested forecast comparison.
+
+        Shares similar logic:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+        Args:
+            period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
+            Defaults to "daily", since `window` is expressed in return observations of this
+            frequency.
+            window (int, optional): The number of returns (or pairs of returns) both forecasts are
+            estimated on, at least 3. Defaults to 252.
+            lags (int, optional): The Newey-West lags of the standard error, 0 for the ordinary one.
+            Defaults to 0.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the
+            assets tested. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to
+            None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Clark-West statistic, its one-sided p-value, the mean squared
+            prediction errors of the historical average and the AR(1) forecast, the adjusted one of
+            the AR(1) forecast and the number of observations per asset.
+
+        Notes:
+        - Both forecasts are out of sample: the forecast for period t uses the returns up to t - 1
+        only. They are the forecasts `get_directional_accuracy_test` evaluates by their sign.
+        - Each asset uses its own return history.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^GSPC", "BTCUSD", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_clark_west_test(period="weekly", window=104)
+        ```
+
+        Which returns:
+
+        |                            |    ^GSPC |   BTCUSD |      TLT |
+        |:---------------------------|---------:|---------:|---------:|
+        | Clark-West Statistic       |  -1.0092 |   1.7101 |  -0.2758 |
+        | P-Value                    |   0.8436 |   0.0436 |   0.6086 |
+        | MSPE Restricted            |   0.0007 |   0.0083 |   0.0004 |
+        | MSPE Unrestricted          |   0.0007 |   0.0082 |   0.0004 |
+        | MSPE Unrestricted Adjusted |   0.0007 |   0.0081 |   0.0004 |
+        | Observations               | 416      | 417      | 416      |
+        """
+        validate_window("window", window, 3)
+        validate_window("lags", lags, 0)
+
+        period = period if period else "daily"
+
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        returns = self._filter_benchmark(
+            self._historical_data[period]["Return"]
+            .loc[self._start_date : self._end_date]
+            .dropna(how="all"),
+            include_benchmark=include_benchmark,
+        )
+
+        result = forecast_evaluation_model.get_clark_west_test(
+            returns,
+            forecast_evaluation_model.get_return_forecast(returns, "momentum", window),
+            forecast_evaluation_model.get_return_forecast(
+                returns, "autoregressive", window
+            ),
+            lags=lags,
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_local_projections(
+        self,
+        independent_ticker: str | None = None,
+        period: str | None = None,
+        column: str = "Return",
+        periods: int = 10,
+        lags: int = 1,
+        cumulative: bool = False,
+        confidence: float = 0.95,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the impulse response of every ticker to a shock in another by local
+        projections: how much a ticker moves 0, 1, 2, ... periods after a one-unit move in the
+        shock ticker (the independent ticker, the Benchmark by default), with a confidence band.
+
+        Each horizon has its own regression of the ticker h periods ahead on the shock today,
+        with lags of both as controls (Jordà, 2005), so no VAR has to describe the whole
+        system and a misspecified one does not carry its errors into the later horizons. On
+        returns, the response at horizon 0 is close to the beta to the shock ticker, and the
+        later horizons show whether the move continues or reverses; the cumulative response is
+        that of the sum of the returns up to each horizon, close to the response of the price.
+
+        The formula is as follows:
+
+        - y(t+h) = alpha_h + beta_h * s_t + sum(l=1..p, gamma_{h,l} * y(t-l) + delta_{h,l} * s(t-l)) + epsilon(t+h)
+        - Y(t+h) = sum(j=0..h, y(t+j))
+        - Lower Band_h = beta_h - z * SE(beta_h)
+        - Upper Band_h = beta_h + z * SE(beta_h)
+        - z = Phi_inv((1 + `confidence`) / 2)
+
+        with y the ticker's `column` (Return by default), s the shock ticker's, h = 0, ..., H,
+        H = `periods` (10 by default) and p = `lags` (1 by default). The cumulative response puts
+        Y(t+h) on the left instead of y(t+h). The response at horizon h is beta_h, with SE the
+        Newey-West standard error with h + 1 lags and Phi_inv the standard normal quantile
+        function.
+
+        For more information about the method, see the following paper:
+
+        - Jordà, Ò. (2005). "Estimation and Inference of Impulse Responses by Local
+        Projections." American Economic Review, 95(1), 161-182.
+
+        Also known as: local projection impulse response, LP-IRF, Jordà local projections.
+
+        Referenced against:
+        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+        Args:
+            independent_ticker (str | None, optional): The ticker whose move is the shock.
+                Defaults to None, which takes "Benchmark" when the data has it and the first
+                ticker otherwise.
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to model. Defaults to "Return".
+            periods (int, optional): The last horizon H, the number of periods ahead to trace the
+                response out to. Defaults to 10.
+            lags (int, optional): The lags of the ticker and the shock used as controls. Defaults
+                to 1.
+            cumulative (bool, optional): Whether to trace the cumulative response, the response of
+                the price for returns. Defaults to False.
+            confidence (float, optional): The confidence level of the band. Defaults to 0.95.
+            rounding (int | None, optional): The number of decimals to round the
+            results to. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The response, its standard error, the lower and upper band and the
+            observations of every other ticker (columns) per horizon (rows, 0 = impact).
+
+        Notes:
+        - Each ticker is paired with the shock ticker on the dates both have.
+        - The response is to a move of 1 in the shock's units, so for returns to a 100% return;
+        multiply by a typical move (such as 0.01) to read it as the response to a 1% move.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLE", "XLK", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_local_projections(period="weekly", periods=4)["TLT"]
+        ```
+
+        Which returns:
+
+        |   Horizon |   Response |   Standard Error |   Lower |   Upper |   Observations |
+        |----------:|-----------:|-----------------:|--------:|--------:|---------------:|
+        |         0 |    -0.0408 |           0.0515 | -0.1419 |  0.0602 |            520 |
+        |         1 |    -0.0201 |           0.0591 | -0.136  |  0.0958 |            519 |
+        |         2 |     0.0009 |           0.0462 | -0.0896 |  0.0914 |            518 |
+        |         3 |     0.0125 |           0.039  | -0.064  |  0.0889 |            517 |
+        |         4 |     0.0031 |           0.0399 | -0.0752 |  0.0814 |            516 |
+        """
+        if not 0 < confidence < 1:
+            raise InvalidArgumentError(
+                f"confidence is a level between 0 and 1, such as 0.95, not {confidence!r}."
+            )
+        validate_window("periods", periods, 0)
+        validate_window("lags", lags, 0)
+
+        period = period if period else "daily"
+        series = self._get_series_column(period, column)
+
+        if independent_ticker is None:
+            independent_ticker = (
+                BENCHMARK_TICKER
+                if BENCHMARK_TICKER in series.columns
+                else self._tickers[0]
+            )
+        check_option("independent_ticker", independent_ticker, list(series.columns))
+
+        result = pd.concat(
+            {
+                ticker: time_series_model.get_local_projections(
+                    series[ticker],
+                    series[independent_ticker],
+                    horizons=periods,
+                    lags=lags,
+                    cumulative=cumulative,
+                    confidence=confidence,
+                )
+                for ticker in series.columns
+                if ticker != independent_ticker
+            },
+            axis=1,
+        )
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
     @handle_errors
     def get_arima_forecast(
         self,
@@ -211,6 +629,7 @@ class ForecastingEconometrics:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        select_order: bool = False,
     ) -> pd.DataFrame:
         """
         Fit an ARIMA(p, d, q) model to every ticker's price series and forecast it: the future
@@ -218,7 +637,8 @@ class ForecastingEconometrics:
 
         The model is fitted with statsmodels' ARIMA.
 
-        Also known as: Box-Jenkins model, autoregressive integrated moving average.
+        Also known as: Box-Jenkins model, autoregressive integrated moving average, auto ARIMA,
+        automatic ARIMA order selection.
 
         An ARIMA(p, d, q) model differences the series `d` times to remove a
         (stochastic) trend, then fits an autoregressive-moving-average model to the
@@ -228,11 +648,30 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - y'ₜ = ΔᵈYₜ, the `column` level (Adj Close by default) differenced d times (d = 1 by default)
-        - y'ₜ - μ = Σ(i=1..p) φᵢ·(y'ₜ₋ᵢ - μ) + εₜ + Σ(j=1..q) θⱼ·εₜ₋ⱼ, with p = q = 1 by default and μ the
-          mean (d = 0) or drift (d ≥ 1) of y'ₜ when a constant is added, and μ = 0 otherwise
-        - Fitted by exact Maximum Likelihood via the Kalman filter (statsmodels ARIMA)
-        - Forecast: the conditional mean E[Y_T+h | Y_1..Y_T] for h = 1..`forecast_steps`, in levels
+        - y_t = Delta^d * Y_t
+        - y_t - mu = sum(i=1..p, phi_i * (y(t-i) - mu)) + epsilon_t + sum(j=1..q, theta_j * epsilon(t-j))
+        - hat(Y_{T+h}) = E(Y_{T+h})
+
+        with Y_t the `column` level (Adj Close by default), differenced d times (d = 1 by
+        default), p = q = 1 by default and mu the mean (d = 0) or drift (d >= 1) of y_t when a
+        constant is added, and mu = 0 otherwise. The model is fitted by exact Maximum Likelihood
+        via the Kalman filter (statsmodels ARIMA). The forecast is the conditional mean given
+        Y_1, ..., Y_T for h = 1, ..., `forecast_steps`, in levels.
+
+        With `select_order`, every ticker gets its own order from the stepwise search of
+        Hyndman and Khandakar (2008), as R's auto.arima does without seasonality:
+
+        - d: the series is differenced until the KPSS test no longer rejects stationarity at 5%, at most
+          twice
+        - p and q: from the lowest AICc = -2·ln L + 2m + 2m(m + 1) / (n - m - 1), m the parameters, of
+          ARIMA(2, d, 2), (1, d, 0), (0, d, 1) and (1, d, 1), then moving p and/or q by ±1 while that
+          lowers the AICc, with 1 ≤ p + q ≤ 5
+        - The constant is kept only for d ≤ 1
+
+        For more information about the order selection, see the following paper:
+
+        - Hyndman, R.J. and Khandakar, Y. (2008). "Automatic Time Series Forecasting: The
+        forecast Package for R." Journal of Statistical Software, 27(3), 1-22.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -256,6 +695,8 @@ class ForecastingEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            select_order (bool, optional): Whether to choose p, d and q per ticker with the
+            Hyndman-Khandakar search, ignoring `p`, `d` and `q`. Defaults to False.
 
         Returns:
             pd.DataFrame: The `forecast_steps`-ahead forecast, one column per ticker,
@@ -269,6 +710,8 @@ class ForecastingEconometrics:
         - See `time_series_model.get_arima_forecast`'s `Notes` for this estimator's
         practical limitations (in particular, keep `p + q` small).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+        - The order search fits 10 to 30 models per ticker and takes several seconds per ticker
+          of daily data; the order chosen for every ticker is logged.
 
         As an example:
 
@@ -312,13 +755,21 @@ class ForecastingEconometrics:
             # Each ticker is fitted on its own history; one without enough data of its
             # own gets an empty column instead of failing the other tickers.
             try:
+                order = (p, d, q)
+                constant = add_constant
+                if select_order:
+                    order = time_series_model.get_arima_order(
+                        prices[ticker], add_constant=add_constant
+                    )
+                    constant = add_constant and order[1] <= 1
+                    logger.info("ARIMA%s selected for %s.", order, ticker)
                 forecasts[ticker] = time_series_model.get_arima_forecast(
                     prices[ticker],
-                    p=p,
-                    d=d,
-                    q=q,
+                    p=order[0],
+                    d=order[1],
+                    q=order[2],
                     forecast_steps=forecast_steps,
-                    add_constant=add_constant,
+                    add_constant=constant,
                 )["forecast"]
             except ValueError as error:
                 logger.warning("No ARIMA forecast for %s: %s", ticker, error)
@@ -334,11 +785,354 @@ class ForecastingEconometrics:
         )
 
     @handle_errors
+    def get_exponential_smoothing_forecast(
+        self,
+        method: Literal["simple", "holt", "damped", "holt_winters", "theta"] = "simple",
+        period: str | None = None,
+        column: str = "Adj Close",
+        forecast_steps: int = 5,
+        seasonal_periods: int | None = None,
+        confidence: float = 0.95,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Forecast every asset with exponential smoothing or the Theta method: a weighted average of
+        its past values, with weights that fall off exponentially, extended with a trend and a
+        season, and the prediction interval around it.
+
+        Exponential smoothing and the Theta method are robust baselines: in the M3 forecasting
+        competition (Makridakis and Hibon, 2000) the Theta method was the most accurate, and
+        damped trend smoothing is hard to beat on business and economic series. The smoothing
+        methods are fitted as ETS state space models with additive errors (Hyndman, Koehler, Ord
+        and Snyder, 2008) by Maximum Likelihood, which gives their prediction intervals in
+        closed form; the Theta method's interval is that of simple exponential smoothing with
+        drift.
+
+        The formula for simple exponential smoothing is as follows:
+
+        - hat(y_{t+h}) = ell_t
+        - ell_t = alpha * y_t + (1 - alpha) * ell(t-1)
+
+        with y_t the `column` series (Adj Close by default).
+
+        The formula for Holt's linear trend is as follows:
+
+        - hat(y_{t+h}) = ell_t + h * b_t
+        - ell_t = alpha * y_t + (1 - alpha) * (ell(t-1) + b(t-1))
+        - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * b(t-1)
+
+        The formula for the damped trend (Gardner and McKenzie, 1985) is as follows:
+
+        - hat(y_{t+h}) = ell_t + sum(i=1..h, phi^i) * b_t
+
+        with the trend fading by phi (0 < phi < 1) per period.
+
+        The formula for Holt-Winters (additive season) is as follows:
+
+        - hat(y_{t+h}) = ell_t + h * b_t + s(t+h-m)
+        - s_t = gamma * (y_t - ell(t-1) - b(t-1)) + (1 - gamma) * s(t-m)
+
+        with m the periods in a season; the seasonal states start from a classical
+        decomposition of the first years (the heuristic of Hyndman et al., 2008).
+
+        The formula for the Theta method (Assimakopoulos and Nikolopoulos, 2000) is as follows:
+
+        - hat(y_{t+h}) = ell_t + b_0 * (h - 1 + 1 / alpha - (1 - alpha)^t / alpha) / 2
+
+        the simple exponential smoothing forecast plus half the slope b_0 of a linear trend
+        fitted by least squares, simple exponential smoothing with drift (Hyndman and Billah,
+        2003); the series is deseasonalized first (by a classical decomposition, multiplicative
+        for positive data) when the autocorrelation at the season is significant at 10%, and
+        reseasonalized after.
+
+        The parameters α, β, γ and φ and the initial states are fitted by Maximum Likelihood
+        (statsmodels ETSModel and ThetaModel), and the Lower and Upper Bound are the
+        prediction interval at `confidence` (95% by default).
+
+        For more information, see the following sources:
+
+        - Hyndman, R.J., Koehler, A.B., Ord, J.K. and Snyder, R.D. (2008). "Forecasting with
+          Exponential Smoothing: The State Space Approach." Springer.
+        - Gardner, E.S. and McKenzie, E. (1985). "Forecasting Trends in Time Series."
+          Management Science, 31(10), 1237-1246.
+        - Assimakopoulos, V. and Nikolopoulos, K. (2000). "The theta model: a decomposition
+          approach to forecasting." International Journal of Forecasting, 16(4), 521-530.
+        - Hyndman, R.J. and Billah, B. (2003). "Unmasking the Theta method." International
+          Journal of Forecasting, 19(2), 287-290.
+
+        Also known as: ETS, exponential smoothing, simple exponential smoothing, SES, Holt,
+        Holt-Winters, damped trend, Theta method, baseline forecast.
+
+        Shares similar logic:
+        - statsmodels, ETSModel: https://www.statsmodels.org/stable/generated/statsmodels.tsa.exponential_smoothing.ets.ETSModel.html
+        - statsmodels, ThetaModel: https://www.statsmodels.org/stable/generated/statsmodels.tsa.forecasting.theta.ThetaModel.html
+
+        Args:
+            method (str, optional): The method. Options are: "simple" (simple exponential smoothing),
+                "holt" (Holt's linear trend), "damped" (damped trend), "holt_winters" (Holt-Winters additive
+                season), "theta" (Theta method). Defaults to "simple".
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to forecast. Defaults to "Adj Close".
+            forecast_steps (int, optional): The number of periods ahead to forecast. Defaults to 5.
+            seasonal_periods (int | None, optional): The periods in a season of the Holt-Winters
+                and Theta methods. Defaults to None, which takes a year of observations from the
+                spacing of the dates (252 trading days, 52 weeks, 12 months, 4 quarters).
+            confidence (float, optional): The confidence of the prediction interval. Defaults to 0.95.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset the Forecast and the Lower and Upper Bound of its prediction
+            interval, indexed by the steps ahead 1, ..., `forecast_steps`.
+
+        Notes:
+        - Each asset is fitted on its own history; one without enough data (ten values, or two
+          seasons for Holt-Winters) is logged and left out.
+        - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_exponential_smoothing_forecast(method="damped")["AAPL"]
+        ```
+
+        Which returns:
+
+        |   Step |   Forecast |   Lower Bound |   Upper Bound |
+        |-------:|-----------:|--------------:|--------------:|
+        |      1 |    270.916 |       264.906 |       276.926 |
+        |      2 |    270.916 |       262.416 |       279.416 |
+        |      3 |    270.916 |       260.505 |       281.326 |
+        |      4 |    270.916 |       258.895 |       282.937 |
+        |      5 |    270.915 |       257.475 |       284.356 |
+        """
+        check_option(
+            "method", method, ["simple", "holt", "damped", "holt_winters", "theta"]
+        )
+        validate_alpha(1 - confidence)
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        forecasts = {}
+        for ticker in data.columns:
+            series = data[ticker].dropna()
+            try:
+                forecasts[ticker] = smoothing_model.get_exponential_smoothing_forecast(
+                    series,
+                    method=method,
+                    seasonal_periods=(
+                        get_seasonal_periods(series.index, seasonal_periods)
+                        if method in ["holt_winters", "theta"]
+                        else None
+                    ),
+                    forecast_steps=forecast_steps,
+                    confidence=confidence,
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning(
+                    "No exponential smoothing forecast for %s: %s", ticker, error
+                )
+
+        if not forecasts:
+            raise ValueError("None of the assets has enough data for a forecast.")
+
+        return apply_rounding(
+            pd.concat(forecasts, axis=1),
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_seasonal_decomposition(
+        self,
+        method: Literal["stl", "mstl", "classical"] = "stl",
+        period: str | None = None,
+        column: str = "Adj Close",
+        seasonal_periods: int | list[int] | None = None,
+        robust: bool = True,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Decompose every series into its trend, its seasonal pattern and the remainder, and give
+        the seasonally adjusted series: how much of a move is the usual pattern of the time of
+        year (or week) and how much is news.
+
+        Seasonal patterns are strong in macroeconomic series published without seasonal
+        adjustment, such as retail sales, employment, energy demand and prices, and weak in
+        prices of liquid assets. The decomposition is additive, x = Trend + Seasonal +
+        Remainder, so a pattern that grows with the level fits better on the log of the series.
+
+        The formula for STL (Cleveland, Cleveland, McRae and Terpenning, 1990) is as follows:
+
+        - x_t = T_t + S_t + R_t
+
+        with x_t the `column` series (Adj Close by default). In the inner loop the series
+        without its trend is smoothed per position in the season by local regression (Loess)
+        into S_t, and the series without S_t by Loess into T_t. In the outer (robust) loop
+        observations with a large remainder are down-weighted (bisquare weights) and the inner
+        loop is repeated, so outliers do not bend the season; statsmodels' default spans.
+
+        The formula for MSTL (Bandara, Hyndman and Bergmeir, 2021) is as follows:
+
+        - x_t = T_t + sum(i=1..k, S_{i,t}) + R_t
+
+        for seasons of m_1 < ... < m_k periods: STL for each season in turn, from the shortest,
+        on the series without the other seasonal parts, repeated twice.
+
+        The formula for the classical decomposition is as follows:
+
+        - R_t = x_t - T_t - S_t
+
+        with T_t the centred moving average over m periods (2 x m for an even m), missing for
+        the first and last floor(m / 2) dates, and S_t the average of x_t - T_t over the dates at
+        the same position in the season, minus the average of those m averages, so the season
+        sums to zero.
+
+        The Seasonally Adjusted series is xₜ minus every seasonal part.
+
+        For more information, see the following papers:
+
+        - Cleveland, R.B., Cleveland, W.S., McRae, J.E. and Terpenning, I. (1990). "STL: A
+          Seasonal-Trend Decomposition Procedure Based on Loess." Journal of Official
+          Statistics, 6(1), 3-73.
+        - Bandara, K., Hyndman, R.J. and Bergmeir, C. (2021). "MSTL: A Seasonal-Trend
+          Decomposition Algorithm for Time Series with Multiple Seasonal Patterns."
+          arXiv:2107.13462.
+
+        Also known as: seasonal adjustment, deseasonalize, STL, MSTL, classical decomposition,
+        trend and seasonal component.
+
+        Shares similar logic:
+        - statsmodels, STL: https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html
+        - statsmodels, MSTL: https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.MSTL.html
+
+        Referenced against:
+        - statsmodels, seasonal_decompose (classical): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.seasonal_decompose.html
+
+        Args:
+            method (str, optional): The method. Options are: "stl" (STL), "mstl" (MSTL, several seasons),
+                "classical" (classical moving average decomposition). Defaults to "stl".
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to decompose. Defaults to "Adj Close".
+            seasonal_periods (int | list[int] | None, optional): The periods in the season, or a
+                list of them for MSTL (such as [5, 21] for a week and a month of trading days).
+                Defaults to None, which takes a year of observations from the spacing of the
+                dates (252 trading days, 52 weeks, 12 months, 4 quarters).
+            robust (bool, optional): Whether STL and MSTL down-weight outliers. Defaults to True.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset and date the Trend, the Seasonal part (a "Seasonal m" column per
+            season with several MSTL seasons), the Remainder and the Seasonally Adjusted series.
+
+        Notes:
+        - A series needs two full seasons; one with fewer values is logged and left out.
+        - The trend and season near the ends of the sample move as new data arrives.
+        - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics, Econometrics
+
+        economics = Economics(start_date="2015-01-01", end_date="2025-12-31")
+
+        consumer_prices = economics.get_consumer_price_index(
+            countries=["Germany"], period="monthly"
+        )
+
+        econometrics = Econometrics(data=consumer_prices)
+
+        econometrics.get_seasonal_decomposition()["Germany"].tail(12)
+        ```
+
+        Which returns:
+
+        |            |   Trend |   Seasonal |   Remainder |   Seasonally Adjusted |
+        |:-----------|--------:|-----------:|------------:|----------------------:|
+        | 2025-01-31 | 130.613 |    -0.8784 |      0.1653 |               130.778 |
+        | 2025-02-28 | 130.843 |    -0.4037 |      0.0909 |               130.934 |
+        | 2025-03-31 | 131.077 |    -0.1021 |      0.0354 |               131.112 |
+        | 2025-04-30 | 131.312 |     0.3577 |     -0.0193 |               131.292 |
+        | 2025-05-31 | 131.547 |     0.1905 |      0.0228 |               131.57  |
+        | 2025-06-30 | 131.782 |     0.209  |     -0.1206 |               131.661 |
+        | 2025-07-31 | 132.016 |     0.5188 |     -0.155  |               131.861 |
+        | 2025-08-31 | 132.25  |     0.2493 |     -0.0298 |               132.221 |
+        | 2025-09-30 | 132.485 |     0.3737 |     -0.0884 |               132.396 |
+        | 2025-10-31 | 132.719 |     0.4889 |     -0.0378 |               132.681 |
+        | 2025-11-30 | 132.953 |    -0.4441 |      0.1408 |               133.094 |
+        | 2025-12-31 | 133.188 |    -0.4974 |      0.1093 |               133.297 |
+        """
+        check_option("method", method, ["stl", "mstl", "classical"])
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        decompositions = {}
+        for ticker in data.columns:
+            series = data[ticker].dropna()
+            try:
+                decompositions[ticker] = smoothing_model.get_seasonal_decomposition(
+                    series,
+                    seasonal_periods=(
+                        seasonal_periods
+                        if isinstance(seasonal_periods, list)
+                        else get_seasonal_periods(series.index, seasonal_periods)
+                    ),
+                    method=method,
+                    robust=robust,
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning("No seasonal decomposition for %s: %s", ticker, error)
+
+        if not decompositions:
+            raise ValueError("None of the assets has two seasons of data.")
+
+        return apply_rounding(
+            pd.concat(decompositions, axis=1).reindex(data.index),
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
     def get_var_forecast(
         self,
         period: str | None = None,
         column: str = "Return",
-        lags: int = 1,
+        lags: int | str = 1,
         forecast_steps: int = 5,
         include_benchmark: bool = False,
         rounding: int | None = None,
@@ -355,13 +1149,13 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Y_t = c + SUM_{l=1}^{lags}(Phi_l * Y_(t-l)) + e_t, with Y_t every ticker's `column` (Return by
-          default) and `lags` = 1 by default
-        - Each equation is an OLS regression on a constant and the `lags` lagged values of all tickers
-        - Forecast: Yhat_(T+h) = c + SUM_{l=1}^{lags}(Phi_l * Yhat_(T+h-l)), with Yhat_s = Y_s for s <= T
+        - Y_t = c + sum(l=1..`lags`, Phi_l * Y(t-l)) + e_t
+        - hat(Y_{T+h}) = c + sum(l=1..`lags`, Phi_l * hat(Y_{T+h-l}))
+        - hat(Y_s) = Y_s if s <= T
 
-        Where `Y_t` holds the values of all tickers at time `t` and each `Phi_l` is a matrix of
-        coefficients. Because every equation has the same regressors, the model is estimated
+        Where Y_t holds the values of all tickers' `column` (Return by default) at time t, `lags`
+        is 1 by default and each Phi_l is a matrix of coefficients. Each equation is an OLS
+        regression on a constant and the `lags` lagged values of all tickers. Because every equation has the same regressors, the model is estimated
         exactly by a separate OLS regression per ticker. Forecasts are produced by running the
         fitted equations forward one step at a time, feeding each forecast back in as the
         most recent lag. The coefficients show how shocks spread between assets;
@@ -384,7 +1178,9 @@ class ForecastingEconometrics:
                 "daily".
             column (str, optional): The historical data column to model. Defaults to
             "Return".
-            lags (int, optional): The VAR order. Defaults to 1.
+            lags (int | str, optional): The VAR order, or the information criterion that
+            selects it from 1 to 10 (see `get_var_lag_order`): "aic" (Akaike), "bic"
+            (Schwarz), "hq" (Hannan-Quinn), "fpe" (final prediction error). Defaults to 1.
             forecast_steps (int, optional): The number of periods ahead to forecast.
             Defaults to 5.
             include_benchmark (bool, optional): Whether to include "Benchmark" among
@@ -454,11 +1250,240 @@ class ForecastingEconometrics:
         returns = self._get_series_column(period, column, tickers)
 
         result = time_series_model.get_var_forecast(
-            returns[tickers], lags=lags, forecast_steps=forecast_steps
+            returns[tickers],
+            lags=time_series_model.get_var_lags(returns[tickers], lags),
+            forecast_steps=forecast_steps,
         )
 
         return result["forecast"].pipe(
             apply_rounding, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_var_lag_order(
+        self,
+        period: str | None = None,
+        column: str = "Return",
+        max_lag: int = 10,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the information criteria of a Vector Autoregression (VAR) across every ticker
+        for every lag order: how many past periods the VAR of `get_var_forecast` needs.
+
+        More lags always fit the sample better but cost k² coefficients each, with k the number
+        of tickers. The criteria weigh the fit against those coefficients; the order with the
+        lowest value is the one to use, and `get_var_forecast(lags="bic")` picks it directly.
+
+        The formula is as follows, with every order fitted on the same T observations (those
+        after the first `max_lag`) and Σ̂ₚ = E'E / T the residual covariance of the VAR(p) with a
+        constant on every ticker's `column` (Return by default):
+
+        - AIC(p) = ln(Det(hat(Sigma_p))) + 2 * m / T
+        - m = p * k^2 + k
+        - BIC(p) = ln(Det(hat(Sigma_p))) + ln(T) * m / T
+        - HQ(p) = ln(Det(hat(Sigma_p))) + 2 * ln(ln(T)) * m / T
+        - FPE(p) = ((T + k * p + 1) / (T - k * p - 1))^k * Det(hat(Sigma_p))
+
+        with m the coefficients, k the tickers and Det the determinant.
+
+        The BIC and HQ pick the true order as the sample grows; the AIC and FPE tend to pick
+        longer lags, which can suit forecasting.
+
+        For more information about the method, see the following books and papers:
+
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis."
+        Springer, section 4.3.
+        - Akaike, H. (1974). "A New Look at the Statistical Model Identification." IEEE
+        Transactions on Automatic Control, 19(6), 716-723.
+        - Schwarz, G. (1978). "Estimating the Dimension of a Model." Annals of Statistics,
+        6(2), 461-464.
+        - Hannan, E.J. and Quinn, B.G. (1979). "The Determination of the Order of an
+        Autoregression." Journal of the Royal Statistical Society, Series B, 41(2), 190-195.
+
+        Also known as: VAR lag selection, lag order selection, VARselect, information criteria.
+
+        Referenced against:
+        - statsmodels, VAR.select_order: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.select_order.html
+
+        Args:
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to model. Defaults to "Return".
+            max_lag (int, optional): The largest lag order. Defaults to 10.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the tickers
+            modeled jointly. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+            Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The AIC, BIC, HQ and FPE per lag order from 0 to `max_lag`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^VIX", "^VIX3M"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_var_lag_order(column="Adj Close", max_lag=5)
+        ```
+
+        Which returns:
+
+        |   Lags |     AIC |     BIC |      HQ |     FPE |
+        |-------:|--------:|--------:|--------:|--------:|
+        |      0 |  3.7466 |  3.7549 |  3.7497 | 42.3787 |
+        |      1 | -1.6974 | -1.6728 | -1.6882 |  0.1832 |
+        |      2 | -1.7054 | -1.6644 | -1.69   |  0.1817 |
+        |      3 | -1.7018 | -1.6443 | -1.6802 |  0.1824 |
+        |      4 | -1.6974 | -1.6235 | -1.6696 |  0.1832 |
+        |      5 | -1.6945 | -1.6042 | -1.6605 |  0.1837 |
+        """
+        period = period if period else "daily"
+        tickers = self._get_tickers(include_benchmark=include_benchmark)
+        returns = self._get_series_column(period, column, tickers)
+
+        return apply_rounding(
+            time_series_model.get_var_lag_order(returns[tickers], max_lags=max_lag),
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_var_diagnostics(
+        self,
+        period: str | None = None,
+        column: str = "Return",
+        lags: int | str = 1,
+        max_lag: int = 10,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series:
+        """
+        Calculate the diagnostics of a Vector Autoregression (VAR) across every ticker: whether
+        the VAR of `get_var_forecast` is stable and whether its residuals are free of
+        autocorrelation, normal and without volatility clustering.
+
+        A VAR whose largest root reaches 1 explodes or wanders instead of returning to its
+        mean, so its forecasts and impulse responses do not settle. Autocorrelated residuals
+        say it needs more lags; non-normal residuals and volatility clustering, which daily
+        returns nearly always have, leave the coefficients valid but make the classical
+        standard errors and forecast intervals too narrow.
+
+        The formula is as follows, with k the tickers, T the observations of the fit, p its lags
+        and uₜ its residuals, Cⱼ = Σₜ uₜuₜ₋ⱼ' / T their autocovariances:
+
+        - Q = T^2 * sum(j=1..h, Tr(C_j' * C_0^(-1) * C_j * C_0^(-1)) / (T - j))
+        - w_t = P^(-1) * (u_t - bar(u))
+        - JB = T * b_1' * b_1 / 6 + T * b_2' * b_2 / 24
+        - R_m^2 = 1 - 2 * Tr(hat(Omega) * hat(Omega_0)^(-1)) / (k * (k + 1))
+        - LM = T_a * k * (k + 1) * R_m^2 / 2
+
+        The stability check takes the moduli of the eigenvalues of the companion matrix of
+        A_1, ..., A_p: the VAR is stable when the largest is below 1. Q is the portmanteau
+        (Hosking) statistic, chi-squared with k^2 * (h - p) degrees of freedom, h = `max_lag`
+        (10 by default), and Tr the trace. The normality (Lütkepohl) test uses P with P * P' the
+        residual covariance and b_1 and b_2 the skewness and excess kurtosis of every component
+        of w; JB is chi-squared with 2k degrees of freedom. The ARCH (multivariate LM) test
+        regresses vech(u_t * u_t') on a constant and its q = 5 lags, with hat(Omega) and
+        hat(Omega_0) the residual covariances of that regression and of the constant only; LM
+        is over its T_a observations and chi-squared with q * k^2 * (k + 1)^2 / 4 degrees of
+        freedom.
+
+        For more information about the method, see the following books and papers:
+
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis."
+        Springer, sections 2.1.1, 4.4, 4.5 and 16.5.
+        - Hosking, J.R.M. (1980). "The Multivariate Portmanteau Statistic." Journal of the
+        American Statistical Association, 75(371), 602-608.
+
+        Also known as: VAR stability, VAR roots, multivariate portmanteau test, multivariate
+        Ljung-Box test, multivariate Jarque-Bera test, multivariate ARCH test, VAR residual
+        diagnostics.
+
+        Referenced against:
+        - statsmodels, VARResults.is_stable, test_whiteness and test_normality: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.html
+
+        Args:
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column to model. Defaults to "Return".
+            lags (int | str, optional): The VAR order, or the information criterion that selects
+            it, as in `get_var_forecast`. Defaults to 1.
+            max_lag (int, optional): The autocorrelation lags h of the portmanteau test, more
+            than the VAR order. Defaults to 10.
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the tickers
+            modeled jointly. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+            Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.Series: The largest root modulus and whether the VAR is stable, then the statistic,
+            degrees of freedom and p-value of the portmanteau, normality and ARCH tests.
+
+        Notes:
+        - The ARCH test has 5·k²(k + 1)² / 4 degrees of freedom, 45 for two tickers, so it needs a long
+          sample; without enough observations for the regression it is NaN.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["^VIX", "^VIX3M"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_var_diagnostics(lags="bic")
+        ```
+
+        Which returns:
+
+        |                                |         Value |
+        |:-------------------------------|--------------:|
+        | Largest Root Modulus           |     0.1361    |
+        | Stable                         |     1         |
+        | Portmanteau Statistic          |    50.7538    |
+        | Portmanteau Degrees of Freedom |    36         |
+        | Portmanteau P-Value            |     0.0524    |
+        | Normality Statistic            | 18869.1       |
+        | Normality Degrees of Freedom   |     4         |
+        | Normality P-Value              |     0         |
+        | ARCH Statistic                 |   465.623     |
+        | ARCH Degrees of Freedom        |    45         |
+        | ARCH P-Value                   |     2.797e-71 |
+        """
+        period = period if period else "daily"
+        tickers = self._get_tickers(include_benchmark=include_benchmark)
+        returns = self._get_series_column(period, column, tickers)
+
+        var_result = time_series_model.get_var_forecast(
+            returns[tickers],
+            lags=time_series_model.get_var_lags(returns[tickers], lags),
+        )
+        result = time_series_model.get_var_diagnostics(var_result, lags=max_lag)
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
         )
 
     @handle_errors
@@ -491,12 +1516,19 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Ψ₀ = I and Ψₙ = Σ(l=1..min(n, p)) Φₗ·Ψₙ₋ₗ, the moving-average matrices of the VAR(p) fitted on
-          every ticker's `column` (Return by default), p = `lags` (1 by default)
-        - Σᵤ = Û'Û / (T - k·p - 1) = P·P', with P the lower-triangular Cholesky factor
-        - Θₙ = Ψₙ·P (orthogonalized, a one-standard-deviation shock) or Θₙ = Ψₙ
-          (not orthogonalized, a unit reduced-form shock)
-        - Response of ticker i, n periods after a shock to ticker j: Θₙ[i, j], for n = 0..`periods`
+        - Psi_0 = I
+        - Psi_n = sum(l=1..min(n, p), Phi_l * Psi_{n-l})
+        - Sigma_u = hat(U)' * hat(U) / (T - k * p - 1)
+        - Sigma_u = P * P'
+        - Theta_n = Psi_n * P
+        - Response_{i,j}(n) = Theta_{n,i,j}
+
+        with Psi_n the moving-average matrices of the VAR(p) fitted on every ticker's `column`
+        (Return by default), p = `lags` (1 by default), and P the lower-triangular Cholesky
+        factor. Theta_n = Psi_n * P is orthogonalized (a one-standard-deviation shock); without
+        orthogonalization Theta_n = Psi_n (a unit reduced-form shock). The response of ticker i,
+        n periods after a shock to ticker j, is the (i, j) element of Theta_n, for n = 0, ...,
+        `periods`.
 
         Referenced against:
         - statsmodels, VARResults.irf: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.irf.html
@@ -619,10 +1651,14 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Θₙ = Ψₙ·P, the orthogonalized moving-average matrices of `get_impulse_response_function`, from
-          a VAR(p) on every ticker's `column` (Return by default), p = `lags` (1 by default)
-        - Share of ticker j's shock in ticker i's h-step forecast error variance:
-          ωᵢⱼ(h) = Σ(n=0..h-1) Θₙ[i, j]² / Σ(m=1..k) Σ(n=0..h-1) Θₙ[i, m]², for h = 1..`periods`
+        - Theta_n = Psi_n * P
+        - omega_{i,j}(h) = sum(n=0..h-1, Theta_{n,i,j}^2) / sum(m=1..k, sum(n=0..h-1, Theta_{n,i,m}^2))
+
+        with Theta_n the orthogonalized moving-average matrices of
+        `get_impulse_response_function`, from a VAR(p) on every ticker's `column` (Return by
+        default), p = `lags` (1 by default), and Theta_{n,i,j} their (i, j) element.
+        omega_{i,j}(h) is the share of ticker j's shock in ticker i's h-step forecast error
+        variance, for h = 1, ..., `periods`.
 
         Referenced against:
         - statsmodels, VARResults.fevd: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.fevd.html
@@ -735,15 +1771,16 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - θᵢⱼ(H) = σⱼⱼ⁻¹ · Σ(h=0..H-1) (eᵢ' Ψₕ Σ eⱼ)² / Σ(h=0..H-1) (eᵢ' Ψₕ Σ Ψₕ' eᵢ)
-        - θ̃ᵢⱼ(H) = θᵢⱼ(H) / Σⱼ θᵢⱼ(H)
-        - From Othersᵢ = Σ(j≠i) θ̃ᵢⱼ(H)
-        - To Othersⱼ = Σ(i≠j) θ̃ᵢⱼ(H)
-        - Netᵢ = To Othersᵢ - From Othersᵢ
-        - Total Connectedness = Σ(i≠j) θ̃ᵢⱼ(H) / N
+        - theta_{i,j}(H) = sum(h=0..H-1, (e_i' * Psi_h * Sigma * e_j)^2) / (sigma_{j,j} * sum(h=0..H-1, e_i' * Psi_h * Sigma * Psi_h' * e_i))
+        - S_{i,j}(H) = theta_{i,j}(H) / sum(j=1..N, theta_{i,j}(H))
+        - From Others_i = sum(j=1..N, S_{i,j}(H)) - S_{i,i}(H)
+        - To Others_j = sum(i=1..N, S_{i,j}(H)) - S_{j,j}(H)
+        - Net_i = To Others_i - From Others_i
+        - Total Connectedness = sum(i=1..N, From Others_i) / N
 
-        Where Ψₕ are the moving-average matrices of the VAR (Ψ₀ = I), Σ the residual covariance matrix with
-        diagonal σⱼⱼ, eᵢ the i-th unit vector, H = `periods` and N the number of tickers. Every value is a
+        Where Psi_h are the moving-average matrices of the VAR (Psi_0 = I), Sigma the residual
+        covariance matrix with diagonal sigma_{j,j}, e_i the i-th unit vector, S_{i,j}(H) the
+        normalized share, H = `periods` and N the number of tickers. Every value is a
         decimal: a total connectedness of 0.45 means 45% of the forecast error variance comes from shocks to
         other tickers.
 
@@ -855,12 +1892,12 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Total Connectednessₜ = Σ(i≠j) θ̃ᵢⱼ,ₜ(H) / N
-        - Netᵢ,ₜ = Σ(j≠i) θ̃ⱼᵢ,ₜ(H) - Σ(j≠i) θ̃ᵢⱼ,ₜ(H)
+        - Total Connectedness_t = sum(i=1..N, sum(j=1..N, S_{i,j,t}(H)) - S_{i,i,t}(H)) / N
+        - Net_{i,t} = sum(j=1..N, S_{j,i,t}(H) - S_{i,j,t}(H))
 
-        Where θ̃ᵢⱼ,ₜ(H) is the normalized generalized variance share of ticker i's H-step forecast error
-        variance due to shocks to ticker j, from the VAR fitted on the `window` observations up to t, and N the
-        number of tickers. Both are decimals.
+        Where S_{i,j,t}(H) is the normalized generalized variance share of ticker i's H-step
+        forecast error variance due to shocks to ticker j, from the VAR fitted on the `window`
+        observations up to t, and N the number of tickers. Both are decimals.
 
         For more information about the method, see the following papers:
 
@@ -972,12 +2009,25 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Rank r = the number of leading Johansen trace statistics (with a constant and `lags` lagged differences) that
-          exceed their critical value at `significance` (5% by default); r = 0 raises an error
-        - ΔYₜ = α·β'·Yₜ₋₁ + Σ(i=1..k) Γᵢ·ΔYₜ₋ᵢ + c + εₜ, with Yₜ every ticker's `column` level (Adj Close by
-          default), k = `lags` (1 by default) and c a constant outside the cointegrating relation
-          (statsmodels VECM with an unrestricted constant), fitted by Maximum Likelihood
-        - Forecast: the fitted recursion run forward `forecast_steps` periods, in levels
+        - Delta Y_t = alpha * beta' * Y(t-1) + sum(i=1..k, Gamma_i * Delta Y(t-i)) + c + epsilon_t
+
+        with Y_t every ticker's `column` level (Adj Close by default), k = `lags` (1 by default)
+        and c a constant outside the cointegrating relation (statsmodels VECM with an
+        unrestricted constant), fitted by Maximum Likelihood. The rank r, the number of columns
+        of alpha and beta, is the number of leading Johansen trace statistics (with a constant
+        and `lags` lagged differences) that exceed their critical value at `significance` (5% by
+        default); r = 0 raises an error. The forecast runs the fitted recursion forward
+        `forecast_steps` periods, in levels.
+
+        For more information, see the following papers:
+
+        - Engle, R.F. and Granger, C.W.J. (1987). "Co-integration and Error Correction: Representation,
+          Estimation, and Testing." Econometrica, 55(2), 251-276.
+        - Johansen, S. (1991). "Estimation and Hypothesis Testing of Cointegration Vectors in Gaussian
+          Vector Autoregressive Models." Econometrica, 59(6), 1551-1580.
+
+        Referenced against:
+        - statsmodels, VECM: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.vecm.VECM.html
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -1083,13 +2133,17 @@ class ForecastingEconometrics:
 
         The formula for the RMSE is as follows:
 
-        - RMSE = √((1 / n)·Σ(aₜ - bₜ)²), with aₜ and bₜ the two tickers' `column` (Return by default) on
-          the n dates where both have data
+        - RMSE = sqrt(sum(t=1..n, (a_t - b_t)^2) / n)
+
+        with a_t and b_t the two tickers' `column` (Return by default) on the n dates where both
+        have data.
 
         The formula for the MAE is as follows:
 
-        - MAE = (1 / n)·Σ|aₜ - bₜ|, with aₜ and bₜ the two tickers' `column` (Return by default) on the
-          n dates where both have data
+        - MAE = sum(t=1..n, abs(a_t - b_t)) / n
+
+        with a_t and b_t the two tickers' `column` (Return by default) on the n dates where both
+        have data.
 
         Both are expressed in the units of the series itself (e.g. a return difference) and
         answer "how far apart are the two series in a typical period"; a lower value means the
@@ -1227,11 +2281,27 @@ class ForecastingEconometrics:
 
         The formula is as follows:
 
-        - Training sample: the first int(`train_fraction`·n) observations (80% by default) of the
-          `column` level (Adj Close by default); the remaining H observations are the holdout
-        - Ŷₜ: the H-step forecast of the model fitted on the training sample only, an ARIMA(p, d, q)
-          (ARIMA(1, 1, 1) by default) or a VAR(`lags`) on the ticker and `other_tickers`
-        - RMSE = √((1 / H)·Σ(Yₜ - Ŷₜ)²) and MAE = (1 / H)·Σ|Yₜ - Ŷₜ|, over the holdout
+        - Training Size = floor(`train_fraction` * n)
+        - RMSE = sqrt(sum((Y_t - hat(Y_t))^2) / H)
+        - MAE = sum(abs(Y_t - hat(Y_t))) / H
+
+        with the training sample the first observations (80% by default) of the `column` level
+        (Adj Close by default) and the remaining H observations the holdout, over which both
+        sums run. hat(Y_t) is the H-step forecast of the model fitted on the training sample
+        only, an ARIMA(p, d, q) (ARIMA(1, 1, 1) by default) or a VAR(`lags`) on the ticker and
+        `other_tickers`.
+
+        For more information, see the following papers:
+
+        - Tashman, L.J. (2000). "Out-of-Sample Tests of Forecasting Accuracy: An Analysis and Review."
+          International Journal of Forecasting, 16(4), 437-450.
+        - Hyndman, R.J. and Koehler, A.B. (2006). "Another Look at Measures of Forecast Accuracy."
+          International Journal of Forecasting, 22(4), 679-688.
+
+        Referenced against:
+        - statsmodels, VAR: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.html
+        - statsmodels, rmse: https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.rmse.html
+        - statsmodels, meanabs: https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.meanabs.html
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -1405,13 +2475,18 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default GARCH model and daily returns, for which the window is 504):
 
-        - PIT_t = F((Return_t - Mu) / Volatility_t), from a GARCH(1, 1) with normal innovations fitted on the 504 returns
-          before t, refitted every 21 returns
-        - z_t = Φ^-1(PIT_t) and z_t - μ = ρ (z_(t-1) - μ) + ε_t, with ε_t ~ N(0, σ^2)
-        - Berkowitz Statistic = -2 (ln L(0, 1, 0) - ln L(μ_hat, σ_hat, ρ_hat)), compared with a χ² distribution with 3
-          degrees of freedom
-        - With alpha: every z_t above q = Φ^-1(alpha) is censored at q, the AR(1) term is left out and the statistic
-          -2 (ln L(0, 1) - ln L(μ_hat, σ_hat)) is compared with a χ² distribution with 2 degrees of freedom
+        - PIT_t = F((Return_t - Mu) / Volatility_t)
+        - z_t = Phi_inv(PIT_t)
+        - z_t - mu = rho * (z(t-1) - mu) + epsilon_t
+        - Berkowitz Statistic = -2 * (ln(L(0, 1, 0)) - ln(L(hat(mu), hat(sigma), hat(rho))))
+        - q = Phi_inv(alpha)
+        - Berkowitz Statistic_alpha = -2 * (ln(L(0, 1)) - ln(L(hat(mu), hat(sigma))))
+
+        The PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before
+        t, refitted every 21 returns, and epsilon_t is normal with mean 0 and variance sigma^2.
+        The Berkowitz Statistic is compared with a chi-squared distribution with 3 degrees of
+        freedom. With alpha, every z_t above q is censored at q, the AR(1) term is left out and
+        the statistic is compared with a chi-squared distribution with 2 degrees of freedom.
 
         Where L is the exact Gaussian AR(1) likelihood (see `forecast_evaluation_model.get_berkowitz_test`) and F
         the distribution function of the standardized innovations with their fitted Shape and Skew.
@@ -1591,13 +2666,18 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default GARCH model and daily returns, for which the window is 504):
 
-        - PIT_t = F((Return_t - Mu) / Volatility_t), from a GARCH(1, 1) with normal innovations fitted on the 504 returns
-          before t, refitted every 21 returns (see `get_berkowitz_test`)
-        - g_j(x_1, x_2) = Σ_t K_h(x_1, PIT_t) K_h(x_2, PIT_(t-j)) / (n - j), with K_h the boundary-modified quartic
-          kernel and h = S n^(-1/6), S the standard deviation of the PITs
-        - M(j) = ∫∫ (g_j(x_1, x_2) - 1)^2 dx_1 dx_2 over the unit square
-        - Q(j) = h ((n - j) M(j) - A_h) / √V_0 for j = 1, ..., `lags`
-        - W = Σ_j Q(j) / √`lags`, the portmanteau statistic
+        - PIT_t = F((Return_t - Mu) / Volatility_t)
+        - g_j(x_1, x_2) = sum(K_h(x_1, PIT_t) * K_h(x_2, PIT(t-j))) / (n - j)
+        - h = S * n^(-1 / 6)
+        - M(j) = Integral((g_j(x_1, x_2) - 1)^2)
+        - Q(j) = h * ((n - j) * M(j) - A_h) / sqrt(V_0)
+        - W = sum(j=1..`lags`, Q(j)) / sqrt(`lags`)
+
+        The PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before
+        t, refitted every 21 returns (see `get_berkowitz_test`). K_h is the boundary-modified
+        quartic kernel and S the standard deviation of the PITs. M(j) is the double integral
+        over x_1 and x_2 on the unit square. Q(j) is computed for j = 1, ..., `lags` and W is the
+        portmanteau statistic.
 
         Where A_h and V_0 are the centring and scaling constants of Hong and Li (2005), see
         `forecast_evaluation_model.get_hong_li_test`. Only large values reject. The statistics are standard normal
@@ -1761,16 +2841,23 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default momentum forecast and daily returns, for which the window is 252):
 
-        - Forecast_t = mean(Return_(t-252), ..., Return_(t-1))
-        - P = (1 / n) Σ 1{Forecast_t · Return_t > 0}, P* = P_y P_x + (1 - P_y) (1 - P_x)
-        - Pesaran-Timmermann Statistic = (P - P*) / √(V(P) - V(P*))
-        - Anatolyev-Gerko Statistic = (A - B) / √V, with A = (1 / n) Σ sign(Forecast_t) Return_t and
-          B = mean(sign(Forecast)) · mean(Return)
-        - P-Value = P(N(0, 1) > Statistic)
+        - Forecast_t = sum(i=1..252, Return(t-i)) / 252
+        - I_t = 1 if Forecast_t * Return_t > 0
+        - I_t = 0 if Forecast_t * Return_t <= 0
+        - P = sum(t=1..n, I_t) / n
+        - P_star = P_y * P_x + (1 - P_y) * (1 - P_x)
+        - V(P) = P_star * (1 - P_star) / n
+        - V(P_star) = (2 * P_y - 1)^2 * P_x * (1 - P_x) / n + (2 * P_x - 1)^2 * P_y * (1 - P_y) / n + 4 * P_y * P_x * (1 - P_y) * (1 - P_x) / n^2
+        - Pesaran Timmermann Statistic = (P - P_star) / sqrt(V(P) - V(P_star))
+        - Anatolyev Gerko Statistic = (A - B) / sqrt(V)
+        - A = sum(t=1..n, sign(Forecast_t) * Return_t) / n
+        - B = mean(sign(Forecast)) * mean(Return)
+        - V = 4 * p * (1 - p) * sum(t=1..n, (Return_t - mean(Return))^2) / n^2
+        - p = (1 + mean(sign(Forecast))) / 2
+        - P Value = 1 - Phi(Statistic)
 
-        Where P_y and P_x are the shares of positive returns and forecasts, V(P) = P* (1 - P*) / n,
-        V(P*) = (2 P_y - 1)^2 P_x (1 - P_x) / n + (2 P_x - 1)^2 P_y (1 - P_y) / n + 4 P_y P_x (1 - P_y) (1 - P_x) / n^2
-        and V = 4 p (1 - p) Σ (Return_t - mean(Return))^2 / n^2 with p = (1 + mean(sign(Forecast))) / 2.
+        Where P_y and P_x are the shares of positive returns and forecasts and Phi is the
+        standard normal distribution function.
         The autoregressive forecast predicts each return with a + b · Return_(t-1), the least-squares AR(1) over the
         `window` pairs of returns before it. Both statistics are standard normal under the null hypothesis of
         no directional predictability; the p-value is one-sided.
@@ -1895,13 +2982,20 @@ class ForecastingEconometrics:
 
         The formula is as follows (with the default max statistic, QLIKE loss and daily returns):
 
-        - Loss_i,t = Return_t^2 / Forecast_i,t + ln(Forecast_i,t), or (Return_t^2 - Forecast_i,t)^2 with the squared loss
-        - d_i = mean(Loss_i) - (1 / m) Σ_j mean(Loss_j) and t_i = d_i / √Var(d_i)
-        - T = max_i t_i, with P-Value = (1 / B) Σ_b 1{T*_b >= T} over B stationary bootstrap resamples
-        - while the p-value is below alpha, the model with the largest t_i is eliminated and the test repeated
-        - MCS P-Value of a model = the largest p-value of the steps up to its elimination (1 for the last model)
+        - Loss_{i,t} = Return_t^2 / Forecast_{i,t} + ln(Forecast_{i,t})
+        - d_i = mean(Loss_i) - sum(j=1..m, mean(Loss_j)) / m
+        - t_i = d_i / sqrt(var(d_i))
+        - T = max(t_i)
+        - I_b = 1 if T_b >= T
+        - I_b = 0 if T_b < T
+        - P Value = sum(b=1..B, I_b) / B
 
-        Where m is the number of models still in the set, Var(d_i) the bootstrap variance of d_i and T*_b the
+        The squared loss is (Return_t^2 - Forecast_{i,t})^2 instead. The p-value is over B
+        stationary bootstrap resamples. While the p-value is below alpha, the model with the
+        largest t_i is eliminated and the test repeated; the MCS P-Value of a model is the
+        largest p-value of the steps up to its elimination (1 for the last model).
+
+        Where m is the number of models still in the set, var(d_i) the bootstrap variance of d_i and T_b the
         statistic of the b-th resample centered at the full sample (see
         `forecast_evaluation_model.get_model_confidence_set`, also for the range statistic, the largest |t_ij|
         of all pairs). The forecasts of the models are:
@@ -2095,6 +3189,193 @@ class ForecastingEconometrics:
             )
 
         result = pd.concat(results, names=["Ticker", "Model"])
+
+        return apply_rounding(
+            result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_data_snooping_test(
+        self,
+        period: str | None = None,
+        method: Literal["spa", "reality_check", "stepm"] = "spa",
+        alpha: float = 0.05,
+        n_bootstrap: int = 1000,
+        block_size: int | None = None,
+        studentize: bool = True,
+        seed: int = 0,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate a data-snooping test of the tickers against the benchmark: whether the best of them beats the
+        benchmark once the search for the best is taken into account, with White's Reality Check, Hansen's test for
+        Superior Predictive Ability (SPA) or the stepwise test (StepM) of Romano and Wolf.
+
+        Picking the best of many strategies, funds or trading rules and testing it on its own overstates its
+        significance: among enough of them without any edge, one beats the benchmark by chance. These tests treat
+        the tickers as the strategies searched and judge the best one against the bootstrapped distribution of the
+        best of all of them. The null hypothesis is that no ticker beats the benchmark on average, so a small p-value
+        says that the best one still does after the search. The StepM test names every ticker that beats the
+        benchmark, holding the probability of naming one that does not at alpha.
+
+        The formula is as follows (with the default SPA test):
+
+        - d_{k,t} = Return_{k,t} - Benchmark Return_t
+        - bar(d_k) = sum(t=1..n, d_{k,t}) / n
+        - T = max(max(sqrt(n) * bar(d_k) / hat(omega_k)), 0)
+        - T_b = max(max(sqrt(n) * (bar(d_{k,b}) - hat(mu_k)) / hat(omega_k)), 0)
+        - I_b = 1 if T_b > T
+        - I_b = 0 if T_b <= T
+        - P Value = sum(b=1..B, I_b) / B
+        - hat(mu_k) = max(bar(d_k), 0)
+        - hat(mu_k) = bar(d_k) if bar(d_k) >= -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+        - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+        - hat(mu_k) = bar(d_k)
+
+        with hat(omega_k)^2 the stationary bootstrap variance of sqrt(n) * bar(d_k), bar(d_{k,b})
+        the average of the b-th bootstrap resample and the inner maximum over the tickers k.
+        hat(mu_k) is max(bar(d_k), 0) for the Lower test, the two piecewise lines for the
+        Consistent test and bar(d_k) for the Upper test.
+
+        The formula for the Reality Check is as follows:
+
+        - V = max(sqrt(n) * bar(d_k))
+        - V_b = max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)))
+        - P Value = sum(b=1..B, I_b) / B
+
+        with I_b = 1 when V_b > V and 0 otherwise.
+
+        The formula for the StepM test is as follows:
+
+        - c = Q_{1-alpha}(max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)) / hat(omega_k)))
+
+        with Q_{1-alpha} the 1 - alpha quantile over the B resamples and the maximum over the
+        tickers not yet found. Every ticker not yet found with sqrt(n) * bar(d_k) / hat(omega_k)
+        above c outperforms the benchmark; the step is repeated until it finds no further
+        ticker.
+
+        The B resamples of the periods are drawn with the stationary bootstrap of Politis and Romano (1994), blocks
+        of a random length with an average of `block_size` periods, which keeps the dependence of the returns over
+        time. ω̂ₖ² = γ₀ + 2 Σᵢ κ(n, i)·γᵢ weighs the autocovariances γᵢ of dₖ as that bootstrap does (Hansen 2005),
+        with κ(n, i) = (1 - i / n)·(1 - q)^i + (i / n)·(1 - q)^(n - i) and q = 1 / `block_size` (see
+        `forecast_evaluation_model.get_stationary_bootstrap_variance`).
+
+        The Reality Check recenters every ticker at its average, as if each were as good as the benchmark, so one
+        far worse than the benchmark still widens the distribution of the best one and makes the test conservative.
+        The SPA test divides every average by its standard deviation, so a volatile ticker does not dominate the
+        maximum, and leaves out the tickers that are clearly worse: the consistent p-value is the one to use, and
+        the lower and upper p-values bound it.
+
+        For more information, see the following papers:
+
+        - White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
+        - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business & Economic
+        Statistics, 23(4), 365-380.
+        - Romano, J.P. and Wolf, M. (2005). "Stepwise Multiple Testing as Formalized Data Snooping."
+        Econometrica, 73(4), 1237-1282.
+        - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the American Statistical
+        Association, 89(428), 1303-1313.
+
+        Also known as: data snooping, Reality Check, White's Reality Check, Superior Predictive Ability, SPA test,
+        Hansen's SPA, StepM, Romano-Wolf, multiple testing of strategies, best strategy test.
+
+        Referenced against:
+        - arch, SPA: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
+        - arch, StepM: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.StepM.html
+
+        Args:
+            period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
+            "quarterly", "yearly". Defaults to "daily".
+            method (str, optional): The test. Options are: "spa" (Hansen's Superior Predictive Ability),
+            "reality_check" (White's Reality Check), "stepm" (Romano and Wolf's StepM). Defaults to "spa".
+            alpha (float, optional): The familywise error rate of the StepM test: the probability of naming a
+            ticker that does not beat the benchmark. Defaults to 0.05.
+            n_bootstrap (int, optional): The number of bootstrap resamples B. Defaults to 1000.
+            block_size (int | None, optional): The average block length of the stationary bootstrap, in periods.
+            Defaults to None, which uses the cube root of the number of periods, rounded.
+            studentize (bool, optional): Whether the SPA and StepM tests divide every average by ω̂ₖ, as Hansen
+            and Romano and Wolf recommend. The Reality Check is never studentized. Defaults to True.
+            seed (int, optional): The seed of the bootstrap. Defaults to 0.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+            which uses the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: For the SPA test and the Reality Check one column with the Best Strategy (the ticker with the
+            largest statistic), its Average Excess Return and Statistic, the P-Value (the Lower, Consistent and
+            Upper P-Value of the SPA test), the number of Strategies and Observations. For the StepM test a row per
+            ticker, the largest statistic first, with its Average Excess Return, Statistic, whether it Outperforms
+            the benchmark and the Step at which it was found.
+
+        Notes:
+        - The tickers are compared on the periods all of them and the benchmark have a return, so a ticker with
+        a short history shortens the sample of every ticker; a ticker without any return in the range is left out.
+        - The Average Excess Return is per period (per day with daily returns), not annualized.
+        - The upper p-value of the unstudentized SPA test is the Reality Check. arch's SPA and StepM do not divide
+        by ω̂ₖ, so they match `studentize=False`; arch's StepM also recenters the consistent way where Romano and
+        Wolf recenter every ticker at its average, which gives the same tickers when no ticker is clearly worse
+        than the benchmark.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["XLK", "XLF", "XLE", "XLV", "XLY", "XLP", "XLI", "XLU", "XLB"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_data_snooping_test()
+        ```
+
+        Which returns:
+
+        |                       | SPA    |
+        |:----------------------|:-------|
+        | Best Strategy         | XLK    |
+        | Average Excess Return | 0.0003 |
+        | Statistic             | 3.0024 |
+        | Lower P-Value         | 0.003  |
+        | Consistent P-Value    | 0.005  |
+        | Upper P-Value         | 0.005  |
+        | Strategies            | 9      |
+        | Observations          | 2513   |
+        """
+        validate_alpha(alpha)
+        validate_window("n_bootstrap", n_bootstrap, 1)
+        period = period if period else "daily"
+
+        check_period(period, PERIODS)
+        check_option("method", method, ("spa", "reality_check", "stepm"))
+
+        returns = (
+            self._historical_data[period]["Return"]
+            .loc[self._start_date : self._end_date]
+            .dropna(how="all", axis=1)
+        )
+        if BENCHMARK_TICKER not in returns.columns:
+            raise ValueError(
+                "The data-snooping test compares the tickers against the benchmark, which has no returns in this "
+                "range. Set benchmark_ticker or pass a benchmark with the data."
+            )
+
+        differences = (
+            self._filter_benchmark(returns, include_benchmark=False)
+            .sub(returns[BENCHMARK_TICKER], axis=0)
+            .dropna()
+        )
+
+        result = forecast_evaluation_model.get_data_snooping_test(
+            differences, method, alpha, n_bootstrap, block_size, studentize, seed
+        )
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding

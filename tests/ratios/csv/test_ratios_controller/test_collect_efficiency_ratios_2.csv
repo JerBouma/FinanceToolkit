@@ -23,6 +23,9 @@ AAPL,Receivables Turnover,Lag 3,,,,
 AAPL,Inventory Turnover Ratio,Lag 1,,,-0.031,-0.0209
 AAPL,Inventory Turnover Ratio,Lag 2,,,,-0.0513
 AAPL,Inventory Turnover Ratio,Lag 3,,,,
+AAPL,Cash Turnover Ratio,Lag 1,,,0.4922,-0.0184
+AAPL,Cash Turnover Ratio,Lag 2,,,,0.4647
+AAPL,Cash Turnover Ratio,Lag 3,,,,
 AAPL,Accounts Payable Turnover Ratio,Lag 1,,,-0.143,-0.1014
 AAPL,Accounts Payable Turnover Ratio,Lag 2,,,,-0.2299
 AAPL,Accounts Payable Turnover Ratio,Lag 3,,,,
@@ -77,6 +80,18 @@ AAPL,Asset Growth,Lag 3,,,,
 AAPL,Net Operating Assets,Lag 1,,,-0.0974,-0.0924
 AAPL,Net Operating Assets,Lag 2,,,,-0.1808
 AAPL,Net Operating Assets,Lag 3,,,,
+AAPL,Abnormal Capital Investment,Lag 1,,,,
+AAPL,Abnormal Capital Investment,Lag 2,,,,
+AAPL,Abnormal Capital Investment,Lag 3,,,,
+AAPL,Investment to Assets,Lag 1,,,-0.8112,1.3386
+AAPL,Investment to Assets,Lag 2,,,,-0.5584
+AAPL,Investment to Assets,Lag 3,,,,
+AAPL,Operating Leverage,Lag 1,,0.1442,0.053,-0.038
+AAPL,Operating Leverage,Lag 2,,,0.2049,0.013
+AAPL,Operating Leverage,Lag 3,,,,0.1591
+AAPL,Net Long-Term Asset Turnover,Lag 1,,,-0.0605,-0.0171
+AAPL,Net Long-Term Asset Turnover,Lag 2,,,,-0.0766
+AAPL,Net Long-Term Asset Turnover,Lag 3,,,,
 MSFT,Days of Inventory Outstanding,Lag 1,,,0.1736,-0.0691
 MSFT,Days of Inventory Outstanding,Lag 2,,,,0.0925
 MSFT,Days of Inventory Outstanding,Lag 3,,,,
@@ -101,6 +116,9 @@ MSFT,Receivables Turnover,Lag 3,,,,
 MSFT,Inventory Turnover Ratio,Lag 1,,,-0.1479,0.0742
 MSFT,Inventory Turnover Ratio,Lag 2,,,,-0.0847
 MSFT,Inventory Turnover Ratio,Lag 3,,,,
+MSFT,Cash Turnover Ratio,Lag 1,,,0.3391,0.1628
+MSFT,Cash Turnover Ratio,Lag 2,,,,0.5571
+MSFT,Cash Turnover Ratio,Lag 3,,,,
 MSFT,Accounts Payable Turnover Ratio,Lag 1,,,-0.0277,-0.0318
 MSFT,Accounts Payable Turnover Ratio,Lag 2,,,,-0.0586
 MSFT,Accounts Payable Turnover Ratio,Lag 3,,,,
@@ -155,3 +173,15 @@ MSFT,Asset Growth,Lag 3,,,,
 MSFT,Net Operating Assets,Lag 1,,,0.4414,0.166
 MSFT,Net Operating Assets,Lag 2,,,,0.6807
 MSFT,Net Operating Assets,Lag 3,,,,
+MSFT,Abnormal Capital Investment,Lag 1,,,,
+MSFT,Abnormal Capital Investment,Lag 2,,,,
+MSFT,Abnormal Capital Investment,Lag 3,,,,
+MSFT,Investment to Assets,Lag 1,,,-0.1356,0.0866
+MSFT,Investment to Assets,Lag 2,,,,-0.0607
+MSFT,Investment to Assets,Lag 3,,,,
+MSFT,Operating Leverage,Lag 1,,-0.0122,0.0675,-0.0574
+MSFT,Operating Leverage,Lag 2,,,0.0544,0.0062
+MSFT,Operating Leverage,Lag 3,,,,-0.0061
+MSFT,Net Long-Term Asset Turnover,Lag 1,,,-0.1749,-0.1811
+MSFT,Net Long-Term Asset Turnover,Lag 2,,,,-0.3243
+MSFT,Net Long-Term Asset Turnover,Lag 3,,,,

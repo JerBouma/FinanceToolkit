@@ -461,3 +461,37 @@ def test_a_rolling_volatility_says_it_is_not_annualized(answer):
         "months, not annualized: multiply it by the square root of 12 for an annualized "
         "one." in result["_notes"]
     )
+
+
+def test_amounts_as_published_are_not_called_converted(answer, monkeypatch):
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_listings",
+        lambda self, **kwargs: {
+            "AAPL": {"Currency": "USD"},
+            "ULVR.L": {"Currency": "GBp"},
+        },
+    )
+    answer["notes"] = ["Amounts of money are converted to EUR: prices and dividends."]
+    answer["result"] = pd.DataFrame(
+        {"Price": [324.35, 59.85]}, index=pd.Index(["AAPL", "ULVR.L"])
+    )
+
+    quote = call(
+        "market_data",
+        {"indicator": "get_quote", "tickers": "AAPL,ULVR.L", "currency": "EUR"},
+    )
+    calendar = call(
+        "market_data",
+        {
+            "indicator": "get_dividend_calendar",
+            "tickers": "AAPL,ULVR.L",
+            "currency": "EUR",
+        },
+    )
+
+    # The prices of the quote are in euros, so no note says they are in the listing currency.
+    assert quote["_notes"] == [
+        "Amounts of money are converted to EUR: prices and dividends."
+    ]
+    assert calendar["_notes"] == ["The amounts are as published, not converted to EUR."]

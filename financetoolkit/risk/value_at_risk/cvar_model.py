@@ -29,7 +29,11 @@ def get_cvar_historic(
 
     The formula is as follows:
 
-        - CVaR = Mean(Return | Return <= VaR), with VaR the alpha quantile of the returns
+    - CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
+    - I_t = 1 if Return_t <= VaR
+    - I_t = 0 if Return_t > VaR
+
+    Where VaR is the alpha quantile of the n returns, so the CVaR is the average of the returns at or below it.
 
     Shares similar logic:
     - PerformanceAnalytics (R), ES: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ES.R#L245
@@ -615,6 +619,7 @@ def get_cvar_garch(
     refit_every: int = 21,
     method: str = "garch",
     distribution: str = "normal",
+    filtered: bool = False,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the conditional Conditional Value at Risk (CVaR, expected shortfall) of returns
@@ -623,11 +628,15 @@ def get_cvar_garch(
 
     The formula is as follows:
 
-    - CVaR_(t+1) = Mu + Volatility_(t+1) * ES_F(alpha), with ES_F(alpha) = E[z | z <= F^-1(alpha)]
+    - CVaR(t+1) = Mu + Volatility(t+1) * ES_F(alpha)
 
-    Where Mu and Volatility_(t+1) are the constant mean and the one-step volatility forecast of
+    Where ES_F(alpha) = E[z | z <= F^-1(alpha)] is the expected shortfall of the standardized innovations z,
+    Mu and Volatility(t+1) are the constant mean and the one-step volatility forecast of
     the fitted model and F the distribution function of its standardized innovations (see
-    `var_model.get_var_garch`, which also describes `window_size` and `refit_every`).
+    `var_model.get_var_garch`, which also describes `window_size` and `refit_every`). The
+    filtered historical simulation replaces ES_F(alpha) with the mean of the standardized
+    residuals at or below their empirical alpha quantile (Barone-Adesi, Giannopoulos and Vosper
+    1999).
 
     For more information, see the following paper:
 
@@ -652,6 +661,8 @@ def get_cvar_garch(
             "skewt_fernandez_steel" (Fernández and Steel's skewed Student-t), "ged"
             (generalized error distribution), "johnson_su" (Johnson's SU). Defaults to
             "normal".
+        filtered (bool, optional): Whether to use the empirical tail of the standardized
+            residuals (filtered historical simulation). Defaults to False.
 
     Returns:
         pd.Series | pd.DataFrame | float: The CVaR of the next period, shaped as the VaR of
@@ -665,6 +676,7 @@ def get_cvar_garch(
         method,
         distribution,
         expected_shortfall=True,
+        filtered=filtered,
     )
 
 

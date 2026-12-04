@@ -8,9 +8,10 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from financetoolkit.performance import performance_model
+from financetoolkit.performance import factor_data_model, performance_model
 from financetoolkit.performance.performance_controller import Performance
 from financetoolkit.risk import risk_model
+from financetoolkit.risk.value_at_risk import cvar_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
@@ -1198,9 +1199,26 @@ def test_the_rolling_measures_of_a_stock_ignore_a_cryptocurrency_next_to_it(
         "get_minimum_track_record_length",
         "get_safety_first_ratio",
         "get_upside_potential_ratio",
+        "get_calmar_ratio",
+        "get_sterling_ratio",
+        "get_burke_ratio",
+        "get_pain_ratio",
+        "get_kappa_ratio",
+        "get_starr_ratio",
+        "get_rachev_ratio",
+        "get_d_ratio",
+        "get_prospect_ratio",
+        "get_gain_to_pain_ratio",
+        "get_win_rate",
+        "get_stability_of_returns",
+        "get_variability_weighted_return",
+        "get_risk_measure_ratio",
+        "get_serenity_index",
     ):
+        result = spy(getattr(mixed, name)(period=period, rolling=rolling))
+        assert not result.empty, name
         pd.testing.assert_series_equal(
-            spy(getattr(mixed, name)(period=period, rolling=rolling)),
+            result,
             spy(getattr(alone, name)(period=period, rolling=rolling)),
             rtol=1e-9,
         )
@@ -2157,3 +2175,436 @@ def test_the_alpha_of_each_period_is_the_difference_of_its_returns(performance_m
         check_column_type=False,
         atol=1e-8,
     )
+
+
+def test_get_maximum_daily_return(recorder, performance_module):
+    maximum = performance_module.get_maximum_daily_return()
+    recorder.capture(maximum.iloc[-6:])
+    recorder.capture(
+        performance_module.get_maximum_daily_return(period="quarterly", top=5)
+    )
+
+    returns = performance_module._historical_data["daily"]["Return"]["AAPL"]
+    month = returns[returns.index.asfreq("M") == pd.Period("2020-03", "M")]
+    assert np.isclose(
+        performance_module.get_maximum_daily_return(rounding=10).loc["2020-03", "AAPL"],
+        month.max(),
+    )
+
+
+def test_get_52_week_high_ratio(recorder, performance_module):
+    recorder.capture(performance_module.get_52_week_high_ratio().iloc[-6:])
+
+    close = performance_module._historical_data["daily"]["Close"]["MSFT"]
+    assert np.isclose(
+        performance_module.get_52_week_high_ratio(period="daily", rounding=10)[
+            "MSFT"
+        ].iloc[-1],
+        close.iloc[-1] / close.iloc[-252:].max(),
+    )
+
+
+def test_get_information_discreteness(recorder, performance_module):
+    recorder.capture(performance_module.get_information_discreteness().iloc[-6:])
+
+    returns = performance_module._historical_data["daily"]["Return"]["AAPL"].iloc[
+        -252:-21
+    ]
+    expected = np.sign((1 + returns).prod() - 1) * (
+        (returns < 0).mean() - (returns > 0).mean()
+    )
+    assert np.isclose(
+        performance_module.get_information_discreteness(period="daily", rounding=10)[
+            "AAPL"
+        ].iloc[-1],
+        expected,
+    )
+
+
+def test_get_time_series_momentum(recorder, performance_module):
+    position = performance_module.get_time_series_momentum()
+    recorder.capture(position.iloc[-6:])
+
+    # The size of the position is the target volatility over the annualized volatility.
+    returns = performance_module._historical_data["daily"]["Return"]["AAPL"]
+    volatility = np.sqrt(252 * returns.ewm(com=60).var(bias=True).iloc[-1])
+    assert np.isclose(
+        abs(position["AAPL"].iloc[-1]), round(0.4 / volatility, 4), atol=1e-4
+    )
+
+
+def test_get_residual_momentum(recorder, performance_module, monkeypatch):
+    # Synthetic daily factors on the Toolkit's dates, so the regressions run offline.
+    dates = performance_module._historical_data["daily"].index
+    rng = np.random.default_rng(1)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 3)),
+        index=dates,
+        columns=["Mkt-RF", "SMB", "HML"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        performance_model,
+        "obtain_fama_and_french_three_factor_dataset",
+        lambda region: factors,
+    )
+
+    residual_momentum = performance_module.get_residual_momentum(window=24, formation=6)
+    recorder.capture(residual_momentum)
+
+    assert residual_momentum.notna().all().all()
+    # December 2019 to December 2022 are 37 months, the first 23 without a full window.
+    assert len(residual_momentum) == 37 - 23  # noqa: PLR2004
+
+
+def test_get_beta_frazzini_pedersen(performance_module):
+    beta = performance_module.get_beta(
+        method="frazzini_pedersen", period="monthly", rounding=10
+    )
+
+    returns = np.log1p(performance_module._historical_data["daily"]["Return"])
+    asset, market = returns["AAPL"], returns["Benchmark"]
+    correlation = np.corrcoef(
+        asset.rolling(3).sum().iloc[2:], market.rolling(3).sum().iloc[2:]
+    )[0, 1]
+    expected = (
+        0.6 * correlation * asset.iloc[-252:].std() / market.iloc[-252:].std() + 0.4
+    )
+
+    assert np.isclose(beta["AAPL"].iloc[-1], expected)
+
+    with pytest.raises(InvalidArgumentError, match="rolling does not apply"):
+        performance_module.get_beta(method="frazzini_pedersen", rolling=6)
+
+
+def test_get_grs_test(recorder, performance_module, monkeypatch):
+    # Factors made from the Benchmark's own returns, so the test runs without downloading the
+    # Fama and French data.
+    benchmark = performance_module._historical_data["daily"]["Return"]["Benchmark"]
+    rng = np.random.default_rng(0)
+    factors = pd.DataFrame(
+        {
+            "Mkt-RF": benchmark,
+            "SMB": rng.normal(0, 0.005, len(benchmark)),
+            "HML": rng.normal(0, 0.005, len(benchmark)),
+            "RMW": rng.normal(0, 0.003, len(benchmark)),
+            "CMA": rng.normal(0, 0.003, len(benchmark)),
+            "RF": 0.0001,
+        },
+        index=benchmark.index,
+    )
+    monkeypatch.setattr(
+        performance_module, "_get_fama_and_french_dataset", lambda region: factors
+    )
+
+    capm = performance_module.get_grs_test(factors_to_calculate=["Mkt-RF"])
+    assert capm["Assets"] == len(performance_module._tickers_with_returns)
+    assert capm["Factors"] == 1
+    recorder.capture(capm)
+    recorder.capture(performance_module.get_grs_test())
+
+
+def test_get_grs_test_invalid_factor(performance_module):
+    with pytest.raises(InvalidArgumentError, match="Mkt-RF"):
+        performance_module.get_grs_test(factors_to_calculate=["MOM"])
+
+
+def _last_returns(performance_module, period, window):
+    """The last `window` returns of `period` and the risk free returns of the same periods."""
+    returns = performance_module._get_column(period, "Return", within_period=False)
+    last_returns = returns.dropna().iloc[-window:]
+    risk_free_rate = performance_module._risk_free_rate_data[period][
+        returns.columns
+    ].loc[last_returns.index]
+
+    return last_returns, risk_free_rate
+
+
+def _window_excess_return(last_returns, risk_free_rate):
+    return (1 + last_returns).prod() - (1 + risk_free_rate).prod()
+
+
+@pytest.mark.parametrize(
+    ("name", "kwargs", "expected"),
+    [
+        (
+            "get_calmar_ratio",
+            {},
+            lambda r, rf: ((1 + r).prod() - 1) / risk_model.get_max_drawdown(r).abs(),
+        ),
+        (
+            "get_calmar_ratio",
+            {"method": "annualized"},
+            lambda r, rf: ((1 + r).prod() ** (12 / len(r)) - 1)
+            / risk_model.get_max_drawdown(r).abs(),
+        ),
+        (
+            "get_sterling_ratio",
+            {},
+            lambda r, rf: ((1 + r).prod() - 1)
+            / (performance_model.get_average_largest_drawdown(r, 3).abs() + 0.1),
+        ),
+        (
+            "get_burke_ratio",
+            {"modified": True},
+            lambda r, rf: _window_excess_return(r, rf)
+            / (performance_model.get_burke_drawdown_measure(r) / np.sqrt(len(r))),
+        ),
+        (
+            "get_pain_ratio",
+            {},
+            lambda r, rf: _window_excess_return(r, rf) / risk_model.get_pain_index(r),
+        ),
+        (
+            "get_kappa_ratio",
+            {},
+            lambda r, rf: performance_model.get_kappa_ratio(r - rf, 3),
+        ),
+        (
+            "get_starr_ratio",
+            {},
+            lambda r, rf: _window_excess_return(r, rf)
+            / (cvar_model.get_cvar_historic(r, 0.05).abs() * np.sqrt(len(r))),
+        ),
+        (
+            "get_rachev_ratio",
+            {},
+            lambda r, rf: performance_model.get_rachev_ratio(r, 0.05),
+        ),
+        ("get_d_ratio", {}, lambda r, rf: performance_model.get_d_ratio(r)),
+        (
+            "get_prospect_ratio",
+            {},
+            lambda r, rf: performance_model.get_prospect_ratio(r),
+        ),
+        (
+            "get_gain_to_pain_ratio",
+            {},
+            lambda r, rf: performance_model.get_gain_to_pain_ratio(r),
+        ),
+        (
+            "get_stability_of_returns",
+            {},
+            lambda r, rf: performance_model.get_stability_of_returns(r),
+        ),
+        (
+            "get_variability_weighted_return",
+            {},
+            lambda r, rf: performance_model.get_variability_weighted_return(r, 12.0),
+        ),
+        (
+            "get_risk_measure_ratio",
+            {"risk_measure": "max_drawdown"},
+            lambda r, rf: (r - rf).mean() / risk_model.get_max_drawdown(r).abs(),
+        ),
+        (
+            "get_serenity_index",
+            {},
+            lambda r, rf: performance_model.get_serenity_index(
+                _window_excess_return(r, rf),
+                risk_model.get_ui(r, rolling=None),
+                risk_model.get_conditional_drawdown_at_risk(r, 0.05),
+                r.std() * np.sqrt(len(r)),
+            ),
+        ),
+    ],
+)
+def test_the_last_rolling_value_is_the_measure_of_the_last_returns(
+    performance_module, name, kwargs, expected
+):
+    window = 12
+    rolling = getattr(performance_module, name)(
+        period="monthly", rolling=window, rounding=10, **kwargs
+    )
+    last_returns, risk_free_rate = _last_returns(performance_module, "monthly", window)
+
+    assert rolling.index[-1] == last_returns.index[-1]
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        expected(last_returns, risk_free_rate).round(10),
+        check_names=False,
+        rtol=1e-8,
+    )
+    # One value per window after the first full one.
+    assert rolling.dropna(how="all").shape[0] <= len(rolling)
+
+
+def test_the_last_rolling_win_rate_is_that_of_the_last_returns(performance_module):
+    rolling = performance_module.get_win_rate(period="monthly", rolling=12, market="up")
+    last_returns, _ = _last_returns(performance_module, "monthly", 12)
+    benchmark = performance_module._get_column(
+        "monthly", "Return", within_period=False, benchmark=True
+    ).loc[last_returns.index]
+
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        performance_model.get_win_rate(last_returns, benchmark, "up").round(4),
+        check_names=False,
+    )
+
+
+def test_get_momentum(recorder, performance_module):
+    recorder.capture(performance_module.get_momentum())
+    recorder.capture(performance_module.get_momentum(method="short_term_reversal"))
+    recorder.capture(
+        performance_module.get_momentum(method="seasonal", years=(1, 1)).iloc[-6:]
+    )
+
+
+def test_get_momentum_compounds_the_monthly_returns(performance_module):
+    returns = performance_module.get_returns(period="monthly", rounding=15)
+    momentum = performance_module.get_momentum(rounding=15)
+
+    window = returns.loc[:, momentum.columns].iloc[-12:-1]
+    assert momentum.iloc[-1].to_numpy() == pytest.approx(
+        ((1 + window).prod() - 1).to_numpy()
+    )
+    with pytest.raises(InvalidArgumentError):
+        performance_module.get_momentum(method="twelve_minus_two")
+
+
+def test_get_upside_potential_ratio_orders(recorder, performance_module):
+    default = performance_module.get_upside_potential_ratio(rounding=10)
+    same = performance_module.get_upside_potential_ratio(
+        upside_order=1, downside_order=2, rounding=10
+    )
+    pd.testing.assert_frame_equal(default, same)
+    recorder.capture(
+        performance_module.get_upside_potential_ratio(upside_order=2, downside_order=3)
+    )
+
+
+def test_get_beta_fama(recorder, performance_module):
+    fama = performance_module.get_beta(method="fama", rounding=10)
+    recorder.capture(fama.round(4))
+    # Fama's beta is the OLS beta divided by the correlation.
+    returns = performance_module.get_returns(period="daily", rounding=15)
+    window = returns.loc[str(fama.index[-1])]
+    expected = window["AAPL"].std() / window["Benchmark"].std()
+    assert fama["AAPL"].iloc[-1] == pytest.approx(expected, rel=1e-6)
+
+
+def test_q_factor_models(recorder, performance_module, monkeypatch):
+    # Synthetic daily q-factors on the Toolkit's dates, so the regressions run offline.
+    dates = performance_module._historical_data["daily"].index
+    rng = np.random.default_rng(4)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 5)),
+        index=dates,
+        columns=["MKT", "ME", "IA", "ROE", "EG"],
+    )
+    factors["RF"] = 0.0001
+    performance = copy.copy(performance_module)
+    performance._fama_and_french_datasets = {}
+    monkeypatch.setattr(factor_data_model, "obtain_q_factor_dataset", lambda: factors)
+
+    q_model = performance.get_fama_and_french_model(model="q", period="yearly")
+    q5_model = performance.get_fama_and_french_model(model="q5", period="yearly")
+    recorder.capture(q_model)
+    recorder.capture(q5_model)
+
+    assert "EG Slope" not in q_model["AAPL"].columns
+    assert "EG Slope" in q5_model["AAPL"].columns
+
+    # The 2021 regression of AAPL equals a least squares fit on that year's days.
+    returns = performance._historical_data["daily"]["Return"]["AAPL"]
+    year = returns.index.year == 2021  # noqa: PLR2004
+    design = np.column_stack(
+        [np.ones(year.sum()), factors.loc[year, ["MKT", "ME", "IA", "ROE"]]]
+    )
+    coefficients = np.linalg.lstsq(design, returns[year] - 0.0001, rcond=None)[0]
+    assert np.isclose(
+        q_model.loc["2021", ("AAPL", "MKT Slope")], coefficients[1], atol=1e-4
+    )
+
+    with pytest.raises(InvalidArgumentError, match="US stocks only"):
+        performance.get_fama_and_french_model(model="q", region="Europe")
+    with pytest.raises(InvalidArgumentError, match="MKT, ME, IA, ROE"):
+        performance.get_fama_and_french_model(model="q", factors_to_calculate=["SMB"])
+
+
+def _monthly_three_factors(performance, monkeypatch):
+    """Synthetic daily Fama and French three factors on the Toolkit's dates."""
+    dates = performance._historical_data["daily"].index
+    rng = np.random.default_rng(9)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 3)),
+        index=dates,
+        columns=["Mkt-RF", "SMB", "HML"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        performance_model,
+        "obtain_fama_and_french_three_factor_dataset",
+        lambda region="United States": factors,
+    )
+
+
+def test_get_liquidity_beta(recorder, performance_module, monkeypatch):
+    _monthly_three_factors(performance_module, monkeypatch)
+    months = pd.period_range("2015-01", "2022-12", freq="M")
+    rng = np.random.default_rng(2)
+    liquidity = pd.DataFrame(
+        {
+            "Level": rng.normal(0, 0.05, len(months)),
+            "Innovation": rng.normal(0, 0.04, len(months)),
+            "Traded": rng.normal(0, 0.03, len(months)),
+        },
+        index=months,
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_liquidity_factor_dataset", lambda: liquidity
+    )
+
+    beta = performance_module.get_liquidity_beta(window=24)
+    recorder.capture(beta)
+    recorder.capture(performance_module.get_liquidity_beta(factor="traded", window=24))
+
+    # The last beta equals an OLS of the monthly excess returns on the factors over 24 months.
+    monthly_factors = performance_module._get_three_factors_per_period("monthly")
+    returns = performance_module._get_column("monthly", "Return", within_period=False)
+    data = pd.concat(
+        [
+            (returns["AAPL"] - monthly_factors["RF"]).rename("y"),
+            liquidity["Innovation"],
+            monthly_factors[["Mkt-RF", "SMB", "HML"]],
+        ],
+        axis=1,
+    ).loc[returns.index[-24] : returns.index[-1]]
+    design = np.column_stack([np.ones(24), data.iloc[:, 1:]])
+    coefficients = np.linalg.lstsq(design, data["y"], rcond=None)[0]
+    assert np.isclose(beta["AAPL"].iloc[-1], coefficients[1], atol=1e-4)
+
+    with pytest.raises(InvalidArgumentError, match="factor"):
+        performance_module.get_liquidity_beta(factor="level")
+
+
+def test_get_intermediary_beta(recorder, performance_module, monkeypatch):
+    _monthly_three_factors(performance_module, monkeypatch)
+    quarters = pd.period_range("1966Q1", "2022Q4", freq="Q")
+    rng = np.random.default_rng(6)
+    assets = 1000 * np.exp(np.cumsum(rng.normal(0.01, 0.05, len(quarters))))
+    balance_sheet = pd.DataFrame(
+        {
+            "Total Financial Assets": assets,
+            "Total Liabilities": assets * rng.uniform(0.9, 0.97, len(quarters)),
+        },
+        index=quarters,
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_broker_dealer_balance_sheet", lambda: balance_sheet
+    )
+
+    beta = performance_module.get_intermediary_beta(window=8)
+    recorder.capture(beta)
+
+    leverage_factor = factor_data_model.get_leverage_factor(
+        factor_data_model.get_broker_dealer_leverage(
+            balance_sheet["Total Financial Assets"], balance_sheet["Total Liabilities"]
+        )
+    )
+    risk_free = performance_module._get_three_factors_per_period("quarterly")["RF"]
+    returns = performance_module._get_column("quarterly", "Return", within_period=False)
+    excess = (returns["AAPL"] - risk_free.reindex(returns.index)).iloc[-8:]
+    slope = np.polyfit(leverage_factor.reindex(excess.index), excess, 1)[0]
+    assert np.isclose(beta["AAPL"].iloc[-1], slope, atol=1e-4)

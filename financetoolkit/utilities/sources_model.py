@@ -24,6 +24,8 @@ SOURCE_NAMES = {
     policy_model.EUROPEAN_CENTRAL_BANK: "European Central Bank",
     policy_model.FEDERAL_RESERVE: "Federal Reserve Bank of New York",
     policy_model.KEN_FRENCH: "Kenneth R. French Data Library",
+    policy_model.GLOBAL_Q: "global-q.org (Hou, Xue and Zhang)",
+    policy_model.PASTOR: "Lubos Pastor (Chicago Booth)",
     policy_model.EUROSTAT: "Eurostat",
     policy_model.BANK_FOR_INTERNATIONAL_SETTLEMENTS: "Bank for International Settlements",
     policy_model.BANK_OF_ENGLAND: "Bank of England",
@@ -38,6 +40,7 @@ SOURCE_NAMES = {
     policy_model.CENSUS_BUREAU: "U.S. Census Bureau",
     policy_model.BUREAU_OF_ECONOMIC_ANALYSIS: "U.S. Bureau of Economic Analysis",
     policy_model.FEDERAL_RESERVE_BOARD: "Federal Reserve Board",
+    policy_model.CLEVELAND_FED: "Federal Reserve Bank of Cleveland",
     policy_model.NATIONAL_BUREAU_OF_ECONOMIC_RESEARCH: "National Bureau of Economic Research",
     policy_model.IBGE: "IBGE (Brazilian Institute of Geography and Statistics)",
     policy_model.BUNDESBANK: "Deutsche Bundesbank",
@@ -48,6 +51,7 @@ SOURCE_NAMES = {
     policy_model.INTERNATIONAL_MONETARY_FUND: "International Monetary Fund",
     policy_model.SHILLER: "Robert Shiller (Yale)",
     policy_model.WORLD_BANK: "World Bank",
+    policy_model.INTERNATIONAL_LABOUR_ORGANIZATION: "International Labour Organization (ILOSTAT)",
     policy_model.IMF_PORTWATCH: "IMF PortWatch (UN Global Platform)",
     policy_model.CBOE: "Cboe",
     policy_model.STOXX: "STOXX",
@@ -61,6 +65,12 @@ SOURCE_NAMES = {
     policy_model.DAMODARAN: "Aswath Damodaran (NYU Stern)",
     policy_model.FINRA: "FINRA",
     policy_model.FEDERAL_HOUSING_FINANCE_AGENCY: "Federal Housing Finance Agency (FHFA)",
+    policy_model.OFFICE_OF_FINANCIAL_RESEARCH: "Office of Financial Research",
+    policy_model.ECONOMIC_POLICY_UNCERTAINTY: "Economic Policy Uncertainty (Baker, Bloom and Davis)",
+    policy_model.GEOPOLITICAL_RISK: "Geopolitical Risk Index (Caldara and Iacoviello)",
+    policy_model.CHICAGO_FED: "Federal Reserve Bank of Chicago",
+    policy_model.ATLANTA_FED: "Federal Reserve Bank of Atlanta",
+    policy_model.CONSUMER_EXPECTATIONS_SURVEY: "Survey of Consumer Expectations, New York Fed",
 }
 
 # The publisher behind each host the Finance Toolkit requests data from, matched on the end
@@ -75,6 +85,8 @@ HOST_SOURCES = {
     "ecb.europa.eu": policy_model.EUROPEAN_CENTRAL_BANK,
     "newyorkfed.org": policy_model.FEDERAL_RESERVE,
     "mba.tuck.dartmouth.edu": policy_model.KEN_FRENCH,
+    "global-q.org": policy_model.GLOBAL_Q,
+    "faculty.chicagobooth.edu": policy_model.PASTOR,
     "ec.europa.eu": policy_model.EUROSTAT,
     "bis.org": policy_model.BANK_FOR_INTERNATIONAL_SETTLEMENTS,
     "bankofengland.co.uk": policy_model.BANK_OF_ENGLAND,
@@ -99,7 +111,10 @@ HOST_SOURCES = {
     "eiopa.europa.eu": policy_model.EIOPA,
     "imf.org": policy_model.INTERNATIONAL_MONETARY_FUND,
     "shillerdata.com": policy_model.SHILLER,
+    # Shiller's site links its data file on the image host of its website builder.
+    "img1.wsimg.com": policy_model.SHILLER,
     "worldbank.org": policy_model.WORLD_BANK,
+    "ilo.org": policy_model.INTERNATIONAL_LABOUR_ORGANIZATION,
     # IMF PortWatch publishes its data through ArcGIS Online.
     "services9.arcgis.com": policy_model.IMF_PORTWATCH,
     "cboe.com": policy_model.CBOE,
@@ -117,6 +132,9 @@ HOST_SOURCES = {
     "stern.nyu.edu": policy_model.DAMODARAN,
     "finra.org": policy_model.FINRA,
     "fhfa.gov": policy_model.FEDERAL_HOUSING_FINANCE_AGENCY,
+    "financialresearch.gov": policy_model.OFFICE_OF_FINANCIAL_RESEARCH,
+    "policyuncertainty.com": policy_model.ECONOMIC_POLICY_UNCERTAINTY,
+    "matteoiacoviello.com": policy_model.GEOPOLITICAL_RISK,
 }
 
 TrackedClass = TypeVar("TrackedClass", bound=type)

@@ -320,6 +320,7 @@ def get_ui(
     rolling: int | None = 14,
     method: str = "return",
     compound_returns: bool = True,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Ulcer Index (UI): how deep and how long the declines from a high are, the
@@ -374,16 +375,39 @@ def get_ui(
         returns into the wealth path; without compounding the drawdowns are the absolute
         declines of the summed returns from their peak (Riskfolio-Lib's UCI_Abs with
         rolling=None). Defaults to True.
+        window_size (int | None, optional): The number of returns of a rolling window the
+        Ulcer Index is measured over, at least 1, each window starting from a wealth of 1
+        (method "return" only); `rolling` still sets the trailing high within it. Defaults to
+        None, which measures it over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: UI values as a float if returns is a pd.Series, as
         a pd.Series indexed by column if returns is a single index pd.DataFrame, or as
-        a pd.DataFrame with the sub-periods as index if returns has a multi-index.
+        a pd.DataFrame with the sub-periods as index if returns has a multi-index, or at the
+        end of every window.
 
     Raises:
         ValueError: If `method` is not one of "return" or "level".
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        if method == "level":
+            raise ValueError(
+                'A rolling window of the Ulcer Index takes returns, so use method="return".'
+            )
+
+        return apply_to_observations(
+            returns,
+            lambda samples: np.sqrt(
+                (drawdowns_of_windows(samples, rolling, compound_returns) ** 2).mean(
+                    axis=1
+                )
+            ),
+            window_size,
+            1,
+        )
 
     if (
         isinstance(returns, pd.DataFrame)
@@ -479,9 +503,47 @@ def get_ui(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
+def drawdowns_of_windows(
+    windows: np.ndarray, rolling: int | None = None, compound_returns: bool = True
+) -> np.ndarray:
+    """
+    Calculate the drawdowns of every row of returns, those the Ulcer Index (`get_ui`) and the
+    Pain Index (`get_pain_index`) of a rolling window take: each row starts from a wealth of 1
+    and its drawdowns are measured from the high so far, or from the high of the last `rolling`
+    observations, the starting wealth included while the trailing window reaches back to it.
+
+    Args:
+        windows (np.ndarray): One window of returns per row.
+        rolling (int | None, optional): The trailing window of the high. Defaults to None, the
+            high since the start of the row.
+        compound_returns (bool, optional): Whether to compound the returns. Defaults to True.
+
+    Returns:
+        np.ndarray: The drawdowns, of the same shape, 0 at a high and negative below it.
+    """
+    wealth = (
+        np.cumprod(1 + windows, axis=1)
+        if compound_returns
+        else 1 + np.cumsum(windows, axis=1)
+    )
+
+    if rolling is None:
+        high = np.maximum(np.maximum.accumulate(wealth, axis=1), 1)
+    else:
+        # The starting wealth of 1 in front of every row, so the first rolling - 1 highs hold it.
+        padded = np.pad(wealth, ((0, 0), (rolling - 1, 0)), constant_values=1.0)
+        high = sliding_window_view(padded, rolling, axis=1).max(axis=2)
+
+    drawdowns = (wealth - high) / (high if compound_returns else 1)
+
+    # A path back at its old high lands within rounding of it, see get_wealth_and_peak.
+    return np.where(drawdowns > -PEAK_TOLERANCE, 0.0, drawdowns)
+
+
 @by_own_trading_days
 def get_pain_index(
     returns: pd.Series | pd.DataFrame,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Pain Index of returns: the average depth below the running peak over every
@@ -489,8 +551,10 @@ def get_pain_index(
 
     The formula is as follows:
 
-        - Pain Index = (1/N) * sum( |Drawdown_t| )
-        - Drawdown_t = Wealth_t / Highest Wealth up to t - 1
+    - Pain Index = sum(t=1..N, abs(Drawdown_t)) / N
+    - Drawdown_t = Wealth_t / Peak_t - 1
+
+    Where Peak_t is the highest Wealth up to t.
 
     Where N is the number of observations, those at a new peak counting as a drawdown of 0,
     and the wealth starts from 1 before the first return (see `get_wealth_and_peak`). Like
@@ -511,13 +575,25 @@ def get_pain_index(
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns.
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+            1, each window starting from a wealth of 1. Defaults to None, which measures it over
+            all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: Pain Index values as positive decimals, one per
         period with a "within period" Multi Index and otherwise one per column (or one for a
-        Series). The rows before a ticker's first and after its last return are no
-        observations of it.
+        Series), or at the end of every window. The rows before a ticker's first and after its
+        last return are no observations of it.
     """
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        return apply_to_observations(
+            returns,
+            lambda samples: np.abs(drawdowns_of_windows(samples)).mean(axis=1),
+            window_size,
+            1,
+        )
     if (
         isinstance(returns, pd.DataFrame)
         and returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
@@ -682,8 +758,11 @@ def get_variance(
 
     The formula is as follows:
 
-        - Variance = Var(Daily Return) × Daily Returns per Period
-        - Rolling Variance = Var(Period Return) over the last window of periods
+    - Variance = var(Daily Return) * Daily Returns per Period
+    - Rolling Variance = var(Period Return)
+
+    Where var is the sample variance, of the daily returns within the period or, for the Rolling Variance,
+    of the period returns over the last window of periods.
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns, or with a
@@ -705,10 +784,11 @@ def get_variance(
         index.
     """
     validate_window("window", window, 2)
-    validate_period(period)
 
     if window is not None:
         return returns.rolling(window=window).var()
+
+    validate_period(period)
 
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
@@ -745,8 +825,11 @@ def get_volatility(
 
     The formula is as follows:
 
-        - Volatility = Standard Deviation(Daily Return) × SQRT(Daily Returns per Period)
-        - Rolling Volatility = Standard Deviation(Period Return) over the last window of periods
+    - Volatility = std(Daily Return) * sqrt(Daily Returns per Period)
+    - Rolling Volatility = std(Period Return)
+
+    Where std is the sample standard deviation, of the daily returns within the period or, for the Rolling
+    Volatility, of the period returns over the last window of periods.
 
     Shares similar logic:
     - PerformanceAnalytics (R), StdDev.annualized: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/StdDev.annualized.R#L50
@@ -772,10 +855,11 @@ def get_volatility(
         index.
     """
     validate_window("window", window, 2)
-    validate_period(period)
 
     if window is not None:
         return returns.rolling(window=window).std()
+
+    validate_period(period)
 
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
@@ -800,12 +884,12 @@ def get_compounded_volatility(
 
     The formula is as follows:
 
-    - Volatility = SQRT((Var(r) + (1 + g)²)^P - (1 + g)^(2P))
-    - g = PRODUCT(1 + r)^(1 / n) - 1, the geometric mean of the n daily returns r
+    - Volatility = sqrt((var(r) + (1 + g)^2)^P - (1 + g)^(2 * P))
+    - g = prod(i=1..n, 1 + r_i)^(1 / n) - 1
 
-    Where Var is the sample variance (with n - 1 in the denominator) and P the number of daily returns in the period
-    (see `helpers.get_days_per_period`). It is the exact standard deviation of the product of P
-    independent returns with a mean of g and a variance of Var(r), and exceeds the square-root of
+    Where g is the geometric mean of the n daily returns r, var the sample variance (with n - 1 in the denominator) and
+    P the number of daily returns in the period (see `helpers.get_days_per_period`). It is the exact standard deviation
+    of the product of P independent returns with a mean of g and a variance of var(r), and exceeds the square-root of
     time scaling when the returns are large.
 
     Shares similar logic:
@@ -860,8 +944,13 @@ def get_conditional_drawdown_at_risk(
 
     The formula is as follows:
 
-        - Drawdown = Wealth / Running Peak of Wealth - 1
-        - CDaR = Mean(Drawdown | Drawdown <= DaR), with DaR the alpha-quantile of the drawdowns
+    - Drawdown_t = Wealth_t / Peak_t - 1
+    - CDaR = sum(t=1..n, I_t * Drawdown_t) / sum(t=1..n, I_t)
+    - I_t = 1 if Drawdown_t <= DaR
+    - I_t = 0 if Drawdown_t > DaR
+
+    Where Peak_t is the running peak of the Wealth and DaR the alpha-quantile of the n drawdowns, so the CDaR
+    is the average of the drawdowns at or below it.
 
     With a window, the cumulative return path is rebuilt from scratch within each window
     (rebased to 1 at the start of the window) so that the CDaR reflects only the drawdowns that
@@ -983,7 +1072,7 @@ def get_tail_ratio(
 
     The formula is as follows:
 
-        - Tail Ratio = |Quantile(Return, 1 - alpha)| / |Quantile(Return, alpha)|
+    - Tail Ratio = abs(Quantile(Return, 1 - alpha)) / abs(Quantile(Return, alpha))
 
     Shares similar logic:
     - empyrical, tail_ratio: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1501
@@ -1061,6 +1150,7 @@ def _drawdown_trough(
 def get_max_drawdown_duration(
     returns: pd.Series | pd.DataFrame,
     method: str = "return",
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the duration of the Maximum Drawdown: how many periods the largest drawdown took
@@ -1075,6 +1165,9 @@ def get_max_drawdown_duration(
         level version when `returns` is not a genuine percentage return (e.g. a series
         that can be zero or negative, where the percentage-decline ratio can pick the
         wrong trough entirely). Defaults to "return".
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        1, each window starting from a wealth of 1 (method "return" only). Defaults to None,
+        which measures the duration over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: Maximum Drawdown Duration values, in number of periods, as
@@ -1084,6 +1177,23 @@ def get_max_drawdown_duration(
         ValueError: If `method` is not one of "return" or "level".
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        if method == "level":
+            raise ValueError(
+                'A rolling window of the drawdown duration takes returns, so use method="return".'
+            )
+
+        # The windows as the columns of one DataFrame, all measured at once below.
+        return apply_to_observations(
+            returns,
+            lambda samples: get_max_drawdown_duration(
+                pd.DataFrame(samples.T)
+            ).to_numpy(),
+            window_size,
+            1,
+        )
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -1153,6 +1263,7 @@ def get_max_drawdown_duration(
 def get_max_drawdown_recovery_time(
     returns: pd.Series | pd.DataFrame,
     method: str = "return",
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Recovery Time of the Maximum Drawdown: how many periods the cumulative
@@ -1169,6 +1280,9 @@ def get_max_drawdown_recovery_time(
         level version when `returns` is not a genuine percentage return (e.g. a series
         that can be zero or negative, where the percentage-decline ratio can pick the
         wrong trough entirely). Defaults to "return".
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        1, each window starting from a wealth of 1 (method "return" only). Defaults to None,
+        which measures the recovery time over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: Maximum Drawdown Recovery Time values, in number of periods,
@@ -1178,6 +1292,23 @@ def get_max_drawdown_recovery_time(
         ValueError: If `method` is not one of "return" or "level".
     """
     check_option("method", method, ("return", "level"))
+    validate_window("window_size", window_size, 1)
+
+    if window_size is not None:
+        if method == "level":
+            raise ValueError(
+                'A rolling window of the drawdown recovery time takes returns, so use method="return".'
+            )
+
+        # The windows as the columns of one DataFrame, all measured at once below.
+        return apply_to_observations(
+            returns,
+            lambda samples: get_max_drawdown_recovery_time(
+                pd.DataFrame(samples.T)
+            ).to_numpy(),
+            window_size,
+            1,
+        )
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -1260,8 +1391,10 @@ def get_drawdown_series(returns: pd.DataFrame, recovery: bool = False) -> pd.Dat
 
     The formula is as follows:
 
-    - Drawdown(t) = Wealth(t) / Peak(t) - 1
-    - Recovery Needed(t) = Peak(t) / Wealth(t) - 1 = -Drawdown(t) / (1 + Drawdown(t))
+    - Drawdown_t = Wealth_t / Peak_t - 1
+    - Recovery Needed_t = Peak_t / Wealth_t - 1
+
+    Where the Recovery Needed equals -Drawdown_t / (1 + Drawdown_t).
 
     Shares similar logic:
     - PerformanceAnalytics (R), Drawdowns: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Drawdowns.R#L3
@@ -1298,9 +1431,7 @@ def get_deepest_since(drawdowns: pd.DataFrame) -> pd.DataFrame:
     least as deep: since when the drawdown is the deepest, the "deepest since" date, as `get_move_significance`
     gives the "largest since" date of a return.
 
-    The formula is as follows:
-
-    - Deepest Since(t) = the last date s < t with Drawdown(s) <= Drawdown(t), for Drawdown(t) < 0
+    Deepest Since(t) is, for Drawdown_t < 0, the last date s < t with Drawdown_s <= Drawdown_t.
 
     Args:
         drawdowns (pd.DataFrame): The drawdowns, one column per asset (see
@@ -1483,13 +1614,13 @@ def get_downside_deviation(
 
     The formula is as follows:
 
-        Downside Deviation = sqrt((1 / N) * sum(min(Return - MAR, 0)^2))
+    - Downside Deviation = sqrt(sum(t=1..N, min(Return_t - MAR, 0)^2) / N)
 
     Below each sample's (or window's) own mean it is the semi-deviation (Markowitz 1959),
     divided by N - 1 as the sample variance is, since the mean is estimated from the same
-    returns:
+    returns. The formula for it is as follows:
 
-        Semi-Deviation = sqrt((1 / (N - 1)) * sum(min(Return - Mean, 0)^2))
+    - Semi Deviation = sqrt(sum(t=1..N, min(Return_t - Mean, 0)^2) / (N - 1))
 
     Also known as: semi-deviation, downside risk, second order lower partial moment.
 
@@ -1606,8 +1737,8 @@ def get_partial_moment(
 
     The formula is as follows:
 
-        Lower Partial Moment = (1 / N) * sum(max(MAR - Return, 0)^order)
-        Upper Partial Moment = (1 / N) * sum(max(Return - MAR, 0)^order)
+    - Lower Partial Moment = sum(t=1..N, max(MAR - Return_t, 0)^`order`) / N
+    - Upper Partial Moment = sum(t=1..N, max(Return_t - MAR, 0)^`order`) / N
 
     Where N counts every return, so the returns on the other side of the MAR count as a
     deviation of zero. An order of 0 counts the returns strictly below (or above) the MAR,
@@ -1686,8 +1817,10 @@ def get_volatility_skewness(
 
     The formula is as follows:
 
-        Volatility Skewness = sum(max(Return - MAR, 0)^2) / sum(max(MAR - Return, 0)^2)
-        Variability Skewness = sqrt(Volatility Skewness)
+    - Volatility Skewness = sum(t=1..N, max(Return_t - MAR, 0)^2) / sum(t=1..N, max(MAR - Return_t, 0)^2)
+    - Variability Skewness = sqrt(Volatility Skewness)
+
+    Where N is the number of returns.
 
     Shares similar logic:
     - PerformanceAnalytics (R), VolatilitySkewness: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/VolatilitySkewness.R#L41
@@ -1770,6 +1903,7 @@ def get_mean_absolute_deviation(
     returns: pd.Series | pd.DataFrame,
     period: str,
     groups: pd.Series | np.ndarray | None = None,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Mean Absolute Deviation (MAD) of returns for a given period from the daily
@@ -1779,9 +1913,11 @@ def get_mean_absolute_deviation(
     Variance and Volatility, it does not square the deviations, making it less sensitive to
     outliers.
 
+    Referenced against:
+    - Riskfolio-Lib, MAD: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.MAD
+
     Shares similar logic:
     - PerformanceAnalytics (R), MeanAbsoluteDeviation: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MeanAbsoluteDeviation.R#L29
-    - Riskfolio-Lib, MAD: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.MAD
     - skfolio, mean_absolute_deviation: https://skfolio.org/generated/skfolio.measures.mean_absolute_deviation.html
 
     Args:
@@ -1793,14 +1929,28 @@ def get_mean_absolute_deviation(
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
         DatetimeIndex/PeriodIndex (e.g. a plain Series of simulated outcomes).
         Defaults to None, which requires a DatetimeIndex/PeriodIndex on `returns`.
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        2, with the returns of the period they are given in; `period` and `groups` then do not
+        apply. Defaults to None, which calculates the MAD per period from the daily returns.
 
     Returns:
         pd.Series | pd.DataFrame: MAD values with time (or `groups`) as the index.
     """
-    validate_period(period)
-
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    validate_window("window_size", window_size, 2)
+
+    if window_size is not None:
+        return apply_to_observations(
+            returns,
+            lambda samples: np.abs(samples - samples.mean(axis=1, keepdims=True)).mean(
+                axis=1
+            ),
+            window_size,
+        )
+
+    validate_period(period)
 
     dates = (
         groups
@@ -1815,6 +1965,7 @@ def get_coefficient_of_variation(
     returns: pd.Series | pd.DataFrame,
     period: str,
     groups: pd.Series | np.ndarray | None = None,
+    window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Coefficient of Variation (CV) of returns for a given period from the daily
@@ -1827,6 +1978,9 @@ def get_coefficient_of_variation(
 
     Also known as: relative standard deviation.
 
+    Referenced against:
+    - scipy, variation (ddof=1): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.variation.html
+
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns.
         period (str): The period to calculate the CV for. Options are: "weekly", "monthly", "quarterly", "yearly".
@@ -1836,15 +1990,27 @@ def get_coefficient_of_variation(
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
         DatetimeIndex/PeriodIndex (e.g. a plain Series of simulated outcomes).
         Defaults to None, which requires a DatetimeIndex/PeriodIndex on `returns`.
+        window_size (int | None, optional): The number of returns of a rolling window, at least
+        2, with the returns of the period they are given in; `period` and `groups` then do not
+        apply. Defaults to None, which calculates the CV per period from the daily returns.
 
     Returns:
         pd.Series | pd.DataFrame: Coefficient of Variation values with time (or
         `groups`) as the index.
     """
-    validate_period(period)
-
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+    validate_window("window_size", window_size, 2)
+
+    if window_size is not None:
+        return apply_to_observations(
+            returns,
+            lambda samples: samples.std(axis=1, ddof=1) / samples.mean(axis=1),
+            window_size,
+        )
+
+    validate_period(period)
 
     dates = (
         groups
@@ -1872,7 +2038,7 @@ def get_ewma_volatility(
 
     The formula is as follows:
 
-    - EWMA Variance(t) = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1) ** 2
+    - EWMA Variance = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1)^2
 
     Note that, per RiskMetrics' original methodology, this recursion assumes a zero
     mean return (i.e. it is built directly from squared, non-demeaned returns) and
@@ -1955,6 +2121,7 @@ def get_hill_estimator(
     returns: pd.Series | pd.DataFrame,
     k: int | float = 0.1,
     tail: str = "left",
+    method: str = "hill",
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Hill Estimator of the tail index of returns: how heavy the tail of the
@@ -1981,6 +2148,20 @@ def get_hill_estimator(
     the right tail the raw (positive) returns are used instead, so only days with a
     positive return contribute.
 
+    Two other estimators of the shape xi use the same order statistics. Pickands' (1975)
+    estimator also holds for tails that are not heavy (xi of 0 or below) and needs 4k
+    observations; the moment estimator of Dekkers, Einmahl and de Haan (1989) extends the
+    Hill estimator with its second moment and is valid for every sign of xi:
+
+    - xi_pickands = (1 / ln 2) * ln[(X_(k) - X_(2k)) / (X_(2k) - X_(4k))]
+    - M_j = (1 / k) * SUM_{i=1}^{k} [ln(X_(i)) - ln(X_(k+1))]^j
+    - xi_moment = M_1 + 1 - 0.5 / (1 - M_1^2 / M_2)
+
+    Their tail index is 1 / xi for a positive xi. The large-sample Standard Errors are
+    xi * SQRT(2^(2 xi + 1) + 1) / (2 (2^xi - 1) ln 2) / SQRT(k) for Pickands and
+    SQRT(1 + xi^2) / SQRT(k) for the moment estimator (with a positive xi), and the Standard
+    Error reported is that of xi for these two.
+
     The choice of `k` trades off bias against variance: too large a `k` pulls in
     observations from the center of the distribution (biasing `alpha` upward, i.e.
     understating tail heaviness), while too small a `k` leaves too few observations
@@ -1993,6 +2174,12 @@ def get_hill_estimator(
 
     - Hill, B.M. (1975). "A Simple General Approach to Inference About the Tail of a
     Distribution." The Annals of Statistics, 3(5), 1163-1174.
+    - Pickands, J. (1975). "Statistical Inference Using Extreme Order Statistics." The Annals
+    of Statistics, 3(1), 119-131.
+    - Dekkers, A.L.M., Einmahl, J.H.J. and de Haan, L. (1989). "A Moment Estimator for the
+    Index of an Extreme-Value Distribution." The Annals of Statistics, 17(4), 1833-1855.
+    - de Haan, L. and Ferreira, A. (2006). "Extreme Value Theory: An Introduction." Springer,
+    chapter 3.
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
@@ -2004,17 +2191,21 @@ def get_hill_estimator(
         tail (str, optional): Which tail to estimate. Options are: "left" (the loss tail,
         i.e. the negated returns), "right" (the gain tail, i.e. the raw returns).
         Defaults to "left".
+        method (str, optional): The estimator. Options are: "hill" (Hill), "pickands"
+        (Pickands), "moment" (Dekkers, Einmahl and de Haan). Defaults to "hill".
 
     Returns:
-        pd.Series | pd.DataFrame: The Hill tail index (alpha), the Hill shape
-        parameter (xi, its reciprocal), its Standard Error and the number of order
-        statistics `k` actually used, as a pd.Series if returns is a pd.Series,
+        pd.Series | pd.DataFrame: The tail index (alpha), the shape parameter (xi, its
+        reciprocal), its Standard Error and the number of order statistics `k` actually
+        used, with the rows named after the estimator ("Hill Tail Index", "Pickands Tail
+        Index", "Moment Tail Index"), as a pd.Series if returns is a pd.Series,
         otherwise as a pd.DataFrame with one column per asset.
 
     Raises:
-        ValueError: If `tail` is not one of "left" or "right".
+        ValueError: If `tail` is not one of "left" or "right", or the method is unknown.
     """
     check_option("tail", tail, ("left", "right"))
+    check_option("method", method, ("hill", "pickands", "moment"))
 
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -2024,7 +2215,7 @@ def get_hill_estimator(
 
             for sub_period in periods:
                 period_data = returns.loc[sub_period].aggregate(
-                    get_hill_estimator, k=k, tail=tail
+                    get_hill_estimator, k=k, tail=tail, method=method
                 )
 
                 if not period_data.empty:
@@ -2036,7 +2227,9 @@ def get_hill_estimator(
 
         return pd.DataFrame(
             {
-                column: get_hill_estimator(returns[column], k=k, tail=tail)
+                column: get_hill_estimator(
+                    returns[column], k=k, tail=tail, method=method
+                )
                 for column in returns.columns
             }
         )
@@ -2048,6 +2241,11 @@ def get_hill_estimator(
         number_of_order_statistics = int(k * n) if isinstance(k, float) else k
         # At least one order statistic when there is data, and none when there is not (a period before a ticker listed, or without a single loss or gain), so the count reports what was actually used.  # noqa: E501
         number_of_order_statistics = max(number_of_order_statistics, 1) if n else 0
+
+        if method != "hill":
+            return tail_shape_estimate(
+                tail_values.to_numpy(), number_of_order_statistics, method
+            )
 
         if number_of_order_statistics < n:
             order_statistics = tail_values.to_numpy()[:number_of_order_statistics]
@@ -2081,6 +2279,51 @@ def get_hill_estimator(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
+def tail_shape_estimate(tail_values: np.ndarray, k: int, method: str) -> pd.Series:
+    """
+    The Pickands or moment (Dekkers, Einmahl and de Haan) estimate of the tail shape from the
+    tail values sorted in descending order, for get_hill_estimator.
+
+    Args:
+        tail_values (np.ndarray): The strictly positive tail values, largest first.
+        k (int): The number of order statistics.
+        method (str): "pickands" or "moment".
+
+    Returns:
+        pd.Series: The Tail Index, Shape (xi), Standard Error of xi and Observations Used
+        (k), with the estimator's name in the first two rows; NaN without enough values.
+    """
+    name = "Pickands" if method == "pickands" else "Moment"
+    xi = standard_error = np.nan
+
+    if method == "pickands" and 0 < 4 * k <= len(tail_values):
+        # X_(k), X_(2k) and X_(4k) are the k-th, 2k-th and 4k-th largest values.
+        first, second, fourth = tail_values[[k - 1, 2 * k - 1, 4 * k - 1]]
+        if first > second > fourth:
+            xi = np.log((first - second) / (second - fourth)) / np.log(2)
+            standard_error = (
+                abs(xi)
+                * np.sqrt(2 ** (2 * xi + 1) + 1)
+                / (2 * abs(2**xi - 1) * np.log(2))
+                / np.sqrt(k)
+            )
+    elif method == "moment" and 0 < k < len(tail_values):
+        logs = np.log(tail_values[:k]) - np.log(tail_values[k])
+        first_moment, second_moment = logs.mean(), (logs**2).mean()
+        if second_moment > 0 and first_moment**2 < second_moment:
+            xi = first_moment + 1 - 0.5 / (1 - first_moment**2 / second_moment)
+            standard_error = np.sqrt(1 + xi**2) / np.sqrt(k) if xi > 0 else np.nan
+
+    return pd.Series(
+        {
+            f"{name} Tail Index": 1 / xi if xi > 0 else np.nan,
+            f"{name} Shape (xi)": xi,
+            "Standard Error": standard_error,
+            "Observations Used (k)": k,
+        }
+    )
+
+
 @by_own_trading_days
 @by_own_trading_days
 def get_move_significance(
@@ -2093,14 +2336,15 @@ def get_move_significance(
 
     The formula is as follows:
 
-    - Volatility Multiple(t) = Return(t) / σ(Return(t - window), ..., Return(t - 1)), with n - 1 in
-      the denominator
-    - VaR Multiple(t) = Return(t) / |VaR(t)|, with VaR(t) the historic VaR: the alpha quantile
-      (linear interpolation) of Return(t - window), ..., Return(t - 1)
-    - Percentile(t) = (Count(|Return(s)| < |Return(t)|) + 0.5 * Count(|Return(s)| = |Return(t)|))
-      / Count(s), over s < t
-    - Largest Since(t) = the last date s < t with Return(s) <= Return(t) for a fall, or
-      Return(s) >= Return(t) for a rise
+    - Volatility Multiple_t = Return_t / StdDev(Return(t-1), `window`)
+    - VaR Multiple_t = Return_t / abs(VaR_t)
+    - Percentile_t = (N_S + 0.5 * N_E) / N_t
+
+    Where StdDev is the sample standard deviation (with n - 1 in the denominator) of the last `window` returns
+    before t, VaR_t the historic VaR, the alpha quantile (linear interpolation) of those returns, N_t the number
+    of returns before t and N_S and N_E the number of them with abs(Return_s) smaller than and equal to
+    abs(Return_t). Largest Since(t) is the last date s < t with Return_s <= Return_t for a fall, or
+    Return_s >= Return_t for a rise.
 
     Every measure only uses the returns before the day itself, so a day is never compared
     with the move it is measuring. The volatility and the percentile need `window` earlier

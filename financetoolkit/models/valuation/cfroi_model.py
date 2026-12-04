@@ -27,11 +27,11 @@ def get_cash_flow_return_on_investment(
 
     The formula is as follows, solved for the CFROI:
 
-        - Gross Investment = Σ (t = 1 .. N) Gross Cash Flow / (1 + CFROI)^t + Non-Depreciating
+        - Gross Investment = sum(t=1..N, Gross Cash Flow / (1 + CFROI)^t) + Non Depreciating
           Assets / (1 + CFROI)^N
 
-    with N the asset life in years, a fractional life taking the annuity formula
-    Gross Cash Flow * (1 - (1 + CFROI)^(-N)) / CFROI.
+    With N the asset life in years, a fractional life taking the annuity formula
+    Gross Cash Flow * (1 - (1 + CFROI)^(-N)) / CFROI for the sum.
 
     Args:
         gross_investment (pd.DataFrame): The gross investment: the depreciating assets at their

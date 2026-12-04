@@ -12,6 +12,7 @@ import pandas as pd
 from financetoolkit import fmp_model
 from financetoolkit.cache import cache_controller
 from financetoolkit.discovery import discovery_model
+from financetoolkit.fmp_model import check_congress_chamber
 from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.utilities import error_model, logger_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -400,6 +401,14 @@ class Discovery:
 
         Also known as: filter stocks, financial criteria screener.
 
+        Data source:
+        - FinancialModelingPrep, Stock Screener (company-screener):
+          https://site.financialmodelingprep.com/developer/docs/stable/search-company-screener
+        - FinancialModelingPrep, Available Exchanges (available-exchanges):
+          https://site.financialmodelingprep.com/developer/docs/stable/available-exchanges
+        - FinancialModelingPrep, Stock Batch Quote (batch-quote):
+          https://site.financialmodelingprep.com/developer/docs/stable/batch-quote
+
         Args:
             market_cap_higher (int | None): The minimum market capitalization of the stock in US dollars
                 (not in millions), e.g. 1_000_000_000 for $1 billion. Defaults to None, which applies no filter.
@@ -538,6 +547,10 @@ class Discovery:
 
         These are over 60.000 symbols.
 
+        Data source:
+        - FinancialModelingPrep, Company Symbols List (stock-list):
+          https://site.financialmodelingprep.com/developer/docs/stable/company-symbols-list
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -592,6 +605,10 @@ class Discovery:
         The shares float is the number of shares available for trading for each company. It also includes the number
         of shares outstanding and the date. The free float is the share of the outstanding shares that is available
         for trading, as a decimal (0.85 is 85%).
+
+        Data source:
+        - FinancialModelingPrep, All Shares Float (shares-float-all):
+          https://site.financialmodelingprep.com/developer/docs/stable/all-shares-float
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -655,6 +672,10 @@ class Discovery:
 
         Without a date range the API hands back only the earliest days it holds, so the
         last year up to today is retrieved unless a start and end date say otherwise.
+
+        Data source:
+        - FinancialModelingPrep, Historical Market Sector Performance (historical-sector-performance):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-sector-performance
 
         Args:
             start_date (str | None): The start date to filter data with, e.g. "2024-01-01".
@@ -720,6 +741,10 @@ class Discovery:
         This includes the symbol, the name, the price, the change and the change percentage. The change percentage
         ("Change %") is a decimal (0.0125 is +1.25%).
 
+        Data source:
+        - FinancialModelingPrep, Biggest Stock Gainers (biggest-gainers):
+          https://site.financialmodelingprep.com/developer/docs/stable/biggest-gainers
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -770,6 +795,10 @@ class Discovery:
 
         This includes the symbol, the name, the price, the change and the change percentage. The change percentage
         ("Change %") is a decimal (0.0125 is +1.25%).
+
+        Data source:
+        - FinancialModelingPrep, Biggest Stock Losers (biggest-losers):
+          https://site.financialmodelingprep.com/developer/docs/stable/biggest-losers
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -822,6 +851,10 @@ class Discovery:
 
         This includes the symbol, the name, the price, the change and the change percentage. The change percentage
         ("Change %") is a decimal (0.0125 is +1.25%).
+
+        Data source:
+        - FinancialModelingPrep, Top Traded Stocks (most-actives):
+          https://site.financialmodelingprep.com/developer/docs/stable/most-active
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -880,6 +913,10 @@ class Discovery:
         rather than the whole of it. Walk the pages upwards until an empty frame comes back to
         collect everything.
 
+        Data source:
+        - FinancialModelingPrep, Delisted Companies (delisted-companies):
+          https://site.financialmodelingprep.com/developer/docs/stable/delisted-companies
+
         Args:
             page (int): The page of results to retrieve, starting at 0. Defaults to 0.
             limit (int): The number of results per page, capped at 100 by the API. Defaults to 100.
@@ -937,6 +974,10 @@ class Discovery:
 
         These are over 4.000 symbols.
 
+        Data source:
+        - FinancialModelingPrep, Cryptocurrency List (cryptocurrency-list):
+          https://site.financialmodelingprep.com/developer/docs/stable/cryptocurrency-list
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -987,6 +1028,10 @@ class Discovery:
 
         These are over 1.000 symbols.
 
+        Data source:
+        - FinancialModelingPrep, Forex List (forex-list):
+          https://site.financialmodelingprep.com/developer/docs/stable/forex-list
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -1036,6 +1081,10 @@ class Discovery:
         The commodity list function returns a complete list of all commodity symbols that can be
         used in the Finance Toolkit.
 
+        Data source:
+        - FinancialModelingPrep, Commodities List (commodities-list):
+          https://site.financialmodelingprep.com/developer/docs/stable/commodities-list
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -1082,6 +1131,10 @@ class Discovery:
         """
         The etf list function returns a complete list of all etf symbols that can be
         used in the Finance Toolkit.
+
+        Data source:
+        - FinancialModelingPrep, ETF Symbol Search (etf-list):
+          https://site.financialmodelingprep.com/developer/docs/stable/etfs-list
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1132,6 +1185,10 @@ class Discovery:
         """
         The index list function returns a complete list of all index symbols that can be
         used in the Finance Toolkit.
+
+        Data source:
+        - FinancialModelingPrep, Stock Market Indexes List (index-list):
+          https://site.financialmodelingprep.com/developer/docs/stable/indexes-list
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1199,6 +1256,20 @@ class Discovery:
 
         Also known as: index members, index constituents, S&P 500 components,
         survivorship-free index membership, point-in-time index constituents.
+
+        Data source:
+        - FinancialModelingPrep, S&P 500 Index (sp500-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/sp-500
+        - FinancialModelingPrep, Nasdaq Index (nasdaq-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/nasdaq
+        - FinancialModelingPrep, Dow Jones Index (dowjones-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/dow-jones
+        - FinancialModelingPrep, Historical S&P 500 (historical-sp500-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-sp-500
+        - FinancialModelingPrep, Historical Nasdaq (historical-nasdaq-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-nasdaq
+        - FinancialModelingPrep, Historical Dow Jones (historical-dowjones-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-dow-jones
 
         Args:
             index (str, optional): The index. Options are: "S&P 500" (the S&P 500), "NASDAQ 100" (the NASDAQ 100),
@@ -1283,6 +1354,14 @@ class Discovery:
         Also known as: index additions and deletions, index rebalancing history, S&P 500
         changes.
 
+        Data source:
+        - FinancialModelingPrep, Historical S&P 500 (historical-sp500-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-sp-500
+        - FinancialModelingPrep, Historical Nasdaq (historical-nasdaq-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-nasdaq
+        - FinancialModelingPrep, Historical Dow Jones (historical-dowjones-constituent):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-dow-jones
+
         Args:
             index (str, optional): The index. Options are: "S&P 500" (the S&P 500), "NASDAQ 100" (the NASDAQ 100),
                 "Dow Jones" (the Dow Jones Industrial Average). Defaults to "S&P 500".
@@ -1361,6 +1440,10 @@ class Discovery:
 
         Also known as: stock news feed, market news headlines.
 
+        Data source:
+        - FinancialModelingPrep, Stock News (news/stock-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/stock-news
+
         Args:
             pages (int, optional): The number of pages to collect, each page is a
                 separate API call, e.g. pages=5 makes 5 calls. Defaults to 1.
@@ -1425,6 +1508,10 @@ class Discovery:
 
         Also known as: general market news, macro news feed.
 
+        Data source:
+        - FinancialModelingPrep, General News (news/general-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/general-news
+
         Args:
             pages (int, optional): The number of pages to collect, each page is a
                 separate API call, e.g. pages=5 makes 5 calls. Defaults to 1.
@@ -1483,6 +1570,10 @@ class Discovery:
         announcements, mergers, and other corporate communications.
 
         Also known as: corporate announcements, company press releases.
+
+        Data source:
+        - FinancialModelingPrep, Press Releases (news/press-releases-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/press-releases
 
         Args:
             pages (int, optional): The number of pages to collect, each page is a
@@ -1547,6 +1638,10 @@ class Discovery:
 
         Also known as: crypto news feed, digital asset news.
 
+        Data source:
+        - FinancialModelingPrep, Crypto News (news/crypto-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/crypto-news
+
         Args:
             pages (int, optional): The number of pages to collect, each page is a
                 separate API call, e.g. pages=5 makes 5 calls. Defaults to 1.
@@ -1602,6 +1697,10 @@ class Discovery:
         Returns the latest forex news articles.
 
         Also known as: forex news feed, currency market news.
+
+        Data source:
+        - FinancialModelingPrep, Forex News (news/forex-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/forex-news
 
         Args:
             pages (int, optional): The number of pages to collect, each page is a
@@ -1967,6 +2066,10 @@ class Discovery:
 
         Also known as: IPO pipeline, upcoming listings.
 
+        Data source:
+        - FinancialModelingPrep, IPOs Calendar (ipos-calendar):
+          https://site.financialmodelingprep.com/developer/docs/stable/ipos-calendar
+
         Args:
             start_date (str | None, optional): The start date to filter data with.
                 Defaults to None, which sets no start date.
@@ -2025,6 +2128,10 @@ class Discovery:
         effectiveness dates, and CIK numbers, with direct links to the official SEC documents.
 
         Also known as: pre-IPO SEC filings, IPO regulatory disclosures.
+
+        Data source:
+        - FinancialModelingPrep, IPOs Disclosure (ipos-disclosure):
+          https://site.financialmodelingprep.com/developer/docs/stable/ipos-disclosure
 
         Args:
             start_date (str | None, optional): The start date to filter data with.
@@ -2085,6 +2192,10 @@ class Discovery:
 
         Also known as: IPO pricing details, S-1/424B4 filings.
 
+        Data source:
+        - FinancialModelingPrep, IPOs Prospectus (ipos-prospectus):
+          https://site.financialmodelingprep.com/developer/docs/stable/ipos-prospectus
+
         Args:
             start_date (str | None, optional): The start date to filter data with.
                 Defaults to None, which sets no start date.
@@ -2142,6 +2253,10 @@ class Discovery:
         A date range longer than 90 days is retrieved in parts of 90 days, one request each.
 
         Also known as: split schedule, upcoming stock splits.
+
+        Data source:
+        - FinancialModelingPrep, Stock Splits Calendar (splits-calendar):
+          https://site.financialmodelingprep.com/developer/docs/stable/splits-calendar
 
         Args:
             start_date (str | None, optional): The start date to filter data with.
@@ -2208,6 +2323,12 @@ class Discovery:
         looking back up to five business days (a market holiday has none).
 
         Also known as: sector performance snapshot, sector performance history, sector trend.
+
+        Data source:
+        - FinancialModelingPrep, Market Sector Performance Snapshot (sector-performance-snapshot):
+          https://site.financialmodelingprep.com/developer/docs/stable/sector-performance-snapshot
+        - FinancialModelingPrep, Historical Market Sector Performance (historical-sector-performance):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-sector-performance
 
         Args:
             date (str, optional): The date to retrieve a snapshot for, e.g. "2024-02-01". Defaults to None,
@@ -2301,6 +2422,12 @@ class Discovery:
 
         Also known as: industry performance snapshot, industry performance history, industry trend.
 
+        Data source:
+        - FinancialModelingPrep, Industry Performance Snapshot (industry-performance-snapshot):
+          https://site.financialmodelingprep.com/developer/docs/stable/industry-performance-snapshot
+        - FinancialModelingPrep, Historical Industry Performance (historical-industry-performance):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-industry-performance
+
         Args:
             date (str, optional): The date to retrieve a snapshot for, e.g. "2024-02-01". Defaults to None,
                 which uses the latest business day with a snapshot unless an industry is given.
@@ -2390,6 +2517,12 @@ class Discovery:
         looking back up to five business days (a market holiday has none).
 
         Also known as: sector P/E snapshot, sector P/E history, sector valuation trend.
+
+        Data source:
+        - FinancialModelingPrep, Sector PE Snapshot (sector-pe-snapshot):
+          https://site.financialmodelingprep.com/developer/docs/stable/sector-pe-snapshot
+        - FinancialModelingPrep, Historical Sector PE (historical-sector-pe):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-sector-pe
 
         Args:
             date (str, optional): The date to retrieve a snapshot for, e.g. "2024-02-01". Defaults to None,
@@ -2482,6 +2615,12 @@ class Discovery:
         looking back up to five business days (a market holiday has none).
 
         Also known as: industry P/E snapshot, industry P/E history, industry valuation trend.
+
+        Data source:
+        - FinancialModelingPrep, Industry PE Snapshot (industry-pe-snapshot):
+          https://site.financialmodelingprep.com/developer/docs/stable/industry-pe-snapshot
+        - FinancialModelingPrep, Historical Industry PE (historical-industry-pe):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-industry-pe
 
         Args:
             date (str, optional): The date to retrieve a snapshot for, e.g. "2024-02-01". Defaults to None,
@@ -2678,6 +2817,10 @@ class Discovery:
 
         Also known as: M&A feed, deal announcements.
 
+        Data source:
+        - FinancialModelingPrep, Latest Mergers & Acquisitions (mergers-acquisitions-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/latest-mergers-acquisitions
+
         Args:
             limit (int, optional): The number of results to return. Defaults to 100.
             page (int, optional): The page number to retrieve. Defaults to 0.
@@ -2760,6 +2903,12 @@ class Discovery:
         retrieved in parts, one request each; a long range takes many.
 
         Also known as: earnings season, earnings release dates, upcoming earnings.
+
+        Data source:
+        - FinancialModelingPrep, Earnings Calendar (earnings-calendar):
+          https://site.financialmodelingprep.com/developer/docs/stable/earnings-calendar
+        - FinancialModelingPrep, Stock Batch Quote (batch-quote):
+          https://site.financialmodelingprep.com/developer/docs/stable/batch-quote
 
         Args:
             start_date (str, optional): The start date to filter data with. Defaults to None,
@@ -2844,6 +2993,10 @@ class Discovery:
 
         Also known as: current reports, material event filings, SEC filings.
 
+        Data source:
+        - FinancialModelingPrep, Latest 8-K SEC Filings (sec-filings-8k):
+          https://site.financialmodelingprep.com/developer/docs/stable/8k-latest
+
         Args:
             start_date (str, optional): The start date to filter data with. Defaults to None,
                 which uses the date 30 days ago.
@@ -2912,6 +3065,10 @@ class Discovery:
 
         Also known as: insider trades, Form 4 filings, insider transactions.
 
+        Data source:
+        - FinancialModelingPrep, Latest Insider Trading (insider-trading/latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/latest-insider-trade
+
         Args:
             date (str, optional): Only return the trades filed on this date. Defaults to None,
                 which returns the most recent trades.
@@ -2958,3 +3115,294 @@ class Discovery:
         )
 
         return insider_trading
+
+    def get_congressional_trades_latest(
+        self,
+        chamber: str = "both",
+        limit: int = 100,
+        page: int = 0,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the most recent trades members of the United States Congress disclosed, across every company.
+
+        Under the STOCK Act of 2012, members of the Senate and the House of Representatives, their spouses and
+        dependent children disclose every trade over $1,000 within 45 days. This lists the latest disclosures of
+        either chamber: who traded which security, when, which way and for how much. The amount is disclosed as a
+        range (such as $1,001 - $15,000), which Amount Low and Amount High give as numbers. The trades of specific
+        companies over a date range come from the Toolkit's get_congressional_trades.
+
+        Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
+
+        Data source:
+        - FinancialModelingPrep, Latest Senate Financial Disclosures (senate-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/senate-latest
+        - FinancialModelingPrep, Latest House Financial Disclosures (house-latest):
+          https://site.financialmodelingprep.com/developer/docs/stable/house-latest
+
+        Args:
+            chamber (str, optional): The chamber whose members' trades to get. Options are: "senate" (the Senate),
+                "house" (the House of Representatives), "both" (the trades of both). Defaults to "both".
+            limit (int, optional): The number of trades to return per chamber. Defaults to 100.
+            page (int, optional): The page number to retrieve. Defaults to 0.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The latest trades indexed by symbol, the latest disclosures first, with the Transaction
+            Date, Disclosure Date, Chamber, the member's Name and District, the Owner, Asset Description and Asset
+            Type, the Type of trade, the Amount as disclosed with its lower (Amount Low) and upper (Amount High)
+            bound in US dollars, and the Link to the disclosure.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        trades = discovery.get_congressional_trades_latest(limit=5)
+
+        trades[["Transaction Date", "Chamber", "Name", "Type", "Amount"]]
+        ```
+
+        Which returns:
+
+        | Symbol   | Transaction Date    | Chamber   | Name                 | Type           | Amount              |
+        |:---------|:--------------------|:----------|:---------------------|:---------------|:--------------------|
+        | HD       | 2026-11-24 00:00:00 | House     | David Taylor         | Sale           | $1,001 - $15,000    |
+        | LRCX     | 2026-11-24 00:00:00 | House     | David Taylor         | Purchase       | $1,001 - $15,000    |
+        | PG       | 2026-11-24 00:00:00 | House     | David Taylor         | Sale           | $1,001 - $15,000    |
+        | FWONK    | 2026-11-09 00:00:00 | Senate    | John W. Hickenlooper | Sale (Partial) | $100,001 - $250,000 |
+        | SIRI     | 2026-11-04 00:00:00 | Senate    | John W. Hickenlooper | Sale (Partial) | $50,001 - $100,000  |
+        | SIRI     | 2026-10-29 00:00:00 | Senate    | John W. Hickenlooper | Sale (Full)    | $100,001 - $250,000 |
+        |          | 2026-11-04 00:00:00 | House     | Suzan K. DelBene     | Purchase       | $15,001 - $50,000   |
+        | NVDA     | 2026-11-07 00:00:00 | Senate    | Rand Paul            | Purchase       | $1,001 - $15,000    |
+        | NVDA     | 2026-11-05 00:00:00 | Senate    | Rand Paul            | Purchase       | $1,001 - $15,000    |
+        | ABT      | 2026-09-08 00:00:00 | House     | Harriet Hageman      | Purchase       | $1,001 - $15,000    |
+        """
+        check_congress_chamber(chamber)
+        _validate_arguments(limit=limit, page=page)
+
+        return discovery_model.get_congressional_trades_latest(
+            api_key=self._api_key,
+            chamber=chamber,
+            limit=limit,
+            page=page,
+            user_subscription=self._fmp_plan,
+        )
+
+    def get_exchange_market_hours(
+        self,
+        exchange: str | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the regular trading hours of the stock exchanges of the world and whether each is open right now.
+
+        The opening and closing hours are local times with their offset to UTC (such as 09:30 AM -05:00 for New York
+        in winter), so the sessions of exchanges in different time zones can be compared, e.g. to see when Europe
+        and the United States trade at the same time. The holidays and shortened days of an exchange come from
+        get_exchange_holidays.
+
+        Also known as: trading hours, market hours, is the market open, exchange sessions.
+
+        Data source:
+        - FinancialModelingPrep, Global Exchange Market Hours (exchange-market-hours):
+          https://site.financialmodelingprep.com/developer/docs/stable/exchange-market-hours
+        - FinancialModelingPrep, All Exchange Market Hours (all-exchange-market-hours):
+          https://site.financialmodelingprep.com/developer/docs/stable/all-exchange-market-hours
+
+        Args:
+            exchange (str | None, optional): The exchange, such as "NASDAQ", "NYSE", "LSE" or "XETRA". Defaults to
+                None, which returns every exchange.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Name, Opening Hour and Closing Hour (local, with the UTC offset), Timezone and whether
+            the market Is Market Open now, indexed by exchange.
+
+        Notes:
+            The hours are the regular session; pre-market and after-hours trading are not included. Whether a
+            market is open is kept for a minute in the cache.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        discovery.get_exchange_market_hours()[["Name", "Opening Hour", "Closing Hour", "Is Market Open"]].head()
+        ```
+
+        Which returns:
+
+        | Exchange   | Name                           | Opening Hour    | Closing Hour    | Is Market Open   |
+        |:-----------|:-------------------------------|:----------------|:----------------|:-----------------|
+        | AMEX       | New York Stock Exchange Arca   | 09:30 AM -05:00 | 04:00 PM -05:00 | False            |
+        | AMS        | Euronext Amsterdam             | 09:00 AM +01:00 | 05:30 PM +01:00 | False            |
+        | AQS        | Aquis Stock Exchange           | 08:00 AM +00:00 | 04:30 PM +00:00 | False            |
+        | ASE        | American Stock Exchange        | 09:30 AM -05:00 | 04:00 PM -05:00 | False            |
+        | ASX        | Australian Securities Exchange | 10:00 AM +11:00 | 04:00 PM +11:00 | True             |
+        """
+        if exchange is not None and (
+            not isinstance(exchange, str) or not exchange.strip()
+        ):
+            raise InvalidArgumentError(
+                f"Please pass an exchange such as 'NASDAQ' or 'LSE', or None for every exchange, not {exchange!r}."
+            )
+
+        return discovery_model.get_exchange_market_hours(
+            api_key=self._api_key,
+            exchange=exchange.strip().upper() if exchange else None,
+            user_subscription=self._fmp_plan,
+        )
+
+    def get_exchange_holidays(
+        self,
+        exchange: str = "NYSE",
+        start_date: str | None = None,
+        end_date: str | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the holidays of a stock exchange: the days it is closed and the days it opens late or closes early.
+
+        A closed day has no trading at all, while a shortened day (such as the day after Thanksgiving on the New
+        York exchanges, which close at 13:00) has an adjusted opening or closing time. Knowing them matters for
+        anything that counts trading days, such as settlement dates, option expiries and the number of days in a
+        return series.
+
+        Also known as: market holidays, trading holidays, early closes, half days, exchange calendar.
+
+        Data source:
+        - FinancialModelingPrep, Holidays By Exchange (holidays-by-exchange):
+          https://site.financialmodelingprep.com/developer/docs/stable/holidays-by-exchange
+
+        Args:
+            exchange (str, optional): The exchange, such as "NYSE", "NASDAQ", "LSE" or "XETRA". Defaults to "NYSE".
+            start_date (str | None, optional): The first date, written as YYYY-MM-DD. Defaults to None, which is
+                today.
+            end_date (str | None, optional): The last date, written as YYYY-MM-DD. Defaults to None, which is a year
+                after the start date.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The holidays indexed by date, with the Exchange, the Name of the holiday, whether the
+            exchange Is Closed, and the Adjusted Open Time and Adjusted Close Time (local) of a shortened day.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        holidays = discovery.get_exchange_holidays(exchange="NYSE", start_date="2026-01-01", end_date="2026-12-31")
+
+        holidays[["Name", "Is Closed", "Adjusted Close Time"]]
+        ```
+
+        Which returns:
+
+        | Date                | Name                                 | Is Closed   | Adjusted Close Time   |
+        |:--------------------|:-------------------------------------|:------------|:----------------------|
+        | 2026-01-19 00:00:00 | Martin Luther King, Jr. Day          | True        | nan                   |
+        | 2026-02-16 00:00:00 | Washington's Birthday                | True        | nan                   |
+        | 2026-04-03 00:00:00 | Good Friday                          | True        | nan                   |
+        | 2026-05-25 00:00:00 | Memorial Day                         | True        | nan                   |
+        | 2026-06-19 00:00:00 | Juneteenth                           | True        | nan                   |
+        | 2026-07-03 00:00:00 | Independence Day                     | True        | nan                   |
+        | 2026-09-07 00:00:00 | Labor Day                            | True        | nan                   |
+        | 2026-11-26 00:00:00 | Thanksgiving Day                     | True        | nan                   |
+        | 2026-11-27 00:00:00 | Day after Thanksgiving (early close) | False       | 13:00                 |
+        | 2026-12-24 00:00:00 | Christmas Eve (early close)          | False       | 13:00                 |
+        | 2026-12-25 00:00:00 | Christmas                            | True        | nan                   |
+        """
+        if not isinstance(exchange, str) or not exchange.strip():
+            raise InvalidArgumentError(
+                f"Please pass an exchange such as 'NYSE' or 'LSE', not {exchange!r}."
+            )
+        _validate_arguments(start_date=start_date, end_date=end_date)
+
+        return discovery_model.get_exchange_holidays(
+            api_key=self._api_key,
+            exchange=exchange.strip().upper(),
+            start_date=start_date,
+            end_date=end_date,
+            user_subscription=self._fmp_plan,
+        )
+
+    def get_esg_benchmark(
+        self,
+        year: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the average Environmental, Social, Governance and ESG scores of each sector, the benchmark to compare a
+        company's ESG scores with.
+
+        ESG scores differ widely between sectors, as the environmental and social risks of an oil producer are not
+        those of a software company, so a company's scores (the Toolkit's get_esg_scores) read best against the
+        average of its own sector, as its ESG rating's industry rank (get_esg_ratings) does.
+
+        Also known as: ESG sector averages, ESG industry benchmark, average ESG score.
+
+        Data source:
+        - FinancialModelingPrep, ESG Benchmark Comparison (esg-benchmark):
+          https://site.financialmodelingprep.com/developer/docs/stable/esg-benchmark
+
+        Args:
+            year (int | None, optional): The fiscal year, such as 2024. Defaults to None, which returns every year.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Period of the averages and the average Environmental Score, Social Score, Governance
+            Score and ESG Score (0 to 100), indexed by fiscal year and sector.
+
+        Notes:
+            The sectors are Financial Modeling Prep's ESG sectors, which are finer than the sectors of the company
+            profiles (such as "LUXURY GOODS").
+
+        As an example:
+
+        ```python
+        from financetoolkit import Discovery
+
+        discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        discovery.get_esg_benchmark(year=2024)[["Period", "ESG Score"]].head()
+        ```
+
+        Which returns:
+
+        |                                | Period   |   ESG Score |
+        |:-------------------------------|:---------|------------:|
+        | (2024, 'ADVERTISING AGENCIES') | Q1       |       66.31 |
+        | (2024, 'ADVERTISING AGENCIES') | Q3       |       67.02 |
+        | (2024, 'ADVERTISING AGENCIES') | FY       |       63.89 |
+        | (2024, 'ADVERTISING AGENCIES') | Q2       |       65.86 |
+        | (2024, 'AEROSPACE & DEFENSE')  | Q3       |       65.74 |
+        """
+        if year is not None and (
+            isinstance(year, bool) or not isinstance(year, numbers.Integral)
+        ):
+            raise InvalidArgumentError(
+                f"The year must be a whole number such as 2024, or None for every year, not {year!r}."
+            )
+
+        return discovery_model.get_esg_benchmark(
+            api_key=self._api_key, year=year, user_subscription=self._fmp_plan
+        )

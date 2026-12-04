@@ -46,28 +46,52 @@ class RegressionEconometrics:
         lags: int | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        method: str = "ols",
     ) -> pd.DataFrame:
         """
         Fit an Ordinary Least Squares (OLS) regression: how the dependent ticker moves with the
-        independent tickers, such as a beta against an index, on the returns by default.
+        independent tickers, such as a beta against an index, on the returns by default, or a
+        robust (M-estimation) regression that outliers do not dominate.
 
         OLS estimates the coefficients that minimise the sum of squared residuals, i.e. the
         line (or plane) that best explains the dependent ticker from the independent tickers.
 
         The formula is as follows:
 
-        - β̂ = (X'X)⁻¹X'y, with y the dependent ticker's `column` (Return by default) and X the
-          independent tickers' `column` plus a constant column (when a constant is added)
-        - Cov(β̂) = σ̂²·(X'X)⁻¹, with σ̂² = e'e / (n - k) (non-robust)
-        - Cov(β̂) = (X'X)⁻¹·(Σ ωₜ·xₜxₜ')·(X'X)⁻¹ for HC0 to HC3, with ωₜ = eₜ² (HC0),
-          eₜ²·n / (n - k) (HC1), eₜ² / (1 - hₜ) (HC2) or eₜ² / (1 - hₜ)² (HC3) and hₜ = xₜ'(X'X)⁻¹xₜ
-        - Cov(β̂) = (X'X)⁻¹·(Σₜ gₜgₜ' + Σⱼ (1 - j / (L + 1))·Σₜ (gₜgₜ₋ⱼ' + gₜ₋ⱼgₜ'))·(X'X)⁻¹ for HAC,
-          with gₜ = xₜeₜ and L = `lags`; the cluster-robust covariance sums gₜ within each cluster and scales the
-          sandwich by G / (G - 1)·(n - 1) / (n - k), with G the number of clusters
-        - t = β̂ⱼ / SE(β̂ⱼ), with p-values from a Student-t distribution with n - k degrees of freedom
-          for the non-robust covariance and from the standard normal distribution for the robust
-          estimators (HC0 to HC3, cluster-robust and HAC), which are asymptotic results
-        - R² = 1 - e'e / Σ(yₜ - mean(y))²
+        - hat(beta) = (X' * X)^(-1) * X' * y
+        - cov(hat(beta)) = hat(sigma)^2 * (X' * X)^(-1)
+        - where hat(sigma)^2 = e' * e / (n - k)
+        - cov(hat(beta)) = (X' * X)^(-1) * sum(t=1..n, omega_t * x_t * x_t') * (X' * X)^(-1)
+        - omega_t = e_t^2
+        - omega_t = e_t^2 * n / (n - k)
+        - omega_t = e_t^2 / (1 - h_t)
+        - omega_t = e_t^2 / (1 - h_t)^2
+        - where h_t = x_t' * (X' * X)^(-1) * x_t
+        - cov(hat(beta)) = (X' * X)^(-1) * (sum(t=1..n, g_t * g_t') + sum(j=1..L, (1 - j / (L + 1)) * sum(t=j+1..n, g_t * g(t-j)' + g(t-j) * g_t'))) * (X' * X)^(-1)
+        - where g_t = x_t * e_t
+        - t = hat(beta_j) / SE(hat(beta_j))
+        - R^2 = 1 - e' * e / sum(t=1..n, (y_t - mean(y))^2)
+
+        with y the dependent ticker's `column` (Return by default) and X the independent
+        tickers' `column` plus a constant column (when a constant is added). The first
+        covariance is the non-robust one; the second is HC0 to HC3, with the four weights
+        omega_t in that order; the third is HAC, with L = `lags`. The cluster-robust covariance
+        sums g_t within each cluster and scales the sandwich by
+        G / (G - 1) * (n - 1) / (n - k), with G the number of clusters. The t-statistics have
+        p-values from a Student-t distribution with n - k degrees of freedom for the non-robust
+        covariance and from the standard normal distribution for the robust estimators (HC0
+        to HC3, cluster-robust and HAC), which are asymptotic results.
+
+        The robust regressions weight each date down once its residual is large, so that a
+        few extreme returns (such as a crash) do not set the coefficients. Huber's weights fall
+        off gradually; Tukey's bisquare ignores residuals beyond about 4.7 standard deviations:
+
+        - s = median(|eₜ|) / 0.6745, wₜ = ψ(eₜ / s) / (eₜ / s), β̂ = (X'WX)⁻¹X'Wy, iterated from the OLS fit
+          until Σρ(eₜ / s) changes by less than 10⁻⁸
+        - Huber: ψ(u) = u for |u| ≤ 1.345 and 1.345·sign(u) otherwise; Tukey bisquare:
+          ψ(u) = u·(1 - (u / 4.685)²)² for |u| ≤ 4.685 and 0 otherwise (both 95% efficient for normal errors)
+        - Cov(β̂) = K²·s²·(Σψ(uₜ)² / (n - k)) / (Σψ'(uₜ) / n)²·(X'X)⁻¹, with uₜ = eₜ / s and
+          K = 1 + (k / n)·Var(ψ'(u)) / mean(ψ'(u))², with p-values from the standard normal distribution
 
         The HAC covariance is the Newey-West (Bartlett) estimator without a small-sample
         degrees-of-freedom correction (statsmodels' default), so its standard errors are
@@ -91,10 +115,20 @@ class RegressionEconometrics:
         Heteroskedasticity and Autocorrelation Consistent Covariance Matrix." Econometrica,
         55(3), 703-708.
 
-        Also known as: linear regression, least squares regression.
+        For more information about the robust regressions, see the following papers:
+
+        - Huber, P.J. (1964). "Robust Estimation of a Location Parameter." Annals of
+        Mathematical Statistics, 35(1), 73-101.
+        - Beaton, A.E. and Tukey, J.W. (1974). "The Fitting of Power Series, Meaning
+        Polynomials, Illustrated on Band-Spectroscopic Data." Technometrics, 16(2), 147-185.
+        - Huber, P.J. (1981). "Robust Statistics." Wiley, section 7.6.
+
+        Also known as: linear regression, least squares regression, robust regression,
+        M-estimation, Huber regression, Tukey bisquare regression, robust beta.
 
         Referenced against:
         - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+        - statsmodels, RLM (robust regressions): https://www.statsmodels.org/stable/generated/statsmodels.robust.robust_linear_model.RLM.html
 
         Args:
             dependent_ticker (str | None, optional): The dependent (predicted) asset.
@@ -132,6 +166,10 @@ class RegressionEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            method (str, optional): The estimator. Options are: "ols" (ordinary least squares),
+            "huber" (robust regression with Huber's weights), "bisquare" (robust regression with
+            Tukey's bisquare weights). The robust regressions take the default cov_type only.
+            Defaults to "ols".
 
         Returns:
             pd.DataFrame: A coefficient table (Coefficient, Standard Error, t-Statistic, P-Value),
@@ -163,6 +201,13 @@ class RegressionEconometrics:
         | USO       |        0.4877 |           0.0172 |       28.4182 |     0     |
         | Benchmark |        0.3659 |           0.0333 |       10.9953 |     0     |
         """
+        check_option("method", method, ("ols", "huber", "bisquare"))
+        if method != "ols" and (cov_type != "nonrobust" or clusters is not None):
+            raise InvalidArgumentError(
+                "The robust regressions have their own covariance; leave cov_type at "
+                "'nonrobust' and clusters at None."
+            )
+
         period = period if period else "daily"
         dependent_ticker, independent_tickers = self._resolve_dependent_independent(
             dependent_ticker=dependent_ticker,
@@ -177,6 +222,19 @@ class RegressionEconometrics:
         aligned_clusters = (
             clusters.reindex(returns.index) if clusters is not None else None
         )
+
+        if method != "ols":
+            return apply_rounding(
+                regression_model.regression_summary_table(
+                    regression_model.get_robust_regression(
+                        returns[dependent_ticker],
+                        returns[independent_tickers],
+                        add_constant=add_constant,
+                        method=method,
+                    )
+                ),
+                rounding if rounding is not None else self._rounding,
+            )
 
         result = regression_model.get_ols(
             returns[dependent_ticker],
@@ -220,13 +278,18 @@ class RegressionEconometrics:
 
         The formula is as follows:
 
-        - β̂ = (X'WX)⁻¹X'Wy, with W = diag(weights), the same as OLS of √wₜ·yₜ on √wₜ·xₜ
-        - Cov(β̂) = σ̂²·(X'WX)⁻¹, with σ̂² = Σwₜ·eₜ² / (n - k) (non-robust)
-        - t = β̂ⱼ / SE(β̂ⱼ), with p-values from a Student-t distribution with n - k degrees of freedom
-          for the non-robust covariance and from the standard normal distribution for the robust
-          estimators; HAC is the Newey-West estimator without a small-sample correction
-        - y is the dependent ticker's `column` (Return by default) and X the independent tickers'
-          `column` plus a constant, on the dates where the returns and `weights` all have data
+        - hat(beta) = (X' * W * X)^(-1) * X' * W * y
+        - cov(hat(beta)) = hat(sigma)^2 * (X' * W * X)^(-1)
+        - where hat(sigma)^2 = sum(t=1..n, w_t * e_t^2) / (n - k)
+        - t = hat(beta_j) / SE(hat(beta_j))
+
+        with W the diagonal matrix of the `weights` w_t, the same as OLS of sqrt(w_t) * y_t on
+        sqrt(w_t) * x_t. y is the dependent ticker's `column` (Return by default) and X the
+        independent tickers' `column` plus a constant, on the dates where the returns and
+        `weights` all have data. The covariance is the non-robust one; the t-statistics have
+        p-values from a Student-t distribution with n - k degrees of freedom for it and from
+        the standard normal distribution for the robust estimators; HAC is the Newey-West
+        estimator without a small-sample correction.
 
         With equal weights WLS reduces to OLS. A typical use is down-weighting periods of
         high volatility, so that a few turbulent periods do not dominate the estimated
@@ -378,10 +441,12 @@ class RegressionEconometrics:
 
         The formula is as follows:
 
-        - β̂ = (X'Ω⁻¹X)⁻¹X'Ω⁻¹y
-        - Cov(β̂) = σ̂²·(X'Ω⁻¹X)⁻¹, with σ̂² = e'Ω⁻¹e / (n - k)
-        - y is the dependent ticker's `column` (Return by default) and X the independent tickers'
-          `column` plus a constant (when a constant is added)
+        - hat(beta) = (X' * Omega^(-1) * X)^(-1) * X' * Omega^(-1) * y
+        - cov(hat(beta)) = hat(sigma)^2 * (X' * Omega^(-1) * X)^(-1)
+        - where hat(sigma)^2 = e' * Omega^(-1) * e / (n - k)
+
+        with y the dependent ticker's `column` (Return by default) and X the independent
+        tickers' `column` plus a constant (when a constant is added).
 
         Under a correctly specified `Omega` this is the most efficient linear unbiased
         estimator. By default `Omega` is estimated from the regression itself
@@ -511,18 +576,29 @@ class RegressionEconometrics:
 
         The formula for the Logistic Regression is as follows:
 
-        - yₜ = 1 if the dependent ticker's `column` (Return by default) is above 0, else 0
-        - P(yₜ = 1 | xₜ) = 1 / (1 + exp(-xₜ'β)), with xₜ the independent tickers' `column` plus a
-          constant
-        - β̂ = argmax Σ[yₜ·ln(pₜ) + (1 - yₜ)·ln(1 - pₜ)], solved by Newton-Raphson (statsmodels Logit)
-        - Pseudo R² = 1 - ln L(β̂) / ln L₀ (McFadden), with L₀ the likelihood of a constant-only model
+        - y_t = 1 if r_t > 0
+        - y_t = 0 if r_t <= 0
+        - p_t = 1 / (1 + exp(-x_t' * beta))
+        - hat(beta) = argmax(sum(y_t * ln(p_t) + (1 - y_t) * ln(1 - p_t)))
+        - Pseudo R^2 = 1 - ln(L(hat(beta))) / ln(L_0)
+
+        with r_t the dependent ticker's `column` (Return by default), p_t the probability that
+        y_t = 1 and x_t the independent tickers' `column` plus a constant. hat(beta) is solved
+        by Newton-Raphson (statsmodels Logit). The Pseudo R^2 is McFadden's, with L_0 the
+        likelihood of a constant-only model.
 
         The formula for the Probit Regression is as follows:
 
-        - yₜ = 1 if the dependent ticker's `column` (Return by default) is above 0, else 0
-        - P(yₜ = 1 | xₜ) = Φ(xₜ'β), with xₜ the independent tickers' `column` plus a constant
-        - β̂ = argmax Σ[yₜ·ln(pₜ) + (1 - yₜ)·ln(1 - pₜ)], solved by Newton-Raphson (statsmodels Probit)
-        - Pseudo R² = 1 - ln L(β̂) / ln L₀ (McFadden), with L₀ the likelihood of a constant-only model
+        - y_t = 1 if r_t > 0
+        - y_t = 0 if r_t <= 0
+        - p_t = Phi(x_t' * beta)
+        - hat(beta) = argmax(sum(y_t * ln(p_t) + (1 - y_t) * ln(1 - p_t)))
+        - Pseudo R^2 = 1 - ln(L(hat(beta))) / ln(L_0)
+
+        with r_t the dependent ticker's `column` (Return by default), p_t the probability that
+        y_t = 1, Phi the standard normal distribution function and x_t the independent tickers'
+        `column` plus a constant. hat(beta) is solved by Newton-Raphson (statsmodels Probit).
+        The Pseudo R^2 is McFadden's, with L_0 the likelihood of a constant-only model.
 
         Where `Φ` is the standard normal CDF. Both models are fitted by Maximum Likelihood. Logit
         coefficients are log-odds: a one-unit increase in an independent ticker changes the
@@ -660,13 +736,14 @@ class RegressionEconometrics:
 
         The formula is as follows:
 
-        - β̂(τ) = argmin Σ(τ·max(uₜ, 0) + (1 - τ)·max(-uₜ, 0)), with uₜ = yₜ - xₜ'β and τ = `tau` (0.5
-          by default)
-        - y is the dependent ticker's `column` (Return by default) and X the independent tickers'
-          `column` plus a constant (when a constant is added)
-        - SE(β̂): statsmodels' kernel sandwich estimator (Epanechnikov kernel, Hall-Sheather bandwidth),
-          or, with bootstrap replicates, the standard deviation (ddof=1) of β̂ over the B
-          resampled-pairs fits
+        - hat(beta_tau) = argmin(sum(t=1..n, tau * max(u_t, 0) + (1 - tau) * max(-u_t, 0)))
+        - where u_t = y_t - x_t' * beta
+
+        with tau = `tau` (0.5 by default), y the dependent ticker's `column` (Return by default)
+        and X the independent tickers' `column` plus a constant (when a constant is added). The
+        standard errors come from statsmodels' kernel sandwich estimator (Epanechnikov kernel,
+        Hall-Sheather bandwidth), or, with bootstrap replicates, are the standard deviation
+        (ddof=1) of hat(beta_tau) over the B resampled-pairs fits.
 
         At the median (a quantile of 0.5) this is the median regression, which is far less sensitive to
         outliers than OLS. Fitting at several quantiles (e.g. 0.05, 0.5 and 0.95) shows how
@@ -791,15 +868,17 @@ class RegressionEconometrics:
 
         The formula is as follows:
 
-        - First pass: R_i,t = alpha_i + beta_i' * F_t + e_i,t, for each asset i, over the full sample
-        - Second pass: R_i,t = gamma_0,t + gamma_t' * beta_i + u_i,t, for each period t (gamma_0,t only
-          when a constant is added)
-        - Risk premium: gamma_hat = mean_t(gamma_t)
-        - Standard error: SE(gamma_hat) = std_t(gamma_t) / sqrt(T), with ddof=1
-        - t = gamma_hat / SE(gamma_hat), with p-values from a Student-t distribution with T - 1 degrees
-          of freedom
-        - R are the asset tickers' `column` (Return by default) and F the factor tickers' `column`
-          (the Benchmark by default)
+        - R_{i,t} = alpha_i + beta_i' * F_t + e_{i,t}
+        - R_{i,t} = gamma_{0,t} + gamma_t' * beta_i + u_{i,t}
+        - hat(gamma) = mean(gamma_t)
+        - SE(hat(gamma)) = std(gamma_t) / sqrt(T)
+        - t = hat(gamma) / SE(hat(gamma))
+
+        with R the asset tickers' `column` (Return by default) and F the factor tickers' `column`
+        (the Benchmark by default). The first pass runs for each asset i over the full sample,
+        the second for each period t (gamma_{0,t} only when a constant is added). The risk
+        premium hat(gamma) and its standard error (ddof=1) are taken over the T periods, with
+        p-values from a Student-t distribution with T - 1 degrees of freedom.
 
         The risk premium is the average of the per-period estimates, and its standard error
         comes from how much those estimates vary over time. That is the method's key
@@ -1120,11 +1199,25 @@ class RegressionEconometrics:
 
         The formula is as follows:
 
-        - ỹᵢₜ = yᵢₜ - mean_t(yᵢₜ) and x̃ᵢₜ = xᵢₜ - mean_t(xᵢₜ) (entity effects, the default); time
-          effects also remove each date's mean (two-way fixed effects)
-        - β̂_FE = (X̃'X̃)⁻¹X̃'ỹ, without a separate constant (linearmodels PanelOLS, unadjusted covariance)
-        - Entity Effect: αᵢ = mean_t(yᵢₜ - xᵢₜ'β̂_FE); Time Effect: λₜ = mean_i(yᵢₜ - xᵢₜ'β̂_FE)
-        - yᵢₜ is each dependent ticker's `column` (Return by default)
+        - Y_{i,t} = y_{i,t} - bar(y_i)
+        - X_{i,t} = x_{i,t} - bar(x_i)
+        - hat(beta_FE) = (X' * X)^(-1) * X' * Y
+        - alpha_i = bar(y_i) - bar(x_i)' * hat(beta_FE)
+        - lambda_t = mean(y_{i,t} - x_{i,t}' * hat(beta_FE))
+
+        with y_{i,t} each dependent ticker's `column` (Return by default) and bar(y_i) and
+        bar(x_i) the means of entity i over its dates (entity effects, the default); time
+        effects also remove each date's mean (two-way fixed effects). The estimate has no
+        separate constant (linearmodels PanelOLS, unadjusted covariance). alpha_i is the Entity
+        Effect and lambda_t the Time Effect, the mean over the entities of date t.
+
+        For more information, see the following book:
+
+        - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
+          2nd edition, chapter 10.
+
+        Referenced against:
+        - linearmodels, PanelOLS: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.PanelOLS.html
 
         Args:
             independent_tickers (str | list[str] | None, optional): The factor
@@ -1261,11 +1354,27 @@ class RegressionEconometrics:
 
         The formula is as follows:
 
-        - θᵢ = 1 - √(σ²_ε / (σ²_ε + Tᵢ·σ²_u)), with the Swamy-Arora estimates of the idiosyncratic (σ²_ε)
-          and entity (σ²_u) variance components
-        - y*ᵢₜ = yᵢₜ - θᵢ·mean_t(yᵢₜ) and x*ᵢₜ = xᵢₜ - θᵢ·mean_t(xᵢₜ), the constant becoming 1 - θᵢ
-        - β̂_RE = OLS of y* on x* (linearmodels RandomEffects), with yᵢₜ each dependent ticker's `column`
-          (Return by default)
+        - theta_i = 1 - sqrt(sigma_epsilon^2 / (sigma_epsilon^2 + T_i * sigma_u^2))
+        - Y_{i,t} = y_{i,t} - theta_i * bar(y_i)
+        - X_{i,t} = x_{i,t} - theta_i * bar(x_i)
+        - Constant_i = 1 - theta_i
+        - hat(beta_RE) = (X' * X)^(-1) * X' * Y
+
+        with the Swamy-Arora estimates of the idiosyncratic (sigma_epsilon^2) and entity
+        (sigma_u^2) variance components, bar(y_i) and bar(x_i) the means of entity i over its
+        T_i dates and y_{i,t} each dependent ticker's `column` (Return by default). The constant
+        column becomes Constant_i and hat(beta_RE) is the OLS fit on the quasi-demeaned data
+        (linearmodels RandomEffects).
+
+        For more information, see the following sources:
+
+        - Swamy, P.A.V.B. and Arora, S.S. (1972). "The Exact Finite Sample Properties of the Estimators
+          of Coefficients in the Error Components Regression Models." Econometrica, 40(2), 261-275.
+        - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
+          2nd edition, chapter 10.
+
+        Referenced against:
+        - linearmodels, RandomEffects: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.RandomEffects.html
 
         Args:
             independent_tickers (str | list[str] | None, optional): The factor
@@ -1378,17 +1487,28 @@ class RegressionEconometrics:
 
         The formula is as follows:
 
-        - H = (β̂_FE - β̂_RE)'·[Var(β̂_FE) - Var(β̂_RE)]⁻¹·(β̂_FE - β̂_RE), over the k slope coefficients
-          the two models share (a pseudo-inverse when the difference is singular)
-        - With the efficient variance Var(β̂_FE) is scaled by s²_RE / s²_FE, with the consistent
-          variance Var(β̂_RE) by s²_FE / s²_RE, so both rest on one disturbance variance (Stata's sigmamore and
-          sigmaless)
-        - H is chi-squared with k degrees of freedom; Random Effects is rejected when the p-value is
-          below 0.05
-        - A negative H means that Var(β̂_FE) - Var(β̂_RE) is not positive definite in the sample: the
-          P-Value and the preference are then NaN, and the efficient or consistent variance gives a
-          statistic
-        - β̂_FE comes from `get_fixed_effects` with entity effects only and β̂_RE from `get_random_effects`
+        - H = D' * (var(hat(beta_FE)) - var(hat(beta_RE)))^(-1) * D
+        - where D = hat(beta_FE) - hat(beta_RE)
+        - V_{FE,efficient} = var(hat(beta_FE)) * s_RE^2 / s_FE^2
+        - V_{RE,consistent} = var(hat(beta_RE)) * s_FE^2 / s_RE^2
+
+        over the k slope coefficients the two models share (a pseudo-inverse when the difference
+        is singular). With the efficient variance, var(hat(beta_FE)) is replaced by
+        V_{FE,efficient}, and with the consistent variance var(hat(beta_RE)) by
+        V_{RE,consistent}, so both rest on one disturbance variance (Stata's sigmamore and
+        sigmaless). H is chi-squared with k degrees of freedom; Random Effects is rejected when
+        the p-value is below 0.05. A negative H means that the difference of the variances is
+        not positive definite in the sample: the P-Value and the preference are then NaN, and
+        the efficient or consistent variance gives a statistic. hat(beta_FE) comes from
+        `get_fixed_effects` with entity effects only and hat(beta_RE) from `get_random_effects`.
+
+        For more information, see the following paper:
+
+        - Hausman, J.A. (1978). "Specification Tests in Econometrics." Econometrica, 46(6), 1251-1271.
+
+        Referenced against:
+        - linearmodels, PanelOLS: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.PanelOLS.html
+        - linearmodels, RandomEffects: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.RandomEffects.html
 
         Args:
             independent_tickers (str | list[str] | None, optional): The factor

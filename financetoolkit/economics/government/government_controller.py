@@ -2,9 +2,12 @@
 
 __docformat__ = "google"
 
+import pandas as pd
+
 from financetoolkit import helpers
+from financetoolkit.economics.government import debt_dynamics_model
 from financetoolkit.economics.helpers import validate_period
-from financetoolkit.economics.sources import imf_model, oecd_model
+from financetoolkit.economics.sources import gmdb_model, imf_model, oecd_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -21,7 +24,7 @@ from financetoolkit.utilities.statistics_model import finalize_dataset
 @track_sources
 class GovernmentEconomics:
     """
-    Government finances: debt, revenue, tax revenue, expenditure (also by function), the deficit, interest expenditure and trust in government.
+    Government finances: debt, revenue, tax revenue, expenditure (also by function), the deficit, interest expenditure, debt dynamics (r - g and the debt-stabilizing primary balance) and trust in government.
     """
 
     @staticmethod
@@ -74,6 +77,11 @@ class GovernmentEconomics:
 
         Also known as: national debt, sovereign debt.
 
+        Data source:
+        - Global Macro Database, Government debt, consolidated, general and central government (govdebt, gen_govdebt,
+          cgovdebt):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -85,8 +93,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -187,12 +197,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The debt and the GDP are those of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Debt to GDP Ratio = Gross Government Debt / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Debt to GDP Ratio = Gross Government Debt / Nominal GDP
 
         Also known as: debt-to-GDP ratio, fiscal sustainability.
+
+        Data source:
+        - Global Macro Database, Government debt to GDP, consolidated, general and central government (govdebt_GDP,
+          gen_govdebt_GDP, cgovdebt_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -205,8 +221,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -304,6 +322,11 @@ class GovernmentEconomics:
 
         Also known as: government income, public revenue.
 
+        Data source:
+        - Global Macro Database, Government revenue, consolidated, general and central government (govrev, gen_govrev,
+          cgovrev):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -315,8 +338,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -407,12 +432,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The revenue is that of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Revenue to GDP Ratio = Government Revenue / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Revenue to GDP Ratio = Government Revenue / Nominal GDP
 
         Also known as: revenue to GDP ratio.
+
+        Data source:
+        - Global Macro Database, Government revenue to GDP, consolidated, general and central government (govrev_GDP,
+          gen_govrev_GDP, cgovrev_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -425,8 +456,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -524,6 +557,11 @@ class GovernmentEconomics:
 
         Also known as: tax revenue, fiscal revenue.
 
+        Data source:
+        - Global Macro Database, Government tax revenue, consolidated, general and central government (govtax, gen_govtax,
+          cgovtax):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -535,8 +573,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -631,12 +671,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The tax revenue is that of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Tax Revenue to GDP Ratio = Government Tax Revenue / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Tax Revenue to GDP Ratio = Government Tax Revenue / Nominal GDP
 
         Also known as: tax burden, tax to GDP ratio.
+
+        Data source:
+        - Global Macro Database, Government tax revenue to GDP, consolidated, general and central government (govtax_GDP,
+          gen_govtax_GDP, cgovtax_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -649,8 +695,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -749,6 +797,11 @@ class GovernmentEconomics:
 
         Also known as: government spending, public expenditure.
 
+        Data source:
+        - Global Macro Database, Government expenditure, consolidated, general and central government (govexp, gen_govexp,
+          cgovexp):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -760,8 +813,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -856,12 +911,18 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The expenditure is that of the level of government selected (the consolidated government by default).
+
         The formula is as follows:
 
-        - Government Expenditure to GDP Ratio = Government Expenditure / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Expenditure to GDP Ratio = Government Expenditure / Nominal GDP
 
         Also known as: government spending to GDP.
+
+        Data source:
+        - Global Macro Database, Government expenditure to GDP, consolidated, general and central government (govexp_GDP,
+          gen_govexp_GDP, cgovexp_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -874,8 +935,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -977,6 +1040,11 @@ class GovernmentEconomics:
 
         Also known as: budget deficit, fiscal deficit.
 
+        Data source:
+        - Global Macro Database, Government deficit, consolidated, general and central government (govdef, gen_govdef,
+          cgovdef):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             level (str, optional): The government the figures cover. Options are: "consolidated" (the Global
@@ -988,8 +1056,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1093,12 +1163,19 @@ class GovernmentEconomics:
 
         The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
+        The revenue and expenditure are those of the level of government selected (the consolidated government by
+        default).
+
         The formula is as follows:
 
-        - Government Deficit to GDP Ratio = (Government Revenue - Government Expenditure) / Nominal GDP,
-          using the level of government selected (the consolidated government by default)
+        - Government Deficit to GDP Ratio = (Government Revenue - Government Expenditure) / Nominal GDP
 
         Also known as: deficit-to-GDP, fiscal balance.
+
+        Data source:
+        - Global Macro Database, Government deficit to GDP, consolidated, general and central government (govdef_GDP,
+          gen_govdef_GDP, cgovdef_GDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1111,8 +1188,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1230,6 +1309,11 @@ class GovernmentEconomics:
         Also known as: interest payments, debt service cost, interest outlays, cost of
         government debt.
 
+        Data source:
+        - International Monetary Fund, Quarterly Government Finance Statistics, general government interest (QGFS,
+          G24_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "quarterly" (quarterly
@@ -1240,8 +1324,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1350,13 +1436,23 @@ class GovernmentEconomics:
 
         The ratio is expressed as a decimal fraction (0.0402 for 4.02% of GDP).
 
+        The interest and the GDP are both summed over the last four quarters for quarterly data (an annual ratio without
+        seasonal swings) or over the year for yearly data.
+
         The formula is as follows:
 
-        - Government Interest Expenditure to GDP Ratio = Interest Payable / Nominal GDP,
-          both summed over the last four quarters for quarterly data (an annual ratio
-          without seasonal swings) or over the year for yearly data
+        - Government Interest Expenditure to GDP Ratio = Interest Payable / Nominal GDP
 
         Also known as: interest burden, interest to GDP, debt service to GDP.
+
+        Data source:
+        - International Monetary Fund, Quarterly Government Finance Statistics, general government interest (QGFS,
+          G24_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
+        - International Monetary Fund, Quarterly National Economic Accounts, nominal GDP (QNEA, B1GQ):
+          https://data.imf.org/en/datasets/IMF.STA:QNEA
+        - International Monetary Fund, Annual National Economic Accounts, nominal GDP (ANEA, B1GQ):
+          https://data.imf.org/en/datasets/IMF.STA:ANEA
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1368,8 +1464,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1473,14 +1571,19 @@ class GovernmentEconomics:
 
         The ratio is expressed as a decimal fraction (0.1351 for 13.51% of revenue).
 
+        The interest and the revenue are both summed over the last four quarters for quarterly data (an annual ratio
+        without the seasonal swings of tax receipts) or over the year for yearly data.
+
         The formula is as follows:
 
-        - Government Interest Expenditure to Revenue Ratio = Interest Payable / Government
-          Revenue, both summed over the last four quarters for quarterly data (an annual
-          ratio without the seasonal swings of tax receipts) or over the year for
-          yearly data
+        - Government Interest Expenditure to Revenue Ratio = Interest Payable / Government Revenue
 
         Also known as: interest to revenue, interest burden on revenue, debt affordability.
+
+        Data source:
+        - International Monetary Fund, Quarterly Government Finance Statistics, general government interest and revenue
+          (QGFS, G24_T_XDC, G1_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1492,8 +1595,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1635,6 +1740,11 @@ class GovernmentEconomics:
         Also known as: COFOG, government spending by function, defence spending, military
         spending, health spending, education spending, social spending.
 
+        Data source:
+        - International Monetary Fund, Government Finance Statistics, expenditure by function of government (COFOG)
+          (GFS_COFOG, G2MF):
+          https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             functions (list[str] | str | None, optional): The functions to return, a list or a
@@ -1645,8 +1755,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1747,13 +1859,17 @@ class GovernmentEconomics:
         two years back. The ratio is the IMF's own figure, published in percent and divided by
         100 here, so it is a decimal fraction (0.0311 for 3.11% of GDP).
 
-        The formula is as follows:
+        The formula is as follows, with Function Expenditure the expenditure on the function:
 
-        - Government Expenditure by Function to GDP Ratio = Expenditure on the Function /
-          Nominal GDP
+        - Government Expenditure by Function to GDP Ratio = Function Expenditure / Nominal GDP
 
         Also known as: defence spending to GDP, military spending to GDP, health spending to
         GDP, education spending to GDP, social spending to GDP, COFOG to GDP.
+
+        Data source:
+        - International Monetary Fund, Government Finance Statistics, expenditure by function of government in percent of
+          GDP (GFS_COFOG, G2MF, POGDP_PT):
+          https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1765,8 +1881,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1840,6 +1958,197 @@ class GovernmentEconomics:
         )
 
     @handle_errors
+    def get_government_debt_dynamics(
+        self,
+        countries: list[str] | str | None = None,
+        level: str = "general",
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the government debt dynamics of a variety of countries: the interest-growth differential (r - g) and the
+        primary balance that keeps the debt-to-GDP ratio stable, next to the primary balance the government ran.
+
+        The debt-to-GDP ratio d follows d(t) = d(t - 1) x (1 + r) / (1 + g) - pb(t), with r the effective interest
+        rate on the debt, g the growth of nominal GDP and pb the primary balance (the budget balance before
+        interest). When r is below g, as Blanchard (2019) documents for most of US history, debt shrinks relative to
+        GDP without a primary surplus and a primary deficit can still keep the ratio stable; when r exceeds g, a
+        primary surplus is needed. The Primary Balance Gap is the primary balance minus the one that stabilizes the
+        debt: negative when the debt-to-GDP ratio rises.
+
+        For more information, see the following sources:
+
+        - Blanchard, O. (2019). "Public Debt and Low Interest Rates." American Economic Review, 109(4), 1197-1229.
+        - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
+          Market-Access Countries." IMF Policy Paper, 9 May 2013.
+
+        The Effective Interest Rate is the interest of the year over the debt at the end of the year before, with
+        Debt to GDP(t-1) the ratio of the year before. The formula is as follows:
+
+        - Effective Interest Rate = Interest to GDP * (1 + Nominal GDP Growth) / Debt to GDP(t-1)
+        - Interest Growth Differential = Effective Interest Rate - Nominal GDP Growth
+        - Primary Balance = Budget Balance to GDP + Interest to GDP
+        - Debt Stabilizing Primary Balance = Interest Growth Differential / (1 + Nominal GDP Growth) * Debt to GDP(t-1)
+        - Primary Balance Gap = Primary Balance - Debt Stabilizing Primary Balance
+
+        The Interest Growth Differential and Debt Stabilizing Primary Balance are the columns Interest-Growth Differential
+        and Debt-Stabilizing Primary Balance.
+
+        The interest is the general government's interest expenditure of the IMF's government finance statistics,
+        as a share of GDP (around 40 economies, see `get_government_interest_expenditure_to_gdp_ratio`); the debt
+        and budget balance to GDP and the nominal GDP come from the Global Macro Database. The interest is gross
+        (before interest received), so the effective interest rate is that of the gross debt. Every value is a
+        decimal (0.03 for 3%, or 3% of GDP), yearly, with a positive primary balance a surplus.
+
+        Also known as: r - g, r minus g, interest-growth differential, snowball effect, debt-stabilising primary
+        balance, fiscal sustainability gap.
+
+        Data source:
+        - Global Macro Database, Government debt and deficit to GDP, nominal GDP (govdebt_GDP, govdef_GDP, nGDP):
+          https://www.globalmacrodata.com/documentation.html
+        - International Monetary Fund, Government Finance Statistics, general government interest (QGFS, G24_T_XDC):
+          https://data.imf.org/en/datasets/IMF.STA:QGFS
+        - International Monetary Fund, Annual National Economic Accounts, nominal GDP (ANEA, B1GQ):
+          https://data.imf.org/en/datasets/IMF.STA:ANEA
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
+                which includes every country with interest expenditure and debt.
+            level (str, optional): The government the debt and budget balance cover. Options are: "consolidated" (the
+                Global Macro Database's combination of general and central government figures, with the longest
+                history), "general" (general government: central, state and local government and social security,
+                as the interest expenditure covers), "central" (central government only). Defaults to "general".
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Effective Interest Rate, Nominal GDP Growth, Interest-Growth Differential, Debt to GDP
+            Ratio, Primary Balance, Debt-Stabilizing Primary Balance and Primary Balance Gap per country and year.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2019-01-01', end_date='2024-12-31')
+
+        economics.get_government_debt_dynamics(countries=['United States', 'Italy'])['Italy'].T
+        ```
+
+        Which returns:
+
+        |                                  |   2019 |    2020 |    2021 |    2022 |    2023 |   2024 |
+        |:---------------------------------|-------:|--------:|--------:|--------:|--------:|-------:|
+        | Effective Interest Rate          | 0.0252 |  0.0236 |  0.0244 |  0.0304 |  0.0283 | 0.0299 |
+        | Nominal GDP Growth               | 0.0148 | -0.0743 |  0.1033 |  0.0844 |  0.0724 | 0.0277 |
+        | Interest-Growth Differential     | 0.0104 |  0.098  | -0.0789 | -0.0541 | -0.0441 | 0.0023 |
+        | Debt to GDP Ratio                | 1.339  |  1.5438 |  1.4582 |  1.3836 |  1.3394 | 1.3474 |
+        | Primary Balance                  | 0.0184 | -0.0598 | -0.0548 | -0.0402 | -0.0345 | 0.005  |
+        | Debt-Stabilizing Primary Balance | 0.0138 |  0.1417 | -0.1103 | -0.0727 | -0.0569 | 0.0029 |
+        | Primary Balance Gap              | 0.0046 | -0.2015 |  0.0555 |  0.0325 |  0.0224 | 0.0021 |
+        """
+        debt_to_gdp = self._get_gmdb_series(
+            self._government_variable("govdebt_GDP", level), in_percent=True
+        )
+        balance_to_gdp = self._get_gmdb_series(
+            self._government_variable("govdef_GDP", level), in_percent=True
+        )
+        nominal_gdp = gmdb_model.get_nominal_gross_domestic_product(
+            gmd_dataset=self._get_gmdb_dataset()
+        )
+        # The year before the start, for the debt the first year's interest is paid on.
+        interest_to_gdp = imf_model.get_government_interest(
+            "yearly",
+            f"{int(self._start_date[:4]) - 1}-01-01",
+            self._end_date,
+            denominator="gdp",
+        )
+
+        if interest_to_gdp.empty or debt_to_gdp.empty:
+            raise ValueError(
+                "The government interest expenditure or debt could not be retrieved, so there "
+                "are no debt dynamics."
+            )
+
+        # Every year in between, so the previous year is the year before.
+        years = pd.period_range(
+            min(debt_to_gdp.index.min(), interest_to_gdp.index.min()),
+            max(debt_to_gdp.index.max(), interest_to_gdp.index.max()),
+            freq="Y",
+        )
+        debt_to_gdp = debt_to_gdp.reindex(years)
+        balance_to_gdp = balance_to_gdp.reindex(years)
+        interest_to_gdp = interest_to_gdp.reindex(years)
+        nominal_gdp_growth = nominal_gdp.reindex(years).pct_change(fill_method=None)
+
+        dynamics = {}
+        for country in interest_to_gdp.columns.intersection(debt_to_gdp.columns):
+            previous_debt_to_gdp = debt_to_gdp[country].shift(1)
+            country_growth = nominal_gdp_growth.get(country)
+
+            if country_growth is None:
+                continue
+
+            effective_interest_rate = debt_dynamics_model.get_effective_interest_rate(
+                interest_to_gdp[country], previous_debt_to_gdp, country_growth
+            )
+            primary_balance = balance_to_gdp.get(country) + interest_to_gdp[country]
+            stabilizing_primary_balance = (
+                debt_dynamics_model.get_debt_stabilizing_primary_balance(
+                    effective_interest_rate, country_growth, previous_debt_to_gdp
+                )
+            )
+            dynamics[country] = pd.DataFrame(
+                {
+                    "Effective Interest Rate": effective_interest_rate,
+                    "Nominal GDP Growth": country_growth,
+                    "Interest-Growth Differential": effective_interest_rate
+                    - country_growth,
+                    "Debt to GDP Ratio": debt_to_gdp[country],
+                    "Primary Balance": primary_balance,
+                    "Debt-Stabilizing Primary Balance": stabilizing_primary_balance,
+                    "Primary Balance Gap": primary_balance
+                    - stabilizing_primary_balance,
+                }
+            )
+
+        if not dynamics:
+            raise ValueError(
+                "No country has both interest expenditure and debt, so there are no debt dynamics."
+            )
+
+        debt_dynamics = pd.concat(dynamics, axis=1)
+        debt_dynamics.columns.names = ["Country", None]
+
+        return finalize_dataset(
+            dataset=debt_dynamics,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Government Debt Dynamics",
+            countries=countries,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_trust_in_government(
         self,
         countries: list[str] | str | None = None,
@@ -1874,6 +2183,10 @@ class GovernmentEconomics:
 
         Also known as: political trust, institutional trust.
 
+        Data source:
+        - OECD, How's Life? Well-being, trust in the national government (DSD_HSL@DF_HSL_FWB, 14_3):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HSL%40DF_HSL_FWB&df[ag]=OECD.WISE.WDP
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -1881,8 +2194,10 @@ class GovernmentEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When

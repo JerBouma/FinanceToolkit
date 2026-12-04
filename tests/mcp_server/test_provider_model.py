@@ -248,6 +248,36 @@ def test_the_risk_free_rate_is_part_of_the_toolkit(provider):
     assert bill is not default
 
 
+def test_the_currency_is_part_of_the_toolkit(provider):
+    arguments = {
+        "tickers": ["VOO"],
+        "start_date": "2021-01-01",
+        "end_date": "2025-12-31",
+        "quarterly": False,
+        "benchmark_ticker": "SPY",
+        "api_key": "test-key",
+    }
+    default = provider.get_toolkit_instance(**arguments)
+    euros = provider.get_toolkit_instance(**arguments, toolkit_currency="EUR")
+
+    assert default.kwargs["currency"] is None
+    assert euros.kwargs["currency"] == "EUR"
+    # A Toolkit kept for one currency is never handed out for another.
+    assert euros is not default
+
+    # An answer in the currency of an investor says so, one in the listing currencies does not.
+    in_euros = "Amounts of money are converted to EUR"
+    assert not any(
+        in_euros in note for note in provider.get_transformation_notes(**arguments)
+    )
+    assert any(
+        in_euros in note
+        for note in provider.get_transformation_notes(
+            **arguments, toolkit_currency="EUR"
+        )
+    )
+
+
 def test_the_basket_is_part_of_the_toolkit(provider):
     arguments = {
         "tickers": ["MSFT", "AMZN"],
@@ -488,3 +518,15 @@ def test_a_correlation_of_series_is_named_as_for_tickers():
     result = ToolkitProvider.call_econometrics_with_data("get_correlation", data)
 
     assert list(result.columns) == ["Correlation"]
+
+
+def test_point_in_time_is_refused_outside_economics(provider):
+    with pytest.raises(ValueError, match="point_in_time applies to"):
+        provider.call_standalone_module_functionality(
+            "fixedincome",
+            "get_government_bond_yield",
+            "2024-01-01",
+            "2024-12-31",
+            False,
+            point_in_time=True,
+        )

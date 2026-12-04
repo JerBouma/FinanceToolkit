@@ -4,6 +4,7 @@ __docformat__ = "google"
 
 import functools
 import itertools
+from typing import Literal
 
 import pandas as pd
 import requests
@@ -20,21 +21,30 @@ from financetoolkit.economics.helpers import (
     stop_at_unreachable_sources,
     validate_period,
 )
+from financetoolkit.economics.rates import monetary_policy_model
 from financetoolkit.economics.sources import (
     bis_model,
     boe_model,
+    boj_model,
     ecb_model,
     fhfa_model,
+    frb_model,
     fred_model,
     freddie_mac_model,
     gmdb_model,
     mof_model,
+    nyfed_model,
     oecd_model,
     treasury_model,
 )
+from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.sources import (
+    boc_model,
     bundesbank_model,
     ecb_model as ecb_rates_model,
+    fed_model,
+    fiscaldata_model,
+    rba_model,
 )
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -48,7 +58,6 @@ from financetoolkit.utilities.sources_model import (
     track_sources,
 )
 from financetoolkit.utilities.statistics_model import (
-    apply_rounding,
     euro_area_hint,
     finalize_dataset,
 )
@@ -57,12 +66,64 @@ from financetoolkit.utilities.statistics_model import (
 
 logger = get_logger()
 
+# The central banks whose total assets are available, the source module whose
+# get_total_assets retrieves them and the frequency they publish at: weekly (each
+# Wednesday, the Eurosystem each Friday), monthly (the end of the month) or quarterly (the
+# end of the quarter).
+CENTRAL_BANK_BALANCE_SHEETS = {
+    "United States": (frb_model, "weekly"),
+    "Euro Area": (ecb_model, "weekly"),
+    "Japan": (boj_model, "monthly"),
+    "United Kingdom": (boe_model, "quarterly"),
+    "Canada": (boc_model, "weekly"),
+    "Australia": (rba_model, "weekly"),
+}
+
+# The New York Fed's natural rate estimates, by model, and the countries each covers.
+NATURAL_RATE_MODELS = {
+    "holston_laubach_williams": ["United States", "Canada", "Euro Area"],
+    "laubach_williams": ["United States"],
+}
+
+# The New York Fed converts the 3-month bill rate to a bond-equivalent yield over 91 days.
+NEW_YORK_FED_BILL_DAYS = 91
+
+# The year each member of the euro area adopted the euro, from which the ECB sets its policy
+# rate; the BIS publishes that rate for the euro area only.
+EURO_ADOPTION_YEARS = {
+    **dict.fromkeys(
+        [
+            "Austria",
+            "Belgium",
+            "Finland",
+            "France",
+            "Germany",
+            "Ireland",
+            "Italy",
+            "Luxembourg",
+            "Netherlands",
+            "Portugal",
+            "Spain",
+        ],
+        1999,
+    ),
+    "Greece": 2001,
+    "Slovenia": 2007,
+    "Cyprus": 2008,
+    "Malta": 2008,
+    "Slovakia": 2009,
+    "Estonia": 2011,
+    "Latvia": 2014,
+    "Lithuania": 2015,
+    "Croatia": 2023,
+}
+
 
 @filter_shown_columns
 @track_sources
 class RatesEconomics:
     """
-    Interest rates and money: policy, overnight, short and long-term and real interest rates, the yield curve slope, the 30-year mortgage rate, the rates of outstanding US mortgages, real yields, breakeven and expected inflation, the yield decomposition, the money supply and exchange rates.
+    Interest rates and money: policy, overnight, short and long-term and real interest rates, the natural rate of interest, the yield curve slope and the recession probability it implies, the Taylor rule, the 30-year mortgage rate, the rates of outstanding US mortgages, real yields, breakeven and expected inflation, the yield decomposition, the money supply, central bank balance sheets, US net liquidity and exchange rates.
     """
 
     def _get_daily_central_bank_policy_rate(
@@ -227,6 +288,14 @@ class RatesEconomics:
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
 
+        Data source:
+        - Bank for International Settlements, US dollar exchange rates (WS_XRU):
+          https://data.bis.org/topics/XRU
+        - Global Macro Database, Exchange rate against the US dollar (USDfx):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, exchange rates (DSD_STES@DF_FINMARK, CC):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "daily" (daily data),
@@ -242,8 +311,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -386,6 +457,10 @@ class RatesEconomics:
 
         Also known as: REER, trade-weighted exchange rate, currency competitiveness index.
 
+        Data source:
+        - Global Macro Database, Real effective exchange rate (REER):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -393,8 +468,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -465,6 +542,7 @@ class RatesEconomics:
         self,
         countries: list[str] | str | None = None,
         measure: str | None = None,
+        method: Literal["level", "velocity", "excess_growth"] = "level",
         rolling: int | None = None,
         trailing: int | None = None,
         transform: str | list[str] | None = None,
@@ -497,7 +575,30 @@ class RatesEconomics:
         are not comparable across countries with different currencies, but growth rates are.
         Not every country publishes every aggregate; the ones it does not are NaN.
 
-        Also known as: M1, M2, M3, monetary aggregate.
+        The method also turns each aggregate into the velocity of money, nominal GDP over the money supply, how many
+        times a year money turns over (Friedman, 1956), or the excess money growth, the growth of the money supply
+        minus that of nominal GDP: money that is not absorbed by the growth of spending at a stable velocity, which
+        the P-star model of Hallman, Porter and Small (1991) reads as pressure on the price level. Nominal GDP is the
+        Global Macro Database's, in the same national currency.
+
+        For more information, see the following papers:
+
+        - Friedman, M. (1956). "The Quantity Theory of Money: A Restatement." In Studies in the Quantity Theory of
+          Money, University of Chicago Press.
+        - Hallman, J. J., Porter, R. D., & Small, D. H. (1991). "Is the Price Level Tied to the M2 Monetary Aggregate
+          in the Long Run?" American Economic Review, 81(4), 841-858.
+
+        The formula for the velocity of money and the excess money growth is as follows:
+
+        - Velocity of Money = Nominal GDP / Money Supply
+        - Excess Money Growth = Money Supply / Money Supply(t-1) - Nominal GDP / Nominal GDP(t-1)
+
+        Also known as: M1, M2, M3, monetary aggregate, velocity of money, income velocity, money velocity, excess
+        money growth, quantity theory of money.
+
+        Data source:
+        - Global Macro Database, Money supply and nominal GDP (M0, M1, M2, M3, M4, nGDP):
+          https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -505,13 +606,19 @@ class RatesEconomics:
                 bank reserves), "M1" (narrow money), "M2" (M1 plus savings, money market and small time deposits),
                 "M3" (broad money), "M4" (M3 plus all other financial assets). Defaults to None, which returns all
                 five with the aggregate as the first level of the column index.
+            method (str, optional): What to return for each aggregate. Options are: "level" (the money supply in
+                millions of national currency), "velocity" (the velocity of money, nominal GDP over the money supply),
+                "excess_growth" (the growth of the money supply minus the growth of nominal GDP, as a decimal).
+                Defaults to "level".
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
             trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -561,9 +668,29 @@ class RatesEconomics:
         | 2020 |        974276 | 3.4582e+06 |     1.5425e+07  |
         """
 
-        money_supply = gmdb_model.get_money_supply(
-            gmd_dataset=self._get_gmdb_dataset(gmdb_forecasts=gmdb_forecasts)
-        )
+        check_option("method", method, ("level", "velocity", "excess_growth"))
+        gmdb_dataset = self._get_gmdb_dataset(gmdb_forecasts=gmdb_forecasts)
+        money_supply = gmdb_model.get_money_supply(gmd_dataset=gmdb_dataset)
+
+        if method != "level":
+            # On the years of the money supply, so the growth of both compares the same years.
+            nominal_gdp = gmdb_model.get_nominal_gross_domestic_product(
+                gmd_dataset=gmdb_dataset
+            ).reindex(money_supply.index)
+            money_supply = pd.concat(
+                {
+                    aggregate: (
+                        monetary_policy_model.get_velocity_of_money
+                        if method == "velocity"
+                        else monetary_policy_model.get_excess_money_growth
+                    )(
+                        nominal_gdp.reindex(columns=money_supply[aggregate].columns),
+                        money_supply[aggregate],
+                    )
+                    for aggregate in money_supply.columns.get_level_values(0).unique()
+                },
+                axis=1,
+            ).dropna(axis="columns", how="all")
 
         money_supply = finalize_dataset(
             dataset=money_supply,
@@ -691,6 +818,16 @@ class RatesEconomics:
 
         Also known as: policy rate, benchmark rate, base rate.
 
+        Data source:
+        - Bank for International Settlements, Central bank policy rates (WS_CBPOL):
+          https://data.bis.org/topics/CBPOL
+        - Bank of England, Official Bank Rate (IUDBEDR):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - European Central Bank, Deposit facility rate (FM/D.U2.EUR.4F.KR.DFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+        - Global Macro Database, Central bank policy rate (cbrate):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "daily" (daily data),
@@ -702,8 +839,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -825,6 +964,12 @@ class RatesEconomics:
 
         Also known as: 3-month rate, money market rate, short-term yield.
 
+        Data source:
+        - Global Macro Database, Short-term interest rate (strate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, 3-month interbank rate (DSD_STES@DF_FINMARK, IR3TIB):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -837,8 +982,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -994,6 +1141,21 @@ class RatesEconomics:
 
         Also known as: 10-year yield, government bond rate, long-term yield.
 
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - Bank of England, 10 year nominal par yield (IUDMNPY):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Japan Ministry of Finance, Interest Rate of Japanese Government Bonds, 10-year (jgbcme):
+          https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/
+        - European Central Bank, Euro area yield curve, 10-year spot rate of all central government bonds
+          (YC/B.U2.EUR.4F.G_N_C.SV_C_YM.SR_10Y):
+          https://data.ecb.europa.eu/data/datasets/YC
+        - Global Macro Database, Long-term interest rate (ltrate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, long-term government bond yield (DSD_STES@DF_FINMARK, IRLT):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "daily" (daily data),
@@ -1010,8 +1172,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1163,11 +1327,11 @@ class RatesEconomics:
 
         Cumulatively, the rates are compounded day by day into the growth of 1
         deposited on the first day of the date range, the method of the compounded €STR
-        index of the European Central Bank and the SOFR Index of the New York Fed:
+        index of the European Central Bank and the SOFR Index of the New York Fed. The formula is as follows:
 
-        - Growth (t) = Growth (t-1) × (1 + Overnight Rate (t-1) × Days (t-1) / Day Count)
+        - Growth = Growth(t-1) * (1 + Overnight Rate(t-1) * Days(t-1) / Day Count)
 
-        Days (t-1) is the number of calendar days the previous rate applies to (three over
+        Days(t-1) is the number of calendar days the previous rate applies to (three over
         a weekend) and the Day Count is that of each money market: 360 for €STR and SOFR
         (ACT/360) and 365 for SONIA and TONA (ACT/365). The value on a day includes the
         interest up to that day, so the first day is 1, and weekly and monthly periods
@@ -1176,6 +1340,16 @@ class RatesEconomics:
 
         Also known as: €STR, ESTR, SONIA, TONA, SOFR, overnight interbank rate, risk-free
         rate.
+
+        Data source:
+        - European Central Bank, Euro short-term rate (€STR) (EST/B.EU000A2X2A25.WT):
+          https://data.ecb.europa.eu/data/datasets/EST
+        - Bank of England, Sterling Overnight Index Average (SONIA) (IUDSOIA):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Bank of Japan, Uncollateralized overnight call rate (TONA) (FM01, STRDCLUCON):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Federal Reserve Bank of New York, Secured Overnight Financing Rate (SOFR):
+          https://www.newyorkfed.org/markets/reference-rates/sofr
 
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
@@ -1189,8 +1363,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1262,12 +1438,59 @@ class RatesEconomics:
             dropna=True,
         )
 
+    def _get_natural_rate_gap(
+        self, real_interest_rate: pd.DataFrame, countries: list[str] | str | None
+    ) -> pd.DataFrame:
+        """
+        The real interest rate minus the Holston-Laubach-Williams natural rate of interest, at the frequency of the
+        real rate: a month takes the estimate of its quarter and a year the average of its quarters (complete years
+        only).
+
+        Args:
+            real_interest_rate (pd.DataFrame): The real interest rate, a column per country.
+            countries (list[str] | str | None): The requested countries, to name the ones without an estimate.
+
+        Returns:
+            pd.DataFrame: The gap, a column per country the model covers.
+        """
+        covered = NATURAL_RATE_MODELS["holston_laubach_williams"]
+        requested = normalize_requested_countries(countries, dict.fromkeys(covered))
+        if unavailable := [
+            country for country in requested or [] if country not in covered
+        ]:
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No natural rate of interest data is available for %s, so its real interest rate gap is left out. "
+                "The Holston-Laubach-Williams estimates cover %s.",
+                ", ".join(unavailable),
+                ", ".join(covered),
+            )
+
+        natural_rate = nyfed_model.get_natural_rate_of_interest(
+            "holston_laubach_williams"
+        ).xs("Natural Rate", axis=1, level="Component")
+        shared = [
+            country for country in covered if country in real_interest_rate.columns
+        ]
+
+        if real_interest_rate.index.freqstr.startswith("Y"):
+            quarters = natural_rate.groupby(natural_rate.index.asfreq("Y"))
+            natural_rate = quarters.mean().where(quarters.count() == 4)  # noqa: PLR2004
+        else:
+            natural_rate = natural_rate.reindex(real_interest_rate.index.asfreq("Q"))
+            natural_rate.index = real_interest_rate.index
+
+        return real_interest_rate[shared] - natural_rate.reindex(
+            index=real_interest_rate.index, columns=shared
+        )
+
     @handle_errors
     def get_real_interest_rate(
         self,
         countries: list[str] | str | None = None,
         rate_type: str = "long_term",
         period: str | None = None,
+        natural_rate_gap: bool = False,
         gmdb_source: bool | None = None,
         rolling: int | None = None,
         trailing: int | None = None,
@@ -1283,10 +1506,12 @@ class RatesEconomics:
         Get the real interest rate of a variety of countries: the nominal interest rate minus inflation, the true cost
         of borrowing or return on savings.
 
+        The nominal rate is the Long Term Interest Rate by default and the inflation rate the year-over-year change in
+        consumer prices.
+
         The formula is as follows (the Fisher equation, approximation):
 
-        - Real Interest Rate = Nominal Interest Rate - Inflation Rate, with the nominal rate the Long Term Interest
-          Rate by default and the inflation rate the year-over-year change in consumer prices
+        - Real Interest Rate = Nominal Interest Rate - Inflation Rate
 
         The nominal interest rate is the Long Term Interest Rate (the 10-year government bond
         yield), the Short Term Interest Rate (the 3-month money market rate) or the Central
@@ -1319,7 +1544,61 @@ class RatesEconomics:
         bonds (get_real_yield_curve) or the nominal rate minus survey or breakeven inflation
         expectations (get_inflation_expectations, get_breakeven_inflation_expectations).
 
-        Also known as: real yield, inflation-adjusted interest rate.
+        The gap to the natural rate of interest (r-star) shows the stance of monetary policy: a real policy rate above
+        the natural rate restrains the economy, one below it stimulates (Holston, Laubach and Williams, 2017). The
+        natural rate is the New York Fed's one-sided Holston-Laubach-Williams estimate (get_natural_rate_of_interest)
+        for the United States, Canada and the euro area, quarterly, so a month takes the estimate of its quarter and
+        a year the average of its quarters; the months after the latest estimate are empty. Their own real rate is the
+        policy rate minus expected inflation (a moving average of past core inflation), where this one subtracts the
+        inflation of the same year, so the two differ when inflation turns.
+
+        For more information, see the following paper:
+
+        - Holston, K., Laubach, T., & Williams, J. C. (2017). Measuring the Natural Rate of Interest: International
+          Trends and Determinants. Journal of International Economics, 108, S59-S75.
+
+        The formula for the gap to the natural rate is as follows:
+
+        - Real Interest Rate Gap = Real Interest Rate - Natural Rate of Interest
+
+        Also known as: real yield, inflation-adjusted interest rate, real rate gap, policy stance, r-star gap.
+
+        Data source:
+        - Bank for International Settlements, Central bank policy rates (WS_CBPOL):
+          https://data.bis.org/topics/CBPOL
+        - Bank of England, Official Bank Rate (IUDBEDR):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - European Central Bank, Deposit facility rate (FM/D.U2.EUR.4F.KR.DFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+        - Global Macro Database, Short-term interest rate (strate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, 3-month interbank rate (DSD_STES@DF_FINMARK, IR3TIB):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Long-term interest rate (ltrate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, long-term government bond yield (DSD_STES@DF_FINMARK, IRLT):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Central bank policy rate and inflation rate (cbrate, infl):
+          https://www.globalmacrodata.com/documentation.html
+        - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
+          https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
+        - Office for National Statistics, CPI annual rate 00: all items (D7G7):
+          https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23
+        - Statistics Bureau of Japan, Consumer Price Index, all items (zmiYYYYaa):
+          https://www.stat.go.jp/data/cpi/
+        - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+        - International Monetary Fund, Consumer Price Index, year-over-year change (CPI, YOY_PCH_PA_PT):
+          https://data.imf.org/en/datasets/IMF.STA:CPI
+        - U.S. Bureau of Labor Statistics, CPI-U, all items and components, not seasonally adjusted (CUUR0000SA0,
+          CUUR0000SA0L1E, CUUR0000SA0E, CUUR0000SAF1, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - FRED (Federal Reserve Bank of St. Louis), CPI-U, all items and components, not seasonally adjusted (CPIAUCNS,
+          CPILFENS, CPIENGNS, CPIUFDNS, CUUR0000SAC, CUUR0000SAS, CUUR0000SAH1):
+          https://fred.stlouisfed.org/series/CPIAUCNS
+        - Federal Reserve Bank of New York, Holston-Laubach-Williams and Laubach-Williams estimates of the natural rate of
+          interest (Holston_Laubach_Williams_current_estimates, Laubach_Williams_current_estimates):
+          https://www.newyorkfed.org/research/policy/rstar
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1328,6 +1607,9 @@ class RatesEconomics:
                 rate). Defaults to "long_term".
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data), "yearly"
                 (yearly data). Defaults to None, which is the monthly data.
+            natural_rate_gap (bool, optional): Whether to return the real interest rate minus the natural rate of
+                interest of Holston, Laubach and Williams, for the United States, Canada and the euro area. Defaults
+                to False.
             gmdb_source (bool | None, optional): Whether to get the yearly long or short-term
                 rate from the Global Macro Database (GMDB) instead of the OECD. Defaults to
                 None, which falls back to the gmdb_source set on the Economics class (True by
@@ -1337,8 +1619,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1456,12 +1740,19 @@ class RatesEconomics:
 
         real_interest_rate = nominal_interest_rate - inflation_rate
 
+        if natural_rate_gap:
+            real_interest_rate = self._get_natural_rate_gap(
+                real_interest_rate, countries
+            )
+
         return finalize_dataset(
             dataset=real_interest_rate,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
-            indicator_name="Real Interest Rate",
+            indicator_name=(
+                "Real Interest Rate Gap" if natural_rate_gap else "Real Interest Rate"
+            ),
             countries=countries,
             rolling=rolling,
             transform=transform,
@@ -1495,10 +1786,12 @@ class RatesEconomics:
         Get the yield curve slope of a variety of countries: the 10-year government bond yield minus the 3-month money
         market rate, the shape of the yield curve in one number.
 
+        Both rates are from the OECD at the requested frequency (monthly by default), or both annual from the Global Macro
+        Database.
+
         The formula is as follows:
 
-        - Yield Curve Slope (t) = Long Term Interest Rate (t) - Short Term Interest Rate (t), both from the OECD at
-          the requested frequency (monthly by default), or both annual from the Global Macro Database
+        - Yield Curve Slope = Long Term Interest Rate - Short Term Interest Rate
 
         A positive (upward-sloping) yield curve is the historical norm and reflects investors
         demanding a premium for locking up money for longer. A negative (inverted) yield curve,
@@ -1511,6 +1804,16 @@ class RatesEconomics:
         matching the convention used by get_misery_index and get_real_interest_rate.
 
         Also known as: term spread, 10Y-3M spread, curve inversion, inverted yield curve.
+
+        Data source:
+        - Global Macro Database, Long-term interest rate (ltrate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, long-term government bond yield (DSD_STES@DF_FINMARK, IRLT):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+        - Global Macro Database, Short-term interest rate (strate):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Financial market statistics, 3-month interbank rate (DSD_STES@DF_FINMARK, IR3TIB):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1527,8 +1830,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the growth data. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1627,6 +1932,394 @@ class RatesEconomics:
         )
 
     @handle_errors
+    def get_taylor_rule(
+        self,
+        countries: list[str] | str | None = None,
+        method: Literal["original", "balanced", "inertial"] = "original",
+        neutral_rate: float = 0.02,
+        inflation_target: float = 0.02,
+        smoothing: float = 0.85,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the Taylor rule rate of a variety of countries: the policy rate that inflation and the output gap call
+        for, next to the policy rate the central bank set.
+
+        Taylor (1993) described US monetary policy from 1987 to 1992 with a rule that sets the nominal policy rate at
+        the neutral real rate plus inflation, raised by half of the gap of inflation to its target and by half of the
+        output gap. The balanced-approach rule (Yellen, 2012) weighs the output gap fully, and the inertial rule, as
+        the Federal Reserve Board shows it, moves the policy rate only part of the way from where it was to the
+        balanced-approach rate, as central banks adjust gradually.
+
+        For more information, see the following sources:
+
+        - Taylor, J. B. (1993). "Discretion versus Policy Rules in Practice." Carnegie-Rochester Conference Series
+          on Public Policy, 39, 195-214.
+        - Yellen, J. L. (2012). "Perspectives on Monetary Policy." Speech at the Boston Economic Club, 6 June 2012.
+        - Board of Governors of the Federal Reserve System. "Policy Rules and How Policymakers Use Them."
+          https://www.federalreserve.gov/monetarypolicy/policy-rules-and-how-policymakers-use-them.htm
+
+        The formula for the original Taylor rule is as follows:
+
+        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 * (Inflation Rate - Inflation Target) + 0.5 * Output Gap
+
+        The formula for the balanced-approach rule is as follows:
+
+        - Taylor Rule Rate = Neutral Rate + Inflation Rate + 0.5 * (Inflation Rate - Inflation Target) + 1.0 * Output Gap
+
+        The formula for the inertial rule is as follows, with Balanced Approach Rate the rate of the balanced-approach
+        rule and Policy Rate(t-1) the policy rate of the previous period:
+
+        - Taylor Rule Rate = Smoothing^4 * Policy Rate(t-1) + (1 - Smoothing^4) * Balanced Approach Rate
+
+        The inputs are yearly, as the output gap is: the inflation rate is the annual CPI inflation of the Global
+        Macro Database, the output gap the OECD Economic Outlook's estimate (as a fraction of potential GDP, with
+        the OECD's projection for the current year) and the policy rate the average over the year of the daily
+        central bank policy rates of the Bank for International Settlements (the year to date for the current
+        year), with the ECB's rate for the members of the euro area from the year they adopted the euro. The
+        smoothing is a weight per quarter, so a year of four quarterly adjustments puts Smoothing ^ 4 on
+        the previous year's policy rate (0.52 at 0.85). The Policy Rate Gap is the policy rate minus the Taylor rule
+        rate: negative when policy is looser than the rule. Every value is a decimal (0.05 for 5%).
+
+        Taylor's inputs were the GDP deflator over the previous four quarters and a 2% neutral real rate and
+        inflation target; the Federal Reserve Board uses core PCE inflation and estimates of the neutral rate below
+        2%. The rule has no lower bound, so it can call for a negative policy rate.
+
+        Also known as: Taylor rule, monetary policy rule, rule-implied policy rate, balanced-approach rule.
+
+        Data source:
+        - Global Macro Database, Inflation rate (infl):
+          https://www.globalmacrodata.com/documentation.html
+        - OECD, Economic Outlook, output gap of the total economy (DSD_EO@DF_EO, GAP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_EO%40DF_EO&df[ag]=OECD.ECO.MAD
+        - Bank for International Settlements, Central bank policy rates (WS_CBPOL):
+          https://data.bis.org/topics/CBPOL
+        - Bank of England, Official Bank Rate (IUDBEDR):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - European Central Bank, Deposit facility rate (FM/D.U2.EUR.4F.KR.DFR.LEV):
+          https://data.ecb.europa.eu/data/datasets/FM
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None,
+                which includes every country with an inflation rate and an output gap.
+            method (str, optional): The rule. Options are: "original" (Taylor's 1993 rule), "balanced" (the
+                balanced-approach rule), "inertial" (the inertial rule). Defaults to "original".
+            neutral_rate (float, optional): The neutral real policy rate, as a decimal. Defaults to 0.02.
+            inflation_target (float, optional): The inflation target, as a decimal. Defaults to 0.02.
+            smoothing (float, optional): The weight of the previous quarter's policy rate in the inertial rule,
+                between 0 and 1. Only applies to the inertial rule. Defaults to 0.85.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Inflation Rate, Output Gap, Policy Rate, Taylor Rule Rate and Policy Rate Gap per
+            country and year.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2018-01-01', end_date='2025-12-31')
+
+        economics.get_taylor_rule(countries=['United States', 'Germany'])['United States']
+        ```
+
+        Which returns:
+
+        |      |   Inflation Rate |   Output Gap |   Policy Rate |   Taylor Rule Rate |   Policy Rate Gap |
+        |:-----|-----------------:|-------------:|--------------:|-------------------:|------------------:|
+        | 2018 |           0.0244 |       0.0002 |        0.0178 |             0.0467 |           -0.0289 |
+        | 2019 |           0.0181 |       0.0015 |        0.0216 |             0.038  |           -0.0164 |
+        | 2020 |           0.0125 |      -0.0422 |        0.0041 |             0.0077 |           -0.0035 |
+        | 2021 |           0.0468 |      -0.0073 |        0.0012 |             0.0766 |           -0.0753 |
+        | 2022 |           0.0799 |      -0.0066 |        0.0174 |             0.1266 |           -0.1092 |
+        | 2023 |           0.0413 |      -0.002  |        0.0507 |             0.0709 |           -0.0202 |
+        | 2024 |           0.0295 |       0.0014 |        0.0519 |             0.055  |           -0.0031 |
+        | 2025 |           0.0271 |      -0.0006 |        0.0425 |             0.0503 |           -0.0078 |
+        """
+        check_option("method", method, ("original", "balanced", "inertial"))
+
+        if not 0 <= smoothing <= 1:
+            raise InvalidArgumentError(
+                f"smoothing is a weight between 0 and 1, not {smoothing}: pass 0.85 for the "
+                "weight the Federal Reserve Board uses."
+            )
+
+        inflation_rate = gmdb_model.get_inflation_rate(
+            gmd_dataset=self._get_gmdb_dataset()
+        )
+        output_gap = oecd_model.get_output_gap(
+            start_date=self._start_date, end_date=self._end_date
+        )
+        # A year before the start, for the previous policy rate of the inertial rule.
+        daily_policy_rate = self._get_daily_central_bank_policy_rate(
+            f"{int(self._start_date[:4]) - 1}-01-01", countries
+        )
+
+        if inflation_rate.empty or output_gap.empty:
+            raise ValueError(
+                "The inflation rate or the output gap could not be retrieved, so there is no "
+                "Taylor rule rate."
+            )
+
+        years = pd.period_range(
+            min(inflation_rate.index.min(), output_gap.index.min()),
+            max(inflation_rate.index.max(), output_gap.index.max()),
+            freq="Y",
+        )
+        policy_rate = (
+            daily_policy_rate.groupby(daily_policy_rate.index.asfreq("Y")).mean()
+            if not daily_policy_rate.empty
+            else pd.DataFrame(index=years)
+        ).reindex(years)
+
+        if "Euro Area" in policy_rate:
+            for country, year in EURO_ADOPTION_YEARS.items():
+                in_euro_area = policy_rate.index.year >= year
+                own_rate = (
+                    policy_rate[country]
+                    if country in policy_rate
+                    else pd.Series(float("nan"), index=policy_rate.index)
+                )
+                policy_rate[country] = own_rate.where(
+                    ~in_euro_area, policy_rate["Euro Area"]
+                )
+
+        output_gap_weight = 0.5 if method == "original" else 1.0
+        rules = {}
+        for country in inflation_rate.columns.intersection(output_gap.columns):
+            inputs = pd.DataFrame(
+                {
+                    "Inflation Rate": inflation_rate[country],
+                    "Output Gap": output_gap[country],
+                    "Policy Rate": (
+                        policy_rate[country] if country in policy_rate else float("nan")
+                    ),
+                },
+                index=years,
+            )
+            taylor_rule_rate = monetary_policy_model.get_taylor_rule(
+                inputs["Inflation Rate"],
+                inputs["Output Gap"],
+                neutral_rate=neutral_rate,
+                inflation_target=inflation_target,
+                output_gap_weight=output_gap_weight,
+            )
+
+            if method == "inertial":
+                # Four quarterly adjustments in a year.
+                taylor_rule_rate = monetary_policy_model.get_inertial_taylor_rule(
+                    taylor_rule_rate,
+                    inputs["Policy Rate"].shift(1),
+                    smoothing=smoothing**4,
+                )
+
+            inputs["Taylor Rule Rate"] = taylor_rule_rate
+            inputs["Policy Rate Gap"] = inputs["Policy Rate"] - taylor_rule_rate
+            rules[country] = inputs
+
+        if not rules:
+            raise ValueError(
+                "No country has both an inflation rate and an output gap, so there is no "
+                "Taylor rule rate."
+            )
+
+        taylor_rule = pd.concat(rules, axis=1)
+        taylor_rule.columns.names = ["Country", None]
+
+        return finalize_dataset(
+            dataset=taylor_rule,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Taylor Rule",
+            countries=countries,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_yield_curve_recession_probability(
+        self,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the yield curve recession probability: the chance of a US recession twelve months ahead that the spread
+        of the 10-year Treasury yield over the 3-month Treasury bill implies, as the New York Fed calculates it.
+
+        Estrella and Mishkin (1996, 1998) showed that the term spread predicts US recessions two to six quarters
+        ahead better than other financial and macroeconomic indicators. The Federal Reserve Bank of New York
+        publishes the probability each month from a probit fitted on the monthly average spread (Estrella and
+        Trubin, 2006), with an intercept of -0.5333 and a slope of -0.6330 on the spread in percentage points, the
+        coefficients that reproduce every probability of its published file.
+
+        For more information, see the following papers:
+
+        - Estrella, A. and Mishkin, F. S. (1996). "The Yield Curve as a Predictor of U.S. Recessions." Current
+          Issues in Economics and Finance, 2(7), Federal Reserve Bank of New York.
+        - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
+          Indicators." Review of Economics and Statistics, 80(1), 45-61.
+        - Estrella, A. and Trubin, M. R. (2006). "The Yield Curve as a Leading Indicator: Some Practical Issues."
+          Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York.
+        - Federal Reserve Bank of New York. "The Yield Curve as a Leading Indicator."
+          https://www.newyorkfed.org/research/capital_markets/ycfaq
+
+        The 3-month yield is the bond-equivalent yield of the 3-month bill, both yields are monthly averages and the term
+        spread is in percentage points. N is the standard normal cumulative distribution function, Bill Yield and
+        Bill Discount Rate are those of the 3-month bill and Bond Yield the 10-year yield. The formula is as follows:
+
+        - Bill Yield = 365 * Bill Discount Rate / (360 - 91 * Bill Discount Rate)
+        - Term Spread = Bond Yield - Bill Yield
+        - Recession Probability(t+12) = N(-0.5333 - 0.6330 * Term Spread)
+
+        Each row holds the probability of a recession twelve months after that month (the New York Fed dates it in
+        the month it forecasts). With a FRED API key the rates are the New York Fed's own: the monthly average
+        10-year constant maturity yield (GS10) and the 3-month bill secondary market rate (TB3MS), converted from
+        its discount basis, from 1934. Without one they are the monthly averages of the U.S. Department of the
+        Treasury's daily par yield curve from 1990, whose 3-month yield is already bond-equivalent and runs up to
+        about 0.07 percentage points above the converted secondary market rate, about 0.01 of probability. The
+        current month is the average of its days so far. Yields and the spread are decimals (0.01 for 1%) and the
+        probability is between 0 and 1.
+
+        Also known as: recession probability, yield curve model, term spread probit, New York Fed recession
+        probability.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity
+          (GS10):
+          https://fred.stlouisfed.org/series/GS10
+        - FRED (Federal Reserve Bank of St. Louis), 3-Month Treasury Bill Secondary Market Rate, Discount Basis (TB3MS):
+          https://fred.stlouisfed.org/series/TB3MS
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+
+        Args:
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The 10-Year Yield, 3-Month Yield, Term Spread and Recession Probability per month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-01-01',
+            end_date='2026-10-31',
+            fred_api_key='FRED_API_KEY',
+        )
+
+        economics.get_yield_curve_recession_probability()
+        ```
+
+        Which returns:
+
+        |         |   10-Year Yield |   3-Month Yield |   Term Spread |   Recession Probability |
+        |:--------|----------------:|----------------:|--------------:|------------------------:|
+        | 2026-01 |          0.0421 |          0.0365 |        0.0056 |                  0.1878 |
+        | 2026-02 |          0.0413 |          0.0368 |        0.0045 |                  0.2073 |
+        | 2026-03 |          0.0425 |          0.0369 |        0.0056 |                  0.188  |
+        | 2026-04 |          0.0432 |          0.0369 |        0.0063 |                  0.1763 |
+        | 2026-05 |          0.0448 |          0.0368 |        0.008  |                  0.1498 |
+        | 2026-06 |          0.0447 |          0.0375 |        0.0072 |                  0.1606 |
+        | 2026-07 |          0.046  |          0.0382 |        0.0078 |                  0.1519 |
+        | 2026-08 |          0.0468 |          0.0381 |        0.0087 |                  0.1388 |
+        | 2026-09 |          0.0499 |          0.0403 |        0.0096 |                  0.1276 |
+        | 2026-10 |          0.0513 |          0.0415 |        0.0098 |                  0.1242 |
+        """
+        # Growth, lag and transform steps need the months before the start date.
+        history_start = buffered_start_date(self._start_date, "monthly")
+
+        if self._fred_api_key:
+            rates = fred_model.get_term_spread_yields(
+                history_start, self._end_date, self._fred_api_key
+            )
+
+            if rates.empty:
+                raise ValueError(
+                    "The 10-year Treasury yield and 3-month Treasury bill rate could not be "
+                    "retrieved from FRED."
+                )
+
+            rates["3-Month Yield"] = rates.pop("3-Month Discount Rate").map(
+                lambda discount_rate: bond_model.get_bond_equivalent_yield(
+                    discount_rate, NEW_YORK_FED_BILL_DAYS
+                )
+            )
+        else:
+            yield_curve = treasury_model.get_yield_curve(
+                "nominal", history_start, self._end_date
+            )
+
+            if yield_curve.empty:
+                raise ValueError(
+                    "The Treasury par yield curve could not be retrieved, so there is no term spread."
+                )
+
+            rates = (
+                yield_curve[["10 Yr", "3 Mo"]]
+                .rename(columns={"10 Yr": "10-Year Yield", "3 Mo": "3-Month Yield"})
+                .groupby(yield_curve.index.asfreq("M"))
+                .mean()
+            )
+
+        rates["Term Spread"] = rates["10-Year Yield"] - rates["3-Month Yield"]
+        rates["Recession Probability"] = (
+            monetary_policy_model.get_yield_curve_recession_probability(
+                rates["Term Spread"]
+            )
+        )
+        rates.index.name = None
+
+        return finalize_dataset(
+            dataset=rates,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_mortgage_rate_30_year(
         self,
         rolling: int | None = None,
@@ -1665,6 +2358,13 @@ class RatesEconomics:
 
         Also known as: 30-year mortgage rate, Freddie Mac PMMS rate.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
+          (MORTGAGE30US):
+          https://fred.stlouisfed.org/series/MORTGAGE30US
+        - Freddie Mac, Primary Mortgage Market Survey, 30-year fixed rate (PMMS_history):
+          https://www.freddiemac.com/pmms/docs/PMMS_history.csv
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -1673,8 +2373,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1807,11 +2509,12 @@ class RatesEconomics:
         of mortgages below 3%, 4%, 5% or 6%, NMDB outstanding residential mortgage
         statistics.
 
-        The formula is as follows:
+        With `cumulative`, the share below X% (4, 5 or 6) adds up the published buckets below it, with Share Below_3 the
+        share below 3% and Share_k the share from k% up to (k + 1)%. The Market Rate is the average of the weekly 30-year
+        fixed mortgage rates Rate_w surveyed in the quarter. The formula is as follows:
 
-        - Share Below X% = Share Below 3% + ... + Share (X - 1)% to X%, the sum of the
-          published buckets below X% (cumulative)
-        - Market Rate = AVERAGE(weekly 30-year fixed mortgage rates surveyed in the quarter)
+        - Share Below_X = Share Below_3 + sum(k=3..X-1, Share_k)
+        - Market Rate = mean(Rate_w)
         - Market Rate Gap = Market Rate - Average Rate
 
         Args:
@@ -1834,8 +2537,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2082,6 +2787,14 @@ class RatesEconomics:
         Also known as: TIPS yield curve, real Treasury yield curve, index-linked gilt curve,
         Bund linker real yields, inflation-linked bond yields.
 
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Real Yield Curve Rates (par-real-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve
+        - Bank of England, UK real and implied inflation spot curves (yield curve archive):
+          https://www.bankofengland.co.uk/statistics/yield-curves
+        - Deutsche Bundesbank, yields of inflation-linked federal securities and the term structure (BBSIS, BBSSY):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
                 "United States", "United Kingdom" and "Germany". Defaults to None, which
@@ -2095,8 +2808,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2227,6 +2942,16 @@ class RatesEconomics:
         Also known as: breakeven inflation rate, market-implied inflation expectations, UK
         implied inflation, euro area breakeven inflation, Bund linker breakeven.
 
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - U.S. Department of the Treasury, Daily Treasury Par Real Yield Curve Rates (par-real-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve
+        - Bank of England, UK real and implied inflation spot curves (yield curve archive):
+          https://www.bankofengland.co.uk/statistics/yield-curves
+        - Deutsche Bundesbank, yields of inflation-linked federal securities and the term structure (BBSIS, BBSSY):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
                 "United States", "United Kingdom" and "Germany". Defaults to None, which
@@ -2240,8 +2965,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2326,6 +3053,9 @@ class RatesEconomics:
         countries: list[str] | str | None = None,
         maturities: list[str] | str = "10Y",
         period: str = "daily",
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -2360,6 +3090,16 @@ class RatesEconomics:
         Also known as: real yield and breakeven split, nominal yield decomposition,
         inflation compensation, real rate versus inflation.
 
+        Data source:
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - U.S. Department of the Treasury, Daily Treasury Par Real Yield Curve Rates (par-real-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve
+        - Bank of England, UK real and implied inflation spot curves (yield curve archive):
+          https://www.bankofengland.co.uk/statistics/yield-curves
+        - Deutsche Bundesbank, yields of inflation-linked federal securities and the term structure (BBSIS, BBSSY):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+
         Args:
             countries (list[str] | str | None, optional): The countries, from the United
                 States, the United Kingdom and Germany. Defaults to None, which is all three.
@@ -2368,6 +3108,11 @@ class RatesEconomics:
             period (str, optional): The frequency of the data: the                 curve on the last trading day of
                 each week or month. Options are: "daily" (daily data), "weekly" (weekly data), "monthly" (monthly
                 data). Defaults to "daily".
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "pct_change", "yoy", "zscore:60" or "hp_cycle" (Hodrick-Prescott),
+                before growth and the date range, on the history before the start date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int | list[int], optional): The number of periods to lag the growth data by. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the class (4 unless set otherwise).
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2464,8 +3209,157 @@ class RatesEconomics:
         decomposition = pd.concat(decompositions, axis=1)
         decomposition.columns.names = ["Country", "Maturity", None]
 
-        return apply_rounding(
-            decomposition, rounding if rounding is not None else self._rounding
+        return finalize_dataset(
+            dataset=decomposition,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            axis="rows",
+            apply_slice=False,
+        )
+
+    @handle_errors
+    def get_model_inflation_expectations(
+        self,
+        maturity_years: list[int] | str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the US inflation expected over the next 1 to 30 years by the model of the Federal Reserve Bank of
+        Cleveland, which combines Treasury yields, inflation data, inflation swaps and survey forecasts, monthly from
+        1982.
+
+        Breakeven inflation (`get_breakeven_inflation_expectations`) is the gap between nominal and real Treasury
+        yields, which also holds an inflation risk premium and the liquidity premium of TIPS; survey forecasts
+        (`get_inflation_expectations`) hold neither but come from a few forecasters a few times a year. The Cleveland
+        Fed's model splits the nominal Treasury yields into the expected inflation, the inflation risk premium, the
+        real risk premium and the real interest rate, with the expected inflation of each horizon the average yearly
+        inflation over the next 1 to 30 years.
+
+        Haubrich, J., Pennacchi, G., & Ritchken, P. (2012). Inflation Expectations, Real Rates, and Risk Premia:
+        Evidence from Inflation Swaps. The Review of Financial Studies, 25(5), 1588-1629.
+        https://doi.org/10.1093/rfs/hhs003
+
+        Rates are returned as a decimal fraction (0.0304 for 3.04%), the average yearly CPI inflation over each
+        horizon. The data is the Federal Reserve Bank of Cleveland's, retrieved from FRED, one series per horizon; it
+        requires a FRED API key.
+
+        See definition: https://www.clevelandfed.org/indicators-and-data/inflation-expectations
+
+        Also known as: Cleveland Fed inflation expectations, model-based inflation expectations, expected inflation
+        term structure.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Expected Inflation, 1 to 30 years (Federal Reserve Bank of Cleveland)
+          (EXPINF1YR to EXPINF30YR):
+          https://fred.stlouisfed.org/series/EXPINF1YR
+
+        Args:
+            maturity_years (list[int] | str | None, optional): The horizons in years, from 1 to 30, e.g. [1, 5, 10]
+                (or "1,5,10"). Defaults to None, which retrieves 1, 2, 5, 10, 20 and 30 years.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1982, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The expected inflation as decimals, indexed by month with a column per horizon ("1Y" to
+            "30Y").
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-05-01', end_date='2026-11-30', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_model_inflation_expectations()
+        ```
+
+        Which returns:
+
+        |         |     1Y |     2Y |     5Y |    10Y |    20Y |    30Y |
+        |:--------|-------:|-------:|-------:|-------:|-------:|-------:|
+        | 2026-05 | 0.0354 | 0.0298 | 0.026  | 0.0249 | 0.0249 | 0.0252 |
+        | 2026-06 | 0.0304 | 0.0276 | 0.0253 | 0.0247 | 0.0249 | 0.0252 |
+        | 2026-07 | 0.0239 | 0.0244 | 0.0243 | 0.0244 | 0.0249 | 0.0253 |
+        | 2026-08 | 0.024  | 0.0247 | 0.0249 | 0.025  | 0.0254 | 0.0257 |
+        | 2026-09 | 0.0266 | 0.0264 | 0.026  | 0.0258 | 0.026  | 0.0261 |
+        | 2026-10 | 0.0298 | 0.0288 | 0.0278 | 0.0274 | 0.0271 | 0.027  |
+        | 2026-11 | 0.0304 | 0.0287 | 0.0272 | 0.0267 | 0.0265 | 0.0266 |
+        """
+        if maturity_years is None:
+            maturity_years = list(fred_model.EXPECTED_INFLATION_YEARS)
+        elif isinstance(maturity_years, str):
+            maturity_years = [
+                int(float(years))
+                for years in maturity_years.split(",")
+                if years.strip()
+            ]
+        else:
+            maturity_years = [int(years) for years in maturity_years]
+
+        unknown = [
+            years
+            for years in maturity_years
+            if years not in fred_model.EXPECTED_INFLATION_HORIZONS
+        ]
+        if unknown:
+            raise InvalidArgumentError(
+                f"The horizons {unknown} are not available: the Cleveland Fed publishes expected inflation for 1 to "
+                "30 years, so pass maturity_years from 1 to 30, such as [1, 5, 10]."
+            )
+        helpers.require_fred_api_key(
+            self._fred_api_key, "the Cleveland Fed's inflation expectations"
+        )
+
+        # Asked for in full, so the windows of the first rows shown do not depend on the start
+        # date.
+        expected_inflation = fred_model.get_expected_inflation(
+            maturity_years, "1982-01-01", self._end_date, self._fred_api_key
+        )
+
+        return finalize_dataset(
+            dataset=expected_inflation,
+            indicator_name="Model Inflation Expectations",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )
 
     @handle_errors
@@ -2508,6 +3402,13 @@ class RatesEconomics:
         Also known as: survey-based inflation expectations, long-term inflation expectations,
         Consensus Economics inflation forecasts, Survey of Professional Forecasters.
 
+        Data source:
+        - Deutsche Bundesbank, survey-based inflation expectations (BBSEI):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        - European Central Bank, Survey of Professional Forecasters, longer-term HICP inflation expectations
+          (SPF/Q.U2.HICP.POINT.LT.Q.AVG):
+          https://data.ecb.europa.eu/data/datasets/SPF
+
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
                 "Germany" and "Euro Area". Defaults to None, which retrieves every country.
@@ -2522,8 +3423,10 @@ class RatesEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -2622,6 +3525,632 @@ class RatesEconomics:
             rolling=rolling,
             transform=transform,
             trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_central_bank_balance_sheet(
+        self,
+        countries: list[str] | str | None = None,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the total assets of the central banks: how large the balance sheets are that they expanded with asset
+        purchases and lending, and shrink with quantitative tightening.
+
+        Each balance sheet comes from the central bank's own publication, in millions of its currency, at the
+        frequency it publishes:
+        - United States: the Federal Reserve's total assets on Wednesday of every week, from the consolidated
+          statement of condition of all Federal Reserve Banks in the H.4.1 release, from December 2002.
+        - Euro Area: the total assets of the Eurosystem (the ECB and the national central banks of the euro area) in
+          its weekly consolidated financial statement, drawn up each Friday, from 1999.
+        - Japan: the Bank of Japan's total assets at the end of every month, from the Bank of Japan Accounts, from
+          April 1998.
+        - United Kingdom: the total assets of the Bank of England's consolidated balance sheet at the end of every
+          quarter from September 2013, published about five quarters after the quarter ends.
+        - Canada: the Bank of Canada's total assets on Wednesday of every week, from December 1980.
+        - Australia: the Reserve Bank of Australia's total assets on Wednesday of every week (statistical table
+          A1), from July 2013.
+
+        Longer periods take the balance sheet at the end of each period: the last week, month or quarter published in
+        it. Levels are in different currencies, so compare countries through growth=True.
+
+        See definition: https://www.federalreserve.gov/releases/h41/
+
+        Also known as: central bank assets, Fed balance sheet, WALCL, H.4.1, Eurosystem balance sheet, quantitative
+        easing, quantitative tightening.
+
+        Data source:
+        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
+          https://www.federalreserve.gov/releases/h41/
+        - European Central Bank, Eurosystem weekly financial statement, total assets (ILM/W.U2.C.T000000.Z5.Z01):
+          https://data.ecb.europa.eu/data/datasets/ILM
+        - Bank of Japan, Bank of Japan Accounts, total assets (BS01, MABJMTA):
+          https://www.stat-search.boj.or.jp/index_en.html
+        - Bank of England, Bank of England balance sheet, total assets (RPQB75A):
+          https://www.bankofengland.co.uk/boeapps/database/
+        - Bank of Canada, Assets and liabilities, total assets (V36610):
+          https://www.bankofcanada.ca/valet/observations/V36610/json
+        - Reserve Bank of Australia, Reserve Bank of Australia Liabilities and Assets, total assets (A1, ARBAATAW):
+          https://www.rba.gov.au/statistics/tables/csv/a1-data.csv
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to retrieve, from "United States", "Euro Area",
+                "Japan", "United Kingdom", "Canada" and "Australia". Defaults to None, which retrieves every country.
+            period (str | None, optional): The frequency of the data. Options are: "weekly" (weekly data), "monthly"
+                (monthly data), "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is
+                weekly when every country asked for publishes weekly and monthly otherwise, or quarterly when the
+                Economics class was initialized with quarterly=True.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history of each balance sheet, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The total assets in millions of each country's currency, indexed by week, month, quarter or
+            year with a column per country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2024-01-01', end_date='2025-06-30')
+
+        economics.get_central_bank_balance_sheet(period='quarterly')
+        ```
+
+        Which returns:
+
+        |        |   United States |   Euro Area |     Japan |   United Kingdom |   Canada |   Australia |
+        |:-------|----------------:|------------:|----------:|-----------------:|---------:|------------:|
+        | 2024Q1 |         7484739 |     6619689 | 756423100 |           939418 |   306791 |      531303 |
+        | 2024Q2 |         7231163 |     6522003 | 753670900 |           933372 |   272975 |      425914 |
+        | 2024Q3 |         7080059 |     6398397 | 753299200 |           903340 |   278711 |      428716 |
+        | 2024Q4 |         6885963 |     6357247 | 747992000 |           855095 |   280744 |      418331 |
+        | 2025Q1 |         6740253 |     6246998 | 729766900 |           861868 |   250021 |      423310 |
+        | 2025Q2 |         6662200 |     6232169 | 717494200 |           855389 |   245352 |      401165 |
+        """
+        check_period_type(period)
+
+        if countries is not None and not isinstance(countries, str | list | tuple):
+            raise TypeError(
+                "The countries must be a country name or a list of country names, such as "
+                f"'Japan' or ['Japan', 'United States'], not a {type(countries).__name__} ({countries!r})."
+            )
+
+        requested = normalize_requested_countries(
+            countries, CENTRAL_BANK_BALANCE_SHEETS
+        ) or list(CENTRAL_BANK_BALANCE_SHEETS)
+        weekly = all(
+            CENTRAL_BANK_BALANCE_SHEETS[country][1] == "weekly"
+            for country in requested
+            if country in CENTRAL_BANK_BALANCE_SHEETS
+        )
+        period = validate_period(
+            self._default_period(period, "weekly" if weekly else "monthly"),
+            ["weekly", "monthly", "quarterly", "yearly"],
+            "central bank balance sheet",
+        )
+
+        if unavailable := [
+            country
+            for country in requested
+            if country not in CENTRAL_BANK_BALANCE_SHEETS
+        ]:
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No central bank balance sheet data is available for %s. It covers %s.",
+                ", ".join(unavailable),
+                ", ".join(CENTRAL_BANK_BALANCE_SHEETS),
+            )
+
+        balance_sheets = {}
+
+        for country in requested:
+            if country not in CENTRAL_BANK_BALANCE_SHEETS:
+                continue
+
+            total_assets = CENTRAL_BANK_BALANCE_SHEETS[country][0].get_total_assets()
+
+            if total_assets.empty:
+                continue
+
+            # A month or quarter is dated on its last day, so every balance sheet can be
+            # taken at the end of the same periods.
+            total_assets = total_assets.copy()
+            total_assets.index = total_assets.index.asfreq("D", how="end")
+            balance_sheets[country] = resample_to_period(total_assets, period)[country]
+
+        if not balance_sheets:
+            return pd.DataFrame()
+
+        balance_sheet = pd.DataFrame(balance_sheets).sort_index()
+        balance_sheet.index.name = None
+
+        return finalize_dataset(
+            dataset=balance_sheet,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Central Bank Balance Sheet",
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_net_liquidity(
+        self,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get US net liquidity: the Federal Reserve's total assets less the Treasury General Account and the overnight
+        reverse repo, the part of the Fed's balance sheet that reaches banks and markets, daily with each component.
+
+        The Federal Reserve's assets are matched on the liability side mainly by bank reserves, currency, the Treasury
+        General Account (TGA, the Treasury's cash account at the Fed) and overnight reverse repurchase agreements (ON
+        RRP, cash money market funds and others place with the Fed overnight). Money in the TGA and the ON RRP facility
+        is drained from the banking system, so a rising TGA or ON RRP lowers bank reserves even when the balance sheet
+        does not change, as the H.4.1 release's factors supplying and absorbing reserve balances show. Market
+        practitioners track the difference as a measure of the dollar liquidity available to markets. It is a market
+        convention, not an official statistic, followed widely since 2021-2022, when the TGA and the ON RRP facility
+        each swung by more than a trillion dollars while the Fed's assets grew and then shrank.
+
+        Board of Governors of the Federal Reserve System. Factors Affecting Reserve Balances (H.4.1), table 1.
+
+        The formula is as follows:
+
+        - Net Liquidity = Federal Reserve Total Assets - Treasury General Account - Overnight Reverse Repo
+
+        Every component comes from its publisher:
+        - Federal Reserve Total Assets: the Wednesday level of the consolidated statement of condition of all Federal
+          Reserve Banks in the weekly H.4.1 release (the series FRED republishes as WALCL), held from each Wednesday
+          until the next. The release follows on Thursday, so the latest days use the last Wednesday published.
+        - Treasury General Account: the closing balance of the Treasury's account at the Federal Reserve in the Daily
+          Treasury Statement, published the next business day.
+        - Overnight Reverse Repo: the amount accepted in the New York Fed's overnight reverse repo operations of the
+          day, published the same afternoon; zero before the facility opened in 2013.
+
+        The data starts in October 2005, with the Daily Treasury Statement, and ends on the last business day every
+        component is published for. Weekly, monthly, quarterly and yearly periods take the last business day of each
+        period.
+
+        See definition: https://www.federalreserve.gov/releases/h41/
+
+        Also known as: Fed net liquidity, dollar liquidity, liquidity plumbing, TGA, Treasury General Account, ON RRP,
+        overnight reverse repo, reverse repurchase agreements, WALCL.
+
+        Data source:
+        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
+          https://www.federalreserve.gov/releases/h41/
+        - U.S. Department of the Treasury, Daily Treasury Statement, Treasury General Account closing balance
+          (operating_cash_balance):
+          https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/
+        - Federal Reserve Bank of New York, Overnight reverse repurchase agreements, amount accepted (rp/results):
+          https://www.newyorkfed.org/markets/desk-operations/reverse-repo
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "daily" (daily data), "weekly"
+                (weekly data), "monthly" (monthly data), "quarterly" (quarterly data), "yearly" (yearly data).
+                Defaults to None, which is daily, or quarterly when the Economics class was initialized with
+                quarterly=True.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 2005, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Federal Reserve's total assets ("Fed Total Assets"), the "Treasury General Account", the
+            "Overnight Reverse Repo" and the "Net Liquidity" in millions of US dollars, indexed by business day (or
+            period).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-11-16', end_date='2026-11-30')
+
+        economics.get_net_liquidity()
+        ```
+
+        Which returns:
+
+        |            |   Fed Total Assets |   Treasury General Account |   Overnight Reverse Repo |   Net Liquidity |
+        |:-----------|-------------------:|---------------------------:|-------------------------:|----------------:|
+        | 2026-11-16 |            6758867 |                     895774 |                      182 |         5862911 |
+        | 2026-11-17 |            6758867 |                     921222 |                      351 |         5837294 |
+        | 2026-11-18 |            6741452 |                     892310 |                      331 |         5848811 |
+        | 2026-11-19 |            6741452 |                     891223 |                      405 |         5849824 |
+        | 2026-11-20 |            6741452 |                     880764 |                      401 |         5860287 |
+        | 2026-11-23 |            6741452 |                     898796 |                      350 |         5842306 |
+        | 2026-11-24 |            6741452 |                     958390 |                      301 |         5782761 |
+        | 2026-11-25 |            6732044 |                     923563 |                      300 |         5808181 |
+        | 2026-11-27 |            6732044 |                     965602 |                      350 |         5766092 |
+        | 2026-11-30 |            6732044 |                    1031763 |                      242 |         5700039 |
+        """
+        period = validate_period(
+            self._default_period(period, "daily"),
+            ["daily", "weekly", "monthly", "quarterly", "yearly"],
+            "net liquidity",
+        )
+
+        total_assets = frb_model.get_total_assets()
+        treasury_general_account = fiscaldata_model.get_treasury_general_account()
+        overnight_reverse_repo = fed_model.get_overnight_reverse_repo()
+
+        if (
+            total_assets.empty
+            or treasury_general_account.empty
+            or overnight_reverse_repo.empty
+        ):
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No net liquidity data is available, as the %s could not be retrieved.",
+                " and the ".join(
+                    name
+                    for name, data in [
+                        ("Federal Reserve's total assets", total_assets),
+                        ("Treasury General Account", treasury_general_account),
+                        ("overnight reverse repo", overnight_reverse_repo),
+                    ]
+                    if data.empty
+                ),
+            )
+            return pd.DataFrame()
+
+        net_liquidity = monetary_policy_model.get_net_liquidity(
+            total_assets.iloc[:, 0],
+            treasury_general_account.iloc[:, 0],
+            overnight_reverse_repo["Amount Accepted"],
+        )
+
+        return finalize_dataset(
+            dataset=resample_to_period(net_liquidity, period),
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Net Liquidity",
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_natural_rate_of_interest(
+        self,
+        countries: list[str] | str | None = None,
+        model: str = "holston_laubach_williams",
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the natural rate of interest (r-star): the real short-term interest rate that neither stimulates nor
+        restrains the economy once it grows at its potential with stable inflation, as the New York Fed estimates it
+        every quarter.
+
+        The natural rate cannot be observed, so Laubach and Williams (2003) estimate it with a Kalman filter together
+        with potential output and its trend growth: output above potential raises inflation (a Phillips curve), and a
+        real rate above the natural rate lowers output relative to potential (an IS curve). The natural rate is the
+        trend growth rate plus other determinants (such as savings and the demand for safe assets), which follow a
+        random walk. Holston, Laubach and Williams (2017) apply the model to the United States, Canada and the euro
+        area, and since 2023 account for the COVID-19 pandemic with a time-varying volatility and a supply shock
+        indicator. The New York Fed publishes the one-sided estimates, which use only the data up to each quarter, and
+        re-estimates the whole history with every quarter's data, so past values are revised.
+
+        Laubach, T., & Williams, J. C. (2003). Measuring the Natural Rate of Interest. Review of Economics and
+        Statistics, 85(4), 1063-1070.
+
+        Holston, K., Laubach, T., & Williams, J. C. (2017). Measuring the Natural Rate of Interest: International
+        Trends and Determinants. Journal of International Economics, 108, S59-S75.
+
+        Holston, K., Laubach, T., & Williams, J. C. (2023). Measuring the Natural Rate of Interest after COVID-19.
+        Federal Reserve Bank of New York Staff Reports, no. 1063.
+
+        The formula is as follows:
+
+        - Natural Rate = Trend Growth + Other Determinants
+        - Output Gap = Log Real GDP - Log Potential Real GDP
+
+        The estimates are the Federal Reserve Bank of New York's (Measuring the Natural Rate of Interest,
+        https://www.newyorkfed.org/research/policy/rstar), not official forecasts of the New York Fed. Trend growth is
+        annualized; every component is a decimal (0.01 for 1%). With growth=True the change is the relative change of
+        each component, which a rate near zero makes large: lag-differences are often more telling (transform="diff").
+
+        See definition: https://www.newyorkfed.org/research/policy/rstar
+
+        Also known as: r-star, r*, neutral rate of interest, neutral real rate, equilibrium real interest rate,
+        Laubach-Williams, Holston-Laubach-Williams, HLW, LW.
+
+        Data source:
+        - Federal Reserve Bank of New York, Holston-Laubach-Williams and Laubach-Williams estimates of the natural rate of
+          interest (Holston_Laubach_Williams_current_estimates, Laubach_Williams_current_estimates):
+          https://www.newyorkfed.org/research/policy/rstar
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to retrieve, from "United States", "Canada"
+                and "Euro Area" (only the United States for the Laubach-Williams model). Defaults to None, which
+                retrieves every country the model covers.
+            model (str, optional): The model of the estimates. Options are: "holston_laubach_williams" (Holston,
+                Laubach and Williams, for the United States, Canada and the euro area), "laubach_williams" (Laubach
+                and Williams, for the United States). Defaults to "holston_laubach_williams".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1961, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The natural rate, trend growth, other determinants and output gap as decimals, indexed by
+            quarter with a (Country, Component) column each.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2025-01-01', end_date='2026-06-30')
+
+        economics.get_natural_rate_of_interest().xs('Natural Rate', axis=1, level='Component')
+        ```
+
+        Which returns:
+
+        |        |   United States |   Canada |   Euro Area |
+        |:-------|----------------:|---------:|------------:|
+        | 2025Q1 |          0.0079 |   0.0203 |      0.0027 |
+        | 2025Q2 |          0.0091 |   0.0191 |      0.0017 |
+        | 2025Q3 |          0.0105 |   0.0192 |      0.0021 |
+        | 2025Q4 |          0.0089 |   0.0181 |      0.0008 |
+        | 2026Q1 |          0.0109 |   0.0172 |      0      |
+        | 2026Q2 |          0.0101 |   0.0176 |      0.0009 |
+        """
+        check_option("model", model, tuple(NATURAL_RATE_MODELS))
+
+        if countries is not None and not isinstance(countries, str | list | tuple):
+            raise TypeError(
+                "The countries must be a country name or a list of country names, such as "
+                f"'Canada' or ['Canada', 'United States'], not a {type(countries).__name__} ({countries!r})."
+            )
+
+        covered = NATURAL_RATE_MODELS[model]
+        requested = normalize_requested_countries(
+            countries, dict.fromkeys(covered)
+        ) or list(covered)
+
+        if unavailable := [country for country in requested if country not in covered]:
+            # Worded as missing data, so the MCP server reports it as a note.
+            logger.warning(
+                "No natural rate of interest data is available for %s in this model. It covers %s.",
+                ", ".join(unavailable),
+                ", ".join(covered),
+            )
+
+        natural_rate = nyfed_model.get_natural_rate_of_interest(model)
+
+        if natural_rate.empty:
+            return natural_rate
+
+        natural_rate = natural_rate.loc[
+            :,
+            natural_rate.columns.get_level_values("Country").isin(
+                [country for country in requested if country in covered]
+            ),
+        ]
+
+        return finalize_dataset(
+            dataset=natural_rate,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Natural Rate of Interest",
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_consumer_inflation_expectations(
+        self,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the inflation US households expect one, three and five years ahead, monthly from the New York Fed's Survey
+        of Consumer Expectations: the median, the spread of the expectations and the typical point prediction.
+
+        The Survey of Consumer Expectations asks a rotating panel of about 1,300 US household heads every month how
+        likely they think each range of inflation is over the next twelve months and over the twelve months starting
+        two (and, from 2022, four) years from now. The New York Fed fits a distribution to each respondent's
+        probabilities and reports the median across respondents of the mean of those distributions, with the 25th and
+        75th percentile across respondents as a measure of disagreement; the point prediction is the single number a
+        respondent gives when asked directly. Household expectations run above those of professional forecasters
+        (`get_inflation_expectations`) and of the bond market (`get_breakeven_inflation_expectations`), and react more
+        to the prices households pay often, such as food and gasoline.
+
+        Armantier, O., Topa, G., van der Klaauw, W., & Zafar, B. (2017). An Overview of the Survey of Consumer
+        Expectations. Federal Reserve Bank of New York Economic Policy Review, 23(2), 51-72.
+
+        Source: Survey of Consumer Expectations, © 2013-2026 Federal Reserve Bank of New York (FRBNY). The SCE data are
+        available without charge at http://www.newyorkfed.org/microeconomics/sce and may be used subject to license
+        terms posted there. FRBNY disclaims any responsibility for this analysis and interpretation of Survey of
+        Consumer Expectations data.
+
+        Quarterly and yearly periods take the last month of each period. The three-year-ahead expectation is the
+        inflation over the twelve months two years from now, and the five-year-ahead one over the twelve months four
+        years from now, not the average over the years until then.
+
+        See definition: https://www.newyorkfed.org/microeconomics/sce
+
+        Also known as: SCE, household inflation expectations, consumer inflation expectations, New York Fed survey,
+        expected inflation one year ahead.
+
+        Data source:
+        - Survey of Consumer Expectations, New York Fed, one, three and five-year-ahead inflation expectations
+          (frbny-sce-data):
+          https://www.newyorkfed.org/microeconomics/sce
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
+                "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None, which is monthly, or quarterly
+                when the Economics class was initialized with quarterly=True.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 2013, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The expected inflation as decimals, indexed by month (or period) with a (Statistic, Horizon)
+            column each: the "Median", "25th Percentile" and "75th Percentile" across respondents and the "Median
+            Point Prediction", one, three and five years ahead ("1Y", "3Y", "5Y").
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-05-01', end_date='2026-10-31')
+
+        economics.get_consumer_inflation_expectations(show_columns='Median')
+        ```
+
+        Which returns:
+
+        |         |     1Y |     3Y |     5Y |
+        |:--------|-------:|-------:|-------:|
+        | 2026-05 | 0.0346 | 0.0313 | 0.0302 |
+        | 2026-06 | 0.0367 | 0.0334 | 0.03   |
+        | 2026-07 | 0.0363 | 0.0326 | 0.0302 |
+        | 2026-08 | 0.0358 | 0.0319 | 0.0301 |
+        | 2026-09 | 0.039  | 0.0325 | 0.03   |
+        | 2026-10 | 0.0391 | 0.0329 | 0.03   |
+        """
+        period = validate_period(
+            self._default_period(period, "monthly"),
+            ["monthly", "quarterly", "yearly"],
+            "consumer inflation expectations",
+        )
+
+        expectations = nyfed_model.get_consumer_inflation_expectations()
+
+        if not expectations.empty and period != "monthly":
+            expectations = expectations.copy()
+            expectations.index = expectations.index.asfreq("D", how="end")
+            expectations = resample_to_period(expectations, period)
+
+        return finalize_dataset(
+            dataset=expectations,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Consumer Inflation Expectations",
+            rolling=rolling,
+            transform=transform,
             growth=growth,
             lag=lag,
             rounding=rounding,

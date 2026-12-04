@@ -7,7 +7,9 @@ of Japan, the OECD, the IMF and IMF PortWatch, BIS, ECB, Bank of England, Bank o
 Japan's Ministry of Finance, the U.S. Treasury, the Federal Reserve Board, the New York
 Fed, the Census Bureau, the BEA, the Department of Labor, Freddie Mac, the NBER, the World
 Bank, Shiller, Cboe, STOXX, EEX, the Global Macro Database, the Jordà-Schularick-Taylor
-Macrohistory Database, the ESRB, the NGFS and the DNB scenario set), the Fixed Income
+Macrohistory Database, the ESRB, the NGFS, the DNB scenario set, the OFR Financial Stress
+Index, the Economic Policy Uncertainty and Geopolitical Risk indices and the central bank
+balance sheets), the Fixed Income
 sources (the ECB policy rates and Euribor, the Bundesbank, Bank of Canada, Riksbank,
 Norges Bank, the Reserve Bank of Australia, the New York Fed, the Treasury's HQM curve
 and FedInvest prices, EIOPA and ESMA's CEREP), Kenneth French's factor library, Aswath
@@ -45,6 +47,7 @@ from financetoolkit.economics.sources import (
     boj_model,
     cboe_model,
     census_model,
+    damodaran_model as damodaran_premium_model,
     dnb_model,
     dol_model,
     ecb_model,
@@ -56,6 +59,7 @@ from financetoolkit.economics.sources import (
     freddie_mac_model,
     gmdb_model,
     ibge_model,
+    ilo_model,
     imf_model,
     macrohistory_model,
     mof_model,
@@ -63,12 +67,14 @@ from financetoolkit.economics.sources import (
     ngfs_model,
     nyfed_model,
     oecd_model,
+    ofr_model,
     ons_model,
     portwatch_model,
     sbj_model,
     shiller_model,
     stoxx_model,
     treasury_model,
+    uncertainty_model,
     world_bank_model,
 )
 from financetoolkit.fixedincome.sources import (
@@ -88,7 +94,7 @@ from financetoolkit.fixedincome.sources import (
 )
 from financetoolkit.models.valuation import damodaran_model
 from financetoolkit.options import options_model
-from financetoolkit.performance import performance_model
+from financetoolkit.performance import factor_data_model, performance_model
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("FINANCETOOLKIT_LIVE_SOURCES") != "1",
@@ -151,6 +157,13 @@ YAHOO_TICKER = "AAPL"
 # range its latest value must fall in. Without a range, rates must be decimals between
 # -5% and 50%, indices levels between 20 and 1000 and exchange rates positive.
 SOURCES = {
+    # Aswath Damodaran's implied equity risk premium of the S&P 500, at the start of every month.
+    "Damodaran monthly implied equity risk premium": (
+        lambda: damodaran_premium_model.get_implied_equity_risk_premium("monthly"),
+        "Implied Equity Risk Premium",
+        "monthly",
+        (0.01, 0.1),
+    ),
     # Eurostat, ONS, BLS, IBGE and the Statistics Bureau of Japan
     "Eurostat inflation rate": (
         lambda: eurostat_model.get_inflation_rate(START, END),
@@ -176,6 +189,18 @@ SOURCES = {
         lambda: eurostat_model.get_job_vacancy_rate(YEARLY_START, END),
         "Euro Area",
         "quarterly",
+    ),
+    "Eurostat labour cost index": (
+        lambda: eurostat_model.get_labour_cost_index(YEARLY_START, END),
+        "Euro Area",
+        "quarterly",
+        (80, 200),
+    ),
+    "BLS average hourly earnings": (
+        bls_model.get_average_hourly_earnings,
+        "United States",
+        "monthly",
+        (20, 100),
     ),
     "Eurostat capacity utilisation": (
         lambda: eurostat_model.get_capacity_utilization(START, END),
@@ -553,6 +578,30 @@ SOURCES = {
         "United States",
         "daily",
     ),
+    # The Federal Reserve Board's fitted curves and Kim-Wright term premia, updated weekly.
+    "Federal Reserve Board nominal yield curve": (
+        lambda: frb_model.get_gsw_yield_curve("nominal")[["10Y"]].rename(
+            columns={"10Y": "United States"}
+        ),
+        "United States",
+        "weekly",
+        (-0.01, 0.2),
+    ),
+    "Federal Reserve Board TIPS yield curve": (
+        lambda: frb_model.get_gsw_yield_curve("real")[["10Y"]].rename(
+            columns={"10Y": "United States"}
+        ),
+        "United States",
+        "weekly",
+        (-0.05, 0.1),
+    ),
+    "Federal Reserve Board Kim-Wright term premium": (
+        lambda: frb_model.get_kim_wright_term_premium()["Term Premium"][["10Y"]].rename(
+            columns={"10Y": "United States"}
+        ),
+        "United States",
+        "weekly",
+    ),
     "New York Fed supply chain pressure index": (
         nyfed_model.get_supply_chain_pressure_index,
         "World",
@@ -678,6 +727,97 @@ SOURCES = {
         "Euro Area",
         "monthly",
     ),
+    # Financial stress and uncertainty: the OFR (daily, two business days behind), and the
+    # Economic Policy Uncertainty and Geopolitical Risk indices (monthly, around 100).
+    "OFR Financial Stress Index": (
+        lambda: ofr_model.get_financial_stress_index()[
+            ["Financial Stress Index"]
+        ].rename(columns={"Financial Stress Index": "World"}),
+        "World",
+        "daily",
+        (-10, 40),
+    ),
+    "Economic Policy Uncertainty index": (
+        uncertainty_model.get_economic_policy_uncertainty,
+        "United States",
+        "monthly",
+        (10, 2000),
+    ),
+    "Geopolitical Risk index": (
+        lambda: uncertainty_model.get_geopolitical_risk()["Index"],
+        "World",
+        "monthly",
+        (10, 2000),
+    ),
+    # US liquidity: the Treasury General Account (the Daily Treasury Statement, a business
+    # day behind) and the overnight reverse repo (the same afternoon), in millions of dollars.
+    "Daily Treasury Statement Treasury General Account": (
+        fiscaldata_model.get_treasury_general_account,
+        "Treasury General Account",
+        "daily",
+        (1_000, 3_000_000),
+    ),
+    "New York Fed overnight reverse repo": (
+        fed_model.get_overnight_reverse_repo,
+        "Amount Accepted",
+        "daily",
+        (0, 3_000_000),
+    ),
+    # Central bank total assets in millions of local currency: weekly for the Federal
+    # Reserve, the Eurosystem, the Bank of Canada and the RBA, monthly for the Bank of Japan.
+    "Federal Reserve H.4.1 total assets": (
+        frb_model.get_total_assets,
+        "United States",
+        "weekly",
+        (1_000_000, 20_000_000),
+    ),
+    "Eurosystem total assets": (
+        ecb_model.get_total_assets,
+        "Euro Area",
+        "weekly",
+        (1_000_000, 20_000_000),
+    ),
+    "Bank of Japan total assets": (
+        boj_model.get_total_assets,
+        "Japan",
+        "monthly",
+        (100_000_000, 2_000_000_000),
+    ),
+    "Bank of Canada total assets": (
+        boc_model.get_total_assets,
+        "Canada",
+        "weekly",
+        (50_000, 1_000_000),
+    ),
+    "Reserve Bank of Australia total assets": (
+        rba_model.get_total_assets,
+        "Australia",
+        "weekly",
+        (50_000, 1_500_000),
+    ),
+    # The New York Fed's natural rate estimates (quarterly, a quarter or two behind) and the
+    # Survey of Consumer Expectations (monthly, about a week after the month).
+    "New York Fed Holston-Laubach-Williams natural rate": (
+        lambda: nyfed_model.get_natural_rate_of_interest("holston_laubach_williams").xs(
+            "Natural Rate", axis=1, level="Component"
+        ),
+        "United States",
+        "quarterly",
+    ),
+    "New York Fed Laubach-Williams natural rate": (
+        lambda: nyfed_model.get_natural_rate_of_interest("laubach_williams").xs(
+            "Natural Rate", axis=1, level="Component"
+        ),
+        "United States",
+        "quarterly",
+    ),
+    "New York Fed Survey of Consumer Expectations": (
+        lambda: nyfed_model.get_consumer_inflation_expectations()["Median"].rename(
+            columns={"1Y": "United States"}
+        ),
+        "United States",
+        "monthly",
+    ),
     # Market data: STOXX, EEX and Yahoo Finance (Cboe follows below)
     "STOXX VSTOXX implied volatility": (
         lambda: stoxx_model.get_vstoxx_term_structure()[["1M"]].rename(
@@ -721,6 +861,19 @@ SOURCES = {
         "Mkt-RF",
         "monthly",
         (-0.25, 0.25),
+    ),
+    # The broker-dealer balance sheet of the Financial Accounts (Z.1), about ten weeks after each quarter.
+    "Federal Reserve Financial Accounts broker-dealer leverage": (
+        lambda: factor_data_model.obtain_broker_dealer_balance_sheet()
+        .pipe(
+            lambda sheet: factor_data_model.get_broker_dealer_leverage(
+                sheet["Total Financial Assets"], sheet["Total Liabilities"]
+            )
+        )
+        .to_frame(),
+        "Leverage",
+        "quarterly",
+        (2, 100),
     ),
     "Kenneth French momentum factor": (
         performance_model.obtain_carhart_momentum_dataset,
@@ -779,10 +932,31 @@ STATIC_SOURCES = {
         "Beta",
         (0.5, 1.5),
     ),
+    # The industry betas Damodaran published in January 2025, from his archive (betas24.xls).
+    "Damodaran archived industry betas": (
+        lambda: damodaran_model.get_industry_betas("United States", 2025),
+        damodaran_model.UNLEVERED_BETA_COLUMN,
+        (0.3, 2.0),
+    ),
+    # The implied equity risk premium of the S&P 500, of every year since 1960.
+    "Damodaran yearly implied equity risk premium": (
+        lambda: damodaran_premium_model.get_implied_equity_risk_premium("yearly"),
+        "Implied Equity Risk Premium",
+        (0.01, 0.1),
+    ),
     "Damodaran synthetic rating table": (
         damodaran_model.get_synthetic_rating_table,
         "Default Spread",
         (0, 0.5),
+    ),
+    # The companies per region of the company list; the last region is the United States.
+    "Damodaran company list": (
+        lambda: damodaran_model.get_company_industries()
+        .groupby("Region")
+        .size()
+        .to_frame("Companies"),
+        "Companies",
+        (1000, 30000),
     ),
     "Eurostat life tables": (
         lambda: eurostat_model.get_life_table(
@@ -800,6 +974,18 @@ STATIC_SOURCES = {
         lambda: world_bank_model.get_indicator("FI.RES.TOTL.CD", "total reserves"),
         "United States",
         (1e10, 1e13),
+    ),
+    "World Bank labour force participation rate": (
+        lambda: world_bank_model.get_indicator(
+            "SL.TLF.CACT.ZS", "labour force participation rate"
+        ),
+        "United States",
+        (40, 80),
+    ),
+    "ILO labour income share": (
+        ilo_model.get_labour_income_share,
+        "United States",
+        (0.3, 0.8),
     ),
     "World Bank reserves in months of imports": (
         lambda: world_bank_model.get_indicator(
@@ -855,10 +1041,28 @@ STATIC_SOURCES = {
         ("United States", "Unemployment rate"),
         (0, 0.3),
     ),
+    # The Bank of England publishes its balance sheet about five quarters after the quarter.
+    "Bank of England total assets": (
+        boe_model.get_total_assets,
+        "United Kingdom",
+        (100_000, 3_000_000),
+    ),
     "NGFS carbon price scenario": (
         lambda: ngfs_model.get_carbon_price("Net Zero 2050", "REMIND-MAgPIE"),
         "World",
         (1, 100_000),
+    ),
+    # The q-factors of Hou, Xue and Zhang, daily, republished once a year through December.
+    "global-q.org q-factors": (
+        factor_data_model.obtain_q_factor_dataset,
+        "ROE",
+        (-0.1, 0.1),
+    ),
+    # The Pastor-Stambaugh liquidity factors, monthly, republished about once a year.
+    "Pastor-Stambaugh liquidity factors": (
+        factor_data_model.obtain_liquidity_factor_dataset,
+        "Innovation",
+        (-0.5, 0.5),
     ),
 }
 

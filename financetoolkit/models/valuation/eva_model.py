@@ -2,6 +2,7 @@
 
 __docformat__ = "google"
 
+import numpy as np
 import pandas as pd
 
 
@@ -190,6 +191,50 @@ def get_economic_value_added_spread(
     return return_on_invested_capital - weighted_average_cost_of_capital
 
 
+def get_economic_value_added_momentum(
+    economic_value_added: float | pd.Series | pd.DataFrame,
+    prior_economic_value_added: float | pd.Series | pd.DataFrame,
+    prior_revenue: float | pd.Series | pd.DataFrame,
+) -> float | pd.Series | pd.DataFrame:
+    """
+    EVA Momentum shows how fast a company grows its economic profit, scaled by its size: the
+    change in the Economic Value Added over a year as a share of the revenue of the year before.
+
+    Stewart (2009) proposed it as one ratio that rises only when the company creates more value
+    than before, whether by better margins, a more efficient use of capital or profitable growth,
+    and that compares companies of every size because it divides by the revenue rather than by
+    a capital base that can be negative or tiny.
+
+    The formula is as follows:
+
+        - EVA Momentum = (EVA - Prior EVA) / Prior Revenue
+
+    Args:
+        economic_value_added (float | pd.Series | pd.DataFrame): The Economic Value Added.
+        prior_economic_value_added (float | pd.Series | pd.DataFrame): The Economic Value Added of
+            a year earlier.
+        prior_revenue (float | pd.Series | pd.DataFrame): The revenue of that earlier year.
+
+    Returns:
+        float | pd.Series | pd.DataFrame: The EVA Momentum as a decimal, NaN where the prior
+        revenue is not positive.
+
+    References:
+    - Stewart, G. B. (2009). "EVA Momentum: The One Ratio That Tells the Whole Story." Journal
+      of Applied Corporate Finance, 21(2), 74-86.
+    """
+    if not isinstance(prior_revenue, pd.Series | pd.DataFrame):
+        return (
+            (economic_value_added - prior_economic_value_added) / prior_revenue
+            if prior_revenue > 0
+            else np.nan
+        )
+
+    return (economic_value_added - prior_economic_value_added) / prior_revenue.where(
+        prior_revenue > 0
+    )
+
+
 def get_return_on_incremental_invested_capital(
     change_in_net_operating_profit_after_taxes: pd.Series | pd.DataFrame,
     change_in_invested_capital: pd.Series | pd.DataFrame,
@@ -235,10 +280,12 @@ def get_research_and_development_asset(
     Every year's expense becomes an asset that is amortized straight-line over its life,
     starting the year after it is spent.
 
+    RD(t-k) is the research and development expense of k years before year t.
+
     The formula is as follows, with n the amortizable life in years:
 
-        - Research Asset(t) = Σ (k = 0 .. n - 1) R&D(t - k) * (n - k) / n
-        - Amortization(t) = Σ (k = 1 .. n) R&D(t - k) / n
+        - Research Asset = sum(k=0..n-1, RD(t-k) * (n - k) / n)
+        - Amortization = sum(k=1..n, RD(t-k) / n)
 
     Args:
         research_and_development (pd.DataFrame): The yearly research and development expenses,
@@ -274,3 +321,74 @@ def get_research_and_development_asset(
     complete = year(amortization_years).notna()
 
     return research_asset.where(complete), amortization.where(complete)
+
+
+def get_organization_capital(
+    selling_general_and_administrative_expenses: pd.DataFrame,
+    price_level: pd.DataFrame,
+    depreciation_rate: float = 0.15,
+    growth_rate: float = 0.10,
+    periods_per_year: int = 1,
+) -> pd.DataFrame:
+    """
+    Builds up the organization capital of Eisfeldt and Papanikolaou (2013): the selling, general and
+    administrative expenses accumulated as a stock of know-how that depreciates.
+
+    SGA_t is the selling, general and administrative expense of period t, P_t the price level
+    and period 0 the first period with expenses.
+
+    The formula is as follows, with the expenses deflated by the price level:
+
+        - Organization Capital_0 = SGA_0 / P_0 / (g + delta)
+        - Organization Capital_t = (1 - delta) * Organization Capital(t-1) + SGA_t / P_t
+        - Organization Capital in Money_t = Organization Capital_t * P_t
+
+    The first period with expenses starts the stock at its steady state for a growth g and
+    a depreciation delta. With quarterly columns both rates are converted to quarterly rates. A
+    period without expenses between the first and the last reported one counts as zero; the
+    periods after the last one are NaN.
+
+    Args:
+        selling_general_and_administrative_expenses (pd.DataFrame): The expenses of each period,
+            tickers (rows) by consecutive periods (columns).
+        price_level (pd.DataFrame): The consumer price level at the end of each period, on any
+            base, the same layout; 1 everywhere for no deflation.
+        depreciation_rate (float, optional): The yearly depreciation delta. Defaults to 0.15.
+        growth_rate (float, optional): The yearly growth g of the starting stock. Defaults to
+            0.10.
+        periods_per_year (int, optional): The number of columns in a year, 4 for quarterly
+            columns. Defaults to 1.
+
+    Returns:
+        pd.DataFrame: The organization capital in money of each period.
+
+    References:
+    - Eisfeldt, A. L. and D. Papanikolaou (2013). "Organization Capital and the
+      Cross-Section of Expected Returns." The Journal of Finance, 68(4), 1365-1406.
+    """
+    depreciation = 1 - (1 - depreciation_rate) ** (1 / periods_per_year)
+    growth = (1 + growth_rate) ** (1 / periods_per_year) - 1
+    real_expenses = (
+        selling_general_and_administrative_expenses / price_level
+    ).to_numpy()
+    organization_capital = np.full(real_expenses.shape, np.nan)
+
+    for row, expenses in enumerate(real_expenses):
+        reported = np.flatnonzero(~np.isnan(expenses))
+        if len(reported) == 0:
+            continue
+        first, last = reported[0], reported[-1]
+        stock = expenses[first] / (growth + depreciation)
+        organization_capital[row, first] = stock
+        for column in range(first + 1, last + 1):
+            stock = (1 - depreciation) * stock + np.nan_to_num(expenses[column])
+            organization_capital[row, column] = stock
+
+    return (
+        pd.DataFrame(
+            organization_capital,
+            index=selling_general_and_administrative_expenses.index,
+            columns=selling_general_and_administrative_expenses.columns,
+        )
+        * price_level
+    )

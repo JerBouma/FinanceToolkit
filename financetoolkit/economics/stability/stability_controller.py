@@ -10,7 +10,9 @@ import pandas as pd
 from financetoolkit import fmp_model, helpers
 from financetoolkit.cache import policy_model
 from financetoolkit.economics.helpers import (
+    aggregate_weekly_series,
     buffered_start_date,
+    resample_to_period,
     stop_at_unreachable_sources,
     validate_period,
 )
@@ -20,9 +22,13 @@ from financetoolkit.economics.sources import (
     esrb_model,
     fmp_model as economics_fmp_model,
     frb_model,
+    fred_model,
     gmdb_model,
+    ofr_model,
     stoxx_model,
+    uncertainty_model,
 )
+from financetoolkit.economics.stability import credit_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     check_option,
@@ -41,7 +47,7 @@ logger = get_logger()
 @track_sources
 class StabilityEconomics:
     """
-    Financial stability and risk: sovereign debt, currency and banking crises, credit to GDP and its gap, the debt service ratio, stress test scenarios, implied volatility indices and the market risk premium.
+    Financial stability and risk: sovereign debt, currency and banking crises, credit to GDP and its gap, the credit impulse, the debt service ratio, stress test scenarios, implied volatility indices, the market risk premium, financial stress and conditions indices, and economic policy uncertainty and geopolitical risk.
     """
 
     @handle_errors
@@ -72,6 +78,10 @@ class StabilityEconomics:
 
         Also known as: sovereign default, debt crisis dummy.
 
+        Data source:
+        - Global Macro Database, Sovereign debt crisis (SovDebtCrisis):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -79,8 +89,10 @@ class StabilityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             gmdb_forecasts (bool, optional): Whether to include the years the Global Macro
@@ -165,6 +177,10 @@ class StabilityEconomics:
 
         Also known as: currency collapse, exchange rate crisis dummy.
 
+        Data source:
+        - Global Macro Database, Currency crisis (CurrencyCrisis):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -172,8 +188,10 @@ class StabilityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             gmdb_forecasts (bool, optional): Whether to include the years the Global Macro
@@ -256,6 +274,10 @@ class StabilityEconomics:
 
         Also known as: banking panic, financial crisis dummy, systemic banking crisis.
 
+        Data source:
+        - Global Macro Database, Banking crisis (BankingCrisis):
+          https://www.globalmacrodata.com/documentation.html
+
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -263,8 +285,10 @@ class StabilityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Economics class.
             gmdb_forecasts (bool, optional): Whether to include the years the Global Macro
@@ -372,6 +396,10 @@ class StabilityEconomics:
 
         Also known as: credit gap, Basel gap, credit-to-GDP deviation from trend.
 
+        Data source:
+        - Bank for International Settlements, Credit-to-GDP gaps (WS_CREDIT_GAP):
+          https://data.bis.org/topics/CREDIT_GAPS
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
@@ -381,8 +409,10 @@ class StabilityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -482,6 +512,10 @@ class StabilityEconomics:
 
         Also known as: DSR, debt service burden, debt service-to-income ratio.
 
+        Data source:
+        - Bank for International Settlements, Debt service ratios (WS_DSR):
+          https://data.bis.org/topics/DSR
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             borrowers (str, optional): The borrowing sector. Options are: "private" (households and
@@ -495,8 +529,10 @@ class StabilityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -604,6 +640,10 @@ class StabilityEconomics:
         Also known as: total credit to GDP, debt to GDP by sector, private debt to GDP,
         leverage ratio of the economy.
 
+        Data source:
+        - Bank for International Settlements, Total credit to the non-financial sector (WS_TC):
+          https://data.bis.org/topics/TOTAL_CREDIT
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             borrowers (str, optional): The borrowing sector. Options are: "private" (households and
@@ -618,8 +658,10 @@ class StabilityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -672,6 +714,149 @@ class StabilityEconomics:
             rolling=rolling,
             transform=transform,
             trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            countries=countries,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_credit_impulse(
+        self,
+        countries: list[str] | str | None = None,
+        borrowers: str = "private",
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the credit impulse of a variety of countries: the change in the flow of new credit as a share of GDP, a
+        leading indicator of private demand.
+
+        Spending follows new borrowing, not the stock of debt, so GDP growth moves with the change in the flow of
+        credit. Biggs, Mayer and Pick (2009) show that this explains recoveries without credit growth: demand recovers
+        once borrowing stops falling, while the stock of credit still shrinks. China's credit impulse is followed as
+        a lead of its demand for commodities and imports.
+
+        For more information, see the following paper:
+
+        - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
+          No. 218.
+
+        The formula is as follows, with X(t-4) the value four quarters earlier:
+
+        - New Credit = Credit - Credit(t-4)
+        - Credit Impulse = New Credit / GDP - New Credit(t-4) / GDP(t-4)
+
+        The new credit is that of the last year, against the GDP of that year, and the impulse compares it with the
+        year before, the year-over-year impulse of Biggs. Credit is the Bank for International Settlements' total
+        credit to the non-financial sector (get_credit_to_gdp_ratio) in national currency, adjusted for breaks, from
+        all lenders; GDP is the sum of the last four quarters that the BIS divides it by, taken from its credit-to-GDP
+        ratio, which it rounds to a tenth of a percentage point, so GDP is exact to about a twentieth of a percent.
+        Quarterly, for around 45 economies.
+
+        See definition: https://data.bis.org/topics/TOTAL_CREDIT
+
+        Also known as: credit impulse, change in new credit, credit flow, second derivative of credit, Chinese credit
+        impulse.
+
+        Data source:
+        - Bank for International Settlements, Total credit to the non-financial sector (WS_TC):
+          https://data.bis.org/topics/TOTAL_CREDIT
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            borrowers (str, optional): The borrowing sector. Options are: "private" (households and
+                non-financial corporations), "households" (households), "corporations" (non-financial
+                corporations), "government" (the government, at nominal value), "non_financial" (all three
+                together). Defaults to "private".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of quarterly impulses before the start date, so a longer
+                window needs an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The quarterly credit impulse as a decimal fraction of GDP (0.02 for 2% of GDP), with a
+            column per country.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2024-01-01', end_date="2025-12-31")
+
+        economics.get_credit_impulse(countries=['United States', 'Euro Area', 'China', 'Japan'])
+        ```
+
+        Which returns:
+
+        |        |   United States |   Euro Area |   China |   Japan |
+        |:-------|----------------:|------------:|--------:|--------:|
+        | 2024Q1 |         -0.0339 |     -0.0333 | -0.0221 |  0.0169 |
+        | 2024Q2 |         -0.0123 |     -0.0149 | -0.0248 |  0.015  |
+        | 2024Q3 |          0.002  |      0.0043 | -0.0211 | -0.0175 |
+        | 2024Q4 |         -0.0043 |      0.0035 | -0.0195 | -0.0074 |
+        | 2025Q1 |         -0.0059 |      0.0162 | -0.0172 | -0.0299 |
+        | 2025Q2 |         -0.0108 |      0.009  | -0.0102 | -0.0203 |
+        | 2025Q3 |         -0.0125 |      0.0094 | -0.0184 |  0.0369 |
+        | 2025Q4 |          0.0156 |      0.0068 | -0.0204 |  0.037  |
+        """
+        check_option("borrowers", borrowers, tuple(self.CREDIT_BORROWERS))
+
+        # Two years of new credit before the start date, as the impulse compares the new credit
+        # of a year with that of the year before.
+        start_date = buffered_start_date(self._start_date, "quarterly")
+        ratio_key = self.CREDIT_BORROWERS[borrowers]
+        credit_to_gdp = bis_model.get_credit_statistics(
+            "WS_TC", ratio_key, start_date, self._end_date
+        )
+        # The same series in national currency, which the BIS model divides by 100 like a percentage.
+        credit = (
+            bis_model.get_credit_statistics(
+                "WS_TC", ratio_key.replace(".770.", ".XDC."), start_date, self._end_date
+            )
+            * 100
+        )
+        shared_countries = credit.columns.intersection(credit_to_gdp.columns)
+        credit = credit[shared_countries]
+        gross_domestic_product = credit / credit_to_gdp[shared_countries].reindex(
+            credit.index
+        )
+
+        credit_impulse = credit_model.get_credit_impulse(credit, gross_domestic_product)
+
+        return finalize_dataset(
+            dataset=credit_impulse,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Credit Impulse",
+            rolling=rolling,
+            transform=transform,
             growth=growth,
             lag=lag,
             rounding=rounding,
@@ -736,6 +921,15 @@ class StabilityEconomics:
         Also known as: VIX, VSTOXX, MOVE index, volatility term structure, implied
         volatility index, fear index.
 
+        Data source:
+        - Cboe, volatility indices (VIX9D, VIX, VIX3M, VIX6M, VIX1Y, VXEEM, VVIX, VXTLT, OVX, GVZ):
+          https://www.cboe.com/us/indices/
+        - STOXX, VSTOXX sub-indices (V6I1 to V6I8):
+          https://www.stoxx.com/document/Indices/Current/HistoricalData/h_v6i1.txt
+        - FinancialModelingPrep, Index Historical Price, ICE BofA MOVE and S&P/JPX JGB VIX (^MOVE, ^SPJGBV)
+          (historical-price-eod/light):
+          https://site.financialmodelingprep.com/developer/docs/stable/index-historical-price-eod-light
+
         Args:
             markets (list[str] | str | None, optional): The markets to retrieve. Options are:
                 "US Equity", "Euro Area Equity", "Emerging Markets Equity", "US Equity
@@ -752,8 +946,10 @@ class StabilityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -943,6 +1139,13 @@ class StabilityEconomics:
         Also known as: supervisory scenarios, CCAR, DFAST, EBA stress test, adverse
         scenario, severely adverse scenario.
 
+        Data source:
+        - Federal Reserve Board, Supervisory stress test scenarios (Supervisory_Baseline, Supervisory_Severely_Adverse,
+          Historic):
+          https://www.federalreserve.gov/supervisionreg/dfast-archive.htm
+        - European Systemic Risk Board, EU-wide stress test macro-financial scenario (macrofinancialscenario):
+          https://www.esrb.europa.eu/mppa/stress/html/index.en.html
+
         Args:
             scenario (str, optional): The stress test scenario. Options are: "baseline" (the baseline
                 scenario), "adverse" (the adverse scenario, for the Federal Reserve its severely adverse
@@ -1061,6 +1264,10 @@ class StabilityEconomics:
 
         Also known as: equity risk premium, country risk premium, MRP.
 
+        Data source:
+        - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
+          https://site.financialmodelingprep.com/developer/docs/stable/market-risk-premium
+
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -1117,3 +1324,517 @@ class StabilityEconomics:
             )
 
         return market_risk_premium
+
+    @handle_errors
+    def get_ofr_financial_stress_index(
+        self,
+        period: str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the OFR Financial Stress Index: how stressed global financial markets are, daily from 2000, with the
+        contribution of credit, equity valuation, safe assets, funding and volatility, and of the United States,
+        other advanced economies and emerging markets.
+
+        The Office of Financial Research builds the index from 33 financial market variables (yield spreads,
+        valuation measures, interest rates, implied and realized volatilities) with a dynamic factor model, which
+        weights each variable by how it moves with the others, measured against its own history. Zero is average
+        stress, a positive value stress above average and a negative value stress below it; the index is the sum of
+        the contributions of its five categories, and also of its three regions. It peaked at 29 in October 2008 and
+        at 10 in March 2020.
+
+        Monin, P. J. (2017). The OFR Financial Stress Index. Office of Financial Research Working Paper 17-04.
+
+        Office of Financial Research (2023). The Transition to Alternative Reference Rates in the OFR Financial
+        Stress Index. Office of Financial Research Working Paper.
+
+        The formula is as follows:
+
+        - Financial Stress Index = Credit + Equity Valuation + Safe Assets + Funding + Volatility
+        - Financial Stress Index = United States + Other Advanced Economies + Emerging Markets
+
+        The categories are credit spreads (Credit), stock valuations (Equity Valuation), how easily financial
+        institutions can fund their activities (Funding), the valuations of assets considered stores of value
+        (Safe Assets), and implied and realized volatility in equity, credit, currency and commodity markets
+        (Volatility). Weekly, monthly, quarterly and yearly periods take the index on the last day of each period.
+
+        See definition: https://www.financialresearch.gov/financial-stress-index/
+
+        Also known as: OFR FSI, financial stress, market stress, systemic stress.
+
+        Data source:
+        - Office of Financial Research, OFR Financial Stress Index (fsi):
+          https://www.financialresearch.gov/financial-stress-index/
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "daily" (daily data), "weekly"
+                (weekly data), "monthly" (monthly data), "quarterly" (quarterly data), "yearly" (yearly data).
+                Defaults to None, which is daily, or quarterly when the Economics class was initialized with
+                quarterly=True.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 2000, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The index and the contributions to it (index points, zero is average
+            stress), indexed by date with a column each.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-05-01', end_date='2026-10-31')
+
+        economics.get_ofr_financial_stress_index(
+            period='monthly',
+            show_columns=['Financial Stress Index', 'Credit', 'Equity Valuation', 'Safe Assets', 'Funding', 'Volatility'],
+        )
+        ```
+
+        Which returns:
+
+        |         |   Financial Stress Index |   Credit |   Equity Valuation |   Safe Assets |   Funding |   Volatility |
+        |:--------|-------------------------:|---------:|-------------------:|--------------:|----------:|-------------:|
+        | 2026-05 |                   -2.976 |   -1.203 |             -0.617 |        -0.346 |    -0.07  |       -0.741 |
+        | 2026-06 |                   -2.39  |   -1.166 |             -0.609 |        -0.327 |    -0.036 |       -0.252 |
+        | 2026-07 |                   -2.568 |   -1.129 |             -0.57  |        -0.292 |    -0.034 |       -0.542 |
+        | 2026-08 |                   -2.767 |   -1.158 |             -0.584 |        -0.318 |    -0.119 |       -0.587 |
+        | 2026-09 |                   -2.349 |   -1.032 |             -0.552 |        -0.28  |    -0.153 |       -0.332 |
+        | 2026-10 |                   -1.392 |   -0.836 |             -0.47  |        -0.284 |     0.045 |        0.151 |
+        """
+        period = validate_period(
+            self._default_period(period, "daily"),
+            ["daily", "weekly", "monthly", "quarterly", "yearly"],
+            "OFR Financial Stress Index",
+        )
+
+        stress_index = resample_to_period(
+            ofr_model.get_financial_stress_index(), period
+        )
+
+        return finalize_dataset(
+            dataset=stress_index,
+            indicator_name="OFR Financial Stress Index",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_financial_conditions_index(
+        self,
+        period: str | None = None,
+        aggregation: str = "mean",
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the Chicago Fed National Financial Conditions Index (NFCI): how tight or loose US financial conditions
+        are, weekly from 1971, with the adjusted index (ANFCI) and the risk, credit, leverage and nonfinancial
+        leverage subindexes.
+
+        The NFCI is a weighted average of 105 measures of financial activity in money, debt and equity markets and
+        the traditional and shadow banking systems, estimated with a dynamic factor model. It is scaled to an average
+        of zero and a standard deviation of one since 1971: positive values are financial conditions tighter than
+        average, negative values looser than average. The adjusted index (ANFCI) removes from each measure the part
+        explained by economic activity and inflation, so a positive value is conditions tighter than the state of the
+        economy implies. The subindexes cover volatility and funding risk in the financial sector (Risk), credit
+        conditions (Credit), and debt and equity measures of leverage (Leverage); the nonfinancial leverage subindex
+        holds the leverage measures of households and nonfinancial businesses, an early sign of financial imbalances.
+
+        Brave, S., & Butters, R. A. (2011). Monitoring Financial Stability: A Financial Conditions Index Approach.
+        Economic Perspectives, 35(1), 22-43. Federal Reserve Bank of Chicago.
+
+        Brave, S., & Butters, R. A. (2012). Diagnosing the Financial System: Financial Conditions and Financial
+        Stress. International Journal of Central Banking, 8(2), 191-239.
+
+        The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
+        attribution to the Chicago Fed; it requires a FRED API key. Monthly, quarterly and yearly periods combine the
+        weeks ending in each period (by default their average, as FRED does), once all of its weeks are published.
+
+        See definition: https://www.chicagofed.org/research/data/nfci/current-data
+
+        Also known as: NFCI, ANFCI, financial conditions, Chicago Fed financial conditions index.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Financial Conditions Index (NFCI):
+          https://fred.stlouisfed.org/series/NFCI
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed Adjusted National Financial Conditions Index (ANFCI):
+          https://fred.stlouisfed.org/series/ANFCI
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed NFCI risk, credit, leverage and nonfinancial leverage
+          subindices (NFCIRISK, NFCICREDIT, NFCILEVERAGE, NFCINONFINLEVERAGE):
+          https://fred.stlouisfed.org/series/NFCIRISK
+
+        Args:
+            period (str | None, optional): The frequency of the data. Options are: "weekly" (weekly data),
+                "monthly" (monthly data), "quarterly" (quarterly data), "yearly" (yearly data). Defaults to None,
+                which is weekly, or quarterly when the Economics class was initialized with quarterly=True.
+            aggregation (str, optional): How the weeks are combined into a longer period. Options are: "mean"
+                (the average of its weeks), "max" (the highest week), "min" (the lowest week), "last" (the last
+                week). Defaults to "mean".
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1971, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The indices in standard deviations from their average, indexed by the
+            Friday each week ends (or by period), with the columns "NFCI", "ANFCI", "Risk",
+            "Credit", "Leverage" and "Nonfinancial Leverage".
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-05-01', end_date='2026-10-31', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_financial_conditions_index(period='monthly')
+        ```
+
+        Which returns:
+
+        |         |    NFCI |   ANFCI |    Risk |   Credit |   Leverage |   Nonfinancial Leverage |
+        |:--------|--------:|--------:|--------:|---------:|-----------:|------------------------:|
+        | 2026-05 | -0.5036 | -0.4782 | -0.589  |  -0.0278 |     0.2278 |                 -0.5846 |
+        | 2026-06 | -0.503  | -0.52   | -0.5908 |  -0.0298 |     0.243  |                 -0.567  |
+        | 2026-07 | -0.5226 | -0.5432 | -0.603  |  -0.04   |     0.1474 |                 -0.5398 |
+        | 2026-08 | -0.5405 | -0.5455 | -0.622  |  -0.0498 |     0.1155 |                 -0.5115 |
+        | 2026-09 | -0.5202 | -0.5025 | -0.6075 |  -0.0348 |     0.15   |                 -0.4895 |
+        | 2026-10 | -0.475  | -0.4638 | -0.5506 |  -0.0114 |     0.1238 |                 -0.469  |
+        """
+        period = validate_period(
+            self._default_period(period, "weekly"),
+            ["weekly", "monthly", "quarterly", "yearly"],
+            "National Financial Conditions Index",
+        )
+        check_option("aggregation", aggregation, ("mean", "max", "min", "last"))
+        helpers.require_fred_api_key(
+            self._fred_api_key, "the National Financial Conditions Index"
+        )
+
+        # Asked for in full, so the first period and the windows of the first rows shown do
+        # not depend on the start date.
+        weekly = fred_model.get_financial_conditions_index(
+            "1971-01-01", self._end_date, self._fred_api_key
+        )
+
+        return finalize_dataset(
+            dataset=aggregate_weekly_series(weekly, period, aggregation),
+            indicator_name="National Financial Conditions Index",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_economic_policy_uncertainty(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the Economic Policy Uncertainty index of Baker, Bloom and Davis: how much newspapers write about
+        uncertainty over economic policy, monthly for 21 countries and the world.
+
+        The index counts the newspaper articles that contain terms about the economy, about policy (such as
+        legislation, deficit, regulation or central bank) and about uncertainty. Each newspaper's monthly count is
+        divided by its number of articles, scaled to a standard deviation of one, averaged over the newspapers and
+        normalized to an average of 100 over a base period (1985 to 2009 for the United States). An index of 200 is
+        twice the attention to policy uncertainty of an average month. In the United States it reached its highest in
+        April 2025, with the tariff increases, above its peak at the start of the COVID-19 pandemic. The world index
+        is the GDP-weighted average of the national indices (Davis, 2016), with GDP at market exchange rates.
+
+        Baker, S. R., Bloom, N., & Davis, S. J. (2016). Measuring Economic Policy Uncertainty. The Quarterly Journal
+        of Economics, 131(4), 1593-1636.
+
+        Davis, S. J. (2016). An Index of Global Economic Policy Uncertainty. Macroeconomic Review, October.
+
+        The Share is that of each newspaper and month, with Articles the articles about the economy, policy and
+        uncertainty; the Scaled Share divides it by the newspaper's standard deviation of the share over the base period
+        (Share Deviation); Average Scaled Share is the average over the newspapers and Base Average its average over the
+        base period. The formula is as follows:
+
+        - Share = Articles / All Articles
+        - Scaled Share = Share / Share Deviation
+        - Economic Policy Uncertainty = 100 * Average Scaled Share / Base Average
+
+        Several national indices are built by other authors with the same method, as cited in
+        the data file (such as Arbatli, Davis, Ito and Miake (2019) for Japan and Davis, Liu and
+        Sheng (2019) for China). The United States is the news-based index of the US data file, which is published
+        a few months before the other countries are and holds the latest revision of its recent months; some recent
+        months of other countries are imputed by the authors until their newspapers are complete. The data is
+        licensed under CC BY 4.0.
+
+        See definition: https://www.policyuncertainty.com/
+
+        Also known as: EPU, policy uncertainty, economic uncertainty, global economic policy uncertainty, GEPU.
+
+        Data source:
+        - Economic Policy Uncertainty (Baker, Bloom and Davis), Global and national Economic Policy Uncertainty indices
+          (All_Country_Data, US_Policy_Uncertainty_Data):
+          https://www.policyuncertainty.com/
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include, e.g. 'United States' or
+                ['Germany', 'World']. Defaults to None, which returns all of them.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The index levels (an average of 100 over the base period), indexed by
+            month with a column per country and a "World" column.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-02-01', end_date='2026-07-31')
+
+        economics.get_economic_policy_uncertainty(
+            countries=['United States', 'United Kingdom', 'Germany', 'China', 'World']
+        )
+        ```
+
+        Which returns:
+
+        |         |   United States |   United Kingdom |   Germany |   China |   World |
+        |:--------|----------------:|-----------------:|----------:|--------:|--------:|
+        | 2026-02 |         374.192 |          195.583 |   859.851 | 337.588 | 350.906 |
+        | 2026-03 |         374.656 |          346.48  |  1213.87  | 570.774 | 445.854 |
+        | 2026-04 |         298.612 |          252.961 |  1067.49  | 330.64  | 342.433 |
+        | 2026-05 |         328.46  |          372.71  |   901.629 | 267.232 | 321.59  |
+        | 2026-06 |         269.787 |          296.896 |   940.253 | 231.453 | 282.716 |
+        | 2026-07 |         222.611 |          288.646 |   720.552 | 217.053 | 241.69  |
+        """
+        return finalize_dataset(
+            dataset=uncertainty_model.get_economic_policy_uncertainty(),
+            indicator_name="Economic Policy Uncertainty",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            countries=countries,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_geopolitical_risk_index(
+        self,
+        countries: list[str] | str | None = None,
+        measure: str = "index",
+        historical: bool = False,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the Geopolitical Risk (GPR) index of Caldara and Iacoviello: how much leading newspapers write about wars,
+        terrorism and tensions between states, monthly from 1985 (or 1900), with its threats and acts and the share
+        of articles about each of 44 countries.
+
+        The index counts the articles of ten US, British and Canadian newspapers (three for the historical index from
+        1900) that mention adverse geopolitical events or risks in eight categories, as a share of all articles. The
+        threats index covers war threats, peace threats, military buildups, nuclear threats and terror threats; the
+        acts index the beginning and escalation of wars and terror acts. The index is normalized to an average of 100
+        over 1985 to 2019 (1900 to 2019 for the historical index); it peaked after the attacks of 11 September 2001,
+        in the Gulf War of 1991, at the start of the Iraq war in 2003 and at the Russian invasion of Ukraine in 2022.
+        The share per country counts the articles that also mention the country or its largest cities.
+
+        Caldara, D., & Iacoviello, M. (2022). Measuring Geopolitical Risk. American Economic Review, 112(4),
+        1194-1225.
+
+        The Share is that of each month, with Articles the articles about geopolitical risk, Base Average the average
+        share over 1985 to 2019 and Country Articles the articles about geopolitical risk that mention the country. The
+        formula is as follows:
+
+        - Share = Articles / All Articles
+        - Geopolitical Risk Index = 100 * Share / Base Average
+        - Country Share = Country Articles / All Articles
+
+        The data is downloaded from https://www.matteoiacoviello.com/gpr.htm and is open access
+        under the Creative Commons BY license, crediting the authors and the website.
+
+        See definition: https://www.matteoiacoviello.com/gpr.htm
+
+        Also known as: GPR, geopolitical risk, war risk, geopolitical threats, geopolitical acts.
+
+        Data source:
+        - Geopolitical Risk Index (Caldara and Iacoviello), Geopolitical Risk Index and its country shares (GPR, GPRH):
+          https://www.matteoiacoviello.com/gpr.htm
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the share of articles, e.g.
+                'Russia' or ['Israel', 'World']. Defaults to None, which returns all of them. The index has the
+                World only.
+            measure (str, optional): What to return. Options are: "index" (the world index with its threats and
+                acts), "share" (the share of articles about geopolitical risk, for the world and per country, as a
+                decimal). Defaults to "index".
+            historical (bool, optional): Whether to return the historical index from 1900, based on three
+                newspapers, rather than the recent index from 1985, based on ten. Defaults to False.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The index levels (an average of 100 over the base period) with a
+            "World", "World Threats" and "World Acts" column, or the shares of articles as
+            decimals with a column per country and a "World" column, indexed by month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date='2026-06-01', end_date='2026-11-30')
+
+        economics.get_geopolitical_risk_index()
+        ```
+
+        Which returns:
+
+        |         |   World |   World Threats |   World Acts |
+        |:--------|--------:|----------------:|-------------:|
+        | 2026-06 | 178     |         212.192 |      184.131 |
+        | 2026-07 | 168.686 |         192.279 |      181.617 |
+        | 2026-08 | 125.746 |         139.015 |      127.285 |
+        | 2026-09 | 156.369 |         181.973 |      154.822 |
+        | 2026-10 | 159.205 |         165.463 |      173.762 |
+        | 2026-11 | 119.036 |         133.369 |      113.275 |
+        """
+        check_option("measure", measure, ("index", "share"))
+
+        geopolitical_risk = uncertainty_model.get_geopolitical_risk(historical)
+
+        if not geopolitical_risk.empty:
+            geopolitical_risk = geopolitical_risk[
+                "Index" if measure == "index" else "Share"
+            ]
+
+        return finalize_dataset(
+            dataset=geopolitical_risk,
+            indicator_name="Geopolitical Risk Index",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            countries=countries if measure == "share" else None,
+            dropna=True,
+        )

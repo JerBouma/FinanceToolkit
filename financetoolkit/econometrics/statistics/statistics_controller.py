@@ -7,7 +7,11 @@ from typing import Literal
 import pandas as pd
 
 from financetoolkit.econometrics.helpers import BENCHMARK_TICKER, calculate_per_series
-from financetoolkit.econometrics.statistics import entropy_model, statistics_model
+from financetoolkit.econometrics.statistics import (
+    entropy_model,
+    spectral_model,
+    statistics_model,
+)
 from financetoolkit.helpers import calculate_per_window, handle_portfolio
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -30,7 +34,7 @@ logger = get_logger()
 @track_sources
 class StatisticsEconometrics:
     """
-    Statistics of a series, over its full history or a rolling window: the rolling linear regression and slope, the correlation with another series, the percentile (the median by default), percent rank, z-score, mean absolute deviation and standard error, and the entropies and complexity of a series: sample, approximate, permutation, spectral, SVD, Shannon, Lempel-Ziv, Kontoyiannis and share entropy, the Lempel-Ziv complexity and the Hjorth parameters.
+    Statistics of a series, over its full history or a rolling window: the rolling linear regression and slope, the correlation with another series, the percentile (the median by default), percent rank, z-score, mean absolute deviation and standard error, and the entropies and complexity of a series: sample, approximate, permutation, spectral, SVD, Shannon, Lempel-Ziv, Kontoyiannis and share entropy, the Lempel-Ziv complexity and the Hjorth parameters, and the spectral density and coherence.
     """
 
     @handle_portfolio
@@ -62,11 +66,15 @@ class StatisticsEconometrics:
         The formula is as follows, with time x = 0, ..., window - 1 from the oldest price of the
         window to the latest:
 
-        - Slope (b1) = Sum((x - Mean(x)) * (Close - Mean(Close))) / Sum((x - Mean(x))^2)
-        - Intercept (b0) = Mean(Close) - b1 * Mean(x), the line at the oldest period of the window
-        - Linear Regression = b0 + b1 * (window - 1), the line at the latest period
-        - Time Series Forecast = b0 + b1 * window, the line one period ahead
-        - Angle = arctan(b1) in degrees
+        - b_1 = sum((x - mean(x)) * (Close - mean(Close))) / sum((x - mean(x))^2)
+        - b_0 = mean(Close) - b_1 * mean(x)
+        - Linear Regression = b_0 + b_1 * (`window` - 1)
+        - Time Series Forecast = b_0 + b_1 * `window`
+        - Angle = arctan(b_1) * 180 / pi
+
+        with the Slope b_1 and the Intercept b_0, the line at the oldest period of the window.
+        The Linear Regression is the line at the latest period, the Time Series Forecast the
+        line one period ahead and the Angle is in degrees.
 
         For more information, see the following sources:
 
@@ -177,8 +185,8 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Slope = (Close - Close(t - window)) / window
-        - Angle = arctan(Slope) in degrees
+        - Slope = (Close - Close(t-window)) / `window`
+        - Angle = arctan(Slope) * 180 / pi
 
         The slope over one period is the change from the previous close. Only the two ends of
         the window count: the least-squares slope, which uses every price of the window, is the
@@ -276,6 +284,7 @@ class StatisticsEconometrics:
         rounding: int | None = None,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        lags: int | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
         Calculate the Pearson Correlation of every series with another: how closely they move
@@ -296,16 +305,25 @@ class StatisticsEconometrics:
         with X the `column` series of each asset and Y that of `against`, over the whole sample
         or over every rolling window.
 
+        With `lags`, it is the cross-correlation, the correlation with `against` shifted
+        forward or back, which shows which of the two leads:
+
+        - ρ(k) = Corr(Xₜ, Yₜ₊ₖ) for k = -`lags`..`lags`, over the dates where both exist; a large ρ(k)
+          at a positive k means the asset moves first and `against` follows k periods later
+
         For more information, see the following sources:
 
         - Pearson, K. (1895). "Notes on Regression and Inheritance in the Case of Two Parents."
           Proceedings of the Royal Society of London, 58, 240-242.
+        - Box, G.E.P. and Jenkins, G.M. (1970). "Time Series Analysis: Forecasting and
+          Control." Holden-Day, chapter 11.
 
         Referenced against:
         - TA-Lib, CORREL: https://ta-lib.org/functions/correl.html
         - pandas-ta-classic, correl: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/correl.py#L11
 
-        Also known as: CORREL, Pearson correlation coefficient, rolling correlation, correlation with the benchmark.
+        Also known as: CORREL, Pearson correlation coefficient, rolling correlation, correlation with the benchmark,
+        cross-correlation, CCF, lead-lag correlation.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -333,11 +351,13 @@ class StatisticsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            lags (int | None, optional): The largest lag of the cross-correlation, in both
+                directions. Defaults to None, which correlates the series on the same dates.
 
         Returns:
             pd.Series | pd.DataFrame:
-            The correlation between -1 and 1 per asset, or with `rolling` per date (a column per
-            asset). The series it is correlated with is left out, as its correlation with itself
+            The correlation between -1 and 1 per asset, with `rolling` per date (a column per
+            asset) or with `lags` per lag (a column per asset). The series it is correlated with is left out, as its correlation with itself
             is 1.
 
         Notes:
@@ -405,6 +425,25 @@ class StatisticsEconometrics:
         if not include_benchmark:
             others.pop(BENCHMARK_TICKER, None)
 
+        if lags is not None:
+            if rolling is not None or lags < 1:
+                raise InvalidArgumentError(
+                    "lags takes a positive number of periods and no rolling window."
+                )
+
+            cross_correlation = {}
+            for name, other in others.items():
+                # Shifted along the dates both have, so a lag is a period of both.
+                pair = pd.concat([data[name], other], axis=1).dropna()
+                cross_correlation[name] = statistics_model.get_cross_correlation(
+                    pair.iloc[:, 0], pair.iloc[:, 1], lags
+                )
+
+            return apply_rounding(
+                pd.DataFrame(cross_correlation),
+                rounding if rounding is not None else self._rounding,
+            )
+
         correlation = {}
         for name, other in others.items():
             # Over the dates both have a value, so neither counts the other's holidays.
@@ -454,11 +493,16 @@ class StatisticsEconometrics:
         The formula is as follows, per method, with n the number of observations of the whole
         sample or of the rolling window:
 
-        - Linear: interpolated between the two values around position percentile * (n - 1) of
-          the sorted values, counting from 0 (Hyndman and Fan's definition 7); the 0.5
-          percentile is the median, the middle value or the mean of the two middle values
-        - Nearest rank: the k-th smallest value, k = ceil(percentile * n) (Hyndman and Fan's
-          definition 1)
+        - Position = `percentile` * (n - 1)
+        - Linear = y_j + (Position - j) * (y_{j+1} - y_j)
+        - where j = floor(Position)
+        - Nearest Rank = y_{k-1}
+        - where k = ceil(`percentile` * n)
+
+        with y_0 <= ... <= y_(n - 1) the sorted values, positions counted from 0. Linear
+        interpolates between the two values around the position (Hyndman and Fan's definition
+        7); the 0.5 percentile is the median, the middle value or the mean of the two middle
+        values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
 
         For more information, see the following sources:
 
@@ -580,9 +624,11 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Percent Rank = Count(Close(t - i) < Close(t), i = 1, ..., window) / window
+        - Percent Rank = sum(i=1..`window`, I_i) / `window`
+        - I_i = 1 if Close(t - i) < Close(t)
+        - I_i = 0 if Close(t - i) >= Close(t)
 
-        with window = n - 1, every earlier observation, over the full history.
+        with `window` = n - 1, every earlier observation, over the full history.
 
         For more information, see the following sources:
 
@@ -803,7 +849,7 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Mean Absolute Deviation = Mean(|Close(t - i) - Mean(Close)|, i = 0, ..., n - 1)
+        - Mean Absolute Deviation = sum(i=0..n-1, abs(Close(t - i) - mean(Close))) / n
 
         with n the number of observations of the full history or of the rolling window, and
         the average of those same observations.
@@ -1359,10 +1405,10 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - c(N) = the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols
         - Normalized c(N) = c(N) * log_k(N) / N
 
-        with k the number of possible symbols: 2 for the binary encoding, the number of bins for
+        with c(N) the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols and
+        k the number of possible symbols: 2 for the binary encoding, the number of bins for
         the quantile encoding and the number of distinct symbols for the sigma encoding.
 
         For more information, see the following sources:
@@ -1490,12 +1536,13 @@ class StatisticsEconometrics:
 
         The formula is as follows:
 
-        - Activity = Var(x)
-        - Mobility = Sqrt(Var(dx) / Var(x))
-        - Complexity = Sqrt(Var(d2x) / Var(dx)) / Mobility
-        - Zero Crossings = the number of sign changes of x, values of exactly 0 skipped
+        - Activity = var(x)
+        - Mobility = sqrt(var(D_1) / var(x))
+        - Complexity = sqrt(var(D_2) / var(D_1)) / Mobility
 
-        with dx the first and d2x the second differences and Var the sample variance (ddof=1).
+        with D_1 the first and D_2 the second differences of x and var the sample variance
+        (ddof=1). The Zero Crossings are the number of sign changes of x, values of exactly 0
+        skipped.
 
         For more information, see the following sources:
 
@@ -1576,4 +1623,282 @@ class StatisticsEconometrics:
 
         return apply_rounding(
             hjorth_parameters, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_spectral_density(
+        self,
+        method: Literal["periodogram", "welch"] = "periodogram",
+        period: str | None = None,
+        column: str = "Return",
+        segment_length: int | None = None,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the spectral density of every series: how much of its variance comes from
+        cycles of each length, so a peak marks a cycle in the series.
+
+        The spectral density splits the variance of a series over frequencies, from slow
+        cycles (frequency near 0) to the fastest one that can be seen, every other period
+        (0.5). A frequency f is a cycle of 1 / f periods: 0.25 on quarterly data is a yearly
+        season and 0.02 to 0.17 on quarterly data the business cycle of 1.5 to 12 years. Returns
+        without memory have a flat density; a peak at a frequency shows a cycle, and a density
+        that rises towards 0 shows persistence (see `get_long_memory_test`).
+
+        The formula for the periodogram (Schuster, 1898) is as follows:
+
+        - X_k = sum(t=0..n-1, (x_t - bar(x)) * exp(-2 * pi * i * k * t / n))
+        - f_k = k / n
+        - P(f_k) = 2 * abs(X_k)^2 / n
+
+        for k = 0, ..., floor(n / 2), with x_t the `column` series (Return by default) and i the
+        imaginary unit. The density is one-sided (the frequency 0 and, for an even n, 0.5 are
+        not doubled), so the density summed over the frequencies and divided by n equals the
+        variance (with n in the denominator).
+
+        The formula for Welch's averaged periodogram (Welch, 1967) is as follows:
+
+        - w_t = 0.5 - 0.5 * cos(2 * pi * t / L)
+        - P(f_k) = 2 / (S * sum(t=0..L-1, w_t^2)) * sum(s=1..S, abs(sum(t=0..L-1, w_t * (x_t - bar(x_s)) * exp(-2 * pi * i * k * t / L)))^2)
+        - f_k = k / L
+
+        over the S segments of L values (`segment_length`, 256 by default) that overlap by
+        half, each with its mean bar(x_s) removed and tapered by the Hann window w_t.
+
+        The periodogram is unbiased but noisy at every frequency, however long the sample;
+        Welch's estimate trades frequency resolution (1 / L) for a much lower variance.
+
+        For more information, see the following sources:
+
+        - Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
+        - Schuster, A. (1898). "On the investigation of hidden periodicities with application
+          to a supposed 26 day period of meteorological phenomena." Terrestrial Magnetism, 3(1),
+          13-41.
+        - Welch, P.D. (1967). "The use of fast Fourier transform for the estimation of power
+          spectra: A method based on time averaging over short, modified periodograms." IEEE
+          Transactions on Audio and Electroacoustics, 15(2), 70-73.
+
+        Also known as: power spectrum, spectrum, periodogram, Welch, frequency domain, spectral
+        analysis, cycles.
+
+        Referenced against:
+        - scipy, signal.periodogram (periodogram): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.periodogram.html
+        - scipy, signal.welch (Welch): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html
+
+        Args:
+            method (str, optional): The estimator. Options are: "periodogram" (periodogram), "welch"
+                (Welch's averaged periodogram). Defaults to "periodogram".
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column. Defaults to "Return".
+            segment_length (int | None, optional): The values per segment of Welch's estimate.
+                Defaults to None, which takes 256 (or every value of a shorter series).
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
+                Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The density per frequency (cycles per period, from 0 to 0.5), a column
+            per asset.
+
+        Notes:
+        - Each series uses its own dates, so series of different lengths have periodograms at
+          different frequencies (missing for the others); Welch's estimate with the same segment
+          length shares them.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.econometrics.get_spectral_density(method="welch", period="weekly").head(5)
+        ```
+
+        Which returns:
+
+        |   Frequency |   AAPL |   MSFT |
+        |------------:|-------:|-------:|
+        |  0          | 0.0005 | 0      |
+        |  0.00390625 | 0.0024 | 0.0011 |
+        |  0.0078125  | 0.0012 | 0.0018 |
+        |  0.0117188  | 0.0017 | 0.0009 |
+        |  0.015625   | 0.0035 | 0.0012 |
+        """
+        check_option("method", method, ["periodogram", "welch"])
+        period = period if period else "daily"
+        data = self._filter_benchmark(
+            self._get_series_column(period, column), include_benchmark=include_benchmark
+        )
+
+        densities = {}
+        for ticker in data.columns:
+            try:
+                densities[ticker] = spectral_model.get_spectral_density(
+                    data[ticker], method=method, segment_length=segment_length
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning("No spectral density for %s: %s", ticker, error)
+
+        if not densities:
+            raise ValueError(
+                "None of the assets has enough data for a spectral density."
+            )
+
+        return apply_rounding(
+            pd.DataFrame(densities),
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_coherence(
+        self,
+        period: str | None = None,
+        column: str = "Return",
+        against: str | None = None,
+        segment_length: int | None = None,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the coherence and phase of every series with another: how strongly the two move
+        together at each cycle length, a correlation per frequency, and which one leads.
+
+        Two series can be unrelated from day to day and still share their slow cycles, or the
+        other way around; the coherence separates the two. It is near 1 at the frequencies where
+        one series is a linear filter of the other (the same cycle, possibly shifted) and near 0
+        where they are unrelated. The phase is the shift of the shared cycle: a negative phase at
+        frequency f means the other series lags by -Phase / (2πf) periods.
+
+        The formula is as follows:
+
+        - S_xy(f_k) = 2 / (S * sum(w_t^2)) * sum(s=1..S, Conj(X_s(f_k)) * Y_s(f_k))
+        - Coherence(f) = abs(S_xy(f))^2 / (S_xx(f) * S_yy(f))
+        - Phase(f) = Arg(S_xy(f))
+
+        with S_xx, S_yy and S_xy Welch's (1967) estimates of the spectral densities of x (the
+        series, `column`, Return by default) and y (the series it is compared with) and of
+        their cross-spectrum, over the S segments of L values (`segment_length`) that overlap
+        by half, each with its mean removed and tapered by a Hann window w_t; Conj is the
+        complex conjugate. The coherence lies between 0 and 1 and the phase, the angle Arg of
+        the cross-spectrum, is in radians between -pi and pi.
+
+        A single segment always gives a coherence of 1, so the default segment is 256 values or,
+        for a shorter sample, half of it (three segments).
+
+        For more information, see the following sources:
+
+        - Granger, C.W.J. and Hatanaka, M. (1964). "Spectral Analysis of Economic Time Series."
+          Princeton University Press.
+        - Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
+
+        Also known as: spectral coherence, coherency, squared coherence, cross-spectrum,
+        cross-spectral analysis, phase spectrum, lead-lag by frequency.
+
+        Referenced against:
+        - scipy, signal.coherence: https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.coherence.html
+        - scipy, signal.csd (phase): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.csd.html
+
+        Args:
+            period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
+                "daily".
+            column (str, optional): The historical data column. Defaults to "Return".
+            against (str | None, optional): The series to compare every other series with, a
+                ticker of the Toolkit or a series of the data. Defaults to None, which takes the
+                Benchmark, or the second series when there is no Benchmark.
+            segment_length (int | None, optional): The values per segment of the Welch estimates.
+                Defaults to None, which takes 256 (or half of a shorter sample).
+            include_benchmark (bool, optional): Whether to include "Benchmark" among the assets
+                compared. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per asset the Coherence and Phase with the series it is compared with,
+            per frequency (cycles per period, from 0 to 0.5), over the dates both have.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2016-01-01",
+            end_date="2025-12-31",
+        )
+
+        coherence = toolkit.econometrics.get_coherence(period="weekly", segment_length=52)
+
+        coherence["AAPL"].head(5)
+        ```
+
+        Which returns:
+
+        |   Frequency |   Coherence |   Phase |
+        |------------:|------------:|--------:|
+        |   0         |      0.5547 |  0      |
+        |   0.0192308 |      0.5225 |  0.2078 |
+        |   0.0384615 |      0.4737 |  0.2658 |
+        |   0.0576923 |      0.6197 |  0.0298 |
+        |   0.0769231 |      0.5831 | -0.0916 |
+        """
+        period = period if period else "daily"
+        data = self._get_series_column(period, column)
+        series = list(data.columns)
+
+        if against is None:
+            against = (
+                BENCHMARK_TICKER
+                if BENCHMARK_TICKER in series
+                else series[1] if len(series) > 1 else None
+            )
+        check_option("against", against, series)
+
+        compared = [
+            name
+            for name in series
+            if name != against and (include_benchmark or name != BENCHMARK_TICKER)
+        ]
+
+        coherences = {}
+        for ticker in compared:
+            try:
+                coherences[ticker] = spectral_model.get_coherence(
+                    data[ticker], data[against], segment_length=segment_length
+                )
+            except InvalidArgumentError:
+                raise
+            except ValueError as error:
+                logger.warning(
+                    "No coherence for %s with %s: %s", ticker, against, error
+                )
+
+        if not coherences:
+            raise ValueError(f"No series has enough dates in common with {against}.")
+
+        return apply_rounding(
+            pd.concat(coherences, axis=1),
+            rounding if rounding is not None else self._rounding,
         )

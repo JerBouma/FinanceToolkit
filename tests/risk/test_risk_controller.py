@@ -511,6 +511,8 @@ def test_get_hill_estimator(recorder, risk_module):
     recorder.capture(
         risk_module.get_hill_estimator(period="yearly", tail="right", k=0.15)
     )
+    recorder.capture(risk_module.get_hill_estimator(method="moment"))
+    recorder.capture(risk_module.get_hill_estimator(method="pickands", k=0.05))
 
 
 def test_get_amihud_illiquidity(recorder, risk_module):
@@ -654,6 +656,13 @@ def test_get_ulcer_index_weekly_has_values(risk_module):
     ulcer_index = risk_module.get_ulcer_index(period="weekly")
 
     assert ulcer_index.iloc[1:].notna().all().all()
+
+
+def test_get_value_at_risk_expectile(recorder, risk_module):
+    recorder.capture(risk_module.get_value_at_risk(method="expectile"))
+    recorder.capture(
+        risk_module.get_value_at_risk(method="expectile", alpha=0.01, period="monthly")
+    )
 
 
 def test_get_value_at_risk_cf_is_not_a_distribution(risk_module):
@@ -958,6 +967,50 @@ def test_get_idiosyncratic_volatility(recorder, risk_module, monkeypatch):
         risk_module.get_idiosyncratic_volatility(
             period="quarterly", rolling=4, annualize=True
         )
+    )
+
+    # The q-factors of global-q.org in the same way.
+    q_factors = factors.rename(columns={"Mkt-RF": "MKT", "SMB": "ME", "HML": "IA"})
+    q_factors["ROE"] = rng.normal(0, 0.01, len(dates))
+    monkeypatch.setattr(
+        "financetoolkit.performance.factor_data_model.obtain_q_factor_dataset",
+        lambda: q_factors,
+    )
+    recorder.capture(risk_module.get_idiosyncratic_volatility(model="q"))
+
+    with pytest.raises(InvalidArgumentError, match="US stocks only"):
+        risk_module.get_idiosyncratic_volatility(model="q", region="Japan")
+
+
+def test_get_idiosyncratic_skewness(recorder, risk_module, monkeypatch):
+    dates = risk_module._historical_data["daily"].index
+    rng = np.random.default_rng(12)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, (len(dates), 4)),
+        index=dates,
+        columns=["Mkt-RF", "SMB", "HML", "RF"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        "financetoolkit.performance.performance_model."
+        "obtain_fama_and_french_three_factor_dataset",
+        lambda region="United States": factors,
+    )
+
+    skewness = risk_module.get_idiosyncratic_skewness(rounding=10)
+    recorder.capture(skewness)
+    recorder.capture(risk_module.get_idiosyncratic_skewness(model="capm"))
+
+    # The skewness of the residuals of the regression of one month.
+    returns = risk_module._historical_data["daily"]["Return"]["AAPL"]
+    month = returns.index.asfreq("M") == pd.Period("2021-06", "M")
+    design = np.column_stack(
+        [np.ones(month.sum()), factors.loc[month, ["Mkt-RF", "SMB", "HML"]]]
+    )
+    target = (returns - 0.0001)[month]
+    residuals = target - design @ np.linalg.lstsq(design, target, rcond=None)[0]
+    assert np.isclose(
+        skewness.loc["2021-06", "AAPL"], pd.Series(residuals).skew(), atol=1e-8
     )
 
 
@@ -1747,6 +1800,23 @@ def test_get_conditional_value_at_risk_garch(recorder, risk_module):
     )
 
 
+def test_get_value_at_risk_filtered_historic(recorder, risk_module):
+    var = risk_module.get_value_at_risk(method="filtered_historic")
+    cvar = risk_module.get_conditional_value_at_risk(method="filtered_historic")
+    assert (cvar < var).all()
+    recorder.capture(var)
+    recorder.capture(cvar)
+    # The empirical quantile of the standardized residuals can move to a neighbouring
+    # observation when another libm or BLAS tips the GARCH fit, hence two decimals.
+    recorder.capture(
+        risk_module.get_value_at_risk(
+            method="filtered_historic", alpha=0.01, rolling=200, refit_every=63
+        )
+        .iloc[::21]
+        .round(2)
+    )
+
+
 def test_get_acerbi_szekely_test_garch(recorder, risk_module):
     recorder.capture(
         risk_module.get_acerbi_szekely_test(method="garch", refit_every=63)
@@ -2171,3 +2241,205 @@ def test_get_mean_excess_function(recorder, risk_module):
 
     with pytest.raises(InvalidArgumentError, match="quantiles"):
         risk_module.get_mean_excess_function(quantiles=[90])
+
+
+def test_get_absorption_ratio(recorder, risk_module):
+    absorption_ratio = risk_module.get_absorption_ratio(window=250, long_window=100)
+    recorder.capture(absorption_ratio.iloc[-10:])
+
+    # Two tickers give one eigenvector; the benchmark is left out.
+    returns = risk_module._historical_data["daily"]["Return"][["AAPL", "MSFT"]].dropna()
+    covariance = np.cov(
+        returns.to_numpy()[-250:],
+        rowvar=False,
+        aweights=0.5 ** (np.arange(250)[::-1] / 250),
+    )
+    eigenvalues = np.sort(np.linalg.eigvalsh(covariance))[::-1]
+
+    assert list(absorption_ratio.columns) == ["Absorption Ratio", "Standardized Shift"]
+    assert np.isclose(
+        risk_module.get_absorption_ratio(window=250, rounding=10)[
+            "Absorption Ratio"
+        ].iloc[-1],
+        eigenvalues[0] / eigenvalues.sum(),
+    )
+
+
+def test_get_financial_turbulence(recorder, risk_module):
+    turbulence = risk_module.get_financial_turbulence(minimum_periods=300)
+    recorder.capture(turbulence.iloc[-10:])
+
+    assert list(turbulence.columns) == [
+        "Turbulence",
+        "Magnitude Surprise",
+        "Correlation Surprise",
+    ]
+    assert turbulence.iloc[-1].notna().all()
+
+
+def test_systemic_risk_measures_need_two_tickers(risk_module, monkeypatch):
+    risk = copy.copy(risk_module)
+    monkeypatch.setattr(risk, "_tickers", ["AAPL", "Benchmark"])
+
+    assert risk.get_absorption_ratio().empty
+
+
+@pytest.mark.parametrize(
+    ("name", "kwargs", "expected"),
+    [
+        (
+            "get_pain_index",
+            {},
+            risk_model.get_pain_index,
+        ),
+        (
+            "get_ulcer_index",
+            {"window": 3},
+            lambda r: risk_model.get_ui(r, 3),
+        ),
+        (
+            "get_mean_absolute_deviation",
+            {},
+            lambda r: (r - r.mean()).abs().mean(),
+        ),
+        (
+            "get_coefficient_of_variation",
+            {},
+            lambda r: r.std() / r.mean(),
+        ),
+        (
+            "get_maximum_drawdown_duration",
+            {},
+            risk_model.get_max_drawdown_duration,
+        ),
+        (
+            "get_maximum_drawdown_recovery_time",
+            {},
+            risk_model.get_max_drawdown_recovery_time,
+        ),
+    ],
+)
+def test_the_last_rolling_value_is_the_risk_measure_of_the_last_returns(
+    risk_module, name, kwargs, expected
+):
+    rolling = getattr(risk_module, name)(
+        period="monthly", rolling=12, rounding=10, **kwargs
+    )
+    returns = risk_module._historical_data["monthly"]["Return"]
+    last_returns = returns.loc[: rolling.index[-1]].dropna().iloc[-12:]
+
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        expected(last_returns).astype(float).round(10),
+        check_names=False,
+    )
+
+
+def test_the_last_rolling_amihud_illiquidity_is_that_of_the_last_returns(risk_module):
+    rolling = risk_module.get_amihud_illiquidity(period="monthly", rolling=12)
+    monthly = risk_module._historical_data["monthly"]
+    last = monthly.loc[: rolling.index[-1]].iloc[-12:]
+
+    pd.testing.assert_series_equal(
+        rolling.iloc[-1],
+        (
+            (last["Return"].abs() / (last["Close"] * last["Volume"])).mean() * 1_000_000
+        ).round(4),
+        check_names=False,
+    )
+
+
+@pytest.mark.parametrize(("period", "rolling"), [("monthly", 6), ("daily", 63)])
+def test_the_rolling_drawdowns_and_dispersion_of_a_stock_ignore_a_cryptocurrency_next_to_it(
+    period, rolling
+):
+    mixed = _weekend_risk()
+    alone = _weekend_risk(tickers=("SPY",))
+
+    for name in (
+        "get_pain_index",
+        "get_ulcer_index",
+        "get_mean_absolute_deviation",
+        "get_coefficient_of_variation",
+        "get_maximum_drawdown_duration",
+        "get_maximum_drawdown_recovery_time",
+    ):
+        result = getattr(mixed, name)(period=period, rolling=rolling)["SPY"].dropna()
+        assert not result.empty, name
+        pd.testing.assert_series_equal(
+            result,
+            getattr(alone, name)(period=period, rolling=rolling)["SPY"].dropna(),
+            rtol=1e-12,
+        )
+
+
+def test_get_price_impact_liquidity_measures(recorder, risk_module):
+    for method in (
+        "pastor_stambaugh",
+        "amivest",
+        "return_to_turnover",
+        "invariance",
+        "martin",
+        "hui_heubel",
+    ):
+        recorder.capture(risk_module.get_price_impact(method=method))
+    recorder.capture(
+        risk_module.get_price_impact(
+            method="pastor_stambaugh", period="quarterly", rolling=2
+        )
+    )
+    with pytest.raises(InvalidArgumentError):
+        risk_module.get_price_impact(method="hui_heubel", rolling=2)
+
+
+def test_the_amivest_ratio_is_the_dollar_volume_per_absolute_return(risk_module):
+    amivest = risk_module.get_price_impact(method="amivest", scale=1, rounding=10)
+    returns = risk_module._historical_data["daily"]["Return"]["AAPL"]
+    dollar_volume = (
+        risk_module._historical_data["daily"]["Close"]["AAPL"]
+        * risk_module._historical_data["daily"]["Volume"]["AAPL"]
+    )
+    month = returns.index.asfreq("M") == pd.Period("2021-03", "M")
+    expected = dollar_volume[month & returns.notna()].sum() / returns[month].abs().sum()
+
+    assert amivest.loc[pd.Period("2021-03", "M"), "AAPL"] == pytest.approx(expected)
+
+
+def test_get_bid_ask_spread_fong_holden_trzcinka(recorder, risk_module):
+    recorder.capture(risk_module.get_bid_ask_spread(method="fong_holden_trzcinka"))
+    recorder.capture(
+        risk_module.get_bid_ask_spread(
+            method="fong_holden_trzcinka", period="quarterly", rolling=2
+        )
+    )
+
+
+def test_get_amihud_illiquidity_up_and_down(recorder, risk_module):
+    for method in ("up", "down"):
+        recorder.capture(
+            risk_module.get_amihud_illiquidity(
+                period="monthly", method=method, scale=1e12
+            )
+        )
+    recorder.capture(
+        risk_module.get_amihud_illiquidity(method="down", rolling=20, scale=1e12)
+    )
+
+
+def test_get_share_turnover_variability(recorder, risk_module):
+    for method in ("volatility", "coefficient_of_variation"):
+        recorder.capture(risk_module.get_share_turnover(method=method, window=6))
+
+
+def test_get_zero_trading_days(recorder, risk_module):
+    for method in ("zero_return", "zero_volume", "liu"):
+        recorder.capture(risk_module.get_zero_trading_days(method=method))
+    recorder.capture(
+        risk_module.get_zero_trading_days(method="liu", period="monthly", rolling=12)
+    )
+
+
+def test_get_price_delay(recorder, risk_module):
+    for method in ("d1", "d2", "d3"):
+        recorder.capture(risk_module.get_price_delay(method=method))
+    recorder.capture(risk_module.get_price_delay(period="quarterly"))

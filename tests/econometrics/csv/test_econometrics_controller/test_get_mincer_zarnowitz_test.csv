@@ -1,0 +1,7 @@
+,AAPL,MSFT
+Intercept,0.0001,0.0001
+Slope,0.8125,0.8424
+R Squared,0.1017,0.1245
+F-Statistic,2.2998,1.8943
+P-Value,0.101,0.1511
+Observations,756.0,756.0

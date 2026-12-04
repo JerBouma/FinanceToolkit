@@ -17,6 +17,8 @@ GLOBAL_MACRO_DATABASE = "GlobalMacroDatabase"
 EUROPEAN_CENTRAL_BANK = "EuropeanCentralBank"
 FEDERAL_RESERVE = "FederalReserve"
 KEN_FRENCH = "KenFrench"
+GLOBAL_Q = "GlobalQ"
+PASTOR = "Pastor"
 MCP = "MCP"
 EUROSTAT = "Eurostat"
 BANK_FOR_INTERNATIONAL_SETTLEMENTS = "BIS"
@@ -32,6 +34,8 @@ DEPARTMENT_OF_LABOR = "DepartmentOfLabor"
 CENSUS_BUREAU = "CensusBureau"
 BUREAU_OF_ECONOMIC_ANALYSIS = "BEA"
 FEDERAL_RESERVE_BOARD = "FederalReserveBoard"
+# Named in the sources of the Cleveland Fed inflation measures, which are retrieved (and cached) through FRED.
+CLEVELAND_FED = "ClevelandFed"
 NATIONAL_BUREAU_OF_ECONOMIC_RESEARCH = "NBER"
 IBGE = "IBGE"
 BUNDESBANK = "Bundesbank"
@@ -42,6 +46,7 @@ EIOPA = "EIOPA"
 INTERNATIONAL_MONETARY_FUND = "IMF"
 SHILLER = "Shiller"
 WORLD_BANK = "WorldBank"
+INTERNATIONAL_LABOUR_ORGANIZATION = "ILO"
 IMF_PORTWATCH = "IMFPortWatch"
 CBOE = "Cboe"
 STOXX = "STOXX"
@@ -55,6 +60,16 @@ EUROPEAN_SYSTEMIC_RISK_BOARD = "ESRB"
 DAMODARAN = "Damodaran"
 FINRA = "FINRA"
 FEDERAL_HOUSING_FINANCE_AGENCY = "FHFA"
+OFFICE_OF_FINANCIAL_RESEARCH = "OFR"
+ECONOMIC_POLICY_UNCERTAINTY = "EconomicPolicyUncertainty"
+GEOPOLITICAL_RISK = "GeopoliticalRisk"
+# Named in the sources of the Chicago Fed indices, which are retrieved (and cached) through FRED.
+CHICAGO_FED = "ChicagoFed"
+# Named in the sources of the GDPNow nowcast, which is retrieved (and cached) through FRED.
+ATLANTA_FED = "AtlantaFed"
+# Named beside the New York Fed in the sources of its Survey of Consumer Expectations, whose
+# licence asks every presentation of the data to name the survey.
+CONSUMER_EXPECTATIONS_SURVEY = "SurveyOfConsumerExpectations"
 
 # The market risk premium is published per country, so it is one cache entry. The name
 # marks the premiums as decimals, so an entry holding percentages under another name is
@@ -156,6 +171,7 @@ POLICIES: dict[str, CachePolicy] = {
     f"{FINANCIAL_MODELING_PREP}.earnings_calendar": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.dividend_calendar": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.esg_scores": CachePolicy(ttl_seconds=7 * DAY),
+    f"{FINANCIAL_MODELING_PREP}.esg_ratings": CachePolicy(ttl_seconds=7 * DAY),
     f"{FINANCIAL_MODELING_PREP}.revenue_geographic_segmentation": CachePolicy(
         ttl_seconds=7 * DAY
     ),
@@ -176,12 +192,18 @@ POLICIES: dict[str, CachePolicy] = {
     f"{FINANCIAL_MODELING_PREP}.shares_float": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.insider_trade_statistics": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.institutional_ownership": CachePolicy(ttl_seconds=DAY),
+    # Disclosed within days (13D/13G) to weeks (STOCK Act trades, N-PORT holdings).
+    f"{FINANCIAL_MODELING_PREP}.congressional_trades": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.beneficial_ownership": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.mutual_fund_holders": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.stock_grades": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.price_targets": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.price_target_history": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.analyst_recommendations": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.analyst_consensus": CachePolicy(ttl_seconds=DAY),
     # Fund holdings and allocations are republished daily by most issuers.
     f"{FINANCIAL_MODELING_PREP}.etf_holdings": CachePolicy(ttl_seconds=DAY),
+    f"{FINANCIAL_MODELING_PREP}.etf_holders": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.etf_information": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.etf_country_weightings": CachePolicy(ttl_seconds=DAY),
     f"{FINANCIAL_MODELING_PREP}.etf_sector_weightings": CachePolicy(ttl_seconds=DAY),
@@ -198,6 +220,10 @@ POLICIES: dict[str, CachePolicy] = {
     ),
     # Short lived because several are intraday movers rather than static lists.
     f"{FINANCIAL_MODELING_PREP}.discovery": CachePolicy(ttl_seconds=3600),
+    # Whether an exchange is open changes with the clock.
+    f"{FINANCIAL_MODELING_PREP}.market_hours": CachePolicy(ttl_seconds=60),
+    # Sector averages of a fiscal year, which change once a year at most.
+    f"{FINANCIAL_MODELING_PREP}.esg_benchmark": CachePolicy(ttl_seconds=7 * DAY),
     # Probed on every construction, so a short lifetime removes almost all the calls.
     f"{FINANCIAL_MODELING_PREP}.subscription_plan": CachePolicy(ttl_seconds=3600),
     # Describes the instrument rather than its price, so it barely changes.
@@ -211,6 +237,9 @@ POLICIES: dict[str, CachePolicy] = {
     ),
     # Macro sources revise heavily and publish on a lag, so the tail stays long.
     f"{FRED}.series": CachePolicy(ttl_seconds=DAY, revision_days=365),
+    # A first release never changes, but a month or quarter is first published up to a year
+    # after it (GDP, the quarterly series), so the last year is asked for again once a day.
+    f"{FRED}.first_release": CachePolicy(ttl_seconds=DAY, revision_days=365),
     f"{OECD}.query": CachePolicy(ttl_seconds=DAY, revision_days=1095),
     f"{GLOBAL_MACRO_DATABASE}.dataset": CachePolicy(ttl_seconds=7 * DAY),
     # Full history per series and no date range accepted, so only a TTL applies.
@@ -261,7 +290,8 @@ POLICIES: dict[str, CachePolicy] = {
     # The consumer prices are one request for every measure, kept for six hours so the
     # month a release publishes appears the same day.
     f"{BUREAU_OF_LABOR_STATISTICS}.consumer_prices": CachePolicy(ttl_seconds=DAY // 4),
-    # A past year of the Treasury yield curve is final; only the current year changes.
+    # A past year or archived period of the Treasury yield curve is final; only the current
+    # year changes.
     f"{US_TREASURY}.par_yield_curve": CachePolicy(ttl_seconds=DAY),
     f"{US_TREASURY}.par_yield_curve_year": CachePolicy(ttl_seconds=30 * DAY),
     f"{US_TREASURY}.par_yield_curve_real": CachePolicy(ttl_seconds=DAY),
@@ -305,6 +335,8 @@ POLICIES: dict[str, CachePolicy] = {
     # of economies and aggregates rarely changes.
     f"{WORLD_BANK}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     f"{WORLD_BANK}.economies": CachePolicy(ttl_seconds=30 * DAY),
+    # The ILO modelled estimates are yearly, re-estimated a few times a year.
+    f"{INTERNATIONAL_LABOUR_ORGANIZATION}.indicator": CachePolicy(ttl_seconds=7 * DAY),
     # PortWatch adds the latest days once a week, on Tuesdays, and the chokepoints rarely.
     f"{IMF_PORTWATCH}.chokepoint_transits": CachePolicy(ttl_seconds=DAY),
     f"{IMF_PORTWATCH}.chokepoints": CachePolicy(ttl_seconds=30 * DAY),
@@ -329,7 +361,17 @@ POLICIES: dict[str, CachePolicy] = {
     f"{DAMODARAN}.synthetic_ratings": CachePolicy(ttl_seconds=30 * DAY),
     # The industry datasets are updated every January.
     f"{DAMODARAN}.industry_statistics": CachePolicy(ttl_seconds=30 * DAY),
+    f"{DAMODARAN}.industry_betas": CachePolicy(ttl_seconds=30 * DAY),
+    # An archived year of the industry datasets is never changed again.
+    f"{DAMODARAN}.industry_beta_archive": CachePolicy(ttl_seconds=365 * DAY),
+    # The company list is updated with the industry datasets, every January, and is 22 MB.
+    f"{DAMODARAN}.company_industries": CachePolicy(ttl_seconds=30 * DAY),
+    # The implied equity risk premium is updated at the start of every month.
+    f"{DAMODARAN}.implied_equity_risk_premium": CachePolicy(ttl_seconds=DAY),
     f"{FEDERAL_RESERVE_BOARD}.scenario": CachePolicy(ttl_seconds=30 * DAY),
+    # The fitted Treasury curves and the Kim-Wright term premia are updated every week, as one
+    # file per curve with the full daily history.
+    f"{FEDERAL_RESERVE_BOARD}.yield_curve": CachePolicy(ttl_seconds=DAY),
     # A published day of short sale volume does not change, but FINRA publishes the file of
     # a day in the evening, so once a day has passed the last week is asked for again.
     f"{FINRA}.short_volume": CachePolicy(ttl_seconds=DAY, revision_days=7),
@@ -364,6 +406,33 @@ POLICIES: dict[str, CachePolicy] = {
     ),
     # The Ken French factor files are published monthly as a single zip archive; named "factors_decimal" because the loaders were corrected to divide the published percentages by 100, and the rename is what stops a cache warmed by an older release from serving percent-scaled factors against decimal returns, so the policy has to follow that rename or the archive falls back to the one day default and is re-downloaded every day.  # noqa: E501
     f"{KEN_FRENCH}.factors_decimal": CachePolicy(ttl_seconds=7 * DAY),
+    # The q-factors are republished once a year and the Pastor-Stambaugh liquidity factor a few times a year;
+    # the Financial Accounts every quarter, revising earlier quarters.
+    f"{GLOBAL_Q}.factors": CachePolicy(ttl_seconds=7 * DAY),
+    f"{PASTOR}.liquidity": CachePolicy(ttl_seconds=7 * DAY),
+    f"{FEDERAL_RESERVE_BOARD}.financial_accounts": CachePolicy(ttl_seconds=7 * DAY),
+    # The OFR Financial Stress Index is republished whole every business day, two days behind.
+    f"{OFFICE_OF_FINANCIAL_RESEARCH}.financial_stress_index": CachePolicy(
+        ttl_seconds=DAY
+    ),
+    # The Economic Policy Uncertainty and Geopolitical Risk files are monthly, republished
+    # whole at the start of every month (the US news-based index a few days into it).
+    f"{ECONOMIC_POLICY_UNCERTAINTY}.index": CachePolicy(ttl_seconds=DAY),
+    f"{GEOPOLITICAL_RISK}.index": CachePolicy(ttl_seconds=DAY),
+    # The Daily Treasury Statement adds a business day every afternoon, a day behind.
+    f"{US_TREASURY}.operating_cash_balance": CachePolicy(ttl_seconds=DAY),
+    # Central bank balance sheets, republished whole: weekly for the Federal Reserve (H.4.1,
+    # Thursday), the Eurosystem (Tuesday), the Bank of Canada and the RBA, monthly for the
+    # Bank of Japan and quarterly, about five quarters late, for the Bank of England.
+    f"{FEDERAL_RESERVE_BOARD}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    f"{EUROPEAN_CENTRAL_BANK}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    f"{BANK_OF_JAPAN}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    f"{BANK_OF_ENGLAND}.balance_sheet": CachePolicy(ttl_seconds=7 * DAY),
+    f"{BANK_OF_CANADA}.balance_sheet": CachePolicy(ttl_seconds=DAY),
+    # The New York Fed re-estimates the natural rate of interest once a quarter and
+    # publishes the Survey of Consumer Expectations once a month.
+    f"{FEDERAL_RESERVE}.natural_rate": CachePolicy(ttl_seconds=7 * DAY),
+    f"{FEDERAL_RESERVE}.consumer_expectations": CachePolicy(ttl_seconds=DAY),
     # Computed MCP tool responses layered on top of the source caches.
     f"{MCP}.tool": CachePolicy(ttl_seconds=DAY),
     f"{MCP}.tool_messages": CachePolicy(ttl_seconds=DAY),

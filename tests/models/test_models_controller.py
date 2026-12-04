@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.models.distress import credit_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The GNP implicit price deflator of the U.S. Bureau of Economic Analysis (NIPA table 1.7.9,
@@ -1592,6 +1593,21 @@ def test_get_justified_multiples(models_module):
         check_names=False,
         atol=1e-3,
     )
+    exact = models_module.get_justified_multiples(
+        rate_of_return=0.10, growth_rate=0.04, rounding=15
+    )
+    pd.testing.assert_frame_equal(
+        exact.xs("Justified P/S", level=1),
+        exact.xs("Net Profit Margin", level=1)
+        * exact.xs("Payout Ratio", level=1)
+        * 1.04
+        / 0.06,
+        check_names=False,
+    )
+    income = models_module._income_statement.loc["AAPL"]
+    assert exact.loc[("AAPL", "Net Profit Margin"), "2022"] == pytest.approx(
+        income.loc["Net Income", "2022"] / income.loc["Revenue", "2022"]
+    )
 
 
 def test_historical_intrinsic_valuation_ends_at_the_single_valuation(models_module):
@@ -1875,7 +1891,6 @@ def test_merton_measures_volatility_and_rates_at_the_fiscal_period_end(
     # The model is solved with the rate of the fiscal period end, converted from its
     # semi-annual quote to continuous compounding: the same inputs give the same distance to
     # default.
-    from financetoolkit.models.distress import credit_model  # noqa: PLC0415
     from financetoolkit.options.options_model import (  # noqa: PLC0415
         get_continuously_compounded_rate,
     )
@@ -2737,6 +2752,8 @@ def test_get_return_on_incremental_invested_capital(recorder, models_module):
 def test_get_unlevered_beta(recorder, models_module):
     recorder.capture(models_module.get_unlevered_beta())
     recorder.capture(models_module.get_unlevered_beta(rounding=2))
+    for method in ("harris_pringle", "miles_ezzell"):
+        recorder.capture(models_module.get_unlevered_beta(method=method, debt_beta=0.1))
 
 
 def test_get_capitalized_research_and_development(recorder, models_module):
@@ -2903,6 +2920,96 @@ def test_a_period_without_revenue_has_no_margin():
     assert np.isfinite(margin).all()
 
 
+def test_get_gordon_growth_model_methods(recorder, models_module):
+    recorder.capture(
+        models_module.get_gordon_growth_model(
+            rate_of_return=0.08, growth_rate=0.02, method="total_payout"
+        )
+    )
+    recorder.capture(
+        models_module.get_gordon_growth_model(rate_of_return=0.08, method="walter")
+    )
+
+
+def test_get_gordon_growth_model_total_payout_adds_the_net_buybacks(models_module):
+    dividends = models_module.get_gordon_growth_model(
+        rate_of_return=0.08, growth_rate=0.02, rounding=15
+    )
+    total_payout = models_module.get_gordon_growth_model(
+        rate_of_return=0.08, growth_rate=0.02, method="total_payout", rounding=15
+    )
+    cash_flow = models_module._cash_flow_statement.loc["AAPL"]
+    shares = models_module._income_statement.loc["AAPL"].loc[
+        "Weighted Average Shares Diluted", "2021"
+    ]
+    buybacks = -(
+        cash_flow.loc["Common Stock Purchased", "2021"]
+        + cash_flow.loc["Common Stock Issued", "2021"]
+    )
+
+    assert total_payout.loc["2021", "AAPL"] - dividends.loc[
+        "2021", "AAPL"
+    ] == pytest.approx(buybacks / shares * 1.02 / 0.06)
+
+
+def test_get_intrinsic_valuation_terminal_methods(recorder, models_module):
+    rates = {
+        "growth_rate": 0.05,
+        "perpetual_growth_rate": 0.02,
+        "weighted_average_cost_of_capital": 0.08,
+    }
+    recorder.capture(
+        models_module.get_intrinsic_valuation(**rates, terminal_method="value_driver")
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(
+            **rates, terminal_method="value_driver", return_on_new_invested_capital=0.2
+        )
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(**rates, terminal_method="exit_multiple")
+    )
+    recorder.capture(
+        models_module.get_intrinsic_valuation(
+            **rates, terminal_method="exit_multiple", exit_multiple=12
+        )
+    )
+
+
+def test_get_intrinsic_valuation_value_driver_without_growth_is_nopat_over_wacc(
+    models_module,
+):
+    result = models_module.get_intrinsic_valuation(
+        growth_rate=0.0,
+        perpetual_growth_rate=0.0,
+        weighted_average_cost_of_capital=0.08,
+        terminal_method="value_driver",
+        periods=1,
+    )
+    nopat = (
+        models_module.get_free_cash_flow_to_firm()
+        .loc["AAPL"]
+        .loc["Net Operating Profit After Taxes"]
+        .dropna()
+        .iloc[-1]
+    )
+
+    assert result.loc["AAPL"].loc["Terminal Value"].iloc[0] == pytest.approx(
+        nopat / 0.08, rel=1e-6
+    )
+
+
+def test_get_intrinsic_valuation_terminal_methods_value_the_firm(models_module):
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_intrinsic_valuation(
+            terminal_method="exit_multiple", historical=True
+        )
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_intrinsic_valuation(
+            terminal_method="value_driver", cash_flow_type="Free Cash Flow to Equity"
+        )
+
+
 def test_get_intrinsic_valuation_names_the_missing_free_cash_flow_to_firm(caplog):
     cash = pd.read_pickle("tests/datasets/cash_dataset.pickle")
     models = _offline_toolkit(
@@ -3035,3 +3142,675 @@ def test_intrinsic_valuation_present_values_add_up_to_the_enterprise_value():
         "Present Value of Terminal Value",
         "Enterprise Value",
     ]
+
+
+def test_intrinsic_valuation_of_the_free_cash_flow_to_equity(models_module):
+    result = models_module.get_intrinsic_valuation(
+        cash_flow_type="Free Cash Flow to Equity",
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        rounding=10,
+    ).loc["AAPL"]
+    cash_flow = (
+        models_module.get_free_cash_flow_to_equity(rounding=15)
+        .xs("Free Cash Flow to Equity", level=1)
+        .loc["AAPL"]
+        .dropna()
+        .iloc[-1]
+    )
+    cost_of_equity = models_module._latest_cost_of_equity()["AAPL"]
+
+    present_value = sum(
+        cash_flow * 1.05**t / (1 + cost_of_equity) ** t for t in range(1, 6)
+    )
+    terminal = cash_flow * 1.05**5 * 1.02 / (cost_of_equity - 0.02)
+    equity_value = present_value + terminal / (1 + cost_of_equity) ** 5
+
+    # Discounted at the cost of equity into the equity value, without a bridge from the enterprise value.  # noqa: E501
+    assert result.loc["Equity Value"].iloc[0] == pytest.approx(equity_value)
+    assert result.loc["Enterprise Value"].iloc[0] == pytest.approx(equity_value)
+    historical = models_module.get_intrinsic_valuation(
+        cash_flow_type="Free Cash Flow to Equity",
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        historical=True,
+    )
+    assert historical.notna().all().all()
+
+
+def test_get_adjusted_present_value(models_module):
+    result = (
+        models_module.get_adjusted_present_value(
+            growth_rate=0.05,
+            perpetual_growth_rate=0.02,
+            unlevered_cost_of_capital=0.09,
+            rounding=10,
+        )
+        .loc["AAPL"]
+        .iloc[:, 0]
+    )
+
+    assert result["Adjusted Present Value"] == pytest.approx(
+        result["Unlevered Firm Value"] + result["Present Value of Tax Shields"]
+    )
+    assert result["Unlevered Cost of Capital"] == 0.09
+    assert result["Present Value of Tax Shields"] > 0
+    unlevered = models_module.get_intrinsic_valuation(
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        weighted_average_cost_of_capital=0.09,
+        rounding=10,
+    ).loc["AAPL"]
+    assert result["Unlevered Firm Value"] == pytest.approx(
+        unlevered.loc["Enterprise Value"].iloc[0]
+    )
+    # The default unlevered cost of capital is the CAPM with the unlevered beta.
+    default = models_module.get_adjusted_present_value(rounding=10)
+    assert (
+        default.xs("Unlevered Cost of Capital", level=1)
+        .iloc[:, 0]
+        .between(0, 0.3)
+        .all()
+    )
+
+
+def test_get_fama_french_cost_of_equity(models_module, monkeypatch):
+    from financetoolkit.performance import performance_model  # noqa: PLC0415
+
+    days = pd.period_range("2015-01-01", "2023-06-30", freq="D")
+    rng = np.random.default_rng(0)
+    factors = pd.DataFrame(
+        rng.normal(0.0003, 0.01, (len(days), 3)),
+        index=days,
+        columns=["Mkt-RF", "SMB", "HML"],
+    )
+    factors["RF"] = 0.0001
+    monkeypatch.setattr(
+        performance_model,
+        "obtain_fama_and_french_dataset",
+        lambda region="United States": factors,
+    )
+
+    result = models_module.get_fama_french_cost_of_equity(window=24, rounding=10)
+    aapl = result.loc["AAPL"]
+    period = aapl.columns[-2]
+    expected = aapl.loc["Risk Free Rate", period] + sum(
+        aapl.loc[f"{factor} Beta", period] * aapl.loc[f"{factor} Premium", period]
+        for factor in ["Mkt-RF", "SMB", "HML"]
+    )
+    assert aapl.loc["Cost of Equity", period] == pytest.approx(expected)
+    # The premiums are the yearly averages of the monthly factors up to the period end.
+    assert aapl.loc["Mkt-RF Premium"].notna().all()
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_fama_french_cost_of_equity(window=12)
+
+
+# The year whose archive file is missing in _industry_betas_by_year.
+MISSING_BETA_YEAR = 2021
+# The year the current file in _industry_betas_by_year was published.
+CURRENT_BETA_YEAR = 2023
+
+
+def _industry_betas_by_year(region, year=None, failures=None):
+    """Industry betas that differ per year published: 1 + year / 10000, and 2 in the current file."""
+    if year == MISSING_BETA_YEAR:
+        failures[f"betas{(year - 1) % 100:02d}"] = "Damodaran answered HTTP 404"
+        return pd.DataFrame()
+    return pd.DataFrame(
+        {
+            "Unlevered beta corrected for cash": [
+                2.0 if year is None else 1 + year / 10000
+            ],
+            "Year Published": [year or CURRENT_BETA_YEAR],
+        },
+        index=["Computers/Peripherals"],
+    )
+
+
+def test_get_bottom_up_beta(models_module, monkeypatch, caplog):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    companies = pd.DataFrame(
+        {
+            "Company Name": ["apple"],
+            "Industry": ["Computers/Peripherals"],
+            "Country": ["United States"],
+            "Region": ["United States"],
+        },
+        index=["NasdaqGS:AAPL"],
+    )
+    monkeypatch.setattr(damodaran_model, "get_company_industries", lambda: companies)
+    monkeypatch.setattr(
+        damodaran_model,
+        "get_industry_betas",
+        _industry_betas_by_year,
+    )
+
+    result = models_module.get_bottom_up_beta(rounding=10)
+    aapl = result.loc["AAPL"]
+    years = [int(str(period)[:4]) for period in aapl.columns]
+    published = pd.Series(
+        [
+            (
+                np.nan
+                if year == MISSING_BETA_YEAR
+                else 2.0 if year >= CURRENT_BETA_YEAR else 1 + year / 10000
+            )
+            for year in years
+        ],
+        index=aapl.columns,
+    )
+
+    # Each year uses the betas published in its January: the archive file of the year before, and
+    # the current file from the year it was published.
+    pd.testing.assert_series_equal(
+        aapl.loc["Industry Unlevered Beta"], published, check_names=False
+    )
+    assert MISSING_BETA_YEAR in years
+    assert CURRENT_BETA_YEAR in years
+    assert "betas20.xls (Damodaran answered HTTP 404)" in caplog.text
+    relevered = aapl.loc["Industry Unlevered Beta"] * (
+        1 + (1 - aapl.loc["Tax Rate"]) * aapl.loc["Debt to Equity"]
+    )
+    assert aapl.loc["Bottom-Up Beta"].dropna().to_numpy() == pytest.approx(
+        relevered.dropna().to_numpy()
+    )
+    # Microsoft is not in the list given, so it has no bottom-up beta.
+    assert result.loc["MSFT"].loc["Bottom-Up Beta"].isna().all()
+    assert "MSFT could not be found" in caplog.text
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_bottom_up_beta(region="Mars")
+
+
+def _synthetic_estimates():
+    """Consensus EPS growing 10% a year from 2015, with a range of 20% around it."""
+    years = pd.period_range("2015", "2027", freq="Y")
+    rows = {}
+    for ticker, base in {"AAPL": 3.0, "MSFT": 5.0}.items():
+        average = [base * 1.1**year for year in range(len(years))]
+        rows[(ticker, "Estimated EPS Average")] = average
+        rows[(ticker, "Estimated EPS High")] = [value * 1.1 for value in average]
+        rows[(ticker, "Estimated EPS Low")] = [value * 0.9 for value in average]
+        rows[(ticker, "Number of Analysts EPS")] = [20.0] * len(years)
+    return pd.DataFrame(rows, index=years).T
+
+
+def test_implied_cost_of_capital_methods(models_module, monkeypatch):
+    from financetoolkit.models.valuation import easton_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        models_module, "_analyst_estimates", _synthetic_estimates(), raising=False
+    )
+    rates = {
+        method: models_module.get_implied_cost_of_capital(
+            method=method, target_return_on_equity=0.2, rounding=10
+        )
+        for method in [
+            "easton",
+            "gebhardt_lee_swaminathan",
+            "claus_thomas",
+            "ohlson_juettner_nauroth",
+            "gordon",
+        ]
+    }
+    average = models_module.get_implied_cost_of_capital(
+        method="average", target_return_on_equity=0.2, rounding=10
+    )
+
+    # The Gordon rate is next year's estimate over the price at the period end.
+    price = models_module._period_prices()
+    estimate = _synthetic_estimates().loc[
+        ("AAPL", "Estimated EPS Average"), pd.Period("2021", "Y")
+    ]
+    assert rates["gordon"].loc["AAPL", pd.Period("2020", "Y")] == pytest.approx(
+        estimate / price.loc["AAPL", pd.Period("2020", "Y")]
+    )
+    for frame in rates.values():
+        assert frame.loc[:, "2020":"2022"].notna().all().all()
+        assert frame.loc[:, "2020":"2022"].gt(0).all().all()
+    stacked = pd.concat(rates.values())
+    assert average.loc[:, "2020":"2022"].to_numpy() == pytest.approx(
+        stacked.groupby(level=0)
+        .mean()
+        .reindex(average.index)
+        .loc[:, "2020":"2022"]
+        .to_numpy()
+    )
+    # The default target is each company's own median return on equity, from three years of history.
+    assert (
+        models_module.get_implied_cost_of_capital(method="gebhardt_lee_swaminathan")
+        .loc[:, "2020":"2022"]
+        .isna()
+        .all()
+        .all()
+    )
+    assert easton_model.REAL_RISK_FREE_RATE == 0.03
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_implied_cost_of_capital(method="fama_french")
+
+
+def test_get_frankel_lee_value(models_module, monkeypatch):
+    from financetoolkit.models.valuation import intrinsic_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        models_module, "_analyst_estimates", _synthetic_estimates(), raising=False
+    )
+    result = models_module.get_frankel_lee_value(cost_of_equity=0.09, rounding=10)
+    period = pd.Period("2021", "Y")
+    row = result.loc["MSFT"]
+    estimates = _synthetic_estimates().loc["MSFT"].loc["Estimated EPS Average"]
+
+    expected = intrinsic_model.get_frankel_lee_value(
+        row.loc["Book Value per Share", period],
+        estimates[pd.Period("2022", "Y")],
+        estimates[pd.Period("2023", "Y")],
+        estimates[pd.Period("2024", "Y")],
+        row.loc["Payout Ratio", period],
+        0.09,
+    )
+    assert row.loc["Intrinsic Value", period] == pytest.approx(expected)
+    assert row.loc["Value to Price", period] == pytest.approx(
+        expected / row.loc["Share Price", period]
+    )
+    assert row.loc["Cost of Equity", period] == 0.09
+
+
+def test_get_equity_duration(models_module):
+    duration = models_module.get_equity_duration()
+
+    # The first year has no year before it; the others are a few decades at most.
+    assert duration.loc[:, "2021":"2022"].notna().all().all()
+    assert duration.loc[:, "2021":"2022"].stack().between(5, 60).all()
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_equity_duration(forecast_years=0)
+
+
+def test_get_analyst_forecast_dispersion(models_module, monkeypatch):
+    estimates = _synthetic_estimates()
+    estimates.loc[("AAPL", "Number of Analysts EPS"), pd.Period("2027", "Y")] = 2
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    dispersion = models_module.get_analyst_forecast_dispersion()
+    thin = models_module.get_analyst_forecast_dispersion(min_analysts=3)
+
+    assert dispersion.loc[:, "2020":].stack().to_numpy() == pytest.approx(0.2)
+    # The estimates beyond the end date are kept: they are the forecasts.
+    assert pd.Period("2027", "Y") in dispersion.columns
+    assert pd.isna(thin.loc["AAPL", pd.Period("2027", "Y")])
+
+
+def test_get_analyst_forecast_dispersion_of_revenue_and_ebitda(
+    models_module, monkeypatch
+):
+    estimates = _synthetic_estimates()
+    for ticker in ("AAPL", "MSFT"):
+        average = estimates.loc[(ticker, "Estimated EPS Average")] * 100
+        for name, spread in {"Revenue": 0.05, "EBITDA": 0.15}.items():
+            estimates.loc[(ticker, f"Estimated {name} Average"), :] = average
+            estimates.loc[(ticker, f"Estimated {name} High"), :] = average * (
+                1 + spread
+            )
+            estimates.loc[(ticker, f"Estimated {name} Low"), :] = average * (1 - spread)
+        estimates.loc[(ticker, "Number of Analysts Revenue"), :] = 10.0
+    # Revenue and EBITDA count the revenue analysts, the EPS its own.
+    estimates.loc[("AAPL", "Number of Analysts Revenue"), pd.Period("2027", "Y")] = 2
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    revenue = models_module.get_analyst_forecast_dispersion(item="revenue")
+    ebitda = models_module.get_analyst_forecast_dispersion(
+        item="ebitda", min_analysts=3
+    )
+    eps = models_module.get_analyst_forecast_dispersion(min_analysts=3)
+
+    assert revenue.loc[:, "2020":].stack().to_numpy() == pytest.approx(0.1)
+    assert ebitda.loc["MSFT", "2020":].to_numpy() == pytest.approx(0.3)
+    assert pd.isna(ebitda.loc["AAPL", pd.Period("2027", "Y")])
+    assert eps.loc["AAPL", pd.Period("2027", "Y")] == pytest.approx(0.2)
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_analyst_forecast_dispersion(item="ebit")
+
+
+def test_get_analyst_growth_forecast(models_module, monkeypatch):
+    estimates = _synthetic_estimates()
+    monkeypatch.setattr(models_module, "_analyst_estimates", estimates, raising=False)
+
+    forecast = models_module.get_analyst_growth_forecast(rounding=10)
+
+    # The estimates after the last reported year (2023) grow 10% a year; the short-term
+    # growth runs from the reported EPS to the first of them.
+    eps_2024 = estimates.loc[("AAPL", "Estimated EPS Average"), pd.Period("2024", "Y")]
+    reported = models_module._income_statement.loc[("AAPL", "EPS"), "2023"]
+    assert forecast.loc["AAPL", "Last Reported Period"] == "2023"
+    assert forecast.loc["AAPL", "Furthest Period"] == "2027"
+    assert forecast.loc["AAPL", "Short-Term Growth"] == pytest.approx(
+        eps_2024 / reported - 1
+    )
+    assert forecast["Long-Term Growth"].to_numpy() == pytest.approx(0.1)
+
+
+def test_get_value_score_ranks_the_cheapest_highest():
+    items = growing_company()
+    items = {
+        row: {"A": values["A"], "B": values["A"], "C": values["A"]}
+        for row, values in items.items()
+    }
+    items["Total Shareholder Equity"] = {
+        "A": growing(600),
+        "B": growing(300),
+        "C": growing(100),
+    }
+    items["EBITDA"] = {ticker: growing(60) for ticker in "ABC"}
+    items["Dividends Paid"] = {ticker: growing(-5) for ticker in "ABC"}
+    items["Common Stock Purchased"] = {ticker: growing(-5) for ticker in "ABC"}
+    items["Common Stock Issued"] = {ticker: growing(1) for ticker in "ABC"}
+    items["Minority Interest"] = {ticker: [0.0] * QUARTERS for ticker in "ABC"}
+    items["Preferred Stock"] = {ticker: [0.0] * QUARTERS for ticker in "ABC"}
+    models = synthetic_models(items)
+    models._period_prices = lambda: pd.DataFrame(
+        {"A": 50.0, "B": 100.0, "C": 200.0},
+        index=models._balance_sheet_statement.columns,
+    ).T
+
+    scores = models.get_value_score()
+    value_score = scores.xs("Value Score", level=1)
+
+    # The same company at a quarter and a half of C's price is the cheapest on every yield.
+    assert (value_score.loc["A"] > value_score.loc["B"]).all()
+    assert (value_score.loc["B"] > value_score.loc["C"]).all()
+    assert "Shareholder Yield" in scores.index.get_level_values(1)
+
+
+def test_get_accrual_components(recorder, models_module):
+    recorder.capture(models_module.get_accrual_components())
+
+
+def test_accrual_components_add_up_to_the_total_accruals(models_module):
+    components = models_module.get_accrual_components(rounding=10)
+    for ticker in ("AAPL", "MSFT"):
+        rows = components.loc[ticker]
+        assert (
+            rows.loc["Change in Working Capital"]
+            + rows.loc["Change in Net Non-Current Operating Assets"]
+            + rows.loc["Change in Net Financial Assets"]
+        ).to_numpy() == pytest.approx(rows.loc["Total Accruals"].to_numpy())
+
+
+def test_get_accounting_conservatism(recorder, models_module):
+    recorder.capture(models_module.get_accounting_conservatism())
+    recorder.capture(models_module.get_accounting_conservatism(years=1))
+
+
+def test_get_benford_score(recorder, models_module):
+    recorder.capture(models_module.get_benford_score())
+
+
+def test_get_earnings_consistency(recorder, models_module):
+    recorder.capture(models_module.get_earnings_consistency())
+    recorder.capture(models_module.get_earnings_consistency(window=2, diluted=False))
+
+
+def test_get_earnings_attributes_leuz(recorder, models_module):
+    recorder.capture(models_module.get_earnings_attributes(method="leuz", window=3))
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_earnings_attributes(method="dechow")
+
+
+def test_get_merton_distance_to_default_methods(recorder, models_module):
+    for method in ("iterative", "naive", "black_cox", "creditgrades"):
+        recorder.capture(models_module.get_merton_distance_to_default(method=method))
+
+
+def test_merton_methods_follow_their_models(models_module):
+    merton = models_module.get_merton_distance_to_default(rounding=10)
+    black_cox = models_module.get_merton_distance_to_default(
+        method="black_cox", rounding=10
+    )
+    naive = models_module.get_merton_distance_to_default(method="naive", rounding=10)
+    period = merton.columns[-2]
+    rows = merton.loc["AAPL", period]
+
+    # Default at the first passage is at least as likely as default at the horizon.
+    assert (
+        black_cox.loc[("AAPL", "Probability of Default"), period]
+        >= rows["Probability of Default"]
+    )
+    assert black_cox.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Asset Value"]
+    )
+    assert rows["Expected Loss"] == pytest.approx(
+        rows["Probability of Default"] * (1 - rows["Recovery Rate"]), abs=1e-9
+    )
+    # Bharath and Shumway's asset value is the equity plus the default point.
+    assert naive.loc[("AAPL", "Asset Value"), period] == pytest.approx(
+        rows["Equity Value"] + rows["Default Point"]
+    )
+
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_merton_distance_to_default(method="kmv")
+
+
+def test_altman_rating_equivalents(models_module):
+    emerging = models_module.get_altman_z_score(method="emerging", rating=True)
+    scores = emerging.xs("Altman Z-Score", level=1).iloc[:, -1].astype(float)
+    ratings = emerging.xs("Rating Equivalent", level=1).iloc[:, -1]
+
+    for ticker, score in scores.dropna().items():
+        assert ratings[ticker] == credit_model.get_altman_rating_equivalent(score)
+
+    non_manufacturing = models_module.get_altman_z_score(
+        method="non-manufacturing", rating=True
+    )
+    assert (
+        non_manufacturing.xs("Rating Equivalent", level=1).iloc[:, -1].tolist()
+        == ratings.tolist()
+    )
+    with pytest.raises(InvalidArgumentError):
+        models_module.get_altman_z_score(rating=True)
+
+
+def test_get_organization_capital(recorder, constraints_module):
+    recorder.capture(constraints_module.get_organization_capital())
+
+
+def test_organization_capital_without_inflation_builds_up_the_expenses(models_module):
+    result = models_module.get_organization_capital(
+        inflation_adjusted=False, rounding=8
+    )
+    expenses = result.loc[("AAPL", "Selling, General and Administrative Expenses")]
+    capital = result.loc[("AAPL", "Organization Capital")]
+
+    assert capital.iloc[0] == pytest.approx(expenses.iloc[0] / 0.25)
+    assert capital.iloc[1] == pytest.approx(0.85 * capital.iloc[0] + expenses.iloc[1])
+
+
+def test_organization_capital_is_nan_without_the_price_index(
+    models_module, monkeypatch, caplog
+):
+    from financetoolkit.economics.sources import bis_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        bis_model, "get_consumer_prices", lambda *args, **kwargs: pd.DataFrame()
+    )
+    result = models_module.get_organization_capital()
+
+    assert result.loc[("AAPL", "Organization Capital")].isna().all()
+    assert "consumer price index could not be retrieved" in caplog.text
+
+
+def test_organization_capital_rejects_a_depreciation_rate_outside_zero_and_one(
+    models_module,
+):
+    with pytest.raises(InvalidArgumentError, match="depreciation_rate"):
+        models_module.get_organization_capital(depreciation_rate=1.5)
+
+
+def test_get_economic_value_added_momentum(recorder, models_module):
+    momentum = models_module.get_economic_value_added(method="momentum", rounding=15)
+    recorder.capture(momentum.round(4))
+
+    aapl = momentum.loc["AAPL"]
+    # The change in EVA from 2021 to 2022 over the revenue of 2021.
+    assert aapl.loc["Economic Value Added Momentum", "2022"] == pytest.approx(
+        (
+            aapl.loc["Economic Value Added", "2022"]
+            - aapl.loc["Economic Value Added", "2021"]
+        )
+        / aapl.loc["Prior Revenue", "2022"]
+    )
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_economic_value_added(method="cash_value_added")
+
+
+def test_get_normalized_earnings(recorder, models_module):
+    for method in ("margin", "return_on_capital", "average"):
+        recorder.capture(models_module.get_normalized_earnings(method=method, window=3))
+
+    margin = models_module.get_normalized_earnings(window=3, rounding=15).loc["MSFT"]
+    margins = margin.loc["Operating Income"] / margin.loc["Revenue"]
+    assert margin.loc["Normalized Operating Income", "2022"] == pytest.approx(
+        margins.loc["2020":"2022"].mean() * margin.loc["Revenue", "2022"]
+    )
+    with pytest.raises(InvalidArgumentError, match="window"):
+        models_module.get_normalized_earnings(window=1)
+
+
+def test_get_lintner_dividend_model(models_module):
+    # Four years of statements give three dividend changes, too few for the fit.
+    lintner = models_module.get_lintner_dividend_model()
+
+    assert list(lintner.index) == ["AAPL", "MSFT"]
+    assert lintner["Observations"].tolist() == [3, 3]
+    assert lintner["Speed of Adjustment"].isna().all()
+
+
+def test_methods_without_rounding(models_module, monkeypatch):
+    # A Toolkit without rounding (the MCP server builds one) keeps the full precision.
+    monkeypatch.setattr(models_module, "_rounding", None)
+
+    lintner = models_module.get_lintner_dividend_model()
+    capital = models_module.get_weighted_average_cost_of_capital(transform="diff")
+    decomposition = models_module.get_nissim_penman_decomposition(transform="diff")
+
+    assert list(lintner.index) == ["AAPL", "MSFT"]
+    assert not capital.empty
+    assert not decomposition.empty
+
+
+def test_get_competitive_advantage_period(recorder, models_module):
+    periods = models_module.get_reverse_discounted_cash_flow(
+        method="competitive_advantage_period",
+        weighted_average_cost_of_capital=0.08,
+        growth_rate=0.1,
+    )
+    recorder.capture(periods)
+
+    assert periods["Competitive Advantage Period"].between(0, 100).all()
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_reverse_discounted_cash_flow(method="years")
+
+
+def test_get_economic_profit_valuation(recorder, models_module):
+    valuation = models_module.get_intrinsic_valuation(
+        cash_flow_type="Economic Profit",
+        growth_rate=0.05,
+        perpetual_growth_rate=0.02,
+        weighted_average_cost_of_capital=0.10,
+    )
+    recorder.capture(valuation)
+
+    assert valuation.loc[("AAPL", "Enterprise Value")].iloc[0] == pytest.approx(
+        valuation.loc[
+            [
+                ("AAPL", "Invested Capital"),
+                ("AAPL", "Present Value of Economic Profits"),
+                ("AAPL", "Present Value of Continuing Value"),
+            ]
+        ]
+        .iloc[:, 0]
+        .sum(),
+        rel=1e-6,
+    )
+    with pytest.raises(InvalidArgumentError, match="own continuing value"):
+        models_module.get_intrinsic_valuation(
+            cash_flow_type="Economic Profit", historical=True
+        )
+
+
+def test_get_relative_valuation(recorder, models_module):
+    for method in ("price_to_earnings", "price_to_book", "price_to_sales"):
+        recorder.capture(
+            models_module.get_relative_valuation(method=method, growth_years=1)
+        )
+
+    # Two companies are too few for a fit with three fundamentals and an intercept.
+    valuation = models_module.get_relative_valuation(growth_years=1)
+    assert valuation.loc[("Regression", "Observations")].max() == 2  # noqa: PLR2004
+    assert valuation.loc[("AAPL", "Predicted Price-to-Earnings")].isna().all()
+    with pytest.raises(InvalidArgumentError, match="method must be one of"):
+        models_module.get_relative_valuation(method="ev_to_ebitda")
+
+
+def _synthetic_rating_table():
+    import pandas as pd  # noqa: PLC0415
+
+    bounds = [-100000, 0.8, 1.5, 2.5, 4.25, 8.5]
+    return pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "Firm Type": firm_type,
+                    "Lower": [bound * scale for bound in bounds],
+                    "Upper": [bound * scale for bound in bounds[1:]] + [100000],
+                    "Rating": ["D", "CCC", "B", "BBB", "A", "AAA"],
+                    "Default Spread": [0.19, 0.09, 0.03, 0.011, 0.008, 0.004],
+                }
+            )
+            for firm_type, scale in (("Large", 1), ("Small", 1.5), ("Financial", 0.3))
+        ]
+    )
+
+
+def test_get_weighted_average_cost_of_capital_market_debt(
+    recorder, models_module, monkeypatch
+):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        damodaran_model, "get_synthetic_rating_table", _synthetic_rating_table
+    )
+    wacc = models_module.get_weighted_average_cost_of_capital(
+        debt_value="market", debt_maturity=7, rounding=15
+    )
+    recorder.capture(wacc.round(4))
+
+    rating = models_module.get_synthetic_credit_rating(rounding=15)
+    msft = wacc.loc["MSFT"]
+    cost = rating.loc[("MSFT", "Pre-tax Cost of Debt"), "2021"]
+    interest = models_module._income_statement.loc[("MSFT", "Interest Expense"), "2021"]
+    debt = models_module._balance_sheet_statement.loc[("MSFT", "Total Debt"), "2021"]
+    assert msft.loc["Cost of Debt", "2021"] == pytest.approx(cost)
+    assert msft.loc["Market Value Debt", "2021"] == pytest.approx(
+        abs(interest) * (1 - (1 + cost) ** -7) / cost + debt / (1 + cost) ** 7
+    )
+    with pytest.raises(InvalidArgumentError, match="debt_value must be one of"):
+        models_module.get_weighted_average_cost_of_capital(debt_value="face")
+
+
+def test_get_optimal_capital_structure(recorder, models_module, monkeypatch):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        damodaran_model, "get_synthetic_rating_table", _synthetic_rating_table
+    )
+    structure = models_module.get_optimal_capital_structure(market_risk_premium=0.05)
+    recorder.capture(structure)
+
+    for ticker in ("AAPL", "MSFT"):
+        wacc = structure.loc[ticker, "Weighted Average Cost of Capital"]
+        assert structure.loc[ticker, "Optimal"].sum() == 1
+        assert structure.loc[ticker, "Optimal"].idxmax() == wacc.idxmin()
+    assert structure.loc[("AAPL", 0.0), "Cost of Equity"] == pytest.approx(
+        structure.loc[("AAPL", 0.0), "Weighted Average Cost of Capital"]
+    )
+    with pytest.raises(InvalidArgumentError, match="firm_type must be one of"):
+        models_module.get_optimal_capital_structure(firm_type="tiny")

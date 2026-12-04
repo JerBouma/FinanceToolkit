@@ -497,6 +497,10 @@ class OptionsBase:
 
         Also known as: calls, puts, strike prices, expiry dates, option data.
 
+        Data source:
+        - Yahoo Finance, option chains (options):
+          https://finance.yahoo.com/quote/AAPL/options/
+
         Args:
             expiration_date (str | None, optional): The expiration date to use. Defaults to None which means each
                 ticker uses its own nearest expiration date.

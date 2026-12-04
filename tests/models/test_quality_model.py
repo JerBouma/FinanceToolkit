@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy import stats
 
 from financetoolkit.models.quality import quality_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
@@ -609,3 +610,137 @@ def test_get_graham_criteria():
     assert criteria["Earnings Stability"].iloc[0, 10] == 1
     assert pd.isna(criteria["Dividend Record"].iloc[0, 18])
     assert criteria["Dividend Record"].iloc[0, 19] == 1
+
+
+def test_value_composite_ranks_the_cheapest_highest():
+    tickers = ["A", "B", "C"]
+    yields = {
+        "Earnings Yield": pd.DataFrame({"2024": [0.10, 0.05, 0.01]}, index=tickers),
+        "Book to Price": pd.DataFrame({"2024": [0.80, 0.50, 0.10]}, index=tickers),
+        "Sales to Price": pd.DataFrame({"2024": [np.nan, 0.9, 0.2]}, index=tickers),
+    }
+
+    scores = quality_model.get_value_composite(yields)
+
+    assert list(scores) == [*yields, "Value Score"]
+    # Ranks 3, 2, 1 standardize to 1, 0, -1.
+    assert scores["Earnings Yield"]["2024"].tolist() == pytest.approx([1.0, 0.0, -1.0])
+    assert scores["Value Score"]["2024"].tolist() == pytest.approx([1.0, 0.0, -1.0])
+
+
+def _frame(values):
+    return pd.DataFrame([values], index=["A"], columns=range(len(values)), dtype=float)
+
+
+def test_the_accrual_components_add_up_to_the_change_in_non_cash_equity():
+    total_assets = _frame([100, 120])
+    total_liabilities = _frame([60, 65])
+    cash = _frame([10, 15])
+    preferred = _frame([5, 7])
+    result = quality_model.get_accrual_components(
+        total_assets=total_assets,
+        current_assets=_frame([40, 50]),
+        current_liabilities=_frame([30, 32]),
+        total_liabilities=total_liabilities,
+        cash_and_short_term_investments=cash,
+        short_term_investments=_frame([3, 5]),
+        long_term_investments=_frame([8, 6]),
+        short_term_debt=_frame([4, 6]),
+        long_term_debt=_frame([20, 22]),
+        preferred_stock=preferred,
+    )
+    # The short term investments are financial assets, so only the cash itself is left out.
+    cash_only = cash - _frame([3, 5])
+    non_cash_equity = total_assets - total_liabilities - cash_only - preferred
+    expected = (non_cash_equity[1] - non_cash_equity[0]) / 110
+
+    assert result["Total Accruals"].loc["A", 1] == pytest.approx(expected.iloc[0])
+    # ΔCOA = Δ(CA - cash) = 10 - 5, ΔCOL = Δ(CL - STD) = 2 - 2.
+    assert result["Change in Working Capital"].loc["A", 1] == pytest.approx(5 / 110)
+    assert np.isnan(result["Total Accruals"].loc["A", 0])
+
+
+def test_benford_statistics_separate_benford_from_uniform_numbers():
+    rng = np.random.default_rng(0)
+    benford = 10 ** rng.uniform(0, 6, 5000)
+    uniform = rng.uniform(1, 10, 5000)
+
+    conforming = quality_model.get_benford_statistics(benford)
+    departing = quality_model.get_benford_statistics(uniform)
+
+    assert conforming["Kolmogorov-Smirnov Statistic"] < conforming["Critical Value"]
+    assert departing["Kolmogorov-Smirnov Statistic"] > departing["Critical Value"]
+    assert conforming["Mean Absolute Deviation"] < 0.006  # noqa: PLR2004
+    # Every first digit 1 of the three numbers: shares (1, 0, ..., 0).
+    ones = quality_model.get_benford_statistics([1.5, -12, 199, 0, 0.5, np.nan])
+    expected = np.abs(np.r_[1, np.zeros(8)] - quality_model.BENFORD_FIRST_DIGITS)
+    assert ones["Items"] == 3  # noqa: PLR2004
+    assert ones["Mean Absolute Deviation"] == pytest.approx(expected.mean())
+    assert ones["Kolmogorov-Smirnov Statistic"] == pytest.approx(
+        1 - quality_model.BENFORD_FIRST_DIGITS[0]
+    )
+    assert np.isnan(
+        quality_model.get_benford_statistics([0.2, 0])["Mean Absolute Deviation"]
+    )
+
+
+def test_the_leuz_measures_by_hand():
+    income = _frame([0.10, 0.12, 0.11, 0.13, 0.12])
+    cash = _frame([0.08, 0.15, 0.09, 0.16, 0.10])
+    accruals = _frame([0.02, -0.03, 0.02, -0.03, 0.02])
+
+    result = quality_model.get_earnings_management_measures(
+        income, cash, accruals, window=4
+    )
+
+    years = [1, 2, 3, 4]
+    assert result["Operating Earnings Smoothness"].loc["A", 4] == pytest.approx(
+        np.std(income.loc["A", years], ddof=1) / np.std(cash.loc["A", years], ddof=1)
+    )
+    assert result["Accruals Magnitude"].loc["A", 4] == pytest.approx(
+        np.median(np.abs(accruals.loc["A", years]) / cash.loc["A", years])
+    )
+    # The accruals move against the cash flows in every year (with tied ranks).
+    changes = [frame.loc["A"].diff()[years] for frame in (accruals, cash)]
+    assert result["Accruals and Cash Flow Correlation"].loc["A", 4] == pytest.approx(
+        stats.spearmanr(*changes).statistic
+    )
+    assert (
+        result["Accruals and Cash Flow Correlation"].loc["A", 4] < -0.9
+    )  # noqa: PLR2004
+    assert np.isnan(result["Accruals and Cash Flow Correlation"].loc["A", 3])
+    with pytest.raises(ValueError):
+        quality_model.get_earnings_management_measures(income, cash, accruals, window=2)
+
+
+def test_the_givoly_hayn_conservatism_by_hand():
+    zeros = _frame([0, 0, 0])
+    result = quality_model.get_conservatism(
+        net_income=_frame([10, 12, 8]),
+        depreciation_and_amortization=_frame([2, 2, 3]),
+        operating_cash_flow=_frame([15, 13, 14]),
+        accounts_receivable=_frame([5, 6, 4]),
+        inventory=zeros,
+        prepaids=zeros,
+        accounts_payable=_frame([3, 3, 4]),
+        tax_payables=zeros,
+        total_assets=_frame([100, 110, 120]),
+        years=2,
+    )
+    # Non-operating accruals: year 1 = (12 + 2 - 13) - (1 - 0) = 0, year 2 = (8 + 3 - 14) -
+    # (-2 - 1) = 0; with years 1 and 2 they sum to zero.
+    assert result.loc["A", 2] == pytest.approx(0)
+    assert np.isnan(result.loc["A", 1])
+
+
+def test_the_earnings_streak_and_consistency_by_hand():
+    earnings = _frame([1.0, 1.2, 1.1, 1.3, 1.5, 1.6])
+
+    result = quality_model.get_earnings_consistency(earnings, window=4)
+
+    assert result["Earnings Increase Streak"].loc["A"].tolist()[1:] == [1, 0, 1, 2, 3]
+    changes = np.diff(earnings.loc["A"].to_numpy())[1:]
+    assert result["Earnings Consistency"].loc["A", 5] == pytest.approx(
+        changes.mean() / np.abs(changes).mean()
+    )
+    assert np.isnan(result["Earnings Increase Streak"].loc["A", 0])

@@ -8,6 +8,8 @@ from financetoolkit.technicals.pattern import pattern_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
+# Every indicator of the module in one call: about a minute, more on a busy machine.
+@pytest.mark.timeout(300)
 def test_collect_all_indicators(recorder, technical_module):
     recorder.capture(technical_module.collect_all_indicators().round(0))
     recorder.capture(technical_module.collect_all_indicators(growth=True).round(0))
@@ -2563,3 +2565,116 @@ def test_get_calendar_effects(recorder, technical_module):
         )
     )
     recorder.capture(technical_module.get_calendar_effects(effect="pre_holiday"))
+
+
+def test_get_reflex_oscillator(recorder, technical_module):
+    recorder.capture(technical_module.get_reflex_oscillator())
+    recorder.capture(technical_module.get_reflex_oscillator(method="trendflex"))
+    recorder.capture(technical_module.get_reflex_oscillator(window=30, growth=True))
+
+
+def test_get_cyber_cycle(recorder, technical_module):
+    recorder.capture(technical_module.get_cyber_cycle())
+    recorder.capture(technical_module.get_cyber_cycle(median_price=False, alpha=0.1))
+
+
+def test_get_swiss_army_knife_filter_decycler_and_roofing(recorder, technical_module):
+    recorder.capture(technical_module.get_swiss_army_knife_filter(method="decycler"))
+    recorder.capture(technical_module.get_swiss_army_knife_filter(method="roofing"))
+    recorder.capture(
+        technical_module.get_swiss_army_knife_filter(
+            method="roofing", window=40, smooth_window=8
+        )
+    )
+
+
+def test_get_williams_alligator(recorder, technical_module):
+    recorder.capture(technical_module.get_williams_alligator())
+    recorder.capture(technical_module.get_williams_alligator(period="weekly"))
+
+
+def test_get_random_walk_index(recorder, technical_module):
+    recorder.capture(technical_module.get_random_walk_index())
+    recorder.capture(technical_module.get_random_walk_index(window=7))
+
+
+def test_get_time_segmented_volume(recorder, technical_module):
+    recorder.capture(technical_module.get_time_segmented_volume())
+    recorder.capture(
+        technical_module.get_time_segmented_volume(window=10, signal_window=5)
+    )
+
+
+def test_get_supertrend_atr_trailing_stop(recorder, technical_module):
+    recorder.capture(technical_module.get_supertrend(method="atr_trailing_stop"))
+    recorder.capture(
+        technical_module.get_supertrend(
+            method="atr_trailing_stop", window=5, multiplier=3.5
+        )
+    )
+
+
+def test_get_fair_value_gaps(recorder, technical_module):
+    recorder.capture(technical_module.get_fair_value_gaps())
+    recorder.capture(
+        technical_module.get_fair_value_gaps(signals_only=True, order_block_window=5)
+    )
+
+
+def test_get_relative_volume_z_score(recorder, technical_module):
+    recorder.capture(technical_module.get_relative_volume(method="z_score"))
+    recorder.capture(technical_module.get_relative_volume(method="z_score", window=50))
+
+
+def test_get_schaff_trend_cycle_elastic_volume_weighted(recorder, technical_module):
+    recorder.capture(
+        technical_module.get_schaff_trend_cycle(
+            moving_average="elastic_volume_weighted"
+        )
+    )
+
+
+def test_get_elder_impulse(recorder, technical_module):
+    recorder.capture(technical_module.get_elder_impulse())
+    recorder.capture(technical_module.get_elder_impulse(period="weekly"))
+
+
+def test_get_chandelier_exit_safezone(recorder, technical_module):
+    recorder.capture(technical_module.get_chandelier_exit(method="safezone"))
+    recorder.capture(
+        technical_module.get_chandelier_exit(method="safezone", window=20, multiplier=3)
+    )
+
+
+def test_get_bollinger_bands_envelope(recorder, technical_module):
+    recorder.capture(technical_module.get_bollinger_bands(method="envelope"))
+    recorder.capture(
+        technical_module.get_bollinger_bands(
+            method="envelope", percentage=0.05, moving_average="exponential"
+        )
+    )
+
+
+def test_get_relative_strength_index_momentum(recorder, technical_module):
+    recorder.capture(technical_module.get_relative_strength_index(method="momentum"))
+    recorder.capture(
+        technical_module.get_relative_strength_index(
+            method="momentum", window=20, momentum_window=3
+        )
+    )
+
+
+def test_get_efficiency_ratio_polarized_fractal(recorder, technical_module):
+    recorder.capture(technical_module.get_efficiency_ratio(method="polarized_fractal"))
+    recorder.capture(
+        technical_module.get_efficiency_ratio(
+            method="polarized_fractal", window=20, smooth_window=3
+        )
+    )
+
+
+def test_get_trend_intensity_index(recorder, technical_module):
+    recorder.capture(technical_module.get_trend_intensity_index())
+    recorder.capture(
+        technical_module.get_trend_intensity_index(window=30, deviation_window=15)
+    )

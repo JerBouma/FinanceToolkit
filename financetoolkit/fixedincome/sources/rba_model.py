@@ -174,3 +174,28 @@ def get_corporate_bond_spreads() -> pd.DataFrame:
             for column in yields.columns
         }
     ).dropna(how="all")
+
+
+# Table A1: the balance sheet of the Reserve Bank of Australia on Wednesday of every week
+# from July 2013, in millions of Australian dollars.
+TOTAL_ASSETS_SERIES = "ARBAATAW"
+
+
+def get_total_assets() -> pd.DataFrame:
+    """
+    Retrieves the total assets of the Reserve Bank of Australia on Wednesday of every week from July 2013 (table A1).
+
+    Returns:
+        pd.DataFrame: The total assets in millions of Australian dollars, indexed by the
+        Wednesday of each week with a single "Australia" column.
+    """
+    data = get_table("a1")
+
+    if data.empty or TOTAL_ASSETS_SERIES not in data.columns:
+        return pd.DataFrame()
+
+    return (
+        data[[TOTAL_ASSETS_SERIES]]
+        .rename(columns={TOTAL_ASSETS_SERIES: "Australia"})
+        .dropna()
+    )

@@ -499,3 +499,27 @@ def test_volume_profile_of_a_close_constant_up_to_rounding_fills_the_first_bin()
     close = pd.Series([1.0, 1.0000000000000002] * 2)
     profile = breadth_model.get_volume_profile(close, pd.Series([1.0] * 4), 10)
     assert profile["Total Volume"].tolist() == [4.0] + [0.0] * 9
+
+
+def test_get_time_segmented_volume_matches_pandas_ta():
+    prices = sample_prices()
+    result = breadth_model.get_time_segmented_volume(prices["Close"], prices["Volume"])
+
+    # pandas-ta's tsv(length=18, signal=10): the TSV and its signal line.
+    assert result.iloc[59].tolist() == pytest.approx(
+        [5476.850705256653, 6294.2407849127485]
+    )
+    assert result.iloc[40].tolist() == pytest.approx(
+        [6168.763911044909, 6257.677674352347]
+    )
+
+
+def test_get_volume_z_score_by_hand():
+    volumes = pd.Series([100.0, 120, 80, 100, 160, 90])
+    result = breadth_model.get_volume_z_score(volumes, 4)
+
+    earlier = volumes.iloc[0:4]
+    assert result.iloc[4] == pytest.approx((160 - earlier.mean()) / earlier.std(ddof=1))
+    assert result.iloc[:4].isna().all()
+    # A window without any change in volume has no z-score.
+    assert breadth_model.get_volume_z_score(pd.Series([0.0] * 6), 3).isna().all()

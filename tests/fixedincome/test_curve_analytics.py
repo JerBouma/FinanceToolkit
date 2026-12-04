@@ -445,3 +445,42 @@ def test_short_rate_model_reports_a_flat_curve(monkeypatch, caplog):
     assert result.drop(columns="Market").isna().all().all()
     assert "does not move" in caplog.text
     clear_active_cache()
+
+
+def test_the_history_of_the_yield_curve_spread_equals_the_spread_of_each_day(
+    fixedincome,
+):
+    history = fixedincome.get_yield_curve_spread(
+        long_maturity="10Y", short_maturity=["3M", "2Y"], period="monthly"
+    )
+    snapshot = fixedincome.get_yield_curve_spread(
+        long_maturity="10Y", short_maturity=["3M", "2Y"], date="2024-12-31"
+    )
+
+    assert list(history.columns) == ["10Y-3M", "10Y-2Y"]
+    assert history.index[-1] == pd.Period("2024-12", freq="M")
+    assert history.iloc[-1]["10Y-2Y"] == pytest.approx(snapshot.loc["10Y", "2Y"])
+    assert history.iloc[-1]["10Y-3M"] == pytest.approx(snapshot.loc["10Y", "3M"])
+
+    smoothed = fixedincome.get_yield_curve_spread(
+        long_maturity="10Y", short_maturity="2Y", period="monthly", transform="sma:3"
+    )
+    assert smoothed.iloc[-1, 0] == pytest.approx(history["10Y-2Y"].iloc[-3:].mean())
+
+    butterflies = fixedincome.get_yield_curve_spread(
+        short_maturity="2Y", middle_maturity="5Y", long_maturity="10Y", period="weekly"
+    )
+    assert list(butterflies.columns) == ["2Y/5Y/10Y"]
+
+
+def test_interpolated_yields_are_linear_between_quoted_maturities():
+    curve = pd.DataFrame(
+        {1.0: [0.02, np.nan], 2.0: [0.03, 0.04], 10.0: [0.05, np.nan]},
+        index=pd.period_range("2024-01-01", periods=2, freq="D"),
+    )
+
+    yields = yieldcurve_model.get_interpolated_yields(curve, [1.5, 6.0, 30.0])
+
+    assert yields.iloc[0].tolist() == pytest.approx([0.025, 0.04, 0.05])
+    # One quoted yield has no line to interpolate along.
+    assert yields.iloc[1].isna().all()

@@ -17,7 +17,11 @@ from financetoolkit.utilities.error_model import (
     check_period,
     validate_window,
 )
-from financetoolkit.utilities.transform_model import apply_transform, is_date_index
+from financetoolkit.utilities.transform_model import (
+    apply_transform,
+    is_date_index,
+    log_short_history,
+)
 
 logger = logger_model.get_logger()
 
@@ -146,9 +150,9 @@ def newey_west_long_run_variance(residuals: np.ndarray, lags: int) -> float:
     already-demeaned series. It corrects the KPSS and Phillips-Perron statistics and the
     Diebold-Mariano loss differential for serial correlation.
 
-    - lambda^2 = gamma_0 + 2 * SUM_{l=1}^{lags} (1 - l / (lags + 1)) * gamma_l
+    The formula is as follows, with gamma_l the l-th sample autocovariance of `residuals`:
 
-    where gamma_l is the l-th sample autocovariance of `residuals`.
+    - lambda^2 = gamma_0 + 2 * sum(l=1..`lags`, (1 - l / (`lags` + 1)) * gamma_l)
 
     For more information about the method, see the following paper:
 
@@ -233,7 +237,7 @@ def convert_annualized_rate_to_period(
 
     The formula is as follows:
 
-        Period Rate = (1 + Annualized Rate)^(1 / Periods per Year) - 1
+    - Period Rate = (1 + Annualized Rate)^(1 / Periods per Year) - 1
 
     Args:
         annualized_rate (pd.Series | pd.DataFrame | float): the annualized rate to convert.
@@ -444,8 +448,8 @@ def finalize_dataset(
         indicator_name (str, optional): The human-readable name of the indicator, used in
             the missing-country warning message. Defaults to "".
         transform (str | list[str] | None, optional): Time series steps applied in order after
-            the rolling and trailing windows and before growth, on the full history so the
-            first periods shown have complete windows, such as "sma:12" or ["log", "diff"]
+            the rolling and trailing windows and before growth, on the history fetched before the start date
+            (economics.helpers.START_BUFFER_DAYS), such as "sma:12" or ["log", "diff"]
             (see transform_model.apply_transform). Defaults to None.
 
     Returns:
@@ -488,6 +492,8 @@ def finalize_dataset(
             )
         )
 
+    emptied_by_window: list = []
+
     validate_window("rolling", rolling, 1)
     validate_window("trailing", trailing, 1)
     # A window longer than the data leaves every period without a complete window, which is
@@ -524,17 +530,32 @@ def finalize_dataset(
                 "without dates. Ask for a value per period "
                 "(such as within_period=True or rolling=) or leave transform out."
             )
+        # Only the countries asked for are named when a gap or a short history empties their
+        # windows.
+        reported = (
+            resolve_countries(countries, country_level(dataset))
+            if countries and isinstance(countries, str | list | tuple)
+            else None
+        )
+        untransformed = dataset
         dataset = apply_transform(
             dataset,
             transform,
             axis="columns" if axis == "columns" else "rows",
-            # Only the countries asked for are named when a gap empties their windows.
-            reported=(
-                resolve_countries(countries, country_level(dataset))
-                if countries and isinstance(countries, str | list | tuple)
-                else None
-            ),
+            reported=reported,
         )
+        # A window longer than the history fetched before the range empties it, which would
+        # otherwise read as a source without data.
+        if apply_slice and isinstance(dataset, pd.DataFrame):
+            by_columns = axis == "columns"
+            emptied_by_window = log_short_history(
+                untransformed.T if by_columns else untransformed,
+                dataset.T if by_columns else dataset,
+                transform,
+                start_date,
+                end_date,
+                reported,
+            )
 
     levels = dataset
 
@@ -627,8 +648,13 @@ def finalize_dataset(
         ]
 
         # Countries that are there but without a value in the window: say where their
-        # data ends (a series that stopped years ago) rather than answer with nothing.
-        if not dataset.empty and bool(dataset.isna().all().all()):
+        # data ends (a series that stopped years ago) rather than answer with nothing, unless
+        # the transform's window already explained it.
+        if (
+            not dataset.empty
+            and bool(dataset.isna().all().all())
+            and not set(dataset.columns) <= set(emptied_by_window)
+        ):
             available_countries = list(dataset.columns)
             last = (
                 unsliced[available_countries].last_valid_index()
@@ -1046,7 +1072,7 @@ def calculate_growth(
 
     The formula is as follows:
 
-        Growth = (Value - Previous Value) / |Previous Value|
+    - Growth = (Value - Previous Value) / abs(Previous Value)
 
     Dividing by the absolute previous value keeps the sign of the growth equal to the sign of
     the change: a loss narrowing from -100 to -50 is a growth of 0.5 and a profit of 20 after a
@@ -1058,9 +1084,10 @@ def calculate_growth(
     is missing, and comparing with an older value would report a change over several periods
     as the change of one.
 
-    With compound=True the growth is the compound annual growth rate (CAGR) over the lag:
+    With compound=True the growth is the compound annual growth rate (CAGR) over the lag. The
+    formula is as follows:
 
-        CAGR = (Value / Previous Value) ^ (1 / Years) - 1
+    - CAGR = (Value / Previous Value)^(1 / Years) - 1
 
     where Years is the lag divided by the number of periods in a year (1 for yearly, 4 for
     quarterly data), so a lag of 5 on yearly data or 20 on quarterly data gives the five-year
@@ -1334,9 +1361,9 @@ def calculate_standardization(
     Calculates the Z-Score (standard score) for a given dataset, i.e. how many standard
     deviations each value lies from the mean of its own series.
 
-    The formula is as follows:
+    The formula is as follows, with Mean and Standard Deviation those of the value's own series:
 
-        Z-Score = (value - mean) / standard deviation
+    - Z Score = (Value - Mean) / Standard Deviation
 
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to standardize.

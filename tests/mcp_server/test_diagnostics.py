@@ -3,6 +3,7 @@
 import json
 
 import pandas as pd
+import pytest
 
 from financetoolkit import helpers
 from financetoolkit.mcp_server.registry import diagnostics_model
@@ -100,6 +101,49 @@ def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
     assert provider.call_method(**arguments).empty
     # The empty answer was not stored, so the second call reaches the source again.
     assert provider.call_method(**arguments).iloc[0, 0] == 0.04
+
+
+@pytest.mark.parametrize(
+    "warning",
+    [
+        "No currency found for AAA, so their prices are taken to be in EUR and are not "
+        "converted.",
+        "No exchange rate to EUR is available up to 2022-01-07 for AAA, so their prices up "
+        "to that date are left out and their returns start after it.",
+    ],
+)
+def test_an_answer_without_a_currency_or_exchange_rate_is_not_cached(
+    tmp_path, monkeypatch, warning
+):
+    from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
+
+    provider = ToolkitProvider(
+        cache_ttl=3600, database_location=str(tmp_path / "cache.db")
+    )
+    results = [pd.DataFrame({"AAA": [0.0]}), pd.DataFrame({"AAA": [-0.2]})]
+
+    def calculate(**kwargs):
+        if len(results) > 1:
+            get_logger().warning(warning)
+        return results.pop(0)
+
+    monkeypatch.setattr(provider, "call_standalone_module_functionality", calculate)
+
+    arguments = {
+        "module_name": "economics",
+        "method_name": "get_x",
+        "category": "standalone",
+        "countries": ["United States"],
+        "start_date": "2026-01-01",
+        "end_date": "2026-10-01",
+    }
+
+    with diagnostics_model.capture_call_messages():
+        assert provider.call_method(**arguments).iloc[0, 0] == 0.0
+        # Once it is found the answer differs, so the first one was not stored.
+        assert provider.call_method(**arguments).iloc[0, 0] == -0.2  # noqa: PLR2004
+        assert provider.call_method(**arguments).iloc[0, 0] == -0.2  # noqa: PLR2004
+    assert not results
 
 
 def test_the_key_hints_survive_redaction_and_logs_are_redacted():
@@ -227,6 +271,15 @@ def test_warnings_that_qualify_an_answer_with_data_become_notes():
         "unconverted and assumed to be in the currency of the transactions.",
         "The assets' prices are in different currencies (EUR, USD) and are not converted: "
         "each return is in its asset's own listing currency.",
+        "No currency found for ^GSPC, VOD.L, so their prices are taken to be in EUR and are "
+        "not converted.",
+        "The intraday data is in the currency each ticker is listed in, not converted to EUR.",
+        "No exchange rate to EUR is available up to 2003-11-28 for SPY, so their prices up to "
+        "that date are left out and their returns start after it.",
+        "No exchange rate to EUR is available for SPY (USD), so they have no prices in EUR.",
+        "No exchange rate to EUR is available between 2000-03-14 and 2002-10-09 for SPY "
+        "(EURUSD=X), so there are no prices in EUR. The prices between 2000-03-14 and "
+        "2002-10-09 are left out.",
         "Obtaining historical data for 2 ticker(s)",
     ]
 

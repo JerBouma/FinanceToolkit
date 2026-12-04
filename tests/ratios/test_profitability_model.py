@@ -300,3 +300,59 @@ def test_operating_return_on_assets_and_continuing_operations_margin():
     assert profitability_model.get_continuing_operations_profit_margin(
         99803.0, 394328.0
     ) == pytest.approx(0.253096, abs=1e-6)
+
+
+def test_get_cash_return_on_equity():
+    assert profitability_model.get_cash_return_on_equity(
+        pd.Series([300.0]), pd.Series([1200.0])
+    ).iloc[0] == pytest.approx(0.25)
+
+
+def test_tax_to_book_income_ratio():
+    result = profitability_model.get_tax_to_book_income_ratio(
+        pd.Series([25.0, 25.0]),
+        pd.Series([4.0, 4.0]),
+        pd.Series([80.0, -10.0]),
+    )
+    # (25 - 4) / 0.21 = 100 taxable income against 80 book income.
+    assert result.iloc[0] == pytest.approx(1.25)
+    assert pd.isna(result.iloc[1])
+
+
+def test_tax_expense_surprise():
+    assert profitability_model.get_tax_expense_surprise(
+        pd.Series([30.0]), pd.Series([20.0]), pd.Series([500.0])
+    ).iloc[0] == pytest.approx(0.02)
+
+
+def test_dirty_surplus():
+    # Equity 100 grows to 130 with net income 40, dividends 10 paid, 5 shares issued
+    # net: clean surplus explains 35, so 5 bypassed the income statement.
+    assert profitability_model.get_dirty_surplus(
+        pd.Series([30.0]),
+        pd.Series([40.0]),
+        pd.Series([-10.0]),
+        pd.Series([5.0]),
+        pd.Series([100.0]),
+    ).iloc[0] == pytest.approx(-0.05)
+
+
+def test_research_and_development_adjusted_operating_profitability():
+    # (100 - 40 - 20) / 200, with the SG&A reported without the R&D.
+    assert profitability_model.get_research_and_development_adjusted_operating_profitability(
+        pd.Series([100.0]), pd.Series([40.0]), pd.Series([20.0]), pd.Series([200.0])
+    ).iloc[
+        0
+    ] == pytest.approx(
+        0.2
+    )
+
+
+def test_get_pre_tax_cost_of_borrowing():
+    interest = pd.DataFrame([[40.0, 30.0]], index=["A"])
+    debt = pd.DataFrame([[1000.0, 0.0]], index=["A"])
+
+    rate = profitability_model.get_pre_tax_cost_of_borrowing(interest, debt)
+
+    assert rate.iloc[0, 0] == pytest.approx(0.04)
+    assert pd.isna(rate.iloc[0, 1])

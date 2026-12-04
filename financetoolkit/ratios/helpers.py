@@ -2,6 +2,11 @@
 
 import pandas as pd
 
+from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.statistics_model import shift_periods
+
+logger = logger_model.get_logger()
+
 
 def map_period_data_to_daily_data(
     period_data: pd.DataFrame,
@@ -164,3 +169,48 @@ def align_employee_count(
         )
 
     return aligned
+
+
+def report_unreported_interest_paid(
+    interest_paid: pd.DataFrame, ratio_name: str
+) -> None:
+    """
+    Log which tickers report no interest paid in cash (0) in a period, which the ratios built on it leave out.
+
+    FinancialModelingPrep gives 0 where a cash flow statement does not state the interest paid, which is common
+    (most quarterly statements, and many yearly ones), so a 0 means unknown rather than nothing paid. The ratios
+    that use it are NaN in those periods; this names the tickers so an empty answer has its reason.
+
+    Args:
+        interest_paid (pd.DataFrame): The interest paid in cash, tickers as rows and periods as columns.
+        ratio_name (str): The name of the ratio, used in the message.
+    """
+    unreported = (interest_paid == 0).any(axis=1)
+
+    if unreported.any():
+        logger.warning(
+            "The %s needs the interest paid in cash, which the cash flow statement does not report for %s in "
+            "some or all periods, so it is left out in those periods.",
+            ratio_name,
+            ", ".join(unreported.index[unreported].astype(str)),
+        )
+
+
+def expected_change(values: pd.DataFrame, year: int) -> pd.DataFrame:
+    """
+    The change of a statement item against the average of the two years before (or the year
+    before when only that is known), as a decimal, the expected change of Abarbanell and
+    Bushee (1997); an expectation of zero or less gives NaN.
+
+    Args:
+        values (pd.DataFrame): The item per ticker (rows) and period (columns).
+        year (int): The number of periods in a year (4 for quarterly data).
+
+    Returns:
+        pd.DataFrame: The change against the expectation.
+    """
+    previous = shift_periods(values, year)
+    expected = ((previous + shift_periods(values, 2 * year)) / 2).fillna(previous)
+    expected = expected.where(expected > 0)
+
+    return (values - expected) / expected

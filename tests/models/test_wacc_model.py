@@ -161,3 +161,160 @@ def test_unlevered_and_relevered_beta_follow_hamada():
     assert wacc_model.get_relevered_beta(unlevered, 0.5, 0.4) == pytest.approx(1.2)
     # Without debt the levered and unlevered betas are the same.
     assert wacc_model.get_unlevered_beta(1.1, 0.0, 0.25) == pytest.approx(1.1)
+
+
+def test_fama_french_cost_of_equity_recovers_the_loadings():
+    rng = np.random.default_rng(1)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.04, (60, 3)), columns=["Mkt-RF", "SMB", "HML"]
+    )
+    excess = (
+        0.001 + 1.2 * factors["Mkt-RF"] - 0.3 * factors["SMB"] + 0.5 * factors["HML"]
+    )
+    premiums = pd.Series({"Mkt-RF": 0.06, "SMB": 0.02, "HML": 0.03})
+
+    result = wacc_model.get_fama_french_cost_of_equity(excess, factors, premiums, 0.04)
+
+    assert result["Mkt-RF Beta"] == pytest.approx(1.2)
+    assert result["SMB Beta"] == pytest.approx(-0.3)
+    assert result["HML Beta"] == pytest.approx(0.5)
+    assert result["Cost of Equity"] == pytest.approx(0.04 + 0.072 - 0.006 + 0.015)
+    short = wacc_model.get_fama_french_cost_of_equity(
+        excess.iloc[:10], factors, premiums, 0.04
+    )
+    assert np.isnan(short["Cost of Equity"])
+
+
+def test_the_unlevered_beta_methods_by_hand():
+    levered, debt_to_equity, tax, debt_beta, cost_of_debt = 1.2, 0.5, 0.25, 0.2, 0.06
+
+    hamada = wacc_model.get_unlevered_beta(
+        levered, debt_to_equity, tax, debt_beta=debt_beta
+    )
+    harris_pringle = wacc_model.get_unlevered_beta(
+        levered, debt_to_equity, tax, method="harris_pringle", debt_beta=debt_beta
+    )
+    miles_ezzell = wacc_model.get_unlevered_beta(
+        levered,
+        debt_to_equity,
+        tax,
+        method="miles_ezzell",
+        debt_beta=debt_beta,
+        cost_of_debt=cost_of_debt,
+    )
+
+    # The asset beta is the value-weighted beta of equity and debt (Harris-Pringle), with the
+    # debt reduced by its tax shield (Hamada) or the shield of one year (Miles-Ezzell).
+    equity, debt = 1.0, 0.5
+    assert harris_pringle == pytest.approx(
+        (equity * levered + debt * debt_beta) / (equity + debt)
+    )
+    assert hamada == pytest.approx(
+        (equity * levered + debt * (1 - tax) * debt_beta) / (equity + debt * (1 - tax))
+    )
+    shield = 1 - tax * cost_of_debt / (1 + cost_of_debt)
+    assert miles_ezzell == pytest.approx(
+        (equity * levered + debt * shield * debt_beta) / (equity + debt * shield)
+    )
+    # Hamada keeps more of the beta in the equity: the fixed debt's shields are safe.
+    assert hamada > miles_ezzell > harris_pringle
+    with pytest.raises(ValueError):
+        wacc_model.get_unlevered_beta(
+            levered, debt_to_equity, tax, method="miles_ezzell"
+        )
+
+
+def test_market_value_of_debt_is_the_debt_valued_as_a_coupon_bond():
+    # A coupon of 50 on 1,000 for five years at 8%: 50 * 3.99271 + 1,000 / 1.08^5.
+    assert wacc_model.get_market_value_of_debt(50, 1000, 0.08, 5) == pytest.approx(
+        880.2186, abs=1e-4
+    )
+    # At a cost of debt equal to the coupon rate the debt is worth its book value.
+    assert wacc_model.get_market_value_of_debt(50, 1000, 0.05, 7) == pytest.approx(1000)
+    values = wacc_model.get_market_value_of_debt(
+        pd.Series([50.0, 50.0]), pd.Series([1000.0, 1000.0]), pd.Series([0.08, 0.0])
+    )
+    assert values.iloc[0] == pytest.approx(880.2186, abs=1e-4)
+    # Without a positive cost of debt the book value stays.
+    assert values.iloc[1] == 1000  # noqa: PLR2004
+
+
+def test_weighted_average_cost_of_capital_weighs_the_given_market_value_of_debt():
+    wacc = wacc_model.get_weighted_average_cost_of_capital(
+        share_price=10,
+        total_shares_outstanding=100,
+        interest_expense=50,
+        total_debt=1000,
+        risk_free_rate=0.03,
+        beta=1.0,
+        benchmark_returns=0.08,
+        income_tax_expense=25,
+        income_before_tax=100,
+        market_value_debt=800,
+        cost_of_debt=0.07,
+    )[0]
+
+    assert wacc["Market Value Debt"] == 800  # noqa: PLR2004
+    assert wacc["Cost of Debt"] == pytest.approx(0.07)
+    assert wacc["Weighted Average Cost of Capital"] == pytest.approx(
+        1000 / 1800 * 0.08 + 800 / 1800 * 0.07 * 0.75
+    )
+
+
+def _rating_table():
+    return pd.DataFrame(
+        {
+            "Lower": [-100000, 1.0, 3.0, 8.0],
+            "Upper": [1.0, 3.0, 8.0, 100000],
+            "Rating": ["C", "BB", "A", "AAA"],
+            "Default Spread": [0.10, 0.03, 0.01, 0.005],
+        }
+    )
+
+
+def test_optimal_capital_structure_follows_the_rating_of_each_debt_ratio():
+    result = wacc_model.get_optimal_capital_structure(
+        ebit=100,
+        market_value_equity=800,
+        market_value_debt=200,
+        levered_beta=1.15,
+        tax_rate=0.25,
+        risk_free_rate=0.04,
+        equity_risk_premium=0.05,
+        rating_table=_rating_table(),
+        debt_ratios=[0.0, 0.2, 0.5, 0.8],
+    )
+
+    unlevered = 1.15 / (1 + 0.75 * 200 / 800)
+    # At 20% debt (200): AAA gives a coverage of 100 / (200 * 0.045) = 11.1, which holds.
+    row = result.loc[0.2]
+    assert row["Rating"] == "AAA"
+    assert row["Beta"] == pytest.approx(unlevered * (1 + 0.75 * 0.25))
+    assert row["Weighted Average Cost of Capital"] == pytest.approx(
+        0.8 * (0.04 + row["Beta"] * 0.05) + 0.2 * 0.045 * 0.75
+    )
+    # At 50% debt (500): AAA gives 4.4 (A), A gives 4.0, which holds at A.
+    assert result.loc[0.5, "Rating"] == "A"
+    assert result.loc[0.5, "Interest Coverage Ratio"] == pytest.approx(4.0)
+    assert result.loc[0.8, "Rating"] == "BB"
+    # With an EBIT of 50, 80% debt falls to C, whose interest of 800 * 0.14 exceeds the EBIT,
+    # so only part of it is shielded.
+    weak = wacc_model.get_optimal_capital_structure(
+        50, 800, 200, 1.15, 0.25, 0.04, 0.05, _rating_table(), [0.8]
+    )
+    assert weak.loc[0.8, "Rating"] == "C"
+    assert weak.loc[0.8, "Tax Rate"] == pytest.approx(0.25 * 50 / 112)
+    assert result["Optimal"].sum() == 1
+    assert (
+        result["Optimal"].idxmax()
+        == result["Weighted Average Cost of Capital"].idxmin()
+    )
+
+
+def test_optimal_capital_structure_of_an_operating_loss_is_no_debt():
+    result = wacc_model.get_optimal_capital_structure(
+        -10, 800, 200, 1.0, 0.25, 0.04, 0.05, _rating_table()
+    )
+
+    assert result["Optimal"].idxmax() == 0
+    assert (result.loc[0.1:, "Tax Rate"] == 0).all()

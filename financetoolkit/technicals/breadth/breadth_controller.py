@@ -59,6 +59,16 @@ class BreadthTechnicals:
         Collect the breadth and volume indicators of every ticker in one table: how much volume and how many tickers
         take part in the moves of the prices.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
@@ -313,8 +323,8 @@ class BreadthTechnicals:
 
         The formula is as follows:
 
-        - McClellan Oscillator = EMA(Advance/Decline Signal, short_ema_window) — EMA(Advance/Decline
-          Signal, long_ema_window)
+        - McClellan Oscillator = EMA(Advance/Decline Signal, `short_ema_window`) - EMA(Advance/Decline Signal,
+          `long_ema_window`)
 
         For more information, see the following sources:
 
@@ -449,11 +459,17 @@ class BreadthTechnicals:
         on an unchanged day. It feeds the McClellan Oscillator; get_trin and
         get_new_highs_new_lows measure breadth across all tickers.
 
+        The Signal is +1 when the close rose, -1 when it fell and 0 when it was unchanged.
+
         The formula is as follows:
 
-        - Signal = +1 if Close(t) > Close(t-1), -1 if Close(t) < Close(t-1), else 0
+        - Signal = sign(Close - Close(t-1))
 
         Also known as: advance decline ratio, market breadth.
+
+        For more information, see the following book:
+
+        - Colby, R.W. (2003). "The Encyclopedia of Technical Market Indicators." 2nd ed. McGraw-Hill.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -567,10 +583,12 @@ class BreadthTechnicals:
         It accumulates the volume on up days and subtracts the volume on down days. The resulting OBV line provides
         insights into the buying and selling pressure behind price movements.
 
+        The OBV adds the volume when the close rose, subtracts it when the close fell and stays the same when the close
+        was unchanged.
+
         The formula is as follows:
 
-        - OBV = Previous OBV + Volume if Close > Previous Close, Previous OBV — Volume if Close < Previous Close,
-          and Previous OBV otherwise.
+        - OBV = OBV(t-1) + sign(Close - Close(t-1)) * Volume
 
         The level of OBV has no meaning by itself, since it depends on the first date of the data; only its
         direction and its divergences from price matter. A rising OBV while price moves sideways is read as
@@ -703,10 +721,11 @@ class BreadthTechnicals:
         direction of the close; the PVT adds only the share of the volume that matches the size of
         the move, so a small change in price moves the line only a little.
 
+        The PVT is 0 on the first date, which has no previous close.
+
         The formula is as follows:
 
-        - PVT = Previous PVT + Volume × (Close — Previous Close) / Previous Close
-        - PVT = 0 on the first date, which has no previous close
+        - PVT = PVT(t-1) + Volume * (Close - Close(t-1)) / Close(t-1)
 
         The level of the PVT has no meaning by itself, since it starts at 0 on the start date; only
         its direction and its divergences from price matter. A rising PVT confirms an uptrend carried
@@ -841,7 +860,7 @@ class BreadthTechnicals:
 
         The formula is as follows:
 
-        - Money Flow Multiplier = ((Close — Low) — (High — Close)) / (High — Low)
+        - Money Flow Multiplier = ((Close - Low) - (High - Close)) / (High - Low)
         - Money Flow Volume = Money Flow Multiplier * Volume
         - ADL = Previous ADL + Money Flow Volume
 
@@ -975,9 +994,11 @@ class BreadthTechnicals:
         to help identify potential trends and reversals in the market. It is calculated as the
         difference between the 3-day and 10-day Accumulation/Distribution Line.
 
+        ADL is the Accumulation/Distribution Line.
+
         The formula is as follows:
 
-        - Chaikin Oscillator = EMA(short-window ADL) — EMA(long-window ADL)
+        - Chaikin Oscillator = EMA(ADL, `short_window`) - EMA(ADL, `long_window`)
 
         For more information, see the following sources:
 
@@ -1128,15 +1149,18 @@ class BreadthTechnicals:
         instead of summing them over a window, so a large volume does not distort the result when
         it leaves the window. Twiggs used crossings of zero and divergences from price as signals.
 
-        The formula is as follows, per method:
+        The Chaikin Money Flow (CMF) and the Twiggs Money Flow (TMF) each have their own Money Flow Volume; the TMF uses
+        Wilder's moving average (Wilder MA).
 
-        - Chaikin Money Flow: Money Flow Multiplier = ((Close — Low) — (High — Close)) / (High — Low),
-          Money Flow Volume = Money Flow Multiplier * Volume and
-          CMF = Sum(Money Flow Volume, window) / Sum(Volume, window)
-        - Twiggs Money Flow: True High = max(High, Close(t-1)), True Low = min(Low, Close(t-1)),
-          Money Flow Volume = Volume * ((Close — True Low) — (True High — Close)) /
-          (True High — True Low) and TMF = Wilder MA(Money Flow Volume, window) /
-          Wilder MA(Volume, window)
+        The formula is as follows:
+
+        - Money Flow Multiplier = ((Close - Low) - (High - Close)) / (High - Low)
+        - Money Flow Volume = Money Flow Multiplier * Volume
+        - CMF = Sum(Money Flow Volume, `window`) / Sum(Volume, `window`)
+        - True High = max(High, Close(t-1))
+        - True Low = min(Low, Close(t-1))
+        - Twiggs Money Flow Volume = Volume * ((Close - True Low) - (True High - Close)) / (True High - True Low)
+        - TMF = Wilder MA(Twiggs Money Flow Volume, `window`) / Wilder MA(Volume, `window`)
 
         For more information, see the following sources:
 
@@ -1294,10 +1318,10 @@ class BreadthTechnicals:
 
         The formula is as follows:
 
-        - Distance Moved = (High(t) + Low(t)) / 2 — (High(t-1) + Low(t-1)) / 2
-        - Box Ratio = (Volume / volume_divisor) / (High — Low)
+        - Distance Moved = (High(t) + Low(t)) / 2 - (High(t-1) + Low(t-1)) / 2
+        - Box Ratio = (Volume / `volume_divisor`) / (High - Low)
         - Raw EMV = Distance Moved / Box Ratio
-        - EMV = SMA(Raw EMV, window)
+        - EMV = SMA(Raw EMV, `window`)
 
         Also known as: EMV, Ease of Movement.
 
@@ -1440,12 +1464,15 @@ class BreadthTechnicals:
         high-volume (crowd-driven) days, which is traditionally read as tracking less-informed,
         sentiment-driven trading.
 
-        The formula is as follows, per method:
+        The Negative Volume Index (NVI) moves with the close only on periods of lower volume and the Positive Volume
+        Index (PVI) only on periods of higher volume; otherwise each keeps its value of the period before.
 
-        - Negative Volume Index: Index(t) = Index(t-1) * (1 + (Close(t) / Close(t-1) — 1)) if
-          Volume(t) < Volume(t-1), and Index(t) = Index(t-1) otherwise
-        - Positive Volume Index: Index(t) = Index(t-1) * (1 + (Close(t) / Close(t-1) — 1)) if
-          Volume(t) > Volume(t-1), and Index(t) = Index(t-1) otherwise
+        The formula is as follows:
+
+        - NVI = NVI(t-1) * (1 + (Close / Close(t-1) - 1)) if Volume < Volume(t-1)
+        - NVI = NVI(t-1) if Volume >= Volume(t-1)
+        - PVI = PVI(t-1) * (1 + (Close / Close(t-1) - 1)) if Volume > Volume(t-1)
+        - PVI = PVI(t-1) if Volume <= Volume(t-1)
 
         For more information, see the following sources:
 
@@ -1758,9 +1785,11 @@ class BreadthTechnicals:
         columns), and the resulting single reading is broadcast to every ticker column
         so it lines up with the other breadth indicators.
 
+        New Highs and New Lows are the numbers of tickers at a `window`-period high and low.
+
         The formula is as follows:
 
-        - New Highs - New Lows = (Number of tickers at a window-period high) - (Number of tickers at a window-period low)
+        - Net New Highs = New Highs - New Lows
 
         The reading counts tickers at a high or low of the lookback window, so it needs a broad
         universe and a history of at least one window before the start of the period of interest: the
@@ -1918,14 +1947,19 @@ class BreadthTechnicals:
         trend last turned. The oscillator is the difference between a short and a long exponential moving
         average of that force, with a signal line to show when it turns.
 
+        HLC is High + Low + Close.
+
         The formula is as follows:
 
-        - Trend = +1 if High + Low + Close > the previous High + Low + Close, —1 if lower, else the previous Trend
-        - dm = High — Low
-        - cm = cm(t-1) + dm if the Trend is unchanged, else dm(t-1) + dm
-        - Volume Force = Volume * |2 * dm / cm — 1| * Trend * 100
-        - KVO = EMA(Volume Force, short_window) — EMA(Volume Force, long_window)
-        - Signal Line = EMA(KVO, signal_window)
+        - Trend = 1 if HLC > HLC(t-1)
+        - Trend = -1 if HLC < HLC(t-1)
+        - Trend = Trend(t-1) if HLC = HLC(t-1)
+        - DM = High - Low
+        - CM = CM(t-1) + DM if Trend = Trend(t-1)
+        - CM = DM(t-1) + DM if Trend != Trend(t-1)
+        - Volume Force = Volume * abs(2 * DM / CM - 1) * Trend * 100
+        - KVO = EMA(Volume Force, `short_window`) - EMA(Volume Force, `long_window`)
+        - Signal Line = EMA(KVO, `signal_window`)
 
         Klinger designed it to follow the long-term flow of money while staying sensitive to short-term
         reversals: the KVO crossing its signal line, or diverging from price at a new high or low, is the
@@ -2083,7 +2117,7 @@ class BreadthTechnicals:
 
         The formula is as follows:
 
-        - Market Facilitation Index = (High — Low) / (Volume / volume_divisor)
+        - Market Facilitation Index = (High - Low) / (Volume / `volume_divisor`)
 
         The index depends on the price and the number of shares traded, so it is read against its own
         history rather than compared across tickers.
@@ -2222,11 +2256,16 @@ class BreadthTechnicals:
         (accumulation), on a down close the distance from the true high (distribution). Unlike Chaikin's
         Accumulation/Distribution Line it uses no volume.
 
+        AD is the accumulation or distribution of the period, and the WAD starts at 0 on the start date.
+
         The formula is as follows:
 
-        - True High = max(High, Close(t-1)), True Low = min(Low, Close(t-1))
-        - A/D(t) = Close — True Low if Close > Close(t-1), Close — True High if Close < Close(t-1), else 0
-        - WAD(t) = WAD(t-1) + A/D(t), starting at 0 on the start date
+        - True High = max(High, Close(t-1))
+        - True Low = min(Low, Close(t-1))
+        - AD = Close - True Low if Close > Close(t-1)
+        - AD = Close - True High if Close < Close(t-1)
+        - AD = 0 if Close = Close(t-1)
+        - WAD = WAD(t-1) + AD
 
         Williams traded the divergences: price making a new high while the line does not points to
         distribution, price making a new low while the line holds up to accumulation. The level of the line
@@ -2349,6 +2388,7 @@ class BreadthTechnicals:
         self,
         period: str = "daily",
         window: int = 20,
+        method: Literal["standard", "z_score"] = "standard",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -2357,19 +2397,31 @@ class BreadthTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Relative Volume (RVOL): the volume of a period divided by its average over a window, which
-        shows how unusually busy the period is.
+        Calculate the Relative Volume (RVOL) or the volume z-score: the volume of a period against its average over
+        a window, as a ratio or in standard deviations, which shows how unusually busy the period is.
 
         Relative Volume compares a period's volume with the average volume of the periods before it. A
         value of 2 means twice the usual volume: a breakout or a gap on high relative volume carries more
         conviction than one on thin trading, and traders use it to screen for stocks "in play".
 
+        The average covers the `window` periods before the current one.
+
         The formula is as follows:
 
-        - RVOL = Volume(t) / SMA(Volume, window)(t-1)
+        - RVOL = Volume / SMA(Volume(t-1), `window`)
 
         The average covers the `window` periods before the current one, so a spike does not raise its own
         benchmark. As a ratio it can be compared across tickers whatever the number of shares they trade.
+
+        The volume z-score measures the same in units of the volume's own variability: how many standard deviations
+        the volume lies above or below the average of the periods before it. Charting platforms colour it into a
+        heat map (the Volume Heat Map): below -0.5 extremely cold, up to 1 cold, up to 2.5 medium, up to 4 hot and
+        above 4 extremely hot. Its average and standard deviation also cover the `window` periods before the current
+        one.
+
+        The formula for the volume z-score is as follows:
+
+        - Z = (Volume - SMA(Volume(t-1), `window`)) / StdDev(Volume(t-1), `window`)
 
         For more information, see the following sources:
 
@@ -2378,14 +2430,20 @@ class BreadthTechnicals:
         Referenced against:
         - TA-Lib, RVOL: https://ta-lib.org/functions/rvol.html
 
-        Also known as: RVOL, Relative Volume, volume ratio.
+        Shares similar logic:
+        - pandas-ta, vhm (volume z-score): https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volume/vhm.py#L10
+
+        Also known as: RVOL, Relative Volume, volume ratio, volume heat map, heatmap volume, VHM, volume z-score.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
                 "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
                 to "daily".
-            window (int, optional): The number of earlier periods to average the volume over. Defaults to 20.
+            window (int, optional): The number of earlier periods to average the volume over (and of its standard
+                deviation). Defaults to 20.
+            method (str, optional): The measure. Options are: "standard" (the Relative Volume, a ratio),
+                "z_score" (the volume z-score, in standard deviations). Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the indicator values.
@@ -2413,6 +2471,9 @@ class BreadthTechnicals:
           each asset in the Toolkit instance.
         - It agrees with TA-Lib's RVOL. A ticker without volume, such as an index or a currency pair, has no
           Relative Volume (NaN).
+        - The volume z-score takes the sample standard deviation (ddof=1) of the same earlier periods as the
+          average. pandas-ta's vhm includes the current period and takes the population standard deviation over
+          610 periods by default, so it differs by design. A window without any change in volume is NaN.
         - When growth is requested, the method calculates the growth of the indicator values
           over the given lag.
 
@@ -2442,6 +2503,7 @@ class BreadthTechnicals:
         | 2025-12-31 | 0.7232 | 0.6418 |      0.975  |
         """
         self._check_arguments(period, window=window)
+        check_option("method", method, ("standard", "z_score"))
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -2453,7 +2515,14 @@ class BreadthTechnicals:
         historical_data = self._historical_data[period]
 
         relative_volume = calculate_per_ticker(
-            historical_data, ["Volume"], breadth_model.get_relative_volume, window
+            historical_data,
+            ["Volume"],
+            (
+                breadth_model.get_volume_z_score
+                if method == "z_score"
+                else breadth_model.get_relative_volume
+            ),
+            window,
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -2497,16 +2566,21 @@ class BreadthTechnicals:
         average volume, so one spike cannot dominate. The sum of that signed volume over the window,
         divided by the average volume, is smoothed with a short EMA.
 
+        The Volatility is the population standard deviation of the log changes of the Typical Price over 30 periods, and
+        the Average Volume covers the `window` periods before the current one.
+
         The formula is as follows:
 
         - Typical Price = (High + Low + Close) / 3
-        - Volatility = Population Standard Deviation of ln(Typical Price / Typical Price(t-1)) over 30 periods
-        - Cutoff = coefficient * Volatility * Close
-        - Average Volume = SMA(Volume, window)(t-1)
-        - Capped Volume = min(Volume, volume_coefficient * Average Volume)
-        - Signed Volume = +Capped Volume if Typical Price — Typical Price(t-1) > Cutoff, —Capped Volume if
-          it is below —Cutoff, else 0
-        - VFI = EMA(Sum(Signed Volume, window) / Average Volume, smooth_window)
+        - Volatility = StdDev(ln(Typical Price / Typical Price(t-1)), 30)
+        - Cutoff = `coefficient` * Volatility * Close
+        - Average Volume = SMA(Volume(t-1), `window`)
+        - Capped Volume = min(Volume, `volume_coefficient` * Average Volume)
+        - Change = Typical Price - Typical Price(t-1)
+        - Signed Volume = Capped Volume if Change > Cutoff
+        - Signed Volume = -Capped Volume if Change < -Cutoff
+        - Signed Volume = 0 if abs(Change) <= Cutoff
+        - VFI = EMA(Sum(Signed Volume, `window`) / Average Volume, `smooth_window`)
 
         Katsanos read a VFI above zero as a bullish flow of money and below zero as a bearish one, a
         crossing of zero as a change in trend and a divergence from price as an early warning. The VFI is
@@ -2668,9 +2742,11 @@ class BreadthTechnicals:
         The formula is as follows:
 
         - Typical Price = (High + Low + Close) / 3
-        - Money Flow = Close — (High + Low) / 2 + Typical Price — Typical Price(t-1)
-        - Signed Volume = +Volume if Money Flow > cutoff * Close, —Volume if Money Flow < —cutoff * Close, else 0
-        - FVE = Sum(Signed Volume, window) / Sum(Volume, window)
+        - Money Flow = Close - (High + Low) / 2 + Typical Price - Typical Price(t-1)
+        - Signed Volume = Volume if Money Flow > `cutoff` * Close
+        - Signed Volume = -Volume if Money Flow < -`cutoff` * Close
+        - Signed Volume = 0 if abs(Money Flow) <= `cutoff` * Close
+        - FVE = Sum(Signed Volume, `window`) / Sum(Volume, `window`)
 
         A rising FVE while price moves sideways points to accumulation ahead of a breakout, a falling one to
         distribution. As a share of volume it lies between -1 and 1 and is comparable across tickers.
@@ -2812,8 +2888,8 @@ class BreadthTechnicals:
 
         The formula is as follows:
 
-        - Signed Volume = sign(Close — Close(t-1)) * Volume
-        - VZO = EMA(Signed Volume, window) / EMA(Volume, window)
+        - Signed Volume = sign(Close - Close(t-1)) * Volume
+        - VZO = EMA(Signed Volume, `window`) / EMA(Volume, `window`)
 
         Khalil and Steckler read it in zones: above 0.05 the trend is bullish and above 0.40 overbought
         (0.60 extremely), below -0.05 bearish and below -0.40 oversold (-0.60 extremely), with crossings of
@@ -2953,7 +3029,7 @@ class BreadthTechnicals:
         The formula is as follows:
 
         - Price-Volume = Close * Volume
-        - Signed Price-Volume = sign(Close — Close(t-1)) * Close * Volume
+        - Signed Price-Volume = sign(Close - Close(t-1)) * Close * Volume
 
         For more information, see the following sources:
 
@@ -3085,12 +3161,16 @@ class BreadthTechnicals:
         price on falling volume (2), a falling price on rising volume (3) and a falling price on falling
         volume (4). An unchanged close or volume counts as rising.
 
+        The PVR is 1 when both the close and the volume are at least those of the period before, 2 when only the
+        volume is lower, 3 when only the close is lower and 4 when both are lower.
+
         The formula is as follows:
 
-        - PVR = 1 if Close >= Close(t-1) and Volume >= Volume(t-1)
-        - PVR = 2 if Close >= Close(t-1) and Volume < Volume(t-1)
-        - PVR = 3 if Close < Close(t-1) and Volume >= Volume(t-1)
-        - PVR = 4 if Close < Close(t-1) and Volume < Volume(t-1)
+        - Lower Close = 1 if Close < Close(t-1)
+        - Lower Close = 0 if Close >= Close(t-1)
+        - Lower Volume = 1 if Volume < Volume(t-1)
+        - Lower Volume = 0 if Volume >= Volume(t-1)
+        - PVR = 1 + 2 * Lower Close + Lower Volume
 
         A moving average of the rank below 2.5 is read as bullish and above it as bearish.
 
@@ -3225,9 +3305,9 @@ class BreadthTechnicals:
 
         The formula is as follows:
 
-        - Relative Volume = Volume / EMA(Volume, window)
-        - Buying Pressure = EMA((Close — Low) / EMA(Close — Low, window) * Relative Volume, smooth_window)
-        - Selling Pressure = EMA((High — Close) / EMA(High — Close, window) * Relative Volume, smooth_window)
+        - Relative Volume = Volume / EMA(Volume, `window`)
+        - Buying Pressure = EMA((Close - Low) / EMA(Close - Low, `window`) * Relative Volume, `smooth_window`)
+        - Selling Pressure = EMA((High - Close) / EMA(High - Close, `window`) * Relative Volume, `smooth_window`)
 
         Both lines are ratios around 1 (the usual pressure on the usual volume). Buying pressure above
         selling pressure points to accumulation, and a crossing of the two to a change in who is in control.
@@ -3377,13 +3457,18 @@ class BreadthTechnicals:
         fell (a falling trend or a potential top). The rolling minimum and maximum of OBV mark its recent
         range.
 
+        The OBV starts at 0 on the start date. The Long Run is 1 when the Fast Change is positive and the Slow Change is
+        not zero, else 0; the Short Run is 1 when the Fast Change is negative and the Slow Change is not zero, else 0.
+
         The formula is as follows:
 
-        - OBV = Cumulative Sum(sign(Close — Close(t-1)) * Volume), starting at 0 on the start date
-        - Fast Average = EMA(OBV, short_window), Slow Average = EMA(OBV, long_window)
-        - Minimum = Min(OBV, extreme_window), Maximum = Max(OBV, extreme_window)
-        - Long Run = 1 if Fast Average rose over `run_window` periods and the Slow Average changed, else 0
-        - Short Run = 1 if Fast Average fell over `run_window` periods and the Slow Average changed, else 0
+        - OBV = OBV(t-1) + sign(Close - Close(t-1)) * Volume
+        - Fast Average = EMA(OBV, `short_window`)
+        - Slow Average = EMA(OBV, `long_window`)
+        - Minimum = Min(OBV, `extreme_window`)
+        - Maximum = Max(OBV, `extreme_window`)
+        - Fast Change = Fast Average - Fast Average(t-`run_window`)
+        - Slow Change = Slow Average - Slow Average(t-`run_window`)
 
         For more information, see the following sources:
 
@@ -3532,12 +3617,14 @@ class BreadthTechnicals:
         between the start and end date into price bins of equal width and adds up the volume traded at a
         close in each bin, split into the volume of up closes and that of down closes.
 
+        The closes are split into `bins` bins between the lowest and highest close, with edges Bin Edge_k for k from 0
+        to `bins`. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose (Close >
+        Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell (Close < Close(t-1)),
+        and the Total Volume that of all periods whose close lies in the bin.
+
         The formula is as follows:
 
-        - Bin edges = Min(Close) + k * (Max(Close) — Min(Close)) / bins, for k = 0 to bins
-        - Up Volume = Sum(Volume of the periods with Close > Close(t-1) and the Close in the bin)
-        - Down Volume = Sum(Volume of the periods with Close < Close(t-1) and the Close in the bin)
-        - Total Volume = Sum(Volume of all periods with the Close in the bin)
+        - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / `bins`
 
         Bins with a lot of volume are prices at which many positions were opened, which tend to act as
         support or resistance when price returns to them; the bin with the most volume is the point of
@@ -3783,4 +3870,146 @@ class BreadthTechnicals:
 
         return apply_rounding(
             breadth, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_time_segmented_volume(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 18,
+        signal_window: int = 10,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate the Time Segmented Volume (TSV): the money flowing in or out over a window, the price change of each
+        period times its volume, which shows accumulation above zero and distribution below.
+
+        The Time Segmented Volume of Worden Brothers sums the price change of each period weighted by its volume over
+        a window. Where the On-Balance Volume adds the whole volume of an up period, the TSV weighs it by how far the
+        price moved, so a large move on heavy volume counts more than a small one. A crossing of the zero line, or of
+        its signal line, is read as a change from accumulation to distribution or back, and a divergence from the
+        price as a warning that the move lacks money behind it.
+
+        The formula is as follows:
+
+        - TSV = Sum((Close(t) - Close(t-1)) * Volume(t), `window`)
+        - Signal Line = SMA(TSV, `signal_window`)
+
+        For more information, see the following sources:
+
+        - Worden Brothers Inc. "Time Segmented Volume (TSV)." TC2000 help,
+          https://help.tc2000.com/m/69404/l/747088-time-segmented-volume.
+
+        Referenced against:
+        - pandas-ta, tsv: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volume/tsv.py#L14
+
+        Also known as: TSV, Time Segmented Volume.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the sum. Defaults to 18.
+            signal_window (int, optional): The number of periods of the signal line. Defaults to 10.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Time Segmented Volume.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Time Segmented Volume and its Signal Line, in price times volume units.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Time Segmented
+          Volume for each asset in the Toolkit instance.
+        - Worden publishes the TSV as a study without its formula; this is the common reconstruction that pandas-ta
+          and the TradingView and thinkorswim studies share. It equals pandas-ta's tsv and its signal line with the
+          same windows.
+        - A ticker without volume, such as an index or a currency pair, has a TSV of zero.
+        - When growth is requested, the method calculates the growth of the Time Segmented Volume over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_time_segmented_volume().xs("AAPL", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   Signal Line |   Time Segmented Volume |
+        |:-----------|--------------:|------------------------:|
+        | 2025-12-24 |   2.00629e+08 |            -1.1586e+08  |
+        | 2025-12-26 |   1.27184e+08 |            -3.21963e+08 |
+        | 2025-12-29 |   1.48718e+07 |            -4.78719e+08 |
+        | 2025-12-30 |  -6.92332e+07 |            -4.05211e+08 |
+        | 2025-12-31 |  -1.38897e+08 |            -2.87158e+08 |
+        """
+        self._check_arguments(
+            period, close_column, window=window, signal_window=signal_window
+        )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        time_segmented_volume = calculate_per_ticker(
+            historical_data,
+            [close_column, "Volume"],
+            breadth_model.get_time_segmented_volume,
+            window,
+            signal_window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=time_segmented_volume,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
         )

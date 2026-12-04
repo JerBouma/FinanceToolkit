@@ -5,7 +5,7 @@ __docformat__ = "google"
 import pandas as pd
 
 from financetoolkit.cache import policy_model
-from financetoolkit.economics.helpers import collect_ranged_data
+from financetoolkit.economics.helpers import collect_cached_data, collect_ranged_data
 from financetoolkit.utilities.requests_model import get_request
 
 BASE_URL = "https://www.bankofcanada.ca/valet/observations/"
@@ -87,5 +87,64 @@ def get_yield_curve(start_date: str, end_date: str) -> pd.DataFrame:
         fetch=fetch,
         start_date=start_date,
         end_date=end_date,
+        description=description,
+    )
+
+
+# The total assets of the Bank of Canada on Wednesday of every week from December 1980, in
+# millions of Canadian dollars, under the Bank's terms (use and distribute with
+# attribution): https://www.bankofcanada.ca/terms/
+TOTAL_ASSETS_SERIES = "V36610"
+
+
+def get_total_assets() -> pd.DataFrame:
+    """
+    Retrieves the total assets of the Bank of Canada on Wednesday of every week from December 1980.
+
+    Returns:
+        pd.DataFrame: The total assets in millions of Canadian dollars, indexed by the
+        Wednesday of each week with a single "Canada" column.
+
+    Raises:
+        ValueError: When the response has no observations in the expected format.
+    """
+    description = "Bank of Canada total assets"
+
+    def fetch() -> pd.DataFrame:
+        response = get_request(
+            f"{BASE_URL}{TOTAL_ASSETS_SERIES}/json?start_date=1980-01-01", timeout=120
+        ).json()
+        observations = (
+            response.get("observations") if isinstance(response, dict) else None
+        )
+
+        if not observations:
+            raise ValueError(
+                f"The Bank of Canada response for the {description} has no observations, "
+                "which means the Valet API changed."
+            )
+
+        total_assets = pd.DataFrame(
+            {
+                "Canada": [
+                    pd.to_numeric(
+                        observation.get(TOTAL_ASSETS_SERIES, {}).get("v"),
+                        errors="coerce",
+                    )
+                    for observation in observations
+                ]
+            },
+            index=pd.PeriodIndex(
+                [observation["d"] for observation in observations], freq="D"
+            ),
+        )
+
+        return total_assets.dropna().sort_index()
+
+    return collect_cached_data(
+        source=policy_model.BANK_OF_CANADA,
+        dataset="balance_sheet",
+        entity=TOTAL_ASSETS_SERIES,
+        fetch=fetch,
         description=description,
     )

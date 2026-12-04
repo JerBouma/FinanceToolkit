@@ -7,6 +7,7 @@ AAPL,Cash Conversion Cycle,,-52.8985,-62.435,-70.9225
 AAPL,Cash Conversion Efficiency,0.2939,0.2844,0.3098,0.2884
 AAPL,Receivables Turnover,,17.2563,14.4808,13.2873
 AAPL,Inventory Turnover Ratio,,40.0303,38.7899,37.9777
+AAPL,Cash Turnover Ratio,,4.7638,7.1087,6.9778
 AAPL,Accounts Payable Turnover Ratio,,4.3887,3.7609,3.3795
 AAPL,SGA-to-Revenue Ratio,0.0725,0.0601,0.0636,0.065
 AAPL,Fixed Asset Turnover,,7.7125,7.7273,7.1702
@@ -25,6 +26,10 @@ AAPL,Capex to Operating Cash Flow,0.0906,0.1065,0.0877,0.0991
 AAPL,Intangibles to Total Assets,0.0,0.0,0.0,0.0
 AAPL,Asset Growth,,0.0837,0.005,-0.0005
 AAPL,Net Operating Assets,,0.3865,0.3488,0.3166
+AAPL,Abnormal Capital Investment,,,,0.0202
+AAPL,Investment to Assets,,0.0207,0.0039,0.0091
+AAPL,Operating Leverage,0.585,0.6694,0.7049,0.6781
+AAPL,Net Long-Term Asset Turnover,,2.5358,2.3823,2.3416
 MSFT,Days of Inventory Outstanding,,15.8314,18.5792,17.296
 MSFT,Days of Sales Outstanding,,76.0605,75.7577,80.0472
 MSFT,Operating Cycle,,91.8919,94.3369,97.3431
@@ -33,6 +38,7 @@ MSFT,Cash Conversion Cycle,,-4.8682,-5.1802,-5.4435
 MSFT,Cash Conversion Efficiency,0.4243,0.4565,0.4491,0.4133
 MSFT,Receivables Turnover,,4.7988,4.818,4.5598
 MSFT,Inventory Turnover Ratio,,23.0554,19.6457,21.1032
+MSFT,Cash Turnover Ratio,,1.2601,1.6874,1.9621
 MSFT,Accounts Payable Turnover Ratio,,3.7722,3.6677,3.551
 MSFT,SGA-to-Revenue Ratio,0.1728,0.1501,0.1398,0.1431
 MSFT,Fixed Asset Turnover,,2.7175,2.5042,2.1456
@@ -51,3 +57,7 @@ MSFT,Capex to Operating Cash Flow,0.2545,0.2687,0.2683,0.3209
 MSFT,Intangibles to Total Assets,0.1672,0.1723,0.216,0.1875
 MSFT,Asset Growth,,0.1078,0.0931,0.1292
 MSFT,Net Operating Assets,,0.2319,0.3343,0.3898
+MSFT,Abnormal Capital Investment,,,,0.1332
+MSFT,Investment to Assets,,0.0619,0.0535,0.0581
+MSFT,Operating Leverage,0.2349,0.2321,0.2477,0.2335
+MSFT,Net Long-Term Asset Turnover,,2.0425,1.6854,1.3802

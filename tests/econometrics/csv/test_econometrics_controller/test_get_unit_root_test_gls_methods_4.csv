@@ -1,0 +1,12 @@
+,AAPL,MSFT
+MZa Statistic,-0.5931,-0.7651
+MZt Statistic,-0.4352,-0.5255
+MSB Statistic,0.7337,0.6868
+MPT Statistic,28.9081,25.0609
+MZa Critical Value 5%,-8.1,-8.1
+MZt Critical Value 5%,-1.98,-1.98
+MSB Critical Value 5%,0.233,0.233
+MPT Critical Value 5%,3.17,3.17
+Lags Used,0,0
+Observations,157,157
+Reject Unit Root (5%),False,False

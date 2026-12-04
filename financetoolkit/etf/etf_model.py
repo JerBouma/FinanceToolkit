@@ -165,10 +165,10 @@ def merge_share_classes(holdings: pd.DataFrame) -> pd.DataFrame:
     of one issuer. Their Weight, Shares and Market Value are summed and the merged holding keeps the label, Name,
     ISIN and CUSIP of the first of them in the fund's order. Holdings without a CUSIP stay as they are.
 
-    The formula is as follows:
+    The issuer code is the first six characters of the CUSIP. The formula is as follows, with Weight_i the weights of
+    the N_k holdings of issuer code k:
 
-    - Issuer Code = the first six characters of the CUSIP
-    - Merged Weight = Σ Weight of the holdings with the same Issuer Code
+    - Merged Weight_k = sum(i=1..N_k, Weight_i)
 
     Args:
         holdings (pd.DataFrame): The holdings of one fund, indexed by their label, with a CUSIP
@@ -254,9 +254,9 @@ def get_active_share(weights: dict[str, pd.Series]) -> pd.DataFrame:
     It is the share of a fund's portfolio that differs from the other's, 0 for identical holdings and 1 for funds
     without a holding in common.
 
-    The formula is as follows:
+    The formula is as follows, over the N holdings of either fund:
 
-        - Active Share = 1/2 * SUM(|Weight Fund i - Weight Benchmark i|)
+    - Active Share = 1 / 2 * sum(i=1..N, abs(Weight Fund_i - Weight Benchmark_i))
 
     For more information, see the following paper:
 
@@ -302,10 +302,10 @@ def get_look_through_valuation(weights: pd.Series, ratios: pd.DataFrame) -> pd.S
     earnings (or book value, sales or free cash flow) add up to a loss or to about zero, the fund has no meaningful
     multiple, so it is NaN with a logged warning rather than a negative or near infinite number.
 
-    The formula is as follows:
+    The formula is as follows, with the weights Weight_i of the N holdings with a value scaled to add up to one:
 
-        - Multiple = 1 / SUM(Weight i / Multiple i), with the weights scaled to add up to one
-        - Yield = SUM(Weight i * Yield i), with the weights scaled to add up to one
+    - Multiple = 1 / sum(i=1..N, Weight_i / Multiple_i)
+    - Yield = sum(i=1..N, Weight_i * Yield_i)
 
     Args:
         weights (pd.Series): The weight of every holding, as decimals.

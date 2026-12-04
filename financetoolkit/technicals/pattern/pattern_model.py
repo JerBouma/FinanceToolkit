@@ -1150,11 +1150,12 @@ def get_heikin_ashi(
     Calculate the Heikin-Ashi candles: candles built from two-period averages, which smooth the noise so the trend
     stands out.
 
+    The HA Open starts from (Open + Close) / 2 on the first candle.
+
     The formula is as follows:
 
     - HA Close = (Open + High + Low + Close) / 4
-    - HA Open = (previous HA Open + previous HA Close) / 2, starting from (Open + Close) / 2
-      on the first candle
+    - HA Open = (HA Open(t-1) + HA Close(t-1)) / 2
     - HA High = max(High, HA Open, HA Close)
     - HA Low = min(Low, HA Open, HA Close)
 
@@ -1215,12 +1216,13 @@ def get_williams_fractal(
     later. It is therefore marked on the bar that confirms it, not on the bar of the high or
     low itself: the value on a date only uses the prices up to that date.
 
+    Other High and Other Low are the highest high and the lowest low of the other periods from t - `left_bars` -
+    `right_bars` to t, besides t - `right_bars`. Each fractal is 1 when its condition holds, else 0.
+
     The formula is as follows:
 
-    - Up Fractal (t) = 1 if High (t - right_bars) > every other High from t - left_bars -
-      right_bars to t, else 0
-    - Down Fractal (t) = 1 if Low (t - right_bars) < every other Low from t - left_bars -
-      right_bars to t, else 0
+    - Up Fractal = 1 if High(t-`right_bars`) > Other High
+    - Down Fractal = 1 if Low(t-`right_bars`) < Other Low
 
     Reference: Williams, B.M. (1995). "Trading Chaos: Applying Expert Techniques to Maximize
     Your Profits." Wiley.
@@ -1416,13 +1418,17 @@ def get_liquidity_sweep(
     Mark a liquidity sweep: a candle that trades through the lowest low (or highest high) of the previous bars,
     where stop orders tend to rest, and closes back inside with a long wick.
 
+    The swings cover the `window` bars before the candle. A Bullish Sweep (1) needs Low < Swing Low, Close > Swing
+    Low, Close > Open and a Lower Shadow above `wick_multiple` times the Real Body; a Bearish Sweep (-1) needs High >
+    Swing High, Close < Swing High, Close < Open and an Upper Shadow above `wick_multiple` times the Real Body.
+
     The formula is as follows:
 
-    - Swing Low (t) = lowest Low of the `window` bars before t, Swing High (t) = highest High
-    - Bullish Sweep (1): Low < Swing Low, Close > Swing Low, Close > Open and lower shadow >
-      wick_multiple x real body
-    - Bearish Sweep (-1): High > Swing High, Close < Swing High, Close < Open and upper shadow >
-      wick_multiple x real body
+    - Swing Low = Min(Low(t-1), `window`)
+    - Swing High = Max(High(t-1), `window`)
+    - Real Body = abs(Close - Open)
+    - Lower Shadow = min(Open, Close) - Low
+    - Upper Shadow = High - max(Open, Close)
 
     The liquidity sweep (or stop hunt) is a pattern defined by the ICT (Inner Circle Trader) and
     Smart Money Concepts community; it has no primary publication. The measurable form with a
@@ -1775,3 +1781,99 @@ def get_indicator_summary(
     crossing_table = pd.concat(crossings).sort_index() if crossings else pd.DataFrame()
 
     return pd.Series(summary, dtype=object), crossing_table
+
+
+def get_fair_value_gaps(
+    prices_open: pd.Series,
+    prices_high: pd.Series,
+    prices_low: pd.Series,
+    prices_close: pd.Series,
+    order_block_window: int = 10,
+) -> pd.DataFrame:
+    """
+    Mark the fair value gaps and their order blocks: three-candle price imbalances that a fast move leaves behind
+    and the last opposite candle before that move, levels that prices often return to.
+
+    A fair value gap (FVG) is the part of the middle candle of three that the first and the
+    third candle do not overlap: in a bullish gap the low of the third candle lies above the
+    high of the first, so the price range in between traded only once, in one direction. A
+    bearish gap is the mirror image. The order block is the last candle against the move
+    before the middle (displacement) candle: the last down candle before a bullish gap, the
+    last up candle before a bearish one, where the large orders behind the move are taken to
+    rest.
+
+    A Bullish Gap (1) has Low > High(t-2) and a Bearish Gap (-1) High < Low(t-2). The Order Block is the High and Low
+    of the last candle with Close < Open (bullish gap) or Close > Open (bearish gap) among the `order_block_window`
+    candles before t-1.
+
+    The formula is as follows:
+
+    - Gap Top = Low if Low > High(t-2)
+    - Gap Bottom = High(t-2) if Low > High(t-2)
+    - Gap Top = Low(t-2) if High < Low(t-2)
+    - Gap Bottom = High if High < Low(t-2)
+    - Gap Size = Gap Top - Gap Bottom
+
+    Fair value gaps and order blocks come from the ICT (Inner Circle Trader) and Smart Money
+    Concepts community and have no primary publication; the three-candle definition is the
+    one these sources share.
+
+    Shares similar logic:
+    - pandas-ta, smc: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/momentum/smc.py#L18
+
+    Notes:
+        - A gap is marked on the third candle, the first period it is known, so nothing is
+          taken from later prices. Whether and when a gap is filled shows from the later
+          prices against its top and bottom.
+        - The gap sizes equal pandas-ta's smc imbalances where it flags them; pandas-ta also
+          requires a gap of more than 1% of the range of the last 14 candles and carries its
+          values forward.
+        - A gap without an opposite candle in the window has no order block (NaN).
+
+    Args:
+        prices_open (pd.Series): The open prices.
+        prices_high (pd.Series): The high prices.
+        prices_low (pd.Series): The low prices.
+        prices_close (pd.Series): The close prices.
+        order_block_window (int, optional): The number of candles before the displacement
+            candle searched for the order block. Defaults to 10.
+
+    Returns:
+        pd.DataFrame: The "Fair Value Gap" (1 bullish, -1 bearish, 0 none), "Gap Top", "Gap
+        Bottom" and "Gap Size", and the "Order Block High" and "Order Block Low", all in
+        price units and NaN on the periods without a gap.
+    """
+    bullish = prices_low > prices_high.shift(2)
+    bearish = prices_high < prices_low.shift(2)
+    has_candles = prices_high.shift(2).notna() & prices_low.notna()
+
+    gap = (bullish.astype(float) - bearish.astype(float)).where(has_candles)
+    gap_top = prices_low.where(bullish).fillna(prices_low.shift(2).where(bearish))
+    gap_bottom = prices_high.shift(2).where(bullish).fillna(prices_high.where(bearish))
+
+    # The high and low of the last down (up) candle before the displacement candle, carried
+    # forward over the window, then shifted past the displacement candle (t-1).
+    order_block = {}
+    for name, prices in (("High", prices_high), ("Low", prices_low)):
+        last_down = (
+            prices.where(prices_close < prices_open)
+            .ffill(limit=order_block_window - 1)
+            .shift(2)
+        )
+        last_up = (
+            prices.where(prices_close > prices_open)
+            .ffill(limit=order_block_window - 1)
+            .shift(2)
+        )
+        order_block[name] = last_down.where(bullish).fillna(last_up.where(bearish))
+
+    return pd.DataFrame(
+        {
+            "Fair Value Gap": gap,
+            "Gap Top": gap_top,
+            "Gap Bottom": gap_bottom,
+            "Gap Size": gap_top - gap_bottom,
+            "Order Block High": order_block["High"],
+            "Order Block Low": order_block["Low"],
+        }
+    )

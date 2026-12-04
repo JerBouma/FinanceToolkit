@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 from scipy import stats
 
 from financetoolkit.econometrics.regression import regression_model
@@ -373,3 +374,117 @@ def test_tests_on_the_residuals_of_a_perfect_fit_are_not_defined():
         assert not outcome["Reject Homoskedasticity (5%)"]
     durbin_watson = specification_tests_model.get_durbin_watson_test(result)
     assert np.isnan(durbin_watson["Durbin-Watson Statistic"])
+
+
+def _simulated_regression(seed: int = 0, observations: int = 300):
+    generator = np.random.default_rng(seed)
+    x = generator.standard_normal((observations, 2))
+    errors = np.zeros(observations)
+    shocks = generator.standard_normal(observations)
+    for t in range(1, observations):
+        errors[t] = 0.3 * errors[t - 1] + shocks[t]
+    y = 0.5 + x @ np.array([1.0, -0.5]) + 0.2 * x[:, 0] ** 2 + errors
+    return y, x
+
+
+def test_breusch_godfrey_matches_statsmodels():
+    statsmodels_diagnostic = pytest.importorskip("statsmodels.stats.diagnostic")
+    statsmodels_api = pytest.importorskip("statsmodels.api")
+    y, x = _simulated_regression()
+    # Without a constant in the regression: statsmodels adds one to the auxiliary regression
+    # next to the design, and with a second constant its fit is slightly off (an SSR of 305.347
+    # against 305.324 by a direct least squares fit).
+    result = regression_model.get_ols(y, x, add_constant=False)
+    reference = statsmodels_diagnostic.acorr_breusch_godfrey(
+        statsmodels_api.OLS(y, x).fit(), nlags=3
+    )
+    ours = specification_tests_model.get_breusch_godfrey_test(result, lags=3)
+    np.testing.assert_allclose(
+        [ours["Breusch-Godfrey LM Statistic"], ours["LM P-Value"]],
+        reference[:2],
+        rtol=1e-8,
+    )
+    np.testing.assert_allclose(
+        [ours["F-Statistic"], ours["F P-Value"]], reference[2:], rtol=1e-8
+    )
+
+
+def test_goldfeld_quandt_rainbow_and_harvey_collier_match_statsmodels():
+    statsmodels_diagnostic = pytest.importorskip("statsmodels.stats.diagnostic")
+    statsmodels_api = pytest.importorskip("statsmodels.api")
+    y, x = _simulated_regression(1)
+    result = regression_model.get_ols(y, x)
+    fit = statsmodels_api.OLS(y, statsmodels_api.add_constant(x)).fit()
+
+    rainbow = specification_tests_model.get_rainbow_test(result)
+    np.testing.assert_allclose(
+        [rainbow["Rainbow F-Statistic"], rainbow["P-Value"]],
+        statsmodels_diagnostic.linear_rainbow(fit),
+        rtol=1e-8,
+    )
+    harvey_collier = specification_tests_model.get_harvey_collier_test(result)
+    reference = statsmodels_diagnostic.linear_harvey_collier(fit)
+    np.testing.assert_allclose(
+        [harvey_collier["Harvey-Collier t-Statistic"], harvey_collier["P-Value"]],
+        [reference.statistic, reference.pvalue],
+        rtol=1e-8,
+    )
+    goldfeld_quandt = specification_tests_model.get_goldfeld_quandt_test(result)
+    reference = statsmodels_diagnostic.het_goldfeldquandt(
+        y, statsmodels_api.add_constant(x), alternative="two-sided"
+    )
+    np.testing.assert_allclose(
+        [goldfeld_quandt["Goldfeld-Quandt F-Statistic"], goldfeld_quandt["P-Value"]],
+        reference[:2],
+        rtol=1e-8,
+    )
+
+
+def test_quandt_andrews_finds_a_break_and_keeps_its_size():
+    generator = np.random.default_rng(2)
+    x = generator.standard_normal((400, 1))
+    beta = np.where(np.arange(400) < 250, 0.5, 1.5)
+    y = beta * x[:, 0] + generator.standard_normal(400)
+    design = np.column_stack([np.ones(400), x])
+    result = specification_tests_model.get_quandt_andrews_test(y, design)
+    assert result["Reject No Structural Break (5%)"]
+    assert abs(result["Break Index"] - 250) <= 10
+
+    # Andrews (1993) Table 1, 15% trimming: 8.68 (one parameter), 11.72 (two) at 5%.
+    for statistic, parameters in ((8.68, 1), (11.72, 2)):
+        assert (
+            abs(
+                specification_tests_model.get_quandt_andrews_p_value(
+                    statistic, parameters, 0.15
+                )
+                - 0.05
+            )
+            < 0.002
+        )
+
+
+def test_non_nested_tests_match_statsmodels():
+    statsmodels_diagnostic = pytest.importorskip("statsmodels.stats.diagnostic")
+    statsmodels_api = pytest.importorskip("statsmodels.api")
+    generator = np.random.default_rng(3)
+    z = generator.standard_normal((300, 2))
+    y = 0.2 + 0.8 * z[:, 0] + 0.3 * z[:, 1] + generator.standard_normal(300)
+    design_a = np.column_stack([np.ones(300), z[:, 0]])
+    design_b = np.column_stack([np.ones(300), z[:, 1]])
+    fit_a = statsmodels_api.OLS(y, design_a).fit()
+    fit_b = statsmodels_api.OLS(y, design_b).fit()
+
+    # statsmodels' compare_j(b, a) tests model A against model B.
+    j_test = specification_tests_model.get_non_nested_test(y, design_a, design_b)
+    np.testing.assert_allclose(
+        [j_test["J t-Statistic"], j_test["P-Value"]],
+        statsmodels_diagnostic.compare_j(fit_b, fit_a)[:2],
+        rtol=1e-8,
+    )
+    cox = specification_tests_model.get_non_nested_test(
+        y, design_a, design_b, method="cox"
+    )
+    reference = statsmodels_diagnostic.compare_cox(fit_a, fit_b)
+    np.testing.assert_allclose(
+        [cox["Cox Statistic"], cox["P-Value"]], reference, rtol=1e-8
+    )

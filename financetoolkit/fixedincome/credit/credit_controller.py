@@ -93,6 +93,14 @@ class CreditFixedIncome:
         - Ratings: https://fred.stlouisfed.org/series/BAMLC0A4CBBB
         - Maturity: https://fred.stlouisfed.org/series/BAMLC1A0C13Y
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Option-Adjusted Spread by
+          rating (BAMLC0A1CAAA, BAMLC0A2CAA, BAMLC0A3CA, BAMLC0A4CBBB, BAMLH0A1HYBB, BAMLH0A2HYB, BAMLH0A3HYC):
+          https://fred.stlouisfed.org/series/BAMLC0A4CBBB
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate Index Option-Adjusted Spread by maturity
+          (BAMLC1A0C13Y, BAMLC2A0C35Y, BAMLC3A0C57Y, BAMLC4A0C710Y, BAMLC7A0C1015Y, BAMLC8A0C15PY):
+          https://fred.stlouisfed.org/series/BAMLC1A0C13Y
+
         Args:
             maturity (bool, optional): Whether to return the maturity option adjusted spread or the rating option adjusted spread.
                 Defaults to True (by maturity).
@@ -205,6 +213,14 @@ class CreditFixedIncome:
 
         Also known as: ICE BofA corporate bond yield, credit yield.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Effective Yield by rating
+          (BAMLC0A1CAAAEY, BAMLC0A2CAAEY, BAMLC0A3CAEY, BAMLC0A4CBBBEY, BAMLH0A1HYBBEY, BAMLH0A2HYBEY, BAMLH0A3HYCEY):
+          https://fred.stlouisfed.org/series/BAMLC0A4CBBBEY
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate Index Effective Yield by maturity
+          (BAMLC1A0C13YEY, BAMLC2A0C35YEY, BAMLC3A0C57YEY, BAMLC4A0C710YEY, BAMLC7A0C1015YEY, BAMLC8A0C15PYEY):
+          https://fred.stlouisfed.org/series/BAMLC1A0C13YEY
+
         Args:
             maturity (bool, optional): Whether to return the maturity effective yield or the rating effective yield.
                 Defaults to True (by maturity).
@@ -305,6 +321,16 @@ class CreditFixedIncome:
 
         - Ratings: https://fred.stlouisfed.org/series/BAMLCC0A4BBBTRIV
         - Maturity: https://fred.stlouisfed.org/series/BAMLCC1A013YTRIV
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Total Return Index Value
+          by rating (BAMLCC0A1AAATRIV, BAMLCC0A2AATRIV, BAMLCC0A3ATRIV, BAMLCC0A4BBBTRIV, BAMLHYH0A1BBTRIV,
+          BAMLHYH0A2BTRIV, BAMLHYH0A3CMTRIV):
+          https://fred.stlouisfed.org/series/BAMLCC0A4BBBTRIV
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate Index Total Return Index Value by maturity
+          (BAMLCC1A013YTRIV, BAMLCC2A035YTRIV, BAMLCC3A057YTRIV, BAMLCC4A0710YTRIV, BAMLCC7A01015YTRIV,
+          BAMLCC8A015PYTRIV):
+          https://fred.stlouisfed.org/series/BAMLCC1A013YTRIV
 
         Args:
             maturity (bool, optional): Whether to return the maturity total return or the rating total return.
@@ -410,6 +436,16 @@ class CreditFixedIncome:
 
         - Ratings: https://fred.stlouisfed.org/series/BAMLC0A4CBBBSYTW
         - Maturity: https://fred.stlouisfed.org/series/BAMLC1A0C13YSYTW
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Semi-Annual Yield to Worst
+          by rating (BAMLC0A1CAAASYTW, BAMLC0A2CAASYTW, BAMLC0A3CASYTW, BAMLC0A4CBBBSYTW, BAMLH0A1HYBBSYTW,
+          BAMLH0A2HYBSYTW, BAMLH0A3HYCSYTW):
+          https://fred.stlouisfed.org/series/BAMLC0A4CBBBSYTW
+        - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate Index Semi-Annual Yield to Worst by maturity
+          (BAMLC1A0C13YSYTW, BAMLC2A0C35YSYTW, BAMLC3A0C57YSYTW, BAMLC4A0C710YSYTW, BAMLC7A0C1015YSYTW,
+          BAMLC8A0C15PYSYTW):
+          https://fred.stlouisfed.org/series/BAMLC1A0C13YSYTW
 
         Args:
             maturity (bool, optional): Whether to return the maturity yield to worst or the rating yield to worst.
@@ -524,6 +560,14 @@ class CreditFixedIncome:
         Also known as: HQM curve, corporate bond yield curve, pension discount curve, AA
         corporate curve.
 
+        Data source:
+        - U.S. Department of the Treasury, HQM Corporate Bond Yield Curve spot rates and par yields (hqm_YY_YY.xls,
+          hqm_qh_pars.xls):
+          https://home.treasury.gov/data/treasury-coupon-issues-and-corporate-bond-yield-curves
+        - FRED (Federal Reserve Bank of St. Louis), High Quality Market (HQM) Corporate Bond Spot Rates and Par Yields
+          (HQMCB6MT to HQMCB100YR, HQMCB2YRP to HQMCB30YRP):
+          https://fred.stlouisfed.org/series/HQMCB10YR
+
         Args:
             rate (str, optional): The curve. Options are: "spot" (the spot rates), "par" (the par
                 yields). Defaults to "spot".
@@ -617,10 +661,10 @@ class CreditFixedIncome:
         of which FRED only carries the last three years, this spread covers decades, long
         enough to calibrate how credit spreads behave through several business cycles.
 
-        The formula is as follows:
+        The formula is as follows, for the maturities T of 2, 5, 10 and 30 years, with both
+        yields monthly averages:
 
-        - HQM Spread (maturity) = HQM Corporate Par Yield (maturity) - Treasury Constant Maturity Yield (maturity),
-          both monthly averages, for 2, 5, 10 and 30 years
+        - HQM Spread(T) = HQM Corporate Par Yield(T) - Treasury Constant Maturity Yield(T)
 
         Without a FRED API key both legs come from the Treasury, the HQM
         par yields from its HQM files and the Treasury yields as the monthly averages of its
@@ -633,6 +677,18 @@ class CreditFixedIncome:
 
         Also known as: corporate credit spread curve, credit spread term structure,
         investment grade spread.
+
+        Data source:
+        - U.S. Department of the Treasury, HQM Corporate Bond Yield Curve par yields (hqm_qh_pars.xls):
+          https://home.treasury.gov/data/treasury-coupon-issues-and-corporate-bond-yield-curves
+        - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
+          https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
+        - FRED (Federal Reserve Bank of St. Louis), High Quality Market (HQM) Corporate Bond Par Yields (HQMCB2YRP,
+          HQMCB5YRP, HQMCB10YRP, HQMCB30YRP):
+          https://fred.stlouisfed.org/series/HQMCB10YRP
+        - FRED (Federal Reserve Bank of St. Louis), Market Yield on U.S. Treasury Securities at Constant Maturity (GS2,
+          GS5, GS10, GS30):
+          https://fred.stlouisfed.org/series/GS10
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
@@ -741,6 +797,21 @@ class CreditFixedIncome:
 
         Also known as: corporate credit spread, corporate bond yield by rating, euro credit
         spread, BBB spread.
+
+        Data source:
+        - Deutsche Bundesbank, Yields on debt securities outstanding issued by non-MFI corporations and by the public
+          sector (BBSIS/M.I.UMR.RD.EUR.X2000.B.A.A.R.A.A._Z._Z.A, BBSIS/M.I.UMR.RD.EUR.S13.B.A.A.R.A.A._Z._Z.A):
+          https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        - Reserve Bank of Australia, Aggregate Measures of Australian Corporate Bond Yields (F3, FNFYA3M to FNFYBBB10M):
+          https://www.rba.gov.au/statistics/tables/csv/f3-data.csv
+        - Reserve Bank of Australia, Capital Market Yields - Government Bonds (F2, FCMYGBAG2D to FCMYGBAG10D):
+          https://www.rba.gov.au/statistics/tables/csv/f2-data.csv
+        - FRED (Federal Reserve Bank of St. Louis), Moody's Seasoned Aaa and Baa Corporate Bond Yields (AAA, BAA, DAAA,
+          DBAA):
+          https://fred.stlouisfed.org/series/BAA
+        - FRED (Federal Reserve Bank of St. Louis), Moody's Seasoned Aaa and Baa Corporate Bond Yields Relative to Yield
+          on 10-Year Treasury Constant Maturity (AAA10Y, BAA10Y, GS10):
+          https://fred.stlouisfed.org/series/BAA10Y
 
         Args:
             countries (list[str] | str | None, optional): The countries to retrieve, from
@@ -908,8 +979,10 @@ class CreditFixedIncome:
 
         The formula of the probabilities is as follows:
 
-        - Transition Probability (from, to) = Count (from, to) / SUM(Count (from, every end category)), with
-          the end categories the ratings and default, plus "Withdrawals" only when they are kept
+        - Transition Probability_{i,j} = Count_{i,j} / sum(Count_{i,k})
+
+        where i is the rating at the start, j the category at the end and the sum runs over every
+        end category k: the ratings and default, plus "Withdrawals" only when they are kept.
 
         A single year's matrix rests on few observations in the top and bottom rows: an AAA
         row with few issuers is often 100% stable one year and shows a downgrade the next.
@@ -921,6 +994,10 @@ class CreditFixedIncome:
 
         Also known as: rating migration matrix, credit migration matrix, transition
         probabilities.
+
+        Data source:
+        - ESMA, Central Repository (CEREP), rating transition matrices (Transition-Matrix):
+          https://registers.esma.europa.eu/cerep-publication/
 
         Args:
             agency (str, optional): The rating agency, e.g. "S&P", "Moody's", "Fitch",
@@ -1062,6 +1139,10 @@ class CreditFixedIncome:
 
         Also known as: default frequency, annual default rate by rating, historical default
         rates.
+
+        Data source:
+        - ESMA, Central Repository (CEREP), default rates (Default-Rate):
+          https://registers.esma.europa.eu/cerep-publication/
 
         Args:
             agency (str, optional): The rating agency, e.g. "S&P", "Moody's", "Fitch",
@@ -1394,18 +1475,20 @@ class CreditFixedIncome:
 
         The formula is as follows:
 
-        - D_s(t) = P(t) * (1 + s_i / 2)^(-2t), c_i = 2 * (1 - D_s(T_i)) / SUM(D_s(t_k))
-        - Solve λ_i: c_i / 2 * SUM(P(t_k) Q(t_k)) + P(T_i) Q(T_i) + R ∫_0^T_i P(t) (-dQ(t)) = 1
-        - Q(t) = exp(-SUM(λ_j * (min(t, T_j) - T_(j-1))^+))
+        - D_s(t) = P(t) * (1 + s_i / 2)^(-2 * t)
+        - c_i = 2 * (1 - D_s(T_i)) / sum(D_s(t_k))
+        - c_i / 2 * sum(P(t_k) * Q(t_k)) + P(T_i) * Q(T_i) + R * Integral(0, T_i, P(t) * lambda(t) * Q(t)) = 1
+        - Q(t) = exp(-sum(j=1..i, lambda_j * max(min(t, T_j) - T_{j-1}, 0)))
 
-        where s_i is the option-adjusted spread of maturity T_i, compounded twice a year as ICE
-        adds it to the semi-annual Treasury rates (an option-adjusted spread is a Z-spread
-        once the call options are taken out), P(t) = (1 + r(t))^(-t) the discount factor of
-        the annually compounded US Treasury zero-coupon curve (see `get_zero_coupon_curve`),
-        t_k the semi-annual coupon dates and R the recovery rate. The default integral is
-        exact on the grid of the curve, hazard rate and coupon dates (ISDA CDS Standard Model).
-        The credit triangle λ ≈ s / (1 - R) of `get_implied_default_probability` is its
-        first-order version.
+        where the third line is solved for the hazard rate lambda_i up to T_i with the earlier ones
+        fixed, D_s is the discount factor of the spread curve, c_i the par coupon, Integral(a, b, f)
+        the integral of f over t from a to b (lambda(t) * Q(t) * dt = -dQ(t)), s_i is the option-adjusted spread of
+        maturity T_i, compounded twice a year as ICE adds it to the semi-annual Treasury rates (an option-adjusted
+        spread is a Z-spread once the call options are taken out), P(t) = (1 + r(t))^(-t) the discount factor of the
+        annually compounded US Treasury zero-coupon curve (see `get_zero_coupon_curve`), t_k the semi-annual coupon
+        dates and R the recovery rate. The default integral is exact on the grid of the curve, hazard rate and coupon
+        dates (ISDA CDS Standard Model). The credit triangle λ ≈ s / (1 - R) of `get_implied_default_probability` is
+        its first-order version.
 
         By maturity, the curve is bootstrapped from the six maturity buckets of the ICE BofA
         US Corporate Index (investment grade), each taken at its middle: 2, 4, 6, 8.5 and 12.5
@@ -1540,11 +1623,14 @@ class CreditFixedIncome:
 
         The formula is as follows:
 
-        - RPV01 = SUM(τ_k P(t_k) Q(t_k)) + 365 / 360 * SUM(∫_t_(k-1)^t_k (t - t_(k-1)) P(t) (-dQ(t)))
-        - Protection Leg = (1 - R) * ∫_0^T P(t) (-dQ(t))
-        - CDS Spread = Protection Leg / RPV01
+        - RPV_01 = sum(tau_k * P(t_k) * Q(t_k)) + 365 / 360 * sum(Integral(t_{k-1}, t_k, (t - t_{k-1}) * P(t) *
+          lambda(t) * Q(t)))
+        - Protection Leg = (1 - R) * Integral(0, T, P(t) * lambda(t) * Q(t))
+        - CDS Spread = Protection Leg / RPV_01
 
-        where τ_k is the ACT/360 accrual of the k-th quarter, P(t) = (1 + r(t))^(-t) the
+        where RPV_01 is the risky annuity (RPV01), Integral(a, b, f) the integral of f over t from a
+        to b, lambda(t) the hazard rate (lambda(t) * Q(t) * dt = -dQ(t)), tau_k the ACT/360 accrual
+        of the k-th quarter, P(t) = (1 + r(t))^(-t) the
         discount factor of the annually compounded US Treasury zero-coupon curve, Q(t) the
         survival probability of the piecewise flat hazard rate curve and R the recovery rate.
         The integrals are exact on the grid of the curve, hazard rate and premium dates, as in
@@ -1680,8 +1766,12 @@ class CreditFixedIncome:
 
         The formula of the spreads is as follows:
 
-        - Aaa = Aaa Yield - 10-Year Treasury Yield, and Baa likewise
+        - Aaa = Aaa Yield - Treasury Yield_10
+        - Baa = Baa Yield - Treasury Yield_10
         - Baa - Aaa = Baa Yield - Aaa Yield
+
+        where Treasury Yield_10 is the 10-year Treasury yield and the last line is the "Baa - Aaa"
+        column.
 
         Monthly spreads subtract the monthly average 10-year Treasury constant maturity yield; daily
         spreads are the ones FRED publishes against the daily 10-year yield.
@@ -1691,6 +1781,17 @@ class CreditFixedIncome:
 
         Also known as: Moody's Aaa, Moody's Baa, corporate bond yields by rating, default
         spread, credit spread.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Moody's Seasoned Aaa and Baa Corporate Bond Yields (DAAA, DBAA, AAA,
+          BAA):
+          https://fred.stlouisfed.org/series/DBAA
+        - FRED (Federal Reserve Bank of St. Louis), Moody's Seasoned Aaa and Baa Corporate Bond Yields Relative to Yield
+          on 10-Year Treasury Constant Maturity (AAA10Y, BAA10Y):
+          https://fred.stlouisfed.org/series/BAA10Y
+        - FRED (Federal Reserve Bank of St. Louis), Market Yield on U.S. Treasury Securities at 10-Year Constant Maturity
+          (GS10):
+          https://fred.stlouisfed.org/series/GS10
 
         Args:
             period (str, optional): The frequency of the data. Options are: "daily" (daily),
@@ -1810,6 +1911,10 @@ class CreditFixedIncome:
 
         Also known as: GZ spread, Gilchrist-Zakrajšek spread, EBP, credit market sentiment.
 
+        Data source:
+        - Federal Reserve Board, GZ credit spread and excess bond premium (ebp_csv):
+          https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv
+
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
@@ -1894,6 +1999,11 @@ class CreditFixedIncome:
 
         Also known as: cost of borrowing for corporations, euro area lending rate, corporate
         credit cost.
+
+        Data source:
+        - European Central Bank, Composite cost of borrowing indicator for new loans to non-financial corporations
+          (MIR/M..B.A2I.AM.R.A.2240.EUR.N):
+          https://data.ecb.europa.eu/data/datasets/MIR
 
         Args:
             countries (list[str] | str | None, optional): The countries to include, e.g.
@@ -1990,6 +2100,10 @@ class CreditFixedIncome:
         See definition: https://data.ecb.europa.eu/data/datasets/CISS
 
         Also known as: CISS, systemic stress, financial stress, financial conditions.
+
+        Data source:
+        - European Central Bank, Composite Indicator of Systemic Stress (CISS/D..Z0Z.4F.EC.SS_CIN.IDX):
+          https://data.ecb.europa.eu/data/datasets/CISS
 
         Args:
             countries (list[str] | str | None, optional): The areas to include, e.g. 'Euro Area'

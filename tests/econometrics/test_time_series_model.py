@@ -545,3 +545,129 @@ def test_get_rolling_connectedness_matches_the_last_window():
         time_series_model.get_rolling_connectedness(data, window=300)
     with pytest.raises(ValueError, match="too few"):
         time_series_model.get_rolling_connectedness(data, lags=2, window=10)
+
+
+def test_local_projections_match_statsmodels_and_recover_the_response():
+    import statsmodels.api as sm  # noqa: PLC0415
+
+    rng = np.random.default_rng(2)
+    count = 600
+    shock = rng.standard_normal(count)
+    response = np.zeros(count)
+    for t in range(1, count):
+        response[t] = (
+            0.5 * response[t - 1]
+            + 0.8 * shock[t]
+            + 0.3 * shock[t - 1]
+            + 0.5 * rng.standard_normal()
+        )
+
+    result = time_series_model.get_local_projections(
+        pd.Series(response), pd.Series(shock), horizons=4, lags=2
+    )
+
+    horizon, lags = 3, 2
+    dates = np.arange(lags, count - horizon)
+    design = sm.add_constant(
+        np.column_stack(
+            [shock[dates]]
+            + [response[dates - lag] for lag in (1, 2)]
+            + [shock[dates - lag] for lag in (1, 2)]
+        )
+    )
+    fit = sm.OLS(response[dates + horizon], design).fit(
+        cov_type="HAC", cov_kwds={"maxlags": horizon + 1, "use_correction": False}
+    )
+    assert result.loc[3, "Response"] == pytest.approx(fit.params[1])
+    assert result.loc[3, "Standard Error"] == pytest.approx(fit.bse[1])
+    assert result.loc[3, "Observations"] == len(dates)
+
+    # The true responses are 0.8, 0.7, 0.35 and 0.175.
+    np.testing.assert_allclose(
+        result["Response"].iloc[:4], [0.8, 0.7, 0.35, 0.175], atol=0.08
+    )
+    assert (result["Lower"] < result["Response"]).all()
+
+    cumulative = time_series_model.get_local_projections(
+        pd.Series(response), pd.Series(shock), horizons=2, lags=1, cumulative=True
+    )
+    np.testing.assert_allclose(cumulative["Response"], [0.8, 1.5, 1.85], atol=0.1)
+
+
+def _simulated_var(observations: int = 800) -> pd.DataFrame:
+    generator = np.random.default_rng(0)
+    values = np.zeros((observations, 3))
+    shocks = generator.standard_t(5, (observations, 3))
+    coefficients = np.array([[0.3, 0.1, 0.0], [0.0, 0.2, 0.1], [0.1, 0.0, 0.1]])
+    for t in range(1, observations):
+        values[t] = coefficients @ values[t - 1] + shocks[t]
+    return pd.DataFrame(values, columns=["A", "B", "C"])
+
+
+def test_var_lag_order_matches_statsmodels():
+    vector_ar = pytest.importorskip("statsmodels.tsa.api")
+    data = _simulated_var()
+    ours = time_series_model.get_var_lag_order(data, max_lags=8)
+    reference = vector_ar.VAR(data).select_order(8)
+    for ours_name, reference_name in (
+        ("AIC", "aic"),
+        ("BIC", "bic"),
+        ("HQ", "hqic"),
+        ("FPE", "fpe"),
+    ):
+        np.testing.assert_allclose(
+            ours[ours_name], reference.ics[reference_name], rtol=1e-10
+        )
+    assert time_series_model.get_var_lags(data, "bic", 8) == reference.bic
+
+
+def test_var_diagnostics_match_statsmodels():
+    vector_ar = pytest.importorskip("statsmodels.tsa.api")
+    data = _simulated_var()
+    ours = time_series_model.get_var_diagnostics(
+        time_series_model.get_var_forecast(data, 2), lags=10
+    )
+    reference = vector_ar.VAR(data).fit(2)
+    assert ours["Largest Root Modulus"] == pytest.approx(
+        np.max(1 / np.abs(reference.roots)), rel=1e-10
+    )
+    assert ours["Stable"]
+    whiteness = reference.test_whiteness(10, adjusted=True)
+    assert ours["Portmanteau Statistic"] == pytest.approx(
+        whiteness.test_statistic, rel=1e-10
+    )
+    assert ours["Portmanteau Degrees of Freedom"] == whiteness.df
+    assert ours["Normality Statistic"] == pytest.approx(
+        reference.test_normality().test_statistic, rel=1e-10
+    )
+
+
+def test_var_arch_test_size():
+    # Independent normal residuals reject about 5% of the time.
+    rejections = [
+        time_series_model.get_var_diagnostics(
+            time_series_model.get_var_forecast(
+                pd.DataFrame(np.random.default_rng(seed).standard_normal((500, 2))), 1
+            ),
+            lags=10,
+            arch_lags=5,
+        )["ARCH P-Value"]
+        < 0.05
+        for seed in range(100)
+    ]
+    assert np.mean(rejections) < 0.1
+
+
+def test_arima_order_selection_finds_the_order():
+    pytest.importorskip("statsmodels")
+    generator = np.random.default_rng(0)
+    shocks = generator.standard_normal(600)
+    values = np.zeros(600)
+    for t in range(1, 600):
+        values[t] = 0.5 * values[t - 1] + shocks[t] + 0.4 * shocks[t - 1]
+    assert time_series_model.get_arima_order(pd.Series(values)) == (1, 0, 1)
+    assert time_series_model.get_arima_order(pd.Series(np.cumsum(values) + 100)) == (
+        1,
+        1,
+        1,
+    )

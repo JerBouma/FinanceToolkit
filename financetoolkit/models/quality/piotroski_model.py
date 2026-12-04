@@ -23,10 +23,13 @@ def get_return_on_assets_criteria(
     showing how much profit a company generates from its total assets. Piotroski (2000) defines ROA
     as net income scaled by the total assets at the beginning of the year.
 
+    Beginning Total Assets are the total assets at the beginning of the period, and the
+    criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
-        - Return on Assets (ROA) = Net Income / Total Assets (beginning of period)
-        - Return on Assets Criteria = Return on Assets (ROA) > 0
+        - ROA = Net Income / Beginning Total Assets
+        - Return on Assets Criteria = 1 if ROA > 0
 
     Args:
         net_income (pd.DataFrame): The net income of the company.
@@ -61,9 +64,11 @@ def get_operating_cashflow_criteria(
     flow is positive or not. A positive operating cash flow is considered a good sign for a company's
     financial health.
 
+    The criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
-            - Operating Cash Flow Criteria = Operating Cash Flow > 0
+            - Operating Cash Flow Criteria = 1 if Operating Cash Flow > 0
 
     Args:
         operating_cashflow (pd.DataFrame): The operating cash flow of a company.
@@ -90,11 +95,13 @@ def get_change_in_return_on_asset_criteria(
     and beginning-of-period total assets, and returns a boolean value indicating whether ROA in the current period
     is higher than ROA in the prior period, matching Piotroski's (2000) original F_dROA signal.
 
+    Beginning Total Assets are the total assets at the beginning of the period, and the
+    criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
-        - Return on Assets (ROA) = Net Income / Total Assets (beginning of period)
-        - Change in Return on Assets Criteria = Return on Assets (ROA, t) > Return on Assets
-        (ROA, t-lag)
+        - ROA = Net Income / Beginning Total Assets
+        - Change in Return on Assets Criteria = 1 if ROA > ROA(t-lag)
 
     Args:
         net_income (pd.DataFrame): The net income of the company for the period.
@@ -132,10 +139,13 @@ def get_accruals_criteria(
     the same asset base. It scores 1 when operating cash flow exceeds the return on assets, i.e. when
     accruals are negative and reported earnings are backed by cash, and 0 otherwise.
 
+    Beginning Total Assets are the total assets at the beginning of the period, and the
+    criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
-        - Return on Assets (ROA) = Net Income / Total Assets (beginning of period)
-        - Accruals Criteria = (Operating Cashflow / Total Assets (beginning of period)) > Return on Assets
+        - ROA = Net Income / Beginning Total Assets
+        - Accruals Criteria = 1 if Operating Cashflow / Beginning Total Assets > ROA
 
     Args:
         net_income (pd.DataFrame): The net income of the company.
@@ -179,10 +189,12 @@ def get_change_in_leverage_criteria(
     imposed by its debt covenants. Short-term debt is deliberately excluded, since it reflects working
     capital management rather than a change in the firm's long-term capital structure.
 
+    The criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
         - Leverage Ratio = Long Term Debt / Average Total Assets
-        - Change in Leverage Criteria = Leverage Ratio (t) < Leverage Ratio (t-lag)
+        - Change in Leverage Criteria = 1 if Leverage Ratio < Leverage Ratio(t-lag)
 
     Args:
         long_term_debt (pd.DataFrame): The total long term debt of a company, which
@@ -225,10 +237,12 @@ def get_change_in_current_ratio_criteria(
     The Current Ratio is a financial metric used to assess a company's short-term liquidity and its ability
     to meet short-term obligations. It measures the relationship between current assets and current liabilities.
 
+    The criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
         - Current Ratio = Current Assets / Current Liabilities
-        - Current Ratio Criteria = Current Ratio (t) > Current Ratio (t-lag)
+        - Current Ratio Criteria = 1 if Current Ratio > Current Ratio(t-lag)
 
     Args:
         current_assets (pd.DataFrame): The current assets of a company, which can
@@ -268,9 +282,11 @@ def get_number_of_shares_criteria(
     therefore defined the "good news" way round — it scores 1 when the firm did *not* issue
     common equity in the period, and 0 when it did.
 
+    The criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
-        - Number of Shares Criteria = Common Stock Issued == 0
+        - Number of Shares Criteria = 1 if Common Stock Issued = 0
 
     Args:
         common_stock_issued (pd.DataFrame): The proceeds from common stock issued by
@@ -304,10 +320,12 @@ def get_gross_margin_criteria(
     The Gross Margin is a key profitability metric that measures the difference between a company's revenue and
     the cost of goods sold. It reflects the profitability of a company's core operations.
 
+    The criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
         - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
-        - Gross Margin Criteria = Gross Margin (t) > Gross Margin (t-lag)
+        - Gross Margin Criteria = 1 if Gross Margin > Gross Margin(t-lag)
 
     Args:
         revenue (pd.DataFrame): The revenue generated by a company, which can be a time-series.
@@ -345,10 +363,13 @@ def get_asset_turnover_ratio_criteria(
     from its total assets. It indicates the company's ability to efficiently utilize its assets to generate revenue.
     Piotroski (2000) scales sales by the total assets at the beginning of the year.
 
+    Beginning Total Assets are the total assets at the beginning of the period, and the
+    criteria is 1 (True) when the condition holds and 0 (False) otherwise.
+
     The formula is as follows:
 
-        - Asset Turnover Ratio = Sales / Total Assets (beginning of period)
-        - Asset Turnover Criteria = Asset Turnover Ratio (t) > Asset Turnover Ratio (t-lag)
+        - Asset Turnover Ratio = Sales / Beginning Total Assets
+        - Asset Turnover Criteria = 1 if Asset Turnover Ratio > Asset Turnover Ratio(t-lag)
 
     Args:
         sales (pd.DataFrame): The sales or revenue generated by a company, which can

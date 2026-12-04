@@ -24,6 +24,7 @@ NO_WINDOW = "none"
 TRANSFORM_STEPS: dict[str, object] = {
     "sma": REQUIRED,
     "ema": REQUIRED,
+    "wma": REQUIRED,
     "median": REQUIRED,
     "sum": REQUIRED,
     "std": REQUIRED,
@@ -31,20 +32,55 @@ TRANSFORM_STEPS: dict[str, object] = {
     "max": REQUIRED,
     "zscore": REQUIRED,
     "percentile": REQUIRED,
+    "minmax": REQUIRED,
+    "skew": REQUIRED,
+    "kurt": REQUIRED,
     "annualize": REQUIRED,
     "diff": 1,
     "pct_change": 1,
     "log_diff": 1,
     "yoy": NO_WINDOW,
+    "yoy_diff": NO_WINDOW,
+    "shift": 1,
     "log": NO_WINDOW,
+    "reciprocal": NO_WINDOW,
     "cumsum": NO_WINDOW,
+    "compound": NO_WINDOW,
+    "drawdown": NO_WINDOW,
+    "deseasonalize": NO_WINDOW,
+    "stl_trend": NO_WINDOW,
+    "stl_seasonal": NO_WINDOW,
     "hp_trend": None,
     "hp_cycle": None,
+    "hamilton_trend": None,
+    "hamilton_cycle": None,
+    "bn_trend": None,
+    "bn_cycle": None,
+    "bk_cycle": NO_WINDOW,
+    "cf_cycle": NO_WINDOW,
 }
 
 # Ravn and Uhlig (2002): the smoothing of 1,600 for quarterly data scaled by the fourth power
 # of the number of periods per quarter, which gives 6.25 for yearly and 129,600 for monthly data.
 HP_QUARTERLY_LAMBDA = 1600
+
+# Hamilton (2018): the cycle is the error of a forecast two years ahead from the last year of
+# values (8 and 4 quarters, 24 and 12 months), in periods per year.
+HAMILTON_YEARS_AHEAD = 2
+
+# Kamber, Morley and Wong (2018): the BN filter imposes a signal-to-noise ratio of 0.25 (trend
+# shocks explain a quarter of the forecast error variance of quarterly growth) on an AR(12);
+# yearly data takes three years of lags.
+BEVERIDGE_NELSON_SIGNAL_TO_NOISE = 0.25
+BEVERIDGE_NELSON_LAGS = 12
+BEVERIDGE_NELSON_YEARS = 3
+
+# Baxter and King (1999): business cycles last 1.5 to 8 years (6 to 32 quarters), filtered with
+# 3 years of values on each side (12 quarters); yearly data keeps a band of 2 to 8 years.
+BAND_PASS_SHORTEST_YEARS = 1.5
+BAND_PASS_LONGEST_YEARS = 8
+BAXTER_KING_YEARS_EACH_SIDE = 3
+BAND_PASS_SHORTEST_PERIODS = 2
 
 
 def parse_transform(
@@ -99,14 +135,13 @@ def parse_transform(
                     f"The window of the transform step {name!r} must be a number, "
                     f"not {window_text.strip()!r}."
                 ) from error
-            # The Hodrick-Prescott smoothing is a positive number; every other window counts
-            # periods.
-            if window <= 0 or (
-                name not in ("hp_trend", "hp_cycle") and window != int(window)
-            ):
+            # The Hodrick-Prescott smoothing and the Beveridge-Nelson signal-to-noise ratio are
+            # positive numbers; every other window counts periods.
+            fractional = name.startswith(("hp_", "bn_"))
+            if window <= 0 or (not fractional and window != int(window)):
                 raise InvalidArgumentError(
                     f"The window of the transform step {name!r} must be a positive "
-                    f"{'number' if name.startswith('hp_') else 'whole number'}, not {window_text.strip()}."
+                    f"{'number' if fractional else 'whole number'}, not {window_text.strip()}."
                 )
         elif rule == REQUIRED:
             raise InvalidArgumentError(
@@ -129,9 +164,10 @@ def get_hodrick_prescott_trend(series: pd.Series, smoothing: float) -> pd.Series
     of a linear system with a banded matrix. The filter is two-sided: every value of the trend
     uses observations after it, so the last values change as new data arrives.
 
-    The formula is as follows:
+    The formula is as follows, with τ the trend, y the series, I the identity and D the
+    (n - 2) by n second-difference matrix:
 
-    - (I + λ D'D) τ = y, with D the (n - 2) x n second-difference matrix
+    - (I + lambda * D' * D) * tau = y
 
     Reference: Hodrick, R. J., & Prescott, E. C. (1997). "Postwar U.S. Business Cycles: An
     Empirical Investigation." Journal of Money, Credit and Banking, 29(1), 1-16. The smoothing
@@ -195,6 +231,303 @@ def get_hodrick_prescott_trend(series: pd.Series, smoothing: float) -> pd.Series
     return trend
 
 
+def get_hamilton_trend(series: pd.Series, horizon: int, lags: int) -> pd.Series:
+    """
+    Calculate the Hamilton trend: the value of a series that its last values predicted
+    `horizon` periods earlier, so the cycle (the series minus it) is the part that could not
+    have been foreseen.
+
+    Hamilton (2018) proposes it instead of the Hodrick-Prescott filter, which creates cycles
+    that are not in the data and revises its end points as data arrives. The regression only
+    looks back, so the trend at a date uses no later values, apart from the coefficients that
+    every new observation re-estimates.
+
+    The formula is as follows, with h = `horizon` and p = `lags`:
+
+    - y_{t+h} = beta_0 + sum(j=1..p, beta_j * y_{t-j+1}) + v_{t+h}
+    - Trend_{t+h} = hat(y_{t+h})
+    - Cycle_{t+h} = v_{t+h}
+
+    The first line is fitted by least squares, the trend is its fitted value and the cycle
+    its residual; the first h + p - 1 dates have none. For quarterly data h = 8 and p = 4,
+    two years ahead from the last year of values.
+
+    Reference: Hamilton, J.D. (2018). "Why You Should Never Use the Hodrick-Prescott Filter."
+    The Review of Economics and Statistics, 100(5), 831-843.
+
+    Referenced against:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+    Args:
+        series (pd.Series): The values, in time order.
+        horizon (int): The periods ahead h.
+        lags (int): The number of values p the prediction uses.
+
+    Returns:
+        pd.Series: The trend on the dates with a value and a prediction.
+    """
+    values = series.dropna()
+    trend = pd.Series(np.nan, index=series.index, dtype=float)
+    data = values.to_numpy(dtype=float)
+    dates = np.arange(lags - 1, len(data) - horizon)
+
+    # The regression needs more observations than its p + 1 coefficients.
+    if len(dates) <= lags + 1:
+        return trend
+
+    design = np.column_stack(
+        [np.ones(len(dates))] + [data[dates - lag] for lag in range(lags)]
+    )
+    coefficients, *_ = np.linalg.lstsq(design, data[dates + horizon], rcond=None)
+    trend.loc[values.index[dates + horizon]] = design @ coefficients
+
+    return trend
+
+
+def get_beveridge_nelson_trend(
+    series: pd.Series, signal_to_noise: float | None, lags: int
+) -> pd.Series:
+    """
+    Calculate the Beveridge-Nelson trend: the level the series is expected to reach once the
+    expected growth above or below its average has played out, so the cycle (the series minus
+    it) is the part expected to disappear.
+
+    Beveridge and Nelson (1981) define the trend as the long-horizon forecast of the series
+    minus the drift; with an autoregression of the growth the forecast follows in closed form.
+    Kamber, Morley and Wong (2018) impose a signal-to-noise ratio δ, the share of the variance
+    of one-period forecast errors that is a shock to the trend, through the sum of the
+    autoregressive coefficients, which turns the small and noisy cycle of a freely estimated
+    autoregression into a persistent one of business cycle size (the "BN filter").
+
+    The formula is as follows, with μ the average growth, δ the signal-to-noise ratio,
+    X_t = (x_t, ..., x_t-p+1)' and F the companion matrix of the autoregression:
+
+    - x_t = Delta y_t - mu
+    - x_t = sum(j=1..p, phi_j * x_{t-j}) + e_t
+    - x_t - rho * x_{t-1} = sum(j=1..p-1, psi_j * Delta x_{t-j}) + e_t
+    - rho = 1 - 1 / sqrt(delta)
+    - rho = sum(j=1..p, phi_j)
+    - psi_j = -sum(i=j+1..p, phi_i)
+    - Cycle_t = -e_1' * F * (I - F)^(-1) * X_t
+    - Trend_t = y_t - Cycle_t
+
+    The values of x before the first one are backcast at the average (x_t = 0), as Kamber,
+    Morley and Wong (2018) do. Without δ the second line is fitted by least squares; with δ
+    the third (the Dickey-Fuller form) is, with ρ set by the fourth line, and the fifth and
+    sixth lines give the coefficients φ_j back. The cycle is minus the expected growth above
+    average over every later period, and the trend is missing on the first date, which has
+    no growth.
+
+    References:
+    - Beveridge, S. and Nelson, C.R. (1981). "A New Approach to Decomposition of Economic Time
+      Series into Permanent and Transitory Components with Particular Attention to Measurement
+      of the 'Business Cycle'." Journal of Monetary Economics, 7(2), 151-174.
+    - Kamber, G., Morley, J. and Wong, B. (2018). "Intuitive and Reliable Estimates of the
+      Output Gap from a Beveridge-Nelson Filter." The Review of Economics and Statistics,
+      100(3), 550-566.
+
+    Kamber, Morley and Wong (2018) estimate the coefficients with a shrinkage prior
+    φ*ⱼ ~ N(0, 0.5 / j²) on the second and later lags; this fit is the least squares (conditional
+    maximum likelihood) estimate the paper names as the alternative, so with many lags on a
+    short series the cycle can be somewhat noisier.
+
+    Args:
+        series (pd.Series): The values, in time order, such as the log of real GDP.
+        signal_to_noise (float | None): The signal-to-noise ratio δ, or None for the
+            autoregression without a restriction.
+        lags (int): The order p of the autoregression of the growth.
+
+    Returns:
+        pd.Series: The trend on the dates with a value.
+    """
+    values = series.dropna()
+    trend = pd.Series(np.nan, index=series.index, dtype=float)
+    growth = np.diff(values.to_numpy(dtype=float))
+
+    # The regression needs more observations than its p coefficients.
+    if len(growth) <= 2 * lags + 1:
+        return trend
+
+    deviations = np.concatenate([np.zeros(lags), growth - growth.mean()])
+    dates = np.arange(lags, len(deviations))
+    lagged = np.column_stack([deviations[dates - lag] for lag in range(1, lags + 1)])
+
+    if signal_to_noise is None:
+        coefficients, *_ = np.linalg.lstsq(lagged, deviations[dates], rcond=None)
+    else:
+        persistence = 1 - 1 / np.sqrt(signal_to_noise)
+        # Δxₜ₋ⱼ = xₜ₋ⱼ - xₜ₋ⱼ₋₁ for j = 1, ..., p - 1, from the lagged columns.
+        changes = lagged[:, :-1] - lagged[:, 1:]
+        differenced, *_ = np.linalg.lstsq(
+            changes, deviations[dates] - persistence * lagged[:, 0], rcond=None
+        )
+        # Back from the Dickey-Fuller form: φ₁ = ρ + φ*₁, φⱼ = φ*ⱼ - φ*ⱼ₋₁ and φₚ = -φ*ₚ₋₁.
+        padded = np.concatenate([[0.0], differenced, [0.0]])
+        coefficients = padded[1:] - padded[:-1]
+        coefficients[0] += persistence
+
+    companion = np.zeros((lags, lags))
+    companion[0] = coefficients
+    companion[1:, :-1] = np.eye(lags - 1)
+    loading = (companion @ np.linalg.inv(np.eye(lags) - companion))[0]
+
+    # Xₜ for every date with a growth value: the current deviation and the p - 1 before it.
+    states = np.column_stack(
+        [deviations[lags - lag : len(deviations) - lag] for lag in range(lags)]
+    )
+    trend.loc[values.index[1:]] = values.to_numpy(dtype=float)[1:] + states @ loading
+
+    return trend
+
+
+def get_band_pass_weights(count: int, shortest: float, longest: float) -> np.ndarray:
+    """
+    The weights of the ideal band-pass filter, which keeps the cycles between `shortest` and
+    `longest` periods: B₀ = (b - a) / π and Bⱼ = (sin(jb) - sin(ja)) / (πj), with a = 2π / longest
+    and b = 2π / shortest.
+
+    Args:
+        count (int): The number of weights, B₀ to B₍count - 1₎.
+        shortest (float): The shortest cycle kept, in periods.
+        longest (float): The longest cycle kept, in periods.
+
+    Returns:
+        np.ndarray: The weights B₀ to B₍count - 1₎.
+    """
+    low_frequency, high_frequency = 2 * np.pi / longest, 2 * np.pi / shortest
+    lags = np.arange(1, count)
+
+    return np.r_[
+        (high_frequency - low_frequency) / np.pi,
+        (np.sin(high_frequency * lags) - np.sin(low_frequency * lags)) / (np.pi * lags),
+    ]
+
+
+def get_baxter_king_cycle(
+    series: pd.Series, shortest: float, longest: float, each_side: int
+) -> pd.Series:
+    """
+    Calculate the Baxter-King cycle: the part of a series that moves in cycles between a
+    shortest and longest length, by a symmetric moving average that approximates the ideal
+    band-pass filter.
+
+    The weights are those of the ideal filter cut off at `each_side` values on each side and
+    shifted so they add up to zero, which removes a trend up to a quadratic one. The first and
+    last `each_side` dates have no cycle.
+
+    The formula is as follows, with K = `each_side` and B_j the ideal band-pass weights (see
+    `get_band_pass_weights`):
+
+    - Cycle_t = sum(j=-K..K, a_j * y_{t-j})
+    - a_j = B_j - theta
+    - theta = sum(j=-K..K, B_j) / (2 * K + 1)
+    - B_{-j} = B_j
+
+    For quarterly data the cycles kept are 6 to 32 quarters with K = 12.
+
+    Reference: Baxter, M. and King, R.G. (1999). "Measuring Business Cycles: Approximate
+    Band-Pass Filters for Economic Time Series." The Review of Economics and Statistics,
+    81(4), 575-593.
+
+    Referenced against:
+    - statsmodels, bkfilter: https://www.statsmodels.org/stable/generated/statsmodels.tsa.filters.bk_filter.bkfilter.html
+
+    Args:
+        series (pd.Series): The values, in time order.
+        shortest (float): The shortest cycle kept, in periods.
+        longest (float): The longest cycle kept, in periods.
+        each_side (int): The values K on each side of the moving average.
+
+    Returns:
+        pd.Series: The cycle on the dates with K values on each side.
+    """
+    values = series.dropna()
+    cycle = pd.Series(np.nan, index=series.index, dtype=float)
+
+    if len(values) <= 2 * each_side:
+        return cycle
+
+    weights = get_band_pass_weights(each_side + 1, shortest, longest)
+    weights = np.r_[weights[:0:-1], weights]
+    weights -= weights.mean()
+    filtered = np.convolve(values.to_numpy(dtype=float), weights, mode="valid")
+    cycle.loc[values.index[each_side : len(values) - each_side]] = filtered
+
+    return cycle
+
+
+def get_christiano_fitzgerald_cycle(
+    series: pd.Series, shortest: float, longest: float
+) -> pd.Series:
+    """
+    Calculate the Christiano-Fitzgerald cycle: the part of a series that moves in cycles
+    between a shortest and longest length, by the asymmetric filter that best approximates the
+    ideal band-pass filter when the series is a random walk.
+
+    Every date uses all observations, with the weights of the ideal filter for the nearby
+    ones and the rest of the weight on the first and last observation, so it has a cycle at
+    every date (unlike Baxter-King) at the cost of revisions to the last values. The drift is
+    removed first, as Christiano and Fitzgerald recommend for a random walk with drift.
+
+    The formula is as follows, for t = 1 to T, with z the series without its drift, B_j the
+    ideal band-pass weights (see `get_band_pass_weights`) and C the weights of the first and
+    last values:
+
+    - z_t = y_t - (t - 1) * (y_T - y_1) / (T - 1)
+    - Cycle_t = B_0 * z_t + sum(j=1..T-t-1, B_j * z_{t+j}) + C_{T-t} * z_T + sum(j=1..t-2, B_j * z_{t-j}) +
+      C_{t-1} * z_1
+    - C_{T-t} = -B_0 / 2 - sum(j=1..T-t-1, B_j)
+    - C_{t-1} = -(B_0 + sum(j=1..T-t-1, B_j) + C_{T-t} + sum(j=1..t-2, B_j))
+
+    The last line makes all weights add up to zero. For quarterly data the cycles kept are 6
+    to 32 quarters.
+
+    Reference: Christiano, L.J. and Fitzgerald, T.J. (2003). "The Band Pass Filter."
+    International Economic Review, 44(2), 435-465.
+
+    Referenced against:
+    - statsmodels, cffilter: https://www.statsmodels.org/stable/generated/statsmodels.tsa.filters.cf_filter.cffilter.html
+
+    Args:
+        series (pd.Series): The values, in time order.
+        shortest (float): The shortest cycle kept, in periods.
+        longest (float): The longest cycle kept, in periods.
+
+    Returns:
+        pd.Series: The cycle on the dates with a value.
+    """
+    values = series.dropna()
+    cycle = pd.Series(np.nan, index=series.index, dtype=float)
+    count = len(values)
+
+    if count < 3:  # noqa: PLR2004
+        return cycle
+
+    data = values.to_numpy(dtype=float)
+    data = data - np.arange(count) * (data[-1] - data[0]) / (count - 1)
+    weights = get_band_pass_weights(count, shortest, longest)
+    # Partial sums S(k) = B₁ + ... + Bₖ, with S(0) = 0.
+    partial = np.r_[0.0, np.cumsum(weights[1:])]
+    filtered = np.empty(count)
+
+    for t in range(count):
+        ahead = max(count - 2 - t, 0)
+        behind = max(t - 1, 0)
+        last_weight = -weights[0] / 2 - partial[ahead]
+        first_weight = -(weights[0] + partial[ahead] + last_weight + partial[behind])
+        filtered[t] = (
+            weights[0] * data[t]
+            + weights[1 : ahead + 1] @ data[t + 1 : t + 1 + ahead]
+            + last_weight * data[-1]
+            + weights[1 : behind + 1] @ data[1:t][::-1]
+            + first_weight * data[0]
+        )
+
+    cycle.loc[values.index] = filtered
+
+    return cycle
+
+
 def default_hp_smoothing(dataset: pd.Series | pd.DataFrame) -> float:
     """
     The Hodrick-Prescott smoothing for the frequency of a dataset's periods (Ravn and Uhlig).
@@ -251,6 +584,7 @@ def periods_in_a_year(dataset: pd.Series | pd.DataFrame, step: str) -> int:
 ROLLING_STEPS = (
     "sma",
     "ema",
+    "wma",
     "median",
     "sum",
     "std",
@@ -258,8 +592,22 @@ ROLLING_STEPS = (
     "max",
     "zscore",
     "percentile",
+    "minmax",
+    "skew",
+    "kurt",
 )
 GAPS_SHOWN = 3
+
+
+def beveridge_nelson_lags(dataset: pd.Series | pd.DataFrame, step: str) -> int:
+    """
+    The autoregressive order of the Beveridge-Nelson filter: 12 periods as in Kamber, Morley and
+    Wong (2018), or three years of periods when that is less (3 for yearly data).
+    """
+    return min(
+        BEVERIDGE_NELSON_LAGS,
+        BEVERIDGE_NELSON_YEARS * periods_in_a_year(dataset, step),
+    )
 
 
 def log_interior_gaps(
@@ -306,6 +654,180 @@ def log_interior_gaps(
             )
 
 
+FREQUENCY_NAMES = {
+    "Y": "yearly",
+    "A": "yearly",
+    "Q": "quarterly",
+    "M": "monthly",
+    "W": "weekly",
+    "D": "daily",
+    "B": "daily",
+}
+
+
+def periods_needed(dataset: pd.DataFrame, steps: list[tuple[str, float | None]]) -> int:
+    """
+    The number of consecutive periods a series needs for the steps to give their first value:
+    a rolling step of n periods needs n - 1 before the current one, a change over n periods n
+    and the yoy a year, each step on top of the ones before it.
+
+    Args:
+        dataset (pd.DataFrame): The values, dates as the index.
+        steps (list[tuple[str, float | None]]): The steps, see parse_transform.
+
+    Returns:
+        int: The periods needed, 1 when no step looks back.
+    """
+    needed = 1
+
+    for name, window in steps:
+        if name in ROLLING_STEPS or name == "ema":
+            needed += int(window or 1) - 1
+        elif name in ("diff", "pct_change", "log_diff", "shift"):
+            needed += int(window or 1)
+        elif name in ("yoy", "yoy_diff"):
+            needed += periods_in_a_year(dataset, name)
+        elif name in ("deseasonalize", "stl_trend", "stl_seasonal"):
+            needed += 2 * periods_in_a_year(dataset, name) - 1
+        elif name.startswith("hamilton_"):
+            per_year = periods_in_a_year(dataset, name)
+            needed += int(window or HAMILTON_YEARS_AHEAD * per_year) + per_year - 1
+        elif name.startswith("bn_"):
+            needed += 2 * beveridge_nelson_lags(dataset, name) + 2
+        elif name == "bk_cycle":
+            needed += 2 * BAXTER_KING_YEARS_EACH_SIDE * periods_in_a_year(dataset, name)
+
+    return needed
+
+
+def log_short_history(
+    dataset: pd.DataFrame,
+    transformed: pd.DataFrame,
+    transform: str | list[str],
+    start_date: str | None,
+    end_date: str | None,
+    reported: list | None = None,
+) -> list:
+    """
+    Say which series have values in the date range that the transform empties entirely
+    because its windows are longer than the history the series has up to the end of the range:
+    an empty answer otherwise reads as if the source has no data.
+
+    Args:
+        dataset (pd.DataFrame): The values before the transform, dates as the index.
+        transformed (pd.DataFrame): The values after it, on the same dates and columns.
+        transform (str | list[str]): The steps, as given.
+        start_date (str | None): The start of the date range.
+        end_date (str | None): The end of the date range.
+        reported (list | None, optional): The columns to name; None names every column.
+
+    Returns:
+        list: The columns named.
+    """
+    if isinstance(dataset.columns, pd.MultiIndex) or not isinstance(
+        dataset.index, pd.PeriodIndex | pd.DatetimeIndex
+    ):
+        return []
+
+    needed = periods_needed(dataset, parse_transform(transform))
+    steps = transform if isinstance(transform, str) else ",".join(map(str, transform))
+    frequency = str(getattr(dataset.index, "freqstr", "") or "")[:1].upper()
+    unit = (
+        f"{FREQUENCY_NAMES[frequency]} periods"
+        if frequency in FREQUENCY_NAMES
+        else "periods"
+    )
+    named = []
+
+    for column in dataset.columns:
+        if reported is not None and column not in reported:
+            continue
+
+        shown = dataset[column].loc[start_date:end_date].dropna()
+        history = dataset[column].loc[: shown.index[-1]] if len(shown) else shown
+        first = history.first_valid_index()
+
+        if (
+            shown.empty
+            or transformed[column].loc[start_date:end_date].notna().any()
+            or len(history.loc[first:]) >= needed
+        ):
+            continue
+
+        last = shown.index[-1]
+        earliest = (
+            f"Set start_date to {last - (needed - 1)} or earlier"
+            if isinstance(last, pd.Period)
+            else "Set an earlier start_date"
+        )
+        logger.warning(
+            "transform='%s' needs %s %s of %s, and the data from %s to %s has %s, so every "
+            "value between %s and %s is empty. %s, or use a shorter window.",
+            steps,
+            needed,
+            unit,
+            column,
+            first,
+            last,
+            len(history.loc[first:]),
+            start_date,
+            end_date,
+            earliest,
+        )
+        named.append(column)
+
+    return named
+
+
+def get_seasonal_decomposition(series: pd.Series, period: int) -> pd.DataFrame:
+    """
+    Decompose a series into its trend, seasonal and remainder parts with STL (Seasonal and
+    Trend decomposition using Loess) and give the seasonally adjusted series, the series
+    without its seasonal part.
+
+    - Cleveland, R.B., Cleveland, W.S., McRae, J.E. and Terpenning, I. (1990). "STL: A
+      Seasonal-Trend Decomposition Procedure Based on Loess." Journal of Official
+      Statistics, 6(1), 3-73.
+
+    The formula is as follows:
+
+    - x(t) = Trend(t) + Seasonal(t) + Remainder(t)
+    - Seasonally Adjusted(t) = x(t) - Seasonal(t)
+
+    The fit is robust (outliers such as the 2020 lockdown months are down-weighted instead
+    of bending the seasonal pattern) with statsmodels' default windows. The values around a
+    gap are decomposed as if they were adjacent, as in the Hodrick-Prescott filter, and a
+    series with fewer than two years of values has no season to estimate, so it is missing.
+
+    Args:
+        series (pd.Series): The values, in time order.
+        period (int): The number of periods in a year (4 for quarterly, 12 for monthly data).
+
+    Returns:
+        pd.DataFrame: The Trend, Seasonal, Remainder and Seasonally Adjusted parts on the
+        dates of the series.
+    """
+    # Imported here: statsmodels takes a second to import and most transforms don't need it.
+    from statsmodels.tsa.seasonal import STL  # noqa: PLC0415
+
+    columns = ["Trend", "Seasonal", "Remainder", "Seasonally Adjusted"]
+    decomposition = pd.DataFrame(np.nan, index=series.index, columns=columns)
+    values = series.dropna()
+
+    if len(values) < 2 * period:
+        return decomposition
+
+    fit = STL(values.to_numpy(dtype=float), period=period, robust=True).fit()
+    decomposition.loc[values.index, "Trend"] = fit.trend
+    decomposition.loc[values.index, "Seasonal"] = fit.seasonal
+    decomposition.loc[values.index, "Remainder"] = fit.resid
+    decomposition.loc[values.index, "Seasonally Adjusted"] = (
+        values.to_numpy(dtype=float) - fit.seasonal
+    )
+
+    return decomposition
+
+
 def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.DataFrame:
     """
     Apply one transform step to every column of a dataset indexed by date.
@@ -329,6 +851,12 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         )
 
         return get_exponential_moving_average(dataset, size)
+    if name == "wma":
+        from financetoolkit.technicals.overlap.overlap_model import (  # noqa: PLC0415
+            get_weighted_moving_average,
+        )
+
+        return get_weighted_moving_average(dataset, size)
     if name == "median":
         return dataset.rolling(size).median()
     if name == "sum":
@@ -344,6 +872,21 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         return (dataset - rolling.mean()) / rolling.std(ddof=1)
     if name == "percentile":
         return dataset.rolling(size).rank(pct=True)
+    if name == "minmax":
+        rolling = dataset.rolling(size)
+        lowest = rolling.min()
+        # A window without a range (every value equal) has no position in it.
+        return (dataset - lowest) / (rolling.max() - lowest).where(
+            lambda span: span > 0
+        )
+    if name == "skew":
+        return dataset.rolling(size).skew()
+    if name == "kurt":
+        return dataset.rolling(size).kurt()
+    if name == "shift":
+        return dataset.shift(size)
+    if name == "yoy_diff":
+        return dataset - dataset.shift(periods_in_a_year(dataset, name))
     if name == "diff":
         return dataset - dataset.shift(size)
     if name in ("pct_change", "yoy"):
@@ -357,8 +900,63 @@ def apply_step(dataset: pd.DataFrame, name: str, window: float | None) -> pd.Dat
         return (1 + dataset) ** (periods_in_a_year(dataset, name) / size) - 1
     if name == "log":
         return np.log(dataset.where(dataset > 0))
+    if name == "reciprocal":
+        return 1 / dataset.where(dataset != 0)
     if name == "cumsum":
         return dataset.cumsum(skipna=True).where(dataset.notna())
+    if name == "compound":
+        return ((1 + dataset).cumprod(skipna=True) - 1).where(dataset.notna())
+    if name == "drawdown":
+        levels = dataset.where(dataset > 0)
+        return levels / levels.cummax(skipna=True) - 1
+    if name in ("deseasonalize", "stl_trend", "stl_seasonal"):
+        per_year = periods_in_a_year(dataset, name)
+        if per_year == 1:
+            raise InvalidArgumentError(
+                f"The transform step {name!r} needs quarterly, monthly or weekly periods: "
+                "yearly data has no season to remove."
+            )
+        parts = {
+            column: get_seasonal_decomposition(dataset[column], per_year)
+            for column in dataset.columns
+        }
+        part = {
+            "deseasonalize": "Seasonally Adjusted",
+            "stl_trend": "Trend",
+            "stl_seasonal": "Seasonal",
+        }[name]
+        return pd.DataFrame(
+            {column: decomposition[part] for column, decomposition in parts.items()},
+            index=dataset.index,
+        )
+    if name.startswith("hamilton_"):
+        per_year = periods_in_a_year(dataset, name)
+        horizon = size if window is not None else HAMILTON_YEARS_AHEAD * per_year
+        trend = dataset.apply(get_hamilton_trend, horizon=horizon, lags=per_year)
+        return trend if name == "hamilton_trend" else dataset - trend
+    if name.startswith("bn_"):
+        trend = dataset.apply(
+            get_beveridge_nelson_trend,
+            signal_to_noise=(
+                window if window is not None else BEVERIDGE_NELSON_SIGNAL_TO_NOISE
+            ),
+            lags=beveridge_nelson_lags(dataset, name),
+        )
+        return trend if name == "bn_trend" else dataset - trend
+    if name in ("bk_cycle", "cf_cycle"):
+        per_year = periods_in_a_year(dataset, name)
+        shortest = max(BAND_PASS_SHORTEST_YEARS * per_year, BAND_PASS_SHORTEST_PERIODS)
+        longest = BAND_PASS_LONGEST_YEARS * per_year
+        if name == "bk_cycle":
+            return dataset.apply(
+                get_baxter_king_cycle,
+                shortest=shortest,
+                longest=longest,
+                each_side=BAXTER_KING_YEARS_EACH_SIDE * per_year,
+            )
+        return dataset.apply(
+            get_christiano_fitzgerald_cycle, shortest=shortest, longest=longest
+        )
 
     smoothing = window if window is not None else default_hp_smoothing(dataset)
     trend = dataset.apply(get_hodrick_prescott_trend, smoothing=smoothing)
@@ -375,34 +973,68 @@ def apply_transform(
     """
     Apply a sequence of time series steps to every series of a dataset, in the order given:
     smoothing (moving averages), rolling statistics, changes, logs, cumulation and the
-    Hodrick-Prescott trend or cycle.
+    Hodrick-Prescott, Hamilton and band-pass trends and cycles.
 
     Each series keeps its own history: a rolling step needs a full window of its own values,
     so the first window - 1 periods and the periods after a gap are missing, as are logs of
     values that are not positive.
 
-    The steps are as follows:
+    The steps are:
 
-    - sma:n, ema:n, median:n: the simple (equally weighted), exponential (seeded with the
-      simple average of the first n values) and median moving average over n periods
+    - sma:n, ema:n, wma:n, median:n: the simple (equally weighted), exponential (seeded with
+      the simple average of the first n values), weighted (linear weights n for the latest
+      value down to 1 for the oldest) and median moving average over n periods
     - sum:n, std:n, min:n, max:n: the rolling sum, standard deviation (ddof = 1), minimum and
       maximum over n periods
     - zscore:n: (x - rolling mean) / rolling standard deviation over n periods
     - percentile:n: the share of the last n values at or below the current one (0 to 1)
+    - minmax:n: (x - rolling minimum) / (rolling maximum - rolling minimum) over n periods,
+      where the value stands in its range (0 at the low, 1 at the high)
+    - skew:n, kurt:n: the rolling skewness and excess kurtosis over n periods (both
+      corrected for the sample size, as Excel's SKEW and KURT)
+    - shift:n: the value of n periods earlier, with n = 1 by default
     - diff:n: x(t) - x(t - n), with n = 1 by default
     - pct_change:n: (x(t) - x(t - n)) / |x(t - n)|, with n = 1 by default
     - yoy: the pct_change over the number of periods in a year (12 for monthly data)
+    - yoy_diff: x(t) - x(t - periods in a year), the change in points over a year (for rates)
     - log_diff:n: ln x(t) - ln x(t - n), with n = 1 by default
     - annualize:n: (1 + x)^(periods per year / n) - 1, for a change over n periods
     - log: ln x
+    - reciprocal: 1 / x (an earnings yield from a P/E), missing where x is 0
     - cumsum: the running total
+    - compound: (1 + x(1)) * ... * (1 + x(t)) - 1, the cumulative return of returns
+    - drawdown: x / the highest x so far - 1, the fall from the running peak of a level
+    - deseasonalize, stl_trend, stl_seasonal: the series without its seasonal part, its trend
+      and its seasonal part from the STL decomposition (Cleveland et al., 1990) with a year of
+      periods as the season (4 quarters, 12 months, 52 weeks), robust to outliers
     - hp_trend:λ, hp_cycle:λ: the Hodrick-Prescott trend and the series minus it, with λ by
       default 6.25, 1,600, 129,600 or 45,697,600 for yearly, quarterly, monthly or weekly data
+    - hamilton_trend:h, hamilton_cycle:h: the Hamilton (2018) trend, the prediction of the value
+      h periods ahead from the last year of values (4 quarters, 12 months), and the series minus
+      it, with h by default two years of periods (8 quarters, 24 months)
+    - bn_trend:δ, bn_cycle:δ: the Beveridge-Nelson trend, the long-run forecast of the level
+      without its drift, and the series minus it (Beveridge and Nelson, 1981), from an
+      autoregression of the growth of 12 lags (3 for yearly data) whose coefficients sum to
+      1 - 1 / √δ, the BN filter of Kamber, Morley and Wong (2018) with the signal-to-noise
+      ratio δ by default 0.25; for the output gap, apply it to the log of the level
+    - bk_cycle, cf_cycle: the Baxter-King (1999) and Christiano-Fitzgerald (2003) band-pass
+      cycles of 1.5 to 8 years (6 to 32 quarters; 2 to 8 years for yearly data), Baxter-King
+      with 3 years of values on each side
 
     Reference: Hodrick, R. J., & Prescott, E. C. (1997). "Postwar U.S. Business Cycles: An
     Empirical Investigation." Journal of Money, Credit and Banking, 29(1), 1-16; Ravn, M. O.,
     & Uhlig, H. (2002). "On Adjusting the Hodrick-Prescott Filter for the Frequency of
-    Observations." The Review of Economics and Statistics, 84(2), 371-376.
+    Observations." The Review of Economics and Statistics, 84(2), 371-376; Hamilton, J.D.
+    (2018). "Why You Should Never Use the Hodrick-Prescott Filter." The Review of Economics
+    and Statistics, 100(5), 831-843; Baxter, M. and King, R.G. (1999). "Measuring Business
+    Cycles: Approximate Band-Pass Filters for Economic Time Series." The Review of Economics
+    and Statistics, 81(4), 575-593; Christiano, L.J. and Fitzgerald, T.J. (2003). "The Band
+    Pass Filter." International Economic Review, 44(2), 435-465; Beveridge, S. and Nelson,
+    C.R. (1981). "A New Approach to Decomposition of Economic Time Series into Permanent and
+    Transitory Components with Particular Attention to Measurement of the 'Business Cycle'."
+    Journal of Monetary Economics, 7(2), 151-174; Kamber, G., Morley, J. and Wong, B. (2018).
+    "Intuitive and Reliable Estimates of the Output Gap from a Beveridge-Nelson Filter." The
+    Review of Economics and Statistics, 100(3), 550-566.
 
     Args:
         dataset (pd.Series | pd.DataFrame): The values.

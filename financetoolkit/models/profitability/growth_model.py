@@ -29,7 +29,7 @@ def get_present_value_of_growth_opportunities(
 
     The formula is as follows:
 
-        PVGO = Close Price — (Earnings Per Share / Cost of Equity)
+        - PVGO = Close Price - Earnings per Share / Cost of Equity
 
     Args:
         cost_of_equity (pd.DataFrame): The cost of equity, the return shareholders require.
@@ -94,7 +94,7 @@ def get_sustainable_growth_rate(
 
     The formula is as follows:
 
-        SGR = Return on Equity * Retention Ratio
+        - SGR = Return on Equity * Retention Ratio
 
     Also known as: SGR, self-sustainable growth rate.
 
@@ -127,7 +127,7 @@ def get_internal_growth_rate(
 
     The formula is as follows:
 
-        IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
+        - IGR = (Return on Assets * Retention Ratio) / (1 - Return on Assets * Retention Ratio)
 
     Also known as: IGR.
 
@@ -164,15 +164,18 @@ def get_return_decomposition(
 
     It adds the dividends paid over the window for the total return.
 
-    Since the share price equals the Earnings per Share times the P/E ratio, the price relative
-    over a window is the product of the earnings relative and the multiple relative:
+    Since the share price equals the Earnings per Share times the P/E ratio (PE), the price
+    relative over a window is the product of the earnings relative and the multiple relative.
+    The window spans k periods (`lag`), and Window Dividends are the Dividends per Share paid
+    over it. In logarithms the parts add up (the last line), with PE Change the P/E Change.
 
-        - Price_t / Price_t-lag = (EPS_t / EPS_t-lag) * (P/E_t / P/E_t-lag)
-        - Dividend Return = Dividends per Share paid over the window / Price_t-lag
+    The formula is as follows:
+
+        - Price / Price(t-k) = (EPS / EPS(t-k)) * (PE / PE(t-k))
+        - Window Dividends = sum(j=0..k-1, Dividends per Share(t-j))
+        - Dividend Return = Window Dividends / Price(t-k)
         - Total Return = Price Return + Dividend Return
-
-    In logarithms the parts add up: ln(1 + Total Return) = ln(1 + EPS Growth) +
-    ln(1 + P/E Change) + ln(1 + Dividends / Price_t).
+        - ln(1 + Total Return) = ln(1 + EPS Growth) + ln(1 + PE Change) + ln(1 + Window Dividends / Price)
 
     Args:
         close_prices (pd.DataFrame): The share price at the end of every period, with the
@@ -341,7 +344,9 @@ def get_rule_of_40(
 
     The formula is as follows:
 
-        - Rule of 40 Score = Revenue Growth + Profit Margin
+        - Score = Revenue Growth + Profit Margin
+
+    Score is the Rule of 40 score.
 
     Args:
         revenue_growth (pd.Series | pd.DataFrame): The year-over-year revenue growth as a
@@ -353,3 +358,93 @@ def get_rule_of_40(
         pd.Series | pd.DataFrame: The Rule of 40 score as a decimal (0.40 is the threshold).
     """
     return revenue_growth + profit_margin
+
+
+def get_analyst_growth_forecast(
+    reported_eps: pd.Series,
+    estimated_eps: pd.Series,
+    periods_per_year: int = 1,
+) -> pd.Series:
+    """
+    The EPS growth the analysts' consensus implies for the next year and for the years after,
+    and the gap between the two (La Porta, 1996; Da and Warachka, 2011).
+
+    With FY1 the first estimated period after the last reported one, FY0 the reported period a
+    year before it, FYn the furthest estimated period and Y the years between FY1 and FYn. Short
+    Term Growth is the Short-Term Growth and Long Term Growth the Long-Term Growth.
+
+    The formula is as follows:
+
+    - Short Term Growth = EPS_FY1 / EPS_FY0 - 1
+    - Long Term Growth = (EPS_FYn / EPS_FY1)^(1 / Y) - 1
+    - Growth Disparity = Long Term Growth - Short Term Growth
+
+    Analysts' long-term growth forecasts are too optimistic for the companies they expect to
+    grow fastest, whose shares then underperform (La Porta, 1996), and a long-term forecast far
+    above the short-term one predicts lower returns (Da and Warachka, 2011).
+
+    - La Porta, R. (1996). "Expectations and the Cross-Section of Stock Returns." The Journal
+      of Finance, 51(5), 1715-1742.
+    - Da, Z. and Warachka, M. (2011). "The Disparity between Long-Term and Short-Term
+      Forecasted Earnings Growth." Journal of Financial Economics, 100(2), 424-442.
+
+    Args:
+        reported_eps (pd.Series): The reported EPS per period (a PeriodIndex).
+        estimated_eps (pd.Series): The consensus EPS per period, NaN for a period without
+            (enough) analysts.
+        periods_per_year (int, optional): 1 for yearly and 4 for quarterly periods. Defaults
+            to 1.
+
+    Returns:
+        pd.Series: The Last Reported Period, EPS FY0, EPS FY1, Furthest Period, EPS FYn,
+        Short-Term Growth, Long-Term Growth and Growth Disparity; a growth is NaN where an EPS
+        it compares is zero or negative, the long-term one also with a single estimated
+        period.
+    """
+    result = pd.Series(
+        {
+            "Last Reported Period": np.nan,
+            "EPS FY0": np.nan,
+            "EPS FY1": np.nan,
+            "Furthest Period": np.nan,
+            "EPS FYn": np.nan,
+            "Short-Term Growth": np.nan,
+            "Long-Term Growth": np.nan,
+            "Growth Disparity": np.nan,
+        },
+        dtype=object,
+    )
+    reported = reported_eps.dropna()
+
+    if reported.empty:
+        return result
+
+    last_reported = reported.index.max()
+    future = estimated_eps[estimated_eps.index > last_reported].dropna()
+
+    if future.empty:
+        return result
+
+    first, furthest = future.index[0], future.index[-1]
+    year_before = first - periods_per_year
+    eps_fy0 = reported.get(year_before, np.nan)
+    eps_fy1, eps_fyn = float(future.iloc[0]), float(future.iloc[-1])
+
+    short_term = eps_fy1 / eps_fy0 - 1 if eps_fy0 > 0 and eps_fy1 > 0 else np.nan
+    years = (furthest - first).n / periods_per_year
+    long_term = (
+        (eps_fyn / eps_fy1) ** (1 / years) - 1
+        if years > 0 and eps_fy1 > 0 and eps_fyn > 0
+        else np.nan
+    )
+
+    result["Last Reported Period"] = str(last_reported)
+    result["EPS FY0"] = eps_fy0
+    result["EPS FY1"] = eps_fy1
+    result["Furthest Period"] = str(furthest)
+    result["EPS FYn"] = eps_fyn
+    result["Short-Term Growth"] = short_term
+    result["Long-Term Growth"] = long_term
+    result["Growth Disparity"] = long_term - short_term
+
+    return result

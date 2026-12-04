@@ -28,6 +28,7 @@ from financetoolkit.economics.helpers import (
     extend_with_recent,
     normalize_requested_countries,
     resample_to_period,
+    serve_point_in_time,
 )
 from financetoolkit.economics.history.history_controller import HistoryEconomics
 from financetoolkit.economics.jobs.jobs_controller import JobsEconomics
@@ -87,6 +88,7 @@ class EconomicsBase:
         cache: Cache | None = None,
         api_key: str = "",
         use_cached_data: bool | str | None = None,
+        point_in_time: bool = False,
     ):
         """
         Initializes the Economics Controller Class.
@@ -123,6 +125,38 @@ class EconomicsBase:
                 sources. None or True uses the shared cache database in the user configuration directory, False
                 retrieves everything every time and a string is the path to a dedicated cache folder or database
                 file. Defaults to None, which caches unless the FINANCE_TOOLKIT_CACHE_ENABLED environment variable is 0.
+            point_in_time (bool, optional): Whether to return the data as it was known: each observation as
+                it was first published, indexed by the day it was published, so a backtest or a regression on
+                prices only sees what was public at the time. Only FRED's real-time archive (ALFRED) keeps
+                what was first published, so this serves the US series that come from FRED and needs a FRED
+                API key; every other method, and every other country, is left out with a warning rather
+                than answered with revised data. See "Point in time" below. Defaults to False.
+
+        Point in time:
+            With point_in_time=True, a method of a FRED series returns each observation's first
+            published value (FRED's output type "initial release only"), and every row is indexed by
+            the day it was published rather than by the period it measures. A month of nonfarm
+            payrolls appears on the day of its Employment Situation report with the value of that
+            report, not the value after the revisions and benchmarks that followed. Growth, lags,
+            rolling and trailing windows, transforms, the inflation rate from the price index and a
+            quarter averaged from months are calculated on the first releases by period, before the
+            rows are indexed by their publication day: they use only figures that were public on
+            that day, though not always the revised base the publisher used for the growth it
+            reported then. A row computed from several observations counts from the last one
+            published, and of the rows published on one day (the history a series started with in
+            the real-time archive, or two months released together) the latest is kept.
+
+            The methods served are those of US data from FRED: the consumer price index and the
+            inflation rate (monthly, all items from FRED's CPIAUCNS and the components), the
+            producer, export and import price indices, nonfarm payrolls, initial and continuing
+            jobless claims, the insured unemployment rate, the job vacancy rate, retail sales,
+            industrial production, housing starts, real personal income, the recession indicator,
+            the Chicago Fed National Activity and Financial Conditions indices, GDPNow, the 30-year
+            mortgage rate, the commercial real estate prices and the yield curve recession
+            probability. Every other method returns an empty DataFrame with a warning that names
+            it, as its sources (the OECD, IMF, BIS, ECB, Eurostat, the Treasury, the Fed Board's
+            files and others) keep only their latest, revised figures. The first releases are
+            cached apart from the latest values.
 
         As an example:
 
@@ -199,6 +233,7 @@ class EconomicsBase:
         self._quarterly: bool | None = quarterly
         self._rounding: int | None = rounding
         self._fred_api_key: str = validation_model.resolve_fred_api_key(fred_api_key)
+        self._point_in_time: bool = point_in_time
 
     def _get_gmdb_dataset(self, gmdb_forecasts: bool = False) -> pd.DataFrame:
         """
@@ -240,15 +275,16 @@ class EconomicsBase:
             self._get_gmdb_dataset(gmdb_forecasts=gmdb_forecasts), variable, in_percent
         )
 
-    @staticmethod
     def _combine_sources_for(
+        self,
         sources: list[tuple[Callable[[], pd.DataFrame], str | None]],
         countries: list[str] | str | None,
     ) -> pd.DataFrame:
         """
         Retrieves several sources at the same time and combines them with combine_sources,
         in the order given. A source that only publishes one country is left out when that
-        country is not requested, since it would contribute nothing else.
+        country is not requested, since it would contribute nothing else. With point_in_time,
+        only the US source (FRED) is retrieved, as the others keep no first releases.
 
         Args:
             sources (list[tuple[Callable, str | None]]): Per source, the function that
@@ -267,7 +303,12 @@ class EconomicsBase:
         needed = [
             fetch
             for fetch, only_country in sources
-            if only_country is None or requested is None or only_country in requested
+            if (only_country is None and not self._point_in_time)
+            or (
+                only_country is not None
+                and (requested is None or only_country in requested)
+                and (only_country == "United States" or not self._point_in_time)
+            )
         ]
 
         # The sources are held back until it is known which source each country is taken from.
@@ -340,6 +381,10 @@ class EconomicsBase:
             else eurostat_model.get_consumer_price_index
         )
 
+        # With point_in_time, the US index comes from FRED alone, which keeps its first releases.
+        if self._point_in_time:
+            return self._get_united_states_consumer_prices(measure, component)
+
         if component != "all":
             return self._combine_sources_for(
                 [
@@ -393,8 +438,13 @@ class EconomicsBase:
             )
 
         prices = self._combine_sources_for(sources, countries)
+        selected = normalize_requested_countries(countries, prices.columns)
 
-        if "United States" not in prices.columns:
+        # The BLS months are only retrieved (and a month it skipped only named) when the United
+        # States is asked for: the BIS returns it with every other country it publishes.
+        if "United States" not in prices.columns or (
+            selected is not None and "United States" not in selected
+        ):
             return prices
 
         with collect_sources() as recent_sources:
@@ -416,9 +466,9 @@ class EconomicsBase:
         """
         Retrieves the US Consumer Price Index for All Urban Consumers (CPI-U), not
         seasonally adjusted, or its annual rate of change. All items come from the BLS API
-        (about the last three years, for the months it publishes before the BIS);
-        the core index and the components from FRED when a FRED API key is set, for the
-        full history, and from the BLS otherwise.
+        (about the last three years, for the months it publishes before the BIS), or from
+        FRED with point_in_time; the core index and the components from FRED when a FRED API
+        key is set, for the full history, and from the BLS otherwise.
 
         Args:
             measure (str): "inflation_rate" or "consumer_price_index".
@@ -428,7 +478,7 @@ class EconomicsBase:
         Returns:
             pd.DataFrame: A single "United States" column indexed by month.
         """
-        if component != "all" and self._fred_api_key:
+        if self._fred_api_key and (component != "all" or self._point_in_time):
             index = fred_model.get_price_index(
                 f"consumer_{component}",
                 buffered_start_date(self._start_date, "monthly"),
@@ -598,6 +648,7 @@ class EconomicsBase:
 # ruff: noqa: E501
 
 
+@serve_point_in_time
 @filter_shown_columns
 @track_sources
 class Economics(

@@ -26,6 +26,7 @@ from financetoolkit.economics.sources import (
 )
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
 )
@@ -42,7 +43,7 @@ logger = get_logger()
 @track_sources
 class ActivityEconomics:
     """
-    Activity and sentiment: consumer and business confidence, the composite leading indicator, share prices, retail sales, industrial production, capacity utilization, housing starts, real personal income, the recession indicator, supply chain pressure, chokepoint transits and the economic calendar.
+    Activity and sentiment: consumer and business confidence, the composite leading indicator, share prices, retail sales, industrial production, capacity utilization, housing starts, real personal income, the recession indicator, the Chicago Fed National Activity Index, the Atlanta Fed's GDPNow nowcast, supply chain pressure, chokepoint transits and the economic calendar.
     """
 
     @handle_errors
@@ -77,6 +78,10 @@ class ActivityEconomics:
 
         Also known as: consumer sentiment, spending outlook.
 
+        Data source:
+        - OECD, Consumer confidence indicator (DSD_STES@DF_CLI, CCICP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_CLI&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -84,8 +89,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -173,6 +180,10 @@ class ActivityEconomics:
 
         Also known as: BCI, business sentiment.
 
+        Data source:
+        - OECD, Business confidence indicator (DSD_STES@DF_CLI, BCICP):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_CLI&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -180,8 +191,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -278,6 +291,10 @@ class ActivityEconomics:
 
         Also known as: CLI, leading economic indicator.
 
+        Data source:
+        - OECD, Composite leading indicator (DSD_STES@DF_CLI, LI):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_CLI&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
@@ -285,8 +302,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -383,6 +402,10 @@ class ActivityEconomics:
 
         Also known as: stock market index, equity index, market performance.
 
+        Data source:
+        - OECD, Share prices (DSD_STES@DF_FINMARK, SHARE):
+          https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -393,8 +416,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -498,9 +523,9 @@ class ActivityEconomics:
         12 months (a lag of 12), and a month without a published index, such as October 2025 or
         a month whose index is not released yet, has no real value.
 
-        The formula is as follows:
+        The formula is as follows, with CPI_Latest the index of the latest month:
 
-        - Real Retail Sales (t) = Retail Sales (t) * CPI (latest month) / CPI (t)
+        - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
         Without a FRED API key the data comes from the Census Bureau directly, which gives
         the same figures. When a FRED API key is set on the Economics class, it comes from FRED.
@@ -509,10 +534,21 @@ class ActivityEconomics:
 
         Also known as: retail trade, consumer spending (proxy).
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Advance Retail Sales: Retail Trade and Food Services (RSAFS):
+          https://fred.stlouisfed.org/series/RSAFS
+        - U.S. Census Bureau, Advance Monthly Retail Trade and Food Services (adv44X72):
+          https://www.census.gov/retail/marts/www/adv44X72.txt
+        - U.S. Bureau of Labor Statistics, CPI-U, all items, not seasonally adjusted (CUUR0000SA0):
+          https://data.bls.gov/timeseries/CUUR0000SA0
+        - Bank for International Settlements, Consumer prices, United States (WS_LONG_CPI):
+          https://data.bis.org/topics/CPI
+
         Args:
             inflation_adjusted (bool, optional): Whether to return the sales deflated by the US
                 consumer price index (real sales, in the money of the index's latest month)
-                instead of the nominal sales. Defaults to False.
+                instead of the nominal sales; not available with point_in_time, as the latest
+                month's prices were not known before. Defaults to False.
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
             trailing (int, optional): The trailing window size to use for summing the data over
@@ -520,8 +556,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -562,6 +600,14 @@ class ActivityEconomics:
         | 2025-11-01 |          705453 |
         | 2025-12-01 |          706264 |
         """
+        if inflation_adjusted and self._point_in_time:
+            raise InvalidArgumentError(
+                "inflation_adjusted=True expresses the retail sales in the prices of the latest "
+                "month, which were not known at the earlier publication days. With "
+                "point_in_time=True, leave inflation_adjusted out and deflate with "
+                "get_consumer_price_index() if needed."
+            )
+
         # FRED republishes these figures, so it is used when a key is set and the
         # publisher otherwise.
         retail_sales = (
@@ -642,6 +688,12 @@ class ActivityEconomics:
 
         Also known as: IP index, industrial output.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Industrial Production: Total Index (INDPRO):
+          https://fred.stlouisfed.org/series/INDPRO
+        - Federal Reserve Board, G.17 Industrial Production, total index (B50001):
+          https://www.federalreserve.gov/releases/g17/Current/ipdisk/ip_sa.txt
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -650,8 +702,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -770,6 +824,12 @@ class ActivityEconomics:
 
         Also known as: capacity utilisation, plant utilization, TCU, industrial slack.
 
+        Data source:
+        - Federal Reserve Board, G.17 Capacity Utilization, total industry (B50001):
+          https://www.federalreserve.gov/releases/g17/Current/ipdisk/utl_sa.txt
+        - Eurostat, Current level of capacity utilization in manufacturing (ei_bsin_q_r2, BS-ICU-PC):
+          https://ec.europa.eu/eurostat/databrowser/view/ei_bsin_q_r2/default/table
+
         Args:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             period (str | None, optional): The frequency of the data. Options are: "monthly" (monthly data),
@@ -782,8 +842,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -927,6 +989,12 @@ class ActivityEconomics:
 
         Also known as: new residential construction.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), New Privately-Owned Housing Units Started: Total Units (HOUST):
+          https://fred.stlouisfed.org/series/HOUST
+        - U.S. Census Bureau, New Residential Construction, housing units started (starts_cust):
+          https://www.census.gov/construction/nrc/xls/starts_cust.xlsx
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -935,8 +1003,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1037,6 +1107,12 @@ class ActivityEconomics:
 
         Also known as: RPI less transfers, NBER real income indicator.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Real personal income excluding current transfer receipts (W875RX1):
+          https://fred.stlouisfed.org/series/W875RX1
+        - U.S. Bureau of Economic Analysis, Real personal income excluding current transfer receipts (W875RX):
+          https://apps.bea.gov/national/Release/TXT/NipaDataM.txt
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -1045,8 +1121,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1150,6 +1228,12 @@ class ActivityEconomics:
 
         Also known as: USREC, NBER recession dummy, business cycle indicator.
 
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), NBER based Recession Indicators for the United States (USREC):
+          https://fred.stlouisfed.org/series/USREC
+        - National Bureau of Economic Research, US Business Cycle Expansions and Contractions (business_cycle_dates):
+          https://data.nber.org/cycles/business_cycle_dates.json
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
@@ -1158,8 +1242,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1259,14 +1345,20 @@ class ActivityEconomics:
         Also known as: GSCPI, supply chain pressure, supply chain index, shipping and delivery
         pressure.
 
+        Data source:
+        - Federal Reserve Bank of New York, Global Supply Chain Pressure Index (GSCPI):
+          https://www.newyorkfed.org/research/policy/gscpi
+
         Args:
             rolling (int, optional): The rolling window size to use for smoothing the data (simple
             moving average). Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
             lag (int, optional): The number of periods to lag the data by. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1324,6 +1416,236 @@ class ActivityEconomics:
         )
 
     @handle_errors
+    def get_national_activity_index(
+        self,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the Chicago Fed National Activity Index (CFNAI): whether the US economy grows faster or slower than its
+        trend, monthly from 1967, with its three-month moving average and diffusion index.
+
+        The CFNAI is a weighted average of 85 monthly indicators of US economic activity in four groups: production
+        and income; employment, unemployment and hours; personal consumption and housing; and sales, orders and
+        inventories. It is the common factor of the indicators, as Stock and Watson built it, with each indicator made
+        stationary and standardized, so the index is in standard deviations: zero is growth at the trend rate, a
+        positive value growth above trend and a negative value growth below it. Since the monthly index is volatile,
+        the Chicago Fed reads its three-month moving average: values below -0.70 have historically come with
+        economic contractions, and values above +0.70 more than two years into an expansion with rising inflation.
+        The diffusion index, also averaged over three months, measures how widely a change in the index is spread
+        over its 85 indicators; values below -0.35 have historically come with contractions.
+
+        Stock, J. H., & Watson, M. W. (1999). Forecasting Inflation. Journal of Monetary Economics, 44(2), 293-335.
+
+        The formula is as follows, with Weight_i the weight and Indicator_i the standardized value of each of the 85
+        indicators, and CFNAI(t-1) the index of the month before:
+
+        - CFNAI = sum(i=1..85, Weight_i * Indicator_i)
+        - Three Month Moving Average = (CFNAI + CFNAI(t-1) + CFNAI(t-2)) / 3
+
+        The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
+        attribution to the Chicago Fed; it requires a FRED API key. The index is revised every month as the
+        underlying indicators are.
+
+        See definition: https://www.chicagofed.org/research/data/cfnai/current-data
+
+        Also known as: CFNAI, CFNAI-MA3, Chicago Fed National Activity Index, national activity.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Activity Index (CFNAI):
+          https://fred.stlouisfed.org/series/CFNAI
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Activity Index: Three Month Moving Average
+          (CFNAIMA3):
+          https://fred.stlouisfed.org/series/CFNAIMA3
+        - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Activity Index: Diffusion Index (CFNAIDIFF):
+          https://fred.stlouisfed.org/series/CFNAIDIFF
+
+        Args:
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 1967, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The index ("CFNAI"), its three-month moving average ("CFNAI-MA3") and the
+            diffusion index ("Diffusion Index"), in standard deviations, indexed by month.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2026-05-01', end_date='2026-10-31', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_national_activity_index()
+        ```
+
+        Which returns:
+
+        |         |   CFNAI |   CFNAI-MA3 |   Diffusion Index |
+        |:--------|--------:|------------:|------------------:|
+        | 2026-05 |   -0.08 |       -0.03 |              0.03 |
+        | 2026-06 |    0.03 |        0.02 |              0.11 |
+        | 2026-07 |    0.13 |        0.02 |              0.13 |
+        | 2026-08 |   -0.13 |        0.01 |              0.08 |
+        | 2026-09 |    0.05 |        0.01 |              0.04 |
+        | 2026-10 |   -0.06 |       -0.05 |             -0.02 |
+        """
+        helpers.require_fred_api_key(
+            self._fred_api_key, "the Chicago Fed National Activity Index"
+        )
+
+        # Asked for in full, so the windows of the first rows shown do not depend on the start date.
+        national_activity = fred_model.get_national_activity_index(
+            "1967-01-01", self._end_date, self._fred_api_key
+        )
+
+        return finalize_dataset(
+            dataset=national_activity,
+            indicator_name="Chicago Fed National Activity Index",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
+    def get_gdp_nowcast(
+        self,
+        rolling: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Get the Atlanta Fed's GDPNow nowcast: the US real GDP growth of the running quarter as the data released so far
+        point to, before the Bureau of Economic Analysis publishes it.
+
+        GDPNow forecasts each of the 13 subcomponents of GDP the BEA adds up (such as consumer spending on goods and
+        services, business investment, residential investment, government spending, net exports and inventories) from
+        the monthly data released during the quarter, with a dynamic factor model and bridge equations, and aggregates
+        them as the BEA does (a bottom-up nowcast). It is updated six or seven times a month after major releases, so the latest quarter changes until the BEA's advance estimate; for a quarter the BEA has
+        published, the value is the final nowcast before that estimate. It is a model estimate, not an official
+        forecast of the Atlanta Fed.
+
+        Higgins, P. C. (2014). GDPNow: A Model for GDP "Nowcasting". Federal Reserve Bank of Atlanta Working Paper
+        2014-7.
+
+        The data is the Federal Reserve Bank of Atlanta's, retrieved from FRED, which republishes it with attribution
+        to the Atlanta Fed; it requires a FRED API key.
+
+        See definition: https://www.atlantafed.org/research-and-data/data/gdpnow
+
+        Also known as: GDPNow, GDP nowcast, Atlanta Fed GDPNow, real-time GDP estimate.
+
+        Data source:
+        - FRED (Federal Reserve Bank of St. Louis), GDPNow (Federal Reserve Bank of Atlanta) (GDPNOW):
+          https://fred.stlouisfed.org/series/GDPNOW
+
+        Args:
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple
+                moving average). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: the full history from 2011, so any window fits. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The nowcast of the seasonally adjusted annualized growth rate of real GDP as a decimal, indexed
+            by quarter with a single "United States" column.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(
+            start_date='2025-07-01', end_date='2026-12-31', fred_api_key="your_fred_api_key"
+        )
+
+        economics.get_gdp_nowcast()
+        ```
+
+        Which returns:
+
+        |        |   United States |
+        |:-------|----------------:|
+        | 2025Q3 |          0.0347 |
+        | 2025Q4 |          0.0424 |
+        | 2026Q1 |          0.0124 |
+        | 2026Q2 |          0.0154 |
+        | 2026Q3 |          0.0327 |
+        | 2026Q4 |          0.031  |
+        """
+        helpers.require_fred_api_key(self._fred_api_key, "the GDPNow nowcast")
+
+        # Asked for in full, so the windows of the first rows shown do not depend on the start date.
+        nowcast = fred_model.get_gdpnow(
+            "2011-01-01", self._end_date, self._fred_api_key
+        )
+
+        return finalize_dataset(
+            dataset=nowcast,
+            indicator_name="GDPNow",
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rolling=rolling,
+            transform=transform,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
+        )
+
+    @handle_errors
     def get_chokepoint_transits(
         self,
         chokepoints: str | list[str] | None = None,
@@ -1366,6 +1688,11 @@ class ActivityEconomics:
         Also known as: shipping traffic, strait of Hormuz tanker traffic, Suez Canal
         transits, Red Sea shipping, maritime trade disruptions, oil flows.
 
+        Data source:
+        - IMF PortWatch (UN Global Platform), Daily Chokepoint Transit Calls and Trade Volume Estimates
+          (Daily_Chokepoints_Data):
+          https://portwatch.imf.org/pages/chokepoints
+
         Args:
             chokepoints (str | list[str] | None, optional): The chokepoints, e.g. "Strait
                 of Hormuz" or ["Suez Canal", "Cape of Good Hope"], in any casing; a part of
@@ -1386,8 +1713,10 @@ class ActivityEconomics:
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
-                "hp_cycle" (Hodrick-Prescott). They run on the full history before growth and
-                the date range, so the first periods shown have complete windows. Defaults to None.
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -1588,6 +1917,10 @@ class ActivityEconomics:
         FinancialModelingPrep API key, passed when initializing.
 
         Also known as: economic calendar, macro calendar, economic releases.
+
+        Data source:
+        - FinancialModelingPrep, Economic Data Releases Calendar (economic-calendar):
+          https://site.financialmodelingprep.com/developer/docs/stable/economics-calendar
 
         Args:
             start_date (str, optional): The start date of the releases. Defaults to None, which

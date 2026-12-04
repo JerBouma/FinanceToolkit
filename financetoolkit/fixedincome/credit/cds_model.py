@@ -52,21 +52,26 @@ def get_credit_default_swap(
     swap with the ISDA CDS Standard Model (O'Kane, 2008, ch. 6; Markit, 2009): what
     protection against the default of a reference entity costs and is worth.
 
-    The premium leg pays the coupon c on the dates t_k, each accruing τ_k = (t_k - t_(k-1))
+    The premium leg pays the coupon c on the dates t_k, each accruing tau_k = (t_k - t_{k-1})
     * 365 / 360, as long as the reference entity survives, and the premium accrued since
-    t_(k-1) when it defaults in between. The protection leg pays (1 - R) at default.
+    t_{k-1} when it defaults in between. The protection leg pays (1 - R) at default.
 
     The formula is as follows:
 
-    - Full RPV01 = SUM(τ_k P(t_k) Q(t_k)) + 365 / 360 * SUM(∫_t_(k-1)^t_k (t - t_(k-1)) P(t) (-dQ(t)))
-    - RPV01 = Full RPV01 - Accrued, Accrued = 365 / 360 * (0 - t_0), the premium accrued
-      since the start t_0 ≤ 0 of the current period
-    - Protection Leg = (1 - R) * ∫_0^T P(t) (-dQ(t))
-    - Par Spread = Protection Leg / RPV01
-    - Upfront = Protection Leg - c * RPV01 = (Par Spread - c) * RPV01
-    - Mark-to-Market = Notional * (Protection Leg - c * Full RPV01)
+    - Full RPV_01 = sum(tau_k * P(t_k) * Q(t_k)) + 365 / 360 * sum(Integral(t_{k-1}, t_k, (t - t_{k-1}) * P(t) *
+      lambda(t) * Q(t)))
+    - Accrued = 365 / 360 * (0 - t_0)
+    - RPV_01 = Full RPV_01 - Accrued
+    - Protection Leg = (1 - R) * Integral(0, T, P(t) * lambda(t) * Q(t))
+    - Par Spread = Protection Leg / RPV_01
+    - Upfront = Protection Leg - c * RPV_01
+    - Upfront = (Par Spread - c) * RPV_01
+    - Mark to Market = Notional * (Protection Leg - c * Full RPV_01)
 
-    where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate
+    where RPV_01 is the risky annuity (RPV01), Integral(a, b, f) the integral of f over t from a
+    to b, lambda(t) the hazard rate, so that lambda(t) * Q(t) * dt = -dQ(t) is the probability of
+    a default in dt, Accrued the premium accrued since the start t_0 ≤ 0 of the current period,
+    P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate
     r(t), Q(t) the survival probability of the piecewise flat hazard rate curve and R the
     recovery rate. The integrals are exact on the joint grid of the curve maturities, the
     hazard rate maturities and the premium dates, the standard model's piecewise exact
@@ -184,10 +189,13 @@ def get_cds_implied_hazard_rates(
     earlier ones fixed, so that the par spread of that CDS (see `get_credit_default_swap`)
     equals its quote. The credit triangle λ ≈ s / (1 - R) is the first-order answer.
 
-    The formula is as follows:
+    The formula is as follows, solved for lambda_i with lambda_1 to lambda_{i-1} fixed:
 
-    - Solve λ_i: Protection Leg(T_i; λ_1, ..., λ_i) / RPV01(T_i; λ_1, ..., λ_i) = s_i
-    - Q(t) = exp(-SUM(λ_j * (min(t, T_j) - T_(j-1))^+))
+    - Protection Leg(T_i) / RPV_01(T_i) = s_i
+    - Q(t) = exp(-sum(j=1..i, lambda_j * max(min(t, T_j) - T_{j-1}, 0)))
+
+    where s_i is the quoted spread of the CDS of maturity T_i, lambda_j the hazard rate between
+    T_{j-1} and T_j, Q(t) the survival probability and RPV_01 the risky annuity (RPV01).
 
     For more information, see the following sources:
 
@@ -297,23 +305,28 @@ def get_cds_option(
     out also receives the front-end protection: (1 - R) at the expiry when the name defaulted
     before it.
 
-    The formula is as follows:
+    The sums run over the premium periods from the expiry T_e to the maturity T. The formula
+    is as follows:
 
-    - Forward Protection = (1 - R) * ∫_Te^T P(t) (-dQ(t))
-    - Forward RPV01 = SUM(τ_k P(t_k) Q(t_k)) + 365 / 360 * SUM(∫ (t - t_(k-1)) P(t) (-dQ(t))),
-      over the premium periods from the expiry Te to the maturity T
-    - Forward Spread S_f = Forward Protection / Forward RPV01
-    - Payer = N RPV01_f [S_f N(d_1) - K N(d_2)], Receiver = N RPV01_f [K N(-d_2) - S_f N(-d_1)]
-    - d_1 = (ln(S_f / K) + σ² Te / 2) / (σ √Te), d_2 = d_1 - σ √Te
-    - Front-End Protection = N (1 - R) P(Te) (1 - Q(Te)), added to a payer that does not
-      knock out
+    - Forward Protection = (1 - R) * Integral(T_e, T, P(t) * lambda(t) * Q(t))
+    - Forward RPV_01 = sum(tau_k * P(t_k) * Q(t_k)) + 365 / 360 * sum(Integral(t_{k-1}, t_k, (t - t_{k-1}) * P(t) *
+      lambda(t) * Q(t)))
+    - S_f = Forward Protection / Forward RPV_01
+    - Payer = Notional * Forward RPV_01 * (S_f * N(d_1) - K * N(d_2))
+    - Receiver = Notional * Forward RPV_01 * (K * N(-d_2) - S_f * N(-d_1))
+    - d_1 = (ln(S_f / K) + sigma^2 * T_e / 2) / (sigma * sqrt(T_e))
+    - d_2 = d_1 - sigma * sqrt(T_e)
+    - Front End Protection = Notional * (1 - R) * P(T_e) * (1 - Q(T_e))
 
-    where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate,
-    Q(t) the survival probability of the piecewise flat hazard rate curve, R the recovery
-    rate, K the strike spread and σ the lognormal volatility of the forward spread. The
-    premium dates are counted back from the maturity in periods of 1 / frequency years; the
-    first period accrues from the expiry. The premium accrues on ACT/360 (τ_k = (t_k -
-    t_(k-1)) * 365 / 360) and the legs are the exact integrals of `get_credit_default_swap`.
+    where S_f is the forward spread, Forward RPV_01 the forward risky annuity (RPV01),
+    Integral(a, b, f) the integral of f over t from a to b, lambda(t) the hazard rate (so that
+    lambda(t) * Q(t) * dt = -dQ(t)), N the standard normal distribution function and the Front
+    End Protection is added to a payer that does not knock out. P(t) = (1 + r(t))^(-t) is the discount factor of the
+    annually compounded zero rate, Q(t) the survival probability of the piecewise flat hazard rate curve, R the
+    recovery rate, K the strike spread and sigma the lognormal volatility of the forward spread. The premium dates are
+    counted back from the maturity in periods of 1 / frequency years; the first period accrues from the expiry. The
+    premium accrues on ACT/360 (tau_k = (t_k - t_{k-1}) * 365 / 360) and the legs are the exact integrals of
+    `get_credit_default_swap`.
 
     For more information, see the following sources:
 

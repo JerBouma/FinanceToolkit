@@ -1,0 +1,7 @@
+,MSFT,MSFT,MSFT,MSFT,MSFT,Benchmark,Benchmark,Benchmark,Benchmark,Benchmark
+,Response,Standard Error,Lower,Upper,Observations,Response,Standard Error,Lower,Upper,Observations
+Horizon,,,,,,,,,,
+0,0.7475,0.0357,0.6775,0.8175,755,0.5515,0.0317,0.4894,0.6135,755
+1,0.5493,0.0554,0.4408,0.6579,754,0.4326,0.0409,0.3524,0.5129,754
+2,0.5777,0.0514,0.4769,0.6785,753,0.4855,0.0505,0.3865,0.5844,753
+3,0.4933,0.0631,0.3697,0.617,752,0.4338,0.0606,0.315,0.5526,752

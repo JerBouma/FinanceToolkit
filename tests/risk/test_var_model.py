@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import integrate, stats
+from scipy.optimize import brentq
 
 from financetoolkit.risk.value_at_risk import var_model
 
@@ -832,3 +833,106 @@ def test_get_mean_excess_function(recorder):
     assert default.index[0] == 0.8 and default.index[-1] == 0.99
 
     recorder.capture(result.round(6))
+
+
+def test_the_expectile_var_matches_the_normal_expectile():
+    returns = np.random.default_rng(2).normal(0, 1, 400_000)
+
+    # The expectile of the standard normal solves alpha * (φ(e) - e(1 - Φ(e))) = (1 - alpha) * (φ(e) + e Φ(e)).
+    theoretical = brentq(
+        lambda level: 0.05
+        * (stats.norm.pdf(level) - level * (1 - stats.norm.cdf(level)))
+        - 0.95 * (stats.norm.pdf(level) + level * stats.norm.cdf(level)),
+        -5,
+        5,
+    )
+
+    assert var_model.get_var_expectile(pd.Series(returns), 0.05) == pytest.approx(
+        theoretical, abs=0.01
+    )
+    # The 0.15% expectile of a normal distribution is about its 1% quantile.
+    assert var_model.get_expectile(returns, 0.00145) == pytest.approx(
+        stats.norm.ppf(0.01), abs=0.02
+    )
+
+
+def test_the_expectile_var_balances_the_weighted_gains_and_losses():
+    returns = pd.DataFrame(
+        {"A": [-0.05, -0.02, 0.01, 0.03, 0.04], "B": [0.01] * 5},
+        index=pd.MultiIndex.from_product([["2024"], range(5)]),
+    )
+
+    result = var_model.get_var_expectile(returns, 0.1)
+    level = result.loc["2024", "A"]
+    values = returns["A"].to_numpy()
+
+    assert 0.1 * np.clip(values - level, 0, None).sum() == pytest.approx(
+        0.9 * np.clip(level - values, 0, None).sum()
+    )
+    # Constant returns have no expectile to solve for.
+    assert np.isnan(result.loc["2024", "B"])
+
+
+def _arch_standardized_residuals(arch, returns: np.ndarray, weights: np.ndarray):
+    """arch's standardized residuals and next volatility of a GARCH(1, 1) with the given weights."""
+    model = arch.arch_model(returns * 100, mean="Constant", vol="GARCH", dist="normal")
+    fixed = model.fix(np.r_[weights[3] * 100, weights[0] * 1e4, weights[1:3]])
+    residuals = np.asarray(fixed.resid / fixed.conditional_volatility)
+    volatility = np.sqrt(fixed.forecast(horizon=1, reindex=False).variance.iloc[-1, 0])
+    return residuals, volatility / 100
+
+
+def test_get_var_garch_filtered_matches_the_arch_package():
+    arch = pytest.importorskip("arch")
+    from financetoolkit.risk.value_at_risk import cvar_model  # noqa: PLC0415
+    from financetoolkit.risk.volatility import garch_model  # noqa: PLC0415
+
+    returns = _garch_returns()
+    weights = garch_model.get_garch_family_weights(
+        returns.to_numpy(), "garch", "normal", "constant"
+    )
+    residuals, volatility = _arch_standardized_residuals(
+        arch, returns.to_numpy(), weights
+    )
+    quantile = np.quantile(residuals, 0.05)
+
+    # The empirical quantile and tail mean of arch's standardized residuals, scaled to the next volatility.  # noqa: E501
+    assert var_model.get_var_garch(returns, 0.05, filtered=True) == pytest.approx(
+        weights[3] + volatility * quantile, rel=1e-8
+    )
+    assert cvar_model.get_cvar_garch(returns, 0.05, filtered=True) == pytest.approx(
+        weights[3] + volatility * residuals[residuals <= quantile].mean(), rel=1e-8
+    )
+    # An independent fit by arch (its own optimizer) gives the same VaR to within its fit tolerance.  # noqa: E501
+    fit = arch.arch_model(returns.to_numpy() * 100, mean="Constant").fit(disp="off")
+    arch_residuals = np.asarray(fit.resid / fit.conditional_volatility)
+    arch_volatility = np.sqrt(fit.forecast(horizon=1).variance.iloc[-1, 0]) / 100
+    assert var_model.get_var_garch(returns, 0.05, filtered=True) == pytest.approx(
+        fit.params["mu"] / 100 + arch_volatility * np.quantile(arch_residuals, 0.05),
+        rel=1e-4,
+    )
+
+
+def test_get_var_garch_filtered_rolling_uses_the_window_of_each_date():
+    arch = pytest.importorskip("arch")
+    from financetoolkit.risk.volatility import garch_model  # noqa: PLC0415
+
+    returns = _garch_returns(n=400)
+    values = returns.to_numpy()
+    path = var_model.get_var_garch(
+        returns, 0.01, window_size=200, refit_every=50, filtered=True
+    )
+
+    assert path.first_valid_index() == returns.index[199]
+    # The forecast made 30 returns after the first fit filters the 200 returns up to it with
+    # the weights fitted on the first 200 returns, from the backcast of the first window.
+    weights = garch_model.get_garch_family_weights(
+        values[:200], "garch", "normal", "constant"
+    )
+    residuals, volatility = _arch_standardized_residuals(arch, values[:230], weights)
+    expected = weights[3] + volatility * np.quantile(residuals[30:], 0.01)
+    assert path.iloc[30] == pytest.approx(expected, rel=1e-8)
+
+    # The filtered historic VaR differs from the normal GARCH VaR only by the tail of z.
+    garch = var_model.get_var_garch(returns, 0.01, window_size=200, refit_every=50)
+    assert not np.allclose(path.dropna(), garch.dropna())

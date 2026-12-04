@@ -61,6 +61,16 @@ class CycleTechnicals:
         Collect the cycle indicators of every ticker in one table: the length, phase and turning points of the
         cycles in the prices.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
@@ -256,16 +266,24 @@ class CycleTechnicals:
         is the period of the cycle. A short period means the price swings quickly, a long one that it
         moves in slow waves or trends.
 
+        Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero.
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth), Q1 = H(Detrender), I1 = Detrender(t-3)
-        - I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1) and Q2 = 0.2 * (Q1 + H(I1)) + 0.8 * Q2(t-1)
-        - Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1)
-        - Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1)
-        - Period = 360 / arctan(Im / Re) in degrees, limited to between 0.67 and 1.5 times Period(t-1) and to
-          between 6 and 50 periods, then smoothed as 0.2 * Period + 0.8 * Period(t-1)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+          (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - Q_1 = H(Detrender)
+        - I_1 = Detrender(t-3)
+        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+        - Raw Period = 360 / arctan(Im / Re)
+        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Bounded Period = min(max(Limited Period, 6), 50)
+        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
 
         For more information, see the following sources:
@@ -400,21 +418,33 @@ class CycleTechnicals:
         divided by the period each period while the price cycles, and barely moves (or moves backwards)
         while it trends. It runs from -45 to 315 degrees and wraps around once per cycle.
 
+        Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero, N is the
+        Dominant Cycle Period rounded to the nearest whole period, and when Imag is zero the Angle is the Angle of the
+        period before plus 90 * sign(Real). The Dominant Cycle Phase is reduced by 360 when it is above 315.
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth), Q1 = H(Detrender), I1 = Detrender(t-3)
-        - I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1) and Q2 = 0.2 * (Q1 + H(I1)) + 0.8 * Q2(t-1)
-        - Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1)
-        - Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1)
-        - Period = 360 / arctan(Im / Re) in degrees, limited to between 0.67 and 1.5 times Period(t-1) and to
-          between 6 and 50 periods, then smoothed as 0.2 * Period + 0.8 * Period(t-1)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+          (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - Q_1 = H(Detrender)
+        - I_1 = Detrender(t-3)
+        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+        - Raw Period = 360 / arctan(Im / Re)
+        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Bounded Period = min(max(Limited Period, 6), 50)
+        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
-        - N = the Dominant Cycle Period rounded to the nearest whole period
-        - Real = Σ sin(360 * i / N) * Smooth(t-i) and Imag = Σ cos(360 * i / N) * Smooth(t-i) for i = 0 to N - 1
-        - Dominant Cycle Phase = arctan(Real / Imag) + 90 + 360 / Dominant Cycle Period in degrees, plus 180 when
-          Imag is negative and minus 360 when above 315
+        - N = floor(Dominant Cycle Period + 0.5)
+        - Real = sum(i=0..N-1, sin(360 * i / N) * Smooth(t-i))
+        - Imag = sum(i=0..N-1, cos(360 * i / N) * Smooth(t-i))
+        - Angle = arctan(Real / Imag)
+        - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
+        - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
 
         For more information, see the following sources:
 
@@ -548,13 +578,17 @@ class CycleTechnicals:
         degrees. Together they form the analytic signal (the phasor) of the price cycle, whose angle is
         the phase of the cycle and whose length is its amplitude, in price units.
 
+        The Period is the period of the homodyne discriminator before its last smoothing (see the Dominant Cycle
+        Period).
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - In Phase = H(Smooth)(t-3)
-        - Quadrature = H(H(Smooth))
-        - Period = the period of the homodyne discriminator before smoothing (see the Dominant Cycle Period)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+          (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - In Phase = Detrender(t-3)
+        - Quadrature = H(Detrender)
 
         For more information, see the following sources:
 
@@ -691,34 +725,46 @@ class CycleTechnicals:
         phase of the price within a cycle of that window, measured with a discrete Fourier transform,
         where the Hilbert Transform SineWave measures the window as the dominant cycle.
 
-        The formula is as follows, per method:
+        Angles are in degrees. For the Hilbert Transform SineWave, the Raw Period keeps the value of the period before
+        while Im or Re is zero, N is the Dominant Cycle Period rounded to the nearest whole period, and when Imag is
+        zero the Angle is the Angle of the period before plus 90 * sign(Real); the Dominant Cycle Phase is reduced by
+        360 when it is above 315.
 
-        "standard":
+        The formula for the Hilbert Transform SineWave is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth), Q1 = H(Detrender), I1 = Detrender(t-3)
-        - I2 = 0.2 * (I1 - H(Q1)) + 0.8 * I2(t-1) and Q2 = 0.2 * (Q1 + H(I1)) + 0.8 * Q2(t-1)
-        - Re = 0.2 * (I2 * I2(t-1) + Q2 * Q2(t-1)) + 0.8 * Re(t-1)
-        - Im = 0.2 * (I2 * Q2(t-1) - Q2 * I2(t-1)) + 0.8 * Im(t-1)
-        - Period = 360 / arctan(Im / Re) in degrees, limited to between 0.67 and 1.5 times Period(t-1) and to
-          between 6 and 50 periods, then smoothed as 0.2 * Period + 0.8 * Period(t-1)
+        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
+        - Detrender = H(Smooth)
+        - Q_1 = H(Detrender)
+        - I_1 = Detrender(t-3)
+        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
+        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
+        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+        - Raw Period = 360 / arctan(Im / Re)
+        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Bounded Period = min(max(Limited Period, 6), 50)
+        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
-        - N = the Dominant Cycle Period rounded to the nearest whole period
-        - Real = Σ sin(360 * i / N) * Smooth(t-i) and Imag = Σ cos(360 * i / N) * Smooth(t-i) for i = 0 to N - 1
-        - Dominant Cycle Phase = arctan(Real / Imag) + 90 + 360 / Dominant Cycle Period in degrees, plus 180 when
-          Imag is negative and minus 360 when above 315
+        - N = floor(Dominant Cycle Period + 0.5)
+        - Real = sum(i=0..N-1, sin(360 * i / N) * Smooth(t-i))
+        - Imag = sum(i=0..N-1, cos(360 * i / N) * Smooth(t-i))
+        - Angle = arctan(Real / Imag)
+        - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
+        - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
         - Sine = sin(Dominant Cycle Phase)
-        - Lead Sine = sin(Dominant Cycle Phase + 45 degrees)
+        - Lead Sine = sin(Dominant Cycle Phase + 45)
 
-        "mesa":
+        The formula for the MESA Sine Wave is as follows:
 
-        - Real = Σ sin(360 * i / Window) * Price(t-i) and Imaginary = Σ cos(360 * i / Window) * Price(t-i) for
-          i = 0 to Window - 1
-        - Phase = arctan(Real / Imaginary) + 90 degrees, plus 180 when Imaginary is negative, or 90 * sign(Real) + 90
-          when |Imaginary| is at most 0.001
+        - Real = sum(i=0..`window`-1, sin(360 * i / `window`) * Price(t-i))
+        - Imaginary = sum(i=0..`window`-1, cos(360 * i / `window`) * Price(t-i))
+        - Angle = arctan(Real / Imaginary) if abs(Imaginary) > 0.001
+        - Angle = 90 * sign(Real) if abs(Imaginary) <= 0.001
+        - Phase = Angle + 90 if Imaginary >= 0
+        - Phase = Angle + 270 if Imaginary < 0
         - Sine = sin(Phase)
-        - Lead Sine = sin(Phase + 45 degrees)
+        - Lead Sine = sin(Phase + 45)
 
         For more information, see the following sources:
 
@@ -881,14 +927,17 @@ class CycleTechnicals:
         price 1.5% or more away from the instantaneous trendline is always a trend. Cycle indicators
         (oscillators) fit the cycle mode, trend-following indicators the trend mode.
 
+        The Trend is 0 (a cycle) on a bar where the Sine and the Lead Sine cross (see the Hilbert Transform SineWave),
+        while the Days in Trend, the periods since that crossing, are fewer than half the Dominant Cycle Period, or when
+        the Phase Change is between 0.67 and 1.5 times the Cycle Rate. Otherwise it is 1 (a trend), and it is always 1
+        when the smoothed price is at least 1.5% away from the Instantaneous Trendline.
+
         The formula is as follows:
 
-        - Trend = 1, or 0 with the periods in trend restarting from zero when the Sine and the Lead Sine
-          cross (see the Hilbert Transform SineWave)
-        - Trend = 0 while the periods in trend are fewer than half the Dominant Cycle Period
-        - Trend = 0 when the change of the Dominant Cycle Phase is between 0.67 and 1.5 times 360 / Dominant
-          Cycle Period
-        - Trend = 1 when |Smooth - Trendline| / Trendline >= 0.015 (see the Instantaneous Trendline)
+        - Cycle Rate = 360 / Dominant Cycle Period
+        - Phase Change = Dominant Cycle Phase - Dominant Cycle Phase(t-1)
+        - Distance = abs(Smooth - Trendline) / Trendline
+        - Trend = 1 if Distance >= 0.015
 
         For more information, see the following sources:
 
@@ -1023,13 +1072,15 @@ class CycleTechnicals:
         half the smoothing factor to MAMA, so that it follows MAMA, and Ehlers reads the crossings of the
         two lines as changes of direction.
 
+        Angles are in degrees. I_1 and Q_1 are the In Phase and Quadrature components (see the Hilbert Transform Phasor
+        Components).
+
         The formula is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - I1 and Q1 = the In Phase and Quadrature components (see the Hilbert Transform Phasor Components)
-        - Phase = arctan(Q1 / I1) in degrees
-        - Delta Phase = Phase(t-1) - Phase, at least 1
-        - Alpha = Fast Limit / Delta Phase, at least the Slow Limit
+        - Phase = arctan(Q_1 / I_1)
+        - Delta Phase = max(Phase(t-1) - Phase, 1)
+        - Alpha = max(Fast Limit / Delta Phase, Slow Limit)
         - MAMA = Alpha * Price + (1 - Alpha) * MAMA(t-1)
         - FAMA = 0.5 * Alpha * MAMA + (1 - 0.5 * Alpha) * FAMA(t-1)
 
@@ -1163,9 +1214,10 @@ class CycleTechnicals:
         period: str = "daily",
         close_column: str = "Adj Close",
         median_price: bool = True,
-        window: int = 20,
+        window: int | None = None,
         method: str = "band_pass",
         delta: float = 0.1,
+        smooth_window: int = 10,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -1174,8 +1226,8 @@ class CycleTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate Ehlers' Swiss Army Knife filter: a family of filters that remove the trend (high-pass), the noise
-        (low-pass) or both (band-pass) from the prices.
+        Calculate Ehlers' Swiss Army Knife filter, decycler or roofing filter: filters that remove the trend
+        (high-pass), the noise (low-pass, decycler) or both (band-pass, roofing filter) from the prices.
 
         The Swiss Army Knife indicator of Ehlers (2006) is one second-order recursive filter whose coefficients
         select its response. The high-pass filters remove the trend and keep the cycles shorter than the window,
@@ -1183,23 +1235,51 @@ class CycleTechnicals:
         the window, which shows how strongly that cycle is present and where it turns. The Butterworth and Gaussian
         filters are low-pass filters that smooth away the cycles shorter than the window with little lag.
 
+        Ehlers' decycler (2013) is the price minus the one-pole high-pass filter: the trend that is left when the
+        cycles shorter than the window are taken out, with almost no lag. His roofing filter (2013) is a two-pole
+        high-pass filter followed by a SuperSmoother, which keeps only the cycles between `smooth_window` and
+        `window` and is the input of most of his later cycle indicators.
+
+        Angles are in degrees. The filter starts with b_0 = 1 and every other coefficient 0, and each Type of filter
+        sets the coefficients below: the one-pole high-pass filter (High Pass) with Alpha_1, the two-pole high-pass
+        filter (Two Pole High Pass), the Butterworth and the Gaussian low-pass filters with Alpha_2. The decycler is
+        the price minus the one-pole high-pass filter. The roofing filter is the two-pole high-pass filter with
+        Alpha_R in place of Alpha_2, smoothed by the two-pole SuperSmoother of Smoothing Window.
+
         The formula is as follows:
 
-        - Filter = c0 * (b0 * Price + b1 * Price(t-1) + b2 * Price(t-2)) + a1 * Filter(t-1) + a2 * Filter(t-2),
-          with b0 = 1 and every other coefficient 0 unless set below
-        - One-pole alpha = (cos(360 / Window) + sin(360 / Window) - 1) / cos(360 / Window)
-        - Two-pole alpha = -Beta + √(Beta² + 2 * Beta), with Beta = 2.415 * (1 - cos(360 / Window))
-        - High-pass: c0 = 1 - alpha / 2, b1 = -1 and a1 = 1 - alpha, with the one-pole alpha
-        - Two-pole high-pass: c0 = (1 - alpha / 2)², b1 = -2, b2 = 1, a1 = 2 * (1 - alpha) and a2 = -(1 - alpha)²
-        - Butterworth: c0 = alpha² / 4, b1 = 2, b2 = 1, a1 = 2 * (1 - alpha) and a2 = -(1 - alpha)²
-        - Gaussian: c0 = alpha², a1 = 2 * (1 - alpha) and a2 = -(1 - alpha)²
-        - Band-pass: Beta = cos(360 / Window), Gamma = 1 / cos(720 * Delta / Window), alpha = Gamma - √(Gamma² - 1),
-          c0 = (1 - alpha) / 2, b2 = -1, a1 = Beta * (1 + alpha) and a2 = -alpha
+        - Filter = c_0 * (b_0 * Price + b_1 * Price(t-1) + b_2 * Price(t-2)) + a_1 * Filter(t-1) + a_2 * Filter(t-2)
+        - Alpha_1 = (cos(360 / Window) + sin(360 / Window) - 1) / cos(360 / Window)
+        - Beta_2 = 2.415 * (1 - cos(360 / Window))
+        - Alpha_2 = -Beta_2 + sqrt(Beta_2^2 + 2 * Beta_2)
+        - Alpha_R = (cos(0.707 * 360 / Window) + sin(0.707 * 360 / Window) - 1) / cos(0.707 * 360 / Window)
+        - c_0 = 1 - Alpha_1 / 2 if Type = High Pass
+        - b_1 = -1 if Type = High Pass
+        - a_1 = 1 - Alpha_1 if Type = High Pass
+        - c_0 = (1 - Alpha_2 / 2)^2 if Type = Two Pole High Pass
+        - b_1 = -2 if Type = Two Pole High Pass
+        - b_2 = 1 if Type = Two Pole High Pass
+        - c_0 = Alpha_2^2 / 4 if Type = Butterworth
+        - b_1 = 2 if Type = Butterworth
+        - b_2 = 1 if Type = Butterworth
+        - c_0 = Alpha_2^2 if Type = Gaussian
+        - a_1 = 2 * (1 - Alpha_2) if Type != High Pass
+        - a_2 = -(1 - Alpha_2)^2 if Type != High Pass
+        - Beta = cos(360 / Window)
+        - Gamma = 1 / cos(720 * Delta / Window)
+        - Alpha_B = Gamma - sqrt(Gamma^2 - 1)
+        - c_0 = (1 - Alpha_B) / 2 if Type = Band Pass
+        - b_2 = -1 if Type = Band Pass
+        - a_1 = Beta * (1 + Alpha_B) if Type = Band Pass
+        - a_2 = -Alpha_B if Type = Band Pass
+        - Decycler = Price - High Pass
 
         For more information, see the following sources:
 
         - Ehlers, J.F. (2006). "Swiss Army Knife Indicator." Technical Analysis of Stocks & Commodities, 24(1),
           28-31, 50-53.
+        - Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading Concepts." John Wiley &
+          Sons, chapters 4 (the decycler) and 7 (the roofing filter).
 
         Referenced against:
         - TA-Lib, SWAK_HP: https://ta-lib.org/functions/swak_hp.html
@@ -1218,14 +1298,19 @@ class CycleTechnicals:
                 for dividends in the same way.
             median_price (bool, optional): Whether to filter the median price (High + Low) / 2, as Ehlers does,
                 or the close of `close_column`, as TA-Lib's SWAK functions do. Defaults to True.
-            window (int, optional): The cutoff period of the high-pass and low-pass filters and the centre period of
-                the band-pass filter, at least 5. Defaults to 20.
+            window (int | None, optional): The cutoff period of the high-pass and low-pass filters, the decycler
+                and the roofing filter (the longest cycle it keeps) and the centre period of the band-pass filter,
+                at least 5. Defaults to None, which uses 48 for the roofing filter, 60 for the decycler and 20 for
+                the others, as in Ehlers' listings.
             method (str, optional): The filter. Options are: "high_pass" (one-pole high-pass filter),
                 "two_pole_high_pass" (two-pole high-pass filter), "band_pass" (band-pass filter),
-                "butterworth" (two-pole Butterworth low-pass filter), "gaussian" (Gaussian low-pass filter).
-                Defaults to "band_pass", the default of Ehlers' listing.
+                "butterworth" (two-pole Butterworth low-pass filter), "gaussian" (Gaussian low-pass filter),
+                "decycler" (Ehlers' decycler), "roofing" (Ehlers' roofing filter). Defaults to "band_pass", the
+                default of Ehlers' listing.
             delta (float, optional): The half bandwidth of the band-pass filter as a fraction of its centre
                 frequency, above 0 and at most 0.5. Defaults to 0.1.
+            smooth_window (int, optional): The critical period of the SuperSmoother of the roofing filter, the
+                shortest cycle it keeps. Only used when method="roofing". Defaults to 10.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Swiss Army Knife filter.
@@ -1247,7 +1332,7 @@ class CycleTechnicals:
 
         Returns:
             pd.DataFrame or pd.Series: The filtered prices, in price units for the Butterworth and Gaussian filters
-            and centred on zero for the high-pass and band-pass filters.
+            and the decycler and centred on zero for the high-pass, band-pass and roofing filters.
 
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
@@ -1256,7 +1341,7 @@ class CycleTechnicals:
         - The filter starts in the steady state of a constant price equal to the first price of each ticker's own
           history: the low-pass filters on that price, the high-pass and band-pass filters on zero, as in TA-Lib.
           Ehlers' listing starts every filter from zero, which keeps the low-pass filters far below the price for
-          many periods.
+          many periods. The SuperSmoother of the roofing filter starts on its first two values.
         - When growth is requested, the method calculates the growth of the Swiss Army Knife filter over the
           given lag.
 
@@ -1285,7 +1370,11 @@ class CycleTechnicals:
         | 2025-12-30 | 2.1545 | 2.5467 |      3.9497 |
         | 2025-12-31 | 2.3417 | 2.4341 |      4.4016 |
         """
-        self._check_arguments(period, close_column, window=window)
+        self._check_arguments(
+            period, close_column, window=window, smooth_window=smooth_window
+        )
+        if window is None:
+            window = {"roofing": 48, "decycler": 60}.get(method, 20)
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -1305,7 +1394,7 @@ class CycleTechnicals:
             historical_data,
             price_columns,
             lambda *prices: cycle_model.get_swiss_army_knife_filter(
-                sum(prices) / len(prices), window, method, delta
+                sum(prices) / len(prices), window, method, delta, smooth_window
             ),
         ).loc[self._start_date : self._end_date]
 
@@ -1348,16 +1437,21 @@ class CycleTechnicals:
         cycles and stays near 1 (or -1) while it trends up (or down), so it tells a cycle from a trend and marks
         the turns of the cycle.
 
+        Angles are in degrees.
+
         The formula is as follows:
 
         - alpha = (1 - sin(360 / Window)) / cos(360 / Window)
         - HP = 0.5 * (1 + alpha) * (Price - Price(t-1)) + alpha * HP(t-1)
-        - a = exp(-√2 * π / Smoothing Window), b = 2 * a * cos(√2 * 180 / Smoothing Window), c2 = b, c3 = -a² and
-          c1 = 1 - c2 - c3
-        - Filter = c1 * (HP + HP(t-1)) / 2 + c2 * Filter(t-1) + c3 * Filter(t-2)
+        - a = exp(-sqrt(2) * pi / Smoothing Window)
+        - b = 2 * a * cos(sqrt(2) * 180 / Smoothing Window)
+        - c_2 = b
+        - c_3 = -a^2
+        - c_1 = 1 - c_2 - c_3
+        - Filter = c_1 * (HP + HP(t-1)) / 2 + c_2 * Filter(t-1) + c_3 * Filter(t-2)
         - Wave = (Filter + Filter(t-1) + Filter(t-2)) / 3
-        - Power = (Filter² + Filter(t-1)² + Filter(t-2)²) / 3
-        - Even Better Sinewave = Wave / √Power
+        - Power = (Filter^2 + Filter(t-1)^2 + Filter(t-2)^2) / 3
+        - Even Better Sinewave = Wave / sqrt(Power)
 
         For more information, see the following sources:
 
@@ -1629,7 +1723,7 @@ class CycleTechnicals:
 
         The formula is as follows:
 
-        - Center of Gravity = -Σ (i + 1) * Price(t-i) / Σ Price(t-i) for i = 0 to Window - 1
+        - Center of Gravity = -sum(i=0..Window-1, (i + 1) * Price(t-i)) / sum(i=0..Window-1, Price(t-i))
         - Trigger = Center of Gravity(t-1)
 
         For more information, see the following sources:
@@ -1734,6 +1828,308 @@ class CycleTechnicals:
 
         return finalize_dataset(
             dataset=center_of_gravity,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_reflex_oscillator(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 20,
+        method: Literal["reflex", "trendflex"] = "reflex",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Ehlers' Reflex or Trendflex: zero-lag oscillators that show the cycle (Reflex) or the trend
+        (Trendflex) of the prices in units of their own recent size.
+
+        Both of Ehlers' (2020) oscillators smooth the prices with a SuperSmoother over half the window and sum the
+        differences between the latest smoothed price and each smoothed price over the window. Trendflex keeps those
+        differences as they are, so it measures how far the price has moved away from its recent path: the trend.
+        Reflex first takes out the straight line from the smoothed price a window ago to the latest one, which leaves
+        only the curvature of the path: the cycle, without the lag of a moving average. Each sum is divided by the
+        root of its exponentially weighted mean square, so both swing around zero in standard units; a turn of the
+        Reflex marks a turn of the cycle and a Trendflex above (below) zero an uptrend (downtrend).
+
+        The Oscillator is the Reflex, with the Reflex Sum as Sum, or the Trendflex, with the Trendflex Sum as Sum.
+
+        The formula is as follows:
+
+        - Filter = SuperSmoother(Price, Window / 2)
+        - Slope = (Filter(t-Window) - Filter) / Window
+        - Reflex Sum = sum(k=1..Window, Filter + k * Slope - Filter(t-k)) / Window
+        - Trendflex Sum = sum(k=1..Window, Filter - Filter(t-k)) / Window
+        - Mean Square = 0.04 * Sum^2 + 0.96 * Mean Square(t-1)
+        - Oscillator = Sum / sqrt(Mean Square)
+
+        For more information, see the following sources:
+
+        - Ehlers, J.F. (2020). "Reflex: A New Zero-Lag Indicator." Technical Analysis of Stocks & Commodities,
+          38(2), 12-17.
+
+        Referenced against:
+        - pandas-ta, reflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/cycle/reflex.py#L13
+
+        Shares similar logic:
+        - pandas-ta, trendflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/trendflex.py#L13
+
+        Also known as: Reflex, Trendflex, Ehlers Reflex, Ehlers Trendflex, zero-lag indicator.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the sum, twice the critical period of the SuperSmoother.
+                Defaults to 20, as in Ehlers' listing.
+            method (str, optional): The oscillator. Options are: "reflex" (Reflex, the cycle), "trendflex"
+                (Trendflex, the trend). Defaults to "reflex".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Reflex or Trendflex.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Reflex or Trendflex in standard units, around zero.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Reflex or
+          Trendflex for each asset in the Toolkit instance.
+        - The SuperSmoother starts on the first prices of each ticker's own history and the mean square from zero
+          on the first sum. Ehlers' listing and pandas-ta start the SuperSmoother from zero, which the mean square
+          remembers for a few hundred periods; after that the Reflex equals pandas-ta's reflex within 1e-6.
+        - pandas-ta takes the cosine of its SuperSmoother in radians where Ehlers' listing takes it in degrees; the
+          comparison passes pandas-ta pi=180 and sqrt2=√2 * π / 180, which gives Ehlers' coefficients.
+        - pandas-ta's trendflex sums k from 1 to Window - 1, where Ehlers' listing includes k = Window, so the two
+          differ by design.
+        - When growth is requested, the method calculates the growth of the oscillator over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_reflex_oscillator().tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |    AAPL |    MSFT |   Benchmark |
+        |:-----------|--------:|--------:|------------:|
+        | 2025-12-24 | -1.2806 | -0.2552 |     -1.0548 |
+        | 2025-12-26 | -0.9533 | -0.2594 |     -0.579  |
+        | 2025-12-29 | -0.6465 |  0.0101 |     -0.1283 |
+        | 2025-12-30 | -0.3233 |  0.351  |      0.1589 |
+        | 2025-12-31 |  0.047  |  0.5758 |      0.2087 |
+        """
+        self._check_arguments(period, close_column, window=window)
+        check_option("method", method, ("reflex", "trendflex"))
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        reflex_oscillator = calculate_per_ticker(
+            historical_data,
+            [close_column],
+            cycle_model.get_reflex_oscillator,
+            window,
+            method,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=reflex_oscillator,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_cyber_cycle(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        median_price: bool = True,
+        alpha: float = 0.07,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Ehlers' Cyber Cycle: the cycle of the prices with the trend taken out by a two-pole high-pass
+        filter, and its trigger line, whose crossings mark the turns of the cycle.
+
+        The Cyber Cycle of Ehlers (2004) first smooths the prices with a four-period triangular filter, which removes
+        the two- and three-period cycles, and then takes out the trend with a two-pole high-pass filter. What is left
+        is the cycle component, centred on zero, which turns with little lag. The trigger is the cycle one period
+        before: the cycle crossing above its trigger is a turn up, crossing below a turn down.
+
+        The first seven periods (t counted from 1) use the second difference of the price itself.
+
+        The formula is as follows:
+
+        - Smooth = (Price + 2 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 6
+        - Cycle = (1 - Alpha / 2)^2 * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha) * Cycle(t-1) -
+          (1 - Alpha)^2 * Cycle(t-2)
+        - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 if t <= 7
+        - Trigger = Cycle(t-1)
+
+        For more information, see the following sources:
+
+        - Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons, chapter 4, "Trading
+          the Cycle."
+
+        Also known as: Cyber Cycle, Ehlers Cyber Cycle, cybernetic cycle.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close", in which case the high and low prices are adjusted for dividends in the
+                same way.
+            median_price (bool, optional): Whether to filter the median price (High + Low) / 2, as Ehlers does, or
+                the close of `close_column`. Defaults to True.
+            alpha (float, optional): The smoothing factor of the high-pass filter, above 0 and below 1: a lower
+                value keeps longer cycles. Defaults to 0.07, as in Ehlers' listing.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Cyber Cycle.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Cyber Cycle and its Trigger, centred on zero in price units.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Cyber Cycle for
+          each asset in the Toolkit instance.
+        - The first two periods of each ticker's own history have no second difference and are NaN; Ehlers'
+          listing starts the cycle from zero there.
+        - When growth is requested, the method calculates the growth of the Cyber Cycle over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_cyber_cycle().xs("AAPL", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   Cyber Cycle |   Trigger |
+        |:-----------|--------------:|----------:|
+        | 2025-12-24 |       -6.4233 |   -7.4555 |
+        | 2025-12-26 |       -5.3165 |   -6.4233 |
+        | 2025-12-29 |       -4.2157 |   -5.3165 |
+        | 2025-12-30 |       -3.6381 |   -4.2157 |
+        | 2025-12-31 |       -3.6969 |   -3.6381 |
+        """
+        self._check_arguments(period, close_column)
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._get_historical_data(period, close_column)
+
+        # The median price (High + Low) / 2, or the close: the average of the price columns.
+        price_columns = ["High", "Low"] if median_price else [close_column]
+
+        cyber_cycle = calculate_per_ticker(
+            historical_data,
+            price_columns,
+            lambda *prices: cycle_model.get_cyber_cycle(
+                sum(prices) / len(prices), alpha
+            ),
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=cyber_cycle,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

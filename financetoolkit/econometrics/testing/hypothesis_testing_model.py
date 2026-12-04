@@ -12,6 +12,7 @@ from financetoolkit.econometrics.regression.regression_model import (
     _to_target_vector,
     get_ols,
 )
+from financetoolkit.utilities.error_model import check_option
 
 SIGNIFICANCE_LEVEL = 0.05
 
@@ -123,6 +124,336 @@ def get_two_sample_t_test(
             "Mean B": float(np.mean(sample_b_values)),
         }
     )
+
+
+TWO_SAMPLE_METHODS = (
+    "t_test",
+    "mann_whitney",
+    "wilcoxon_signed_rank",
+    "kolmogorov_smirnov",
+    "levene",
+    "brown_forsythe",
+    "bartlett",
+)
+
+
+def get_two_sample_location_test(
+    sample_a: pd.Series | np.ndarray,
+    sample_b: pd.Series | np.ndarray,
+    method: str = "mann_whitney",
+) -> pd.Series:
+    """
+    Calculate a nonparametric two-sample test: whether two samples come from the same
+    distribution (Mann-Whitney, Kolmogorov-Smirnov) or, paired by date, whether their
+    differences are centred on zero (Wilcoxon signed-rank).
+
+    The formula is as follows, with n_a and n_b the sizes of the two samples:
+
+    - U = R_a - n_a * (n_a + 1) / 2
+    - z_U = (U - n_a * n_b / 2 - 0.5 * sign(U - n_a * n_b / 2)) / sigma_U
+    - sigma_U^2 = n_a * n_b / 12 * ((n + 1) - sum(t^3 - t) / (n * (n - 1)))
+    - d_t = a_t - b_t
+    - z_W = (W_pos - m * (m + 1) / 4) / sigma_W
+    - sigma_W^2 = m * (m + 1) * (2 * m + 1) / 24 - sum(t^3 - t) / 48
+    - D = max(abs(F_a(x) - F_b(x)))
+
+    The Mann-Whitney test (U, z_U) uses R_a, the sum of the ranks of sample A in the pooled
+    sample (ties get their average rank), n = n_a + n_b and t the size of every group of
+    ties; the 0.5 continuity correction pulls U towards its mean. The Wilcoxon signed-rank
+    test (z_W) takes the differences d_t on the dates both have, zeros dropped, with W_pos
+    the sum of the ranks of abs(d_t) over the positive d_t and m the non-zero differences.
+    The Kolmogorov-Smirnov D is the largest gap over x between the two empirical distribution
+    functions, with the p-value of the Kolmogorov distribution of the one-sample statistic
+    for n_a * n_b / (n_a + n_b) observations (rounded). The p-values are two-sided, from the
+    normal distribution for the Mann-Whitney and Wilcoxon tests.
+
+    For more information about the methods, see the following papers:
+
+    - Mann, H.B. and Whitney, D.R. (1947). "On a Test of Whether One of Two Random Variables is
+    Stochastically Larger than the Other." Annals of Mathematical Statistics, 18(1), 50-60.
+    - Wilcoxon, F. (1945). "Individual Comparisons by Ranking Methods." Biometrics Bulletin,
+    1(6), 80-83.
+    - Smirnov, N. (1948). "Table for Estimating the Goodness of Fit of Empirical
+    Distributions." Annals of Mathematical Statistics, 19(2), 279-281.
+
+    Referenced against:
+    - scipy, mannwhitneyu (Mann-Whitney test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.mannwhitneyu.html
+    - scipy, wilcoxon (Wilcoxon signed-rank test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.wilcoxon.html
+    - scipy, ks_2samp (Kolmogorov-Smirnov test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html
+
+    Args:
+        sample_a (pd.Series | np.ndarray): The first sample.
+        sample_b (pd.Series | np.ndarray): The second sample, of the same length and dates for
+            the Wilcoxon signed-rank test.
+        method (str, optional): The test. Options are: "mann_whitney" (Mann-Whitney U test),
+            "wilcoxon_signed_rank" (Wilcoxon signed-rank test), "kolmogorov_smirnov" (two-sample
+            Kolmogorov-Smirnov test). Defaults to "mann_whitney".
+
+    Returns:
+        pd.Series: The statistic, its p-value and the two sample medians.
+    """
+    if method == "wilcoxon_signed_rank":
+        # Series are paired on their dates, arrays on their positions.
+        paired = pd.concat([pd.Series(sample_a), pd.Series(sample_b)], axis=1).dropna()
+        values_a = paired.iloc[:, 0].to_numpy(dtype=float)
+        values_b = paired.iloc[:, 1].to_numpy(dtype=float)
+    else:
+        values_a = np.asarray(sample_a, dtype=float)
+        values_b = np.asarray(sample_b, dtype=float)
+        values_a = values_a[~np.isnan(values_a)]
+        values_b = values_b[~np.isnan(values_b)]
+
+    names = {
+        "mann_whitney": "Mann-Whitney U Statistic",
+        "wilcoxon_signed_rank": "Wilcoxon Signed-Rank Statistic",
+        "kolmogorov_smirnov": "Kolmogorov-Smirnov Statistic",
+    }
+    medians = {
+        "Median A": float(np.median(values_a)) if len(values_a) else np.nan,
+        "Median B": float(np.median(values_b)) if len(values_b) else np.nan,
+    }
+    if min(len(values_a), len(values_b)) < 2:  # noqa: PLR2004
+        return pd.Series({names[method]: np.nan, "P-Value": np.nan, **medians})
+
+    if method == "mann_whitney":
+        n_a, n_b = len(values_a), len(values_b)
+        n = n_a + n_b
+        ranks = stats.rankdata(np.concatenate([values_a, values_b]))
+        statistic = ranks[:n_a].sum() - n_a * (n_a + 1) / 2
+        ties = np.unique(ranks, return_counts=True)[1]
+        variance = n_a * n_b / 12 * ((n + 1) - np.sum(ties**3 - ties) / (n * (n - 1)))
+        deviation = statistic - n_a * n_b / 2
+        corrected = np.sign(deviation) * max(abs(deviation) - 0.5, 0.0)
+        p_value = 2 * stats.norm.sf(abs(corrected) / np.sqrt(variance))
+    elif method == "wilcoxon_signed_rank":
+        differences = values_a - values_b
+        differences = differences[differences != 0]
+        count = len(differences)
+        if count == 0:
+            return pd.Series({names[method]: np.nan, "P-Value": np.nan, **medians})
+        ranks = stats.rankdata(np.abs(differences))
+        statistic = ranks[differences > 0].sum()
+        ties = np.unique(ranks, return_counts=True)[1]
+        variance = (
+            count * (count + 1) * (2 * count + 1) / 24 - np.sum(ties**3 - ties) / 48
+        )
+        p_value = 2 * stats.norm.sf(
+            abs(statistic - count * (count + 1) / 4) / np.sqrt(variance)
+        )
+    else:
+        pooled = np.sort(np.concatenate([values_a, values_b]))
+        distribution_a = np.searchsorted(np.sort(values_a), pooled, side="right")
+        distribution_b = np.searchsorted(np.sort(values_b), pooled, side="right")
+        statistic = np.max(
+            np.abs(distribution_a / len(values_a) - distribution_b / len(values_b))
+        )
+        effective = len(values_a) * len(values_b) / (len(values_a) + len(values_b))
+        p_value = stats.kstwo.sf(statistic, round(effective))
+
+    return pd.Series(
+        {
+            names[method]: float(statistic),
+            "P-Value": float(min(p_value, 1.0)),
+            **medians,
+        }
+    )
+
+
+def get_two_sample_dispersion_test(
+    sample_a: pd.Series | np.ndarray,
+    sample_b: pd.Series | np.ndarray,
+    method: str = "levene",
+) -> pd.Series:
+    """
+    Calculate a two-sample test of equal variances: whether two samples are equally
+    dispersed.
+
+    The formula is as follows, with n_a and n_b the sizes of the two samples and n = n_a + n_b:
+
+    - z_{i,j} = abs(x_{i,j} - bar(x_i))
+    - W = (n - 2) * sum(i=1..2, n_i * (bar(z_i) - bar(z))^2) / sum((z_{i,j} - bar(z_i))^2)
+    - T = ((n - 2) * ln(s_p^2) - sum(i=1..2, (n_i - 1) * ln(s_i^2))) / C
+    - where C = 1 + (sum(i=1..2, 1 / (n_i - 1)) - 1 / (n - 2)) / 3
+
+    W is the Levene statistic, F(1, n - 2) distributed, with bar(x_i) the mean of sample i,
+    bar(z_i) the mean of z_{i,j} in sample i and bar(z) its overall mean. The Brown-Forsythe
+    test is the same with bar(x_i) replaced by the median of sample i, which keeps the test
+    valid for fat-tailed returns. T is the Bartlett statistic, chi-squared with 1 degree of
+    freedom, with s_i^2 the sample variances and s_p^2 the pooled variance; it assumes normal
+    samples and rejects too often for fat-tailed returns.
+
+    For more information about the methods, see the following papers:
+
+    - Levene, H. (1960). "Robust Tests for Equality of Variances." In Contributions to
+    Probability and Statistics, Stanford University Press, 278-292.
+    - Brown, M.B. and Forsythe, A.B. (1974). "Robust Tests for the Equality of Variances."
+    Journal of the American Statistical Association, 69(346), 364-367.
+    - Bartlett, M.S. (1937). "Properties of Sufficiency and Statistical Tests." Proceedings
+    of the Royal Society A, 160(901), 268-282.
+
+    Referenced against:
+    - scipy, levene (Levene and Brown-Forsythe tests): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.levene.html
+    - scipy, bartlett (Bartlett test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bartlett.html
+
+    Args:
+        sample_a (pd.Series | np.ndarray): The first sample.
+        sample_b (pd.Series | np.ndarray): The second sample.
+        method (str, optional): The test. Options are: "levene" (Levene test), "brown_forsythe"
+            (Brown-Forsythe test), "bartlett" (Bartlett test). Defaults to "levene".
+
+    Returns:
+        pd.Series: The statistic, its p-value and the two sample standard deviations.
+    """
+    values_a = np.asarray(sample_a, dtype=float)
+    values_b = np.asarray(sample_b, dtype=float)
+    values_a = values_a[~np.isnan(values_a)]
+    values_b = values_b[~np.isnan(values_b)]
+    name = {
+        "levene": "Levene Statistic",
+        "brown_forsythe": "Brown-Forsythe Statistic",
+        "bartlett": "Bartlett Statistic",
+    }[method]
+    deviations = {
+        "Standard Deviation A": (
+            float(np.std(values_a, ddof=1)) if len(values_a) > 1 else np.nan
+        ),
+        "Standard Deviation B": (
+            float(np.std(values_b, ddof=1)) if len(values_b) > 1 else np.nan
+        ),
+    }
+    if min(len(values_a), len(values_b)) < 2:  # noqa: PLR2004
+        return pd.Series({name: np.nan, "P-Value": np.nan, **deviations})
+
+    samples = (values_a, values_b)
+    sizes = np.array([len(values_a), len(values_b)])
+    n = sizes.sum()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if method == "bartlett":
+            variances = np.array([np.var(sample, ddof=1) for sample in samples])
+            pooled = np.sum((sizes - 1) * variances) / (n - 2)
+            statistic = (
+                (n - 2) * np.log(pooled) - np.sum((sizes - 1) * np.log(variances))
+            ) / (1 + (np.sum(1 / (sizes - 1)) - 1 / (n - 2)) / 3)
+            p_value = stats.chi2.sf(statistic, 1)
+        else:
+            centre = np.mean if method == "levene" else np.median
+            spreads = [np.abs(sample - centre(sample)) for sample in samples]
+            group_means = np.array([spread.mean() for spread in spreads])
+            overall = np.concatenate(spreads).mean()
+            within = sum(
+                np.sum((spread - mean) ** 2)
+                for spread, mean in zip(spreads, group_means, strict=True)
+            )
+            statistic = (n - 2) * np.sum(sizes * (group_means - overall) ** 2) / within
+            p_value = stats.f.sf(statistic, 1, n - 2)
+
+    return pd.Series({name: float(statistic), "P-Value": float(p_value), **deviations})
+
+
+MULTIPLE_TESTING_METHODS = (
+    "bonferroni",
+    "holm",
+    "hochberg",
+    "benjamini_hochberg",
+    "benjamini_yekutieli",
+)
+
+
+def get_multiple_testing_adjustment(
+    p_values: pd.Series | pd.DataFrame | np.ndarray,
+    method: str = "holm",
+) -> pd.Series | pd.DataFrame | np.ndarray:
+    """
+    Calculate p-values adjusted for multiple testing: how significant every result of a set
+    of tests is once the number of tests is taken into account.
+
+    Running the same test on many tickers (or many strategies) and keeping the ones with a
+    p-value below 5% finds about one in twenty by chance alone. The adjusted p-values can be
+    compared with 5% directly: Bonferroni, Holm and Hochberg then keep the chance of any false
+    rejection (the family-wise error rate) at 5%, Benjamini-Hochberg and Benjamini-Yekutieli
+    the expected share of false rejections among the rejections (the false discovery rate).
+
+    The formula is as follows, with p₍₁₎ ≤ ... ≤ p₍ₘ₎ the m p-values sorted from small to large and
+    every adjusted p-value capped at 1:
+
+    - Bonferroni_i = m * p_i
+    - Holm_i = max((m - j + 1) * p_j)
+    - Hochberg_i = min((m - j + 1) * p_j)
+    - BH_i = min(m * p_j / j)
+    - BY_i = min(c(m) * m * p_j / j)
+    - where c(m) = sum(k=1..m, 1 / k)
+
+    with p_i the i-th smallest p-value. Holm (step-down) takes the maximum over j <= i;
+    Hochberg (step-up, valid for independent or positively dependent tests),
+    Benjamini-Hochberg (BH) and Benjamini-Yekutieli (BY, valid for any dependence between
+    the tests) take the minimum over j >= i.
+
+    For more information about the methods, see the following papers:
+
+    - Holm, S. (1979). "A Simple Sequentially Rejective Multiple Test Procedure."
+    Scandinavian Journal of Statistics, 6(2), 65-70.
+    - Hochberg, Y. (1988). "A Sharper Bonferroni Procedure for Multiple Tests of
+    Significance." Biometrika, 75(4), 800-802.
+    - Benjamini, Y. and Hochberg, Y. (1995). "Controlling the False Discovery Rate: A
+    Practical and Powerful Approach to Multiple Testing." Journal of the Royal Statistical
+    Society, Series B, 57(1), 289-300.
+    - Benjamini, Y. and Yekutieli, D. (2001). "The Control of the False Discovery Rate in
+    Multiple Testing under Dependency." Annals of Statistics, 29(4), 1165-1188.
+
+    Also known as: multiple testing correction, multiple comparisons, Bonferroni correction,
+    Holm-Bonferroni, false discovery rate, FDR, q-values, family-wise error rate.
+
+    Referenced against:
+    - statsmodels, multipletests: https://www.statsmodels.org/stable/generated/statsmodels.stats.multitest.multipletests.html
+
+    Args:
+        p_values (pd.Series | pd.DataFrame | np.ndarray): The p-values of the tests; NaN values
+            are left out of the count and stay NaN. A DataFrame is adjusted as one family over
+            all its cells.
+        method (str, optional): The adjustment. Options are: "bonferroni" (Bonferroni), "holm"
+            (Holm), "hochberg" (Hochberg), "benjamini_hochberg" (Benjamini-Hochberg),
+            "benjamini_yekutieli" (Benjamini-Yekutieli). Defaults to "holm".
+
+    Returns:
+        pd.Series | pd.DataFrame | np.ndarray: The adjusted p-values, in the shape of the input.
+    """
+    check_option("method", method, MULTIPLE_TESTING_METHODS)
+
+    values = np.asarray(p_values, dtype=float)
+    flat = values.ravel()
+    adjusted = np.full(flat.shape, np.nan)
+    valid = np.flatnonzero(~np.isnan(flat))
+    count = len(valid)
+
+    if count:
+        order = valid[np.argsort(flat[valid], kind="stable")]
+        ranked = flat[order]
+        positions = np.arange(1, count + 1)
+
+        if method == "bonferroni":
+            result = ranked * count
+        elif method == "holm":
+            result = np.maximum.accumulate((count - positions + 1) * ranked)
+        elif method == "hochberg":
+            result = np.minimum.accumulate(((count - positions + 1) * ranked)[::-1])[
+                ::-1
+            ]
+        else:
+            factor = np.sum(1 / positions) if method == "benjamini_yekutieli" else 1.0
+            result = np.minimum.accumulate((factor * count * ranked / positions)[::-1])[
+                ::-1
+            ]
+
+        adjusted[order] = np.minimum(result, 1.0)
+
+    adjusted = adjusted.reshape(values.shape)
+
+    if isinstance(p_values, pd.DataFrame):
+        return pd.DataFrame(adjusted, index=p_values.index, columns=p_values.columns)
+    if isinstance(p_values, pd.Series):
+        return pd.Series(adjusted, index=p_values.index, name=p_values.name)
+
+    return adjusted
 
 
 def _validate_nested_models(result_restricted: dict, result_unrestricted: dict) -> int:
@@ -555,5 +886,101 @@ def get_hausman_wu_test(
             "Degrees of Freedom": stage_two["degrees_of_freedom"],
             "P-Value": p_value,
             "Endogenous (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
+        }
+    )
+
+
+def get_grs_test(excess_returns: pd.DataFrame, factors: pd.DataFrame) -> pd.Series:
+    """
+    Calculate the Gibbons, Ross and Shanken (GRS) test: whether a factor model prices a set of
+    assets, judged by whether the intercepts (alphas) of their time-series regressions on the
+    factors are all zero together.
+
+    Testing each alpha on its own ignores that the regressions' errors are correlated; the GRS
+    statistic tests them jointly and has an exact F distribution when the errors are normal.
+    It also reads as the gap in squared Sharpe ratios: the alphas are zero exactly when the
+    factors' tangency portfolio is as good as the one of the factors and the assets together.
+
+    The formula is as follows:
+
+    - r_{i,t} = alpha_i + beta_i' * f_t + epsilon_{i,t}
+    - hat(Sigma) = hat(epsilon)' * hat(epsilon) / T
+    - hat(Omega) = sum(t=1..T, g_t * g_t') / T
+    - where g_t = f_t - bar(f)
+    - GRS = ((T - N - L) / N) * hat(alpha)' * hat(Sigma)^(-1) * hat(alpha) / (1 + bar(f)' * hat(Omega)^(-1) * bar(f))
+    - hat(theta_p)^2 = bar(f)' * hat(Omega)^(-1) * bar(f)
+    - hat(theta)^2 = hat(theta_p)^2 + hat(alpha)' * hat(Sigma)^(-1) * hat(alpha)
+
+    with the regression for each asset i fitted by least squares on the T dates all assets
+    and factors have. hat(Sigma) is the covariance of the residuals and hat(Omega) that of
+    the factors, both maximum likelihood estimates. GRS is F-distributed with N and
+    T - N - L degrees of freedom, for N assets and L factors. hat(theta_p)^2 and
+    hat(theta)^2 are the squared Sharpe ratios of the factors and of the factors and assets.
+
+    For more information, see the following paper:
+
+    - Gibbons, M.R., Ross, S.A. and Shanken, J. (1989). "A Test of the Efficiency of a Given
+    Portfolio." Econometrica, 57(5), 1121-1152.
+
+    Shares similar logic:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
+    Args:
+        excess_returns (pd.DataFrame): The excess returns of the assets, a column per asset.
+        factors (pd.DataFrame): The factor returns (excess returns or long-short returns), a
+            column per factor, on the same dates.
+
+    Returns:
+        pd.Series: The GRS statistic, its p-value, the mean absolute alpha, the squared Sharpe
+        ratios of the factors and of factors and assets together, and the observations,
+        assets and factors. NaN when there are not more dates than assets and factors.
+
+    Notes:
+    - GRS (1989) is identical to ((T - N - L) / N)·(|Σ̂ᵣ| / |Σ̂| - 1), with Σ̂ᵣ the residual
+    covariance of the regressions without an intercept, the likelihood ratio form.
+    """
+    data = pd.concat([excess_returns, factors], axis=1, join="inner").dropna()
+    assets = excess_returns.shape[1]
+    factor_count = factors.shape[1]
+    observations = len(data)
+    result = {
+        "GRS Statistic": np.nan,
+        "P-Value": np.nan,
+        "Mean Absolute Alpha": np.nan,
+        "Squared Sharpe Ratio Factors": np.nan,
+        "Squared Sharpe Ratio Factors and Assets": np.nan,
+        "Observations": observations,
+        "Assets": assets,
+        "Factors": factor_count,
+    }
+
+    if observations <= assets + factor_count:
+        return pd.Series(result)
+
+    returns = data.iloc[:, :assets].to_numpy(dtype=float)
+    factor_values = data.iloc[:, assets:].to_numpy(dtype=float)
+    design = np.column_stack([np.ones(observations), factor_values])
+    coefficients, *_ = np.linalg.lstsq(design, returns, rcond=None)
+    residuals = returns - design @ coefficients
+    alphas = coefficients[0]
+
+    residual_covariance = residuals.T @ residuals / observations
+    factor_mean = factor_values.mean(axis=0)
+    centered = factor_values - factor_mean
+    factor_covariance = centered.T @ centered / observations
+
+    alpha_term = float(alphas @ np.linalg.solve(residual_covariance, alphas))
+    factor_sharpe = float(factor_mean @ np.linalg.solve(factor_covariance, factor_mean))
+    denominator_degrees = observations - assets - factor_count
+    statistic = denominator_degrees / assets * alpha_term / (1 + factor_sharpe)
+
+    return pd.Series(
+        result
+        | {
+            "GRS Statistic": statistic,
+            "P-Value": float(stats.f.sf(statistic, assets, denominator_degrees)),
+            "Mean Absolute Alpha": float(np.mean(np.abs(alphas))),
+            "Squared Sharpe Ratio Factors": factor_sharpe,
+            "Squared Sharpe Ratio Factors and Assets": factor_sharpe + alpha_term,
         }
     )

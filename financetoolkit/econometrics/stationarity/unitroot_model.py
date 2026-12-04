@@ -645,3 +645,578 @@ def get_zivot_andrews_test(
             "Reject Unit Root (5%)": bool(p_value < SIGNIFICANCE_LEVEL),
         }
     )
+
+
+# The local-to-unity parameter c̄ of the GLS detrending of Elliott, Rothenberg and Stock (1996):
+# the alternative ᾱ = 1 + c̄ / T at which the point-optimal test has 50% power.
+GLS_LOCAL_TO_UNITY = {"c": -7.0, "ct": -13.5}
+
+# Elliott, Rothenberg and Stock (1996), Table I: the 1%, 5% and 10% critical values per sample
+# size (T = 50, 100, 200, 500 and infinity; the 500 row is in the NBER working paper version) of
+# the point-optimal P_T test (constant and trend) and of the DF-GLS test with a trend. Between
+# sample sizes they are interpolated linearly in 1 / T.
+ERS_SAMPLE_SIZES = np.array([50.0, 100.0, 200.0, 500.0, np.inf])
+ERS_CRITICAL_VALUES = {
+    ("point_optimal", "c"): np.array(
+        [
+            [1.87, 2.97, 3.91],
+            [1.95, 3.11, 4.17],
+            [1.91, 3.17, 4.33],
+            [1.95, 3.22, 4.38],
+            [1.99, 3.26, 4.48],
+        ]
+    ),
+    ("point_optimal", "ct"): np.array(
+        [
+            [4.22, 5.72, 6.77],
+            [4.26, 5.64, 6.79],
+            [4.05, 5.66, 6.86],
+            [4.05, 5.62, 6.93],
+            [3.96, 5.62, 6.89],
+        ]
+    ),
+    ("dfgls", "ct"): np.array(
+        [
+            [-3.77, -3.19, -2.89],
+            [-3.58, -3.03, -2.74],
+            [-3.46, -2.93, -2.64],
+            [-3.47, -2.89, -2.59],
+            [-3.48, -2.89, -2.57],
+        ]
+    ),
+}
+
+# Ng and Perron (2001), Table 1: the asymptotic 1%, 5% and 10% critical values of MZα, MZt,
+# MSB and MPT with a constant (c̄ = -7) and with a constant and trend (c̄ = -13.5). Every
+# statistic rejects the unit root when it is below its critical value.
+NG_PERRON_CRITICAL_VALUES = {
+    "c": {
+        "MZa": (-13.8, -8.1, -5.7),
+        "MZt": (-2.58, -1.98, -1.62),
+        "MSB": (0.174, 0.233, 0.275),
+        "MPT": (1.78, 3.17, 4.45),
+    },
+    "ct": {
+        "MZa": (-23.8, -17.3, -14.2),
+        "MZt": (-3.42, -2.91, -2.62),
+        "MSB": (0.143, 0.168, 0.185),
+        "MPT": (4.03, 5.48, 6.67),
+    },
+}
+
+
+def get_ers_critical_values(
+    observations: int, regression: str, statistic: str
+) -> np.ndarray:
+    """
+    Calculate the 1%, 5% and 10% critical values of the point-optimal or DF-GLS unit root test
+    of Elliott, Rothenberg and Stock (1996) for a sample size.
+
+    Table I of the paper gives them for 50, 100, 200 and 500 observations and asymptotically; for
+    other sample sizes they are interpolated linearly in 1 / T, and below 50 observations the
+    values for 50 apply.
+
+    Args:
+        observations (int): The number of observations T.
+        regression (str): The deterministic terms. Options are: "c" (constant), "ct"
+            (constant and trend).
+        statistic (str): The statistic. Options are: "point_optimal" (P_T), "dfgls" (DF-GLS,
+            trend case only).
+
+    Returns:
+        np.ndarray: The 1%, 5% and 10% critical values.
+    """
+    table = ERS_CRITICAL_VALUES[(statistic, regression)]
+    inverse_sizes = 1 / ERS_SAMPLE_SIZES
+    inverse = min(1 / max(observations, 1), inverse_sizes[0])
+
+    # np.interp needs increasing x values; 1 / T decreases with T.
+    return np.array(
+        [
+            np.interp(inverse, inverse_sizes[::-1], table[::-1, column])
+            for column in range(table.shape[1])
+        ]
+    )
+
+
+def get_gls_detrended(
+    values: np.ndarray, regression: str = "c"
+) -> tuple[np.ndarray, float, float, float]:
+    """
+    Calculate the GLS-detrended series of Elliott, Rothenberg and Stock (1996): the series
+    minus its deterministic terms, estimated on quasi-differences at the local alternative
+    ᾱ = 1 + c̄ / T.
+
+    The formula is as follows:
+
+    - bar(alpha) = 1 + bar(c) / T
+    - y_{alpha,1} = y_1
+    - y_{alpha,t} = y_t - bar(alpha) * y(t-1)
+    - hat(delta) = (Z_alpha' * Z_alpha)^(-1) * Z_alpha' * Y_alpha
+    - S(bar(alpha)) = U' * U
+    - where U = Y_alpha - Z_alpha * hat(delta)
+    - y_{d,t} = y_t - z_t' * hat(delta)
+
+    with z_t = 1 (constant) or z_t = (1, t) (constant and trend), t = 1, ..., T, and
+    bar(c) = -7 (constant) or -13.5 (constant and trend). Y_alpha stacks the quasi-differences
+    y_{alpha,t} for t = 1, ..., T, and Z_alpha the quasi-differences of z_t alike. S(bar(alpha))
+    is the residual sum of squares, y_{d,t} the detrended series and S(1) the residual sum of
+    squares of the same regression at bar(alpha) = 1.
+
+    For more information about the method, see the following paper:
+
+    - Elliott, G., Rothenberg, T.J. and Stock, J.H. (1996). "Efficient Tests for an
+    Autoregressive Unit Root." Econometrica, 64(4), 813-836.
+
+    Args:
+        values (np.ndarray): The series, without missing values.
+        regression (str, optional): The deterministic terms. Options are: "c" (constant),
+            "ct" (constant and trend). Defaults to "c".
+
+    Returns:
+        tuple[np.ndarray, float, float, float]: The detrended series ỹ, S(ᾱ), S(1) and ᾱ.
+    """
+    observations = len(values)
+    alpha = 1 + GLS_LOCAL_TO_UNITY[regression] / observations
+    deterministic = (
+        np.ones((observations, 1))
+        if regression == "c"
+        else np.column_stack([np.ones(observations), np.arange(1.0, observations + 1)])
+    )
+
+    residual_sums = []
+    for quasi in (alpha, 1.0):
+        quasi_values = np.concatenate([values[:1], values[1:] - quasi * values[:-1]])
+        quasi_deterministic = np.vstack(
+            [deterministic[:1], deterministic[1:] - quasi * deterministic[:-1]]
+        )
+        coefficients = np.linalg.lstsq(quasi_deterministic, quasi_values, rcond=None)[0]
+        residuals = quasi_values - quasi_deterministic @ coefficients
+        residual_sums.append(float(residuals @ residuals))
+        if quasi == alpha:
+            detrended = values - deterministic @ coefficients
+
+    return detrended, residual_sums[0], residual_sums[1], alpha
+
+
+def get_autoregressive_fit(
+    values: np.ndarray, lags: int, regression: str = "n", start: int | None = None
+) -> tuple[float, float, float, float, int]:
+    """
+    Calculate the Augmented Dickey-Fuller regression of a series with a fixed number of lags:
+    the coefficient on the lagged level, its t-statistic, the residual variance and the sum
+    of the coefficients on the lagged differences.
+
+    The formula is as follows:
+
+    - Delta y_t = c + beta * t + b_0 * y(t-1) + sum(j=1..k, b_j * Delta y(t-j)) + e_t
+    - hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
+
+    for t = `start` + 1, ..., T, with the constant c and the trend beta * t only when the
+    `regression` includes them, k = `lags` and `start` = k by default (the first observation
+    with every lag), n the observations and m the coefficients.
+
+    Args:
+        values (np.ndarray): The series, without missing values.
+        lags (int): The number of lagged differences k.
+        regression (str, optional): The deterministic terms. Options are: "n" (none), "c"
+            (constant), "ct" (constant and trend). Defaults to "n".
+        start (int | None, optional): The number of differences left out at the start, so that
+            fits with different lags share a sample. Defaults to None, which is `lags`.
+
+    Returns:
+        tuple[float, float, float, float, int]: b̂₀, its t-statistic, σ̂², Σ(j=1..k) b̂ⱼ and the
+        number of observations n.
+    """
+    start = lags if start is None else start
+    differences = np.diff(values)
+    rows = len(differences) - start
+    columns = [values[start : len(values) - 1]]
+    columns += [
+        differences[start - lag : len(differences) - lag] for lag in range(1, lags + 1)
+    ]
+    if regression != "n":
+        columns.append(np.ones(rows))
+    if regression == "ct":
+        columns.append(np.arange(1.0, rows + 1))
+    design = np.column_stack(columns)
+    fit = fit_least_squares(differences[start:], design)
+    coefficients = fit["coefficients"]
+    residuals = fit["residuals"]
+    variance = float(residuals @ residuals) / (rows - design.shape[1])
+
+    return (
+        float(coefficients[0]),
+        float(coefficients[0] / fit["standard_errors"][0]),
+        variance,
+        float(np.sum(coefficients[1 : lags + 1])),
+        rows,
+    )
+
+
+def get_dickey_fuller_statistic(values: np.ndarray, lags: int) -> float:
+    """
+    Calculate the Augmented Dickey-Fuller t-statistic without deterministic terms for a fixed
+    number of lags, from the normal equations, for searches that run the test many times.
+
+    The formula is as follows:
+
+    - Delta y_t = gamma * y(t-1) + sum(i=1..p, delta_i * Delta y(t-i)) + epsilon_t
+    - ADF = hat(gamma) / SE(hat(gamma))
+    - SE(hat(gamma))^2 = hat(sigma)^2 * V_{1,1}
+    - where V = (X' * X)^(-1)
+    - where hat(sigma)^2 = sum(hat(epsilon_t)^2) / (n - p - 1)
+
+    fitted by OLS for t = p + 2, ..., T.
+
+    Args:
+        values (np.ndarray): The series, without missing values.
+        lags (int): The number of lagged differences p.
+
+    Returns:
+        float: The t-statistic of γ̂.
+    """
+    differences = np.diff(values)
+    columns = [values[lags:-1]]
+    columns += [
+        differences[lags - lag : len(differences) - lag] for lag in range(1, lags + 1)
+    ]
+    design = np.column_stack(columns)
+    target = differences[lags:]
+    inverse = np.linalg.inv(design.T @ design)
+    coefficients = inverse @ (design.T @ target)
+    residuals = target - design @ coefficients
+    variance = float(residuals @ residuals) / (len(target) - design.shape[1])
+
+    return float(coefficients[0] / np.sqrt(variance * inverse[0, 0]))
+
+
+def get_dfgls_test(
+    series: pd.Series,
+    regression: str = "c",
+    max_lag: int | None = None,
+    lags: int | None = None,
+) -> pd.Series:
+    """
+    Calculate the DF-GLS unit root test of Elliott, Rothenberg and Stock (1996): the Augmented
+    Dickey-Fuller test on the GLS-detrended series, which has more power against a stationary
+    alternative close to a unit root.
+
+    The formula is as follows:
+
+    - bar(alpha) = 1 + bar(c) / T
+    - Delta y_{d,t} = gamma * y_d(t-1) + sum(i=1..p, delta_i * Delta y_d(t-i)) + epsilon_t
+    - DF GLS = hat(gamma) / SE(hat(gamma))
+
+    with y_d the GLS-detrended series at bar(alpha) (see `get_gls_detrended`),
+    bar(c) = -7 (constant) or -13.5 (constant and trend), the regression without
+    deterministic terms and p = `lags`, or the number of lags that minimises the AIC up to
+    `max_lag`, as in the Augmented Dickey-Fuller test.
+
+    With a constant the statistic has the Dickey-Fuller distribution without deterministic
+    terms, so its p-value and critical values are MacKinnon's (1994, 2010); with a trend the
+    critical values are those of Table I of Elliott, Rothenberg and Stock (1996), interpolated
+    in 1 / T, and no p-value is given.
+
+    For more information about the method, see the following paper:
+
+    - Elliott, G., Rothenberg, T.J. and Stock, J.H. (1996). "Efficient Tests for an
+    Autoregressive Unit Root." Econometrica, 64(4), 813-836.
+
+    Also known as: ERS test, GLS-detrended Dickey-Fuller test, DF-GLS test.
+
+    Referenced against:
+    - arch, DFGLS: https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.DFGLS.html
+
+    Args:
+        series (pd.Series): A Series of values (e.g. prices, or a spread between two prices).
+        regression (str, optional): The deterministic terms. Options are: "c" (constant), "ct"
+            (constant and trend). Defaults to "c".
+        max_lag (int | None, optional): The largest number of lagged differences the AIC search
+            tries. Defaults to the Schwert (1989) rule of thumb, capped at (n - 5) // 3 for short
+            samples.
+        lags (int | None, optional): A fixed number of lagged differences instead of the AIC
+            search. Defaults to None.
+
+    Returns:
+        pd.Series: The DF-GLS statistic, its p-value (with a constant only), the lags and
+        observations used, the 1%/5%/10% critical values, and whether the unit root is
+        rejected at the 5% level.
+    """
+    if regression not in ["c", "ct"]:
+        raise InvalidArgumentError(
+            "regression must be 'c' (constant) or 'ct' (constant and trend)."
+        )
+
+    values = series.dropna().to_numpy(dtype=float)
+    result = {
+        "DF-GLS Statistic": np.nan,
+        "P-Value": np.nan,
+        "Lags Used": np.nan,
+        "Observations": np.nan,
+        "Critical Value 1%": np.nan,
+        "Critical Value 5%": np.nan,
+        "Critical Value 10%": np.nan,
+        "Reject Unit Root (5%)": False,
+    }
+    if len(values) < MINIMUM_TEST_OBSERVATIONS:
+        return pd.Series(result)
+
+    detrended = get_gls_detrended(values, regression)[0]
+
+    if lags is None:
+        maximum = max_lag if max_lag is not None else default_max_lag(len(values))
+        search = get_adf_regression(detrended, maximum, "n")
+        if search is None:
+            return pd.Series(result)
+        lags = search[1]
+
+    _, statistic, _, _, observations = get_autoregressive_fit(detrended, lags)
+
+    adfvalues = import_optional("statsmodels.tsa.adfvalues", "The DF-GLS test")
+    if regression == "c":
+        critical_values = adfvalues.mackinnoncrit(
+            N=1, regression="n", nobs=observations
+        )
+        p_value = float(adfvalues.mackinnonp(statistic, regression="n", N=1))
+    else:
+        critical_values = get_ers_critical_values(observations, "ct", "dfgls")
+        p_value = np.nan
+
+    result.update(
+        {
+            "DF-GLS Statistic": statistic,
+            "P-Value": p_value,
+            "Lags Used": lags,
+            "Observations": observations,
+            "Critical Value 1%": critical_values[0],
+            "Critical Value 5%": critical_values[1],
+            "Critical Value 10%": critical_values[2],
+            # With a trend there is no p-value, so both cases decide on the 5% critical value.
+            "Reject Unit Root (5%)": bool(statistic < critical_values[1]),
+        }
+    )
+
+    return pd.Series(result)
+
+
+def get_ers_point_optimal_test(
+    series: pd.Series,
+    regression: str = "c",
+    max_lag: int | None = None,
+    lags: int | None = None,
+) -> pd.Series:
+    """
+    Calculate the point-optimal unit root test of Elliott, Rothenberg and Stock (1996): how
+    much better the series is described by a stationary process close to a unit root than by
+    a random walk, the test with the highest power at that alternative.
+
+    The formula is as follows:
+
+    - bar(alpha) = 1 + bar(c) / T
+    - Delta y_t = mu + beta * t + b_0 * y(t-1) + sum(j=1..k, b_j * Delta y(t-j)) + e_t
+    - hat(omega)^2 = hat(sigma)^2 / (1 - sum(j=1..k, hat(b_j)))^2
+    - where hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
+    - P_T = (S(bar(alpha)) - bar(alpha) * S(1)) / hat(omega)^2
+
+    with S(bar(alpha)) and S(1) the residual sums of squares of the quasi-differenced series
+    on its quasi-differenced deterministic terms at bar(alpha) and at 1, bar(c) = -7
+    (constant) or -13.5 (constant and trend), see `get_gls_detrended`. The autoregression is
+    fitted by OLS, with the trend beta * t only with a trend and k = `lags` or the number of
+    lags that minimises the AIC up to `max_lag`. hat(omega)^2 is the autoregressive estimate
+    of the spectral density at frequency zero.
+
+    Small values reject the unit root. The critical values are those of Table I of Elliott,
+    Rothenberg and Stock (1996), interpolated in 1 / T; the paper gives no p-values.
+
+    For more information about the method, see the following paper:
+
+    - Elliott, G., Rothenberg, T.J. and Stock, J.H. (1996). "Efficient Tests for an
+    Autoregressive Unit Root." Econometrica, 64(4), 813-836.
+
+    Also known as: ERS point-optimal test, P_T test, feasible point-optimal test.
+
+    Args:
+        series (pd.Series): A Series of values (e.g. prices, or a spread between two prices).
+        regression (str, optional): The deterministic terms. Options are: "c" (constant), "ct"
+            (constant and trend). Defaults to "c".
+        max_lag (int | None, optional): The largest number of lagged differences the AIC search
+            tries. Defaults to the Schwert (1989) rule of thumb, capped at (n - 5) // 3 for short
+            samples.
+        lags (int | None, optional): A fixed number of lagged differences instead of the AIC
+            search. Defaults to None.
+
+    Returns:
+        pd.Series: The point-optimal statistic, the lags used, the observations, the 1%/5%/10%
+        critical values, and whether the unit root is rejected at the 5% level.
+    """
+    if regression not in ["c", "ct"]:
+        raise InvalidArgumentError(
+            "regression must be 'c' (constant) or 'ct' (constant and trend)."
+        )
+
+    values = series.dropna().to_numpy(dtype=float)
+    result = {
+        "Point-Optimal Statistic": np.nan,
+        "Lags Used": np.nan,
+        "Observations": np.nan,
+        "Critical Value 1%": np.nan,
+        "Critical Value 5%": np.nan,
+        "Critical Value 10%": np.nan,
+        "Reject Unit Root (5%)": False,
+    }
+    if len(values) < MINIMUM_TEST_OBSERVATIONS:
+        return pd.Series(result)
+
+    if lags is None:
+        maximum = max_lag if max_lag is not None else default_max_lag(len(values))
+        search = get_adf_regression(values, maximum, regression)
+        if search is None:
+            return pd.Series(result)
+        lags = search[1]
+
+    _, _, variance, lag_sum, _ = get_autoregressive_fit(values, lags, regression)
+    spectral_density = variance / (1 - lag_sum) ** 2
+    _, residual_sum_alpha, residual_sum_one, alpha = get_gls_detrended(
+        values, regression
+    )
+    statistic = (residual_sum_alpha - alpha * residual_sum_one) / spectral_density
+    critical_values = get_ers_critical_values(len(values), regression, "point_optimal")
+
+    result.update(
+        {
+            "Point-Optimal Statistic": statistic,
+            "Lags Used": lags,
+            "Observations": len(values),
+            "Critical Value 1%": critical_values[0],
+            "Critical Value 5%": critical_values[1],
+            "Critical Value 10%": critical_values[2],
+            "Reject Unit Root (5%)": bool(statistic < critical_values[1]),
+        }
+    )
+
+    return pd.Series(result)
+
+
+def get_ng_perron_test(
+    series: pd.Series, regression: str = "c", max_lag: int | None = None
+) -> pd.Series:
+    """
+    Calculate the Ng-Perron unit root tests: modified Phillips-Perron statistics on the
+    GLS-detrended series that keep their size when the errors are strongly autocorrelated.
+
+    The formula is as follows:
+
+    - bar(alpha) = 1 + bar(c) / T
+    - kappa = sum(t=2..T, y_d(t-1)^2) / T^2
+    - Delta y_{d,t} = b_0 * y_d(t-1) + sum(j=1..k, b_j * Delta y_d(t-j)) + e_t
+    - s_AR^2 = hat(sigma_k)^2 / (1 - sum(j=1..k, hat(b_j)))^2
+    - MZ_alpha = (y_{d,T}^2 / T - s_AR^2) / (2 * kappa)
+    - MSB = sqrt(kappa / s_AR^2)
+    - MZ_t = MZ_alpha * MSB
+    - MP_T = (bar(c)^2 * kappa - bar(c) * y_{d,T}^2 / T) / s_AR^2
+    - MP_T = (bar(c)^2 * kappa + (1 - bar(c)) * y_{d,T}^2 / T) / s_AR^2
+    - MAIC(k) = ln(hat(sigma_k)^2) + 2 * (tau(k) + k) / (T - k_max)
+    - tau(k) = hat(b_0)^2 * sum(y_d(t-1)^2) / hat(sigma_k)^2
+    - hat(sigma_k)^2 = sum(hat(e_t)^2) / (T - k_max)
+
+    with y_d the GLS-detrended series at bar(alpha) (see `get_gls_detrended`) and bar(c) = -7
+    (constant) or -13.5 (constant and trend). The first MP_T is with a constant, the second
+    with a trend. k minimises the modified AIC, every k from 0 to k_max = `max_lag` fitted on
+    the same sample (the observations after k_max).
+
+    All four statistics reject the unit root when they are below their critical value; the
+    critical values are the asymptotic ones of Table 1 of Ng and Perron (2001), which gives no
+    p-values. The rejection flag follows MZt.
+
+    For more information about the method, see the following papers:
+
+    - Ng, S. and Perron, P. (2001). "Lag Length Selection and the Construction of Unit Root
+    Tests with Good Size and Power." Econometrica, 69(6), 1519-1554.
+    - Perron, P. and Ng, S. (1996). "Useful Modifications to Some Unit Root Tests with
+    Dependent Errors and their Local Asymptotic Properties." Review of Economic Studies,
+    63(3), 435-463.
+
+    Also known as: Ng-Perron test, MZa, MZt, MSB, MPT, modified unit root tests, MAIC.
+
+    Args:
+        series (pd.Series): A Series of values (e.g. prices, or a spread between two prices).
+        regression (str, optional): The deterministic terms. Options are: "c" (constant), "ct"
+            (constant and trend). Defaults to "c".
+        max_lag (int | None, optional): The largest number of lagged differences k_max the MAIC
+            search tries. Defaults to the Schwert (1989) rule of thumb, capped at (n - 5) // 3
+            for short samples.
+
+    Returns:
+        pd.Series: The MZα, MZt, MSB and MPT statistics, their 5% critical values, the lags and
+        observations used, and whether MZt rejects the unit root at the 5% level.
+    """
+    if regression not in ["c", "ct"]:
+        raise InvalidArgumentError(
+            "regression must be 'c' (constant) or 'ct' (constant and trend)."
+        )
+
+    values = series.dropna().to_numpy(dtype=float)
+    critical_values = NG_PERRON_CRITICAL_VALUES[regression]
+    result = {
+        "MZa Statistic": np.nan,
+        "MZt Statistic": np.nan,
+        "MSB Statistic": np.nan,
+        "MPT Statistic": np.nan,
+        "MZa Critical Value 5%": critical_values["MZa"][1],
+        "MZt Critical Value 5%": critical_values["MZt"][1],
+        "MSB Critical Value 5%": critical_values["MSB"][1],
+        "MPT Critical Value 5%": critical_values["MPT"][1],
+        "Lags Used": np.nan,
+        "Observations": np.nan,
+        "Reject Unit Root (5%)": False,
+    }
+    observations = len(values)
+    if observations < MINIMUM_TEST_OBSERVATIONS:
+        return pd.Series(result)
+
+    detrended = get_gls_detrended(values, regression)[0]
+    maximum = max_lag if max_lag is not None else default_max_lag(observations)
+    common = observations - 1 - maximum
+    lagged_squares = float(
+        detrended[maximum : observations - 1] @ detrended[maximum:-1]
+    )
+
+    criteria = []
+    for lag in range(maximum + 1):
+        level, _, variance, _, rows = get_autoregressive_fit(
+            detrended, lag, start=maximum
+        )
+        # σ̂ₖ² on the common sample divided by its length, as Ng and Perron define it.
+        variance = variance * (rows - lag - 1) / common
+        tau = level**2 * lagged_squares / variance
+        criteria.append(np.log(variance) + 2 * (tau + lag) / common)
+    lags = int(np.argmin(criteria))
+
+    _, _, variance, lag_sum, _ = get_autoregressive_fit(detrended, lags)
+    spectral_density = variance / (1 - lag_sum) ** 2
+
+    c_bar = GLS_LOCAL_TO_UNITY[regression]
+    kappa = float(detrended[:-1] @ detrended[:-1]) / observations**2
+    last = detrended[-1] ** 2 / observations
+    mz_alpha = (last - spectral_density) / (2 * kappa)
+    msb = np.sqrt(kappa / spectral_density)
+    mpt = (
+        (c_bar**2 * kappa - c_bar * last) / spectral_density
+        if regression == "c"
+        else (c_bar**2 * kappa + (1 - c_bar) * last) / spectral_density
+    )
+
+    result.update(
+        {
+            "MZa Statistic": mz_alpha,
+            "MZt Statistic": mz_alpha * msb,
+            "MSB Statistic": msb,
+            "MPT Statistic": mpt,
+            "Lags Used": lags,
+            "Observations": observations,
+            "Reject Unit Root (5%)": bool(mz_alpha * msb < critical_values["MZt"][1]),
+        }
+    )
+
+    return pd.Series(result)

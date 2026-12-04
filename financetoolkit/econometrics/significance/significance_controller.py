@@ -7,10 +7,12 @@ import pandas as pd
 
 from financetoolkit.econometrics.diagnostics import diagnostics_model
 from financetoolkit.econometrics.helpers import get_observations_per_year
+from financetoolkit.helpers import split_values
 from financetoolkit.risk import risk_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
+    check_option,
     handle_errors,
     validate_alpha,
     validate_window,
@@ -73,6 +75,7 @@ class SignificanceEconometrics:
         ratio: bool = False,
         include_benchmark: bool = False,
         level: float | None = None,
+        bins: list[float] | str | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -92,23 +95,31 @@ class SignificanceEconometrics:
 
         The formula is as follows:
 
-        - Percentile = (Count(x(s) < x(T)) + 0.5 * Count(x(s) = x(T))) / Count(s), over s < T
-        - Rank = 1 + Count(x(s) > x(T)), over s < T: 1 for the highest of the history
-        - Highest Since = the last date s < T with x(s) >= x(T)
-        - Lowest Since = the last date s < T with x(s) <= x(T)
-        - Change Since Start = (x(T) - x(0)) / |x(0)|
-        - Change From Highest = (x(T) - max(x)) / |max(x)|
-        - Change From Lowest = (x(T) - min(x)) / |min(x)|
+        - Percentile = (N_below + 0.5 * N_equal) / N
+        - Rank = 1 + N_above
+        - Change Since Start = (x(T) - x(0)) / abs(x(0))
+        - Change From Highest = (x(T) - max(x)) / abs(max(x))
+        - Change From Lowest = (x(T) - min(x)) / abs(min(x))
         - Multiple Since Start = x(T) / x(0)
-        - Annualised Change = (x(T) / x(0)) ^ (1 / years) - 1, years between the two dates
-        - Largest Drawdown = min over t of (x(t) - max(x(s), s <= t)) / |max(x(s), s <= t)|
-        - Recovery Date = the first date after the trough with x >= the peak before it
-        - First Above Level = the first date s with x(s) > level
-        - Above Level Since = the first date of the run above the level the latest value is in
-        - Last Above Level = the last date s < T with x(s) > level
-        - Last At Or Below Level = the last date s < T with x(s) <= level
-        - Observations Above Level = Count(x(s) > level), over s <= T
-        - Observations At Or Below Level = Count(x(s) <= level), over s <= T
+        - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
+        - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
+        - where Peak(t) = max(x(s))
+
+        with N the number of earlier observations s < T, N_below, N_equal and N_above those
+        below, equal to and above x(T) (Rank is 1 for the highest of the history), Years the
+        years between the first and the latest date, Peak(t) the highest value up to t (s <= t)
+        and the Largest Drawdown the lowest over every t. The dates and counts are defined as
+        follows:
+
+        - Highest Since: the last date s < T with x(s) >= x(T).
+        - Lowest Since: the last date s < T with x(s) <= x(T).
+        - Recovery Date: the first date after the trough with x >= the peak before it.
+        - First Above Level: the first date s with x(s) > level.
+        - Above Level Since: the first date of the run above the level the latest value is in.
+        - Last Above Level: the last date s < T with x(s) > level.
+        - Last At Or Below Level: the last date s < T with x(s) <= level.
+        - Observations Above Level: the number of s <= T with x(s) > level.
+        - Observations At Or Below Level: the number of s <= T with x(s) <= level.
 
         Where x(T) is the latest value of a series, x(0) its first observation and s runs over its
         earlier observations. An
@@ -127,7 +138,10 @@ class SignificanceEconometrics:
         Econometrics data takes differences as its changes, every change, the Largest Drawdown
         included, is a difference in the unit of the series instead (percentage points for a
         rate: a 10-year yield from 5.29% to 4.94% is -0.0035), and the Multiple Since Start and
-        Annualised Change are NaN.
+        Annualised Change are NaN. A value within 1e-9 times max(1, |y|) of a value y it is
+        compared with (the level, the latest value or the peak to recover) counts as equal to
+        it, so an inflation rate that reaches the model as 3.7 / 100 = 0.037000000000000005 is
+        at the level 0.037 and not above it.
 
         Also known as: highest since, lowest since, record high, multi-year high, level
         percentile, historical percentile, how unusual is the latest value, change since,
@@ -135,6 +149,9 @@ class SignificanceEconometrics:
         from the peak, change from the high, change from the low, multiple, compound annual
         growth rate (CAGR), annualised change, peak to trough, time to recover the peak,
         change in percentage points, how often at or below a level, the last time above a level.
+
+        Referenced against:
+        - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -163,6 +180,12 @@ class SignificanceEconometrics:
                 Level and Observations At Or Below Level (how many observations of the range,
                 the latest included, are on either side of it: "6 weeks at or below 203,000
                 between 1970 and 2020"). Defaults to None, which leaves them out.
+            bins (list[float] | str | None, optional): The edges of ranges to count the
+                observations in, a list or comma-separated text such as "0,0.5,1", which adds
+                the Observations At Or Below 0, Above 0 To 0.5, Above 0.5 To 1 and Above 1: the
+                distribution of the series over the ranges, the latest observation included, so
+                the counts add up to the Observations. A value at an edge counts in the range
+                below it. Defaults to None, which leaves them out.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the class (4 unless set otherwise).
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -182,7 +205,8 @@ class SignificanceEconometrics:
             trough), Drawdown Trough Date and Recovery Date (NaN while it has not recovered),
             and with a level the Level, First Above
             Level, Above Level Since, Last Above Level, Last At Or Below Level, Observations
-            Above Level and Observations At Or Below Level. The dates are text: the dates of the observations, e.g.
+            Above Level and Observations At Or Below Level, and with bins the observations per
+            range between them. The dates are text: the dates of the observations, e.g.
             2002-05-31 for a monthly series, or the periods, e.g. 2002-05 with period="monthly".
 
         Notes:
@@ -260,6 +284,11 @@ class SignificanceEconometrics:
                     levels[series],
                     level=level,
                     difference=self._changes == "difference",
+                    bins=(
+                        [float(edge) for edge in split_values(bins)]
+                        if bins is not None
+                        else None
+                    ),
                 )
                 for series in levels.columns
             }
@@ -301,11 +330,15 @@ class SignificanceEconometrics:
 
         The formula is as follows:
 
-        - Volatility Multiple(t) = Change(t) / σ(Change(t - window), ..., Change(t - 1))
-        - VaR Multiple(t) = Change(t) / |Quantile(Change(t - window), ..., Change(t - 1); alpha)|
-        - Percentile(t) = (Count(|Change(s)| < |Change(t)|) + 0.5 * Count(|Change(s)| = |Change(t)|)) / Count(s), over s < t
-        - Largest Since(t) = max(s < t : Change(s) <= Change(t)) if Change(t) < 0
-        - Largest Since(t) = max(s < t : Change(s) >= Change(t)) if Change(t) > 0
+        - Volatility Multiple(t) = Change(t) / sigma(t)
+        - VaR Multiple(t) = Change(t) / abs(VaR(t))
+        - Percentile(t) = (N_smaller(t) + 0.5 * N_equal(t)) / N(t)
+
+        with sigma(t) the standard deviation and VaR(t) the `alpha` quantile of the `window`
+        changes Change(t - `window`), ..., Change(t - 1). N(t) is the number of earlier changes
+        s < t, and N_smaller(t) and N_equal(t) those with an absolute change below and equal to
+        abs(Change(t)). Largest Since(t) is the last s < t with Change(s) <= Change(t) when
+        Change(t) < 0, and with Change(s) >= Change(t) when Change(t) > 0.
 
         The Change is the series' change as the Econometrics data defines it: a percentage change
         by default, or the difference or the series itself. The volatility σ is the sample
@@ -319,6 +352,9 @@ class SignificanceEconometrics:
 
         Also known as: sigma move, largest move since, biggest daily rise since, standardized
         change, yield move significance.
+
+        Referenced against:
+        - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly
@@ -465,9 +501,10 @@ class SignificanceEconometrics:
 
         The formula is as follows:
 
-        - Change (y) = (x(to_month, y) - x(from_month, y)) / |x(from_month, y)|
-        - Rank (y) = the position of Change (y) among the changes of every year, 1 for the largest
-        - Largest Since (y) = the last year s < y with Change (s) >= Change (y)
+        - Change(y) = (x(`to_month`, y) - x(`from_month`, y)) / abs(x(`from_month`, y))
+
+        Rank (y) is the position of Change(y) among the changes of every year, 1 for the
+        largest, and Largest Since (y) the last year s < y with Change(s) >= Change(y).
 
         Where x(m, y) is the value of month m in year y, the last value of the month for a
         daily series. A window that ends in an earlier month than it starts (November to
@@ -577,6 +614,8 @@ class SignificanceEconometrics:
         spread_over: str | None = None,
         ratio: bool = False,
         level: float | None = None,
+        runs: bool = False,
+        sign: str | None = None,
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
@@ -584,7 +623,8 @@ class SignificanceEconometrics:
         """
         Calculate the streak every series is on: whether its latest value is positive,
         negative or zero, since when it has been without a break and how long that is, the
-        run before it, and the longest earlier run of the same sign.
+        run before it, and the longest earlier run of the same sign, or with runs every run of
+        the history.
 
         Where `get_level_significance` measures how unusual the latest level is, this measures
         how long a series has been on one side of zero, which is the question for inflation,
@@ -594,17 +634,41 @@ class SignificanceEconometrics:
         instead: a price that rose for eight days in a row, or, when the Econometrics data takes
         differences as its changes, an unemployment rate that rose for six months in a row.
         Through the Toolkit it measures the prices of the tickers; with `Econometrics(data=...)`
-        any series, such as the economic calendar of `Economics` as series, its inflation rates
-        or the yield curves of `FixedIncome`.
+        any series, such as the inflation rates of `Economics` or the yield curves of
+        `FixedIncome`.
 
         A run is a stretch of consecutive observations with the same sign (positive, negative
-        or zero), counted in observations: months for a monthly series. The current run is the
-        one the latest observation belongs to, the previous run the one just before it and the
-        longest earlier run the longest run of the current sign before the current one (the
-        most recent of them when several are as long).
+        or zero, or above, below or at a level), counted in observations: months for a monthly
+        series. The current run is the one the latest observation belongs to, the previous run
+        the one just before it and the longest earlier run the longest run of the current sign
+        before the current one (the most recent of them when several are as long). With runs
+        the answer lists every run instead, the most recent last, with the furthest value each
+        reached from the level: every stretch of euro area inflation above 3.7% since 1997, and
+        how high it went.
+
+        The formula is as follows:
+
+        - Sign(t) = 1 if x(t) - Level > Tolerance
+        - Sign(t) = -1 if x(t) - Level < -Tolerance
+        - Sign(t) = 0 if abs(x(t) - Level) <= Tolerance
+        - Tolerance = 1e-9 * max(1, abs(Level))
+        - Run Length = End - Start + 1
+
+        with Level the `level`, 0 without one. A run is a maximal stretch of consecutive t with
+        the same Sign(t) and its length is in observations. The Longest Earlier Run is the
+        longest run with the sign of T that ended before the current one started. The Peak is
+        the highest x(t) over a positive or above-level run, the lowest over a negative or
+        below-level run and the level (0 without one) for a run at it; the Peak Date is the
+        first date of the run the Peak was reached.
+
+        Where x(t) is the value of a series at date t and T its latest date. The tolerance
+        makes a value within a rounding error of the level equal to it, so an inflation rate
+        that reaches the model as 3.7 / 100 = 0.037000000000000005 is "At Level" for the
+        level 0.037 and not above it.
 
         Also known as: streak, run length, consecutive months, months in a row, how long has
-        it been negative, first positive since.
+        it been negative, first positive since, every run above a level, spells, episodes
+        above a threshold, how high did it get.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -627,6 +691,13 @@ class SignificanceEconometrics:
                 runs are above or below it ("27 years below 2%") with the signs "Above Level",
                 "Below Level" and "At Level". Defaults to None, which is zero: the sign of the
                 values.
+            runs (bool, optional): Whether to return every run of every series instead of
+                the current, previous and longest earlier run: per run its Sign, Start, End,
+                Length, Peak and Peak Date. Defaults to False.
+            sign (str | None, optional): The sign of the runs to keep, which returns the runs
+                as runs=True does. Options are: "Positive", "Negative", "Zero" without a
+                level, and "Above Level", "Below Level", "At Level" with one. Defaults to None,
+                which keeps every run.
             include_benchmark (bool, optional): Whether to include "Benchmark" among the assets.
                 Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -640,7 +711,9 @@ class SignificanceEconometrics:
             pd.DataFrame: Per series the Start Date and number of Observations of its history,
             the Latest Date and Latest Value, the Sign of the current run with its Run Start and
             Run Length, the Previous Sign, Previous Run Start, Previous Run End and Previous Run
-            Length, and the Longest Earlier Run Start, End and Length. The dates are text (the
+            Length, and the Longest Earlier Run Start, End and Length. With runs (or a sign),
+            per series and run, numbered from 1 for the earliest of each series, the Sign, Start,
+            End, Length, Peak and Peak Date, the most recent run last. The dates are text (the
             dates of the observations, or the periods, e.g. 2022-10 with period="monthly"), the
             lengths are numbers of observations and a run that does not exist is NaN.
 
@@ -648,7 +721,7 @@ class SignificanceEconometrics:
         - The runs are counted within the history, which starts at the start date of the data:
           a run that began before it is counted from the first observation, which the Run Start
           or Previous Run Start then equals.
-        - A value of exactly zero is a run of its own, so it ends a positive or negative run.
+        - A value at zero or at the level is a run of its own, so it ends a run above or below.
         - Each series uses its own history, and the latest value is the last observation up to
           the end date, which Latest Date shows.
 
@@ -657,44 +730,43 @@ class SignificanceEconometrics:
         ```python
         from financetoolkit import Economics, Econometrics
 
-        economics = Economics(api_key="FINANCIAL_MODELING_PREP_KEY")
+        economics = Economics(start_date="1997-01-01", end_date="2026-11-30", rounding=None)
 
-        prices = economics.get_economic_calendar(
-            start_date="2021-06-01",
-            end_date="2026-11-09",
-            countries="China",
-            events="Producer Price Index YoY,Inflation Rate YoY",
-            impact="All",
-            as_series=True,
-        )
+        inflation = economics.get_inflation_rate(countries="Euro Area")
 
-        econometrics = Econometrics(
-            data=prices["China"][["Producer Price Index YoY", "Inflation Rate YoY"]]
-        )
+        econometrics = Econometrics(data=inflation)
 
-        econometrics.get_streaks(period="monthly").T
+        econometrics.get_streaks(level=0.037, runs=True)
         ```
 
         Which returns:
 
-        |                            | Producer Price Index YoY   | Inflation Rate YoY   |
-        |:---------------------------|:---------------------------|:---------------------|
-        | Start Date                 | 2021-05                    | 2021-05              |
-        | Observations               | 66                         | 66                   |
-        | Latest Date                | 2026-10                    | 2026-10              |
-        | Latest Value               | 0.057                      | 0.007                |
-        | Sign                       | Positive                   | Positive             |
-        | Run Start                  | 2026-03                    | 2025-10              |
-        | Run Length                 | 8                          | 13                   |
-        | Previous Sign              | Negative                   | Negative             |
-        | Previous Run Start         | 2022-10                    | 2025-08              |
-        | Previous Run End           | 2026-02                    | 2025-09              |
-        | Previous Run Length        | 41                         | 2                    |
-        | Longest Earlier Run Start  | 2021-05                    | 2021-05              |
-        | Longest Earlier Run End    | 2022-09                    | 2023-05              |
-        | Longest Earlier Run Length | 17                         | 25                   |
+        |                  | Sign        | Start      | End        |   Length |   Peak | Peak Date   |
+        |:-----------------|:------------|:-----------|:-----------|---------:|-------:|:------------|
+        | ('Euro Area', 1) | Below Level | 1997-01-31 | 2008-04-30 |      136 |  0.007 | 1999-02-28  |
+        | ('Euro Area', 2) | At Level    | 2008-05-31 | 2008-05-31 |        1 |  0.037 | 2008-05-31  |
+        | ('Euro Area', 3) | Above Level | 2008-06-30 | 2008-08-31 |        3 |  0.041 | 2008-07-31  |
+        | ('Euro Area', 4) | At Level    | 2008-09-30 | 2008-09-30 |        1 |  0.037 | 2008-09-30  |
+        | ('Euro Area', 5) | Below Level | 2008-10-31 | 2021-09-30 |      156 | -0.007 | 2009-07-31  |
+        | ('Euro Area', 6) | Above Level | 2021-10-31 | 2023-09-30 |       24 |  0.106 | 2022-10-31  |
+        | ('Euro Area', 7) | Below Level | 2023-10-31 | 2026-08-31 |       35 |  0.017 | 2024-09-30  |
+        | ('Euro Area', 8) | Above Level | 2026-09-30 | 2026-10-31 |        2 |  0.04  | 2026-10-31  |
+        | ('Euro Area', 9) | At Level    | 2026-11-30 | 2026-11-30 |        1 |  0.037 | 2026-11-30  |
         """
         period = period if period else "daily"
+        if sign is not None:
+            check_option(
+                "sign",
+                sign,
+                list(
+                    (
+                        diagnostics_model.RUN_SIGNS
+                        if level is None
+                        else diagnostics_model.LEVEL_RUN_SIGNS
+                    ).values()
+                ),
+            )
+
         levels = self._get_spreads(
             self._filter_benchmark(
                 self._get_series_column(period, column),
@@ -704,12 +776,23 @@ class SignificanceEconometrics:
             ratio,
         )
 
-        streaks = pd.DataFrame(
-            {
-                series: diagnostics_model.get_streaks(levels[series], level=level)
-                for series in levels.columns
-            }
-        ).T.infer_objects()
+        if runs or sign is not None:
+            streaks = pd.concat(
+                {
+                    series: diagnostics_model.get_runs(levels[series], level=level)
+                    for series in levels.columns
+                },
+                names=["Series", "Run"],
+            )
+            if sign is not None:
+                streaks = streaks[streaks["Sign"] == sign]
+        else:
+            streaks = pd.DataFrame(
+                {
+                    series: diagnostics_model.get_streaks(levels[series], level=level)
+                    for series in levels.columns
+                }
+            ).T.infer_objects()
 
         return apply_rounding(
             streaks, rounding if rounding is not None else self._rounding

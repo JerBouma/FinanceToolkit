@@ -88,7 +88,7 @@ def test_the_screener_takes_a_fractional_beta(captured):
 
 
 def test_a_restriction_matrix_is_an_array_of_arrays(schemas):
-    matrix = schemas["econometrics"]["restriction_matrix"]
+    matrix = schemas["statistical_tests"]["restriction_matrix"]
 
     # A parameter that may be left out is listed without its null option.
     assert types_of(matrix) == {"array"}
@@ -98,7 +98,7 @@ def test_a_restriction_matrix_is_an_array_of_arrays(schemas):
 @pytest.mark.parametrize("matrix", ["[[0, 1, 0], [0, 0, 1]]", [[0, 1, 0], [0, 0, 1]]])
 def test_the_wald_test_takes_a_matrix_as_json_or_as_an_array(captured, matrix):
     call(
-        "econometrics",
+        "statistical_tests",
         {
             "indicator": "get_wald_test",
             "tickers": "AAPL,MSFT,AMZN",
@@ -236,6 +236,67 @@ def test_an_unknown_risk_free_rate_is_refused(captured):
     )
 
     assert "13w, 5y, 10y, 30y" in text
+    assert not captured
+
+
+def test_the_tools_on_tickers_take_the_currency(schemas):
+    # Every tool on tickers converts its amounts of money to the currency of an investor;
+    # the option chains stay in the listing currency, econometrics leaves it out to stay
+    # within the size of a tool and portfolio_performance has the currency of its Portfolio.
+    for tool in (
+        "market_data",
+        "valuation",
+        "profitability",
+        "momentum",
+        "models",
+        "etf",
+        "performance",
+        "risk",
+        "portfolio",
+    ):
+        assert schemas[tool]["currency"]["default"] == ""
+        assert types_of(schemas[tool]["currency"]) == {"string"}
+    assert "currency" not in schemas["options"]
+    assert "currency" not in schemas["econometrics"]
+
+
+def test_the_currency_of_another_tool_keeps_its_own_description(schemas):
+    # The commodity prices have a currency of their own, which is not the Toolkit's.
+    assert "investor" in schemas["risk"]["currency"]["description"]
+    assert "investor" not in schemas["macroeconomics"]["currency"]["description"]
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    # Cents of a rand are the rand, as for the Toolkit itself.
+    [
+        (None, ""),
+        ("eur", "EUR"),
+        ("GBp", "GBP"),
+        ("ZAc", "ZAR"),
+    ],  # codespell:ignore zar
+)
+def test_the_currency_reaches_the_toolkit(captured, given, expected):
+    arguments = {"indicator": "get_value_at_risk", "tickers": "AAPL"}
+    if given:
+        arguments["currency"] = given
+    call("risk", arguments)
+
+    assert captured[-1]["toolkit_currency"] == expected
+    assert "currency" not in captured[-1]
+
+
+def test_an_invalid_currency_is_refused(captured):
+    text = call(
+        "portfolio",
+        {
+            "indicator": "get_minimum_variance_weights",
+            "tickers": "AAPL,MSFT",
+            "currency": "euros",
+        },
+    )
+
+    assert "three-letter code such as 'EUR'" in text
     assert not captured
 
 
@@ -394,3 +455,22 @@ def test_the_strategy_payoff_takes_legs_as_objects_or_json(captured, legs):
     assert captured[-1]["legs"] == [
         {"strike_price": 150, "put_option": False, "premium": 5}
     ]
+
+
+def test_the_tools_with_fred_series_take_point_in_time(schemas):
+    for tool in ("macroeconomics", "jobs", "rates"):
+        assert schemas[tool]["point_in_time"]["default"] is False
+        assert types_of(schemas[tool]["point_in_time"]) == {"boolean"}
+    assert "point_in_time" not in schemas["government"]
+    assert "point_in_time" not in schemas["valuation"]
+
+
+@pytest.mark.parametrize(("given", "expected"), [(None, False), ("true", True)])
+def test_point_in_time_reaches_economics(captured, given, expected):
+    arguments = {"indicator": "get_nonfarm_payrolls", "countries": "United States"}
+    if given:
+        arguments["point_in_time"] = given
+    text = call("jobs", arguments)
+
+    assert "error" not in text.lower()
+    assert captured[-1]["point_in_time"] is expected

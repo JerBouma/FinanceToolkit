@@ -18,6 +18,65 @@ BENCHMARK_TICKER = "Benchmark"
 SPACING_OBSERVATIONS_PER_YEAR = ((4, 252), (10, 52), (45, 12), (120, 4))
 
 
+# The relative distance up to which a value counts as equal to a level: 3.7 / 100 is
+# 0.037000000000000005, which is the level 0.037 and not above it.
+LEVEL_TOLERANCE = 1e-9
+
+
+def get_seasonal_periods(index: pd.Index, seasonal_periods: int | None) -> int:
+    """
+    The periods in a season: `seasonal_periods`, or a year of observations from the spacing of
+    the dates (see `get_observations_per_year`: 252 trading days, 52 weeks, 12 months, 4
+    quarters).
+
+    Args:
+        index (pd.Index): The dates of the observations.
+        seasonal_periods (int | None): The periods given, or None for a year of them.
+
+    Returns:
+        int: The periods in a season.
+
+    Raises:
+        ValueError: For yearly observations without `seasonal_periods`, which have no season
+            within the year.
+    """
+    if seasonal_periods is not None:
+        return seasonal_periods
+
+    observations = get_observations_per_year(index)
+    if observations == 1:
+        raise ValueError(
+            "Yearly observations have no season within the year; pass seasonal_periods for a longer one."
+        )
+
+    return observations
+
+
+def compare_with_level(values: np.ndarray | float, level: float) -> np.ndarray:
+    """
+    The side of a level every value is on, with values within a rounding error of the level
+    counted as equal to it, so a rate that reaches the model as 3.7 / 100 is at 3.7% and not
+    above it.
+
+    The formula is as follows:
+
+    - Side = 0 if abs(x - `level`) <= 1e-9 * max(1, abs(`level`))
+    - Side = sign(x - `level`) if abs(x - `level`) > 1e-9 * max(1, abs(`level`))
+
+    Args:
+        values (np.ndarray | float): The values to compare.
+        level (float): The level to compare them with.
+
+    Returns:
+        np.ndarray: 1 for a value above the level, -1 for one below it and 0 for one at it
+        (NaN stays NaN).
+    """
+    differences = np.asarray(values, dtype=float) - level
+    tolerance = LEVEL_TOLERANCE * max(1.0, abs(level))
+
+    return np.where(np.abs(differences) <= tolerance, 0.0, np.sign(differences))
+
+
 def get_observations_per_year(index: pd.Index) -> int:
     """
     The number of observations per year of a series, from the median spacing of its dates,
@@ -149,3 +208,52 @@ def import_optional(module_name: str, feature: str) -> ModuleType:
             f"{feature} needs {module_name.partition('.')[0]}. Install it with: "
             "pip install financetoolkit[econometrics]"
         ) from error
+
+
+# Two levels when a 'within period' index nests days inside a period (2020Q1).
+MULTI_PERIOD_INDEX_LEVELS = 2
+
+
+def run_per_series(
+    data: pd.Series | pd.DataFrame,
+    function: Callable[..., pd.Series],
+    **kwargs,
+) -> pd.Series | pd.DataFrame:
+    """
+    Runs a statistical test on every series of the data on its own observations: a column
+    per series, and with a 'within period' index (a period and the dates inside it) a block
+    of rows per period.
+
+    Args:
+        data (pd.Series | pd.DataFrame): The series, a column per series, with dates or
+            (period, date) as the index.
+        function (Callable[..., pd.Series]): The test, which takes the values of one series
+            without missing values (a NumPy array) followed by `kwargs` and returns its
+            statistics as a Series.
+        **kwargs: The further keyword arguments of the test.
+
+    Returns:
+        pd.Series | pd.DataFrame: The statistics of the test, a column per series, with
+        (period, statistic) rows for a 'within period' index.
+    """
+    if isinstance(data, pd.Series):
+        return function(data.dropna().to_numpy(dtype=float), **kwargs)
+
+    if data.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
+        periods = data.index.get_level_values(0).unique()
+
+        return pd.concat(
+            [
+                run_per_series(data.loc[period], function, **kwargs)
+                for period in periods
+            ],
+            keys=periods,
+            axis=0,
+        )
+
+    return pd.DataFrame(
+        {
+            column: function(data[column].dropna().to_numpy(dtype=float), **kwargs)
+            for column in data.columns
+        }
+    )

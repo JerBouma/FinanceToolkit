@@ -194,10 +194,10 @@ def test_a_transcript_is_one_full_call_of_one_ticker(monkeypatch):
 
 def test_missing_required_inputs_are_named(captured):
     text = answer_text(
-        "econometrics", {"indicator": "get_chow_test", "tickers": "MSFT"}
+        "econometrics", {"indicator": "get_event_study", "tickers": "MSFT"}
     )
 
-    assert "requires `break_date`" in text
+    assert "requires `event_date`" in text
     assert captured == []
 
 
@@ -889,6 +889,21 @@ def test_a_ranking_of_amounts_in_different_currencies_says_so(
 
     assert '"Rank"' in text
     assert ("in each ticker's own currency (AAPL: USD, ASML.AS: EUR)" in text) is noted
+
+    # In the currency of an investor the values calculated from prices are in that one.
+    if noted:
+        in_euros = asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "risk",
+                {
+                    "indicator": "get_value_at_risk",
+                    "tickers": "AAPL,ASML.AS",
+                    "rank": True,
+                    "currency": "EUR",
+                },
+            )
+        )[0].text
+        assert "compares unlike units" not in in_euros
 
 
 @pytest.mark.parametrize(

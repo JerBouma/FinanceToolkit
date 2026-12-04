@@ -366,7 +366,7 @@ parameter_limits:
     # refit. At most 0.5 (ten and a half years with a refit every 21 returns, 126 refits)
     # keeps them within about 25 seconds per ticker.
     - methods: [get_value_at_risk, get_conditional_value_at_risk, get_var_backtest, get_acerbi_szekely_test]
-      when: {method: [garch]}
+      when: {method: [garch, filtered_historic]}
       parameters: [range_years, "1/refit_every"]
       maximum: 0.5
       hint: "Please use a shorter range (start_date and end_date) or a larger refit_every."
@@ -431,7 +431,7 @@ hosted_limits:
 # indicator and how to read and narrow the answers before its first call.
 # ──────────────────────────────────────────────────────────────────────────────
 instructions: >-
-  The Finance Toolkit calculates financial data with 1100+ metrics: prices and
+  The Finance Toolkit calculates financial data with 1400+ metrics: prices and
   financial statements, ratios, valuation and risk models, performance, technical
   indicators, options and bonds, econometrics and macroeconomic data by country. Each
   tool groups indicators of one kind; pass the indicator by name (e.g. valuation with
@@ -458,14 +458,17 @@ instructions: >-
   a value per period and ticker (or country) into a ranking per period, from the highest
   (rank 1) to the lowest, with each one's gap to its neighbour (e.g. the worst return and
   how far it fell beyond the next worst); pick one field with show_columns where there
-  are more. rebase_to='2020' (a year, month, day, a range such as '2019-2021' or
+  are more. rebase_to='2020' (a year, quarter such as '2023Q4', month, day, a range such as '2019-2021' or
   '2020-01:2020-06') indexes each series to 100 at its average over that window, within
   the start_date/end_date fetched (an earlier window needs an earlier start_date); it is
   meant for levels such as prices and indices, not for returns or rates, and is skipped
   with growth=true or standardize=true. Indicators that give a series over time take
   transform= with steps applied in order along the dates, such as 'sma:12' (moving
-  average), 'yoy', 'diff', 'log_diff', 'zscore:60', 'percentile:120' or 'hp_trend'
-  (Hodrick-Prescott), chained as 'log,hp_cycle'. A table comes as {"columns": [...], "rows":
+  average; also 'ema', 'wma'), 'yoy', 'yoy_diff', 'diff', 'log_diff', 'zscore:60',
+  'percentile:120', 'minmax:52', 'skew:60', 'shift:1', 'reciprocal', 'compound' (returns to
+  a cumulative return), 'drawdown', 'deseasonalize' (STL seasonal adjustment), 'hp_trend'
+  (Hodrick-Prescott) or the cycle filters 'hamilton_cycle', 'bk_cycle' (Baxter-King) and
+  'cf_cycle' (Christiano-Fitzgerald), chained as 'log,hp_cycle'. A table comes as {"columns": [...], "rows":
   [[...], ...]}, each row's values in the order of the columns. Read the _notes of an
   answer: they say what was left out, ignored or converted. The _sources of an answer name the publishers its data
   comes from (such as FinancialModelingPrep or the Bank for International Settlements);
@@ -592,12 +595,16 @@ direct_methods:
   - "get_stock_splits"
   - "get_insider_trade_statistics"
   - "get_institutional_ownership"
+  - "get_beneficial_ownership"
+  - "get_mutual_fund_holders"
+  - "get_congressional_trades"
   - "get_short_volume"
   - "get_short_interest"
   - "get_stock_grades"
   - "get_price_targets"
   - "get_price_target_history"
   - "get_analyst_recommendations"
+  - "get_analyst_consensus"
   - "get_earnings_call_transcripts"
   # - "get_exchange_rates"
 
@@ -668,9 +675,9 @@ search_stop_words:
 # ──────────────────────────────────────────────────────────────────────────────
 category_descriptions:
   ratios:                  "Pre-computed financial ratios (PE, EPS, ROE, margins, liquidity, valuation). Use INSTEAD of raw financial statements."
-  performance:             "Risk-adjusted returns (Sharpe, Sortino, upside potential, safety-first, pain ratio, alpha, beta, beta-implied return and residual, CAPM, Treynor, M2, tracking error, information ratio, Fama-French, Morningstar risk-adjusted return and risk, period/cumulative/log Returns and Excess Returns, trailing and calendar returns, Serenity Index, return over any risk measure (CVaR, CDaR, MAD, ...), Sharpe ratio difference test, probabilistic momentum, bootstrapped statistics and forecast cone, probability of backtest overfitting, smoothing index, Kelly criterion, trade statistics such as profit factor and payoff ratio, capture ratios, bull and bear beta, R-squared, systematic and specific risk, probability of outperformance). Most metrics support rolling= for a rolling-window value instead of one per period. No need to fetch price data first."
-  risk:                    "Risk metrics (VaR incl. EVT/GPD tail fitting, mean excess function, and kernel, CVaR incl. weighted (spectral) CVaR, EVaR incl. historical, entropic risk measure, higher moment coherent risk (coherent second moment), expected quadratic shortfall, GARCH family incl. GJR, APARCH, IGARCH, component GARCH with Student-t and skewed-t innovations, news impact curve and simulation (the forecast is a variance, not a volatility), max drawdown (also rolling and uncompounded), drawdown duration/recovery time, drawdown series, table and statistics, average drawdown, DaR, CDaR, EDaR, conditional expected drawdown, ulcer and pain index, tail ratio, skewness, kurtosis, downside deviation and semi-deviation, upside deviation, volatility skewness, partial and central moments, L-moments, Gini mean difference, tail Gini, range measures, worst realization, skewness-kurtosis ratio, Variance, Volatility, Excess Volatility, Hurst exponent (generalized, rescaled range, DFA), fractal dimension (Higuchi, Katz, Petrosian), correlation dimension, Lyapunov exponent). Most metrics support rolling= for a rolling-window value instead of one per period. No need to fetch price data first."
-  econometrics:            "Statistical and econometric analysis of price or return series, or of any other indicator (series=): how unusual the latest value is (highest or lowest since) and how long it has been positive or negative (streaks), the change over the same months every year, of a series or the spread of two, unit root, cointegration and causality tests, VAR and ARIMA forecasts, Diebold-Yilmaz connectedness (spillovers), regressions (OLS, quantile, IV, panel), causal designs (difference-in-differences, event study, synthetic control), Markov regime switching, structural breaks, time-varying beta, DCC-GARCH correlations, pairs trading, diagnostics and statistics over the whole range or a rolling window (linear regression, correlation, median, percentile, z-score, entropy), entropy and complexity (sample, approximate, permutation, spectral, SVD, Shannon, Lempel-Ziv, Kontoyiannis and share entropy, Lempel-Ziv complexity, Hjorth parameters). No need to fetch price data first."
+  performance:             "Risk-adjusted returns (Sharpe, Sortino, upside potential, safety-first, pain ratio, alpha, beta, beta-implied return and residual, CAPM, Treynor, M2, tracking error, information ratio, Fama-French and the GRS test, Morningstar risk-adjusted return and risk, period/cumulative/log Returns and Excess Returns, trailing and calendar returns, Serenity Index, return over any risk measure (CVaR, CDaR, MAD, ...), Sharpe ratio difference test, probabilistic momentum, return signals (momentum and reversal, seasonality, MAX, 52-week high ratio, residual momentum, information discreteness, time series momentum), bootstrapped statistics and forecast cone, probability of backtest overfitting, smoothing index, Kelly criterion, trade statistics such as profit factor and payoff ratio, capture ratios, bull and bear beta, R-squared, systematic and specific risk, probability of outperformance). Most metrics support rolling= for a rolling-window value instead of one per period. No need to fetch price data first."
+  risk:                    "Risk metrics (VaR incl. EVT/GPD tail fitting, mean excess function, and kernel, CVaR incl. weighted (spectral) CVaR, EVaR incl. historical, entropic risk measure, higher moment coherent risk (coherent second moment), expected quadratic shortfall, GARCH family incl. GJR, APARCH, IGARCH, component GARCH with Student-t and skewed-t innovations, news impact curve and simulation (the forecast is a variance, not a volatility), max drawdown (also rolling and uncompounded), drawdown duration/recovery time, drawdown series, table and statistics, average drawdown, DaR, CDaR, EDaR, conditional expected drawdown, ulcer and pain index, tail ratio, skewness, kurtosis, downside deviation and semi-deviation, upside deviation, volatility skewness, partial and central moments, L-moments, Gini mean difference, tail Gini, range measures, worst realization, skewness-kurtosis ratio, Variance, Volatility, Excess Volatility, Hurst exponent (generalized, rescaled range, DFA), fractal dimension (Higuchi, Katz, Petrosian), correlation dimension, Lyapunov exponent, systemic risk: CoVaR, MES, SRISK, absorption ratio, financial turbulence). Most metrics support rolling= for a rolling-window value instead of one per period. No need to fetch price data first."
+  econometrics:            "Statistical and econometric analysis of price or return series, or of any other indicator (series=): how unusual the latest value is (highest or lowest since) and how long it has been positive or negative (streaks), the change over the same months every year, of a series or the spread of two, unit root, cointegration and causality tests, VAR and ARIMA forecasts, Diebold-Yilmaz connectedness (spillovers), regressions (OLS, quantile, IV, panel), causal designs (difference-in-differences, event study, synthetic control), Markov regime switching, structural breaks, time-varying beta, DCC-GARCH correlations, pairs trading, local projections, normality, runs and BDS tests, forecast evaluation (Mincer-Zarnowitz, Clark-West), diagnostics and statistics over the whole range or a rolling window (linear regression, correlation, median, percentile, z-score, entropy), entropy and complexity (sample, approximate, permutation, spectral, SVD, Shannon, Lempel-Ziv, Kontoyiannis and share entropy, Lempel-Ziv complexity, Hjorth parameters). No need to fetch price data first."
   portfolio:               "Portfolio construction: optimal weights (minimum variance, maximum Sharpe, mean-variance, risk parity, HRP, HERC, NCO, mean-risk incl. minimum CVaR, CVaR ratio and minimum drawdown, maximum Omega, Black-Litterman, maximum diversification, minimum tracking error, growth optimal Kelly), efficient frontier, walk-forward backtest against 1/N, risk contributions (volatility, expected shortfall, VaR, EVaR, semideviation, mean absolute deviation, Gini mean difference, kurtosis, drawdowns), factor risk contributions, risk metrics of given weights, diversification metrics, whole-share discrete allocation, historical stress tests, look-through exposure of ETFs, Brinson and factor attribution and return contributions, and the estimates behind them (shrunk and compounded expected returns, shrunk, Gerber, denoised, detoned and factor covariances, factor loadings, entropy pooling of views, codependence and distance matrices, FTCA clusters, coskewness and cokurtosis, bootstrapped uncertainty)."
   portfolio_performance:   "A portfolio you hold, from its transactions, holdings, weights or a classic preset: positions, value and returns over time, the return since purchase at the end of each period, profit and loss per trade, the money-weighted return, return contributions, turnover and gross leverage, the trade list and its statistics (win rate, profit factor, expectancy, SQN) and the holding periods, next to a benchmark."
   models:                  "Financial models (DCF/intrinsic value, WACC, DuPont, Altman Z, Piotroski). Pre-computed."
@@ -694,9 +701,10 @@ tool_groups:
   # ── Ratios (5 sub-groups) ────────────────────────────────────────────────
   - tool_name:      "efficiency"
     display_name:   "Efficiency Ratios"
-    description:    "Efficiency ratios from the financial statements: asset, fixed asset, inventory, receivables, payables and working capital turnover, days of inventory, sales and payables outstanding, operating and cash conversion cycle, cost ratios (SG&A, R&D, selling and marketing, G&A, stock-based compensation, operating ratio), capex intensity and coverage, net capital expenditure, intangibles to total assets, revenue and net income per employee, and the investment anomalies asset growth and net operating assets. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='efficiency'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Efficiency ratios from the financial statements: asset, fixed asset, inventory (also sales to inventory), receivables, payables, cash and working capital turnover (or operating working capital), net long-term asset turnover, depreciation rate and age of fixed assets, the fundamental signals of Abarbanell-Bushee, days of inventory, sales and payables outstanding, operating and cash conversion cycle, cost ratios (SG&A, R&D to revenue or market cap, R&D capital and R&D surprise, selling and marketing, G&A, stock-based compensation, operating ratio), capex intensity and coverage, net capital expenditure, intangibles to total assets, revenue and net income per employee, the investment anomalies asset growth, net operating assets, abnormal capital investment (Titman-Wei-Xie) and investment-to-assets (Lyandres-Sun-Zhang) or inventory investment (Thomas-Zhang), Novy-Marx operating leverage and the capital allocation (shares of capex, R&D, acquisitions, working capital, dividends and buybacks in what a company spends). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='efficiency'. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "ratios"
     category:       "ticker"
+    currency:       true
     basket:         true
     # Listed explicitly, as the figures per employee are not part of collect_efficiency_ratios
     # (they need the employee counts, a separate download); anything added to it must be
@@ -714,6 +722,9 @@ tool_groups:
       - "get_sga_to_revenue_ratio"
       - "get_fixed_asset_turnover"
       - "get_asset_turnover_ratio"
+      - "get_net_long_term_asset_turnover"
+      - "get_fixed_asset_age"
+      - "get_fundamental_signals"
       - "get_operating_ratio"
       - "get_research_and_development_ratio"
       - "get_selling_and_marketing_ratio"
@@ -730,20 +741,27 @@ tool_groups:
       - "get_net_income_per_employee"
       - "get_asset_growth"
       - "get_net_operating_assets"
+      - "get_abnormal_capital_investment"
+      - "get_investment_to_assets"
+      - "get_operating_leverage"
+      - "get_cash_turnover_ratio"
+      - "get_capital_allocation"
 
   - tool_name:      "liquidity"
     display_name:   "Liquidity Ratios"
-    description:    "Liquidity ratios from the financial statements: current, quick and cash ratio, working capital, operating cash flow ratio and short term coverage (trailing twelve months on quarterly data). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='liquidity'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Liquidity ratios from the financial statements: current, quick and cash ratio, cash to assets, asset tangibility and liquidation value, working capital, operating cash flow ratio and short term coverage (trailing twelve months on quarterly data). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='liquidity'. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "ratios"
     category:       "ticker"
+    currency:       true
     basket:         true
     collect_method: "collect_liquidity_ratios"
 
   - tool_name:      "profitability"
     display_name:   "Profitability Ratios"
-    description:    "Profitability ratios from the financial statements: gross, operating, net, EBITDA, free cash flow and pre-tax margins, ROE, ROA, operating and cash ROA, ROIC, ROCE, cash ROIC, return on tangible assets, effective and cash tax rates, interest coverage, income quality, FCF conversion, the DuPont burdens, the profitability factors (Novy-Marx gross profitability, Fama-French operating profitability, cash-based operating profitability, percent accruals) and the Nissim-Penman ratios (RNOA, net borrowing cost, financial leverage). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='profitability'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Profitability ratios from the financial statements: gross, operating, net, EBITDA, free cash flow and pre-tax margins, ROE, cash ROE, ROA, operating and cash ROA, ROIC, ROCE, cash ROIC, return on tangible assets, effective and cash tax rates, interest coverage, income quality (cash to net or operating income), FCF conversion, the DuPont burdens, the profitability factors (Novy-Marx gross profitability, Fama-French operating profitability, cash-based operating profitability, Ball's R&D-adjusted operating profitability, percent accruals), the tax to book income ratio, tax expense surprise, dirty surplus (other comprehensive income) and the Nissim-Penman ratios (RNOA, net borrowing cost or with method='pre_tax' the interest expense over the average debt, financial leverage). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='profitability'. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "ratios"
     category:       "ticker"
+    currency:       true
     basket:         true
     # Interest/Tax Burden are DuPont components that collect_profitability_ratios does not call,
     # but each is a standalone metric, so the full list is given explicitly here.
@@ -763,6 +781,7 @@ tool_groups:
       - "get_operating_return_on_assets"
       - "get_cash_return_on_assets"
       - "get_return_on_equity"
+      - "get_cash_return_on_equity"
       - "get_return_on_invested_capital"
       - "get_return_on_net_operating_assets"
       - "get_net_borrowing_cost"
@@ -782,20 +801,25 @@ tool_groups:
       - "get_free_cash_flow_conversion"
       - "get_free_cash_flow_to_ebitda_ratio"
       - "get_percent_accruals"
+      - "get_tax_to_book_income_ratio"
+      - "get_tax_expense_surprise"
+      - "get_dirty_surplus"
 
   - tool_name:      "solvency"
     display_name:   "Solvency Ratios"
-    description:    "Solvency ratios from the financial statements: debt to equity, assets, capital, EBITDA and market cap, long-term debt to capitalization, net debt to EBITDA and equity, interest and cash flow coverage, the solvency ratio, the credit ratios of the rating agencies (EBITDA interest coverage, FFO and discretionary cash flow to debt) and the degrees of operating, financial and total leverage. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='solvency'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Solvency ratios from the financial statements: debt to equity, assets (or total liabilities to assets), capital (book or market), EBITDA, market cap (or liabilities to market cap, Bhandari leverage) and enterprise value, the short-term debt share, long-term debt to capitalization, net debt to EBITDA and equity, interest and cash flow coverage, capex (or reinvestment) and dividend coverage, the solvency ratio, the credit ratios of the rating agencies (EBITDA and FFO cash interest coverage, FFO, free operating and discretionary cash flow to debt) and the degrees of operating, financial and total leverage. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). Factor analysis of these ratios: the valuation tool with indicator='get_factor_analysis' and metrics='solvency'. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "ratios"
     category:       "ticker"
+    currency:       true
     basket:         true
     collect_method: "collect_solvency_ratios"
 
   - tool_name:      "valuation"
     display_name:   "Valuation Ratios"
-    description:    "Valuation ratios: P/E, forward P/E, CAPE, PEG and PEGY, P/B, P/S, P/CF, P/FCF, price to tangible book, EV and EV/EBITDA, EV/EBIT, EV/sales, EV/FCF, EV to invested capital, earnings, dividend, buyback and shareholder yields (the FCF yield is in the solvency tool), payout and retention ratios, per-share figures (EPS, book value, cash flow, cash, Graham's net-net working capital), market cap and market cap to GDP (the Buffett indicator), and the issuance anomalies (net share issuance, composite equity issuance, net external financing). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). show_daily=true gives a value per trading day (limit=-1 for the latest). The forward ratios need a Premium FMP subscription. get_factor_analysis measures the predictive power of ratios across ten or more tickers (twenty or more is better): the information coefficient (IC) per metric and horizon, metrics= a ratio, a list or 'valuation' (default), 'profitability', 'solvency', 'liquidity', 'efficiency' or 'all'; a negative IC means low values go on to outperform, as for a low P/E. get_factor_portfolios sorts the tickers into quantile portfolios on one ratio (metric=, quantiles at most the number of tickers, weighting='equal' or 'value', holding_period=) and returns each quantile's return per period and the top minus bottom spread; detail='statistics' (Newey-West t-statistic, Sharpe ratio, turnover), 'monotonicity' (Patton-Timmermann test), 'turnover' or 'weights'. The CAPE needs start_date years= (10) years before the first value; get_market_cap_to_gdp takes tickers listed in US dollars and one country=. get_quote's market cap uses the current shares, get_market_cap the diluted shares of the latest fiscal period. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Valuation ratios: P/E, forward P/E, CAPE, PEG and PEGY, P/B, P/S, P/CF (also on earnings plus depreciation), enterprise book-to-price and its leverage component, net debt to price, assets to market, cash productivity, P/FCF, price to tangible book, EV and EV/EBITDA, EV/EBIT, EV/sales, EV/FCF, EV to invested capital, earnings, dividend, buyback and shareholder yields (net or gross payout yield) (the FCF yield is in the solvency tool), payout (dividend, total or net total payout) and retention ratios, dividend growth and streak (consecutive years of increases), per-share figures (EPS, book value, cash flow, cash, Graham's net-net working capital), market cap and market cap to GDP (the Buffett indicator), firm age, dividend events (initiations, omissions, expected months and yield, monthly), the revenue growth rank, and the issuance anomalies (net share issuance, composite equity and debt issuance, net external, equity or debt financing). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). show_daily=true gives a value per trading day (limit=-1 for the latest). The forward ratios need a Premium FMP subscription. get_factor_analysis measures the predictive power of ratios across ten or more tickers (twenty or more is better): the information coefficient (IC) per metric and horizon, metrics= a ratio, a list or 'valuation' (default), 'profitability', 'solvency', 'liquidity', 'efficiency' or 'all'; a negative IC means low values go on to outperform, as for a low P/E. get_factor_portfolios sorts the tickers into quantile portfolios on one ratio (metric=, quantiles at most the number of tickers, weighting='equal' or 'value', holding_period=) and returns each quantile's return per period and the top minus bottom spread; detail='statistics' (Newey-West t-statistic, Sharpe ratio, turnover), 'monotonicity' (Patton-Timmermann test), 'turnover' or 'weights'. The CAPE needs start_date years= (10) years before the first value; get_market_cap_to_gdp takes tickers listed in US dollars and one country=. get_quote's market cap uses the current shares, get_market_cap the diluted shares of the latest fiscal period. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "ratios"
     category:       "ticker"
+    currency:       true
     basket:         true
     collect_method: "collect_valuation_ratios"
     # get_forward_price_earnings_ratio/get_forward_price_earnings_growth_ratio are deliberately
@@ -843,21 +867,29 @@ tool_groups:
       - "get_sbc_adjusted_free_cash_flow"
       - "get_net_share_issuance"
       - "get_composite_equity_issuance"
+      - "get_composite_debt_issuance"
       - "get_net_external_financing"
+      - "get_dividend_growth"
       - "get_price_to_sales_ratio"
       - "get_retention_ratio"
       - "get_free_cash_flow_payout_ratio"
       - "get_ev_to_invested_capital_ratio"
       - "get_price_to_tangible_book_ratio"
+      - "get_cash_productivity"
+      - "get_enterprise_book_to_price"
+      - "get_revenue_growth_rank"
+      - "get_firm_age"
+      - "get_dividend_events"
       - "get_factor_analysis"
       - "get_factor_portfolios"
 
   # ── Technicals (5 sub-groups) ────────────────────────────────────────────
   - tool_name:      "breadth"
     display_name:   "Breadth Indicators"
-    description:    "Market breadth and volume indicators on prices, fetched automatically: OBV, price volume trend, accumulation/distribution, Chaikin oscillator and money flow, ease of movement, volume indices, Klinger, market facilitation, relative volume, volume flow, finite volume elements, volume zone oscillator, price-volume, buying and selling pressure, the volume profile, and the market measures that treat the tickers as one market (TRIN, advancers and decliners, McClellan, new highs and lows, get_market_breadth): pass an index's constituents for those (discovery get_index_constituents). Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. Factor analysis of these indicators: the momentum tool with indicator='get_factor_analysis' and metrics='breadth'. get_volume_profile returns the volume per price bin over the range, not a series. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Market breadth and volume indicators on prices, fetched automatically: OBV, price volume trend, accumulation/distribution, Chaikin oscillator and money flow, ease of movement, volume indices, Klinger, market facilitation, relative volume, time segmented volume, volume flow, finite volume elements, volume zone oscillator, price-volume, buying and selling pressure, the volume profile, and the market measures that treat the tickers as one market (TRIN, advancers and decliners, McClellan, new highs and lows, get_market_breadth): pass an index's constituents for those (discovery get_index_constituents). Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. Factor analysis of these indicators: the momentum tool with indicator='get_factor_analysis' and metrics='breadth'. get_volume_profile returns the volume per price bin over the range, not a series. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "technicals"
     category:       "ticker"
+    currency:       true
     # Listed explicitly, as the market-wide and relative measures are not part of the
     # collect_* method; anything added to it must be added here too.
     method_override:
@@ -885,12 +917,14 @@ tool_groups:
       - "get_buying_selling_pressure"
       - "get_archer_on_balance_volume"
       - "get_volume_profile"
+      - "get_time_segmented_volume"
 
   - tool_name:      "momentum"
     display_name:   "Momentum Indicators"
-    description:    "Momentum indicators on prices, fetched automatically: RSI and its variants (Connors, Laguerre, dynamic, intraday), stochastics (slow, RSI, KDJ, premier, SMI), MACD and PPO, Williams %R, Aroon, ADX and directional movement, CCI, MFI, force index, rate of change, Ichimoku, awesome, ultimate and Chande oscillators, TSI, vortex, KST, Coppock, Fisher transforms, Schaff, WaveTrend, QQE, Ehlers' Hilbert transform cycle indicators and filters, and more. Also get_relative_strength against the benchmark, get_seasonality per month or weekday, get_calendar_effects (day-of-week, turn-of-the-month or pre-holiday effect, tested with Newey-West standard errors), get_signals (crossovers, RSI zones, breakouts, 52-week highs and lows: 1 up, -1 down; signals_only=true for the periods with one), get_indicator_summary (one row per ticker: an indicator's latest value against its own history and the returns after crossing below= or above=; use it rather than the full series for 'how low is the RSI compared with the last five years'), get_factor_analysis (predictive power of indicators across ten or more tickers: the information coefficient per metric and horizon; metrics='momentum', 'overlap', 'volatility', 'breadth', 'cycle' or 'all') and López de Prado's labels for machine learning (CUSUM events, triple-barrier, fixed-horizon, trend-scanning and tail-set labels, uniqueness, sample weights, bet sizes), which look forward by construction. Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. The Coppock Curve is defined on monthly closes (period='monthly'); the DV intermediate oscillator needs about 360 periods of history. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Momentum indicators on prices, fetched automatically: RSI and its variants (Connors, Laguerre, dynamic, intraday, relative momentum), stochastics (slow, RSI, KDJ, premier, SMI), MACD and PPO, Williams %R, Aroon, ADX and directional movement, CCI, MFI, force index, rate of change, Ichimoku, awesome, ultimate and Chande oscillators, TSI, vortex, KST, Coppock, Fisher transforms, Schaff, WaveTrend, QQE, random walk index, Elder impulse, trend intensity, Ehlers' Hilbert transform cycle indicators, Reflex, Cyber Cycle and filters, and more. Also get_relative_strength against the benchmark, get_seasonality per month or weekday, get_calendar_effects (day-of-week, turn-of-the-month or pre-holiday effect, tested with Newey-West standard errors), get_signals (crossovers, RSI zones, breakouts, 52-week highs and lows: 1 up, -1 down; signals_only=true for the periods with one), get_indicator_summary (one row per ticker: an indicator's latest value against its own history and the returns after crossing below= or above=; use it rather than the full series for 'how low is the RSI compared with the last five years'), get_factor_analysis (predictive power of indicators across ten or more tickers: the information coefficient per metric and horizon; metrics='momentum', 'overlap', 'volatility', 'breadth', 'cycle' or 'all') and López de Prado's labels for machine learning (CUSUM events, triple-barrier, fixed-horizon, trend-scanning and tail-set labels, uniqueness, sample weights, bet sizes), which look forward by construction. Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. The Coppock Curve is defined on monthly closes (period='monthly'); the DV intermediate oscillator needs about 360 periods of history. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "technicals"
     category:       "ticker"
+    currency:       true
     # Listed explicitly, as the market-wide and relative measures are not part of the
     # collect_* method; anything added to it must be added here too.
     method_override:
@@ -956,6 +990,11 @@ tool_groups:
       - "get_projection_oscillator"
       - "get_trend_detection_index"
       - "get_dv_intermediate_oscillator"
+      - "get_random_walk_index"
+      - "get_elder_impulse"
+      - "get_trend_intensity_index"
+      - "get_reflex_oscillator"
+      - "get_cyber_cycle"
       - "get_relative_strength"
       - "get_seasonality"
       - "get_calendar_effects"
@@ -974,9 +1013,10 @@ tool_groups:
 
   - tool_name:      "overlap"
     display_name:   "Overlap Indicators"
-    description:    "Indicators drawn over the price, fetched automatically: moving averages (get_moving_average with method= for about 25 kinds: simple, exponential, Wilder, Hull, KAMA, T3, ALMA, VWMA, FRAMA and more), MESA adaptive average, Guppy averages, Holt-Winters channel, price transforms, midpoint, TRIX, VWAP (rolling or anchored), Parabolic SAR, Gann HiLo, Zig Zag, pivot points, Fibonacci retracements, support and resistance, Heikin-Ashi, Williams fractals, TD Sequential, liquidity sweeps and 62 candlestick patterns (1 bullish, -1 bearish per period; patterns= picks some, signals_only=true keeps the periods with one). Bollinger Bands and Keltner Channels are in the volatility tool. Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. Factor analysis of these indicators: the momentum tool with indicator='get_factor_analysis' and metrics='overlap'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Indicators drawn over the price, fetched automatically: moving averages (get_moving_average with method= for about 25 kinds: simple, exponential, Wilder, Hull, KAMA, T3, ALMA, VWMA, FRAMA and more), MESA adaptive average, Guppy averages, Holt-Winters channel, price transforms, midpoint, TRIX, VWAP (rolling or anchored), Parabolic SAR, Gann HiLo, Zig Zag, pivot points, Fibonacci retracements, support and resistance, Heikin-Ashi, Williams fractals, TD Sequential, liquidity sweeps, fair value gaps, the Williams Alligator and 62 candlestick patterns (1 bullish, -1 bearish per period; patterns= picks some, signals_only=true keeps the periods with one). Bollinger Bands and Keltner Channels are in the volatility tool. Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. Factor analysis of these indicators: the momentum tool with indicator='get_factor_analysis' and metrics='overlap'. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "technicals"
     category:       "ticker"
+    currency:       true
     # Support/Resistance returns one row per level so collect_overlap_indicators cannot include it,
     # but each is a standalone metric, so the full list is given explicitly here.
     # method_override replaces the discovered list wholesale, so anything added to
@@ -1001,12 +1041,15 @@ tool_groups:
       - "get_williams_fractal"
       - "get_td_sequential"
       - "get_liquidity_sweep"
+      - "get_fair_value_gaps"
+      - "get_williams_alligator"
 
   - tool_name:      "volatility"
     display_name:   "Volatility Indicators"
-    description:    "Volatility indicators on prices, fetched automatically: Bollinger Bands, %B and BandWidth (decimals), Keltner and Donchian Channels, true range and ATR (NATR as a decimal), Chaikin volatility, relative volatility index, mass index, Supertrend, Chandelier Exit, Chande Kroll Stop, acceleration bands, adaptive price zone, price distance, market thermometer, signal-to-noise ratio, TTM Squeeze, the volatility cone and the standard deviation channel (one regression over the whole date range). Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. Factor analysis of these indicators: the momentum tool with indicator='get_factor_analysis' and metrics='volatility'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:    "Volatility indicators on prices, fetched automatically: Bollinger Bands and envelopes, %B and BandWidth (decimals), Keltner and Donchian Channels, true range and ATR (NATR as a decimal), Chaikin volatility, relative volatility index, mass index, Supertrend, ATR trailing stop, Chandelier Exit and SafeZone, Chande Kroll Stop, acceleration bands, adaptive price zone, price distance, market thermometer, signal-to-noise ratio, TTM Squeeze, the volatility cone and the standard deviation channel (one regression over the whole date range). Requires tickers='AAPL,MSFT'. Each indicator needs its window of history first, so the first periods after start_date can be empty: start earlier to warm up. Factor analysis of these indicators: the momentum tool with indicator='get_factor_analysis' and metrics='volatility'. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:    "technicals"
     category:       "ticker"
+    currency:       true
     # The Volatility Cone is indexed by rolling window and the Standard Deviation Channel is fitted
     # over the whole date range, so collect_volatility_indicators cannot include them,
     # but each is a standalone metric, so the full list is given explicitly here.
@@ -1037,45 +1080,398 @@ tool_groups:
   # ── Single-module ticker tools ───────────────────────────────────────────
   - tool_name:    "models"
     display_name: "Financial Models"
-    description:  "Financial models of companies from their statements and prices: WACC, DuPont and Nissim-Penman decompositions, enterprise value breakdown, valuation (DCF and its history, reverse and Monte Carlo DCF, Gordon growth, H-model, two-stage dividend discount, earnings power value, justified multiples, Graham number and intrinsic value, EVA, PVGO, implied cost of capital, peer comparison), distress and credit (Altman Z with its original, private, non-manufacturing and emerging models, Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default, Campbell-Hilscher-Szilagyi, Shumway, synthetic credit rating), quality and manipulation scores (Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, accruals, Graham criteria, magic formula), financial constraints (KZ, WW, SA), growth and capital (sustainable, internal and fundamental growth, ROIIC, unlevered beta, capitalized R&D, CFROI, owner earnings, rule of 40) and return decomposition. The valuation models need no inputs: the discount rates default to each company's cost of equity or WACC and the growth to its own history; rate_of_return=, growth_rate= and the like override them, as one number or per ticker ({'AAPL': 0.08}). The scores that rank tickers against each other (magic formula, Mohanram G, quality score, Whited-Wu) need the peers in tickers=. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_factor_analysis measures the predictive power of the models across ten or more tickers (metrics='scores' by default, or 'all'). Some need history before start_date: get_capitalized_research_and_development (amortization_years), get_accrual_quality (10 years) and get_discretionary_accruals (12 years). get_graham_intrinsic_value needs a FRED API key unless bond_yield= is given; get_implied_cost_of_capital needs a Premium FMP subscription. On quarterly data the distress scores use a trailing year (trailing=1 for single quarters). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Valuation of companies from their statements and prices: DCF with a perpetuity, value driver or exit multiple terminal value and its history, FCFE DCF at the cost of equity with cash_flow_type='Free Cash Flow to Equity', adjusted present value (APV), economic profit valuation (cash_flow_type='Economic Profit'), reverse DCF (implied growth or competitive advantage period with method=) and Monte Carlo DCF, Gordon growth (dividends, total payout or Walter), H-model, two-stage dividend discount, residual income, earnings power value, justified multiples, Graham number and intrinsic value, EVA and EVA momentum, MVA, PVGO, Tobin's q, normalized (mid-cycle) earnings, Lintner dividend model, relative valuation regression of P/E, P/B or P/S across the tickers (needs many peers), Frankel-Lee V/P, equity duration, enterprise value breakdown, free cash flow to the firm and to equity, ROIIC, capitalized R&D, organization capital (Eisfeldt-Papanikolaou, capitalized SG&A), CFROI, owner earnings, analyst forecast dispersion (EPS, revenue or EBITDA), analyst growth forecast (short and long term) and peer comparison. WACC, betas and the cost of equity are in cost_of_capital, distress and credit models in distress_models, quality scores, DuPont and growth rates in quality_models. The valuation models need no inputs: the discount rates default to each company's cost of equity or WACC and the growth to its own history; rate_of_return=, growth_rate= and the like override them, as one number or per ticker ({'AAPL': 0.08}). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_capitalized_research_and_development needs history before start_date (amortization_years). get_graham_intrinsic_value needs a FRED API key unless bond_yield= is given; get_frankel_lee_value, get_analyst_forecast_dispersion and get_analyst_growth_forecast need a Premium FMP subscription (analyst estimates). search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "models"
     category:     "ticker"
+    currency:     true
     basket:       true
     risk_free_rate: true
+    # The cost of capital, distress and quality models are tools of their own, so each
+    # tool stays within the size of one tool in the listing; a new method goes in one
+    # of the four lists.
+    method_override:
+      - "get_adjusted_present_value"
+      - "get_analyst_forecast_dispersion"
+      - "get_analyst_growth_forecast"
+      - "get_capitalized_research_and_development"
+      - "get_cash_flow_return_on_investment"
+      - "get_earnings_power_value"
+      - "get_economic_value_added"
+      - "get_enterprise_value_breakdown"
+      - "get_equity_duration"
+      - "get_frankel_lee_value"
+      - "get_free_cash_flow_to_equity"
+      - "get_free_cash_flow_to_firm"
+      - "get_gordon_growth_model"
+      - "get_graham_intrinsic_value"
+      - "get_graham_number"
+      - "get_h_model"
+      - "get_intrinsic_valuation"
+      - "get_justified_multiples"
+      - "get_lintner_dividend_model"
+      - "get_market_value_added"
+      - "get_monte_carlo_intrinsic_valuation"
+      - "get_normalized_earnings"
+      - "get_organization_capital"
+      - "get_owner_earnings"
+      - "get_peer_comparison"
+      - "get_present_value_of_growth_opportunities"
+      - "get_relative_valuation"
+      - "get_residual_income"
+      - "get_return_on_incremental_invested_capital"
+      - "get_reverse_discounted_cash_flow"
+      - "get_tobins_q_ratio"
+      - "get_two_stage_dividend_discount_model"
+
+  - tool_name:    "cost_of_capital"
+    display_name: "Cost of Capital"
+    description:  "Cost of capital of companies from their statements and prices: the weighted average cost of capital (WACC) with its cost of equity and after-tax cost of debt (book debt, or debt_value='market' for the debt valued as a bond at its synthetic rating's cost of debt), the optimal capital structure (the WACC at debt ratios of 0% to 90% with Damodaran's synthetic ratings), unlevered beta (Hamada, Harris-Pringle, Miles-Ezzell), bottom-up beta (Damodaran industry betas), the Fama-French three-factor cost of equity and the implied cost of capital (Easton, Gebhardt-Lee-Swaminathan, Claus-Thomas, Ohlson-Juettner-Nauroth, Gordon, average). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). get_implied_cost_of_capital needs a Premium FMP subscription (analyst estimates). search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_bottom_up_beta"
+      - "get_fama_french_cost_of_equity"
+      - "get_implied_cost_of_capital"
+      - "get_optimal_capital_structure"
+      - "get_unlevered_beta"
+      - "get_weighted_average_cost_of_capital"
+
+  - tool_name:    "distress_models"
+    display_name: "Distress Models"
+    description:  "Distress, credit and financial constraint models of companies from their statements and prices: Altman Z with its original, private, non-manufacturing and emerging models, Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default (and its iterative KMV, naive, Black-Cox and CreditGrades variants with method=), Campbell-Hilscher-Szilagyi, Shumway, Damodaran's synthetic credit rating, and the financial constraint indexes of Kaplan-Zingales, Whited-Wu and Hadlock-Pierce (size-age). Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). On quarterly data the distress scores use a trailing year (trailing=1 for single quarters). The Whited-Wu index ranks tickers against each other, so it needs the peers in tickers=. get_factor_analysis in quality_models measures the predictive power of these scores. search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_altman_z_score"
+      - "get_campbell_hilscher_szilagyi_score"
+      - "get_fulmer_h_score"
+      - "get_grover_score"
+      - "get_kaplan_zingales_index"
+      - "get_merton_distance_to_default"
+      - "get_ohlson_o_score"
+      - "get_shumway_score"
+      - "get_size_age_index"
+      - "get_springate_score"
+      - "get_synthetic_credit_rating"
+      - "get_taffler_z_score"
+      - "get_whited_wu_index"
+      - "get_zmijewski_score"
+
+  - tool_name:    "quality_models"
+    display_name: "Quality Models"
+    description:  "Quality, earnings quality and profitability models of companies from their statements and prices: Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, value composite score, accruals and their Richardson components, accrual quality, discretionary accruals, Givoly-Hayn conservatism, Leuz earnings management (get_earnings_attributes method='leuz'), Benford's law FSD score, earnings increase streak and consistency, Graham criteria, magic formula, the DuPont and Nissim-Penman decompositions of the return on equity, sustainable, internal and fundamental growth, return decomposition (EPS growth and P/E change) and the rule of 40. Requires tickers='AAPL,MSFT'; quarterly=true for quarterly data and start_date/end_date for the range. basket=true adds a 'Total': the tickers as one company, its ratios calculated on the summed statements (per-share ratios stay empty). The scores that rank tickers against each other (magic formula, Mohanram G, quality and value scores) need the peers in tickers=. get_accrual_quality needs 10 years of history before start_date and get_discretionary_accruals 12. get_factor_analysis measures the predictive power of the models (of this tool, distress_models and models) across ten or more tickers (metrics='scores' by default, or 'all'). search_metrics with an indicator's name gives its parameters, options and defaults."
+    module_name:  "models"
+    index_category: "models"
+    category:     "ticker"
+    currency:     true
+    basket:       true
+    risk_free_rate: true
+    method_override:
+      - "get_accounting_conservatism"
+      - "get_accrual_components"
+      - "get_accrual_quality"
+      - "get_accruals_ratio"
+      - "get_beneish_m_score"
+      - "get_benford_score"
+      - "get_dechow_f_score"
+      - "get_discretionary_accruals"
+      - "get_dupont_analysis"
+      - "get_earnings_attributes"
+      - "get_earnings_consistency"
+      - "get_factor_analysis"
+      - "get_fundamental_growth_rate"
+      - "get_graham_criteria"
+      - "get_internal_growth_rate"
+      - "get_magic_formula"
+      - "get_mohanram_g_score"
+      - "get_montier_c_score"
+      - "get_nissim_penman_decomposition"
+      - "get_piotroski_score"
+      - "get_quality_score"
+      - "get_return_decomposition"
+      - "get_rule_of_40"
+      - "get_sustainable_growth_rate"
+      - "get_value_score"
 
   - tool_name:    "performance"
     display_name: "Performance Metrics"
-    description:  "Risk-adjusted performance of tickers against the benchmark: returns (cumulative, log, excess, trailing, calendar), Sharpe ratio (standard, smart, Lo, adjusted, probabilistic, deflated; its standard error, difference test and minimum track record length), Sortino, Calmar, Sterling, Burke, Treynor, M2, Omega, information ratio, tracking error, alpha and beta (also Blume, Vasicek, Dimson, bull and bear), CAPM, capture ratios, win rate, Kelly criterion, return statistics, Fama-French and Carhart factor models (region= for Ken French's regional factors), style analysis, beta-implied returns ('the largest stock-specific fall since'), bootstrap statistics, forecast cone, backtest overfitting and more. Requires tickers='AAPL,MSFT'. Results are per period (weekly, monthly, quarterly or yearly); period='daily' needs rolling=N (e.g. rolling=60) except for the indicators that are daily by default. rolling=N gives a rolling N-period value over the full history. Sharpe, Sortino and similar ratios are per observation (per day within the period) unless annualize=true. Returns start from the first close on or after start_date: for a year-to-date return set start_date to the last trading day of the previous year. get_factor_analysis measures the predictive power of the metrics across ten or more tickers. method='lo' needs 30 or more returns per period; get_beta_implied_return needs start_date two or more years back. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Risk-adjusted performance of tickers against the benchmark: returns (cumulative, log, excess, trailing, calendar), Sharpe ratio (standard, smart, Lo, adjusted, probabilistic, deflated; its standard error, difference test and minimum track record length), Sortino, Calmar, Sterling, Burke, Treynor, M2, Omega, information ratio, tracking error, alpha and beta (also Blume, Vasicek, Dimson, Frazzini-Pedersen, Fama's total risk beta, bull and bear), upside potential and Farinelli-Tibiletti ratio, CAPM, capture ratios, win rate, Kelly criterion, return statistics, Fama-French, Carhart and q-factor (model='q', 'q5') models (region= for Ken French's regional factors) and the GRS test of their joint alphas, liquidity (Pastor-Stambaugh) and broker-dealer leverage betas, style analysis, beta-implied returns ('the largest stock-specific fall since'), return signals per month (momentum 12-2, 6-2 and 12-7, short, medium and long-term reversal, Heston-Sadka seasonality, MAX, 52-week high ratio, residual momentum, information discreteness, time series momentum; a year of history first, residual momentum three, long-term reversal and seasonality five), bootstrap statistics, forecast cone, backtest overfitting and more. Requires tickers='AAPL,MSFT'. Results are per period (weekly, monthly, quarterly or yearly); period='daily' needs rolling=N (e.g. rolling=60) except for the indicators that are daily by default. rolling=N gives a rolling N-period value over the full history. Sharpe, Sortino and similar ratios are per observation (per day within the period) unless annualize=true. Returns start from the first close on or after start_date: for a year-to-date return set start_date to the last trading day of the previous year. get_factor_analysis measures the predictive power of the metrics across ten or more tickers. method='lo' needs 30 or more returns per period; get_beta_implied_return needs start_date two or more years back, liquidity beta three, leverage beta five."
     module_name:  "performance"
     category:     "ticker"
     risk_free_rate: true
+    currency:     true
 
   - tool_name:    "risk"
     display_name: "Risk Metrics"
-    description:  "Risk measures of tickers' returns: VaR and CVaR (historic, gaussian, Cornish-Fisher, Student-t, EVT, kernel and GARCH; spectral CVaR), the EVT tail fit and mean excess, EVaR, entropic risk, VaR backtests (Kupiec, Christoffersen and more; Acerbi-Szekely for the CVaR), GARCH models (get_garch, forecasts, parameters, news impact, simulation; EGARCH, AVGARCH and realized GARCH are not available on this server), drawdowns (maximum, duration, recovery, series, table, statistics, DaR, CDaR, EDaR, Ulcer and Pain index), skewness, kurtosis, downside and upside deviation, partial, central and L-moments, Gini and tail measures, volatility estimators (Parkinson, Garman-Klass, Yang-Zhang and more), excess and idiosyncratic volatility, memory and chaos measures (Hurst, fractal dimension, Lyapunov), copulas and tail dependence, systemic risk (CoVaR, MES, SRISK, against the benchmark or market_ticker=) and market liquidity (Amihud, price impact, Roll and bid-ask spreads, turnover, VPIN). VaR, CVaR, drawdowns and worst realizations are returns, negative for a loss. Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history. get_factor_analysis measures the predictive power of risk metrics across ten or more tickers (a negative IC for volatility is the low-volatility anomaly). How unusual a move is: the econometrics tool's get_move_significance. get_srisk is meant for financial firms; get_vpin is daily (limit=-1 for the latest). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Risk measures of tickers' returns: VaR and CVaR (historic, gaussian, Cornish-Fisher, Student-t, EVT, kernel, GARCH and filtered historic, and the expectile VaR; spectral CVaR), the EVT tail fit and mean excess, EVaR, entropic risk, VaR backtests (Kupiec, Christoffersen and more; Acerbi-Szekely for the CVaR), drawdowns (maximum, duration, recovery, series, table, statistics, DaR, CDaR, EDaR, Ulcer and Pain index), skewness, kurtosis, partial, central and L-moments, Gini and tail measures (Hill, Pickands and moment tail index), memory and chaos measures (Hurst, fractal dimension, Lyapunov). VaR, CVaR, drawdowns and worst realizations are returns, negative for a loss. Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history. get_factor_analysis measures the predictive power of risk metrics across ten or more tickers (a negative IC for volatility is the low-volatility anomaly). Volatility and GARCH models are in volatility_models, market liquidity and idiosyncratic risk in market_liquidity, copulas and systemic risk in systemic_risk. How unusual a move is: the econometrics tool's get_move_significance. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "risk"
     category:     "ticker"
     risk_free_rate: true
+    currency:     true
+    # The market liquidity and dependence measures are the market_liquidity and
+    # systemic_risk tools, so each tool stays within the size of one tool in the listing;
+    # a new method goes in one of the three lists.
+    method_override:
+      - "get_acerbi_szekely_test"
+      - "get_autocorrelation"
+      - "get_average_drawdown"
+      - "get_central_moment"
+      - "get_coefficient_of_variation"
+      - "get_component_value_at_risk"
+      - "get_conditional_drawdown_at_risk"
+      - "get_conditional_expected_drawdown"
+      - "get_conditional_value_at_risk"
+      - "get_correlation_dimension"
+      - "get_drawdown_at_risk"
+      - "get_drawdown_series"
+      - "get_drawdown_statistics"
+      - "get_drawdown_table"
+      - "get_entropic_drawdown_at_risk"
+      - "get_entropic_risk_measure"
+      - "get_entropic_value_at_risk"
+      - "get_expected_quadratic_shortfall"
+      - "get_factor_analysis"
+      - "get_fractal_dimension"
+      - "get_generalized_pareto_fit"
+      - "get_gini_mean_difference"
+      - "get_higher_moment_coherent_risk"
+      - "get_hill_estimator"
+      - "get_hurst_exponent"
+      - "get_kurtosis"
+      - "get_l_moment"
+      - "get_l_moment_risk_measure"
+      - "get_lyapunov_exponent"
+      - "get_marginal_value_at_risk"
+      - "get_maximum_drawdown"
+      - "get_maximum_drawdown_duration"
+      - "get_maximum_drawdown_recovery_time"
+      - "get_mean_absolute_deviation"
+      - "get_mean_excess_function"
+      - "get_pain_index"
+      - "get_partial_moment"
+      - "get_return_distribution"
+      - "get_risk_range"
+      - "get_skewness"
+      - "get_skewness_kurtosis_ratio"
+      - "get_tail_gini"
+      - "get_tail_ratio"
+      - "get_ulcer_index"
+      - "get_value_at_risk"
+      - "get_var_backtest"
+      - "get_variance"
+      - "get_worst_realization"
+
+  - tool_name:    "market_liquidity"
+    display_name: "Market Liquidity"
+    description:  "Market liquidity and idiosyncratic risk of tickers from their prices and volumes: Amihud, also over up or down days with method=, price impact (Kyle, Amihud, Hasbrouck, Roll, Pastor-Stambaugh, Amivest, return-to-turnover, invariance, Martin, Hui-Heubel), Roll and bid-ask spreads (EDGE, Corwin-Schultz, Abdi-Ranaldo, Fong-Holden-Trzcinka), turnover and its volatility, zero-return and zero-volume days and Liu's measure, Hou-Moskowitz price delay, VPIN, and idiosyncratic volatility and skewness against the Fama-French, CAPM or q-factor models (model=). Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history. get_vpin is daily (limit=-1 for the latest)."
+    module_name:  "risk"
+    index_category: "risk"
+    category:     "ticker"
+    risk_free_rate: true
+    currency:     true
+    method_override:
+      - "get_amihud_illiquidity"
+      - "get_price_impact"
+      - "get_roll_spread"
+      - "get_bid_ask_spread"
+      - "get_bekker_parkinson_volatility"
+      - "get_share_turnover"
+      - "get_idiosyncratic_skewness"
+      - "get_idiosyncratic_volatility"
+      - "get_vpin"
+      - "get_zero_trading_days"
+      - "get_price_delay"
+
+  - tool_name:    "volatility_models"
+    display_name: "Volatility Models"
+    description:  "Volatility of tickers' returns: GARCH models (get_garch, forecasts, parameters, news impact, simulation; EGARCH, AVGARCH and realized GARCH are not available on this server), realized variance and jump tests, the HAR-RV forecast, EWMA volatility, volatility estimators (Parkinson, Garman-Klass, Yang-Zhang and more), downside and upside deviation, excess volatility and the skewness of volatility. Requires tickers='AAPL,MSFT'. period='daily' gives a value over the whole range; weekly, monthly, quarterly or yearly a value per period, and rolling=N a rolling value over the full history."
+    module_name:  "risk"
+    index_category: "risk"
+    category:     "ticker"
+    risk_free_rate: true
+    currency:     true
+    method_override:
+      - "get_garch"
+      - "get_garch_forecast"
+      - "get_garch_parameters"
+      - "get_news_impact_curve"
+      - "get_garch_simulation"
+      - "get_volatility"
+      - "get_har_rv_forecast"
+      - "get_excess_volatility"
+      - "get_downside_deviation"
+      - "get_upside_deviation"
+      - "get_volatility_skewness"
+      - "get_ewma_volatility"
+
+  - tool_name:    "systemic_risk"
+    display_name: "Systemic Risk"
+    description:  "Dependence and systemic risk of tickers' returns: copulas (parameters, best fit, simulation) and tail dependence, CoVaR, marginal expected shortfall and SRISK against the benchmark or market_ticker=, and the absorption ratio and financial turbulence of the tickers as one set (daily, needing two to three years of history). Requires tickers='AAPL,MSFT'. get_srisk is meant for financial firms."
+    module_name:  "risk"
+    index_category: "risk"
+    category:     "ticker"
+    risk_free_rate: true
+    currency:     true
+    method_override:
+      - "get_tail_dependence_coefficient"
+      - "get_copula_parameters"
+      - "get_copula_simulation"
+      - "get_best_fitting_copula"
+      - "get_covar"
+      - "get_marginal_expected_shortfall"
+      - "get_srisk"
+      - "get_absorption_ratio"
+      - "get_financial_turbulence"
 
   - tool_name:    "econometrics"
-    display_name: "Econometrics Tests"
-    description:  "Statistics and econometrics of price or return series: unit root, stationarity and bubble tests, fractional differencing, cointegration, Granger causality, VAR, VECM and ARIMA forecasts, regressions (OLS, WLS, GLS, quantile, logit/probit, IV, Fama-MacBeth, panels), causal designs (difference-in-differences, event study, regression discontinuity, synthetic control, matching), diagnostics, forecast comparison and tests, rolling statistics, entropy, regimes and breaks, pairs trading, and how unusual a value or move is: get_move_significance ('the biggest fall since'), get_level_significance (percentile, highest since, change since start_date, largest drawdown) and get_streaks. Requires tickers='AAPL,MSFT', or series= to analyze other tools' indicators instead: references separated by ';', each tool:indicator:tickers-or-countries with an optional :column, e.g. 'macroeconomics:get_inflation_rate:United States' or 'rates:get_government_bond_yield_curve:United States:10Y'; each becomes a series named after its ticker or country, which dependent_ticker and independent_tickers name. changes='difference' suits rates. get_move_significance needs a start_date a year or more back. spread_over= measures every series minus one of them. search_metrics with an indicator's name gives its parameters, options and defaults."
+    display_name: "Econometrics"
+    description:  "Econometric models of any series: regressions (OLS to panels, IV, Fama-MacBeth, cointegrating), VAR (with lag selection), VECM, ARIMA, exponential smoothing and Theta forecasts, seasonal (STL) and trend-cycle (unobserved components) decompositions, spectral density and coherence, local projections, regimes, connectedness, entropy, pairs trading and how unusual a value or move is: get_move_significance ('the biggest fall since'), get_level_significance (percentile, highest since, drawdown) and get_streaks (runs=true: all runs). Hypothesis tests are in the statistical_tests tool, causal designs in causal_inference. Requires tickers='AAPL,MSFT', or series= for other tools' indicators: tool:indicator:tickers-or-countries[:column] split by ';', e.g. 'rates:get_government_bond_yield_curve:United States:10Y', named after each ticker or country. changes='difference' suits rates. get_move_significance needs a start_date over a year back. spread_over= subtracts one series from the others."
     module_name:  "econometrics"
     category:     "ticker"
     basket:       true
+    # The hypothesis tests are the statistical_tests tool, so each tool stays within the
+    # size of one tool in the listing; a new method goes in one of the two lists.
+    method_override:
+      - "get_arima_forecast"
+      - "get_binary_choice_regression"
+      - "get_coherence"
+      - "get_cointegrating_regression"
+      - "get_connectedness"
+      - "get_correlation"
+      - "get_dcc_garch"
+      - "get_entropy"
+      - "get_exponential_smoothing_forecast"
+      - "get_fama_macbeth_regression"
+      - "get_fixed_effects"
+      - "get_forecast_error"
+      - "get_fractional_difference"
+      - "get_gls"
+      - "get_hjorth_parameters"
+      - "get_impulse_response_function"
+      - "get_iv_2sls"
+      - "get_lempel_ziv_complexity"
+      - "get_level_significance"
+      - "get_linear_regression"
+      - "get_local_projections"
+      - "get_markov_regime_switching"
+      - "get_mean_absolute_deviation"
+      - "get_minimum_fractional_difference"
+      - "get_move_significance"
+      - "get_ols"
+      - "get_optimal_trading_rule"
+      - "get_out_of_sample_validation"
+      - "get_pairs_trading"
+      - "get_percent_rank"
+      - "get_percentile"
+      - "get_quantile_regression"
+      - "get_random_effects"
+      - "get_rolling_connectedness"
+      - "get_seasonal_decomposition"
+      - "get_slope"
+      - "get_spectral_density"
+      - "get_standard_error"
+      - "get_streaks"
+      - "get_time_varying_beta"
+      - "get_unobserved_components"
+      - "get_var_forecast"
+      - "get_var_lag_order"
+      - "get_variance_decomposition"
+      - "get_vecm_forecast"
+      - "get_vif"
+      - "get_window_change_by_year"
+      - "get_wls"
+      - "get_z_score"
+
+  - tool_name:    "statistical_tests"
+    display_name: "Statistical Tests"
+    description:  "Hypothesis tests on any series: unit root (ADF to DF-GLS and Ng-Perron, KPSS), bubble and cointegration tests (Engle-Granger, Gregory-Hansen, Johansen and its restrictions, ARDL bounds), Granger causality, normality, runs, BDS, variance ratio and long memory tests, autocorrelation, heteroskedasticity and ARCH, specification (RESET, Hausman, Wald, F, likelihood ratio, non-nested J, Cox and encompassing), VAR residual diagnostics, stability and breaks (Chow, CUSUM, Nyblom, structural breaks, change points), forecast comparison (Diebold-Mariano, Clark-West, Mincer-Zarnowitz, model confidence set), data snooping of the tickers against the benchmark (Reality Check, SPA, StepM) and two-sample tests. Requires tickers='AAPL,MSFT', or series= for other tools' indicators: tool:indicator:tickers-or-countries[:column] split by ';', e.g. 'rates:get_government_bond_yield_curve:United States:10Y', named after each ticker or country. changes='difference' suits rates."
+    module_name:  "econometrics"
+    index_category: "econometrics"
+    category:     "ticker"
+    basket:       true
+    method_override:
+      - "get_arch_lm_test"
+      - "get_ardl_bounds_test"
+      - "get_bds_test"
+      - "get_berkowitz_test"
+      - "get_bubble_episodes"
+      - "get_bubble_test"
+      - "get_change_points"
+      - "get_chow_dickey_fuller_test"
+      - "get_chow_test"
+      - "get_clark_west_test"
+      - "get_cusum_test"
+      - "get_data_snooping_test"
+      - "get_diebold_mariano_test"
+      - "get_directional_accuracy_test"
+      - "get_durbin_watson_test"
+      - "get_engle_granger_cointegration"
+      - "get_f_test"
+      - "get_gmm_moment_test"
+      - "get_granger_causality"
+      - "get_hausman_test"
+      - "get_hausman_wu_test"
+      - "get_heteroskedasticity_test"
+      - "get_hong_li_test"
+      - "get_jarque_bera_test"
+      - "get_johansen_cointegration"
+      - "get_johansen_restriction_test"
+      - "get_kpss_test"
+      - "get_likelihood_ratio_test"
+      - "get_ljung_box_test"
+      - "get_long_memory_test"
+      - "get_mincer_zarnowitz_test"
+      - "get_model_confidence_set"
+      - "get_normality_test"
+      - "get_nyblom_test"
+      - "get_pearson_goodness_of_fit_test"
+      - "get_ramsey_reset_test"
+      - "get_runs_test"
+      - "get_sign_bias_test"
+      - "get_structural_breaks"
+      - "get_two_sample_t_test"
+      - "get_unit_root_test"
+      - "get_variance_ratio_test"
+      - "get_wald_test"
+      - "get_var_diagnostics"
+      - "get_non_nested_test"
+
+  - tool_name:    "causal_inference"
+    display_name: "Causal Inference"
+    description:  "Causal designs on any series: the effect of an event or treatment by difference-in-differences (treated_tickers, control_tickers, treatment_date), an event study of abnormal returns around event_date, synthetic control (treated_ticker, donor_tickers, treatment_period), regression discontinuity (running_variable_ticker, cutoff) and propensity score matching (treatment_ticker, covariate_tickers). Requires tickers='AAPL,MSFT', or series= for other tools' indicators: tool:indicator:tickers-or-countries[:column] split by ';', e.g. 'rates:get_government_bond_yield_curve:United States:10Y', named after each ticker or country. changes='difference' suits rates."
+    module_name:  "econometrics"
+    index_category: "econometrics"
+    category:     "ticker"
+    basket:       true
+    method_override:
+      - "get_difference_in_differences"
+      - "get_event_study"
+      - "get_propensity_score_matching"
+      - "get_regression_discontinuity"
+      - "get_synthetic_control"
 
   - tool_name:    "etf"
     display_name: "ETF Analysis"
-    description:  "ETFs and other funds: holdings (the 25 largest by weight unless limit= says otherwise), sector and country weightings, information, profile (expense ratio, assets, NAV, premium or discount), tracking against benchmark_ticker (the fund's index or another fund of it), concentration (merge_share_classes=true counts GOOGL and GOOG as one, also in holdings), overlap and active share between funds, look-through valuation, liquidity, the contribution of each holding or sector to the return (and its share of it) and the return without some holdings (exclude=). Requires tickers='VOO,QQQ'; tickers that are not a fund return no data. The holdings carry no sector or country: use the weightings or the Finance Database server. get_contribution and get_return_excluding price the holdings one request each (holdings= limits that). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "ETFs and other funds: holdings (the 25 largest by weight unless limit= says otherwise), sector and country weightings, information, profile (expense ratio, assets, NAV, premium or discount), tracking against benchmark_ticker (the fund's index or another fund of it), concentration (merge_share_classes=true counts GOOGL and GOOG as one, also in holdings), overlap and active share between funds, look-through valuation, liquidity, the contribution of each holding or sector to the return (and its share of it) and the return without some holdings (exclude=). Requires tickers='VOO,QQQ'; tickers that are not a fund return no data. get_holders is the reverse of the holdings: the ETFs and funds that hold tickers='AAPL', the most shares first (the first 25 unless limit= says otherwise). The holdings carry no sector or country: use the weightings or the Finance Database server. get_contribution and get_return_excluding price the holdings one request each (holdings= limits that). search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "etf"
     category:     "ticker"
+    currency:     true
 
   - tool_name:    "portfolio"
     display_name: "Portfolio Construction"
-    description:  "Portfolio construction for two or more tickers: optimal weights (minimum variance, maximum Sharpe, mean-variance, risk parity, hierarchical risk parity, HERC, NCO, Schur, inverse volatility, maximum diversification, maximum Omega, mean-risk with CVaR, CDaR and drawdowns, worst-case and distributionally robust, Black-Litterman, minimum tracking error, growth optimal, resampled, stacking, critical line), the efficient frontier and a walk-forward backtest of the optimizers; for given weights (weights={'AAPL': 0.6, 'MSFT': 0.4}, equal when omitted): risk and factor risk contributions (also through time with rolling=, e.g. 252 days), factor and Brinson attribution, risk metrics, stress tests, look-through exposure, diversification and a discrete allocation in whole shares; and the estimates behind them (expected returns, covariance, codependence, clusters, co-moments, entropy pooling, factor loadings, estimation uncertainty). The optimizers take bounds (minimum_weight=, maximum_weight=, sector_bounds=, country_bounds=), net_exposure= and gross_exposure= for long-short, current_weights= with maximum_turnover=, expected_returns= and covariance= estimators. Given weights that sum to less than one hold the rest as cash at the risk free rate (above one, borrowed). Prices and returns are in each asset's own listing currency, not converted; the discrete allocation needs assets in one currency. Weights, returns and volatilities are annualized decimals. To follow a portfolio held over time, use portfolio_performance. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Portfolio construction for two or more tickers: optimal weights (minimum variance, maximum Sharpe, mean-variance, risk parity, hierarchical risk parity, HERC, NCO, Schur, inverse volatility, maximum diversification, maximum Omega, mean-risk with CVaR, CDaR and drawdowns, worst-case and distributionally robust, Black-Litterman, minimum tracking error, growth optimal, resampled, stacking, critical line), the efficient frontier and a walk-forward backtest of the optimizers; for given weights (weights={'AAPL': 0.6, 'MSFT': 0.4}, equal when omitted): risk and factor risk contributions (also through time with rolling=, e.g. 252 days), factor and Brinson attribution, risk metrics, stress tests, look-through exposure, diversification and a discrete allocation in whole shares; and the estimates behind them (expected returns, covariance, codependence, clusters, co-moments, entropy pooling, factor loadings, estimation uncertainty). The optimizers take bounds (minimum_weight=, maximum_weight=, sector_bounds=, country_bounds=), net_exposure= and gross_exposure= for long-short, current_weights= with maximum_turnover=, expected_returns= and covariance= estimators. Given weights that sum to less than one hold the rest as cash at the risk free rate (above one, borrowed). Prices and returns are in each asset's own listing currency unless currency= (e.g. 'EUR') converts them to that of the investor; the discrete allocation needs assets in one currency. Weights, returns and volatilities are annualized decimals. To follow a portfolio held over time, use portfolio_performance. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "portfolio"
     category:     "ticker"
     risk_free_rate: true
+    currency:     true
 
   - tool_name:    "portfolio_performance"
     display_name: "Portfolio Performance"
@@ -1107,7 +1503,7 @@ tool_groups:
   # All government debt, deficit, expenditure, revenue, tax, and trust metrics.
   - tool_name:       "government"
     display_name:    "Government & Fiscal Metrics"
-    description:     "Government finances by country: debt, deficit, expenditure, revenue and tax revenue (yearly, millions of national currency; level= the level of government), interest expenditure (quarterly unless period='yearly'), expenditure by function (COFOG, functions= e.g. 'Defence,Health') and trust in government. Requires countries='United States,Germany'; never tickers=. Ratios are decimal fractions (0.04 is 4% of GDP). rolling=N smooths and trailing=N sums the series. Interest expenditure covers about 40 economies (not Japan or China). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Government finances by country: debt, deficit, expenditure, revenue and tax revenue (yearly, millions of national currency; level= the level of government), interest expenditure (quarterly unless period='yearly'), expenditure by function (COFOG, functions= e.g. 'Defence,Health'), debt dynamics (r - g, the effective interest rate and the debt-stabilizing primary balance) and trust in government. Requires countries='United States,Germany'; never tickers=. Ratios are decimal fractions (0.04 is 4% of GDP). rolling=N smooths and trailing=N sums the series. Interest expenditure covers about 40 economies (not Japan or China). search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "economics"
     category:        "standalone"
     index_category:  "government"
@@ -1127,6 +1523,7 @@ tool_groups:
       - "get_government_interest_expenditure_to_revenue_ratio"
       - "get_government_expenditure_by_function"
       - "get_government_expenditure_by_function_to_gdp_ratio"
+      - "get_government_debt_dynamics"
       - "get_trust_in_government"
 
   # ── Economics: General Macroeconomic Indicators ──────────────────────────
@@ -1134,10 +1531,11 @@ tool_groups:
   # confidence indices, house/rent prices, exchange rates, share prices.
   - tool_name:       "macroeconomics"
     display_name:    "General Economy"
-    description:     "Macroeconomic data by country: GDP and its growth, consumption, investment, trade, CPI and inflation (with core and components), producer, export and import prices, purchasing power, confidence, house, rent and commercial real estate prices, exchange rates (each currency per US dollar; for a pair such as EURUSD use market_data), money supply, savings and household debt, output gap, real interest rates, crisis indicators, credit gaps and debt service, international investment position, reserves, capacity utilization, commodity prices, futures curves and term structure, chokepoint transits, implied volatility indices, regulators' stress test scenarios and a pension scenario set, long-run asset returns, the Bank of England's millennium of data, US-only series (industrial production, recessions, retail sales, housing starts, real personal income) and the economic calendar (High impact releases from 23 days back to 7 ahead unless impact=, events= or start_date/end_date say otherwise; keep it to a few weeks). Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Every rate and ratio is a decimal fraction, not a percentage: an inflation rate of 4.1% comes back as 0.041; multiply by 100 to present percentages. rolling=N smooths and trailing=N sums the series. Several need no countries (commodity prices and futures, chokepoint transits, Shiller data, supply chain pressure, implied volatility). get_long_run_asset_returns requires accept_licence=true (non-commercial licence); get_millennium_of_macroeconomic_data needs an early start_date (e.g. '1700-01-01'); the first call of get_scenario_set takes one to two minutes. China's producer prices: get_economic_calendar with events='Producer Price'. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Macroeconomic data by country: GDP and its growth, consumption, investment, trade, CPI and inflation (with core and components, US PCE and core PCE, horizon= for 3- or 6-month annualized; Cleveland Fed median and trimmed-mean CPI), producer, export and import prices, terms of trade, purchasing power, confidence, house, rent and commercial real estate prices (price-to-income and price-to-rent with measure=), exchange rates (each currency per US dollar; for a pair such as EURUSD use market_data), money supply (method= velocity or excess growth), savings and household debt, output gap, US corporate profits, real interest rates (natural_rate_gap=true for the gap to r-star), crisis indicators, credit gaps, credit impulse and debt service, international investment position, reserves, capacity utilization, commodity prices, futures curves and term structure, chokepoint transits, implied volatility indices, financial stress (OFR) and conditions (Chicago Fed NFCI, ANFCI) indices, economic policy uncertainty and geopolitical risk indices, regulators' stress test scenarios and a pension scenario set, long-run asset returns, Shiller's data with the Excess CAPE Yield and the equity-bond yield gap (Fed model), Damodaran's implied equity risk premium of the S&P 500 (monthly or yearly), the Bank of England's millennium of data, US-only series (industrial production, the Chicago Fed National Activity Index, the Atlanta Fed's GDPNow nowcast, recessions, retail sales, housing starts, real personal income) and the economic calendar (High impact releases from 23 days back to 7 ahead unless impact=, events= or start_date/end_date say otherwise; keep it to a few weeks). Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Every rate and ratio is a decimal fraction, not a percentage: an inflation rate of 4.1% comes back as 0.041; multiply by 100 to present percentages. rolling=N smooths and trailing=N sums the series. Several need no countries (commodity prices and futures, chokepoint transits, Shiller data and the yields from it, the implied equity risk premium, supply chain pressure, implied volatility, the OFR, NFCI and national activity indices, GDPNow); the NFCI, national activity index and GDPNow require a FRED API key. get_long_run_asset_returns requires accept_licence=true (non-commercial licence); get_millennium_of_macroeconomic_data needs an early start_date (e.g. '1700-01-01'); the first call of get_scenario_set takes one to two minutes. China's producer prices: get_economic_calendar with events='Producer Price'. point_in_time=true (with a FRED API key) gives the US series of FRED as first published, indexed by the day each was published, for backtests: CPI and inflation, producer, export and import prices, retail sales, industrial production, housing starts, real personal income, the recession indicator, commercial real estate prices, the Chicago Fed indices and GDPNow; other indicators and countries are left out. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "economics"
     category:        "standalone"
     index_category:  "macroeconomics"
+    point_in_time:   true
     method_override:
       - "get_business_confidence_index"
       - "get_composite_leading_indicator"
@@ -1158,11 +1556,15 @@ tool_groups:
       - "get_gross_domestic_product_deflator"
       - "get_gross_domestic_product_growth"
       - "get_shiller_stock_market_data"
+      - "get_excess_cape_yield"
+      - "get_implied_equity_risk_premium"
+      - "get_equity_bond_yield_gap"
       - "get_supply_chain_pressure_index"
       - "get_house_prices"
       - "get_imports"
       - "get_imports_to_gdp_ratio"
       - "get_inflation_rate"
+      - "get_underlying_inflation"
       - "get_purchasing_power"
       - "get_investment"
       - "get_investment_to_gdp_ratio"
@@ -1186,6 +1588,9 @@ tool_groups:
       - "get_credit_to_gdp_gap"
       - "get_debt_service_ratio"
       - "get_credit_to_gdp_ratio"
+      - "get_credit_impulse"
+      - "get_terms_of_trade"
+      - "get_corporate_profits"
       - "get_commodity_forward_curve"
       - "get_commodity_prices"
       - "get_chokepoint_transits"
@@ -1200,6 +1605,12 @@ tool_groups:
       - "get_real_gross_domestic_product_per_capita"
       - "get_trade_balance"
       - "get_implied_volatility"
+      - "get_ofr_financial_stress_index"
+      - "get_financial_conditions_index"
+      - "get_national_activity_index"
+      - "get_gdp_nowcast"
+      - "get_economic_policy_uncertainty"
+      - "get_geopolitical_risk_index"
       - "get_stress_test_scenario"
       - "get_long_run_asset_returns"
       - "get_millennium_of_macroeconomic_data"
@@ -1213,7 +1624,7 @@ tool_groups:
   # BOTH tickers= and countries= are accepted.
   - tool_name:       "environment"
     display_name:    "Environment & ESG"
-    description:     "Environmental and ESG data: ESG scores per company (tickers='AAPL'), carbon emissions and renewable energy per country (countries='United States'), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Environmental and ESG data: ESG scores and ESG risk ratings with the industry rank per company (tickers='AAPL'), carbon emissions and renewable energy per country (countries='United States'), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "mixed"
     category:        "mixed"
     index_category:  "environment"
@@ -1223,6 +1634,7 @@ tool_groups:
       - "get_carbon_price"
       - "get_climate_scenario"
       - "get_esg_scores"
+      - "get_esg_ratings"
     method_to_module:
       get_carbon_footprint:
         module:   "economics"
@@ -1239,15 +1651,19 @@ tool_groups:
       get_esg_scores:
         module:   "toolkit"
         category: "toolkit"
+      get_esg_ratings:
+        module:   "toolkit"
+        category: "toolkit"
 
   # ── Economics: Jobs & Society ────────────────────────────────────────────
   # Unemployment, labour productivity, population, poverty, income inequality.
   - tool_name:       "jobs"
     display_name:    "Jobs & Society"
-    description:     "Labour and social data by country: unemployment and job vacancy rates, labour productivity, unit labour costs, population, poverty, income inequality and life tables (one or two countries at a time), and US-only series (jobless claims, insured unemployment, nonfarm payrolls) that return a 'United States' column whatever countries= says. Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Rates are decimal fractions. rolling=N smooths and trailing=N sums the series. The US job vacancy and payroll history beyond three years needs a FRED API key. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Labour and social data by country: unemployment and job vacancy rates, the unemployment gap to the CBO natural rate (gap=true, US, FRED API key), labour market tightness (vacancies per unemployed), Okun's law (window= for a rolling one), wage growth (US hourly earnings, Eurostat labour cost index; real=true after inflation), labour force participation and employment-to-population, the labour income share, the Sahm rule recession indicator (monthly, per country), labour productivity, unit labour costs, population, poverty, income inequality and life tables (one or two countries at a time), and US-only series (jobless claims, insured unemployment, nonfarm payrolls) that return a 'United States' column whatever countries= says. Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Rates are decimal fractions. rolling=N smooths and trailing=N sums the series. The US job vacancy and payroll history beyond three years needs a FRED API key. point_in_time=true (with a FRED API key) gives US payrolls, jobless claims, the insured unemployment rate and the job vacancy rate as first published, indexed by the day each was published; other indicators and countries are left out. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "economics"
     category:        "standalone"
     index_category:  "jobs"
+    point_in_time:   true
     method_override:
       - "get_income_inequality"
       - "get_labour_productivity"
@@ -1255,7 +1671,13 @@ tool_groups:
       - "get_population_statistics"
       - "get_poverty_rate"
       - "get_unemployment_rate"
+      - "get_sahm_rule"
       - "get_job_vacancy_rate"
+      - "get_labour_market_tightness"
+      - "get_okuns_law"
+      - "get_wage_growth"
+      - "get_labour_force_participation"
+      - "get_labour_share"
       - "get_life_table"
       - "get_nonfarm_payrolls"
       - "get_initial_jobless_claims"
@@ -1269,10 +1691,11 @@ tool_groups:
   # All indicators use countries= (both modules are CATEGORY_STANDALONE).
   - tool_name:       "rates"
     display_name:    "Interest Rates"
-    description:     "Interest rates by country: central bank policy rates, overnight rates (€STR, SONIA, TONA, SOFR), short and long-term rates, government bond yields and full yield curves, the US Treasury par curve, curve analytics (zero-coupon bootstrap, Nelson-Siegel-Svensson, carry and roll-down, principal components, short rate models and simulations), real yields, breakeven and expected inflation, yield decomposition, term premium, Treasury auctions, mortgage rates and the lock-in of outstanding mortgages, corporate bond yields and spreads (ICE BofA, HQM, Moody's, excess bond premium), EIOPA and Bank of England curves, rating transitions, default rates and financial stress. Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise; keep the date range short for daily curves (one country is up to 15 maturities a day) or use period='monthly'. All rates and spreads are decimals (0.0077 is 77 basis points). The Moody's and ICE BofA series need a FRED API key. Keep the range of get_treasury_auctions short; get_default_rates is slow the first time (about 30 seconds per year); CIR needs a short rate above zero throughout (short_rate='6M' for the US). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:     "Interest rates by country: central bank policy rates and Taylor rule rates (yearly; method= original, balanced or inertial), overnight rates (€STR, SONIA, TONA, SOFR), short and long-term rates, government bond yields and full yield curves, the US Treasury par curve, curve analytics (zero-coupon bootstrap, Nelson-Siegel-Svensson, carry and roll-down, principal components, short rate models and simulations), real yields, breakeven and expected inflation (professional forecasters, the Cleveland Fed model, and US households from the New York Fed's Survey of Consumer Expectations), yield decomposition, term premium (ACM, Kim-Wright), the Federal Reserve Board's Gürkaynak-Sack-Wright nominal and TIPS zero curves with Svensson parameters, the natural rate of interest (r-star: Holston-Laubach-Williams for the US, Canada and the euro area, Laubach-Williams for the US), central bank balance sheets (total assets of the Fed, Eurosystem, Bank of Japan, Bank of England, Bank of Canada and RBA in millions of local currency), US net liquidity (Fed total assets less the Treasury General Account and the overnight reverse repo, daily), the New York Fed's yield curve recession probability (US, no countries needed), Treasury auctions, mortgage rates and the lock-in of outstanding mortgages, corporate bond yields and spreads (ICE BofA, HQM, Moody's, excess bond premium), EIOPA and Bank of England curves, rating transitions, default rates and financial stress. Requires countries='United States,Germany'; never tickers=. Each indicator comes at the highest frequency it is published at unless period= says otherwise; keep the date range short for daily curves (one country is up to 15 maturities a day) or use period='monthly'. All rates and spreads are decimals (0.0077 is 77 basis points). The Moody's and ICE BofA series need a FRED API key. Keep the range of get_treasury_auctions short; get_default_rates is slow the first time (about 30 seconds per year); CIR needs a short rate above zero throughout (short_rate='6M' for the US). point_in_time=true (with a FRED API key) gives the 30-year mortgage rate and get_yield_curve_recession_probability as first published, indexed by the day each was published; other indicators are left out. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:     "mixed"
     category:        "mixed"
     index_category:  "rates"
+    point_in_time:   true
     method_override:
       - "get_central_bank_policy_rate"
       - "get_short_term_interest_rate"
@@ -1294,6 +1717,8 @@ tool_groups:
       - "get_term_premium"
       - "get_eiopa_risk_free_rate"
       - "get_bank_of_england_yield_curve"
+      - "get_federal_reserve_yield_curve"
+      - "get_federal_reserve_svensson_parameters"
       - "get_corporate_borrowing_cost"
       - "get_corporate_bond_yields"
       - "get_rating_transition_matrix"
@@ -1304,10 +1729,17 @@ tool_groups:
       - "get_outstanding_mortgage_rates"
       - "get_real_yield_curve"
       - "get_breakeven_inflation_expectations"
+      - "get_model_inflation_expectations"
       - "get_yield_decomposition"
       - "get_inflation_expectations"
       - "get_treasury_rates"
       - "get_yield_curve_slope"
+      - "get_yield_curve_recession_probability"
+      - "get_taylor_rule"
+      - "get_natural_rate_of_interest"
+      - "get_central_bank_balance_sheet"
+      - "get_net_liquidity"
+      - "get_consumer_inflation_expectations"
       - "get_zero_coupon_curve"
       - "get_nelson_siegel_svensson"
       - "get_carry_and_roll_down"
@@ -1376,6 +1808,12 @@ tool_groups:
       get_bank_of_england_yield_curve:
         module:   "fixedincome"
         category: "standalone"
+      get_federal_reserve_yield_curve:
+        module:   "fixedincome"
+        category: "standalone"
+      get_federal_reserve_svensson_parameters:
+        module:   "fixedincome"
+        category: "standalone"
       get_corporate_borrowing_cost:
         module:   "fixedincome"
         category: "standalone"
@@ -1406,6 +1844,9 @@ tool_groups:
       get_breakeven_inflation_expectations:
         module:   "economics"
         category: "standalone"
+      get_model_inflation_expectations:
+        module:   "economics"
+        category: "standalone"
       get_yield_decomposition:
         module:   "economics"
         category: "standalone"
@@ -1416,6 +1857,24 @@ tool_groups:
         module:   "fixedincome"
         category: "standalone"
       get_yield_curve_slope:
+        module:   "economics"
+        category: "standalone"
+      get_yield_curve_recession_probability:
+        module:   "economics"
+        category: "standalone"
+      get_taylor_rule:
+        module:   "economics"
+        category: "standalone"
+      get_natural_rate_of_interest:
+        module:   "economics"
+        category: "standalone"
+      get_central_bank_balance_sheet:
+        module:   "economics"
+        category: "standalone"
+      get_net_liquidity:
+        module:   "economics"
+        category: "standalone"
+      get_consumer_inflation_expectations:
         module:   "economics"
         category: "standalone"
       get_zero_coupon_curve:
@@ -1492,7 +1951,7 @@ tool_groups:
   # ── Discovery ────────────────────────────────────────────────────────────
   - tool_name:    "discovery"
     display_name: "Market Discovery"
-    description:  "Market discovery, without tickers or countries: lists of stocks, ETFs, indices, currencies, commodities and cryptocurrencies, the stock screener (market cap in US dollars; primary_only=true for one listing per company), gainers, losers and most active stocks, sector and industry performance and P/E, index constituents (also on a past date) and their changes, Damodaran's industry statistics, earnings, IPO and split calendars, 8-K filings, insider trades, mergers, and news and press release feeds. The news feeds are the latest articles across the whole market and cannot be narrowed to one company. To screen by classification, use the Finance Database server. The earnings calendar covers the coming week unless start_date/end_date say otherwise. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Market discovery, without tickers or countries: lists of stocks, ETFs, indices, currencies, commodities and cryptocurrencies, the stock screener (market cap in US dollars; primary_only=true for one listing per company), gainers, losers and most active stocks, sector and industry performance and P/E, index constituents (also on a past date) and their changes, Damodaran's industry statistics, earnings, IPO and split calendars, 8-K filings, insider trades, the latest trades of members of Congress (chamber='senate', 'house' or 'both'), mergers, exchange trading hours (and which are open now) and holidays (exchange='NYSE'), the average ESG scores per sector, and news and press release feeds. The news feeds are the latest articles across the whole market and cannot be narrowed to one company. To screen by classification, use the Finance Database server. The earnings calendar covers the coming week unless start_date/end_date say otherwise. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "discovery"
     category:     "discovery"
 
@@ -1500,10 +1959,11 @@ tool_groups:
   # Method list is populated at startup from toolkit_direct_methods above.
   - tool_name:                    "market_data"
     display_name:                 "Raw Financial Data"
-    description:                  "Raw data per ticker: historical prices, income statement, balance sheet and cash flow statement, profile, quote, analyst estimates, price targets, grades and recommendations, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional ownership, short sale volume, short interest with days to cover, earnings call transcripts (the full text of one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Requires tickers='AAPL,MSFT'; currency and crypto pairs as EURUSD or BTCUSD. basket=true adds a 'Total' of the statements. The holdings of funds are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers; get_short_volume is daily short sale volume, get_short_interest the open short positions twice a month. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:                  "Raw data per ticker: historical prices, income statement, balance sheet and cash flow statement, profile, quote, analyst estimates, price targets, grades, recommendations and today's consensus, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional ownership, 13D/13G major holders, mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume, short interest with days to cover, earnings call transcripts (the full text of one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Requires tickers='AAPL,MSFT'; currency and crypto pairs as EURUSD or BTCUSD. basket=true adds a 'Total' of the statements; currency='EUR' gives prices, statements, quotes and estimates in that one currency. The holdings of funds are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers; get_short_volume is daily short sale volume, get_short_interest the open short positions twice a month. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:                  "toolkit"
     index_category:               "market_data"
     category:                     "toolkit"
+    currency:                     true
     use_direct_methods:   true
     basket:               true
 
@@ -1522,7 +1982,7 @@ utility_tools:
     description: "List the tools of a category with their indicator and metric counts."
 
   - tool_name: "search_metrics"
-    description: "Fuzzy keyword search across the indicators of all 1100+ available metrics."
+    description: "Fuzzy keyword search across the indicators of all 1400+ available metrics."
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1549,7 +2009,8 @@ blocked_periods:
 # question gets a focused, token-friendly answer. An explicit value always wins, and
 # the Python methods keep their own defaults. lookback_days/lookahead_days replace the
 # tool's default date range (five years) when the caller left both dates unset. A
-# "tool.*" key applies to every indicator of that tool that takes the parameter.
+# "tool.*" key applies to every indicator of that tool that takes the parameter. A tool
+# split from another (index_category naming it) shares that tool's keys.
 # ──────────────────────────────────────────────────────────────────────────────
 method_defaults:
   # A risk measure per week, month, quarter or year, as the risk tool describes period,
@@ -1600,6 +2061,12 @@ method_defaults:
   # A world equity fund holds well over a thousand assets; the largest 25 are what a
   # question about its exposure needs. limit= asks for more.
   etf.get_holdings:
+    limit: 25
+  # The ETFs holding a large company number in the thousands, and a fund holder list in the
+  # hundreds; the largest 25 are what a question about who holds it needs.
+  etf.get_holders:
+    limit: 25
+  get_mutual_fund_holders:
     limit: 25
   # Every holding is a price request; 500 covers the S&P 500 in full and keeps a world fund
   # of thousands of holdings to its largest. holdings= asks for others.
@@ -1685,6 +2152,9 @@ full_text_methods:
 # ──────────────────────────────────────────────────────────────────────────────
 undated_methods:
   - "etf.get_holdings"
+  - "etf.get_holders"
+  - "market_data.get_mutual_fund_holders"
+  - "market_data.get_analyst_consensus"
   - "etf.get_concentration"
   - "etf.get_overlap"
   - "etf.get_active_share"
@@ -1718,10 +2188,13 @@ countries_optional:
   - "get_breakeven_inflation_expectations"
   - "get_yield_decomposition"
   - "get_inflation_expectations"
+  - "get_natural_rate_of_interest"
+  - "get_central_bank_balance_sheet"
   - "get_corporate_bond_yields"
   - "get_stress_test_scenario"
   - "get_climate_scenario"
   - "get_long_run_asset_returns"
+  - "get_geopolitical_risk_index"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Prompts: analyses a client offers as ready-made starts. Each text lists the calls
@@ -1802,12 +2275,12 @@ prompts:
       insurers and other financial companies are assessed apart from the rest.
       2. For companies that are not financial, with quarterly=true and limit=-1 unless
       said otherwise:
-      models get_altman_z_score with zone=true and show_columns='Altman Z-Score,Zone', with
+      distress_models get_altman_z_score with zone=true and show_columns='Altman Z-Score,Zone', with
       method='original' for manufacturers and method='non-manufacturing' (Altman's Z'') for
       the rest, as the original was estimated on manufacturers only;
-      models get_piotroski_score with limit=-2 (yearly; nine tests, 8 or 9 strong, 0 to 2
+      quality_models get_piotroski_score with limit=-2 (yearly; nine tests, 8 or 9 strong, 0 to 2
       weak);
-      models get_synthetic_credit_rating (yearly) with
+      distress_models get_synthetic_credit_rating (yearly) with
       show_columns='Rating,Interest Coverage Ratio,Default Spread': Damodaran's rating
       from the interest coverage;
       solvency with indicator=['get_net_debt_to_ebitda_ratio',
@@ -1816,7 +2289,7 @@ prompts:
       are funds from operations to debt and debt to EBITDA (FFO needs the interest paid,
       which not every company reports);
       liquidity with indicator=['get_current_ratio', 'get_quick_ratio'];
-      models get_merton_distance_to_default (yearly) with
+      distress_models get_merton_distance_to_default (yearly) with
       show_columns='Distance to Default': the market's view, in standard deviations of the
       asset value from default (the probabilities it implies are tiny for most large
       companies, so compare the distances).
@@ -1857,7 +2330,8 @@ prompts:
       confirm), benchmark_ticker='^GSPC' for a mainly US portfolio or 'URTH' (MSCI World)
       otherwise, and start_date three years back unless dates were given: three years is
       the usual window for risk statistics. Holdings in different currencies are not
-      converted: each return is in its own currency, which the notes say.
+      converted, each return is in its own currency, which the notes say, unless the user
+      names their currency: then pass it as currency= on every portfolio call.
       1. portfolio get_risk_contributions with risk_measure='volatility': each holding's
       weight, volatility, correlation with the portfolio and share of the risk. A share
       above 100% or below 0 is real (a holding that offsets the others) and needs a sentence.
@@ -1899,14 +2373,17 @@ prompts:
       2. macroeconomics get_gross_domestic_product_growth with year_over_year=true (the
       change on a year earlier; a quarter-on-quarter figure is not the annualized one the
       US reports), and macroeconomics get_inflation_rate, also with measure='core'.
-      3. jobs get_unemployment_rate with limit=-15: its level and direction. For the
-      United States apply the Sahm rule: a recession signal when the three-month average
-      is 0.5 percentage points or more above its lowest three-month average of the
-      previous twelve months.
+      3. jobs get_unemployment_rate with limit=-15: its level and direction, and jobs
+      get_sahm_rule: a recession signal when the three-month average is 0.5 percentage
+      points or more above its lowest three-month average of the previous twelve months
+      (calibrated on the United States; for other countries a gauge of how fast
+      unemployment rises).
       4. rates get_central_bank_policy_rate and macroeconomics get_real_interest_rate
       with rate_type='policy' (for a euro-area country pass 'Euro Area', whose rate it
       has), and rates get_yield_curve_slope: the 10-year yield minus the 3-month rate, the
-      spread the New York Fed uses, whose inversion has preceded US recessions.
+      spread the New York Fed uses, whose inversion has preceded US recessions; for the
+      United States also rates get_yield_curve_recession_probability, the New York Fed's
+      probability of a recession twelve months ahead.
       5. macroeconomics get_economic_calendar from today for 14 days with impact='High'
       and the same countries: what is due.
       Then place each country in one of the OECD's four phases from the leading indicator

@@ -445,6 +445,35 @@ def test_window_change_by_year_ranks_the_same_months_of_every_year():
         diagnostics_model.get_window_change_by_year(values, 0, 10)
 
 
+def test_level_significance_counts_the_observations_per_bin():
+    # A value at an edge, also within a rounding error of it, counts in the range below it.
+    series = pd.Series(
+        [-0.2, 0, 0.3, 0.5, 0.7, 1.0, 1.4, 0.5000000000001],
+        index=pd.date_range("2024-01-01", periods=8),
+    )
+
+    significance = diagnostics_model.get_level_significance(
+        series, bins=[1, 0, 0.5, 0.5]
+    )
+
+    assert significance["Observations At Or Below 0"] == 2
+    assert significance["Observations Above 0 To 0.5"] == 3
+    assert significance["Observations Above 0.5 To 1"] == 2
+    assert significance["Observations Above 1"] == 1
+    assert (
+        sum(
+            significance[name]
+            for name in significance.index
+            if name.startswith("Observations ")
+        )
+        == significance["Observations"]
+    )
+    assert not any(
+        name.startswith("Observations Above") or name.startswith("Observations At")
+        for name in diagnostics_model.get_level_significance(series).index
+    )
+
+
 def test_level_significance_gives_the_annualised_change_and_the_largest_drawdown():
     months = pd.period_range("2000-01", "2010-01", freq="M")
     values = pd.Series(100.0, index=months)
@@ -1025,3 +1054,184 @@ def test_ljung_box_test_is_nan_without_variation():
     for weighted in (False, True):
         result = diagnostics_model.get_ljung_box_test(constant, 10, weighted=weighted)
         assert result.isna().all()
+
+
+def test_a_value_at_the_level_after_a_division_is_not_above_it():
+    # 3.7 / 100 is 0.037000000000000005: euro area inflation at 3.7% is at the level 0.037.
+    months = pd.period_range("2008-04", periods=7, freq="M")
+    inflation = pd.Series([3.6, 3.7, 4.0, 4.1, 3.8, 3.7, 3.7], index=months) / 100
+    assert inflation.iloc[1] > 0.037  # noqa: PLR2004
+
+    significance = diagnostics_model.get_level_significance(inflation, level=0.037)
+
+    assert significance["Observations Above Level"] == 3  # noqa: PLR2004
+    assert significance["Observations At Or Below Level"] == 4  # noqa: PLR2004
+    assert np.isnan(significance["Above Level Since"])
+    assert significance["Last Above Level"] == "2008-08"
+    assert significance["Last At Or Below Level"] == "2008-09"
+    assert significance["First Above Level"] == "2008-06"
+    # The ties with the latest 3.7% count as half and share its rank.
+    assert significance["Rank"] == 4  # noqa: PLR2004
+    assert significance["Percentile"] == pytest.approx((1 + 0.5 * 2) / 6)
+    assert significance["Highest Since"] == "2008-09"
+
+    streaks = diagnostics_model.get_streaks(inflation, level=0.037)
+
+    assert streaks["Sign"] == "At Level"
+    assert streaks["Run Start"] == "2008-09"
+    assert streaks["Run Length"] == 2  # noqa: PLR2004
+    assert streaks["Previous Sign"] == "Above Level"
+    assert streaks["Longest Earlier Run Length"] == 1
+
+
+def test_get_runs_lists_every_run_with_its_peak():
+    months = pd.period_range("2008-04", periods=9, freq="M")
+    inflation = (
+        pd.Series([3.6, 3.7, 4.0, 4.1, 3.8, 3.7, 3.5, 3.2, 3.4], index=months) / 100
+    )
+
+    runs = diagnostics_model.get_runs(inflation, level=0.037)
+
+    assert list(runs.columns) == ["Sign", "Start", "End", "Length", "Peak", "Peak Date"]
+    assert runs.index.name == "Run"
+    assert list(runs.index) == [1, 2, 3, 4, 5]
+    assert list(runs["Sign"]) == [
+        "Below Level",
+        "At Level",
+        "Above Level",
+        "At Level",
+        "Below Level",
+    ]
+    assert list(runs["Length"]) == [1, 1, 3, 1, 3]
+    above = runs.loc[3]
+    assert (above["Start"], above["End"]) == ("2008-06", "2008-08")
+    assert above["Peak"] == pytest.approx(0.041)
+    assert above["Peak Date"] == "2008-07"
+    # A run below the level peaks at its lowest value, a run at the level at the level.
+    assert runs.loc[5, "Peak"] == pytest.approx(0.032)
+    assert runs.loc[5, "Peak Date"] == "2008-11"
+    assert runs.loc[2, "Peak"] == 0.037  # noqa: PLR2004
+    assert runs.loc[2, "Peak Date"] == "2008-05"
+
+    # Without a level the runs are the signs of the values.
+    signs = diagnostics_model.get_runs(
+        pd.Series([0.01, 0.0, -0.02, -0.01, 0.03], index=months[:5])
+    )
+    assert list(signs["Sign"]) == ["Positive", "Zero", "Negative", "Positive"]
+    assert list(signs["Peak"]) == [0.01, 0.0, -0.02, 0.03]
+
+    with pytest.raises(ValueError, match="no observations"):
+        diagnostics_model.get_runs(pd.Series([np.nan], index=months[:1]))
+
+
+def test_box_pierce_matches_statsmodels():
+    statsmodels_diagnostic = pytest.importorskip("statsmodels.stats.diagnostic")
+    returns = pd.Series(np.random.default_rng(0).standard_t(5, 500))
+    reference = statsmodels_diagnostic.acorr_ljungbox(
+        returns, lags=[10], boxpierce=True
+    ).iloc[0]
+    ours = diagnostics_model.get_ljung_box_test(returns, lags=10, method="box_pierce")
+    np.testing.assert_allclose(
+        [ours["Box-Pierce Statistic"], ours["P-Value"]],
+        [reference["bp_stat"], reference["bp_pvalue"]],
+        rtol=1e-10,
+    )
+
+
+def test_cusum_of_squares_size_and_power():
+    generator = np.random.default_rng(1)
+    # Fat-tailed returns with a constant variance reject about 5% of the time at most.
+    rejections = np.mean(
+        [
+            diagnostics_model.get_cusum_test(
+                pd.Series(generator.standard_t(5, 400)), method="cusum_of_squares"
+            )["Reject Stability (5%)"]
+            for _ in range(200)
+        ]
+    )
+    assert rejections < 0.08
+    doubled = pd.Series(
+        np.r_[generator.standard_normal(200), 2 * generator.standard_normal(200)]
+    )
+    assert diagnostics_model.get_cusum_test(doubled, method="cusum_of_squares")[
+        "Reject Stability (5%)"
+    ]
+
+
+def test_variance_ratio_extensions():
+    generator = np.random.default_rng(2)
+    returns = pd.Series(generator.standard_t(4, 1000))
+    chow_denning = diagnostics_model.get_variance_ratio_test(
+        returns, method="chow_denning"
+    )
+    largest = max(
+        abs(
+            diagnostics_model.get_variance_ratio_test(returns, q=q)[
+                "Robust Variance Ratio Statistic"
+            ]
+        )
+        for q in (2, 4, 8, 16)
+    )
+    assert chow_denning["Chow-Denning Statistic"] == pytest.approx(largest)
+    assert chow_denning["P-Value"] == pytest.approx(
+        1 - (2 * stats.norm.cdf(largest) - 1) ** 4
+    )
+
+    # Wright (2000): under independence the rank statistic is close to standard normal, and
+    # it rejects for an autocorrelated series.
+    simulated = np.array(
+        [
+            diagnostics_model.get_variance_ratio_test(
+                pd.Series(generator.standard_t(3, 300)), method="wright_rank"
+            )["P-Value"]
+            for _ in range(100)
+        ]
+    )
+    assert np.mean(simulated < 0.05) < 0.12
+    autoregressive = np.zeros(500)
+    shocks = generator.standard_normal(500)
+    for t in range(1, 500):
+        autoregressive[t] = 0.3 * autoregressive[t - 1] + shocks[t]
+    for method in ("wright_rank", "wright_rank_score", "wright_sign"):
+        assert (
+            diagnostics_model.get_variance_ratio_test(
+                pd.Series(autoregressive), method=method
+            )["P-Value"]
+            < 0.05
+        )
+
+
+def test_hansen_linear_model_stability_matches_statsmodels():
+    statsmodels_api = pytest.importorskip("statsmodels.api")
+    statsmodels_diagnostic = pytest.importorskip("statsmodels.stats.diagnostic")
+    generator = np.random.default_rng(3)
+    benchmark = generator.standard_normal(600)
+    target = 0.1 + np.r_[0.8 * benchmark[:300], 1.4 * benchmark[300:]]
+    target = target + generator.standard_normal(600)
+    design = np.column_stack([np.ones(600), benchmark])
+    ours = diagnostics_model.get_nyblom_test(
+        diagnostics_model.get_linear_model_scores(target, design),
+        ["Alpha", "Beta", "Variance"],
+    )
+    reference = statsmodels_diagnostic.breaks_hansen(
+        statsmodels_api.OLS(target, design).fit()
+    )[0]
+    assert ours["Joint Statistic"] == pytest.approx(reference, rel=1e-10)
+    # Hansen (1992), Table 1: the 5% critical value of three parameters is 1.01.
+    assert ours["Joint Critical Value (5%)"] == pytest.approx(1.01, abs=0.02)
+    assert ours["Beta P-Value"] < 0.01
+
+
+# Twenty values; the percentiles below come from scipy 1.16.3 stats.percentileofscore with
+# kind="mean" (ties count half) of the latest value against the earlier ones.
+PERCENTILE_VALUES = pd.Series(
+    [0.012, -0.023, 0.004, 0.031, -0.008, -0.041, 0.017, 0.009, -0.002, 0.026]
+    + [-0.015, 0.006, -0.033, 0.021, 0.001, -0.012, 0.038, -0.005, 0.014, -0.019],
+    index=pd.date_range("2024-01-01", periods=20, freq="D"),
+)
+
+
+def test_level_percentile_matches_scipy_percentileofscore():
+    result = diagnostics_model.get_level_significance(PERCENTILE_VALUES)
+
+    assert result["Percentile"] == pytest.approx(15.789473684210527 / 100, rel=1e-12)

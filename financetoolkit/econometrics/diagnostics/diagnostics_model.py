@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import optimize, stats
 
+from financetoolkit.econometrics.helpers import compare_with_level
 from financetoolkit.econometrics.least_squares_model import (
     fit_least_squares,
     get_autocorrelations,
@@ -22,6 +23,15 @@ MULTI_PERIOD_INDEX_LEVELS = 2
 
 # The Variance Ratio test requires at least a two-period compounding horizon.
 MINIMUM_VARIANCE_RATIO_Q = 2
+
+# The horizons of the Chow-Denning multiple variance ratio test, as in their application.
+CHOW_DENNING_HORIZONS = (2, 4, 8, 16)
+
+# Wright's rank and sign tests and the simulation of their exact distribution: the number of
+# random orderings (or signs) and a fixed seed, so that a result can be reproduced.
+WRIGHT_METHODS = ("wright_rank", "wright_rank_score", "wright_sign")
+WRIGHT_DRAWS = 2000
+WRIGHT_SEED = 0
 
 # Skewness and kurtosis need at least 2 observations.
 MINIMUM_JARQUE_BERA_OBSERVATIONS = 2
@@ -38,7 +48,7 @@ CUSUM_CRITICAL_VALUES = {1: 1.63, 5: 1.36, 10: 1.22}
 # ±a(√(n - k) + 2(t - k) / √(n - k)) with that probability (Brown, Durbin and Evans, 1975).
 RECURSIVE_CUSUM_CRITICAL_VALUES = {1: 1.143, 5: 0.948, 10: 0.850}
 
-CUSUM_METHODS = ("ols", "recursive", "chu_stinchcombe_white")
+CUSUM_METHODS = ("ols", "recursive", "chu_stinchcombe_white", "cusum_of_squares")
 
 # b_0.05 of the Chu-Stinchcombe-White boundary √(b + ln(t - n)), from the simulations of
 # Homm and Breitung (2012) as López de Prado (2018) quotes it.
@@ -302,10 +312,11 @@ def get_ljung_box_test(
     lags: int = 10,
     model_df: int = 0,
     weighted: bool = False,
+    method: str = "ljung_box",
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Ljung-Box test: whether a series is autocorrelated up to a number of lags,
-    or the weighted Ljung-Box test of Fisher and Gallagher (2012).
+    the Box-Pierce test it refines, or their weighted versions of Fisher and Gallagher (2012).
 
     The test aggregates the squared Autocorrelation Function up to lag `h` into a
     single statistic that is asymptotically chi-squared distributed with `h - model_df`
@@ -319,12 +330,18 @@ def get_ljung_box_test(
     Where `rho_k` is the Autocorrelation at lag `k` (every autocovariance divided by `n`)
     and `n` is the number of observations.
 
+    The Box-Pierce statistic is the original form, which the Ljung-Box statistic corrects for
+    its small-sample bias (it rejects too rarely in short samples):
+
+    - Q_BP = n * SUM_{k=1}^{h} rho_k^2
+
     The weighted Ljung-Box test weights every squared autocorrelation by (h - k + 1) / h, so the
     first lags count most and a large `h` does not dilute them, and the p-value follows from
     the Gamma distribution with the mean and variance of the weighted statistic (Fisher and
     Gallagher, 2012):
 
-    - Q_W = n * (n + 2) * SUM_{k=1}^{h} ((h - k + 1) / h * rho_k^2 / (n - k))
+    - Q_W = n * (n + 2) * SUM_{k=1}^{h} ((h - k + 1) / h * rho_k^2 / (n - k)), or
+      n * SUM_{k=1}^{h} ((h - k + 1) / h * rho_k^2) for the weighted Box-Pierce test
     - P-Value = P(G > Q_W) for G ~ Gamma(shape, scale), with
       shape = 3/4 * (h + 1)^2 * h / (2h^2 + 3h + 1 - 6hm) and
       scale = 2/3 * (2h^2 + 3h + 1 - 6hm) / (h * (h + 1)), m = `model_df`
@@ -338,11 +355,15 @@ def get_ljung_box_test(
 
     - Ljung, G.M., & Box, G.E.P. (1978). "On a Measure of Lack of Fit in Time Series Models."
     Biometrika, 65(2), 297-303.
+    - Box, G.E.P. and Pierce, D.A. (1970). "Distribution of Residual Autocorrelations in
+    Autoregressive-Integrated Moving Average Time Series Models." Journal of the American
+    Statistical Association, 65(332), 1509-1526.
     - Fisher, T.J. and Gallagher, C.M. (2012). "New Weighted Portmanteau Statistics for
     Time Series Goodness of Fit Testing." Journal of the American Statistical Association,
     107(498), 777-787.
 
-    Also known as: Ljung-Box Q test, portmanteau test, weighted Ljung-Box test.
+    Also known as: Ljung-Box Q test, portmanteau test, weighted Ljung-Box test, Box-Pierce test,
+    Q statistic.
 
     Referenced against:
     - statsmodels, acorr_ljungbox: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_ljungbox.html
@@ -359,11 +380,13 @@ def get_ljung_box_test(
         inflates the degrees of freedom and makes the test conservative (it under-rejects,
         reporting a larger p-value than it should). Pass `p + q` when testing ARIMA/GARCH
         residuals -- see Box, Pierce (1970) and Ljung, Box (1978).
-        weighted (bool, optional): Whether to calculate the weighted Ljung-Box test of Fisher
-        and Gallagher (2012). Defaults to False.
+        weighted (bool, optional): Whether to calculate the weighted test of Fisher and
+        Gallagher (2012). Defaults to False.
+        method (str, optional): The statistic. Options are: "ljung_box" (Ljung-Box test),
+        "box_pierce" (Box-Pierce test). Defaults to "ljung_box".
 
     Returns:
-        pd.Series | pd.DataFrame: The Ljung-Box statistic and its p-value.
+        pd.Series | pd.DataFrame: The Ljung-Box (or Box-Pierce) statistic and its p-value.
 
     Raises:
         TypeError: If `returns` is not a pd.DataFrame or pd.Series.
@@ -373,6 +396,8 @@ def get_ljung_box_test(
     Notes:
         - The weighted test reproduces the published values of the rugarch vignette.
     """
+    if method not in ("ljung_box", "box_pierce"):
+        raise InvalidArgumentError("method must be 'ljung_box' or 'box_pierce'.")
     if model_df < 0:
         raise ValueError(f"model_df must be non-negative, received {model_df}.")
     if model_df >= lags:
@@ -393,6 +418,7 @@ def get_ljung_box_test(
                     lags=lags,
                     model_df=model_df,
                     weighted=weighted,
+                    method=method,
                 )
 
                 if not period_data.empty:
@@ -404,7 +430,11 @@ def get_ljung_box_test(
         return pd.DataFrame(
             {
                 column: get_ljung_box_test(
-                    returns[column], lags=lags, model_df=model_df, weighted=weighted
+                    returns[column],
+                    lags=lags,
+                    model_df=model_df,
+                    weighted=weighted,
+                    method=method,
                 )
                 for column in returns.columns
             }
@@ -413,7 +443,8 @@ def get_ljung_box_test(
         values = returns.dropna()
         n = len(values)
 
-        name = "Weighted Ljung-Box Statistic" if weighted else "Ljung-Box Statistic"
+        label = "Box-Pierce" if method == "box_pierce" else "Ljung-Box"
+        name = f"Weighted {label} Statistic" if weighted else f"{label} Statistic"
 
         array = values.to_numpy(dtype=float)
 
@@ -425,18 +456,16 @@ def get_ljung_box_test(
             return pd.Series({name: np.nan, "P-Value": np.nan})
 
         autocorrelations = get_autocorrelations(array, lags)
+        # Ljung and Box scale each squared autocorrelation by (n + 2) / (n - k), Box and Pierce
+        # by 1.
+        lag_numbers = np.arange(1, lags + 1)
+        scaling = (
+            np.ones(lags) if method == "box_pierce" else (n + 2) / (n - lag_numbers)
+        )
 
         if weighted:
-            lag_numbers = np.arange(1, lags + 1)
-            statistic = (
-                n
-                * (n + 2)
-                * np.sum(
-                    (lags - lag_numbers + 1)
-                    / lags
-                    * autocorrelations**2
-                    / (n - lag_numbers)
-                )
+            statistic = n * np.sum(
+                (lags - lag_numbers + 1) / lags * autocorrelations**2 * scaling
             )
             denominator = 2 * lags**2 + 3 * lags + 1 - 6 * lags * model_df
             if denominator <= 0:
@@ -454,14 +483,12 @@ def get_ljung_box_test(
                 }
             )
 
-        ljung_box_statistic = (
-            n * (n + 2) * np.sum(autocorrelations**2 / (n - np.arange(1, lags + 1)))
-        )
+        statistic = n * np.sum(autocorrelations**2 * scaling)
 
         return pd.Series(
             {
-                "Ljung-Box Statistic": float(ljung_box_statistic),
-                "P-Value": float(stats.chi2.sf(ljung_box_statistic, lags - model_df)),
+                name: float(statistic),
+                "P-Value": float(stats.chi2.sf(statistic, lags - model_df)),
             }
         )
 
@@ -469,11 +496,12 @@ def get_ljung_box_test(
 
 
 def get_variance_ratio_test(
-    returns: pd.Series | pd.DataFrame, q: int = 2
+    returns: pd.Series | pd.DataFrame, q: int = 2, method: str = "lo_mackinlay"
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Lo-MacKinlay Variance Ratio test: whether returns follow a random walk, or
-    trend (momentum) or mean-revert over several periods.
+    trend (momentum) or mean-revert over several periods, or its multiple-horizon (Chow and
+    Denning, 1993) and rank and sign (Wright, 2000) versions.
 
     The test compares the Variance of `q`-period (overlapping) compounded returns to `q` times
     the Variance of single-period returns. Under the random walk hypothesis (i.e. returns have no
@@ -506,24 +534,58 @@ def get_variance_ratio_test(
     significant p-value indicates negative autocorrelation (mean-reversion). For financial
     returns, whose variance is rarely constant, the robust p-value is the safer reading.
 
-    For more information about the method, see the following paper:
+    The Chow-Denning test asks the question for several horizons at once without the
+    multiple-testing bias of reading each one separately: it takes the largest robust statistic
+    over the horizons 2, 4, 8 and 16 and compares it with the studentized maximum modulus
+    distribution (with infinite degrees of freedom):
+
+    - CD = max over q in (2, 4, 8, 16) of |z*(q)|
+    - P-Value = 1 - (2 * Phi(CD) - 1)^4
+
+    Wright's tests replace the returns by their ranks or signs, which makes them exact in
+    finite samples and robust to fat tails. With r(r_t) the rank of r_t among the n returns:
+
+    - Rank R1: r1_t = (r(r_t) - (n + 1) / 2) / SQRT((n - 1) * (n + 1) / 12)
+    - Rank R2: r2_t = Phi^-1(r(r_t) / (n + 1))
+    - Sign S1: s_t = 1 when r_t > 0 and -1 otherwise
+    - Statistic = (SUM_{t=q}^{n}(x_t + ... + x_(t-q+1))^2 / (n * q) / (SUM x_t^2 / n) - 1) / SQRT(phi(q))
+    - P-Value: two-sided, from the exact distribution under independence, simulated with 2,000
+      random orderings of the ranks (R1, R2) or random signs (S1) with a fixed seed
+
+    For more information about the method, see the following papers:
 
     - Lo, A.W., & MacKinlay, A.C. (1988). "Stock Market Prices Do Not Follow Random Walks:
     Evidence from a Simple Specification Test." Review of Financial Studies, 1(1), 41-66.
+    - Chow, K.V. and Denning, K.C. (1993). "A Simple Multiple Variance Ratio Test." Journal of
+    Econometrics, 58(3), 385-401.
+    - Wright, J.H. (2000). "Alternative Variance-Ratio Tests Using Ranks and Signs." Journal
+    of Business & Economic Statistics, 18(1), 1-9.
 
-    Also known as: Lo-MacKinlay test, VR test.
+    Also known as: Lo-MacKinlay test, VR test, Chow-Denning test, multiple variance ratio test,
+    Wright rank test, Wright sign test.
 
     Referenced against:
     - arch, VarianceRatio: https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.VarianceRatio.html
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
-        q (int): The number of periods to compound returns over. Defaults to 2.
+        q (int): The number of periods to compound returns over (not used by "chow_denning").
+            Defaults to 2.
+        method (str, optional): The test. Options are: "lo_mackinlay" (Lo-MacKinlay test),
+            "chow_denning" (Chow-Denning multiple variance ratio test), "wright_rank" (Wright's
+            rank test R1), "wright_rank_score" (Wright's rank score test R2), "wright_sign"
+            (Wright's sign test S1). Defaults to "lo_mackinlay".
 
     Returns:
         pd.Series | pd.DataFrame: The Variance Ratio, the homoskedastic test statistic and its
         p-value, and the heteroskedasticity-robust test statistic and its p-value.
     """
+    check_option(
+        "method",
+        method,
+        ("lo_mackinlay", "chow_denning", *WRIGHT_METHODS),
+    )
+
     if isinstance(returns, pd.DataFrame):
         if returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             periods = returns.index.get_level_values(0).unique()
@@ -531,7 +593,9 @@ def get_variance_ratio_test(
             valid_periods = []
 
             for sub_period in periods:
-                period_data = get_variance_ratio_test(returns.loc[sub_period], q=q)
+                period_data = get_variance_ratio_test(
+                    returns.loc[sub_period], q=q, method=method
+                )
 
                 if not period_data.empty:
                     period_data_list.append(period_data)
@@ -541,11 +605,16 @@ def get_variance_ratio_test(
 
         return pd.DataFrame(
             {
-                column: get_variance_ratio_test(returns[column], q=q)
+                column: get_variance_ratio_test(returns[column], q=q, method=method)
                 for column in returns.columns
             }
         )
     if isinstance(returns, pd.Series):
+        if method == "chow_denning":
+            return get_chow_denning_test(returns)
+        if method in WRIGHT_METHODS:
+            return get_wright_variance_ratio_test(returns, q=q, method=method)
+
         values = returns.dropna().to_numpy()
         n = len(values)
 
@@ -609,6 +678,119 @@ def get_variance_ratio_test(
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
 
+def get_chow_denning_test(returns: pd.Series) -> pd.Series:
+    """
+    Calculate the Chow-Denning multiple variance ratio test: whether returns follow a random
+    walk at any of the horizons 2, 4, 8 and 16 at once, see `get_variance_ratio_test`.
+
+    Args:
+        returns (pd.Series): The returns.
+
+    Returns:
+        pd.Series: The Chow-Denning statistic, its p-value and the horizon with the largest
+        robust statistic.
+    """
+    statistics = {
+        horizon: get_variance_ratio_test(returns, q=horizon)[
+            "Robust Variance Ratio Statistic"
+        ]
+        for horizon in CHOW_DENNING_HORIZONS
+    }
+    if any(np.isnan(value) for value in statistics.values()):
+        return pd.Series(
+            {"Chow-Denning Statistic": np.nan, "P-Value": np.nan, "Horizon": np.nan}
+        )
+
+    horizon = max(statistics, key=lambda key: abs(statistics[key]))
+    statistic = abs(statistics[horizon])
+    p_value = 1 - (2 * stats.norm.cdf(statistic) - 1) ** len(statistics)
+
+    return pd.Series(
+        {"Chow-Denning Statistic": statistic, "P-Value": p_value, "Horizon": horizon}
+    )
+
+
+def get_wright_statistics(transformed: np.ndarray, q: int) -> np.ndarray:
+    """
+    Calculate Wright's variance ratio statistic for one or more transformed series (ranks or
+    signs), one per row.
+
+    - Statistic = (SUM_{t=q}^{n}(x_t + ... + x_(t-q+1))^2 / (n * q) / (SUM x_t^2 / n) - 1) / SQRT(phi(q)),
+      with phi(q) = 2 * (2q - 1) * (q - 1) / (3 * q * n)
+
+    Args:
+        transformed (np.ndarray): The transformed series, shape `(draws, n)`.
+        q (int): The horizon.
+
+    Returns:
+        np.ndarray: The statistic per row.
+    """
+    n = transformed.shape[1]
+    cumulative = np.concatenate(
+        [np.zeros((transformed.shape[0], 1)), np.cumsum(transformed, axis=1)], axis=1
+    )
+    sums = cumulative[:, q:] - cumulative[:, :-q]
+    ratio = (np.sum(sums**2, axis=1) / (n * q)) / (np.sum(transformed**2, axis=1) / n)
+    phi = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+
+    return (ratio - 1) / np.sqrt(phi)
+
+
+def get_wright_variance_ratio_test(
+    returns: pd.Series, q: int = 2, method: str = "wright_rank"
+) -> pd.Series:
+    """
+    Calculate Wright's rank or sign variance ratio test: whether returns follow a random walk,
+    with the returns replaced by their ranks or signs so that the test is exact in finite
+    samples, see `get_variance_ratio_test`.
+
+    Args:
+        returns (pd.Series): The returns.
+        q (int, optional): The horizon. Defaults to 2.
+        method (str, optional): The test. Options are: "wright_rank" (R1), "wright_rank_score"
+            (R2), "wright_sign" (S1). Defaults to "wright_rank".
+
+    Returns:
+        pd.Series: The variance ratio of the transformed series, the statistic and its
+        simulated two-sided p-value.
+    """
+    values = returns.dropna().to_numpy(dtype=float)
+    n = len(values)
+    name = {
+        "wright_rank": "Wright R1 Statistic",
+        "wright_rank_score": "Wright R2 Statistic",
+        "wright_sign": "Wright S1 Statistic",
+    }[method]
+    if n <= 2 * q or q < MINIMUM_VARIANCE_RATIO_Q:
+        return pd.Series({"Variance Ratio": np.nan, name: np.nan, "P-Value": np.nan})
+
+    generator = np.random.default_rng(WRIGHT_SEED)
+    if method == "wright_sign":
+        transformed = np.where(values > 0, 1.0, -1.0)
+        draws = generator.choice([-1.0, 1.0], size=(WRIGHT_DRAWS, n))
+    else:
+        ranks = stats.rankdata(values)
+        transformed = (
+            (ranks - (n + 1) / 2) / np.sqrt((n - 1) * (n + 1) / 12)
+            if method == "wright_rank"
+            else stats.norm.ppf(ranks / (n + 1))
+        )
+        # Under independence every ordering of the ranks is equally likely.
+        draws = generator.permuted(np.tile(transformed, (WRIGHT_DRAWS, 1)), axis=1)
+
+    statistic = float(get_wright_statistics(transformed[None, :], q)[0])
+    simulated = get_wright_statistics(draws, q)
+    phi = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+
+    return pd.Series(
+        {
+            "Variance Ratio": 1 + statistic * np.sqrt(phi),
+            name: statistic,
+            "P-Value": float(np.mean(np.abs(simulated) >= abs(statistic))),
+        }
+    )
+
+
 def get_cusum_test(
     returns: pd.Series | pd.DataFrame,
     method: str = "ols",
@@ -618,10 +800,11 @@ def get_cusum_test(
     Calculate a CUSUM test: whether the mean of the returns stayed stable over time or broke
     at some point.
 
-    Three CUSUM tests are available: the CUSUM of the OLS residuals (Ploberger and Krämer,
-    1992), the CUSUM of the recursive residuals (Brown, Durbin and Evans, 1975) and the CUSUM
+    Four CUSUM tests are available: the CUSUM of the OLS residuals (Ploberger and Krämer,
+    1992), the CUSUM of the recursive residuals (Brown, Durbin and Evans, 1975), the CUSUM
     of the log price level (Chu, Stinchcombe and White, 1996, as López de Prado, 2018, section
-    17.3.2 defines it).
+    17.3.2 defines it) and the CUSUM of squares (Brown, Durbin and Evans, 1975), which tests
+    the variance instead of the mean.
 
     The CUSUM of the OLS residuals fits a constant-mean model (`returns_t = mu + e_t`) by OLS and cumulates
     the (scaled) OLS residuals into a path that, under the null hypothesis of a stable
@@ -652,6 +835,17 @@ def get_cusum_test(
     - P-Value = 2 * (1 - Phi(3a) + exp(-4a^2) * Phi(a)), the probability that a Brownian motion
       crosses the boundary, with the critical values 1.143, 0.948 and 0.850
 
+    The CUSUM of squares cumulates the squared recursive residuals: their share of the total
+    grows in a straight line when the variance is constant and bends when it changes. The
+    deviation from that line is scaled with the variance of the squared residuals, the form of
+    Sansó, Aragó and Carrion (2004) that stays valid for fat-tailed returns (with normal
+    returns it is the statistic of Brown, Durbin and Evans):
+
+    - w_t = the recursive residuals above, m = n - 1 of them, sigma^2 = SUM(w_t^2) / m
+    - eta^2 = SUM(w_t^4) / m - sigma^4, the variance of the squared residuals
+    - CUSUM = max_j |SUM_{t<=j}(w_t^2) - j / m * SUM(w_t^2)| / sqrt(m * eta^2)
+    - P-Value = P(sup|B(t)| > CUSUM), the Brownian Bridge supremum of the OLS CUSUM
+
     The Chu-Stinchcombe-White CUSUM works on the log price y_t = SUM ln(1 + r_t) (the log of
     the price up to a constant) and asks whether it has risen by more since an earlier date
     than a random walk with the volatility up to that date allows. It is one-sided, a test
@@ -679,13 +873,17 @@ def get_cusum_test(
     Statistical Society, Series B, 37(2), 149-192.
     - Chu, C.-S.J., Stinchcombe, M. and White, H. (1996). "Monitoring Structural Change."
     Econometrica, 64(5), 1045-1065.
+    - Sansó, A., Aragó, V. and Carrion, J.L. (2004). "Testing for Changes in the
+    Unconditional Variance of Financial Time Series." Revista de Economía Financiera, 4,
+    32-53.
     - Homm, U. and Breitung, J. (2012). "Testing for Speculative Bubbles in Stock Markets: A
     Comparison of Alternative Methods." Journal of Financial Econometrics, 10(1), 198-231.
     - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section
     17.3.
 
     Also known as: CUSUM test, CUSUM of OLS residuals test, recursive CUSUM test,
-    Brown-Durbin-Evans test, Chu-Stinchcombe-White test.
+    Brown-Durbin-Evans test, Chu-Stinchcombe-White test, CUSUM of squares test, CUSUMSQ,
+    variance stability test.
 
     Referenced against:
     - statsmodels, breaks_cusumolsresid (CUSUM of the OLS residuals): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_cusumolsresid.html
@@ -697,7 +895,8 @@ def get_cusum_test(
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
         method (str, optional): The CUSUM test. Options are: "ols" (CUSUM of the OLS
             residuals), "recursive" (CUSUM of the recursive residuals), "chu_stinchcombe_white"
-            (Chu-Stinchcombe-White CUSUM of the log price). Defaults to "ols".
+            (Chu-Stinchcombe-White CUSUM of the log price), "cusum_of_squares" (CUSUM of squares
+            of the recursive residuals). Defaults to "ols".
         time_series (bool, optional): Whether to return the statistic, its critical value
             and the verdict per date (Chu-Stinchcombe-White CUSUM only). Defaults to False.
 
@@ -793,6 +992,18 @@ def get_cusum_test(
             cusum_statistic = float(
                 np.max(np.abs(np.cumsum(residuals) / np.sqrt(scaled_sum_of_squares)))
             )
+            p_value = get_kolmogorov_survival(cusum_statistic)
+            critical_values = CUSUM_CRITICAL_VALUES
+        elif method == "cusum_of_squares":
+            earlier = np.arange(1, n)
+            earlier_means = np.cumsum(values)[:-1] / earlier
+            squares = ((values[1:] - earlier_means) / np.sqrt(1 + 1 / earlier)) ** 2
+            count = len(squares)
+            variance = squares.mean()
+            dispersion = np.sqrt(count * (np.mean(squares**2) - variance**2))
+            path = np.cumsum(squares) - np.arange(1, count + 1) / count * squares.sum()
+
+            cusum_statistic = float(np.max(np.abs(path)) / dispersion)
             p_value = get_kolmogorov_survival(cusum_statistic)
             critical_values = CUSUM_CRITICAL_VALUES
         else:
@@ -920,14 +1131,17 @@ def get_sign_bias_test(
 
     The formula is as follows:
 
-    - z_t^2 = c_0 + c_1 * S_(t-1)^- + c_2 * S_(t-1)^- * e_(t-1) + c_3 * S_(t-1)^+ * e_(t-1) + u_t, by OLS
-    - S_(t-1)^- = 1 when e_(t-1) < 0 and 0 otherwise, S_(t-1)^+ = 1 - S_(t-1)^-
-    - Sign Bias, Negative Size Bias and Positive Size Bias: the t-statistics of c_1, c_2 and
-      c_3, with two-sided p-values from the t-distribution with n - 4 degrees of freedom
-    - Joint Statistic = n * R^2 of the regression, chi-squared with 3 degrees of freedom
+    - z_t^2 = c_0 + c_1 * S_neg(t-1) + c_2 * S_neg(t-1) * e(t-1) + c_3 * S_pos(t-1) * e(t-1) + u_t
+    - S_neg(t-1) = 1 if e(t-1) < 0
+    - S_neg(t-1) = 0 if e(t-1) >= 0
+    - S_pos(t-1) = 1 - S_neg(t-1)
+    - Joint Statistic = n * R^2
 
     Where e_t are the residuals of the mean model, z_t = e_t / sigma_t the standardized
-    residuals and n the number of observations of the regression.
+    residuals and n the number of observations of the regression, fitted by OLS. The Sign
+    Bias, Negative Size Bias and Positive Size Bias are the t-statistics of c_1, c_2 and c_3,
+    with two-sided p-values from the t-distribution with n - 4 degrees of freedom. The Joint
+    Statistic uses the R^2 of the regression and is chi-squared with 3 degrees of freedom.
 
     For more information about the method, see the following paper:
 
@@ -1019,12 +1233,13 @@ def get_pearson_goodness_of_fit_test(
 
     The formula is as follows:
 
-    - u_t = F(z_t), with F the distribution function of the standardized innovation
-      distribution (normal by default) and z_t the standardized residuals
-    - n_i = the number of u_t in [(i - 1) / g, i / g), the last bin including 1, for i = 1, ..., g
-      with g = `bins` (20 by default)
-    - Pearson Statistic = SUM_{i=1}^{g}((n_i - n / g)^2 / (n / g)), chi-squared with g - 1
-      degrees of freedom
+    - u_t = F(z_t)
+    - Pearson Statistic = sum(i=1..g, (n_i - n / g)^2 / (n / g))
+
+    with F the distribution function of the standardized innovation distribution (normal by
+    default), z_t the standardized residuals, n_i the number of u_t from (i - 1) / g
+    (included) to i / g (excluded), the last bin including 1, for i = 1, ..., g, and
+    g = `bins` (20 by default). The statistic is chi-squared with g - 1 degrees of freedom.
 
     Classifying the residuals by their probability rather than by their value makes the
     test independent of the scale and keeps every bin's expected count the same, which
@@ -1145,10 +1360,17 @@ def get_nyblom_p_value(statistic: float, parameters: int = 1) -> float:
     probability that Σ_(j=1..k) ∫ B_j(r)^2 dr over k independent Brownian bridges, one per
     parameter, exceeds the statistic.
 
-    The formula is as follows (Imhof, 1961), with λ_n = 1 / (n^2 π^2), each with multiplicity k:
+    The formula is as follows (Imhof, 1961):
 
-    - P(L > x) = 1 / 2 + (1 / π) ∫_0^∞ sin θ(u) / (u ρ(u)) du
-    - θ(u) = (k / 2) Σ_n arctan(λ_n u) - x u / 2 and ρ(u) = Π_n (1 + λ_n^2 u^2)^(k / 4)
+    - P Value = 1 / 2 + Integral / pi
+    - where Integrand(u) = sin(theta(u)) / (u * rho(u))
+    - theta(u) = (k / 2) * sum(arctan(lambda_n * u)) - x * u / 2
+    - rho(u) = prod((1 + lambda_n^2 * u^2)^(k / 4))
+    - lambda_n = 1 / (n^2 * pi^2)
+
+    with the P Value the probability P(L > x), Integral the integral of the Integrand over u
+    from 0 to infinity, the sum and product over n = 1, 2, ... and each lambda_n with
+    multiplicity k.
 
     For one parameter this is the limiting distribution of the Cramér-von Mises statistic
     (5% critical value 0.461); Hansen (1992) tabulates its quantiles by simulation (0.470 for
@@ -1204,13 +1426,15 @@ def get_nyblom_test(
     observation t with respect to the parameters, a row per observation) and T the number of
     observations:
 
-    - S_t = Σ_(i=1..t) s_i, the running sum of the scores
-    - V = Σ_t s_t s_t', the outer product of the scores
-    - Individual Statistic of parameter j = Σ_t S_t,j^2 / (T V_jj)
-    - Joint Statistic = Σ_t S_t' V^-1 S_t / T
-    - P-values from the limiting distribution, the sum of k squared Brownian bridges integrated over
-      the sample with k = 1 for an individual and the number of parameters for the joint statistic
-      (see `get_nyblom_p_value`)
+    - S_t = sum(i=1..t, s_i)
+    - V = sum(t=1..T, s_t * s_t')
+    - Individual Statistic_j = sum(t=1..T, S_{t,j}^2) / (T * V_{j,j})
+    - Joint Statistic = sum(t=1..T, S_t' * V^(-1) * S_t) / T
+
+    with S_t the running sum of the scores, V their outer product and j the parameter. The
+    p-values come from the limiting distribution, the sum of k squared Brownian bridges
+    integrated over the sample with k = 1 for an individual and the number of parameters for
+    the joint statistic (see `get_nyblom_p_value`).
 
     The statistics are large, and the p-values small, when a parameter changes during the
     sample. A parameter that sits on a bound of its search at the maximum (such as a Beta of
@@ -1285,6 +1509,32 @@ def get_nyblom_test(
     return pd.Series(result)
 
 
+def get_linear_model_scores(target: np.ndarray, design: np.ndarray) -> np.ndarray:
+    """
+    Calculate the scores of a linear regression fitted by OLS, the input of the parameter
+    stability test of Hansen (1992) on a linear model.
+
+    The formula is as follows:
+
+    - Coefficient Score_t = x_t * e_t
+    - Variance Score_t = e_t^2 - sum(t=1..T, e_t^2) / T
+
+    with e_t the OLS residuals, x_t the regressors of observation t and T the observations.
+
+    Args:
+        target (np.ndarray): The dependent variable.
+        design (np.ndarray): The regressors, a column per coefficient (with the constant).
+
+    Returns:
+        np.ndarray: The scores, one row per observation and a column per coefficient followed by
+        one for the variance.
+    """
+    residuals = fit_least_squares(target, design)["residuals"]
+    squared = residuals**2
+
+    return np.column_stack([design * residuals[:, None], squared - squared.mean()])
+
+
 def get_gmm_moment_test(
     standardized_residuals: pd.Series | pd.DataFrame,
     lags: int = 1,
@@ -1301,21 +1551,29 @@ def get_gmm_moment_test(
     moments of the innovation distribution, s = m_3 and κ = m_4 its skewness and kurtosis (not
     excess) and j = 1, ..., p the lags:
 
-    - Mean: E[z_t] = 0; Variance: E[z_t^2 - 1] = 0; Skewness: E[z_t^3 - s] = 0; Kurtosis: E[z_t^4 - κ] = 0
-    - Q2: E[(z_t^2 - 1)(z_(t-j)^2 - 1)] = 0; Q3: E[(z_t^3 - s)(z_(t-j)^3 - s)] = 0;
-      Q4: E[(z_t^4 - κ)(z_(t-j)^4 - κ)] = 0
-    - g_t the moment conditions of observation t, over the T observations t = p + 1, ..., n, and ḡ
-      their average
-    - S their covariance under the null of independent innovations: Cov(z^a - m_a, z^b - m_b) =
-      m_(a+b) - m_a m_b between the four moments, from the innovation distribution (the sample
-      covariance when it lacks one of these moments);
-      Cov(a_t b_(t-j), c_t d_(t-k)) = E[a c] E[b d] for j = k and 0 otherwise between the lagged
-      products, with E[a c] the average of the products of the centred moments; and 0 between the
-      moments and the lagged products
-    - t-Statistic of a moment = ḡ_i / √(S_ii / T), two-sided p-values from the normal distribution
-    - Q2, Q3 and Q4 Statistic = T ḡ' S^-1 ḡ over their p conditions, chi-squared with p degrees of freedom
-    - Joint Statistic = T ḡ' S^-1 ḡ over all 4 + 3 p conditions, chi-squared with 4 + 3 p degrees of
-      freedom
+    - g_{Mean,t} = z_t
+    - g_{Variance,t} = z_t^2 - 1
+    - g_{Skewness,t} = z_t^3 - s
+    - g_{Kurtosis,t} = z_t^4 - kappa
+    - g_{Q2,j,t} = (z_t^2 - 1) * (z(t-j)^2 - 1)
+    - g_{Q3,j,t} = (z_t^3 - s) * (z(t-j)^3 - s)
+    - g_{Q4,j,t} = (z_t^4 - kappa) * (z(t-j)^4 - kappa)
+    - bar(g) = sum(t=p+1..n, g_t) / T
+    - cov(z^a - m_a, z^b - m_b) = m_{a+b} - m_a * m_b
+    - cov(a_t * b(t-j), c_t * d(t-j)) = E(a * c) * E(b * d)
+    - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
+    - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
+
+    Each condition has expectation 0 under the null. g_t holds the moment conditions of
+    observation t over the T observations t = p + 1, ..., n, and S is their covariance under
+    the null of independent innovations: the first covariance line between the four moments,
+    from the innovation distribution (the sample covariance when it lacks one of these
+    moments); the second between lagged products at the same lag (0 between different lags),
+    with E(a * c) the average of the products of the centred moments; and 0 between the
+    moments and the lagged products. The t Statistic of a moment has two-sided p-values from
+    the normal distribution. The Q2, Q3 and Q4 Statistics take their p conditions and are
+    chi-squared with p degrees of freedom; the Joint Statistic takes all 4 + 3p conditions
+    and is chi-squared with 4 + 3p degrees of freedom.
 
     The parameters of the model are estimated, which the test leaves out of the covariance
     of the moments, as rugarch's GMMTest does; read the p-values as a guide. The moments are
@@ -1499,7 +1757,10 @@ def get_gmm_moment_test(
 
 
 def get_level_significance(
-    levels: pd.Series, level: float | None = None, difference: bool = False
+    levels: pd.Series,
+    level: float | None = None,
+    difference: bool = False,
+    bins: list[float] | None = None,
 ) -> pd.Series:
     """
     Calculate how unusual the latest value of a series is compared with its own history: the
@@ -1509,24 +1770,42 @@ def get_level_significance(
 
     The formula is as follows:
 
-    - Percentile = (Count(x(s) < x(T)) + 0.5 * Count(x(s) = x(T))) / Count(s), over s < T
-    - Rank = 1 + Count(x(s) > x(T)), over s < T: 1 for the highest of the history
-    - Highest Since = the last date s < T with x(s) >= x(T)
-    - Lowest Since = the last date s < T with x(s) <= x(T)
-    - Change Since Start = (x(T) - x(0)) / |x(0)|
-    - Change From Highest = (x(T) - max(x)) / |max(x)|
-    - Change From Lowest = (x(T) - min(x)) / |min(x)|
+    - Percentile = (N_below + 0.5 * N_equal) / N
+    - Rank = 1 + N_above
+    - Change Since Start = (x(T) - x(0)) / abs(x(0))
+    - Change From Highest = (x(T) - max(x)) / abs(max(x))
+    - Change From Lowest = (x(T) - min(x)) / abs(min(x))
     - Multiple Since Start = x(T) / x(0)
-    - Annualised Change = (x(T) / x(0)) ^ (1 / years) - 1, years between the two dates
-    - Largest Drawdown = min over t of (x(t) - max(x(s), s <= t)) / |max(x(s), s <= t)|
-    - Recovery Date = the first date after the trough with x >= the peak before it
-    - First Above Level = the first date s with x(s) > level
-    - Above Level Since = the first date of the run of observations above the level that
-      the latest one belongs to
-    - Last Above Level = the last date s < T with x(s) > level
-    - Last At Or Below Level = the last date s < T with x(s) <= level
-    - Observations Above Level = Count(x(s) > level), over s <= T
-    - Observations At Or Below Level = Count(x(s) <= level), over s <= T
+    - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
+    - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
+    - where Peak(t) = max(x(s))
+
+    with N the number of earlier observations s < T, N_below, N_equal and N_above those
+    below, equal to and above x(T) (Rank is 1 for the highest of the history), Years the
+    years between the first and the latest date, Peak(t) the highest value up to t (s <= t)
+    and the Largest Drawdown the lowest over every t. The dates and counts are defined as
+    follows:
+
+    - Highest Since: the last date s < T with x(s) >= x(T).
+    - Lowest Since: the last date s < T with x(s) <= x(T).
+    - Recovery Date: the first date after the trough with x >= the peak before it.
+    - First Above Level: the first date s with x(s) > level.
+    - Above Level Since: the first date of the run of observations above the level that
+      the latest one belongs to.
+    - Last Above Level: the last date s < T with x(s) > level.
+    - Last At Or Below Level: the last date s < T with x(s) <= level.
+    - Observations Above Level: the number of s <= T with x(s) > level.
+    - Observations At Or Below Level: the number of s <= T with x(s) <= level.
+
+    With bins b_1 < b_2 < ... < b_k, the observations are counted per range between them:
+
+    - Observations At Or Below b_1: the number of s <= T with x(s) <= b_1.
+    - Observations Above b_i To b_(i+1): the number of s <= T with b_i < x(s) <= b_(i+1).
+    - Observations Above b_k: the number of s <= T with x(s) > b_k.
+
+    The ranges hold every observation, the latest included, so the counts add up to
+    the Observations: a distribution of the series over the bins, such as how many days the
+    %B of the Bollinger Bands closed below 0, between 0 and 0.5, between 0.5 and 1 and above 1.
 
     As differences, the changes are in the unit of the series
     (percentage points for a rate): Change Since Start = x(T) - x(0), Change From Highest =
@@ -1555,6 +1834,10 @@ def get_level_significance(
     Observations Above Level and Observations At Or Below Level count the observations on
     either side, the latest included, so they add up to the Observations.
 
+    A value within 1e-9 times max(1, |y|) of a value y it is compared with (the level, the
+    latest value or the peak to recover) counts as equal to it, so a rate that reaches the model
+    as 3.7 / 100 = 0.037000000000000005 is at the level 0.037 and not above it.
+
     Args:
         levels (pd.Series): The values of a single series by date; missing values are left out.
         level (float | None, optional): A level to compare the series with. Defaults to None,
@@ -1562,6 +1845,9 @@ def get_level_significance(
         difference (bool, optional): Whether the changes are differences (points) rather
             than relative changes, for rates and other series where a relative change has
             no meaning. Defaults to False.
+        bins (list[float] | None, optional): The edges of the ranges to count the observations
+            in, in any order; duplicates are left out. Defaults to None, which leaves out the
+            counts per range.
 
     Returns:
         pd.Series: The Start Date, Start Value, Observations, Latest Date, Latest Value, Change
@@ -1571,8 +1857,9 @@ def get_level_significance(
         decimal), Drawdown Peak Date (the last date at the peak before the trough), Drawdown
         Trough Date and Recovery Date, and with a level
         the Level, First Above Level, Above Level Since, Last Above Level, Last At Or Below
-        Level, Observations Above Level and Observations At Or Below Level, the dates as
-        text.
+        Level, Observations Above Level and Observations At Or Below Level, and with bins
+        the Observations At Or Below the first edge, Above each edge To the next and Above
+        the last edge, the dates as text.
     """
     observed = levels.dropna()
 
@@ -1587,8 +1874,10 @@ def get_level_significance(
     lowest = float(values.min())
     latest = float(observed.iloc[-1])
 
-    as_high = np.flatnonzero(earlier >= latest)
-    as_low = np.flatnonzero(earlier <= latest)
+    # The side of the latest value every earlier one is on, ties within a rounding error.
+    against_latest = compare_with_level(earlier, latest)
+    as_high = np.flatnonzero(against_latest >= 0)
+    as_low = np.flatnonzero(against_latest <= 0)
 
     # Years between the first and the latest observation, for the annualised change.
     try:
@@ -1622,7 +1911,9 @@ def get_level_significance(
     largest_fall = float(falls[trough]) if np.isfinite(falls[trough]) else np.nan
     # The decline starts from the last visit to the peak before the trough.
     peak = int(np.flatnonzero(values[: trough + 1] == running_peak[trough])[-1])
-    regained = np.flatnonzero(values[trough + 1 :] >= running_peak[trough])
+    regained = np.flatnonzero(
+        compare_with_level(values[trough + 1 :], running_peak[trough]) >= 0
+    )
     drawdown = {
         "Largest Drawdown": largest_fall,
         "Drawdown Peak Date": labels[peak] if largest_fall < 0 else np.nan,
@@ -1636,17 +1927,17 @@ def get_level_significance(
 
     above_level = {}
     if level is not None:
-        above = np.flatnonzero(values > level)
-        below = np.flatnonzero(values <= level)
-        earlier_above = np.flatnonzero(earlier > level)
-        earlier_below = np.flatnonzero(earlier <= level)
+        # A value within a rounding error of the level is at it, not above it.
+        sides = compare_with_level(values, level)
+        above = np.flatnonzero(sides > 0)
+        below = np.flatnonzero(sides <= 0)
+        earlier_above = above[above < len(earlier)]
+        earlier_below = below[below < len(earlier)]
         above_level = {
             "Level": level,
             "First Above Level": labels[above[0]] if above.size else np.nan,
             "Above Level Since": (
-                labels[below[-1] + 1 if below.size else 0]
-                if values[-1] > level
-                else np.nan
+                labels[below[-1] + 1 if below.size else 0] if sides[-1] > 0 else np.nan
             ),
             # The earlier observations only, so it is the last time before the latest one.
             "Last Above Level": (
@@ -1658,6 +1949,20 @@ def get_level_significance(
             "Observations Above Level": int(above.size),
             "Observations At Or Below Level": int(below.size),
         }
+
+    per_bin = {}
+    if bins:
+        edges = sorted(set(float(edge) for edge in bins))
+        # The same rounding tolerance as the level: a value at an edge falls in the range below it.
+        at_or_below = [compare_with_level(values, edge) <= 0 for edge in edges]
+        per_bin[f"Observations At Or Below {edges[0]:g}"] = int(at_or_below[0].sum())
+        for lower, upper, below_lower, below_upper in zip(
+            edges, edges[1:], at_or_below, at_or_below[1:]
+        ):
+            per_bin[f"Observations Above {lower:g} To {upper:g}"] = int(
+                (~below_lower & below_upper).sum()
+            )
+        per_bin[f"Observations Above {edges[-1]:g}"] = int((~at_or_below[-1]).sum())
 
     def change(start: float) -> float:
         # In points, or relative to the absolute start (NaN from zero).
@@ -1676,13 +1981,13 @@ def get_level_significance(
             "Multiple Since Start": multiple,
             "Annualised Change": annualised,
             "Percentile": (
-                (np.sum(earlier < latest) + 0.5 * np.sum(earlier == latest))
+                (np.sum(against_latest < 0) + 0.5 * np.sum(against_latest == 0))
                 / len(earlier)
                 if len(earlier)
                 else np.nan
             ),
             # 1 for the highest of the history; equal earlier values share the rank.
-            "Rank": int(np.sum(earlier > latest)) + 1,
+            "Rank": int(np.sum(against_latest > 0)) + 1,
             "Highest Since": labels[as_high[-1]] if as_high.size else np.nan,
             "Lowest Since": labels[as_low[-1]] if as_low.size else np.nan,
             "Highest": highest,
@@ -1693,6 +1998,7 @@ def get_level_significance(
             "Change From Lowest": change(lowest),
             **drawdown,
             **above_level,
+            **per_bin,
         },
         dtype=object,
     )
@@ -1708,16 +2014,17 @@ def get_window_change_by_year(
 
     The formula is as follows:
 
-    - Change (y) = (x(to_month, y) - x(from_month, y)) / |x(from_month, y)|
-    - Rank (y) = the position of Change (y) among the changes of every year, 1 for the largest
-    - Largest Since (y) = the last year s < y with Change (s) >= Change (y)
+    - Change(y) = (x(`to_month`, y) - x(`from_month`, y)) / abs(x(`from_month`, y))
 
-    Where x(m, y) is the value of month m in year y. A window that ends in an earlier month
+    Where x(m, y) is the value of month m in year y. Rank (y) is the position of Change(y)
+    among the changes of every year, 1 for the largest, and Largest Since (y) the last year
+    s < y with Change(s) >= Change(y). A window that ends in an earlier month
     than it starts (November to February) runs into the next year and is labelled by the
     year it ends; the same month for both is the change over twelve months. A year without
     the value of either month has no change, so the current year is empty until its last
     month is published. Largest Since is <NA> when no earlier year had a change as large,
-    which makes the change the largest of the history up to that year.
+    which makes the change the largest of the history up to that year; a change within 1e-9
+    times max(1, |change|) of it counts as as large.
 
     Args:
         levels (pd.Series): The monthly values of a single series, indexed by a monthly
@@ -1762,7 +2069,7 @@ def get_window_change_by_year(
                 (
                     years[earlier]
                     for earlier in range(position - 1, -1, -1)
-                    if changes[earlier] >= change
+                    if compare_with_level(changes[earlier], change) >= 0
                 ),
                 np.nan,
             )
@@ -1781,6 +2088,87 @@ def get_window_change_by_year(
     return window
 
 
+# The names of the signs of a run, against zero and against a level.
+RUN_SIGNS = {1.0: "Positive", -1.0: "Negative", 0.0: "Zero"}
+LEVEL_RUN_SIGNS = {1.0: "Above Level", -1.0: "Below Level", 0.0: "At Level"}
+
+
+def get_runs(levels: pd.Series, level: float | None = None) -> pd.DataFrame:
+    """
+    Calculate every run of a series: each stretch of consecutive observations on one side of
+    zero, or of a level ("above 3.7% from October 2021 to September 2023"), with its start, end,
+    length and the furthest value it reached.
+
+    A run is a stretch of consecutive observations with the same sign (positive, negative or
+    zero, or above, below or at the level). A value within 1e-9 times max(1, |level|) of the
+    level is at it, so a rate that reaches the model as 3.7 / 100 = 0.037000000000000005 is at
+    the level 0.037 and not above it.
+
+    The formula is as follows:
+
+    - Sign(t) = 1 if x(t) - Level > Tolerance
+    - Sign(t) = -1 if x(t) - Level < -Tolerance
+    - Sign(t) = 0 if abs(x(t) - Level) <= Tolerance
+    - Tolerance = 1e-9 * max(1, abs(Level))
+    - Length = End - Start + 1
+
+    with Level the `level`, 0 without one. A run is a maximal stretch of consecutive t with
+    the same Sign(t) and its Length is in observations. The Peak is the highest x(t) over the
+    run for a positive or above-level run, the lowest for a negative or below-level run and
+    the level (0 without one) for a run at it; the Peak Date is the first date of the run
+    the Peak was reached.
+
+    Args:
+        levels (pd.Series): The values of a single series by date; missing values are left out.
+        level (float | None, optional): The level the runs are measured against. Defaults to
+            None, which is zero: the sign of the values.
+
+    Returns:
+        pd.DataFrame: Per run, numbered from 1 for the earliest (the index "Run"), the Sign
+        (Positive, Negative or Zero, or Above Level, Below Level or At Level with a level), the
+        Start and End dates, the Length in observations, the Peak and the Peak Date, the dates
+        as text and the most recent run last.
+    """
+    observed = levels.dropna()
+
+    if observed.empty:
+        raise ValueError("The series has no observations.")
+
+    labels = observed.index.astype(str)
+    values = observed.to_numpy(dtype=float)
+    reference = 0.0 if level is None else float(level)
+    signs = compare_with_level(values, reference)
+    names = RUN_SIGNS if level is None else LEVEL_RUN_SIGNS
+
+    starts = np.flatnonzero(np.r_[True, signs[1:] != signs[:-1]])
+    ends = np.r_[starts[1:] - 1, len(signs) - 1]
+
+    rows = []
+    for start, end in zip(starts, ends, strict=True):
+        run = values[start : end + 1]
+        sign = signs[start]
+        # The furthest value from the level in the direction of the run; a run at the level
+        # is the level itself, reached on its first date.
+        if sign > 0:
+            furthest = int(np.argmax(run))
+        elif sign < 0:
+            furthest = int(np.argmin(run))
+        else:
+            furthest = 0
+        rows.append(
+            {
+                "Sign": names[sign],
+                "Start": labels[start],
+                "End": labels[end],
+                "Length": int(end - start + 1),
+                "Peak": float(run[furthest]) if sign else reference,
+                "Peak Date": labels[start + furthest],
+            }
+        )
+
+    return pd.DataFrame(rows, index=pd.RangeIndex(1, len(rows) + 1, name="Run"))
+
+
 def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
     """
     Calculate the streak a series is on: the sign of its latest value, since when the series
@@ -1788,9 +2176,22 @@ def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
     a level the runs are above, below or at that level instead ("27 years below 2%").
 
     A run is a stretch of consecutive observations with the same sign (positive, negative or
-    zero). The current run is the one the latest observation belongs to, the previous run the
-    one before it, and the longest earlier run the longest run of the current sign before the
-    current one (the most recent of them when several are as long).
+    zero), as `get_runs` lists them. The current run is the one the latest observation belongs
+    to, the previous run the one before it, and the longest earlier run the longest run of the
+    current sign before the current one (the most recent of them when several are as long). A
+    value within 1e-9 times max(1, |level|) of the level is at it, so a rate that reaches the
+    model as 3.7 / 100 = 0.037000000000000005 is "At Level" for the level 0.037.
+
+    The formula is as follows:
+
+    - Sign(t) = 1 if x(t) - Level > Tolerance
+    - Sign(t) = -1 if x(t) - Level < -Tolerance
+    - Sign(t) = 0 if abs(x(t) - Level) <= Tolerance
+    - Tolerance = 1e-9 * max(1, abs(Level))
+
+    with Level the `level`, 0 without one. The Run Length is the number of consecutive
+    observations up to T with Sign(t) = Sign(T), and the Longest Earlier Run the longest run
+    with the sign of T that ended before the current one started.
 
     Args:
         levels (pd.Series): The values of a single series by date; missing values are left out.
@@ -1805,58 +2206,42 @@ def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
         as text and the lengths in observations. A run that does not exist is NaN.
     """
     observed = levels.dropna()
+    runs = get_runs(observed, level=level)
 
-    if observed.empty:
-        raise ValueError("The series has no observations.")
-
-    labels = observed.index.astype(str)
-    signs = np.sign(observed.to_numpy(dtype=float) - (level or 0.0))
-    names = (
-        {1.0: "Positive", -1.0: "Negative", 0.0: "Zero"}
-        if level is None
-        else {1.0: "Above Level", -1.0: "Below Level", 0.0: "At Level"}
-    )
-
-    starts = np.flatnonzero(np.r_[True, signs[1:] != signs[:-1]])
-    ends = np.r_[starts[1:] - 1, len(signs) - 1]
-    lengths = ends - starts + 1
-
-    same_sign = np.flatnonzero(signs[starts[:-1]] == signs[-1])
+    current = runs.iloc[-1]
+    earlier = runs.iloc[:-1]
+    previous = earlier.iloc[-1] if len(earlier) else None
+    same_sign = earlier[earlier["Sign"] == current["Sign"]]
     # The most recent of the longest runs, as "the longest since" reads from today.
     longest = (
-        same_sign[::-1][np.argmax(lengths[same_sign][::-1])] if same_sign.size else None
+        same_sign.loc[same_sign["Length"][::-1].idxmax()] if len(same_sign) else None
     )
-    previous = len(starts) - 2 if len(starts) > 1 else None
 
     return pd.Series(
         {
-            "Start Date": labels[0],
+            "Start Date": runs["Start"].iloc[0],
             "Observations": len(observed),
-            "Latest Date": labels[-1],
+            "Latest Date": current["End"],
             "Latest Value": float(observed.iloc[-1]),
-            "Sign": names[signs[-1]],
-            "Run Start": labels[starts[-1]],
-            "Run Length": int(lengths[-1]),
-            "Previous Sign": (
-                names[signs[starts[previous]]] if previous is not None else np.nan
-            ),
+            "Sign": current["Sign"],
+            "Run Start": current["Start"],
+            "Run Length": int(current["Length"]),
+            "Previous Sign": previous["Sign"] if previous is not None else np.nan,
             "Previous Run Start": (
-                labels[starts[previous]] if previous is not None else np.nan
+                previous["Start"] if previous is not None else np.nan
             ),
-            "Previous Run End": (
-                labels[ends[previous]] if previous is not None else np.nan
-            ),
+            "Previous Run End": previous["End"] if previous is not None else np.nan,
             "Previous Run Length": (
-                int(lengths[previous]) if previous is not None else np.nan
+                int(previous["Length"]) if previous is not None else np.nan
             ),
             "Longest Earlier Run Start": (
-                labels[starts[longest]] if longest is not None else np.nan
+                longest["Start"] if longest is not None else np.nan
             ),
             "Longest Earlier Run End": (
-                labels[ends[longest]] if longest is not None else np.nan
+                longest["End"] if longest is not None else np.nan
             ),
             "Longest Earlier Run Length": (
-                int(lengths[longest]) if longest is not None else np.nan
+                int(longest["Length"]) if longest is not None else np.nan
             ),
         },
         dtype=object,

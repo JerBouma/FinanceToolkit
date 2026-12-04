@@ -181,6 +181,7 @@ def get_nissim_penman_decomposition(
     net_financial_expense: pd.Series | pd.DataFrame,
     average_net_financial_obligations: pd.Series | pd.DataFrame,
     average_common_equity: pd.Series | pd.DataFrame,
+    revenue: pd.Series | pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
     Perform the Nissim and Penman (2001) decomposition of the return on common equity (ROCE)
@@ -190,12 +191,23 @@ def get_nissim_penman_decomposition(
 
         - Operating Income = Net Income + Net Financial Expense
         - Average Net Operating Assets = Average Net Financial Obligations + Average Common Equity
-        - Return on Net Operating Assets (RNOA) = Operating Income / Average Net Operating Assets
-        - Net Borrowing Cost (NBC) = Net Financial Expense / Average Net Financial Obligations
+        - RNOA = Operating Income / Average Net Operating Assets
+        - NBC = Net Financial Expense / Average Net Financial Obligations
         - Spread = RNOA - NBC
-        - Financial Leverage (FLEV) = Average Net Financial Obligations / Average Common Equity
-        - Leverage Effect = FLEV x Spread
-        - Return on Common Equity (ROCE) = RNOA + Leverage Effect
+        - FLEV = Average Net Financial Obligations / Average Common Equity
+        - Leverage Effect = FLEV * Spread
+        - ROCE = RNOA + Leverage Effect
+
+    RNOA is the Return on Net Operating Assets, NBC the Net Borrowing Cost, FLEV the Financial
+    Leverage and ROCE the Return on Common Equity. With the revenue, the return on net operating
+    assets is split further into the margin PM (the Operating Profit Margin) and the turnover ATO
+    (the Net Operating Asset Turnover) of the operations (Nissim and Penman, 2001; Soliman, 2008).
+
+    The formula for the margin and the turnover is as follows:
+
+        - PM = Operating Income / Revenue
+        - ATO = Revenue / Average Net Operating Assets
+        - RNOA = PM * ATO
 
     Also known as: Nissim-Penman decomposition, ROCE decomposition, advanced DuPont analysis.
 
@@ -205,6 +217,8 @@ def get_nissim_penman_decomposition(
         average_net_financial_obligations (pd.Series | pd.DataFrame): The average financial
             obligations minus the average financial assets.
         average_common_equity (pd.Series | pd.DataFrame): The average common equity.
+        revenue (pd.Series | pd.DataFrame | None, optional): The revenue over the same period as
+            the income. Defaults to None, which leaves out the margin and the turnover.
 
     Returns:
         pd.DataFrame: A DataFrame containing the decomposition components.
@@ -233,7 +247,16 @@ def get_nissim_penman_decomposition(
     spread = return_on_net_operating_assets - net_borrowing_cost
     leverage_effect = financial_leverage * spread
 
-    components = {
+    components = {}
+    if revenue is not None:
+        revenue = revenue.where(revenue != 0)
+        components["Operating Profit Margin"] = (
+            net_income + net_financial_expense
+        ) / revenue
+        components["Net Operating Asset Turnover"] = revenue / (
+            average_net_financial_obligations + average_common_equity
+        )
+    components |= {
         "Return on Net Operating Assets": return_on_net_operating_assets,
         "Net Borrowing Cost": net_borrowing_cost,
         "Spread": spread,

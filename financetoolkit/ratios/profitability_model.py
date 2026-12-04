@@ -75,7 +75,7 @@ def get_ebitda_margin(
 
     The formula is as follows:
 
-        EBITDA Margin = (Operating Income + Depreciation and Amortization) / Revenue
+    - EBITDA Margin = (Operating Income + Depreciation and Amortization) / Revenue
 
     Also known as: EBITDA-to-revenue ratio.
 
@@ -110,7 +110,7 @@ def get_interest_burden_ratio(
 
     The formula is as follows:
 
-        Interest Burden Ratio = Income Before Tax / Operating Income
+    - Interest Burden Ratio = Income Before Tax / Operating Income
 
     Also known as: EBT to EBIT ratio.
 
@@ -197,7 +197,7 @@ def get_cash_return_on_assets(
 
     The formula is as follows:
 
-        Cash Return on Assets = Operating Cash Flow / Average Total Assets
+    - Cash Return on Assets = Operating Cash Flow / Average Total Assets
 
     Also known as: cash ROA.
 
@@ -251,8 +251,8 @@ def get_return_on_invested_capital(
 
     The formula is as follows:
 
-        Return on Invested Capital = Operating Income x (1 - Effective Tax Rate) /
-            (Average Total Equity + Average Total Debt)
+    - Return on Invested Capital = Operating Income * (1 - Effective Tax Rate) / (Average Total Equity + Average Total
+      Debt)
 
     Also known as: ROIC, return on capital (ROC).
 
@@ -302,8 +302,8 @@ def get_net_financial_obligations(
 
     The formula is as follows:
 
-        Net Financial Obligations = Total Debt + Preferred Stock -
-            Cash and Short Term Investments - Long Term Investments
+    - Net Financial Obligations = Total Debt + Preferred Stock -
+      Cash and Short Term Investments - Long Term Investments
 
     Also known as: NFO, net debt (Nissim-Penman).
 
@@ -342,7 +342,7 @@ def get_net_financial_expense(
 
     The formula is as follows:
 
-        Net Financial Expense = (Interest Expense - Interest Income) x (1 - Effective Tax Rate)
+    - Net Financial Expense = (Interest Expense - Interest Income) * (1 - Effective Tax Rate)
 
     Also known as: NFE, after-tax net interest expense.
 
@@ -384,8 +384,8 @@ def get_return_on_net_operating_assets(
 
     The formula is as follows:
 
-        Return on Net Operating Assets = (Net Income + Net Financial Expense) /
-            (Average Net Financial Obligations + Average Common Equity)
+    - Return on Net Operating Assets = (Net Income + Net Financial Expense) /
+      (Average Net Financial Obligations + Average Common Equity)
 
     Also known as: RNOA, return on operating assets.
 
@@ -418,7 +418,7 @@ def get_net_borrowing_cost(
 
     The formula is as follows:
 
-        Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
+    - Net Borrowing Cost = Net Financial Expense / Average Net Financial Obligations
 
     Also known as: NBC, after-tax cost of net debt.
 
@@ -433,6 +433,31 @@ def get_net_borrowing_cost(
     return net_financial_expense / average_net_financial_obligations
 
 
+def get_pre_tax_cost_of_borrowing(
+    interest_expense: pd.Series | pd.DataFrame,
+    average_total_debt: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the pre-tax cost of borrowing: the interest expense over the average debt, the
+    interest rate a company pays on its debt before the tax deduction.
+
+    The formula is as follows:
+
+        Pre-tax Cost of Borrowing = Interest Expense / Average Total Debt
+
+    Also known as: effective interest rate, average cost of debt, pre-tax interest rate.
+
+    Args:
+        interest_expense (float or pd.Series): The interest expense.
+        average_total_debt (float or pd.Series): The average total debt.
+
+    Returns:
+        float | pd.Series: The pre-tax cost of borrowing, NaN where the average debt is not
+        positive.
+    """
+    return interest_expense / average_total_debt.where(average_total_debt > 0)
+
+
 def get_financial_leverage(
     average_net_financial_obligations: pd.Series | pd.DataFrame,
     average_common_equity: pd.Series | pd.DataFrame,
@@ -445,7 +470,7 @@ def get_financial_leverage(
 
     The formula is as follows:
 
-        Financial Leverage = Average Net Financial Obligations / Average Common Equity
+    - Financial Leverage = Average Net Financial Obligations / Average Common Equity
 
     Also known as: FLEV, net financial leverage.
 
@@ -495,8 +520,8 @@ def get_return_on_tangible_assets(
 
     The formula is as follows:
 
-        Return on Tangible Assets = Net Income / (Average Total Assets -
-            Average Goodwill and Intangible Assets)
+    - Return on Tangible Assets = Net Income / (Average Total Assets -
+      Average Goodwill and Intangible Assets)
 
     Args:
         net_income (float or pd.Series): The net income of the company.
@@ -526,7 +551,7 @@ def get_return_on_capital_employed(
 
     The formula is as follows:
 
-        Return on Capital Employed = EBIT / (Total Assets - Total Current Liabilities)
+    - Return on Capital Employed = EBIT / (Total Assets - Total Current Liabilities)
 
     Operating income is used as EBIT, so non-operating income and expenses do not enter
     the return.
@@ -576,7 +601,7 @@ def get_free_cash_flow_margin(
 
     The formula is as follows:
 
-        Free Cash Flow Margin = Free Cash Flow / Revenue
+    - Free Cash Flow Margin = Free Cash Flow / Revenue
 
     Args:
         free_cash_flow (float or pd.Series): Free cash flow of the company.
@@ -667,7 +692,7 @@ def get_gross_profitability(
 
     The formula is as follows:
 
-        Gross Profitability = (Revenue - Cost of Goods Sold) / Total Assets
+    - Gross Profitability = (Revenue - Cost of Goods Sold) / Total Assets
 
     The paper takes the total assets at the end of the fiscal year, the same date as
     the gross profit, so the assets are given as a point in time and not averaged.
@@ -699,12 +724,14 @@ def get_operating_profitability(
     Calculate the operating profitability of Fama and French (2015): the operating profit after interest a company
     earns on its book equity, the measure behind their RMW (robust minus weak) factor.
 
+    SGA Expenses and RD Expenses are the selling, general and administrative expenses and the research and
+    development expenses.
+
     The formula is as follows:
 
-        Operating Profitability = (Revenue - Cost of Goods Sold - Selling, General and
-            Administrative Expenses - Interest Expense) / Book Equity
-
-        Book Equity = Total Shareholder Equity + Deferred Tax Liabilities - Preferred Stock
+    - Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses - RD Expenses - Interest Expense) /
+      Book Equity
+    - Book Equity = Total Shareholder Equity + Deferred Tax Liabilities - Preferred Stock
 
     The selling, general and administrative expenses of Compustat (XSGA), which Fama
     and French use, include research and development, while the statements here report
@@ -766,12 +793,12 @@ def get_cash_based_operating_profitability(
 
     The formula is as follows:
 
-        Cash-Based Operating Profitability = (Revenue - Cost of Goods Sold - Selling,
-            General and Administrative Expenses (without research and development) -
-            Δ Receivables - Δ Inventory - Δ Prepaids + Δ Deferred Revenue +
-            Δ Accounts Payable + Δ Accrued Expenses) / Beginning Total Assets
+    - Cash Based Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses - Delta Receivables -
+      Delta Inventory - Delta Prepaids + Delta Deferred Revenue + Delta Accounts Payable + Delta Accrued Expenses) /
+      Beginning Total Assets
 
-    Research and development is not deducted, as the paper adds it back (XSGA - XRD in
+    SGA Expenses are the selling, general and administrative expenses without research and development and Delta
+    is the change of a balance. Research and development is not deducted, as the paper adds it back (XSGA - XRD in
     Compustat): it is an investment rather than an expense of the period. The changes
     are those of the balances over the window of the flows, and the total assets are
     those at the start of it (the end of the period before), as in Ball et al. (2016).
@@ -824,8 +851,8 @@ def get_cash_return_on_invested_capital(
 
     The formula is as follows:
 
-        Cash Return on Invested Capital = Free Cash Flow / (Average Total Equity +
-            Average Total Debt)
+    - Cash Return on Invested Capital = Free Cash Flow / (Average Total Equity +
+      Average Total Debt)
 
     The invested capital is the same as in the return on invested capital, so the two
     can be compared directly: a CROIC well below the ROIC means the operating profit is
@@ -853,7 +880,7 @@ def get_free_cash_flow_conversion(
 
     The formula is as follows:
 
-        Free Cash Flow Conversion = Free Cash Flow / Net Income
+    - Free Cash Flow Conversion = Free Cash Flow / Net Income
 
     With a loss the ratio has no meaning (it flips sign), so a net income of zero or
     less gives NaN.
@@ -881,8 +908,8 @@ def get_free_cash_flow_to_ebitda_ratio(
 
     The formula is as follows:
 
-        Free Cash Flow to EBITDA = Free Cash Flow / (Operating Income + Depreciation
-            and Amortization)
+    - Free Cash Flow to EBITDA = Free Cash Flow / (Operating Income + Depreciation
+      and Amortization)
 
     A non-positive EBITDA gives NaN, as the ratio flips sign.
 
@@ -915,7 +942,7 @@ def get_percent_accruals(
 
     The formula is as follows:
 
-        Percent Accruals = (Net Income - Cash Flow from Operations) / |Net Income|
+    - Percent Accruals = (Net Income - Cash Flow from Operations) / abs(Net Income)
 
     A net income of zero gives NaN.
 
@@ -941,7 +968,7 @@ def get_operating_return_on_assets(
 
     The formula is as follows:
 
-        Operating Return on Assets = Operating Income / Average Total Assets
+    - Operating Return on Assets = Operating Income / Average Total Assets
 
     Args:
         operating_income (float or pd.Series): Operating income of the company.
@@ -963,7 +990,7 @@ def get_continuing_operations_profit_margin(
 
     The formula is as follows:
 
-        Continuing Operations Profit Margin = Net Income from Continuing Operations / Revenue
+    - Continuing Operations Profit Margin = Net Income from Continuing Operations / Revenue
 
     Args:
         net_income_from_continuing_operations (float or pd.Series): Net income from
@@ -974,3 +1001,184 @@ def get_continuing_operations_profit_margin(
         float | pd.Series: The continuing operations profit margin.
     """
     return net_income_from_continuing_operations / revenue
+
+
+def get_cash_return_on_equity(
+    operating_cash_flow: pd.Series | pd.DataFrame,
+    average_total_equity: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the cash return on equity: the cash flow from operations a company earns per unit of shareholder
+    equity.
+
+    It is the cash flow counterpart of the return on equity in the cash flow ratios of
+    the CFA Institute: a cash return on equity that persistently trails the return on
+    equity shows profits that are not turned into cash.
+
+    The formula is as follows:
+
+    - Cash Return on Equity = Cash Flow from Operations / Average Total Equity
+
+    Also known as: cash ROE, cash flow return on equity.
+
+    Args:
+        operating_cash_flow (float or pd.Series): Cash flow from operations.
+        average_total_equity (float or pd.Series): Average shareholder equity over the
+            period.
+
+    Returns:
+        float | pd.Series: The cash return on equity.
+    """
+    return operating_cash_flow / average_total_equity
+
+
+def get_tax_to_book_income_ratio(
+    income_tax_expense: pd.Series | pd.DataFrame,
+    deferred_income_tax: pd.Series | pd.DataFrame,
+    net_income: pd.Series | pd.DataFrame,
+    statutory_tax_rate: float = 0.21,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the taxable income to book income ratio of Lev and Nissim (2004): the income on the tax return,
+    estimated from the current tax expense, against the net income of the income statement.
+
+    The formula is as follows:
+
+    - Taxable Income = (Income Tax Expense - Deferred Income Tax) / Statutory Tax Rate
+    - Tax to Book Income = Taxable Income / Net Income
+
+    The current tax expense is the income tax expense less its deferred part. A net income
+    of zero or less gives NaN.
+
+    Also known as: tax-to-book income ratio, taxable income to book income, Tax.
+
+    Args:
+        income_tax_expense (float or pd.Series): Income tax expense.
+        deferred_income_tax (float or pd.Series): The deferred part of the income tax
+            expense (the cash flow statement adjustment).
+        net_income (float or pd.Series): Net income.
+        statutory_tax_rate (float, optional): The statutory tax rate. Defaults to 0.21.
+
+    Returns:
+        float | pd.Series: The tax to book income ratio.
+    """
+    taxable_income = (income_tax_expense - deferred_income_tax) / statutory_tax_rate
+
+    return taxable_income / net_income.where(net_income > 0)
+
+
+def get_tax_expense_surprise(
+    income_tax_expense: pd.Series | pd.DataFrame,
+    previous_income_tax_expense: pd.Series | pd.DataFrame,
+    previous_total_assets: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the tax expense surprise of Thomas and Zhang (2011): the change in the income tax expense against the
+    same period a year earlier, scaled by the total assets then.
+
+    The formula is as follows:
+
+    - Tax Expense Surprise = (Income Tax Expense - Income Tax Expense(t-1)) / Total Assets(t-1)
+
+    Income Tax Expense(t-1) and Total Assets(t-1) are those of a year earlier. Total assets of zero or less
+    give NaN.
+
+    Also known as: tax expense surprise, ΔTax, ChTax.
+
+    Args:
+        income_tax_expense (float or pd.Series): Income tax expense of the period.
+        previous_income_tax_expense (float or pd.Series): Income tax expense of the same
+            period a year earlier.
+        previous_total_assets (float or pd.Series): Total assets a year earlier.
+
+    Returns:
+        float | pd.Series: The tax expense surprise.
+    """
+    return (income_tax_expense - previous_income_tax_expense) / (
+        previous_total_assets.where(previous_total_assets > 0)
+    )
+
+
+def get_dirty_surplus(
+    change_in_book_equity: pd.Series | pd.DataFrame,
+    net_income: pd.Series | pd.DataFrame,
+    dividends: pd.Series | pd.DataFrame,
+    net_stock_issued: pd.Series | pd.DataFrame,
+    previous_book_equity: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the dirty surplus: the change in book equity that neither the net income nor the transactions with
+    shareholders explain, relative to the book equity at the start of the period.
+
+    Under clean surplus accounting the book equity grows by the net income less the net
+    payout to shareholders; the rest passes through other comprehensive income (currency
+    translation, pension and hedge remeasurements) or other direct equity entries.
+
+    The formula is as follows:
+
+    - Dirty Surplus = (Delta Book Equity - (Net Income - abs(Dividends Paid) + Net Stock Issued)) /
+      Book Equity(t-1)
+
+    Delta Book Equity is the change in book equity over the period and Book Equity(t-1) the book equity at its
+    start.
+
+    Passing the change in accumulated other comprehensive income as change_in_book_equity,
+    with zero net income, dividends and stock issued, gives the other comprehensive income
+    of the period. A book equity of zero or less gives NaN.
+
+    Also known as: dirty surplus accounting, other comprehensive income to equity, RDS.
+
+    Args:
+        change_in_book_equity (float or pd.Series): The change in book equity over the period.
+        net_income (float or pd.Series): Net income.
+        dividends (float or pd.Series): Dividends paid as reported (negative), of which the
+            magnitude is used.
+        net_stock_issued (float or pd.Series): Stock issued minus stock repurchased.
+        previous_book_equity (float or pd.Series): Book equity at the start of the period.
+
+    Returns:
+        float | pd.Series: The dirty surplus as a share of the starting book equity.
+    """
+    clean_surplus = net_income - abs(dividends) + net_stock_issued
+
+    return (change_in_book_equity - clean_surplus) / previous_book_equity.where(
+        previous_book_equity > 0
+    )
+
+
+def get_research_and_development_adjusted_operating_profitability(
+    revenue: pd.Series | pd.DataFrame,
+    cost_of_goods_sold: pd.Series | pd.DataFrame,
+    selling_general_and_administrative_expenses: pd.Series | pd.DataFrame,
+    total_assets: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate the operating profitability of Ball, Gerakos, Linnainmaa and Nikolaev (2015): the operating profit
+    before research and development over the total assets.
+
+    The formula is as follows:
+
+    - Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses) / Total Assets
+
+    The selling, general and administrative expenses of Compustat include research and
+    development, which Ball et al. add back (XSGA - XRD). The statements here report it separately, so
+    only the selling, general and administrative expenses without it (SGA Expenses) are deducted. Total
+    assets of zero or less give NaN.
+
+    Also known as: Ball operating profitability, R&D-adjusted operating profitability.
+
+    Args:
+        revenue (float or pd.Series): Revenue.
+        cost_of_goods_sold (float or pd.Series): Cost of goods sold.
+        selling_general_and_administrative_expenses (float or pd.Series): Selling, general
+            and administrative expenses without research and development.
+        total_assets (float or pd.Series): Total assets.
+
+    Returns:
+        float | pd.Series: The operating profitability.
+    """
+    operating_profit = (
+        revenue - cost_of_goods_sold - selling_general_and_administrative_expenses
+    )
+
+    return operating_profit / total_assets.where(total_assets > 0)

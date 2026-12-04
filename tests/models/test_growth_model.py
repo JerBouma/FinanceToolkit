@@ -1,5 +1,6 @@
 """Growth Model Tests""" ""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -219,3 +220,31 @@ def test_damodaran_reinvestment_and_fundamental_growth():
 
 def test_get_rule_of_40():
     assert growth_model.get_rule_of_40(0.3, 0.12) == pytest.approx(0.42)
+
+
+def test_the_analyst_growth_forecast_by_hand():
+    years = pd.period_range("2022", "2028", freq="Y")
+    reported = pd.Series([2.0, 2.2, 2.5, np.nan, np.nan, np.nan, np.nan], index=years)
+    estimated = pd.Series([2.0, 2.2, 2.5, 3.0, 3.3, 3.9, np.nan], index=years)
+
+    result = growth_model.get_analyst_growth_forecast(reported, estimated)
+
+    assert result["Last Reported Period"] == "2024"
+    assert result["Furthest Period"] == "2027"
+    assert result["Short-Term Growth"] == pytest.approx(3.0 / 2.5 - 1)
+    assert result["Long-Term Growth"] == pytest.approx((3.9 / 3.0) ** 0.5 - 1)
+    assert result["Growth Disparity"] == pytest.approx(
+        result["Long-Term Growth"] - result["Short-Term Growth"]
+    )
+    # A loss in the reported year has no short-term growth.
+    loss = growth_model.get_analyst_growth_forecast(
+        reported.replace(2.5, -1.0), estimated
+    )
+    assert np.isnan(loss["Short-Term Growth"])
+    assert loss["Long-Term Growth"] == pytest.approx(result["Long-Term Growth"])
+    # Without estimates after the last reported year everything is NaN.
+    assert np.isnan(
+        growth_model.get_analyst_growth_forecast(reported, estimated.iloc[:3])[
+            "Long-Term Growth"
+        ]
+    )

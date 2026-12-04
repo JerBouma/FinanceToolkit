@@ -8,7 +8,7 @@ from typing import Literal
 import pandas as pd
 
 from financetoolkit.helpers import handle_portfolio
-from financetoolkit.performance import performance_model
+from financetoolkit.performance import factor_data_model, performance_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.risk.helpers import check_rolling
 from financetoolkit.risk.liquidity import market_liquidity_model
@@ -33,9 +33,12 @@ from financetoolkit.utilities.transform_model import transform_result
 @track_sources
 class LiquidityRisk:
     """
-    Market liquidity: the Amihud illiquidity measure, the price impact (Kyle's, Amihud's and
-    Hasbrouck's lambdas and the Roll impact), the Roll spread, the EDGE, Corwin-Schultz and
-    Abdi-Ranaldo bid-ask spreads, the Bekker-Parkinson volatility, the share turnover, the
+    Market liquidity: the Amihud illiquidity measure (also over the up and down days), the
+    price impact (Kyle's, Amihud's and Hasbrouck's lambdas, the Roll impact, Pastor and
+    Stambaugh's γ, the Amivest, return-to-turnover, invariance, Martin and Hui-Heubel
+    measures), the Roll spread, the EDGE, Corwin-Schultz, Abdi-Ranaldo and
+    Fong-Holden-Trzcinka bid-ask spreads, the Bekker-Parkinson volatility, the share turnover
+    and its variability, the zero-return and zero-volume days, the price delay, the
     idiosyncratic volatility and VPIN.
     """
 
@@ -46,12 +49,37 @@ class LiquidityRisk:
         Callable[[], tuple[pd.DataFrame, pd.DataFrame]] | None
     ) = None
 
+    def _daily_shares(self, volume: pd.DataFrame) -> pd.DataFrame:
+        """
+        The Weighted Average Shares of the statements on every day of `volume`, each period's
+        figure from the day it applies (the fiscal period end, or the filing day with a
+        point-in-time Toolkit), NaN before the first.
+        """
+        if self._shares_outstanding_function is None:
+            raise ValueError(
+                "This measure needs the shares outstanding of the financial statements, "
+                "which toolkit.risk of a Toolkit provides."
+            )
+        shares, period_end_dates = self._shares_outstanding_function()
+        daily_shares = map_period_data_to_daily_data(
+            period_data=shares,
+            daily_dates=volume.index,
+            quarterly=self._quarterly,
+            period_end_dates=period_end_dates,
+        )
+
+        return daily_shares.set_axis(volume.index, axis=0).reindex(
+            columns=volume.columns
+        )
+
     @handle_portfolio
     @handle_errors
     def get_amihud_illiquidity(
         self,
         period: str | None = None,
         within_period: bool = False,
+        rolling: int | None = None,
+        method: Literal["all", "up", "down"] = "all",
         scale: float = 1_000_000,
         rounding: int | None = None,
         growth: bool = False,
@@ -76,6 +104,10 @@ class LiquidityRisk:
         market, so compare stocks within the same market and period, and expect the ratio
         of large caps to be several orders of magnitude below that of small caps.
 
+        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
+        computed over a rolling window of `rolling` such returns: the average over the window of each return's
+        size per dollar traded.
+
         For more information about the method, see the following paper:
 
         - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and
@@ -83,12 +115,21 @@ class LiquidityRisk:
 
         The formula is as follows (with the default scale of 1,000,000):
 
-        - Amihud Illiquidity = Mean(|Return_t| / (Close_t * Volume_t)) * 1,000,000
+        - Amihud Illiquidity = mean(abs(Return_t) / (Close_t * Volume_t)) * `scale`
 
         Where the mean runs over the periods of the chosen frequency (within each period with `within_period`),
         and periods without dollar volume are skipped.
 
-        Also known as: Amihud illiquidity ratio, ILLIQ, price impact ratio.
+        Brennan, Huh and Subrahmanyam (2013) split the ratio into the days the price rose and those it fell,
+        and find that only the illiquidity of the down days is priced: investors pay for the ability to
+        sell without moving the price. The up and down ratios take the mean over the returns above and
+        below zero only.
+
+        - Brennan, M. J., Huh, S.-W. and Subrahmanyam, A. (2013). "An Analysis of the Amihud Illiquidity
+        Premium." The Review of Asset Pricing Studies, 3(1), 133-176.
+
+        Also known as: Amihud illiquidity ratio, ILLIQ, price impact ratio, up and down Amihud, downside
+        illiquidity.
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
@@ -96,6 +137,12 @@ class LiquidityRisk:
             within_period (bool, optional): Whether to calculate the ratio within the specified period or
             for the entire period. Defaults to False. Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
+            rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
+                Amihud Illiquidity is calculated over a rolling window of this many periods across the full
+                return history instead of per `period`. At least 2. Defaults to None.
+            method (str, optional): The returns the mean runs over. Options are: "all" (every return), "up"
+                (the returns above zero), "down" (the returns below zero). With `rolling`, the window counts
+                the returns of that direction. Defaults to "all".
             scale (float, optional): A multiplier applied to the resulting ratio purely for readability.
             Defaults to 1,000,000.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -165,7 +212,9 @@ class LiquidityRisk:
                 "Intraday data is required for within-period daily calculations. Either set "
                 "within_period=False or initialise the Toolkit with an intraday_period."
             )
-        if growth and not within_period:
+        check_rolling(rolling, self._historical_data, period)
+
+        if growth and not within_period and not rolling:
             raise InvalidArgumentError(
                 "Growth calculations need one value per period, while "
                 "within_period=False produces a single value for the entire period. "
@@ -174,19 +223,23 @@ class LiquidityRisk:
 
         source_data = (
             self._within_historical_data[period]
-            if within_period
+            if within_period and not rolling
             else self._historical_data[period]
         )
 
+        check_option("method", method, ("all", "up", "down"))
+
         # Missing returns are skipped per ticker, so a ticker with a shorter history does not cut the others.
         returns = source_data["Return"].dropna(how="all")
+        if method != "all":
+            returns = returns.where(returns > 0 if method == "up" else returns < 0)
         dollar_volume = source_data["Close"] * source_data["Volume"]
 
         illiquidity = market_liquidity_model.get_amihud_illiquidity(
-            returns, dollar_volume, scale
+            returns, dollar_volume, scale, window_size=rolling
         )
 
-        if within_period:
+        if within_period or rolling:
             illiquidity = illiquidity.loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -209,7 +262,18 @@ class LiquidityRisk:
         self,
         period: str | None = None,
         rolling: int | None = None,
-        method: Literal["kyle", "amihud", "hasbrouck", "roll"] = "kyle",
+        method: Literal[
+            "kyle",
+            "amihud",
+            "hasbrouck",
+            "roll",
+            "pastor_stambaugh",
+            "amivest",
+            "return_to_turnover",
+            "invariance",
+            "martin",
+            "hui_heubel",
+        ] = "kyle",
         scale: float | None = None,
         rounding: int | None = None,
         growth: bool = False,
@@ -239,6 +303,20 @@ class LiquidityRisk:
         square root of its dollar volume, signed with the tick rule.
         - Roll Impact: the Roll (1984) spread of the period (see `get_roll_spread`) divided by the mean
         dollar volume of its days, the spread paid per dollar traded.
+        - Pastor-Stambaugh: Pastor and Stambaugh (2003) measure how much of a day's order flow, signed by its
+        return over the market's, reverses the next day. In an illiquid asset heavy buying pushes the price
+        above its value and it falls back, so γ is negative, and more so the less liquid the asset. Their
+        market-wide average is the liquidity factor of asset pricing.
+        - Amivest: the dollar volume per unit of absolute return (Cooper, Groth and Avera, 1985), the older
+        relative of the Amihud ratio. It is high for a liquid asset, the opposite direction of the others.
+        - Return-to-Turnover: the Amihud ratio with the turnover of the day instead of its dollar volume
+        (Florackis, Gregoriou and Kostakis, 2011), which does not fall with the size of the company by
+        construction.
+        - Invariance: the illiquidity that market microstructure invariance implies (Kyle and Obizhaeva,
+        2016), rising with the volatility and falling with the dollar volume to the power one third.
+        - Martin: the squared price changes per share traded (Martin, 1975).
+        - Hui-Heubel: the price range of the period over its turnover (Hui and Heubel, 1984), who use five
+        trading days (period='weekly').
 
         The measures are mostly used to compare assets and periods: a rising lambda is a market that has
         become thinner. Their level depends on the size of the asset (a large cap trades billions of dollars a
@@ -254,41 +332,73 @@ class LiquidityRisk:
         - Roll, R. (1984). "A Simple Implicit Measure of the Effective Bid-Ask Spread in an Efficient Market."
         The Journal of Finance, 39(4), 1127-1139.
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, sections 19.3.2 and 19.4.
+        - Pastor, L. and Stambaugh, R. F. (2003). "Liquidity Risk and Expected Stock Returns." Journal of
+        Political Economy, 111(3), 642-685.
+        - Cooper, S. K., Groth, J. C. and Avera, W. E. (1985). "Liquidity, Exchange Listing, and Common Stock
+        Performance." Journal of Economics and Business, 37(1), 19-33.
+        - Florackis, C., Gregoriou, A. and Kostakis, A. (2011). "Trading Frequency and Asset Pricing on the
+        London Stock Exchange: Evidence from a New Price Impact Ratio." Journal of Banking & Finance, 35(12),
+        3335-3350.
+        - Kyle, A. S. and Obizhaeva, A. A. (2016). "Market Microstructure Invariance: Empirical Hypotheses."
+        Econometrica, 84(4), 1345-1404.
+        - Martin, P. (1975). "Analysis of the Impact of Competitive Rates on the Liquidity of NYSE Stocks."
+        Economic Staff Paper 75-3, Securities and Exchange Commission.
+        - Hui, B. and Heubel, B. (1984). "Comparative Liquidity Advantages Among Major U.S. Stock Markets." DRI
+        Financial Information Group Study Series 84081.
 
-        The formula is as follows:
+        The formula for Kyle's lambda is as follows:
 
-        For Kyle's lambda:
+        - b_t = sign(Delta P_t) if Delta P_t != 0
+        - b_t = b(t-1) if Delta P_t = 0
+        - Delta P_t = lambda * b_t * V_t + epsilon_t
+        - Kyle Lambda = sum(t=1..n, Delta P_t * b_t * V_t) / sum(t=1..n, (b_t * V_t)^2) * `scale`
 
-        - b_t = sign(ΔP_t), or b_(t-1) when ΔP_t = 0
-        - ΔP_t = λ * (b_t * V_t) + ε_t
-        - Kyle's Lambda = Σ(ΔP_t * b_t * V_t) / Σ((b_t * V_t)^2) * 1,000,000
+        The formula for Amihud's lambda is as follows:
 
-        For Amihud's lambda:
+        - abs(r_t) = lambda * DV_t + epsilon_t
+        - Amihud Lambda = sum(t=1..n, abs(r_t) * DV_t) / sum(t=1..n, DV_t^2) * `scale`
 
-        - |r_t| = λ * DV_t + ε_t
-        - Amihud's Lambda = Σ(|r_t| * DV_t) / Σ(DV_t^2) * 1,000,000,000
+        The formula for Hasbrouck's lambda is as follows:
 
-        For Hasbrouck's lambda:
+        - b_t = sign(r_t) if r_t != 0
+        - b_t = b(t-1) if r_t = 0
+        - r_t = lambda * b_t * sqrt(DV_t) + epsilon_t
+        - Hasbrouck Lambda = sum(t=1..n, r_t * b_t * sqrt(DV_t)) / sum(t=1..n, DV_t) * `scale`
 
-        - b_t = sign(r_t), or b_(t-1) when r_t = 0
-        - r_t = λ * (b_t * √DV_t) + ε_t
-        - Hasbrouck's Lambda = Σ(r_t * b_t * √DV_t) / Σ(DV_t) * 1,000,000
+        The formula for the Roll Impact is as follows:
 
-        For the Roll Impact:
+        - Roll Spread = 2 * sqrt(-cov(Delta P_t, Delta P(t-1)))
+        - Roll Impact = Roll Spread / mean(DV_t) * `scale`
 
-        - Roll Spread = 2 * √(-Cov(ΔP_t, ΔP_(t-1)))
-        - Roll Impact = Roll Spread / Mean(DV_t) * 1,000,000,000
+        The formula for Pastor-Stambaugh, over the pairs of consecutive trading days within the period (at least
+        15), is as follows:
 
-        Where ΔP_t is the change of the Close, V_t the Volume, DV_t = Close_t * V_t the dollar volume and r_t
-        the log return of the Adjusted Close (continuously compounded) on day t; the sums, the covariance
-        (with n - 1 in the denominator) and the mean run over the days within the period. The default `scale` makes the measures of
-        stocks readable: Kyle's lambda is the change of the price per million shares of net buying, Amihud's
-        lambda the absolute log return per billion dollars traded (as `get_amihud_illiquidity` is shown),
-        Hasbrouck's lambda the log return per square root of a dollar times 1,000,000 and the Roll Impact the
-        spread in price units per billion dollars traded a day.
+        - Excess R(t+1) = theta + phi * R_t + gamma * sign(Excess R_t) * DV_t / `scale` + epsilon(t+1)
+        - Excess R_t = R_t - R_{m,t}
+        - Pastor Stambaugh Liquidity = gamma
+
+        The formula for Amivest, Return-to-Turnover, Invariance, Martin and Hui-Heubel is as follows:
+
+        - Amivest Liquidity = sum(t=1..n, DV_t) / sum(t=1..n, abs(R_t)) * `scale`
+        - Return to Turnover = mean(abs(R_t) / TO_t) * `scale`
+        - TO_t = V_t / Weighted Average Shares_t
+        - Invariance Illiquidity = (sigma^2 / mean(DV_t))^(1 / 3) * `scale`
+        - Martin Index = sum(t=1..n, Delta P_t^2 / V_t) * `scale`
+        - Hui Heubel Ratio = (max(High_t) / min(Low_t) - 1) / (sum(t=1..n, DV_t) / (mean(S_t) * mean(P_t))) * `scale`
+
+        Where b_t is the sign of the day (a day without a change keeps the sign before it), lambda the slope of the
+        regression without an intercept, sigma the standard deviation of R_t (ddof = 1), S_t the Weighted Average Shares
+        and P_t the Close. Delta P_t is the change of the Close, V_t the Volume, DV_t = Close_t * V_t the dollar volume
+        and r_t the log return of the Adjusted Close (continuously compounded) on day t, R_t its simple return and R_m,t
+        that of the benchmark; the sums, the covariance (with n - 1 in the denominator) and the mean run over the days
+        within the period. The default `scale` makes the measures of stocks readable: Kyle's lambda is the change of the
+        price per million shares of net buying, Amihud's lambda the absolute log return per billion dollars traded (as
+        `get_amihud_illiquidity` is shown), Hasbrouck's lambda the log return per square root of a dollar times
+        1,000,000 and the Roll Impact the spread in price units per billion dollars traded a day.
 
         Also known as: price impact coefficient, Kyle's lambda, market depth, Amihud's lambda, Hasbrouck's
-        lambda, Roll impact.
+        lambda, Roll impact, Pastor-Stambaugh liquidity, return reversal, Amivest liquidity ratio,
+        return-to-turnover ratio, invariance illiquidity, Martin liquidity index, Hui-Heubel ratio.
 
         Args:
             period (str, optional): The period each regression runs within. Options are: "weekly", "monthly",
@@ -297,10 +407,16 @@ class LiquidityRisk:
                 period (e.g. period='monthly' and rolling=3 for a three-month lambda at every month end).
                 At least 2. Defaults to None.
             method (str, optional): The measure. Options are: "kyle" (Kyle's lambda), "amihud" (Amihud's lambda),
-                "hasbrouck" (Hasbrouck's lambda), "roll" (Roll Impact). Defaults to "kyle".
-            scale (float | None, optional): A multiplier applied to the measure for readability. Defaults to
-                None, which uses 1,000,000 for method="kyle" and "hasbrouck" and 1,000,000,000 for "amihud" and
-                "roll".
+                "hasbrouck" (Hasbrouck's lambda), "roll" (Roll Impact), "pastor_stambaugh" (Pastor and
+                Stambaugh's γ), "amivest" (the Amivest liquidity ratio, high for a liquid asset),
+                "return_to_turnover" (the return-to-turnover ratio), "invariance" (the invariance illiquidity),
+                "martin" (the Martin index), "hui_heubel" (the Hui-Heubel ratio, without `rolling`).
+                Defaults to "kyle".
+            scale (float | None, optional): A multiplier applied to the measure for readability, and for
+                "pastor_stambaugh" the dollar volume unit. Defaults to None, which uses 1,000,000 for
+                "kyle", "hasbrouck" and "martin", 1,000,000,000 for "amihud", "roll" and "pastor_stambaugh" (γ
+                per billion dollars; the paper measures the dollar volume in millions, scale=1,000,000), 0.000001
+                for "amivest" (millions of dollars) and 1 otherwise.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the measure over time. Defaults to False.
@@ -327,6 +443,11 @@ class LiquidityRisk:
         - A day without a price change keeps the sign of the last change (the tick rule), as in the book.
         - A period with fewer than two days, or for the Roll Impact with fewer than three pairs of consecutive
         price changes within the period or an autocovariance of zero or above (no Roll spread), is NaN.
+        - Pastor and Stambaugh take the excess return over the value-weighted market; here it is the return
+        over the benchmark, and the benchmark itself has no γ. The return-to-turnover and Hui-Heubel ratios
+        need the shares outstanding, so assets without statements (the benchmark) are NaN.
+        - Kyle and Obizhaeva's 1/L multiplies the invariance illiquidity by calibration constants that are the
+        same for every asset, so the ranking of assets and periods is theirs.
         - The lambdas are the regression slopes of the book, not the means of the ratios (ΔP_t / (b_t * V_t)
         and the like), which would weigh every day equally however little traded on it. For the Roll impact a
         positive autocovariance is NaN, as in `get_roll_spread`, and the spread is divided by the mean dollar
@@ -358,7 +479,27 @@ class LiquidityRisk:
         | 2025-05 | 0.006  | 0.2008 | 0.0263 |      0.0672 |
         | 2025-06 | 0.0061 | 0.1986 | 0.0166 |      0.0462 |
         """
-        check_option("method", method, ("kyle", "amihud", "hasbrouck", "roll"))
+        check_option(
+            "method",
+            method,
+            (
+                "kyle",
+                "amihud",
+                "hasbrouck",
+                "roll",
+                "pastor_stambaugh",
+                "amivest",
+                "return_to_turnover",
+                "invariance",
+                "martin",
+                "hui_heubel",
+            ),
+        )
+        if method == "hui_heubel" and rolling:
+            raise InvalidArgumentError(
+                "The Hui-Heubel ratio is measured over one period (its price range), so it "
+                "takes no rolling window. Pass a longer period instead."
+            )
 
         period = period if period else "monthly"
 
@@ -373,6 +514,12 @@ class LiquidityRisk:
                 "amihud": 1_000_000_000,
                 "hasbrouck": 1_000_000,
                 "roll": 1_000_000_000,
+                "pastor_stambaugh": 1_000_000_000,
+                "amivest": 1e-6,
+                "return_to_turnover": 1,
+                "invariance": 1,
+                "martin": 1_000_000,
+                "hui_heubel": 1,
             }[method]
         )
         close, volume = self._get_prices("Close"), self._get_prices("Volume")
@@ -385,6 +532,51 @@ class LiquidityRisk:
         elif method == "roll":
             impact = market_liquidity_model.get_roll_impact(
                 close, dollar_volume, period, rolling, scale
+            )
+        elif method in ("pastor_stambaugh", "amivest", "invariance"):
+            returns = self._get_prices("Return")
+            if method == "pastor_stambaugh":
+                impact = market_liquidity_model.get_pastor_stambaugh_liquidity(
+                    returns.drop(columns="Benchmark", errors="ignore"),
+                    self._historical_data["daily"]["Return"]["Benchmark"],
+                    dollar_volume.drop(columns="Benchmark", errors="ignore"),
+                    period,
+                    rolling,
+                    scale,
+                )
+            else:
+                estimator = (
+                    market_liquidity_model.get_amivest_liquidity
+                    if method == "amivest"
+                    else market_liquidity_model.get_invariance_illiquidity
+                )
+                impact = estimator(returns, dollar_volume, period, rolling, scale)
+        elif method == "return_to_turnover":
+            impact = (
+                market_liquidity_model.get_return_to_turnover(
+                    self._get_prices("Return"),
+                    volume
+                    / self._daily_shares(volume).where(lambda shares: shares > 0),
+                    period,
+                    rolling,
+                )
+                * scale
+            )
+        elif method == "martin":
+            impact = market_liquidity_model.get_martin_liquidity(
+                close, volume, period, rolling, scale
+            )
+        elif method == "hui_heubel":
+            impact = (
+                market_liquidity_model.get_hui_heubel_liquidity(
+                    self._get_prices("High"),
+                    self._get_prices("Low"),
+                    close,
+                    volume,
+                    self._daily_shares(volume),
+                    period,
+                )
+                * scale
             )
         else:
             estimator = (
@@ -445,8 +637,9 @@ class LiquidityRisk:
 
         The formula is as follows:
 
-        - Roll Spread = 2 * √(-Cov(ΔP_t, ΔP_(t-1)))
-        - Relative Roll Spread = Roll Spread / Mean(P)
+        - Roll Spread = 2 * sqrt(-cov(Delta P_t, Delta P(t-1)))
+        - Relative Roll Spread = Roll Spread / mean(P)
+        - Delta P_t = P_t - P(t-1)
 
         Where P is the Close price, ΔP_t = P_t - P_(t-1) and Cov the sample autocovariance (with n - 1 in the
         denominator) of
@@ -527,7 +720,9 @@ class LiquidityRisk:
         self,
         period: str | None = None,
         rolling: int | None = None,
-        method: Literal["edge", "corwin_schultz", "abdi_ranaldo"] = "edge",
+        method: Literal[
+            "edge", "corwin_schultz", "abdi_ranaldo", "fong_holden_trzcinka"
+        ] = "edge",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -567,6 +762,10 @@ class LiquidityRisk:
         adjustment for the overnight return (a weekend or a gap at the open). Each pair of consecutive
         trading days gives an estimate and the spread of a period is the average of the estimates within
         it.
+        - Fong-Holden-Trzcinka: a price only moves once the change of the value crosses the spread, so the
+        wider the spread for a given volatility, the more days without a price change. It needs only the
+        daily Close, and Fong, Holden and Trzcinka find it among the best daily proxies of the effective
+        spread across 43 exchanges.
 
         The estimators are mostly used where no quotes are available (historical studies, smaller markets)
         and rank assets well by their spread. For liquid large caps the spread is a few basis points, close
@@ -582,56 +781,65 @@ class LiquidityRisk:
         Daily High and Low Prices." The Journal of Finance, 67(2), 719-760.
         - Abdi, F., & Ranaldo, A. (2017). "A Simple Estimation of Bid-Ask Spreads from Daily Close, High,
         and Low Prices." The Review of Financial Studies, 30(12), 4437-4480.
+        - Fong, K. Y. L., Holden, C. W., & Trzcinka, C. A. (2017). "What Are the Best Liquidity Proxies for
+        Global Research?" Review of Finance, 21(4), 1355-1401.
 
-        The formula is as follows:
+        The formula for the EDGE spread is as follows:
 
-        For the EDGE spread:
-
-        - η_t = (h_t + l_t) / 2 and τ_t = 1 if h_t ≠ l_t or l_t ≠ c_(t-1), else 0
-        - π_o = -8 / (P[o_t ≠ h_t, τ_t = 1] + P[o_t ≠ l_t, τ_t = 1])
-        - π_c = -8 / (P[c_(t-1) ≠ h_(t-1), τ_t = 1] + P[c_(t-1) ≠ l_(t-1), τ_t = 1])
-        - x_1 = π_o / 2 * (η_t - o_t) * (o_t - η_(t-1)) + π_c / 2 * (η_t - c_(t-1)) * (c_(t-1) - η_(t-1))
-        - x_2 = π_o / 2 * (η_t - o_t) * (o_t - c_(t-1)) + π_c / 2 * (o_t - c_(t-1)) * (c_(t-1) - η_(t-1))
-        - S^2 = (Var[x_2] * E[x_1] + Var[x_1] * E[x_2]) / (Var[x_1] + Var[x_2])
-        - EDGE Spread = √(max(S^2, 0))
+        - eta_t = (h_t + l_t) / 2
+        - pi_o = -8 / (P_{oh} + P_{ol})
+        - pi_c = -8 / (P_{ch} + P_{cl})
+        - x_1 = pi_o / 2 * (eta_t - o_t) * (o_t - eta(t-1)) + pi_c / 2 * (eta_t - c(t-1)) * (c(t-1) - eta(t-1))
+        - x_2 = pi_o / 2 * (eta_t - o_t) * (o_t - c(t-1)) + pi_c / 2 * (o_t - c(t-1)) * (c(t-1) - eta(t-1))
+        - S^2 = (var(x_2) * E(x_1) + var(x_1) * E(x_2)) / (var(x_1) + var(x_2))
+        - EDGE Spread = sqrt(max(S^2, 0))
 
         Where o, h, l and c are the log Open, High, Low and Close of two consecutive trading days t-1 and
         t of the asset, and the probabilities, expectations and variances are taken over the pairs within
-        the period. The returns η_t - o_t, η_t - c_(t-1) and o_t - c_(t-1) in the first factor of each
+        the period. tau_t is 1 when h_t ≠ l_t or l_t ≠ c(t-1) and 0 otherwise, and P_{oh}, P_{ol}, P_{ch} and
+        P_{cl} are the shares of the pairs with tau_t = 1 and o_t ≠ h_t, o_t ≠ l_t, c(t-1) ≠ h(t-1) and
+        c(t-1) ≠ l(t-1) respectively. The returns η_t - o_t, η_t - c_(t-1) and o_t - c_(t-1) in the first factor of each
         product are de-meaned over the pairs with τ_t = 1, as in the authors' implementation. A negative
         squared spread of the period is set to 0, as in the paper (equation 26); setting the period's
         estimate rather than each two-day estimate to 0 keeps the estimate consistent.
 
-        For the Corwin-Schultz spread:
+        The formula for the Corwin-Schultz spread is as follows:
 
-        - β = [ln(H_t / L_t)]^2 + [ln(H_(t+1) / L_(t+1))]^2
-        - γ = [ln(max(H_t, H_(t+1)) / min(L_t, L_(t+1)))]^2
-        - α = (√(2β) - √β) / (3 - 2√2) - √(γ / (3 - 2√2))
-        - Two-Day Spread = max(2 * (e^α - 1) / (1 + e^α), 0)
-        - Corwin-Schultz Spread = Mean(Two-Day Spreads within the period)
+        - beta = ln(H_t / L_t)^2 + ln(H(t+1) / L(t+1))^2
+        - gamma = ln(max(H_t, H(t+1)) / min(L_t, L(t+1)))^2
+        - alpha = (sqrt(2 * beta) - sqrt(beta)) / (3 - 2 * sqrt(2)) - sqrt(gamma / (3 - 2 * sqrt(2)))
+        - Two Day Spread = max(2 * (exp(alpha) - 1) / (1 + exp(alpha)), 0)
+        - Corwin Schultz Spread = mean(Two Day Spread)
 
-        Where H and L are the daily High and Low of two consecutive trading days t and t+1 of
-        the asset. Before β and γ are calculated, day t+1 is adjusted for the overnight return
-        as in the paper: when its Low is above the Close of day t, its High and Low are
-        lowered by the difference, and when its High is below that Close, they are raised by
-        the difference. A negative two-day spread is set to 0, the paper's main convention,
-        before the average is taken.
+        Where H and L are the daily High and Low of two consecutive trading days t and t+1 of the asset, and the mean
+        runs over the two-day spreads within the period. Before β and γ are calculated, day t+1 is adjusted for the
+        overnight return as in the paper: when its Low is above the Close of day t, its High and Low are lowered by the
+        difference, and when its High is below that Close, they are raised by the difference. A negative two-day spread
+        is set to 0, the paper's main convention, before the average is taken.
 
-        For the Abdi-Ranaldo spread:
+        The formula for the Abdi-Ranaldo spread is as follows:
 
-        - η_t = (ln H_t + ln L_t) / 2
-        - Two-Day Spread = √(max(4 * (ln C_t - η_t) * (ln C_t - η_(t+1)), 0))
-        - Abdi-Ranaldo Spread = Mean(Two-Day Spreads within the period)
+        - eta_t = (ln(H_t) + ln(L_t)) / 2
+        - Two Day Spread = sqrt(max(4 * (ln(C_t) - eta_t) * (ln(C_t) - eta(t+1)), 0))
+        - Abdi Ranaldo Spread = mean(Two Day Spread)
 
-        Where H, L and C are the daily High, Low and Close of two consecutive trading days t and t+1 of
-        the asset. This is the "two-day corrected" version that the paper uses in its empirical analysis
-        (equation 11): a negative two-day estimate of the squared spread is set to 0 before the square
-        root and the average are taken.
+        Where H, L and C are the daily High, Low and Close of two consecutive trading days t and t+1 of the asset and
+        the mean runs over the two-day spreads within the period. This is the "two-day corrected" version that the paper
+        uses in its empirical analysis (equation 11): a negative two-day estimate of the squared spread is set to 0
+        before the square root and the average are taken.
+
+        The formula for the Fong-Holden-Trzcinka spread is as follows:
+
+        - FHT Spread = 2 * sigma * Phi_inv((1 + z) / 2)
+
+        Where z is the share of the trading days of the period with a return of zero, sigma the standard deviation of
+        the daily returns of the period (ddof = 1) and Φ^(-1) the inverse of the standard normal distribution. A period
+        without a day unchanged has a spread of 0.
 
         Also known as: bid-ask spread estimator, effective spread, Efficient Discrete Generalized
         Estimator, EDGE spread, EDGE estimator, OHLC spread estimator, Corwin-Schultz spread, high-low
         spread estimator, HL spread, CS spread, Abdi-Ranaldo spread, close-high-low spread estimator, CHL
-        spread, AR spread.
+        spread, AR spread, FHT spread, zero-return spread.
 
         Shares similar logic:
         - RiskLabAI, edge_estimator (EDGE): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/edge.py#L42
@@ -641,12 +849,13 @@ class LiquidityRisk:
             period (str, optional): The period to estimate the spread over. Options are: "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "monthly", as in the papers.
             rolling (int, optional): Estimate the spread from the pairs of the last `rolling` periods together
-                (method="edge"), or average the two-day spreads of the last `rolling` periods
+                (method="edge", "fong_holden_trzcinka"), or average the two-day spreads of the last `rolling` periods
                 (method="corwin_schultz" and "abdi_ranaldo"), instead of one period (e.g. period='monthly' and
                 rolling=3 for a three-month spread at every month end). At least 2. Defaults to None.
             method (str, optional): The estimator. Options are: "edge" (Ardia, Guidotti and Kroencke, from the
                 Open, High, Low and Close), "corwin_schultz" (from the High and Low), "abdi_ranaldo" (from the
-                Close, High and Low). Defaults to "edge".
+                Close, High and Low), "fong_holden_trzcinka" (from the returns and the days without a price
+                change). Defaults to "edge".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the spread over time. Defaults to False.
@@ -712,7 +921,11 @@ class LiquidityRisk:
         | 2025-05 | 0.0173 | 0.0134 | 0      |      0.007  |
         | 2025-06 | 0      | 0      | 0.0061 |      0.0017 |
         """
-        check_option("method", method, ("edge", "corwin_schultz", "abdi_ranaldo"))
+        check_option(
+            "method",
+            method,
+            ("edge", "corwin_schultz", "abdi_ranaldo", "fong_holden_trzcinka"),
+        )
 
         period = period if period else "monthly"
 
@@ -731,6 +944,10 @@ class LiquidityRisk:
         elif method == "corwin_schultz":
             spread = market_liquidity_model.get_corwin_schultz_spread(
                 high, low, close, period, rolling
+            )
+        elif method == "fong_holden_trzcinka":
+            spread = market_liquidity_model.get_fong_holden_trzcinka_spread(
+                self._get_prices("Return"), period, rolling
             )
         else:
             spread = market_liquidity_model.get_abdi_ranaldo_spread(
@@ -789,17 +1006,18 @@ class LiquidityRisk:
 
         The formula is as follows:
 
-        - β = [ln(H_t / L_t)]^2 + [ln(H_(t+1) / L_(t+1))]^2
-        - γ = [ln(max(H_t, H_(t+1)) / min(L_t, L_(t+1)))]^2
-        - k_2 = √(8 / π)
-        - σ_t = max((√(β / 2) - √β) / (k_2 * (3 - 2√2)) + √(γ / (k_2^2 * (3 - 2√2))), 0)
-        - Bekker-Parkinson Volatility = Mean(σ_t within the period) * √(Trading Days per Period)
+        - beta = ln(H_t / L_t)^2 + ln(H(t+1) / L(t+1))^2
+        - gamma = ln(max(H_t, H(t+1)) / min(L_t, L(t+1)))^2
+        - k_2 = sqrt(8 / pi)
+        - sigma_t = max((sqrt(beta / 2) - sqrt(beta)) / (k_2 * (3 - 2 * sqrt(2))) + sqrt(gamma / (k_2^2 * (3 - 2 *
+          sqrt(2)))), 0)
+        - Bekker Parkinson Volatility = mean(sigma_t) * sqrt(Trading Days per Period)
 
-        Where H and L are the daily High and Low of two consecutive trading days t and t+1 of the asset, with
-        the overnight adjustment of day t+1 of the Corwin-Schultz spread. σ_t is the volatility of the log price
-        (continuously compounded) over one day; the mean is scaled to the period as the Parkinson Volatility of
-        `get_volatility` is, by the square root of the trading days per period (252 / 12 for monthly, or
-        365 / 12 for a ticker that trades on weekends).
+        Where H and L are the daily High and Low of two consecutive trading days t and t+1 of the asset, with the
+        overnight adjustment of day t+1 of the Corwin-Schultz spread. σ_t is the volatility of the log price
+        (continuously compounded) over one day; the mean, over the days within the period, is scaled to the period as
+        the Parkinson Volatility of `get_volatility` is, by the square root of the trading days per period (252 / 12 for
+        monthly, or 365 / 12 for a ticker that trades on weekends).
 
         Also known as: Corwin-Schultz volatility, spread-adjusted high-low volatility.
 
@@ -902,6 +1120,10 @@ class LiquidityRisk:
         self,
         period: str | None = None,
         rolling: int | None = None,
+        method: Literal[
+            "turnover", "volatility", "coefficient_of_variation"
+        ] = "turnover",
+        window: int = 36,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -931,20 +1153,39 @@ class LiquidityRisk:
 
         The formula is as follows:
 
-        - Daily Turnover = Volume_t / Weighted Average Shares_t
-        - Share Turnover = SUM(Daily Turnover within the period)
+        - Daily Turnover_t = Volume_t / Weighted Average Shares_t
+        - Share Turnover = sum(t=1..n, Daily Turnover_t)
 
-        Where Volume is the number of shares traded on day t and Weighted Average Shares the
-        number of shares of the last fiscal period that ended on or before day t. With
+        Where the sum runs over the n days within the period, Volume is the number of shares traded on day t and
+        Weighted Average Shares the number of shares of the last fiscal period that ended on or before day t. With
         `rolling`, the result is the mean of the Share Turnover of the last `rolling` periods.
 
-        Also known as: turnover ratio, share turnover rate, trading turnover.
+        Chordia, Subrahmanyam and Anshuman (2001) find that stocks whose trading activity varies
+        more earn lower returns. The formula for the variability of the turnover is as follows:
+
+        - Turnover Volatility = StdDev(Share Turnover, `window`)
+        - Turnover Coefficient of Variation = Turnover Volatility / SMA(Share Turnover, `window`)
+
+        Where StdDev and SMA are the sample standard deviation (ddof = 1) and the average over the last `window`
+        periods.
+
+        - Chordia, T., Subrahmanyam, A. and Anshuman, V.R. (2001). "Trading Activity and Expected
+        Stock Returns." Journal of Financial Economics, 59(1), 3-32.
+
+        Also known as: turnover ratio, share turnover rate, trading turnover, turnover
+        volatility, variability of trading activity, std_turn.
 
         Args:
             period (str, optional): The period to sum the daily turnover over. Options are: "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "monthly", as in the paper.
             rolling (int, optional): The mean of the turnover of the last `rolling` periods instead of the
-                turnover per period (e.g. rolling=3 for the paper's three-month average). At least 2. Defaults to None.
+                turnover per period (e.g. rolling=3 for the paper's three-month average). At least 2. Only for
+                the turnover itself. Defaults to None.
+            method (str, optional): The measure. Options are: "turnover" (the Share Turnover), "volatility"
+                (its standard deviation over `window` periods), "coefficient_of_variation" (that standard
+                deviation over the mean). Defaults to "turnover".
+            window (int, optional): The number of periods of the volatility and the coefficient of
+                variation; Chordia et al. use 36 months. Defaults to 36.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the turnover over time. Defaults to False.
@@ -963,8 +1204,8 @@ class LiquidityRisk:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The Share Turnover as a decimal, with the periods as the index and the assets as
-            columns.
+            pd.DataFrame: The Share Turnover as a decimal (or its volatility or coefficient of variation), with
+            the periods as the index and the assets as columns.
 
         Notes:
         - The number of shares is the Weighted Average Shares of the income statement, the share count the
@@ -1008,28 +1249,20 @@ class LiquidityRisk:
 
         check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
         check_rolling(rolling, self._historical_data, period)
-        if self._shares_outstanding_function is None:
-            raise ValueError(
-                "The Share Turnover needs the shares outstanding of the financial statements, "
-                "which toolkit.risk of a Toolkit provides."
-            )
-
-        shares, period_end_dates = self._shares_outstanding_function()
+        check_option(
+            "method", method, ("turnover", "volatility", "coefficient_of_variation")
+        )
         volume = self._get_prices("Volume")
-
-        daily_shares = map_period_data_to_daily_data(
-            period_data=shares,
-            daily_dates=volume.index,
-            quarterly=self._quarterly,
-            period_end_dates=period_end_dates,
-        )
-        daily_shares = daily_shares.set_axis(volume.index, axis=0).reindex(
-            columns=volume.columns
-        )
-
         turnover = market_liquidity_model.get_share_turnover(
-            volume, daily_shares, period, rolling
+            volume,
+            self._daily_shares(volume),
+            period,
+            rolling if method == "turnover" else None,
         )
+        if method != "turnover":
+            turnover = market_liquidity_model.get_turnover_variability(
+                turnover, window, method
+            )
 
         turnover = turnover.loc[self._start_date : self._end_date]
 
@@ -1046,6 +1279,61 @@ class LiquidityRisk:
             apply_slice=False,
             transform=transform,
         )
+
+    def _get_idiosyncratic_regression_data(
+        self, model: str, region: str
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """
+        The daily excess returns and the factor returns of the idiosyncratic volatility and
+        skewness regressions.
+
+        Args:
+            model (str): "fama_french", "capm", "q" or "q5".
+            region (str): The region of the Fama and French factors.
+
+        Returns:
+            tuple[pd.DataFrame, pd.DataFrame]: The excess returns per ticker and the factors, on
+            the daily dates of the Toolkit.
+
+        Raises:
+            InvalidArgumentError: For an unknown model, or a region other than the United States
+                with the q-factors.
+        """
+        check_option("model", model, ["fama_french", "capm", "q", "q5"])
+
+        if model in factor_data_model.Q_FACTOR_MODELS and region != "United States":
+            raise InvalidArgumentError(
+                f"The q-factors are of US stocks only, so model='{model}' takes region='United States'. "
+                "Please leave out region or use model='fama_french'."
+            )
+
+        returns = self._historical_data["daily"]["Return"]
+
+        if model == "capm":
+            risk_free_rate = self._risk_free_rate_data["daily"].reindex(returns.index)
+            excess_returns = returns.sub(risk_free_rate, axis=0)
+
+            return (
+                excess_returns.drop(columns="Benchmark"),
+                excess_returns[["Benchmark"]],
+            )
+
+        if model == "fama_french":
+            factors = performance_model.obtain_fama_and_french_three_factor_dataset(
+                region=region
+            )
+            factor_names = ["Mkt-RF", "SMB", "HML"]
+        else:
+            factors = factor_data_model.obtain_q_factor_dataset()
+            factor_names = factor_data_model.Q_FACTOR_MODELS[model]
+
+        # A factor file that could not be retrieved leaves every period empty.
+        if factors.empty:
+            raise ValueError(f"No factor returns are available for model='{model}'.")
+
+        excess_returns = returns.sub(factors["RF"].reindex(returns.index), axis=0)
+
+        return excess_returns, factors[factor_names].reindex(returns.index)
 
     @handle_portfolio
     @handle_errors
@@ -1073,27 +1361,36 @@ class LiquidityRisk:
         returns in the following month, the idiosyncratic volatility puzzle: a diversified
         investor is not exposed to this risk, so it should not be priced at all, let alone
         negatively. With the CAPM the regression is the market model on the excess return
-        of the benchmark instead.
+        of the benchmark instead, and with the q-factor model of Hou, Xue and Zhang (2015) it
+        runs on the market, size, investment and return on equity factors (the q5 model of Hou,
+        Mo, Xue and Zhang (2021) adds expected growth), the variant of their anomaly replications.
 
         For more information about the method, see the following paper:
 
         - Ang, A., Hodrick, R. J., Xing, Y., & Zhang, X. (2006). "The Cross-Section of
         Volatility and Expected Returns." The Journal of Finance, 61(1), 259-299.
+        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
+        Review of Financial Studies, 28(3), 650-705.
+        - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with
+        Expected Growth." Review of Finance, 25(1), 1-41.
 
         The formula is as follows (with the default Fama and French three factors):
 
-        - Excess Return_t = α + β_1 * (Mkt-RF)_t + β_2 * SMB_t + β_3 * HML_t + ε_t
-        - Idiosyncratic Volatility = Std(ε_t) * √(Trading Days per Period)
+        - Excess Return_t = alpha + beta_1 * Mkt RF_t + beta_2 * SMB_t + beta_3 * HML_t + epsilon_t
+        - Idiosyncratic Volatility = std(epsilon_t) * sqrt(Trading Days per Period)
 
-        And with the CAPM:
+        The formula of the regression with the CAPM is as follows:
 
-        - Excess Return_t = α + β * Benchmark Excess Return_t + ε_t
+        - Excess Return_t = alpha + beta * Benchmark Excess Return_t + epsilon_t
 
-        Where the regression runs on the daily returns within the period, Std is the sample
-        standard deviation (with n - 1 in the denominator) of the residuals and the trading days per period are 252 / 12
-        (monthly), 252 / 4 (quarterly) or 252 (yearly), the scaling of the Volatility of the Risk
-        module; annualized it is √252 for every period. A period with fewer than 15
-        daily returns (the paper's minimum) is NaN.
+        The formula of the regression with the q-factor model is as follows:
+
+        - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * ME_t + beta_3 * IA_t + beta_4 * ROE_t + epsilon_t
+
+        Where Mkt RF is the market factor Mkt-RF, the regression runs on the daily returns within the period, std is the
+        sample standard deviation (with n - 1 in the denominator) of the residuals and the trading days per period are
+        252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly), the scaling of the Volatility of the Risk module;
+        annualized it is √252 for every period. A period with fewer than 15 daily returns (the paper's minimum) is NaN.
 
         Also known as: IVOL, idiosyncratic risk, residual volatility, specific risk.
 
@@ -1101,8 +1398,9 @@ class LiquidityRisk:
             period (str, optional): The period each regression runs within. Options are: "monthly", "quarterly",
                 "yearly". Defaults to "monthly", as in the paper.
             model (str, optional): The factors to regress on. Options are: "fama_french" (the Fama and French
-                three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark). Defaults to
-                "fama_french".
+                three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark), "q" (the
+                q-factors MKT, ME, IA and ROE of Hou, Xue and Zhang), "q5" (the q-factors and expected growth
+                EG). Defaults to "fama_french".
             rolling (int, optional): Regress on the daily returns of the last `rolling` periods instead of one
                 period (e.g. period='monthly' and rolling=12 for a one-year window at every month end).
                 At least 2. Defaults to None.
@@ -1139,6 +1437,9 @@ class LiquidityRisk:
         - With the Fama and French factors, the excess return is the return minus the risk-free rate (RF) of the
         Fama and French dataset, the one-month Treasury bill the factors are built with, as in the paper.
         The dataset is published with a delay of a month or more, so the most recent periods are NaN.
+        - With the q-factors (US stocks only, from global-q.org), the excess return is the return minus their
+        risk-free rate, the one-month Treasury bill rate. They are updated once a year, through December of the
+        year before, so the periods of the current year are NaN.
         - With the CAPM, the excess returns are taken over the risk-free rate of the Toolkit, an annually
         compounded yield converted to a daily rate with (1 + rate)^(1 / 252) - 1, and the benchmark itself is
         left out, as its residuals are 0.
@@ -1174,21 +1475,9 @@ class LiquidityRisk:
 
         check_period(period, ["monthly", "quarterly", "yearly"])
         check_rolling(rolling, self._historical_data, period)
-        check_option("model", model, ["fama_french", "capm"])
-
-        returns = self._historical_data["daily"]["Return"]
-
-        if model == "fama_french":
-            factors = performance_model.obtain_fama_and_french_three_factor_dataset(
-                region=region
-            )
-            excess_returns = returns.sub(factors["RF"].reindex(returns.index), axis=0)
-            factor_returns = factors[["Mkt-RF", "SMB", "HML"]].reindex(returns.index)
-        else:
-            risk_free_rate = self._risk_free_rate_data["daily"].reindex(returns.index)
-            excess_returns = returns.sub(risk_free_rate, axis=0)
-            factor_returns = excess_returns[["Benchmark"]]
-            excess_returns = excess_returns.drop(columns="Benchmark")
+        excess_returns, factor_returns = self._get_idiosyncratic_regression_data(
+            model, region
+        )
 
         volatility = market_liquidity_model.get_idiosyncratic_volatility(
             excess_returns, factor_returns, period, rolling, annualize
@@ -1198,6 +1487,166 @@ class LiquidityRisk:
 
         return finalize_dataset(
             dataset=volatility,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_idiosyncratic_skewness(
+        self,
+        period: str | None = None,
+        model: str = "fama_french",
+        rolling: int | None = None,
+        region: str = "United States",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the Idiosyncratic Skewness per asset and period: the skewness of the part of the
+        returns the factors do not explain, positive for a stock with lottery-like jumps up.
+
+        Bali, Engle and Murray (2016) regress the daily excess returns of every stock on the Fama
+        and French three factors (or the market alone) within each month and take the skewness of
+        the residuals. Stocks with a high idiosyncratic skewness earn lower returns the next month
+        in equal-weighted portfolios: investors who like lottery-like payoffs overpay for them, as
+        Boyer, Mitton and Vorkink (2010) find for expected idiosyncratic skewness. Total skewness
+        mixes in the skewness of the market and the co-skewness with it; the residuals leave only
+        the asymmetry that belongs to the stock itself.
+
+        For more information about the method, see the following sources:
+
+        - Bali, T. G., Engle, R. F. and Murray, S. (2016). "Empirical Asset Pricing: The Cross
+        Section of Stock Returns." Wiley, Chapter 13 (Skewness).
+        - Boyer, B., Mitton, T. and Vorkink, K. (2010). "Expected Idiosyncratic Skewness." The
+        Review of Financial Studies, 23(1), 169-202.
+        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
+        Review of Financial Studies, 28(3), 650-705.
+
+        The formula is as follows (with the default Fama and French three factors):
+
+        - Excess Return_t = alpha + beta_1 * Mkt RF_t + beta_2 * SMB_t + beta_3 * HML_t + epsilon_t
+        - Idiosyncratic Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, (epsilon_t / std(epsilon))^3)
+
+        The formula of the regressions with the CAPM and the q-factor model is as follows:
+
+        - Excess Return_t = alpha + beta * Benchmark Excess Return_t + epsilon_t
+        - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * ME_t + beta_3 * IA_t + beta_4 * ROE_t + epsilon_t
+
+        Where Mkt RF is the market factor Mkt-RF, the regression runs on the daily returns within the period, n is
+        the number of days and std the sample standard deviation (with n - 1 in the denominator) of the residuals: the
+        bias-adjusted sample skewness (G1) of the Skewness. A period with fewer than 15 daily
+        returns is NaN.
+
+        Also known as: ISKEW, idiosyncratic skewness, residual skewness, IdioSkew.
+
+        Shares similar logic:
+        - scipy, skew: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.skew.html
+
+        Args:
+            period (str, optional): The period each regression runs within. Options are: "monthly", "quarterly",
+                "yearly". Defaults to "monthly", as in the book.
+            model (str, optional): The factors to regress on. Options are: "fama_french" (the Fama and French
+                three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark), "q" (the
+                q-factors MKT, ME, IA and ROE of Hou, Xue and Zhang), "q5" (the q-factors and expected growth
+                EG). Defaults to "fama_french".
+            rolling (int, optional): Regress on the daily returns of the last `rolling` periods instead of one
+                period (e.g. period='monthly' and rolling=12 for a one-year window at every month end).
+                At least 2. Defaults to None.
+            region (str, optional): The region whose Fama and French factors to use with model="fama_french".
+                Options are: "United States", "Developed", "Developed ex US", "Europe", "Japan", "Asia Pacific
+                ex Japan", "North America". Every region's factors are U.S. dollar returns. Defaults to
+                "United States".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Idiosyncratic Skewness over time.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Idiosyncratic Skewness, with the periods as the index and the assets as
+            columns.
+
+        Notes:
+        - The returns are the daily returns of the Adjusted Close on the asset's own trading days.
+        - With the Fama and French factors, the excess return is the return minus the risk-free rate (RF) of the
+        Fama and French dataset. The dataset is published with a delay of a month or more, so the most recent
+        periods are NaN.
+        - With the q-factors (US stocks only, from global-q.org), the excess return is the return minus their
+        risk-free rate, the one-month Treasury bill rate. They are updated once a year, through December of the
+        year before, so the periods of the current year are NaN.
+        - With the CAPM, the excess returns are taken over the risk-free rate of the Toolkit, an annually
+        compounded yield converted to a daily rate with (1 + rate)^(1 / 252) - 1, and the benchmark itself is
+        left out, as its residuals are 0.
+        - The regression runs on the days with a return for both the asset and every factor.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "TSLA", "KO"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.risk.get_idiosyncratic_skewness()
+        ```
+
+        Which returns:
+
+        | Date    |    AAPL |    TSLA |      KO |   Benchmark |
+        |:--------|--------:|--------:|--------:|------------:|
+        | 2025-01 |  0.7562 |  0.8377 |  0.496  |      0.6898 |
+        | 2025-02 | -0.1736 | -0.2041 |  1.1184 |      0.3884 |
+        | 2025-03 | -0.1632 | -0.3836 | -0.4182 |      0.2761 |
+        | 2025-04 | -0.4433 |  0.3388 | -0.4442 |     -1.0935 |
+        | 2025-05 | -1.321  |  0.5008 |  1.0094 |      0.4741 |
+        | 2025-06 |  0.4936 | -0.826  | -0.1474 |      0.6629 |
+        """
+        period = period if period else "monthly"
+
+        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_rolling(rolling, self._historical_data, period)
+
+        excess_returns, factor_returns = self._get_idiosyncratic_regression_data(
+            model, region
+        )
+
+        skewness = market_liquidity_model.get_idiosyncratic_skewness(
+            excess_returns, factor_returns, period, rolling
+        )
+
+        skewness = skewness.loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=skewness,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,
@@ -1251,13 +1700,14 @@ class LiquidityRisk:
 
         The formula is as follows:
 
-        - ΔP_t = P_t - P_(t-1)
-        - V^B_t = V_t * Z(ΔP_t / σ_ΔP)
-        - V^B_τ = the buy volume of the volume in bucket τ, V^S_τ = V - V^B_τ
-        - VPIN = Σ |V^S_τ - V^B_τ| / (n * V) over the last n buckets
+        - Delta P_t = P_t - P(t-1)
+        - V_{B,t} = V_t * Z(Delta P_t / sigma_P)
+        - V_{S,tau} = V - V_{B,tau}
+        - VPIN = sum(tau=1..n, abs(V_{S,tau} - V_{B,tau})) / (n * V)
 
-        Where P is the Adjusted Close and V_t the Volume of day t, Z the cumulative distribution function of the
-        standard normal distribution (or of the Student-t distribution with `degrees_of_freedom`), σ_ΔP the
+        Where V_{B,tau} is the buy volume of the volume in bucket tau, the sum runs over the last n buckets, P is
+        the Adjusted Close and V_t the Volume of day t, Z the cumulative distribution function of the
+        standard normal distribution (or of the Student-t distribution with `degrees_of_freedom`), sigma_P the
         sample standard deviation (with n - 1 in the denominator) of the price changes of the last `window` days, V the volume of a
         bucket and n the number of `buckets`.
 
@@ -1340,4 +1790,284 @@ class LiquidityRisk:
 
         return apply_rounding(
             vpin, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_zero_trading_days(
+        self,
+        period: str | None = None,
+        rolling: int | None = None,
+        method: Literal["zero_return", "zero_volume", "liu"] = "zero_return",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate how often an asset does not trade or its price does not move, per period: the share of
+        trading days with a return of zero or without volume, or Liu's (2006) turnover-adjusted measure.
+
+        A price that does not move while the market does is a sign that the value has not changed by more
+        than the cost of trading on it: Lesmond, Ogden and Trzcinka (1999) estimate the transaction costs from
+        the share of zero-return days, which needs nothing but daily prices and is one of the best liquidity
+        proxies for markets without quote data. Liu (2006) counts the days without any volume, adjusted by
+        the turnover to break ties between stocks with the same count, and shows that a liquidity-augmented
+        CAPM with this measure explains the size and value premia.
+
+        For more information about the methods, see the following papers:
+
+        - Lesmond, D. A., Ogden, J. P., & Trzcinka, C. A. (1999). "A New Estimate of Transaction Costs." The
+        Review of Financial Studies, 12(5), 1113-1141.
+        - Liu, W. (2006). "A Liquidity-Augmented Capital Asset Pricing Model." Journal of Financial Economics,
+        82(3), 631-671.
+
+        The formula is as follows:
+
+        - Zero Return Days = N_R / N
+        - Zero Volume Days = N_V / N
+        - LM_x = (N_V + (1 / TO_x) / Deflator) * 21 * x / N
+
+        Where N_R is the number of days with R_t = 0, N_V the number of days with V_t = 0, LM_x the measure of
+        Liu, N is the number of trading days of the period (or the last `rolling` periods), x the number of
+        months (1, or `rolling` with a monthly period), TO_x the sum of the daily turnover V_t / Weighted
+        Average Shares_t over those months, and the Deflator 480,000 for one month and 11,000 for longer, so
+        that the turnover term stays below one zero-volume day. Liu standardizes the count to 21 trading days
+        a month.
+
+        Also known as: zero returns, Lesmond-Ogden-Trzcinka measure, LOT zeros, zero volume days, Liu
+        liquidity measure, LM12, trading discontinuity.
+
+        Args:
+            period (str, optional): The period counted over. Options are: "weekly", "monthly", "quarterly",
+                "yearly". Defaults to "monthly"; Liu's measure is defined for months.
+            rolling (int, optional): Count over the last `rolling` periods together (rolling=12 with a monthly
+                period gives Liu's LM12). At least 2. Defaults to None.
+            method (str, optional): The measure. Options are: "zero_return" (the share of days with a return
+                of zero), "zero_volume" (the share of days without volume), "liu" (Liu's LM, which needs the
+                shares outstanding). Defaults to "zero_return".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the measure over time. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The share of days (a decimal) or Liu's measure (in days), with the periods as the
+            index and the assets as columns.
+
+        Notes:
+        - The trading days are the asset's own: a day on which only another asset or the benchmark traded
+        is not counted. A day with a price but no volume is a zero-volume day.
+        - Liu's measure needs the shares outstanding of the statements, so assets without them (the
+        benchmark) and periods before the first fiscal period end are NaN.
+        - Large caps rarely have a day without a price change, so the measures separate small and
+        less traded stocks.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["SNAP", "ETSY", "LYFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-06-30",
+        )
+
+        toolkit.risk.get_zero_trading_days()
+        ```
+
+        Which returns:
+
+        | Date    |   SNAP |   ETSY |   LYFT |   Benchmark |
+        |:--------|-------:|-------:|-------:|------------:|
+        | 2025-01 |      0 | 0      |   0    |           0 |
+        | 2025-02 |      0 | 0.0526 |   0    |           0 |
+        | 2025-03 |      0 | 0      |   0    |           0 |
+        | 2025-04 |      0 | 0      |   0    |           0 |
+        | 2025-05 |      0 | 0      |   0    |           0 |
+        | 2025-06 |      0 | 0      |   0.05 |           0 |
+        """
+        check_option("method", method, ("zero_return", "zero_volume", "liu"))
+
+        period = period if period else "monthly"
+
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_rolling(rolling, self._historical_data, period)
+
+        volume = self._get_prices("Volume")
+        turnover = (
+            volume / self._daily_shares(volume).where(lambda shares: shares > 0)
+            if method == "liu"
+            else None
+        )
+        zero_days = market_liquidity_model.get_zero_trading_days(
+            self._get_prices("Return"), volume, turnover, method, period, rolling
+        )
+
+        zero_days = zero_days.loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=zero_days,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_price_delay(
+        self,
+        period: str | None = None,
+        method: Literal["d1", "d2", "d3"] = "d1",
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the price delay of Hou and Moskowitz (2005) per asset and period: how much of the market's
+        news the price takes up only in the weeks after, a measure of the frictions that slow the spread of
+        information.
+
+        The weekly returns of the asset are regressed on the benchmark's returns of the same week and of the
+        four weeks before. A price that reacts at once has all of its market sensitivity in the same week;
+        a delayed one has part of it in the lagged returns. Hou and Moskowitz find that the most delayed
+        firms are small, followed by few analysts and institutions, and earn a large premium that the size,
+        value and liquidity premia do not explain.
+
+        For more information about the method, see the following paper:
+
+        - Hou, K. and Moskowitz, T. J. (2005). "Market Frictions, Price Delay, and the Cross-Section of
+        Expected Returns." The Review of Financial Studies, 18(3), 981-1020.
+
+        The formula is as follows:
+
+        - r_t = alpha + beta * r_{m,t} + sum(n=1..4, delta_n * r_{m,t-n}) + epsilon_t
+        - r_t = alpha + beta * r_{m,t} + epsilon_t
+        - D_1 = 1 - R_R^2 / R_U^2
+        - D_2 = sum(n=1..4, n * delta_n) / (beta + sum(n=1..4, delta_n))
+        - D_3 = sum(n=1..4, n * delta_n / SE(delta_n)) / (beta / SE(beta) + sum(n=1..4, delta_n / SE(delta_n)))
+
+        Where the first line is the unrestricted and the second the restricted regression, R_U^2 and R_R^2 their
+        R-squared, D_1, D_2 and D_3 the D1, D2 and D3 of the result, r_t the weekly return of the asset, r_{m,t} that of
+        the benchmark and SE the standard error of a coefficient. D1 is the share of the explained variation that only
+        the lags explain, from 0 (no delay) to 1; D2 weighs the lagged coefficients by how late they are, and D3 does so
+        with the coefficients scaled by their precision.
+
+        Also known as: price delay, Hou-Moskowitz delay, information diffusion, D1 delay, PriceDelayRsq,
+        PriceDelaySlope, PriceDelayTstat.
+
+        Args:
+            period (str, optional): The period each regression runs over. Options are: "quarterly", "yearly".
+                Defaults to "yearly", the year of weekly returns of the paper.
+            method (str, optional): The delay measure. Options are: "d1" (the share of the R² of the lags),
+                "d2" (the lag-weighted coefficients), "d3" (the lag-weighted t-statistics). Defaults to "d1".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the delay over time. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The price delay with the periods as the index and the assets as columns.
+
+        Notes:
+        - The weekly returns are those of the Toolkit's weekly data (from the Adjusted Close), and the
+        regressions need at least 12 weeks with the four lagged benchmark returns, so the first four weeks of
+        the data only serve as lags.
+        - Hou and Moskowitz estimate the delay per stock and also of portfolios of stocks sorted by it, as
+        the individual estimates are noisy; a single stock's D2 and D3 can be far outside [0, 1] when its
+        coefficients nearly cancel.
+        - The benchmark has no delay against itself.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "SNAP", "ETSY"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2020-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.risk.get_price_delay()
+        ```
+
+        Which returns:
+
+        |      |   AAPL |   SNAP |   ETSY |
+        |:-----|-------:|-------:|-------:|
+        | 2020 | 0.0726 | 0.3822 | 0.061  |
+        | 2021 | 0.0183 | 0.2828 | 0.1785 |
+        | 2022 | 0.0131 | 0.0863 | 0.1098 |
+        | 2023 | 0.0748 | 0.1119 | 0.063  |
+        | 2024 | 0.223  | 0.4481 | 0.7619 |
+        | 2025 | 0.017  | 0.2671 | 0.2373 |
+        """
+        check_option("method", method, ("d1", "d2", "d3"))
+
+        period = period if period else "yearly"
+
+        check_period(period, ["quarterly", "yearly"])
+
+        weekly_returns = self._historical_data["weekly"]["Return"]
+        delay = market_liquidity_model.get_price_delay(
+            weekly_returns.drop(columns="Benchmark", errors="ignore"),
+            weekly_returns["Benchmark"],
+            period,
+            method,
+        )
+
+        delay = delay.loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=delay,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
         )

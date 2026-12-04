@@ -1,0 +1,9 @@
+,,2020,2021,2022,2023
+AAPL,Items,96.0,97.0,98.0,96.0
+AAPL,Mean Absolute Deviation,0.0257,0.0352,0.0277,0.0331
+AAPL,Kolmogorov-Smirnov Statistic,0.1156,0.132,0.0841,0.074
+AAPL,Critical Value,0.1388,0.1381,0.1374,0.1388
+MSFT,Items,102.0,102.0,102.0,102.0
+MSFT,Mean Absolute Deviation,0.0205,0.027,0.0226,0.0361
+MSFT,Kolmogorov-Smirnov Statistic,0.0454,0.1017,0.0706,0.051
+MSFT,Critical Value,0.1347,0.1347,0.1347,0.1347

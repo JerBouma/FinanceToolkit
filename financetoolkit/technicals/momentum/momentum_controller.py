@@ -58,6 +58,16 @@ class MomentumTechnicals:
         Collect the momentum indicators of every ticker in one table: how fast and how strongly the prices move, and
         whether they are overbought or oversold.
 
+        Data source:
+        - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
+        - FinancialModelingPrep, Dividend Adjusted Price Chart (historical-price-eod/dividend-adjusted):
+          https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-dividend-adjusted
+        - FinancialModelingPrep, Dividends Company (dividends):
+          https://site.financialmodelingprep.com/developer/docs/stable/dividends-company
+        - Yahoo Finance, historical prices (Ticker.history):
+          https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
+
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
@@ -581,9 +591,12 @@ class MomentumTechnicals:
         direction of money flowing in and out of a security by considering both price
         and volume.
 
+        The Positive Money Flow and Negative Money Flow are the sums of the money flow (Typical Price * Volume) over the
+        `window` on the periods the Typical Price rose and fell.
+
         The formula is as follows:
 
-        - MFI = 100 — (100 / (1 + (positive_money_flow / negative_money_flow)))
+        - MFI = 100 - (100 / (1 + Positive Money Flow / Negative Money Flow))
 
         For more information, see the following sources:
 
@@ -716,7 +729,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Williams %R = (Highest High — Close) / (Highest High — Lowest Low) * —100
+        - Williams R = (Highest High - Close) / (Highest High - Lowest Low) * -100
 
         For more information, see the following sources:
 
@@ -846,11 +859,14 @@ class MomentumTechnicals:
         The Aroon Indicator is an oscillator that measures the strength of a trend and the
         likelihood of its continuation or reversal.
 
+        The Periods Since High and Periods Since Low count back from the current period to the highest high and the
+        lowest low over the current period and the previous `window` periods.
+
         The formula is as follows:
 
-        - Aroon Up = ((Number of periods) — (Number of periods since highest high)) / (Number of periods) * 100
-        - Aroon Down = ((Number of periods) — (Number of periods since lowest low)) / (Number of periods) * 100
-        - Aroon Oscillator = Aroon Up — Aroon Down
+        - Aroon Up = (`window` - Periods Since High) / `window` * 100
+        - Aroon Down = (`window` - Periods Since Low) / `window` * 100
+        - Aroon Oscillator = Aroon Up - Aroon Down
 
         The Aroon Oscillator runs from -100 to 100: above zero the latest high is more recent than
         the latest low, which reads as an uptrend, and a reading near 100 or -100 as a strong trend.
@@ -985,7 +1001,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - CCI = (Typical Price — SMA(Typical Price)) / (constant * Mean Deviation)
+        - CCI = (Typical Price - SMA(Typical Price)) / (`constant` * Mean Deviation)
 
         For more information, see the following sources:
 
@@ -1121,13 +1137,17 @@ class MomentumTechnicals:
         period closes relative to its open with the period's full high-low range: in an uptrend
         prices tend to close above their open, in a downtrend below it.
 
+        The Numerator and the Denominator smooth the body and the range with the symmetric weights 1, 2, 2, 1 over the
+        current and three prior periods, and the Signal Line smooths the RVI the same way.
+
         The formula is as follows:
 
-        - Numerator = (Close — Open) smoothed with the symmetric weights 1, 2, 2, 1 over the
-          current and three prior periods, divided by 6
-        - Denominator = (High — Low) smoothed with the same weights
-        - RVI = SMA(Numerator, window) / SMA(Denominator, window)
-        - Signal Line = RVI smoothed with the same symmetric weights
+        - Numerator = ((Close - Open) + 2 * (Close(t-1) - Open(t-1)) + 2 * (Close(t-2) - Open(t-2)) + (Close(t-3) -
+          Open(t-3))) / 6
+        - Denominator = ((High - Low) + 2 * (High(t-1) - Low(t-1)) + 2 * (High(t-2) - Low(t-2)) + (High(t-3) -
+          Low(t-3))) / 6
+        - RVI = SMA(Numerator, `window`) / SMA(Denominator, `window`)
+        - Signal Line = (RVI + 2 * RVI(t-1) + 2 * RVI(t-2) + RVI(t-3)) / 6
 
         The RVI usually lies between -1 and 1 and is positive when closes sit above opens.
         Crossovers of the RVI and its signal line are the usual trigger, and a divergence from
@@ -1266,13 +1286,15 @@ class MomentumTechnicals:
 
         The formula for the Force Index is as follows:
 
-        - Raw Force Index = (Close — Close(1)) * Volume
-        - Force Index = EMA(Raw Force Index, window)
+        - Raw Force Index = (Close - Close(t-1)) * Volume
+        - Force Index = EMA(Raw Force Index, `window`)
+
+        The Cumulative Force Index starts on the start date.
 
         The formula for the Cumulative Force Index is as follows:
 
-        - Force(t) = (Close(t) — Close(t-1)) * Volume(t)
-        - CFI(t) = CFI(t-1) + EMA(Force, window)(t), starting on the start date
+        - Force = (Close - Close(t-1)) * Volume
+        - CFI = CFI(t-1) + EMA(Force, `window`)
 
         As with On-Balance Volume, the level of the Cumulative Force Index depends on the start
         date and the number of shares traded; only the direction and the divergences from price
@@ -1430,10 +1452,13 @@ class MomentumTechnicals:
         The Ultimate Oscillator is a momentum oscillator that combines short-term, mid-term,
         and long-term price momentum into a single value.
 
+        The three windows are `window_1`, `window_2` and `window_3`.
+
         The formula is as follows:
 
-        - Average(i) = Sum(Buying Pressure, window_i) / Sum(True Range, window_i)
-        - Ultimate Oscillator = 100 * [(4 * Average_1) + (2 * Average_2) + Average_3] / 7
+        - Buying Pressure = Close - min(Low, Close(t-1))
+        - Average_i = Sum(Buying Pressure, `window_i`) / Sum(True Range, `window_i`)
+        - Ultimate Oscillator = 100 * (4 * Average_1 + 2 * Average_2 + Average_3) / 7
 
         For more information, see the following sources:
 
@@ -1583,10 +1608,9 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - PVO = (MA(Volume, short_window) — MA(Volume, long_window)) /
-          MA(Volume, long_window)
-        - Signal Line = EMA(PVO, signal_window)
-        - Histogram = PVO — Signal Line
+        - PVO = (MA(Volume, `short_window`) - MA(Volume, `long_window`)) / MA(Volume, `long_window`)
+        - Signal Line = EMA(PVO, `signal_window`)
+        - Histogram = PVO - Signal Line
 
         with MA the Exponential Moving Average by default. With the Simple Moving Average
         it is the Volume Oscillator (VOSC) of StockCharts,
@@ -1750,8 +1774,8 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Displacement = floor(Number of Periods / 2) + 1
-        - DPO = Close(t — Displacement) — SMA(Close, Number of Periods)(t)
+        - Displacement = floor(`window` / 2) + 1
+        - DPO = Close(t-Displacement) - SMA(Close, `window`)
 
         For more information, see the following sources:
 
@@ -1887,11 +1911,14 @@ class MomentumTechnicals:
         the ones to trade with his trend-following systems; it moves more slowly than the ADX and
         lags it.
 
-        The formula is as follows, per method:
+        The ADX is the Wilder MA (Wilder's moving average) of the DX, and the ADXR, the rating, averages the ADX with
+        the ADX of `window` - 1 periods ago.
 
-        - ADX: ADX = Wilder's Smoothed Moving Average of DX, where DX = 100 * |+DI — -DI| /
-          (+DI + -DI)
-        - ADXR: ADXR = (ADX(t) + ADX(t — (window — 1))) / 2
+        The formula is as follows:
+
+        - DX = 100 * abs(Plus DI - Minus DI) / (Plus DI + Minus DI)
+        - ADX = Wilder MA(DX, `window`)
+        - ADXR = (ADX + ADX(t-`window`+1)) / 2
 
         The ADX measures trend strength, not direction: a reading above about 25 is usually taken as a
         trending market and below 20 as a range, whether prices are rising or falling. Traders combine it
@@ -2050,14 +2077,22 @@ class MomentumTechnicals:
         recent range that moved up (+DI) and down (-DI). The DX is their difference as a share of their
         sum, high in a trend in either direction and low in a range; its Wilder average is the ADX.
 
+        Plus DM and Minus DM are Wilder's running sums of the one-period movements over the `window`, Sum(t) =
+        Sum(t-1) - Sum(t-1) / `window` + Value, and the True Range Sum is the same running sum of the True Range.
+
         The formula is as follows:
 
-        - +DM(1) = High — Previous High, where positive and larger than Previous Low — Low, else 0
-        - -DM(1) = Previous Low — Low, where positive and larger than High — Previous High, else 0
-        - +DM = Wilder's sum of +DM(1) over window, Sum(t) = Sum(t-1) — Sum(t-1) / window + +DM(1)(t),
-          and -DM analogously
-        - +DI = 100 * +DM / Wilder's sum of the True Range, -DI = 100 * -DM / Wilder's sum of the True Range
-        - DX = 100 * |+DI — -DI| / (+DI + -DI)
+        - Up Move = High - High(t-1)
+        - Down Move = Low(t-1) - Low
+        - Plus DM_1 = Up Move if Up Move > max(Down Move, 0)
+        - Plus DM_1 = 0 if Up Move <= max(Down Move, 0)
+        - Minus DM_1 = Down Move if Down Move > max(Up Move, 0)
+        - Minus DM_1 = 0 if Down Move <= max(Up Move, 0)
+        - Plus DM = Plus DM(t-1) - Plus DM(t-1) / `window` + Plus DM_1
+        - Minus DM = Minus DM(t-1) - Minus DM(t-1) / `window` + Minus DM_1
+        - Plus DI = 100 * Plus DM / True Range Sum
+        - Minus DI = 100 * Minus DM / True Range Sum
+        - DX = 100 * abs(Plus DI - Minus DI) / (Plus DI + Minus DI)
 
         +DI crossing above -DI is Wilder's buy signal and crossing below it his sell signal, which he only
         took when the ADX showed a trend. The DX itself is jumpy; the ADX (`get_average_directional_index`)
@@ -2207,12 +2242,15 @@ class MomentumTechnicals:
         The Chande Momentum Oscillator is an indicator that measures the momentum of a price
         series and identifies overbought and oversold conditions.
 
+        The CMO is bounded between -100 and 100; the Smoothed CMO uses Wilder's moving average (Wilder MA) of the
+        changes instead of their sums.
+
         The formula is as follows:
 
-        - CMO = 100 * ((Sum of Upward Change) — (Sum of Downward Change)) / ((Sum of Upward Change) +
-          (Sum of Downward Change)), bounded between -100 and 100.
-        - Smoothed CMO = 100 * (Wilder's MA(Upward Change) — Wilder's MA(Downward Change)) /
-          (Wilder's MA(Upward Change) + Wilder's MA(Downward Change))
+        - CMO = 100 * (Sum(Upward Change, `window`) - Sum(Downward Change, `window`)) / (Sum(Upward Change, `window`) +
+          Sum(Downward Change, `window`))
+        - Smoothed CMO = 100 * (Wilder MA(Upward Change, `window`) - Wilder MA(Downward Change, `window`)) / (Wilder
+          MA(Upward Change, `window`) + Wilder MA(Downward Change, `window`))
 
         Chande sums the changes over the window, so every change in the window counts equally and the
         CMO jumps when a large change leaves the window. The smoothed CMO averages the changes
@@ -2356,13 +2394,14 @@ class MomentumTechnicals:
         defines support and resistance, identifies trend direction, gauges momentum, and provides
         trading signals.
 
+        Both Leading Spans are shifted forward `base_window` periods.
+
         The formula is as follows:
 
-        - Conversion Line = (Highest High + Lowest Low) / 2, over conversion_window periods
-        - Base Line = (Highest High + Lowest Low) / 2, over base_window periods
-        - Leading Span A = ((Conversion Line + Base Line) / 2), shifted forward base_window periods
-        - Leading Span B = (Highest High + Lowest Low) / 2 over lead_span_b_window periods,
-          shifted forward base_window periods
+        - Conversion Line = (Max(High, `conversion_window`) + Min(Low, `conversion_window`)) / 2
+        - Base Line = (Max(High, `base_window`) + Min(Low, `base_window`)) / 2
+        - Leading Span A = (Conversion Line + Base Line) / 2
+        - Leading Span B = (Max(High, `lead_span_b_window`) + Min(Low, `lead_span_b_window`)) / 2
 
         Price above the cloud is read as an uptrend and below it as a downtrend, with the cloud itself
         as support or resistance; a thick cloud is stronger support than a thin one. The leading spans
@@ -2534,14 +2573,19 @@ class MomentumTechnicals:
         stretches between 30 and 70 without reaching either extreme; the Stochastic RSI reaches 0
         and 100 far more often.
 
-        The formula is as follows, per method:
+        K and D are the %K and %D lines. The Stochastic Oscillator uses K and D, and with `slow` the Slow K and Slow D.
+        The Stochastic RSI applies the same K and D to the Relative Strength Index with Wilder's smoothing (RSI K and
+        RSI D), with the Lowest RSI and Highest RSI over the last `stochastic_window` RSI values.
 
-        - Stochastic Oscillator: %K = 100 * ((Close — Lowest Low) / (Highest High — Lowest Low)),
-          %D = SMA(%K, smooth_window), and with `slow` Slow %K = SMA(%K, smooth_window) and
-          Slow %D = SMA(Slow %K, smooth_window)
-        - Stochastic RSI: RSI = Relative Strength Index(Close, window), with Wilder's smoothing,
-          %K = 100 * (RSI — Lowest RSI) / (Highest RSI — Lowest RSI) over the last
-          stochastic_window RSI values, and %D = SMA(%K, smooth_window)
+        The formula is as follows:
+
+        - K = 100 * ((Close - Lowest Low) / (Highest High - Lowest Low))
+        - D = SMA(K, `smooth_window`)
+        - Slow K = SMA(K, `smooth_window`)
+        - Slow D = SMA(Slow K, `smooth_window`)
+        - RSI = Relative Strength Index(Close, `window`)
+        - RSI K = 100 * (RSI - Lowest RSI) / (Highest RSI - Lowest RSI)
+        - RSI D = SMA(RSI K, `smooth_window`)
 
         The fast stochastic (the default) reacts to every close and gives many crossovers. The slow
         stochastic smooths %K once more, so its %K is the fast %D; it is the stochastic
@@ -2749,14 +2793,16 @@ class MomentumTechnicals:
         averages for a slower oscillator. The Percentage Price Oscillator
         measures the difference between the two moving averages as a percentage of the longer one.
 
-        The formula is as follows, per method:
+        The MACD Line is the Absolute Price Oscillator (APO) and the PPO the Percentage Price Oscillator; MA is the
+        exponential moving average by default. The Signal Line and Histogram follow from the MACD Line or, for the
+        Percentage Price Oscillator, from the PPO in its place.
 
-        - MACD: MACD Line (APO) = MA(Close, short_window) — MA(Close, long_window), with the
-          EMA by default, Signal Line = EMA(MACD Line, signal_window) and Histogram = MACD Line —
-          Signal Line
-        - Percentage Price Oscillator: PPO = (MA(Close, short_window) — MA(Close, long_window)) /
-          MA(Close, long_window), with the EMA by default, Signal Line = EMA(PPO, signal_window)
-          and Histogram = PPO — Signal Line
+        The formula is as follows:
+
+        - MACD Line = MA(Close, `short_window`) - MA(Close, `long_window`)
+        - PPO = (MA(Close, `short_window`) - MA(Close, `long_window`)) / MA(Close, `long_window`)
+        - Signal Line = EMA(MACD Line, `signal_window`)
+        - Histogram = MACD Line - Signal Line
 
         The MACD line crossing its signal line is the usual trigger, and the MACD crossing zero means
         the short average has crossed the long one. The histogram is the distance between the two lines:
@@ -3011,7 +3057,7 @@ class MomentumTechnicals:
         lag: int | list[int] = 1,
         standardize: bool = False,
         method: Literal[
-            "standard", "connors", "laguerre", "dynamic", "intraday"
+            "standard", "connors", "laguerre", "dynamic", "intraday", "momentum"
         ] = "standard",
         streak_window: int = 2,
         rank_window: int = 100,
@@ -3020,6 +3066,7 @@ class MomentumTechnicals:
         average_window: int = 10,
         minimum_window: int = 5,
         maximum_window: int = 30,
+        momentum_window: int = 5,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
@@ -3053,28 +3100,44 @@ class MomentumTechnicals:
           compares the bodies of the periods that closed above their open with all bodies over
           the window. Tushar Chande designed it for traders who care about the move from open to
           close rather than from close to close.
+        - Relative Momentum Index: the Relative Momentum Index of Altman (1993) is an RSI of the change over
+          several periods (the momentum) instead of one, so it holds its overbought and oversold readings longer
+          and swings more smoothly; with a momentum window of 1 it is the RSI.
 
-        The formula is as follows, per method:
+        Each method has its own lines. The RSI divides Wilder's moving averages (Wilder MA) of the gains and losses over
+        the `window`. The ConnorsRSI uses Wilder RSIs, with Percent Rank the share of the previous `rank_window` returns
+        below the latest one (`get_percent_rank`). The Laguerre RSI runs on the four elements L_0 to L_3 of a Laguerre
+        filter. The Dynamic Momentum Index rounds its Period down and bounds it to between `minimum_window` and
+        `maximum_window`. The Relative Momentum Index divides Wilder's moving averages of the positive and negative
+        Momentum over the `window`.
 
-        - RSI: RSI = 100 — (100 / (1 + RS)), with RS the ratio of Wilder's averages of the
-          gains and losses over the window
-        - ConnorsRSI: Streak = the number of consecutive periods the close rose (positive) or fell
-          (negative), 0 when it was unchanged, Return = Close(t) / Close(t — 1) — 1, and
-          ConnorsRSI = (RSI(Close, window) + RSI(Streak, streak_window) + 100 × Percent
-          Rank(Return, rank_window)) / 3, with Wilder's RSI and the Percent Rank the share of the
-          previous `rank_window` returns below the latest one (`get_percent_rank`)
-        - Laguerre RSI: L0 = (1 - Gamma) * Price + Gamma * L0(t-1),
-          L1 = -Gamma * L0 + L0(t-1) + Gamma * L1(t-1), L2 = -Gamma * L1 + L1(t-1) + Gamma *
-          L2(t-1), L3 = -Gamma * L2 + L2(t-1) + Gamma * L3(t-1), CU = the sum of L0 - L1, L1 - L2
-          and L2 - L3 where positive, CD = the sum of L1 - L0, L2 - L1 and L3 - L2 where positive,
-          and Laguerre RSI = 100 * CU / (CU + CD)
-        - Dynamic Momentum Index: Volatility Index = StdDev(Close, volatility_window) /
-          SMA(StdDev(Close, volatility_window), average_window), Period = Int(window /
-          Volatility Index) bounded to minimum_window and maximum_window, and DMI = 100 *
-          Sum(Up Changes, Period) / (Sum(Up Changes, Period) + Sum(Down Changes, Period))
-        - Intraday Momentum Index: Gain = Close — Open where Close > Open, else 0, Loss = Open — Close where
-          Close < Open, else 0, and IMI = 100 * Sum(Gain, window) / (Sum(Gain, window) +
-          Sum(Loss, window))
+        The formula is as follows:
+
+        - RS = Wilder MA(Gain, `window`) / Wilder MA(Loss, `window`)
+        - RSI = 100 - (100 / (1 + RS))
+        - Streak = max(Streak(t-1), 0) + 1 if Close > Close(t-1)
+        - Streak = min(Streak(t-1), 0) - 1 if Close < Close(t-1)
+        - Streak = 0 if Close = Close(t-1)
+        - Return = Close / Close(t-1) - 1
+        - ConnorsRSI = (RSI(Close, `window`) + RSI(Streak, `streak_window`) + 100 * Percent Rank(Return,
+          `rank_window`)) / 3
+        - L_0 = (1 - Gamma) * Price + Gamma * L_0(t-1)
+        - L_1 = -Gamma * L_0 + L_0(t-1) + Gamma * L_1(t-1)
+        - L_2 = -Gamma * L_1 + L_1(t-1) + Gamma * L_2(t-1)
+        - L_3 = -Gamma * L_2 + L_2(t-1) + Gamma * L_3(t-1)
+        - CU = sum(k=1..3, max(L_{k-1} - L_k, 0))
+        - CD = sum(k=1..3, max(L_k - L_{k-1}, 0))
+        - Laguerre RSI = 100 * CU / (CU + CD)
+        - Volatility Index = StdDev(Close, `volatility_window`) / SMA(StdDev(Close, `volatility_window`),
+          `average_window`)
+        - Period = floor(`window` / Volatility Index)
+        - DMI = 100 * Sum(Up Changes, Period) / (Sum(Up Changes, Period) + Sum(Down Changes, Period))
+        - Intraday Gain = max(Close - Open, 0)
+        - Intraday Loss = max(Open - Close, 0)
+        - IMI = 100 * Sum(Intraday Gain, `window`) / (Sum(Intraday Gain, `window`) + Sum(Intraday Loss, `window`))
+        - Momentum = Close - Close(t-`momentum_window`)
+        - Momentum RS = Wilder MA(max(Momentum, 0), `window`) / Wilder MA(max(-Momentum, 0), `window`)
+        - RMI = 100 - (100 / (1 + Momentum RS))
 
         Readings above 70 are conventionally read as overbought and below 30 as oversold, but in a
         strong trend the RSI can stay above 70 or below 30 for weeks, so a crossing is not a signal on
@@ -3093,6 +3156,8 @@ class MomentumTechnicals:
         - Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons,
           chapter 14, "Time Warp - Without Space Travel."
         - Chande, T.S. & Kroll, S. (1994). "The New Technical Trader." Wiley.
+        - Altman, R. (1993). "Relative Momentum Index: Modifying RSI." Technical Analysis of Stocks &
+          Commodities, 11(2), 57-60.
 
         Referenced against:
         - TA-Lib, RSI: https://ta-lib.org/functions/rsi.html
@@ -3105,7 +3170,8 @@ class MomentumTechnicals:
 
         Also known as: RSI, momentum oscillator, overbought, oversold, CRSI, ConnorsRSI, Connors
         RSI, Laguerre RSI, LRSI, Ehlers' Laguerre RSI, DYMI, Dynamic Momentum Index, Chande's
-        Dynamic Momentum Index, variable-term RSI, IMI, Intraday Momentum Index, intraday momentum.
+        Dynamic Momentum Index, variable-term RSI, IMI, Intraday Momentum Index, intraday momentum,
+        RMI, Relative Momentum Index.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -3117,8 +3183,8 @@ class MomentumTechnicals:
                 for dividends in the same way.
             window (int | None, optional): The number of periods for RSI calculation: of the RSI
                 of the close ("connors"), the base period that the volatility index divides
-                ("dynamic") and the number of periods to sum the gains and losses over
-                ("intraday"). Not used by "laguerre". Defaults to None, which uses 3 for
+                ("dynamic"), the number of periods to sum the gains and losses over
+                ("intraday") and of Wilder's averages ("momentum"). Not used by "laguerre". Defaults to None, which uses 3 for
                 "connors" and 14 for the others.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -3131,7 +3197,8 @@ class MomentumTechnicals:
                 values. Defaults to False.
             method (str, optional): The RSI. Options are: "standard" (Wilder's RSI), "connors" (ConnorsRSI),
                 "laguerre" (Ehlers' Laguerre RSI), "dynamic" (Chande's Dynamic Momentum Index),
-                "intraday" (Chande's Intraday Momentum Index). Defaults to "standard".
+                "intraday" (Chande's Intraday Momentum Index), "momentum" (Altman's Relative Momentum
+                Index). Defaults to "standard".
             streak_window (int, optional): The number of periods of the RSI of the streak. Only
                 used when method="connors". Defaults to 2.
             rank_window (int, optional): The number of previous returns of the percent rank. Only
@@ -3147,6 +3214,8 @@ class MomentumTechnicals:
                 method="dynamic". Defaults to 5.
             maximum_window (int, optional): The longest period of the RSI. Only used when
                 method="dynamic". Defaults to 30.
+            momentum_window (int, optional): The number of periods of the momentum. Only used when
+                method="momentum". Defaults to 5.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -3183,6 +3252,8 @@ class MomentumTechnicals:
           one, so it differs from this by up to 50 points.
         - Intraday Momentum Index: the IMI agrees with TA-Lib's IMI, except on a window in which every period
           closed at its open, which has no IMI (NaN) where TA-Lib returns 50.
+        - Relative Momentum Index: with `momentum_window` = 1 it equals the RSI. The first `momentum_window`
+          periods have no momentum, so the first average covers the first `window` momentums.
         - When growth is requested, the method calculates the growth of the RSI
           over the given lag.
 
@@ -3221,8 +3292,9 @@ class MomentumTechnicals:
             average_window=average_window,
             minimum_window=minimum_window,
             maximum_window=maximum_window,
+            momentum_window=momentum_window,
         )
-        methods = ("standard", "connors", "laguerre", "dynamic", "intraday")
+        methods = ("standard", "connors", "laguerre", "dynamic", "intraday", "momentum")
         check_option("method", method, methods)
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
@@ -3269,6 +3341,11 @@ class MomentumTechnicals:
                 ["Open", close_column],
                 momentum_model.get_intraday_momentum_index,
                 (window,),
+            ),
+            "momentum": (
+                [close_column],
+                momentum_model.get_relative_momentum_index,
+                (window, momentum_window),
             ),
         }[method]
 
@@ -3337,18 +3414,21 @@ class MomentumTechnicals:
 
         The formula for the True Strength Index is as follows:
 
-        - Momentum = Close(t) — Close(t - 1)
-        - TSI = 100 * EMA(EMA(Momentum, long_window), short_window) / EMA(EMA(|Momentum|, long_window), short_window)
-        - Signal Line = EMA(TSI, signal_window)
+        - Momentum = Close - Close(t-1)
+        - TSI = 100 * EMA(EMA(Momentum, `long_window`), `short_window`) / EMA(EMA(abs(Momentum), `long_window`),
+          `short_window`)
+        - Signal Line = EMA(TSI, `signal_window`)
+
+        The Histogram is the SMI Ergodic Oscillator.
 
         The formula for the SMI Ergodic Indicator is as follows:
 
-        - Momentum = Close(t) — Close(t - 1)
-        - Smoothed Momentum = EMA(EMA(Momentum, long_window), short_window)
-        - Smoothed Absolute Momentum = EMA(EMA(|Momentum|, long_window), short_window)
+        - Momentum = Close - Close(t-1)
+        - Smoothed Momentum = EMA(EMA(Momentum, `long_window`), `short_window`)
+        - Smoothed Absolute Momentum = EMA(EMA(abs(Momentum), `long_window`), `short_window`)
         - SMI Ergodic Indicator = 100 * Smoothed Momentum / Smoothed Absolute Momentum
-        - Signal Line = EMA(SMI Ergodic Indicator, signal_window)
-        - Histogram (SMI Ergodic Oscillator) = SMI Ergodic Indicator — Signal Line
+        - Signal Line = EMA(SMI Ergodic Indicator, `signal_window`)
+        - Histogram = SMI Ergodic Indicator - Signal Line
 
         Blau smooths the TSI over 25 and then 13 periods; the 7-period signal line is the one
         StockCharts uses. The common parameters of the SMI Ergodic Indicator are 20, 5 and 5.
@@ -3527,7 +3607,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - BOP = (Close — Open) / (High — Low)
+        - BOP = (Close - Open) / (High - Low)
 
         For more information, see the following sources:
 
@@ -3659,7 +3739,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - IBS = (Close — Low) / (High — Low)
+        - IBS = (Close - Low) / (High - Low)
 
         For more information, see the following sources:
 
@@ -3791,7 +3871,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Qstick = SMA(Close — Open, window)
+        - Qstick = SMA(Close - Open, `window`)
 
         For more information, see the following sources:
 
@@ -3934,13 +4014,13 @@ class MomentumTechnicals:
         The formula for the Awesome Oscillator is as follows:
 
         - Median Price = (High + Low) / 2
-        - AO = SMA(Median Price, short_window) — SMA(Median Price, long_window)
+        - AO = SMA(Median Price, `short_window`) - SMA(Median Price, `long_window`)
 
         The formula for the Accelerator/Decelerator Oscillator is as follows:
 
         - Median Price = (High + Low) / 2
-        - AO = SMA(Median Price, short_window) — SMA(Median Price, long_window)
-        - AC = AO — SMA(AO, signal_window)
+        - AO = SMA(Median Price, `short_window`) - SMA(Median Price, `long_window`)
+        - AC = AO - SMA(AO, `signal_window`)
 
         A cross of the AO above zero occurs exactly when the short-window SMA of the median
         price crosses above the long-window SMA, and vice versa for a cross below zero. Williams
@@ -4115,10 +4195,10 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - VM+ = |High(t) — Low(t-1)|
-        - VM- = |Low(t) — High(t-1)|
-        - VI+ = Sum(VM+, window) / Sum(True Range, window)
-        - VI- = Sum(VM-, window) / Sum(True Range, window)
+        - VM Plus = abs(High - Low(t-1))
+        - VM Minus = abs(Low - High(t-1))
+        - VI Plus = Sum(VM Plus, `window`) / Sum(True Range, `window`)
+        - VI Minus = Sum(VM Minus, `window`) / Sum(True Range, `window`)
 
         Also known as: VI, Vortex Indicator +/-, trend direction indicator.
 
@@ -4251,8 +4331,8 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Bull Power = High — EMA(Close, window)
-        - Bear Power = Low — EMA(Close, window)
+        - Bull Power = High - EMA(Close, `window`)
+        - Bear Power = Low - EMA(Close, `window`)
 
         Also known as: Elder Ray, Bull Power, Bear Power.
 
@@ -4391,10 +4471,12 @@ class MomentumTechnicals:
         earlier price, which can be compared across stocks; the Momentum is in the currency of the
         price.
 
-        The formula is as follows, per method:
+        The Rate of Change is the ROC and the Momentum the change in price units.
 
-        - Rate of Change: ROC = Close(t) / Close(t - window) — 1
-        - Momentum: Momentum = Close(t) — Close(t — window)
+        The formula is as follows:
+
+        - ROC = Close / Close(t-`window`) - 1
+        - Momentum = Close - Close(t-`window`)
 
         For more information, see the following sources:
 
@@ -4547,9 +4629,11 @@ class MomentumTechnicals:
         efficiently in one direction, the index is low (near 0), signalling a trending
         market.
 
+        The logarithms have base 10 in the source, which cancels out in the ratio.
+
         The formula is as follows:
 
-        - CHOP = 100 * log10( Sum(True Range, window) / (Max(High, window) — Min(Low, window)) ) / log10(window)
+        - CHOP = 100 * log(Sum(True Range, `window`) / (Max(High, `window`) - Min(Low, `window`))) / log(`window`)
 
         With the true range as the box, the net range is that of the true highs and lows,
         Max(High, Previous Close) and Min(Low, Previous Close), the range the summed True Ranges span,
@@ -4682,6 +4766,8 @@ class MomentumTechnicals:
         period: str = "daily",
         close_column: str = "Adj Close",
         window: int = 10,
+        method: Literal["standard", "polarized_fractal"] = "standard",
+        smooth_window: int = 5,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -4690,8 +4776,8 @@ class MomentumTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate Kaufman's Efficiency Ratio (ER): the net change over a window as a share of the path travelled,
-        from 0 (noise) to 1 (a straight trend).
+        Calculate Kaufman's Efficiency Ratio (ER) or Hannula's Polarized Fractal Efficiency (PFE): the net change
+        over a window as a share of the path travelled, from 0 (noise) to 1 (a straight trend).
 
         The Efficiency Ratio compares the net change in price over the window with the path the price
         travelled to get there, the sum of the absolute changes of each period. A price that moves in a
@@ -4699,20 +4785,33 @@ class MomentumTechnicals:
         between, has a ratio of 0. Perry Kaufman uses it to adapt the speed of his Adaptive Moving
         Average (the Kaufman adaptive method of `get_moving_average`) to the noise in the market.
 
-        The formula is as follows:
+        The Polarized Fractal Efficiency of Hannula (1994) measures the same with the geometry of the path: the
+        straight-line distance from the first to the last price of the window over the length of the path, each
+        period one step in time and the price change in height. It carries the sign of the move, so it runs from
+        -1 (a straight fall) to 1 (a straight rise), and is smoothed with an exponential moving average.
 
-        - Change = |Close(t) — Close(t — window)|
-        - Volatility = Sum(|Close(i) — Close(i — 1)|, window)
+        The formula for the Efficiency Ratio is as follows:
+
+        - Change = abs(Close - Close(t-`window`))
+        - Volatility = Sum(abs(Close - Close(t-1)), `window`)
         - Efficiency Ratio = Change / Volatility
+
+        The formula for the Polarized Fractal Efficiency is as follows:
+
+        - Distance = sqrt((Close - Close(t-`window`))^2 + `window`^2)
+        - Path = Sum(sqrt((Close - Close(t-1))^2 + 1), `window`)
+        - PFE = EMA(sign(Close - Close(t-`window`)) * Distance / Path, `smooth_window`)
 
         For more information, see the following sources:
 
         - Kaufman, P.J. (1995). "Smarter Trading: Improving Performance in Changing Markets." McGraw-Hill.
+        - Hannula, H. (1994). "Polarized Fractal Efficiency." Technical Analysis of Stocks & Commodities, 12(1),
+          38-41.
 
         Referenced against:
         - TA-Lib, ER: https://ta-lib.org/functions/er.html
 
-        Also known as: ER, Kaufman Efficiency Ratio, fractal efficiency.
+        Also known as: ER, Kaufman Efficiency Ratio, fractal efficiency, PFE, Polarized Fractal Efficiency.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -4721,7 +4820,12 @@ class MomentumTechnicals:
                 to "daily".
             close_column (str, optional): The column name for closing prices in the historical data.
                 Defaults to "Adj Close".
-            window (int, optional): The number of periods of the change and the path. Defaults to 10.
+            window (int, optional): The number of periods of the change and the path. Defaults to 10, as Kaufman
+                and Hannula use.
+            method (str, optional): The measure. Options are: "standard" (Kaufman's Efficiency Ratio),
+                "polarized_fractal" (Hannula's Polarized Fractal Efficiency). Defaults to "standard".
+            smooth_window (int, optional): The number of periods of the exponential moving average of the Polarized
+                Fractal Efficiency. Only used when method="polarized_fractal". Defaults to 5, as Hannula uses.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the indicator values.
@@ -4742,13 +4846,18 @@ class MomentumTechnicals:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.Series or pd.DataFrame: Efficiency Ratio values as a decimal between 0 and 1.
+            pd.Series or pd.DataFrame: Efficiency Ratio values as a decimal between 0 and 1, or Polarized Fractal
+            Efficiency values as a decimal between -1 and 1.
 
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
           the Efficiency Ratio for each asset in the Toolkit instance.
         - The Efficiency Ratio agrees with TA-Lib's ER, pandas-ta-classic's er and finta's ER, except on a
           window without any change (flat prices), which has no ratio (NaN) where TA-Lib returns 1.
+        - Polarized Fractal Efficiency: a decimal, where Hannula multiplies it by 100. The steps in time and price
+          share one unit, so the measure depends on the price level: a price that moves much more than 1 per period
+          reads close to the signed Efficiency Ratio, one that moves much less close to 1 in size. The EMA is
+          seeded with the simple average of its first values, as every exponential moving average of the Toolkit.
         - When growth is requested, the method calculates the growth of the Efficiency Ratio
           over the given lag.
 
@@ -4777,7 +4886,10 @@ class MomentumTechnicals:
         | 2025-12-30 | 0.0852 | 0.743  |      0.2464 |
         | 2025-12-31 | 0.2147 | 0.374  |      0.137  |
         """
-        self._check_arguments(period, close_column, window=window)
+        self._check_arguments(
+            period, close_column, window=window, smooth_window=smooth_window
+        )
+        check_option("method", method, ("standard", "polarized_fractal"))
         check_period(
             period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
         )
@@ -4793,8 +4905,11 @@ class MomentumTechnicals:
         efficiency_ratio = calculate_per_ticker(
             historical_data,
             [close_column],
-            momentum_model.get_efficiency_ratio,
-            window,
+            *(
+                (momentum_model.get_polarized_fractal_efficiency, window, smooth_window)
+                if method == "polarized_fractal"
+                else (momentum_model.get_efficiency_ratio, window)
+            ),
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -4837,7 +4952,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - VHF = (Max(Close, window) — Min(Close, window)) / Sum(|Close(i) — Close(i — 1)|, window)
+        - VHF = (Max(Close, `window`) - Min(Close, `window`)) / Sum(abs(Close(i) - Close(i - 1)), `window`)
 
         For more information, see the following sources:
 
@@ -4978,11 +5093,13 @@ class MomentumTechnicals:
         is used to spot crossovers, in the same way the MACD line is compared to its signal
         line.
 
+        ROC Window_i, SMA Window_i and Weight_i are the i-th values of `roc_windows`, `sma_windows` and `weights`.
+
         The formula is as follows:
 
-        - RCMA(i) = SMA(ROC(Close, roc_windows[i]), sma_windows[i])
-        - KST = Sum(RCMA(i) * weights[i]) for i = 1..4
-        - Signal Line = SMA(KST, signal_window)
+        - RCMA_i = SMA(ROC(Close, ROC Window_i), SMA Window_i)
+        - KST = sum(i=1..4, RCMA_i * Weight_i)
+        - Signal Line = SMA(KST, `signal_window`)
 
         Pring smooths with Simple Moving Averages; `moving_average` and `signal_moving_average` smooth
         the Rates of Change and the signal line with another moving average instead, as TA-Lib's KSTEXT
@@ -5153,8 +5270,8 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Coppock Curve = WMA(ROC(Close, long_roc_window) + ROC(Close, short_roc_window), wma_window)
-        - ROC(Close, n) = Close(t) / Close(t - n) — 1
+        - Coppock Curve = WMA(ROC(Close, `long_roc_window`) + ROC(Close, `short_roc_window`), `wma_window`)
+        - ROC(Close, n) = Close(t) / Close(t-n) - 1
 
         with WMA the linearly Weighted Moving Average, so the defaults give WMA10(ROC14 + ROC11).
         The windows count periods of the chosen `period`: the curve as Coppock defined it is
@@ -5307,14 +5424,19 @@ class MomentumTechnicals:
         turns after them, become sharp and rare. The trigger is the previous value of the
         transform, and the transform crossing its trigger marks a turn.
 
+        The Position is 0.5 when the Highest and Lowest are equal.
+
         The formula is as follows:
 
         - Median Price = (High + Low) / 2
-        - Lowest = Min(Median Price, window) and Highest = Max(Median Price, window)
-        - Position = (Median Price — Lowest) / (Highest — Lowest)
-        - Value(t) = 0.66 * (Position — 0.5) + 0.67 * Value(t - 1), set to 0.999 above 0.99 and to -0.999 below -0.99
-        - Fisher Transform(t) = 0.5 * ln((1 + Value(t)) / (1 — Value(t))) + 0.5 * Fisher Transform(t - 1)
-        - Trigger(t) = Fisher Transform(t - 1)
+        - Lowest = Min(Median Price, `window`)
+        - Highest = Max(Median Price, `window`)
+        - Position = (Median Price - Lowest) / (Highest - Lowest)
+        - Raw Value = 0.66 * (Position - 0.5) + 0.67 * Value(t-1)
+        - Value = Raw Value if abs(Raw Value) <= 0.99
+        - Value = 0.999 * sign(Raw Value) if abs(Raw Value) > 0.99
+        - Fisher Transform = 0.5 * ln((1 + Value) / (1 - Value)) + 0.5 * Fisher Transform(t-1)
+        - Trigger = Fisher Transform(t-1)
 
         Value and Fisher Transform start from 0, as in Ehlers' published formula. The transform is centred on
         zero and bounded by ln(1999), about -7.6 and 7.6.
@@ -5463,11 +5585,13 @@ class MomentumTechnicals:
         that switches quickly between overbought and oversold. Ehlers buys when it crosses above
         -0.5 and sells when it crosses below 0.5.
 
+        The IFT RSI equals the hyperbolic tangent of Value_2.
+
         The formula is as follows:
 
-        - Value 1 = 0.1 * (RSI(Close, rsi_window) — 50)
-        - Value 2 = WMA(Value 1, wma_window)
-        - IFT RSI = (exp(2 * Value 2) — 1) / (exp(2 * Value 2) + 1) = tanh(Value 2)
+        - Value_1 = 0.1 * (RSI(Close, `rsi_window`) - 50)
+        - Value_2 = WMA(Value_1, `wma_window`)
+        - IFT RSI = (exp(2 * Value_2) - 1) / (exp(2 * Value_2) + 1)
 
         Ehlers uses a 5-period RSI and a 9-period weighted moving average.
 
@@ -5615,10 +5739,10 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - RSV = 100 * (Close — Lowest Low(window)) / (Highest High(window) — Lowest Low(window))
-        - K = Wilder's MA(RSV, k_window)
-        - D = Wilder's MA(K, d_window)
-        - J = 3 * K — 2 * D
+        - RSV = 100 * (Close - Lowest Low(`window`)) / (Highest High(`window`) - Lowest Low(`window`))
+        - K = Wilder MA(RSV, `k_window`)
+        - D = Wilder MA(K, `d_window`)
+        - J = 3 * K - 2 * D
 
         Wilder's moving average is the recursion K(t) = K(t - 1) + (RSV(t) — K(t - 1)) / k_window,
         written SMA(RSV, 3, 1) in the formula language of Asian charting platforms. The KDJ has
@@ -5773,12 +5897,14 @@ class MomentumTechnicals:
         stochastic and the transform keeps the oscillator near its extremes most of the time,
         so a reading that crosses back through 0.9 or -0.9 (or 0.2 and -0.2) stands out.
 
+        K is the %K line.
+
         The formula is as follows:
 
-        - %K = 100 * (Close — Lowest Low(window)) / (Highest High(window) — Lowest Low(window))
-        - Normalized Stochastic = 0.1 * (%K — 50)
-        - Smoothed Stochastic = EMA(EMA(Normalized Stochastic, smooth_window), smooth_window)
-        - PSO = (exp(Smoothed Stochastic) — 1) / (exp(Smoothed Stochastic) + 1)
+        - K = 100 * (Close - Lowest Low(`window`)) / (Highest High(`window`) - Lowest Low(`window`))
+        - Normalized Stochastic = 0.1 * (K - 50)
+        - Smoothed Stochastic = EMA(EMA(Normalized Stochastic, `smooth_window`), `smooth_window`)
+        - PSO = (exp(Smoothed Stochastic) - 1) / (exp(Smoothed Stochastic) + 1)
 
         Leibfarth uses an 8-period stochastic and a smoothing of 5 periods (the square root of 25).
 
@@ -5928,10 +6054,11 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Distance = Close — (Highest High(window) + Lowest Low(window)) / 2
-        - Range = Highest High(window) — Lowest Low(window)
-        - SMI = 100 * EMA(EMA(Distance, long_window), short_window) / (0.5 * EMA(EMA(Range, long_window), short_window))
-        - Signal Line = EMA(SMI, signal_window)
+        - Distance = Close - (Highest High(`window`) + Lowest Low(`window`)) / 2
+        - Range = Highest High(`window`) - Lowest Low(`window`)
+        - SMI = 100 * EMA(EMA(Distance, `long_window`), `short_window`) / (0.5 * EMA(EMA(Range, `long_window`),
+          `short_window`))
+        - Signal Line = EMA(SMI, `signal_window`)
 
         Blau uses a 13-period range, smoothed over 25 and then 2 periods.
 
@@ -6071,6 +6198,9 @@ class MomentumTechnicals:
         long_window: int = 50,
         cycle_window: int = 10,
         factor: float = 0.5,
+        moving_average: Literal[
+            "exponential", "elastic_volume_weighted"
+        ] = "exponential",
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -6090,21 +6220,28 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - MACD = EMA(Close, short_window) — EMA(Close, long_window)
-        - Fraction 1 = 100 * (MACD — Min(MACD, cycle_window)) / (Max(MACD, cycle_window) — Min(MACD, cycle_window))
-        - PF(t) = PF(t - 1) + factor * (Fraction 1(t) — PF(t - 1))
-        - Fraction 2 = 100 * (PF — Min(PF, cycle_window)) / (Max(PF, cycle_window) — Min(PF, cycle_window))
-        - STC(t) = STC(t - 1) + factor * (Fraction 2(t) — STC(t - 1))
+        - MACD = EMA(Close, `short_window`) - EMA(Close, `long_window`)
+        - Fraction_1 = 100 * (MACD - Min(MACD, `cycle_window`)) / (Max(MACD, `cycle_window`) - Min(MACD,
+          `cycle_window`))
+        - PF = PF(t-1) + `factor` * (Fraction_1 - PF(t-1))
+        - Fraction_2 = 100 * (PF - Min(PF, `cycle_window`)) / (Max(PF, `cycle_window`) - Min(PF, `cycle_window`))
+        - STC = STC(t-1) + `factor` * (Fraction_2 - STC(t-1))
 
         A fraction over a window without a range keeps its previous value and each smoothing
         starts on its first input, as in Schaff (2008). Schaff uses 23, 50 and 10 with a factor
         of 0.5.
+
+        With Fries' Elastic Volume Weighted Moving Average in place of the EMAs, the MACD is the Elastic Volume
+        Weighted MACD and the result the Elastic Volume Weighted Schaff Trend Cycle (EVSTC): the averages move
+        towards the price by the share of the window's volume traded in each period, so the cycle turns faster on
+        heavy volume and hardly moves on light volume.
 
         For more information, see the following sources:
 
         - Schaff, D. (2008). "Releasing the Code to the Schaff Trend Cycle." FX-Strategy.com.
         - Schaff, D. (2002). "Catching Currency Moves with the Schaff Trend Cycle Indicator."
           Chartpoint, July/August 2002.
+        - Fries, C.P. (2001). "Elastic Moving Averages." Technical Analysis of Stocks & Commodities, 19(6).
 
         Referenced against:
         - TA-Lib, STC: https://ta-lib.org/functions/stc.html
@@ -6113,8 +6250,9 @@ class MomentumTechnicals:
         - pandas-ta-classic, stc: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/stc.py#L100
         - ta, STCIndicator: https://github.com/bukosabino/ta/blob/0.11.0/ta/trend.py#L1093
         - finta, STC: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L2121
+        - finta, EVSTC (elastic volume weighted): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L2177
 
-        Also known as: STC, Schaff Trend Cycle indicator.
+        Also known as: STC, Schaff Trend Cycle indicator, EVSTC, elastic volume weighted Schaff Trend Cycle.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -6130,6 +6268,9 @@ class MomentumTechnicals:
             cycle_window (int, optional): The number of periods of the range of each stochastic.
                 Defaults to 10.
             factor (float, optional): The smoothing factor of each stochastic. Defaults to 0.5.
+            moving_average (str, optional): The moving averages of the MACD. Options are: "exponential" (Exponential
+                Moving Average, Schaff's), "elastic_volume_weighted" (Fries' Elastic Volume Weighted Moving Average,
+                the EVSTC). Defaults to "exponential".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the STC.
@@ -6164,6 +6305,9 @@ class MomentumTechnicals:
           first values, and ta's STCIndicator, which smooths with a 3-period EMA (a factor of 0.5)
           without a seed, within 1e-6 after about 500 periods. finta's STC smooths with 3-period
           simple averages, a different series.
+        - The EVSTC takes the eVWMA of `get_moving_average` (the volume sum over the window stands in for Fries'
+          number of shares outstanding). finta's EVSTC smooths its stochastic with simple averages, as its STC, so
+          it differs by design.
         - When growth is requested, the method calculates the growth of the STC
           over the given lag.
 
@@ -6208,17 +6352,25 @@ class MomentumTechnicals:
                     "Please define the 'intraday_period' parameter when initializing the Toolkit."
                 )
             close_column = "Close"
+        check_option(
+            "moving_average", moving_average, ("exponential", "elastic_volume_weighted")
+        )
 
         historical_data = self._historical_data[period]
 
+        # The elastic volume weighted averages take the volume next to the prices.
         schaff_trend_cycle = calculate_per_ticker(
             historical_data,
-            [close_column],
-            momentum_model.get_schaff_trend_cycle,
-            short_window,
-            long_window,
-            cycle_window,
-            factor,
+            [close_column, "Volume"],
+            lambda prices, volumes: momentum_model.get_schaff_trend_cycle(
+                prices,
+                short_window,
+                long_window,
+                cycle_window,
+                factor,
+                moving_average,
+                volumes if moving_average == "elastic_volume_weighted" else None,
+            ),
         ).loc[self._start_date : self._end_date]
 
         return finalize_dataset(
@@ -6264,11 +6416,11 @@ class MomentumTechnicals:
         The formula is as follows:
 
         - Typical Price = (High + Low + Close) / 3
-        - ESA = EMA(Typical Price, channel_window)
-        - D = EMA(|Typical Price — ESA|, channel_window)
-        - CI = (Typical Price — ESA) / (0.015 * D)
-        - WaveTrend = EMA(CI, average_window)
-        - Signal Line = SMA(WaveTrend, signal_window)
+        - ESA = EMA(Typical Price, `channel_window`)
+        - D = EMA(abs(Typical Price - ESA), `channel_window`)
+        - CI = (Typical Price - ESA) / (0.015 * D)
+        - WaveTrend = EMA(CI, `average_window`)
+        - Signal Line = SMA(WaveTrend, `signal_window`)
 
         LazyBear's parameters are 10, 21 and 4.
 
@@ -6428,8 +6580,8 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Double Smoothed RSI = EMA(EMA(RSI(Close, window), first_window), second_window)
-        - Derivative Oscillator = Double Smoothed RSI — SMA(Double Smoothed RSI, signal_window)
+        - Double Smoothed RSI = EMA(EMA(RSI(Close, `window`), `first_window`), `second_window`)
+        - Derivative Oscillator = Double Smoothed RSI - SMA(Double Smoothed RSI, `signal_window`)
 
         Brown uses a 14-period RSI, smoothed over 5 and then 3 periods, and a 9-period signal.
 
@@ -6581,15 +6733,22 @@ class MomentumTechnicals:
         confirm: a breakout of the ASI through a previous high or low swing point confirms a
         breakout of the price.
 
+        R takes the first of its three cases that holds. The Accumulative Swing Index is the running sum of the Swing
+        Index since the first period.
+
         The formula is as follows:
 
-        - A = |High — Close(t - 1)|, B = |Low — Close(t - 1)|, C = |High — Low|, D = |Close(t - 1) — Open(t - 1)|
-        - R = A — 0.5 * B + 0.25 * D when A is the largest of A, B and C
-        - R = B — 0.5 * A + 0.25 * D when B is the largest, else R = C + 0.25 * D
+        - A = abs(High - Close(t-1))
+        - B = abs(Low - Close(t-1))
+        - C = abs(High - Low)
+        - D = abs(Close(t-1) - Open(t-1))
+        - R = A - 0.5 * B + 0.25 * D if A >= max(B, C)
+        - R = B - 0.5 * A + 0.25 * D if B >= C
+        - R = C + 0.25 * D if C > B
         - K = max(A, B)
-        - N = (Close — Close(t - 1)) + 0.5 * (Close — Open) + 0.25 * (Close(t - 1) — Open(t - 1))
-        - Swing Index = 50 * (N / R) * (K / limit_move)
-        - Accumulative Swing Index = Sum of the Swing Index since the first period
+        - N = (Close - Close(t-1)) + 0.5 * (Close - Open) + 0.25 * (Close(t-1) - Open(t-1))
+        - Swing Index = 50 * (N / R) * (K / `limit_move`)
+        - Accumulative Swing Index = Accumulative Swing Index(t-1) + Swing Index
 
         The limit move is the largest move a futures contract may make in one period. A stock has
         none, so `limit_move` is a scale in price units: the Swing Index stays within -100 and
@@ -6738,14 +6897,17 @@ class MomentumTechnicals:
         the QQE line marks a change of trend. The QQE is a community indicator of the MetaTrader
         platform without a published primary source.
 
+        QQE is a trailing line: it is the Long Line while the RSI Moving Average stays above QQE and the Short Line
+        while it stays below. On the period the RSI Moving Average crosses QQE, QQE restarts at RSI Moving Average -
+        Distance (crossing upwards) or RSI Moving Average + Distance (crossing downwards).
+
         The formula is as follows:
 
-        - RSI Moving Average = EMA(RSI(Close, window), smooth_window)
-        - Average Move = EMA(EMA(|RSI Moving Average(t) — RSI Moving Average(t - 1)|, 2 * window - 1), 2 * window - 1)
-        - Distance = multiplier * Average Move
-        - QQE(t) = max(QQE(t - 1), RSI Moving Average(t) — Distance(t)) while the RSI Moving Average stays above QQE
-        - QQE(t) = min(QQE(t - 1), RSI Moving Average(t) + Distance(t)) while it stays below QQE
-        - QQE(t) = RSI Moving Average(t) -/+ Distance(t) on the period it crosses QQE
+        - RSI Moving Average = EMA(RSI(Close, `window`), `smooth_window`)
+        - Average Move = EMA(EMA(abs(RSI Moving Average - RSI Moving Average(t-1)), 2 * `window` - 1), 2 * `window` - 1)
+        - Distance = `multiplier` * Average Move
+        - Long Line = max(QQE(t-1), RSI Moving Average - Distance)
+        - Short Line = min(QQE(t-1), RSI Moving Average + Distance)
 
         The EMA over 2 * window - 1 periods has the smoothing constant 1 / window of Wilder's
         average. The common parameters are 14, 5 and 4.236.
@@ -6893,8 +7055,8 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Signed Close = sign(Close(t) — Close(t - 1)) * Close(t)
-        - PZO = 100 * EMA(Signed Close, window) / EMA(Close, window)
+        - Signed Close = sign(Close(t) - Close(t-1)) * Close(t)
+        - PZO = 100 * EMA(Signed Close, `window`) / EMA(Close, `window`)
 
         Both EMAs run over the periods with a change, so they start on the same period.
 
@@ -7033,11 +7195,14 @@ class MomentumTechnicals:
         Inertia above 50 marks an up trend and below 50 a down trend. The regression smooths the RVI
         with less lag than a moving average.
 
+        The Inertia is the end point of the least-squares line of the RVI over `window` periods; with the refined RVI
+        the Refined RVI takes the place of the RVI.
+
         The formula is as follows:
 
-        - RVI = Relative Volatility Index(Close, rvi_window, std_window), or for the refined RVI
-          (RVI(High) + RVI(Low)) / 2
-        - Inertia = Linear Regression(RVI, window), the end point of the least-squares line
+        - RVI = Relative Volatility Index(Close, `rvi_window`, `std_window`)
+        - Refined RVI = (RVI(High) + RVI(Low)) / 2
+        - Inertia = Linear Regression(RVI, `window`)
 
         with the RVI of `get_relative_volatility_index` (Wilder's smoothing of the standard deviation
         on up and down periods) and the linear regression of `get_linear_regression`.
@@ -7195,7 +7360,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Bias = Close / MA(Close, window) — 1
+        - Bias = Close / MA(Close, `window`) - 1
 
         with MA the Simple Moving Average by default.
 
@@ -7337,8 +7502,8 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - AR = 100 × Sum(High — Open, window) / Sum(Open — Low, window)
-        - BR = 100 × Sum(Max(High — Close(t — 1), 0), window) / Sum(Max(Close(t — 1) — Low, 0), window)
+        - AR = 100 * Sum(High - Open, `window`) / Sum(Open - Low, `window`)
+        - BR = 100 * Sum(Max(High - Close(t-1), 0), `window`) / Sum(Max(Close(t-1) - Low, 0), `window`)
 
         Also known as: BRAR, AR and BR, popularity and willingness indicators, sentiment indicator.
 
@@ -7470,7 +7635,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - PGO = (Close — SMA(Close, window)) / EMA(ATR(window), window)
+        - PGO = (Close - SMA(Close, `window`)) / EMA(ATR(`window`), `window`)
 
         with ATR Wilder's Average True Range and the EMA seeded with a simple average.
 
@@ -7609,7 +7774,9 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - PSL = 100 × Count(Close(t) > Close(t — 1), window) / window
+        - Up = 1 if Close > Close(t-1)
+        - Up = 0 if Close <= Close(t-1)
+        - PSL = 100 * Sum(Up, `window`) / `window`
 
         or in the open-based form, 100 × Count(Close > Open, window) / window.
 
@@ -7745,7 +7912,7 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - VBM = (Close(t) — Close(t — window)) / ATR(atr_window)
+        - VBM = (Close(t) - Close(t-`window`)) / ATR(`atr_window`)
 
         with ATR Wilder's Average True Range.
 
@@ -7889,12 +8056,15 @@ class MomentumTechnicals:
         when the long one still rose). Both flags are 0 when the short average is flat or the long one
         did not move.
 
+        The Long Run is 1 when the Short Change is positive and the Long Change is not zero, else 0. The Short Run is 1
+        when the Short Change is negative and the Long Change is not zero, else 0.
+
         The formula is as follows:
 
-        - Long Run = 1 if MA(Close, short_window) rose over `lookback` periods and MA(Close,
-          long_window) changed, else 0
-        - Short Run = 1 if MA(Close, short_window) fell over `lookback` periods and MA(Close,
-          long_window) changed, else 0
+        - Short MA = MA(Close, `short_window`)
+        - Long MA = MA(Close, `long_window`)
+        - Short Change = Short MA - Short MA(t-`lookback`)
+        - Long Change = Long MA - Long MA(t-`lookback`)
 
         with MA the exponential moving average by default.
 
@@ -8044,10 +8214,13 @@ class MomentumTechnicals:
         not. Carter uses it to stay in a trade while the bars keep their colour and to avoid trading
         against it; two bars of the opposite colour in a row signal that the trend has turned.
 
+        The Average Midpoint covers the `window` periods before the current one.
+
         The formula is as follows:
 
-        - Average Midpoint = SMA((High + Low) / 2, window) over the `window` bars before the current one
-        - TTM Trend = 1 if Close > Average Midpoint, else -1
+        - Average Midpoint = sum(i=1..`window`, (High(t-i) + Low(t-i)) / 2) / `window`
+        - TTM Trend = 1 if Close > Average Midpoint
+        - TTM Trend = -1 if Close <= Average Midpoint
 
         For more information, see the following sources:
 
@@ -8180,10 +8353,11 @@ class MomentumTechnicals:
         slope it is bounded and does not depend on the price level, so it compares across
         securities.
 
+        The correlation runs over the last `window` periods, i from `window` - 1 (the oldest price) to 0 (the latest).
+
         The formula is as follows:
 
-        - CTI = Correlation(Close, x, window), with time x = 0, ..., window - 1 from the oldest
-          price of the window to the latest
+        - CTI = corr(Close(t-i), `window` - 1 - i)
 
         For more information, see the following sources:
 
@@ -8318,11 +8492,13 @@ class MomentumTechnicals:
         accelerates, and the oscillator crossing zero to a change in the direction of the
         error.
 
+        b_0 and b_1 are the intercept and slope of the least-squares line over the `window` periods up to t - 1 (x
+        from 0 to `window` - 1), so the Time Series Forecast extends that line to t.
+
         The formula is as follows:
 
-        - Time Series Forecast(t - 1) = the least-squares line over the `window` periods up to
-          t - 1, extended to t
-        - Forecast Oscillator = (Close - Time Series Forecast(t - 1)) / Close
+        - Time Series Forecast = b_0 + b_1 * `window`
+        - Forecast Oscillator = (Close - Time Series Forecast) / Close
 
         For more information, see the following sources:
 
@@ -8465,11 +8641,13 @@ class MomentumTechnicals:
         Oscillator is the stochastic within those bands: high readings mean the close is near
         the top of its trend channel, and Widner reads turns from extreme readings as signals.
 
+        Slope High and Slope Low are the least-squares slopes of the highs and of the lows over the `window`, and the
+        max and min run over i from 0 to `window` - 1.
+
         The formula is as follows:
 
-        - Slope High, Slope Low = the least-squares slopes of the highs and of the lows over the window
-        - Upper Band = Max(High(t - i) + i * Slope High), i = 0, ..., window - 1
-        - Lower Band = Min(Low(t - i) + i * Slope Low), i = 0, ..., window - 1
+        - Upper Band = max(High(t-i) + i * Slope High)
+        - Lower Band = min(Low(t-i) + i * Slope Low)
         - Projection Oscillator = (Close - Lower Band) / (Upper Band - Lower Band)
 
         For more information, see the following sources:
@@ -8612,9 +8790,9 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Momentum = Close(t) — Close(t — window)
-        - Direction Indicator = Sum(Momentum, window)
-        - TDI = |Direction Indicator| — (Sum(|Momentum|, multiple * window) — Sum(|Momentum|, window))
+        - Momentum = Close(t) - Close(t-`window`)
+        - Direction Indicator = Sum(Momentum, `window`)
+        - TDI = abs(Direction Indicator) - (Sum(abs(Momentum), `multiple` * `window`) - Sum(abs(Momentum), `window`))
 
         Pee buys when both the TDI and the Direction Indicator are positive, and sells when the
         TDI is positive and the Direction Indicator negative. A negative TDI says to stay out, or
@@ -8765,13 +8943,14 @@ class MomentumTechnicals:
 
         The formula is as follows:
 
-        - Return = Close(t) / SMA(Close, 3) — 1
+        - Return = Close / SMA(Close, 3) - 1
         - Magnitude = SMA((SMA(Return, 5) + SMA(Return, 100) / 10) / 2, 5)
-        - Direction = +1 if Close(t) > Close(t — 1), else —1
+        - Direction = 1 if Close > Close(t-1)
+        - Direction = -1 if Close <= Close(t-1)
         - Stretch = SMA((Sum(Direction, 10) + Sum(Direction, 100) / 10) / 2, 2)
-        - DVI Magnitude = Percent Rank(Magnitude, window)
-        - DVI Stretch = Percent Rank(Stretch, window)
-        - DVI = magnitude_weight * DVI Magnitude + (1 — magnitude_weight) * DVI Stretch
+        - DVI Magnitude = Percent Rank(Magnitude, `window`)
+        - DVI Stretch = Percent Rank(Stretch, `window`)
+        - DVI = `magnitude_weight` * DVI Magnitude + (1 - `magnitude_weight`) * DVI Stretch
 
         The Percent Rank is the share of the previous `window` values that are lower than the
         latest one, as in `get_percent_rank`. A DVI above 0.5 marks a price stretched upwards
@@ -8885,6 +9064,447 @@ class MomentumTechnicals:
 
         return finalize_dataset(
             dataset=dv_intermediate_oscillator,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_random_walk_index(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 14,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Poulos' Random Walk Index (RWI): how much larger the move up (or down) is than a random walk would
+        make over the same number of periods, so above 1 a trend.
+
+        A random walk moves on average by its average range times the square root of the number of periods. The
+        Random Walk Index of Poulos (1991) divides the move from a low (high) k periods ago to the current high (low)
+        by that expected move and takes the largest ratio over the lookbacks from 2 to the window. An RWI High above 1
+        means the prices rose further than chance would carry them, an uptrend; an RWI Low above 1 a downtrend.
+        When both are below 1 the market moves at random.
+
+        ATR_k is the average True Range over the last k periods, and the max runs over k from 2 to `window`.
+
+        The formula is as follows:
+
+        - ATR_k = SMA(True Range, k)
+        - RWI High = max((High - Low(t-k)) / (ATR_k * sqrt(k)))
+        - RWI Low = max((High(t-k) - Low) / (ATR_k * sqrt(k)))
+
+        For more information, see the following sources:
+
+        - Poulos, E.M. (1991). "Of Trends and Random Walks." Technical Analysis of Stocks & Commodities, 9(2),
+          49-52.
+
+        Shares similar logic:
+        - pandas-ta, rwi: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/rwi.py#L12
+
+        Also known as: RWI, Random Walk Index.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close", in which case the high and low prices are adjusted for dividends in the
+                same way.
+            window (int, optional): The longest lookback, at least 2. Defaults to 14.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Random Walk Index.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The RWI High and RWI Low.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Random Walk Index
+          for each asset in the Toolkit instance.
+        - pandas-ta's rwi uses only the lookback of the window itself and Wilder's ATR, where Poulos takes the
+          largest ratio over every lookback from 2 to the window with the average range of that lookback, so the two
+          differ by design.
+        - When growth is requested, the method calculates the growth of the Random Walk Index over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_random_walk_index().xs("AAPL", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   RWI High |   RWI Low |
+        |:-----------|-----------:|----------:|
+        | 2025-12-24 |     1.191  |    0.813  |
+        | 2025-12-26 |     1.4315 |    0.6513 |
+        | 2025-12-29 |     1.0728 |    0.9637 |
+        | 2025-12-30 |     0.9466 |    1.147  |
+        | 2025-12-31 |     0.8464 |    1.0923 |
+        """
+        self._check_arguments(period, close_column, window=window)
+        if window < 2:  # noqa: PLR2004
+            raise InvalidArgumentError(
+                f"window must be at least 2 periods, not {window}. Please pass a window of 2 or more."
+            )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._get_historical_data(period, close_column)
+
+        random_walk_index = calculate_per_ticker(
+            historical_data,
+            ["High", "Low", close_column],
+            momentum_model.get_random_walk_index,
+            window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=random_walk_index,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_elder_impulse(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 13,
+        short_window: int = 12,
+        long_window: int = 26,
+        signal_window: int = 9,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Elder's Impulse System: whether the trend and the momentum both rise (1, a green bar), both fall
+        (-1, a red bar) or disagree (0, a blue bar).
+
+        The Impulse System of Elder (2002) combines the slope of an exponential moving average, the inertia of the
+        trend, with the slope of the MACD histogram, the push of the bulls or bears. When both rise the impulse is
+        up and Elder does not sell short; when both fall it is down and he does not buy; otherwise either side is
+        allowed. It is a censorship system: it says which trades not to take rather than when to take one.
+
+        The Impulse is 1 when both the EMA Change and the Histogram Change are positive, -1 when both are negative and 0
+        otherwise.
+
+        The formula is as follows:
+
+        - EMA = EMA(Close, `window`)
+        - Histogram = MACD Histogram(Close, `short_window`, `long_window`, `signal_window`)
+        - EMA Change = EMA - EMA(t-1)
+        - Histogram Change = Histogram - Histogram(t-1)
+
+        For more information, see the following sources:
+
+        - Elder, A. (2002). "Come Into My Trading Room: A Complete Guide to Trading." John Wiley & Sons.
+        - StockCharts ChartSchool, "Elder Impulse System".
+
+        Also known as: Elder Impulse System, Impulse System, Elder bars, impulse bars.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the EMA. Defaults to 13, as Elder uses.
+            short_window (int, optional): The number of periods of the short EMA of the MACD. Defaults to 12.
+            long_window (int, optional): The number of periods of the long EMA of the MACD. Defaults to 26.
+            signal_window (int, optional): The number of periods of the MACD signal line. Defaults to 9.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the impulse.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The impulse: 1 (up), -1 (down) or 0 (neutral).
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the impulse for each
+          asset in the Toolkit instance.
+        - The EMAs are seeded with their simple average, as in `get_moving_average_convergence_divergence`, so the
+          impulse starts once the MACD signal line has a slope.
+        - When growth is requested, the method calculates the growth of the impulse over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_elder_impulse().tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   AAPL |   MSFT |   Benchmark |
+        |:-----------|-------:|-------:|------------:|
+        | 2025-12-24 |      0 |      1 |           1 |
+        | 2025-12-26 |      0 |      1 |           1 |
+        | 2025-12-29 |      0 |      0 |           0 |
+        | 2025-12-30 |      0 |      0 |           0 |
+        | 2025-12-31 |      0 |     -1 |          -1 |
+        """
+        self._check_arguments(
+            period,
+            close_column,
+            window=window,
+            short_window=short_window,
+            long_window=long_window,
+            signal_window=signal_window,
+        )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        elder_impulse = calculate_per_ticker(
+            historical_data,
+            [close_column],
+            momentum_model.get_elder_impulse,
+            window,
+            short_window,
+            long_window,
+            signal_window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=elder_impulse,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            apply_slice=False,
+            transform=transform,
+        )
+
+    @handle_portfolio
+    @handle_errors
+    def get_trend_intensity_index(
+        self,
+        period: str = "daily",
+        close_column: str = "Adj Close",
+        window: int = 60,
+        deviation_window: int = 30,
+        signal_window: int = 9,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.Series | pd.DataFrame:
+        """
+        Calculate Pee's Trend Intensity Index (TII): the share of the recent deviations from a long moving average
+        that were above it, from 0 to 100, which shows how strong a trend is.
+
+        The Trend Intensity Index of Pee (2002) looks at the distance of each close to a long simple moving average
+        over the last `deviation_window` periods and divides the sum of the distances above the average by the sum
+        of all distances. Above 80 the prices hold well above their average, a strong uptrend; below 20 a strong
+        downtrend; around 50 there is no trend. The signal line is an exponential moving average of the index.
+
+        The formula is as follows:
+
+        - Deviation = Close - SMA(Close, `window`)
+        - Positive Sum = Sum(max(Deviation, 0), `deviation_window`)
+        - Negative Sum = Sum(max(-Deviation, 0), `deviation_window`)
+        - TII = 100 * Positive Sum / (Positive Sum + Negative Sum)
+        - Signal Line = EMA(TII, `signal_window`)
+
+        For more information, see the following sources:
+
+        - Pee, M.H. (2002). "Trend Intensity Index." Technical Analysis of Stocks & Commodities, 20(6), 52-56.
+
+        Also known as: TII, Trend Intensity Index.
+
+        Args:
+            period (str, optional): The time period to consider for historical data. Options are:
+                "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
+                "monthly" (monthly prices), "quarterly" (quarterly prices), "yearly" (yearly prices). Defaults
+                to "daily".
+            close_column (str, optional): The column name for closing prices in the historical data.
+                Defaults to "Adj Close".
+            window (int, optional): The number of periods of the moving average. Defaults to 60, as Pee uses.
+            deviation_window (int, optional): The number of periods of the deviations. Defaults to 30, half the
+                window, as Pee uses.
+            signal_window (int, optional): The number of periods of the signal line. Defaults to 9.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            growth (bool, optional): Whether to calculate the growth of the Trend Intensity Index.
+                Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation.
+                Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame or pd.Series: The Trend Intensity Index and its Signal Line, between 0 and 100.
+
+        Notes:
+        - The method retrieves historical data based on the specified `period` and calculates the Trend Intensity
+          Index for each asset in the Toolkit instance.
+        - A window whose closes all equal the average has no index (NaN).
+        - When growth is requested, the method calculates the growth of the Trend Intensity Index over the given lag.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            tickers=["MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.technicals.get_trend_intensity_index().xs("MSFT", level=1, axis="columns").tail(5)
+        ```
+
+        Which returns:
+
+        | Date       |   Signal Line |   Trend Intensity Index |
+        |:-----------|--------------:|------------------------:|
+        | 2025-12-24 |        2.4588 |                       0 |
+        | 2025-12-26 |        1.967  |                       0 |
+        | 2025-12-29 |        1.5736 |                       0 |
+        | 2025-12-30 |        1.2589 |                       0 |
+        | 2025-12-31 |        1.0071 |                       0 |
+        """
+        self._check_arguments(
+            period,
+            close_column,
+            window=window,
+            deviation_window=deviation_window,
+            signal_window=signal_window,
+        )
+        check_period(
+            period, ["intraday", "daily", "weekly", "monthly", "quarterly", "yearly"]
+        )
+        if period == "intraday":
+            if self._historical_data[period].empty:
+                raise InvalidArgumentError(
+                    "Please define the 'intraday_period' parameter when initializing the Toolkit."
+                )
+            close_column = "Close"
+
+        historical_data = self._historical_data[period]
+
+        trend_intensity_index = calculate_per_ticker(
+            historical_data,
+            [close_column],
+            momentum_model.get_trend_intensity_index,
+            window,
+            deviation_window,
+            signal_window,
+        ).loc[self._start_date : self._end_date]
+
+        return finalize_dataset(
+            dataset=trend_intensity_index,
             start_date=self._start_date,
             end_date=self._end_date,
             default_rounding=self._rounding,

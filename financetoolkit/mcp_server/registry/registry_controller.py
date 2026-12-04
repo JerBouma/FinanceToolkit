@@ -1,7 +1,7 @@
 """
 Dynamic tool registration for the Finance Toolkit MCP Server — Router Pattern.
 
-Consolidates the indicators (1100+ metrics with their method= variants) into categorical
+Consolidates the indicators (1400+ metrics with their method= variants) into categorical
 master tools, each accepting an indicator parameter (Literal enum) that routes to the
 correct underlying method.
 """
@@ -163,6 +163,10 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
     "basket": (
         "Also analyse the tickers as one company, 'Total': its statements are the sums of "
         "theirs and its ratios are calculated on those sums (per-share figures stay empty)."
+    ),
+    "point_in_time": (
+        "true for the US series of FRED as first published, indexed by the day each was "
+        "published (no later revisions); indicators from other sources are left out."
     ),
     "growth": "Return period-over-period growth rates instead of absolute values.",
     "lag": "Number of periods to lag when computing growth rates.",
@@ -376,7 +380,7 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "Index a time series to 100 at its average over a base period: every column (a "
         "ticker, country or series) is divided by its mean over the rows in the window "
         "and multiplied by 100, e.g. '1340-1347' for 100 = the 1340-1347 average. A year "
-        "'2020', a month '2020-03', a day '2020-03-31', a range 'START:END' in those "
+        "'2020', a quarter '2020Q3', a month '2020-03', a day '2020-03-31', a range 'START:END' in those "
         "forms ('2020-01:2020-06') or a range of years 'YYYY-YYYY' (a second part of four "
         "digits is a year, of two digits a month). A period row counts when any of its "
         "days lies in the window. Applied before limit, show_columns and rank, on all "
@@ -410,6 +414,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "benchmark_ticker": "SPY by default; 'None' for no benchmark.",
     "risk_free_rate": "The Treasury yield used as the risk-free rate.",
     "basket": "true adds the tickers together as one company, 'Total'.",
+    "point_in_time": "true for the US FRED series as first published, by publication day.",
     "compound": "With growth=true, the compound annual growth rate over lag periods.",
     "standardize": "Return Z-scores of the values (of the growth with growth=true).",
     "cumulative": "Compound the values over time, starting at 1.",
@@ -490,6 +495,39 @@ UNIVERSAL_PARAMETERS = (
 )
 
 
+# The currency of the Toolkit, which the tools on tickers take. It is not a shared
+# description: an indicator of another tool has a currency of its own (the commodity prices),
+# and so has the Portfolio below. It repeats in every ticker tool, so it stays short: how
+# prices and statements are converted, and what is not, is in the notes of each answer.
+_TOOLKIT_CURRENCY_DESCRIPTION = (
+    "The investor's currency, e.g. 'EUR', that amounts of money are converted to; empty keeps each "
+    "ticker's own."
+)
+
+# The indicators of the tools with a currency whose amounts stay as they are published: the
+# calendars, the history of price targets, figures of filings and the market values of a
+# fund's holdings. Their answers say so instead of that the amounts are converted.
+UNCONVERTED_METHODS = frozenset(
+    {
+        "get_dividend_calendar",
+        "get_earnings_calendar",
+        "get_earnings_surprise",
+        "get_price_target_history",
+        "get_revenue_geographic_segmentation",
+        "get_revenue_product_segmentation",
+        "get_executives",
+        "get_executive_compensation",
+        "get_insider_trade_statistics",
+        "get_institutional_ownership",
+        "get_beneficial_ownership",
+        "get_mutual_fund_holders",
+        "get_congressional_trades",
+        "get_mergers_acquisitions",
+        "get_holdings",
+        "get_holders",
+    }
+)
+
 # The inputs that describe the portfolio of the portfolio_performance tool. They replace the
 # shared descriptions there: its start_date only applies to holdings, weights and presets,
 # and its weights are a portfolio rather than the weights of the portfolio tool.
@@ -547,7 +585,7 @@ def _annotate_with_description(
 
     Pydantic reads the ``Field(description=...)`` metadata and includes it in the
     ``properties[name].description`` field of the generated JSON schema, which is
-    what Smithery (and other MCP clients) use to display parameter descriptions.
+    what MCP clients use to display parameter descriptions.
 
     Args:
         name (str): The parameter name, used to look up the shared description.
@@ -974,10 +1012,12 @@ def _offer_indicator_list(mcp: Any, tool_name: str) -> None:
 
 # The most characters of one tool in the tool listing (its name, description and input
 # schema as JSON), which a client that loads tools on demand reads in full.
-MAXIMUM_TOOL_CHARACTERS = 12_000
+MAXIMUM_TOOL_CHARACTERS = 13_000
 
 
-def _fit_tool_listing(mcp: Any, tool_name: str, parameters: set[str]) -> None:
+def _fit_tool_listing(
+    mcp: Any, tool_name: str, parameters: set[str], scope: str = ""
+) -> None:
     """Drop the schema descriptions of indicators' parameters, the longest first and those
     without words of their own before the others, while the tool is larger than
     MAXIMUM_TOOL_CHARACTERS in the tool listing.
@@ -990,6 +1030,8 @@ def _fit_tool_listing(mcp: Any, tool_name: str, parameters: set[str]) -> None:
         tool_name (str): The tool whose input schema to trim.
         parameters (set[str]): The parameters of the tool's indicators, whose descriptions
             may go (not those of the tool, such as the dates).
+        scope (str): The tool this tool was split from, whose descriptions it shares.
+            Defaults to "".
     """
     tool_manager = getattr(mcp, "_tool_manager", None)
     tool = tool_manager.get_tool(tool_name) if tool_manager is not None else None
@@ -1016,6 +1058,7 @@ def _fit_tool_listing(mcp: Any, tool_name: str, parameters: set[str]) -> None:
         ),
         key=lambda name: (
             f"{tool_name}.{name}" in _SCHEMA_PARAM_DESCRIPTIONS
+            or f"{scope}.{name}" in _SCHEMA_PARAM_DESCRIPTIONS
             or name in _SCHEMA_PARAM_DESCRIPTIONS,
             -len(properties[name]["description"]),
         ),
@@ -1537,6 +1580,7 @@ def _schema_parameter_description(
     every_indicator: list[str],
     required: list[str],
     documented: str,
+    scope: str = "",
 ) -> str:
     """The short description of an indicator's parameter in the tool schema: which
     indicators take it and, for a parameter several tools share, a few words.
@@ -1550,12 +1594,15 @@ def _schema_parameter_description(
         required (list[str]): The indicators that require it.
         documented (str): The shortest description the indicators' docstrings give, for a
             parameter every indicator takes that has no shared description.
+        scope (str): The tool this tool was split from, whose descriptions it shares
+            ("econometrics" for statistical_tests). Defaults to "".
 
     Returns:
         str: The description.
     """
     shared = (
         _SCHEMA_PARAM_DESCRIPTIONS.get(f"{tool}.{name}")
+        or _SCHEMA_PARAM_DESCRIPTIONS.get(f"{scope}.{name}")
         or _SCHEMA_PARAM_DESCRIPTIONS.get(name)
         or _PARAM_DESCRIPTIONS.get(name, "")
     )
@@ -1959,6 +2006,11 @@ class RouterGroupSpec(NamedTuple):
         basket (bool): Whether the tool takes the Toolkit's basket, for the tools that read
             the financial statements (the statements, ratios and models, and the series of
             econometrics), which then add up the tickers into a "Total".
+        currency (bool): Whether the tool takes the Toolkit's currency, for the tools on
+            tickers whose amounts of money it converts (all but options, and econometrics,
+            whose tool would otherwise outgrow MAXIMUM_TOOL_CHARACTERS).
+        point_in_time (bool): Whether the tool takes Economics' point_in_time, for the tools
+            with US series from FRED, which then come as first published.
     """
 
     tool_name: str
@@ -1972,6 +2024,8 @@ class RouterGroupSpec(NamedTuple):
     description: str | None = None
     risk_free_rate: bool = False
     basket: bool = False
+    currency: bool = False
+    point_in_time: bool = False
 
 
 def _split_values(value: object) -> list[str]:
@@ -2363,7 +2417,7 @@ class ToolRegistry:
             tool: frozenset(periods)
             for tool, periods in (blocked_periods or {}).items()
         }
-        self._method_defaults: dict[str, dict[str, Any]] = method_defaults or {}
+        self._method_defaults: dict[str, dict[str, Any]] = dict(method_defaults or {})
         self._noted_defaults: frozenset[str] = frozenset(noted_defaults or [])
         self._countries_optional: frozenset[str] = frozenset(countries_optional or [])
         self._analytics = analytics
@@ -2372,6 +2426,26 @@ class ToolRegistry:
         self._tickers_optional: frozenset[str] = frozenset(tickers_optional or [])
         self._parameter_limits: dict[str, Any] = parameter_limits or {}
         self._undated_methods: frozenset[str] = frozenset(undated_methods or [])
+        # A tool split from another (its index_category names that tool) shares the
+        # other tool's keys ("risk.*", "econometrics.alpha"), so a method moved into it
+        # keeps its defaults, parameter descriptions and undated range.
+        self._key_scopes: dict[str, str] = {
+            group["tool_name"]: group["index_category"]
+            for group in tool_groups
+            if group.get("index_category") not in (None, group["tool_name"])
+        }
+        for tool, scope in self._key_scopes.items():
+            for key in [
+                key for key in self._method_defaults if key.startswith(f"{scope}.")
+            ]:
+                self._method_defaults.setdefault(
+                    f"{tool}.{key.split('.', 1)[1]}", self._method_defaults[key]
+                )
+            self._undated_methods |= {
+                f"{tool}.{key.split('.', 1)[1]}"
+                for key in self._undated_methods
+                if key.startswith(f"{scope}.")
+            }
 
     @staticmethod
     def _resolve_class_map(class_map: dict[str, str]) -> dict[str, type]:
@@ -2562,6 +2636,8 @@ class ToolRegistry:
                     description=raw.get("description"),
                     risk_free_rate=bool(raw.get("risk_free_rate")),
                     basket=bool(raw.get("basket")),
+                    currency=bool(raw.get("currency")),
+                    point_in_time=bool(raw.get("point_in_time")),
                 )
             )
         return specifications
@@ -2636,6 +2712,20 @@ class ToolRegistry:
                     f"{'tool' if reference.tool else 'indicator'}. Use search_metrics to "
                     "find an indicator and its tool."
                 )
+            # A tool split from the named one (or the one it was split from) answers for an
+            # indicator it holds, so a reference written before the split still works.
+            family = self._key_scopes.get(tools[0], tools[0])
+            elsewhere = [
+                tool
+                for tool, routes in self._routes.items()
+                if reference.indicator in routes
+                and self._key_scopes.get(tool, tool) == family
+            ]
+            if (
+                reference.indicator not in self._routes[tools[0]]
+                and len(elsewhere) == 1
+            ):
+                tools = elsewhere
             routes = self._routes[tools[0]]
             if reference.indicator not in routes:
                 raise ValueError(
@@ -2655,6 +2745,16 @@ class ToolRegistry:
             ):
                 raise ValueError(
                     f"The series '{reference.text[:80]}' has an invalid ticker: {invalid[0][:40]!r}."
+                )
+            # The Total is the basket of the reference's own tickers, not a ticker to fetch.
+            if by_ticker and any(
+                entity.upper() == "TOTAL" for entity in reference.entities
+            ):
+                raise ValueError(
+                    f"The series '{reference.text[:80]}' names Total, which is the basket of "
+                    "the tickers in the reference: list them and set basket=true, e.g. "
+                    "'market_data:get_income_statement:NVDA,AMD:Revenue' with basket=true "
+                    "gives each ticker and their Total."
                 )
             entities = (
                 [entity.upper() for entity in reference.entities]
@@ -2830,7 +2930,10 @@ class ToolRegistry:
         category = spec.category
         inspector = self._inspector
         provider = self._provider
-        blocked_periods_for_tool = self._blocked_periods.get(tool_name, frozenset())
+        blocked_periods_for_tool = self._blocked_periods.get(
+            tool_name,
+            self._blocked_periods.get(self._key_scopes.get(tool_name, ""), frozenset()),
+        )
         max_response_characters = self._max_response_characters
 
         def owning_class(method_name: str) -> type:
@@ -3324,6 +3427,27 @@ class ToolRegistry:
             toolkit_basket = bool(
                 spec.basket and to_boolean(kwargs.pop("basket", False))
             )
+            # Economics' own setting: its FRED series as first published.
+            point_in_time = bool(
+                spec.point_in_time and to_boolean(kwargs.pop("point_in_time", False))
+            )
+
+            # The Toolkit's own setting as well: the currency of the investor the prices are
+            # converted to before the returns are taken.
+            toolkit_currency = ""
+            if spec.currency:
+                toolkit_currency = str(kwargs.pop("currency", None) or "").strip()
+                if toolkit_currency and not CURRENCY_PATTERN.match(toolkit_currency):
+                    record_outcome("invalid", tool_name, method_name)
+                    raise ToolError(
+                        f"Invalid `currency` for `{tool_name}` (`{method_name}`): "
+                        f"{toolkit_currency!r}. Please use a three-letter code such as 'EUR'."
+                    )
+                # One Toolkit per currency, however it is written (pence are pounds here),
+                # resolved as the Toolkit does: ZAc is the rand, which ZAC is not.
+                toolkit_currency = currencies_model.get_major_currency(
+                    toolkit_currency
+                ).upper()
 
             # rank is handled here as well, unless the indicator ranks itself.
             rank_tickers = "rank" not in method_param_names.get(
@@ -3706,12 +3830,14 @@ class ToolRegistry:
                             "end_date": end_date,
                             "quarterly": quarterly,
                             "portfolio": portfolio_inputs,
+                            "point_in_time": point_in_time,
                         }
                         result = provider.call_method(
                             **call_arguments,
                             benchmark_ticker=benchmark_ticker,
                             toolkit_risk_free_rate=toolkit_risk_free_rate,
                             toolkit_basket=toolkit_basket,
+                            toolkit_currency=toolkit_currency,
                             **method_kwargs,
                         )
                         upper_tickers = {ticker.upper() for ticker in tickers or []}
@@ -3729,6 +3855,7 @@ class ToolRegistry:
                                 benchmark_ticker=None,
                                 toolkit_risk_free_rate=toolkit_risk_free_rate,
                                 toolkit_basket=toolkit_basket,
+                                toolkit_currency=toolkit_currency,
                                 **method_kwargs,
                             )
                     input_info = call_input_info()
@@ -3807,6 +3934,7 @@ class ToolRegistry:
                     "fred_api_key": provider._fred_api_key,
                     "toolkit_risk_free_rate": toolkit_risk_free_rate,
                     "toolkit_basket": toolkit_basket,
+                    "toolkit_currency": toolkit_currency,
                 }
                 notes: list[str] = []
                 if dispatch_category in ("ticker", "toolkit") and tickers:
@@ -3820,10 +3948,20 @@ class ToolRegistry:
                         fred_api_key=provider._fred_api_key,
                         toolkit_risk_free_rate=toolkit_risk_free_rate,
                         toolkit_basket=toolkit_basket,
+                        toolkit_currency=toolkit_currency,
                     )
                 # The Toolkit of a request is shared by its calls, so its fiscal years can
                 # be relabelled by an earlier call on financial statements; that only
                 # concerns an answer with years or quarters (not daily prices).
+                if toolkit_currency and method_name in UNCONVERTED_METHODS:
+                    notes = [
+                        (
+                            f"The amounts are as published, not converted to {toolkit_currency}."
+                            if note.startswith("Amounts of money are converted")
+                            else note
+                        )
+                        for note in notes
+                    ]
                 if not _has_fiscal_periods(result):
                     notes = [
                         note
@@ -3973,7 +4111,11 @@ class ToolRegistry:
                         + ", the listing Yahoo Finance's search finds first; an ISIN can "
                         "have several listings, so pass the ticker of another to use it."
                     )
-                if method_name in ("get_quote", "get_historical_data"):
+                # With a currency the prices are in it, which the note on the conversion says.
+                if (
+                    method_name in ("get_quote", "get_historical_data")
+                    and not toolkit_currency
+                ):
                     currencies = {
                         ticker: listings[ticker]["Currency"]
                         for ticker in tickers or []
@@ -4305,9 +4447,11 @@ class ToolRegistry:
                                     fred_api_key=provider._fred_api_key,
                                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                                     toolkit_basket=toolkit_basket,
+                                    toolkit_currency=toolkit_currency,
                                 ).items()
                                 if ticker in ranked_tickers
                             }
+                            # With a currency every ticker is in it, so this note is not given.
                             if len(set(currencies.values())) > 1:
                                 notes.append(
                                     "The values are in each ticker's own currency ("
@@ -4552,6 +4696,10 @@ class ToolRegistry:
             )
         if spec.basket:
             common.append(P("basket", POS, default=False, annotation=bool))
+        if spec.point_in_time:
+            common.append(P("point_in_time", POS, default=False, annotation=bool))
+        if spec.currency:
+            common.append(P("currency", POS, default="", annotation=str))
         portfolio_tool = category == inspector.categories.get("portfolio", "portfolio")
         sig_params = [indicator_param] + [
             P(
@@ -4564,7 +4712,11 @@ class ToolRegistry:
                     description=(
                         _PORTFOLIO_PARAM_DESCRIPTIONS.get(p.name)
                         if portfolio_tool
-                        else None
+                        else (
+                            _TOOLKIT_CURRENCY_DESCRIPTION
+                            if p.name == "currency"
+                            else None
+                        )
                     ),
                 ),
             )
@@ -4599,7 +4751,13 @@ class ToolRegistry:
                 default="",
             )
             description = _schema_parameter_description(
-                tool_name, p.name, takers, group_methods, required, documented
+                tool_name,
+                p.name,
+                takers,
+                group_methods,
+                required,
+                documented,
+                self._key_scopes.get(tool_name, ""),
             )
 
             if p.name in disputed_params:
@@ -4735,8 +4893,10 @@ class ToolRegistry:
                     "No class found for module '%s' — skipping", spec.module_name
                 )
                 return False
+            # A method the server skips (config.yaml skip_methods) stays out of a listed
+            # tool too, such as the intraday measures of the risk module.
             group_methods = (
-                list(spec.method_override)
+                [m for m in spec.method_override if m not in self._skip_methods]
                 if spec.method_override is not None
                 else self._inspector.discover_group_methods(
                     cls, spec.collect_method, self._skip_methods
@@ -4846,6 +5006,11 @@ class ToolRegistry:
                     == self._inspector.categories.get("portfolio", "portfolio")
                     else None
                 )
+                or (
+                    _TOOLKIT_CURRENCY_DESCRIPTION
+                    if spec.currency and name == "currency"
+                    else None
+                )
                 or _PARAM_DESCRIPTIONS.get(name, "")
                 for name in fn.__signature__.parameters
                 if name not in indicator_parameters and name not in UNIVERSAL_PARAMETERS
@@ -4880,7 +5045,12 @@ class ToolRegistry:
             )
             _strip_schema_titles(self._mcp, spec.tool_name)
             _offer_indicator_list(self._mcp, spec.tool_name)
-            _fit_tool_listing(self._mcp, spec.tool_name, indicator_parameters)
+            _fit_tool_listing(
+                self._mcp,
+                spec.tool_name,
+                indicator_parameters,
+                self._key_scopes.get(spec.tool_name, ""),
+            )
             keep_unknown_arguments(self._mcp, spec.tool_name)
             if compact:
                 _strip_schema_descriptions(self._mcp, spec.tool_name)

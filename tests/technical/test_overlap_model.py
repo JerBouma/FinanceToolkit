@@ -874,3 +874,42 @@ def test_fibonacci_weighted_moving_average_long_window():
 
     assert result.notna().sum() == 101
     assert result.iloc[-1] == pytest.approx(float(expected), rel=1e-12)
+
+
+def test_get_williams_alligator_matches_pandas_ta():
+    prices = sample_prices()
+    result = overlap_model.get_williams_alligator(
+        prices["High"], prices["Low"], jaw_shift=0, teeth_shift=0, lips_shift=0
+    )
+
+    # pandas-ta's alligator of the median price (13, 8, 5), which leaves the shift out.
+    assert result.loc[
+        result.index[59], ["Jaw", "Teeth", "Lips"]
+    ].tolist() == pytest.approx(
+        [113.67919979811707, 115.1029949140955, 116.26943713894346]
+    )
+    assert result.loc[
+        result.index[40], ["Jaw", "Teeth", "Lips"]
+    ].tolist() == pytest.approx(
+        [108.2590349409167, 109.4882199370419, 110.66009382182938]
+    )
+
+
+def test_get_williams_alligator_shifts_forward():
+    prices = sample_prices()
+    unshifted = overlap_model.get_williams_alligator(
+        prices["High"], prices["Low"], jaw_shift=0, teeth_shift=0, lips_shift=0
+    )
+    result = overlap_model.get_williams_alligator(prices["High"], prices["Low"])
+
+    assert result["Jaw"].iloc[59] == pytest.approx(unshifted["Jaw"].iloc[51])
+    assert result["Teeth"].iloc[59] == pytest.approx(unshifted["Teeth"].iloc[54])
+    assert result["Lips"].iloc[59] == pytest.approx(unshifted["Lips"].iloc[56])
+    assert result["Gator Upper"].iloc[59] == pytest.approx(
+        abs(result["Jaw"].iloc[59] - result["Teeth"].iloc[59])
+    )
+    assert result["Gator Lower"].iloc[59] == pytest.approx(
+        -abs(result["Teeth"].iloc[59] - result["Lips"].iloc[59])
+    )
+    # The Jaw starts on its 13th median price, shifted 8 periods.
+    assert result["Jaw"].first_valid_index() == prices.index[20]

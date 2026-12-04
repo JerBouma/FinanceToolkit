@@ -24,9 +24,11 @@ Complementing this is the [Finance Database 🌎](https://github.com/JerBouma/Fi
 ___
 **🔌 The Finance Toolkit is also available as an [MCP Server](https://www.jeroenbouma.com/projects/financetoolkit/mcp)**
 
-Query 1400+ methods from Claude, Copilot, Cursor, Devin Desktop (Windsurf) or any MCP-compatible client without writing code.
+Query 1400+ methods from Claude, ChatGPT, Gemini, Copilot or any other MCP-compatible assistant without writing code.
 
-- **Hosted:** connect to `https://financetoolkit.jeroenbouma.com/mcp` — OAuth handles the rest on first use.
+- **Claude:** add it from the [Claude directory](https://claude.ai/directory/financetoolkit) in one click.
+- **ChatGPT:** follow the [ChatGPT guide](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-chatgpt) to connect it.
+- **Gemini, Copilot and others:** connect to `https://financetoolkit.jeroenbouma.com/mcp` — OAuth handles the rest on first use. See the [setup per assistant](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-server).
 - **Local:** `uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup` — sets up your client config and API key automatically. See [MCP Server Documentation](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) for manual setup.
 
 Also on [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.

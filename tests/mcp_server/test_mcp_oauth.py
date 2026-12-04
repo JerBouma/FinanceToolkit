@@ -939,3 +939,35 @@ def test_a_server_key_alone_does_not_let_anonymous_callers_in(
     monkeypatch.delenv("FINANCIAL_MODELING_PREP_API_KEY")
     assert not allows_anonymous_access()
     assert client.post(path).status_code == 401  # noqa
+
+
+def test_the_app_of_a_call_comes_from_its_registration(monkeypatch) -> None:
+    from financetoolkit.mcp_server.auth import auth_model
+
+    claude = auth_model.register_client(
+        "Claude", ["https://claude.ai/api/mcp/auth_callback"]
+    )
+    chatgpt = auth_model.register_client(
+        "Finance Toolkit", ["https://chatgpt.com/connector_platform_oauth_redirect"]
+    )
+    unknown = auth_model.register_client("My script", ["http://localhost:8765/cb"])
+
+    assert auth_model.client_app(claude) == "Claude"
+    # The redirect address names the app when the name doesn't.
+    assert auth_model.client_app(chatgpt) == "ChatGPT"
+    # Any other name is never stored, only "Other".
+    assert auth_model.client_app(unknown) == "Other"
+    assert auth_model.client_app("not-a-registration") == ""
+
+    token = issue_token({"fmp_api_key": "key", "client_id": claude}, "access", 60)
+    monkeypatch.setattr(
+        auth_model.deps,
+        "get_http_headers",
+        lambda include=None: {"authorization": f"Bearer {token}"},
+    )
+    assert auth_model.resolve_client_app() == "Claude"
+
+    monkeypatch.setattr(
+        auth_model.deps, "get_http_headers", lambda include=None: {"x-fmp-api-key": "k"}
+    )
+    assert auth_model.resolve_client_app() == ""

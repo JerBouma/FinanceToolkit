@@ -935,6 +935,68 @@ def read_client_registration(client_id: str) -> dict[str, Any] | None:
     return registration if isinstance(registration, dict) else None
 
 
+# The apps counted apart in the usage statistics, each with words that appear in the name
+# or redirect address an app registers with. A fixed list, so no other name is ever stored.
+CLIENT_APPS = (
+    ("Claude", ("claude", "anthropic")),
+    ("ChatGPT", ("chatgpt", "openai")),
+    ("Codex", ("codex",)),
+    ("Cursor", ("cursor",)),
+    ("VS Code", ("visual studio code", "vscode", "vs code", "copilot")),
+    ("Windsurf", ("windsurf", "codeium", "devin")),
+    ("Gemini", ("gemini",)),
+)
+
+
+def client_app(client_id: str) -> str:
+    """
+    The app a client registered as, from the name and redirect addresses in its client_id.
+
+    Args:
+        client_id (str): The client_id the access token was issued to.
+
+    Returns:
+        str: One of the apps of CLIENT_APPS, "Other" for a registration that names none
+            of them, and "" for a client_id this server did not create.
+    """
+    registration = read_client_registration(client_id)
+    if registration is None:
+        return ""
+
+    described = " ".join(
+        [str(registration.get("name") or "")]
+        + [str(uri) for uri in registration.get("redirect_uris") or []]
+    ).lower()
+
+    return next(
+        (app for app, words in CLIENT_APPS if any(word in described for word in words)),
+        "Other",
+    )
+
+
+def resolve_client_app() -> str:
+    """
+    The app the active request comes from, read from its access token.
+
+    Returns:
+        str: The app (see client_app), or "" when the request has no access token of this
+            server, such as a call with the API key in a header.
+    """
+    try:
+        authorization = deps.get_http_headers(include={"authorization"}).get(
+            "authorization", ""
+        )
+    except Exception:  # noqa: BLE001
+        return ""
+
+    if not authorization.lower().startswith("bearer "):
+        return ""
+
+    payload = read_token(authorization[7:].strip())
+
+    return client_app(str(payload.get("client_id") or "")) if payload else ""
+
+
 def get_api_key_from_headers(headers: Any) -> str:
     """Extract and validate the FMP API key from request headers."""
     # 1. Custom headers

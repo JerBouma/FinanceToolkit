@@ -1,11 +1,11 @@
 <!-- mcp-name: io.github.JerBouma/financetoolkit -->
 [![FinanceToolkit](https://github.com/JerBouma/FinanceToolkit/assets/46355364/198d47bd-e1b3-492d-acc4-5d9f02d1d009)](https://github.com/JerBouma/FinanceToolkit)
 
-[![Add to Claude](https://img.shields.io/badge/Add_to_Claude-D97757?logo=anthropic&logoColor=white)](https://claude.ai/directory/financetoolkit)
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor_this_Project-grey?logo=github)](https://github.com/sponsors/JerBouma)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-grey?logo=buymeacoffee)](https://www.buymeacoffee.com/jerbouma)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-grey?logo=Linkedin&logoColor=white)](https://www.linkedin.com/in/boumajeroen/)
-[![MCP Server](https://img.shields.io/badge/MCP_Server-grey?logo=modelcontextprotocol)](https://www.jeroenbouma.com/projects/financetoolkit/mcp)
+[![Add to Claude](https://img.shields.io/badge/Add_to_Claude-D97757?logo=anthropic&logoColor=white)](https://claude.ai/directory/financetoolkit)
+[![Add to ChatGPT](https://img.shields.io/badge/Add_to_ChatGPT-10A37F)](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-chatgpt)
 [![Documentation](https://img.shields.io/badge/Documentation-grey?logo=readme)](https://www.jeroenbouma.com/projects/financetoolkit/docs)
 [![Supported Python Versions](https://img.shields.io/pypi/pyversions/financetoolkit)](https://pypi.org/project/FinanceToolkit/)
 [![PYPI Version](https://img.shields.io/pypi/v/FinanceToolkit)](https://pypi.org/project/FinanceToolkit/)

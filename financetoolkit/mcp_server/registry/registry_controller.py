@@ -585,7 +585,7 @@ def _annotate_with_description(
 
     Pydantic reads the ``Field(description=...)`` metadata and includes it in the
     ``properties[name].description`` field of the generated JSON schema, which is
-    what Smithery (and other MCP clients) use to display parameter descriptions.
+    what MCP clients use to display parameter descriptions.
 
     Args:
         name (str): The parameter name, used to look up the shared description.

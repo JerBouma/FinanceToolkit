@@ -2168,6 +2168,7 @@ class PricingOptions:
         - d_2 = d_1 - sigma * sqrt(t)
         - Call Option Price = exp(-r * t) * (F * N(d_1) - K * N(d_2))
         - Put Option Price = exp(-r * t) * (K * N(-d_2) - F * N(-d_1))
+
         Where F is the futures price (the traded close on the pricing date), K is the strike price, r is the
         continuously compounded risk-free rate, σ is the annualized volatility of the futures price (the standard
         deviation of the daily returns over the trailing 252 trading days times √252), t is the time to expiration in

@@ -75,7 +75,7 @@ def get_lintner_dividend_model(
     Regressing the change in the dividend on the earnings and the previous dividend gives the speed
     of adjustment and the target:
 
-        - Dividend_t - Dividend_t-1 = a + b * Earnings_t - c * Dividend_t-1 + e_t
+        - Dividend_t - Dividend(t-1) = a + b * Earnings_t - c * Dividend(t-1) + e_t
         - Speed of Adjustment = c
         - Target Payout Ratio = b / c
 

@@ -2917,7 +2917,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Dividends_t - Dividends_t-1 = a + b * Net Income_t - c * Dividends_t-1 + e_t
+            - Dividends_t - Dividends(t-1) = a + b * Net Income_t - c * Dividends(t-1) + e_t
             - Speed of Adjustment = c
             - Target Payout Ratio = b / c
 
@@ -4485,8 +4485,8 @@ class ValuationModels:
         capital grow at the growth rate, so the return on capital stays that of the latest year, and the
         continuing value is McKinsey's economic profit formula, the value driver formula in other terms:
 
-            - Economic Profit_t = NOPAT_t - WACC * Invested Capital_t-1
-            - Continuing Value = Economic Profit_T+1 / WACC + NOPAT_T+1 * (Perpetual Growth Rate / RONIC) *
+            - Economic Profit_t = NOPAT_t - WACC * Invested Capital(t-1)
+            - Continuing Value = Economic Profit(T+1) / WACC + NOPAT(T+1) * (Perpetual Growth Rate / RONIC) *
             (RONIC - WACC) / (WACC * (WACC - Perpetual Growth Rate))
             - Enterprise Value = Invested Capital + Present Value of Economic Profits + Present Value of
             Continuing Value
@@ -6297,7 +6297,7 @@ class ValuationModels:
 
         The formula is as follows:
 
-            - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity_t-1)
+            - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity(t-1))
 
         Also known as: RI, economic profit (equity variant), abnormal earnings.
 

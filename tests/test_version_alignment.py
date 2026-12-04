@@ -52,6 +52,20 @@ def test_versions_are_aligned():
         f"financetoolkit[mcp]=={pyproject_version}" in bundle_project["dependencies"]
     ), f"mcpb/pyproject.toml does not pin financetoolkit[mcp]=={pyproject_version}"
 
+    # The Claude directory follows the plugin's version: it has to rise with every release.
+    plugin_version = json.loads(
+        (
+            PROJECT_ROOT
+            / "plugins"
+            / "financetoolkit"
+            / ".claude-plugin"
+            / "plugin.json"
+        ).read_text()
+    )["version"]
+    assert (
+        plugin_version == pyproject_version
+    ), f"plugin.json ({plugin_version}) does not match pyproject.toml ({pyproject_version})"
+
     # uv.lock records the project's own version too; the release builds from it.
     locked_version = next(
         package["version"]

@@ -1,0 +1,21 @@
+{
+  "name": "financetoolkit",
+  "displayName": "Finance Toolkit",
+  "version": "2.4.2",
+  "description": "1400+ transparent financial metrics calculated from raw financial statements and official data: ratios, valuation, risk and performance, technical indicators, options and bonds, econometrics and macroeconomic data by country.",
+  "author": {
+    "name": "Jeroen Bouma",
+    "url": "https://www.jeroenbouma.com"
+  },
+  "homepage": "https://www.jeroenbouma.com/projects/financetoolkit/mcp",
+  "repository": "https://github.com/JerBouma/FinanceToolkit",
+  "license": "MIT",
+  "keywords": ["finance", "stocks", "financial-statements", "ratios", "valuation", "risk", "technical-analysis", "options", "bonds", "economics", "econometrics"],
+  "icon": "./icon.png",
+  "mcpServers": {
+    "financetoolkit": {
+      "type": "http",
+      "url": "https://financetoolkit.jeroenbouma.com/mcp"
+    }
+  }
+}

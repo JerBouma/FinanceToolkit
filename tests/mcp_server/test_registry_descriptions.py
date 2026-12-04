@@ -277,6 +277,8 @@ def test_every_stated_number_of_metrics_is_the_same():
         "financetoolkit/toolkit_controller.py",
         "pyproject.toml",
         "financetoolkit/mcp_server/mcpb/pyproject.toml",
+        "plugins/financetoolkit/.claude-plugin/plugin.json",
+        "plugins/financetoolkit/README.md",
     ]
     # A total is a number of at least 300 followed by "+" and, within a few words, what it
     # counts; the counts of single modules (130+ ratios, 150+ indicators) are smaller. A

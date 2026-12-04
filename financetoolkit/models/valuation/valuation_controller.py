@@ -224,9 +224,10 @@ class ValuationModels:
 
         # The steps run before the growth, as in every other method.
         if transform:
-            enterprise_value_breakdown = transform_time_series(
-                enterprise_value_breakdown, transform
-            ).round(rounding if rounding is not None else self._rounding)
+            enterprise_value_breakdown = apply_rounding(
+                transform_time_series(enterprise_value_breakdown, transform),
+                rounding if rounding is not None else self._rounding,
+            )
 
         if growth:
             enterprise_value_breakdown = calculate_growth(
@@ -765,9 +766,10 @@ class ValuationModels:
         )
         # The steps run before the growth, as in every other method.
         if transform:
-            weighted_average_cost_of_capital = transform_time_series(
-                weighted_average_cost_of_capital, transform
-            ).round(rounding if rounding is not None else self._rounding)
+            weighted_average_cost_of_capital = apply_rounding(
+                transform_time_series(weighted_average_cost_of_capital, transform),
+                rounding if rounding is not None else self._rounding,
+            )
 
         if growth:
             weighted_average_cost_of_capital = calculate_growth(
@@ -3000,7 +3002,9 @@ class ValuationModels:
             }
         ).T
 
-        return results.round(rounding if rounding is not None else self._rounding)
+        return apply_rounding(
+            results, rounding if rounding is not None else self._rounding
+        )
 
     @handle_errors
     def get_relative_valuation(

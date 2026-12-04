@@ -450,9 +450,10 @@ class ProfitabilityModels:
 
         # The steps run before the growth, as in every other method.
         if transform:
-            nissim_penman_decomposition = transform_time_series(
-                nissim_penman_decomposition, transform
-            ).round(rounding if rounding is not None else self._rounding)
+            nissim_penman_decomposition = apply_rounding(
+                transform_time_series(nissim_penman_decomposition, transform),
+                rounding if rounding is not None else self._rounding,
+            )
 
         if growth:
             nissim_penman_decomposition = calculate_growth(

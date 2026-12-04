@@ -380,9 +380,9 @@ class VolatilityTechnicals:
         - Upper Band = Middle Band + k * StdDev(Close, n)
         - Lower Band = Middle Band - k * StdDev(Close, n)
 
-        Where n is the number of periods of the moving average and k the number of standard deviations. The
-        standard deviation is the population standard deviation (dividing by n), as Bollinger defines it.
-        Bollinger's own setting is n = 20 and k = 2, the default on most charting platforms.
+        Where n is the number of periods of the moving average and k the number of standard deviations. The standard
+        deviation is the population standard deviation (dividing by n), as Bollinger defines it. Bollinger's own
+        setting is n = 20 and k = 2, the default on most charting platforms.
 
         The bands are read in three ways. Their width measures volatility: bands that narrow sharply, a squeeze,
         often precede a larger move, without saying in which direction. The position of the price within the
@@ -403,11 +403,12 @@ class VolatilityTechnicals:
         - Upper Band = Middle Band + k * Width
         - Lower Band = Middle Band - k * Width
 
-        Where m is the number of periods of the fast moving average, shorter than n. The fast average filters out
-        the noise of single periods, so a one-day spike widens the Price Bands less than it widens the Bollinger
-        Bands, and the bands react to sustained moves away from the average instead. They are read like the
-        Bollinger Bands, but since their width follows the smoothed price, they are narrower than the Bollinger
-        Bands of the same length and a close outside them is more common.
+        Where n is the number of periods of the moving average, m the number of periods of the fast moving average,
+        shorter than n, and k the number of standard deviations. The fast average filters out the noise of single
+        periods, so a one-day spike widens the Price Bands less than it widens the Bollinger Bands, and the bands
+        react to sustained moves away from the average instead. They are read like the Bollinger Bands, but since
+        their width follows the smoothed price, they are narrower than the Bollinger Bands of the same length and a
+        close outside them is more common.
 
         The Moving Average Envelope places a band a fixed percentage above and below a moving average of the
         price. It is the older and simpler of the band indicators: its width is set by the analyst, not by the
@@ -419,11 +420,12 @@ class VolatilityTechnicals:
         - Upper Band = Middle Band * (1 + p)
         - Lower Band = Middle Band * (1 - p)
 
-        Where p is the width of the envelope as a fraction of the moving average. A close outside the envelope
-        marks a move of more than that share away from the trend: in a range-bound market it reads as overbought
-        above the upper band and oversold below the lower one, while in a trend a close outside the band confirms
-        its strength. The width is chosen to fit the asset's usual swings, wide enough that most closes stay
-        inside the envelope, so a volatile stock needs a wider envelope than a stable one.
+        Where n is the number of periods of the moving average and p the width of the envelope as a fraction of the
+        moving average. A close outside the envelope marks a move of more than that share away from the trend: in a
+        range-bound market it reads as overbought above the upper band and oversold below the lower one, while in a
+        trend a close outside the band confirms its strength. The width is chosen to fit the asset's usual swings,
+        wide enough that most closes stay inside the envelope, so a volatile stock needs a wider envelope than a
+        stable one.
 
         For more information, see the following sources:
 

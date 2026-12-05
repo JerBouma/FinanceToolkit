@@ -290,81 +290,141 @@ class DiagnosticsEconometrics:
         Calculate a normality test of every asset's returns: whether they are normally
         distributed, by the Shapiro-Wilk, Anderson-Darling, Lilliefors or D'Agostino-Pearson test.
 
-        Each test has normality as its null hypothesis, so a low p-value means the returns are
-        not normal, which matters for a Value at Risk or option price that assumes they are. The
-        tests look at different things: the Shapiro-Wilk test at how well the ordered returns
-        line up with normal quantiles (the most powerful in most comparisons), the
-        Anderson-Darling test at the distance between the distributions with the most weight on
-        the tails, the Lilliefors test at their largest distance and the D'Agostino-Pearson test
-        at the skewness and kurtosis, like the Jarque-Bera test but also valid in small samples.
+        A normality test asks whether a sample could come from a normal distribution: the null hypothesis is that it
+        does, the alternative that it comes from any other distribution. The question matters because the Gaussian Value
+        at Risk, the Black-Scholes model and many statistical tests assume normally distributed returns, while returns
+        tend to be skewed and fat-tailed. The tests differ in the departure from normality they are most sensitive to.
+        Every one of them reads the same way: a p-value below the chosen significance level (such as 0.05) rejects
+        normality, while a higher p-value only means the sample gives no evidence against it, not that the returns are
+        normal. In a long sample a test rejects even a departure too small to matter, and in a short one it misses a
+        large one.
 
-        The formula for the Shapiro-Wilk test is as follows:
+        The Shapiro-Wilk Test (Shapiro and Wilk, 1965) compares the sorted returns with the values a normal sample of
+        the same size is expected to have at each rank: it is the share of the variance of the returns that a straight
+        line through the normal quantile plot explains. It was the first test built for normality with an unknown mean
+        and variance, and in most comparisons it is the most powerful normality test against skewed and fat-tailed
+        alternatives.
+
+        The formula for the Shapiro-Wilk Test starts from the returns sorted from small to large, y_1 to y_n, and
+        weights a_i that Royston (1992) approximates from the normal quantiles at (i - 3/8) / (n + 1/4). The statistic W
+        divides the square of the weighted sum of the sorted returns by the sum of the squared deviations of the n
+        returns r_i from their mean:
 
         - W = sum(i=1..n, a_i * y_i)^2 / sum(i=1..n, (r_i - mean(r))^2)
+
+        W lies between 0 and 1 and is close to 1 for a normal sample. Royston's (1992) normalizing transformation for 12
+        or more observations turns ln(1 - W) into a standard normal variable z, with mu_n and sigma_n his functions of
+        the sample size n, and the p-value is its upper tail, with Phi the standard normal distribution function:
+
         - z = (ln(1 - W) - mu_n) / sigma_n
         - P Value = 1 - Phi(z)
 
-        with y_i the i-th smallest return and a_i the weights of Royston (1992) from the normal
-        quantiles Phi_inv((i - 3/8) / (n + 1/4)). z is Royston's normalising transformation from
-        12 observations, with Phi the standard normal distribution function.
+        A W well below 1, with a p-value below the significance level, rejects normality. The test says that the returns
+        are not normal, not how: the skewness and kurtosis show which departure drives it.
 
-        The formula for the Anderson-Darling test is as follows:
+        The Anderson-Darling Test (Anderson and Darling, 1952 and 1954) measures the distance between the empirical
+        distribution of the standardized returns and the normal distribution, with weights that grow towards the tails.
+        It improves on the Kolmogorov-Smirnov test, which only looks at the largest gap between the two distributions
+        and is least sensitive in the tails, where returns depart from normality most.
+
+        The formula for the Anderson-Darling Test first standardizes the sorted returns y_1 to y_n with the mean of the
+        returns r and their sample standard deviation s (with n - 1 in the denominator):
 
         - z_i = (y_i - mean(r)) / s
+
+        The statistic then sums the logarithms of the normal distribution function Phi at the standardized returns,
+        pairing the i-th smallest with the i-th largest so that both tails count:
+
         - A^2 = -n - sum(i=1..n, (2 * i - 1) * (ln(Phi(z_i)) + ln(1 - Phi(z_{n+1-i})))) / n
+
+        As the mean and the standard deviation are estimated from the same returns, D'Agostino and Stephens (1986)
+        adjust the statistic for the sample size n:
+
         - A_adj = A^2 * (1 + 0.75 / n + 2.25 / n^2)
+
+        They give the p-value of the adjusted statistic in four pieces by its size; the piece for an adjusted statistic
+        of at least 0.6 is:
+
         - P Value = exp(1.2937 - 5.709 * A_adj + 0.0186 * A_adj^2) if A_adj >= 0.6
 
-        with y_i the i-th smallest return and s the standard deviation (ddof = 1). The P Value
-        follows from A_adj by the formulas of D'Agostino and Stephens (1986), of which the last
-        line is the one for A_adj >= 0.6.
+        A large statistic, with a p-value below the significance level, rejects normality. Its weight on the tails makes
+        it the test that reacts most to fat tails, so a few extreme returns can decide it.
 
-        The formula for the Lilliefors test is as follows:
+        The Lilliefors Test (Lilliefors, 1967) is the Kolmogorov-Smirnov test for normality when the mean and the
+        variance are estimated from the sample. The Kolmogorov-Smirnov test assumes a fully specified distribution; with
+        estimated parameters the fitted normal lies closer to the data than the true one, its critical values are far
+        too large and it rarely rejects. Lilliefors tabulated the distribution of the statistic for this case by
+        simulation.
+
+        The formula for the Lilliefors Test standardizes the sorted returns y_1 to y_n with the mean of the returns r
+        and their sample standard deviation s (with n - 1 in the denominator):
+
+        - z_i = (y_i - mean(r)) / s
+
+        The statistic D is the largest gap between the empirical distribution function, which steps from (i - 1) / n to
+        i / n at the i-th smallest return, and the normal distribution function Phi:
 
         - D = max(max(i / n - Phi(z_i)), max(Phi(z_i) - (i - 1) / n))
 
-        with z_i as above. The P-Value comes from Dallal and Wilkinson (1986) when that is at
-        most 0.10, otherwise it is the share of 10,000 simulated normal samples of the same size
-        with a larger D.
+        A large D, with a p-value below the significance level, rejects normality. The p-value comes from the
+        approximation of Dallal and Wilkinson (1986) where that is at most 0.10 and from simulated normal samples
+        otherwise. The largest gap tends to lie in the middle of the distribution, so the test gives fat tails no extra
+        weight and detects them later than the Anderson-Darling Test.
 
-        The formula for the D'Agostino-Pearson test is as follows:
+        The D'Agostino-Pearson Test (D'Agostino and Pearson, 1973) combines the skewness and the kurtosis of the returns
+        into one omnibus statistic. Like the Jarque-Bera test it asks whether the returns are as symmetric and as
+        thin-tailed as a normal sample, but it first transforms each moment into a standard normal variable, so it stays
+        valid in small samples where the chi-squared approximation of the Jarque-Bera test does not.
 
-        - K^2 = Z_1^2 + Z_2^2
+        The formula for the D'Agostino-Pearson Test starts from the sample skewness sqrt(b_1) and the sample kurtosis
+        b_2, with m_k the k-th central moment of the returns (with n in the denominator):
+
         - sqrt(b_1) = m_3 / m_2^(3 / 2)
         - b_2 = m_4 / m_2^2
 
-        with K^2 chi-squared with 2 degrees of freedom, Z_1 the skewness sqrt(b_1) transformed
-        to a standard normal variable (D'Agostino, 1970), Z_2 the kurtosis b_2 transformed
-        likewise (Anscombe and Glynn, 1983) and m_k the central moments.
+        Each moment is then turned into a standard normal variable under normality: the skewness into Z_1 by the
+        transformation of D'Agostino (1970) and the kurtosis into Z_2 by that of Anscombe and Glynn (1983). The
+        statistic K^2 sums their squares:
+
+        - K^2 = Z_1^2 + Z_2^2
+
+        Under normality K^2 is chi-squared with 2 degrees of freedom. A large K^2, with a p-value below the significance
+        level, rejects normality, and Z_1 and Z_2 show whether the skewness or the tails cause it. A distribution with
+        the skewness and kurtosis of the normal but another shape passes the test.
 
         For more information about the methods, see the following papers:
 
-        - Shapiro, S.S. and Wilk, M.B. (1965). "An Analysis of Variance Test for Normality
-        (Complete Samples)." Biometrika, 52(3/4), 591-611.
-        - Royston, P. (1992). "Approximating the Shapiro-Wilk W-test for non-normality."
-        Statistics and Computing, 2(3), 117-119.
-        - Anderson, T.W. and Darling, D.A. (1954). "A Test of Goodness of Fit." Journal of the
+        - Shapiro-Wilk Test: Shapiro, S.S. and Wilk, M.B. (1965). "An Analysis of Variance Test for Normality (Complete
+        Samples)." Biometrika, 52(3/4), 591-611.
+        - Shapiro-Wilk Test: Royston, P. (1992). "Approximating the Shapiro-Wilk W-test for non-normality." Statistics
+        and Computing, 2(3), 117-119.
+        - Anderson-Darling Test: Anderson, T.W. and Darling, D.A. (1952). "Asymptotic Theory of Certain 'Goodness of
+        Fit' Criteria Based on Stochastic Processes." Annals of Mathematical Statistics, 23(2), 193-212.
+        - Anderson-Darling Test: Anderson, T.W. and Darling, D.A. (1954). "A Test of Goodness of Fit." Journal of the
         American Statistical Association, 49(268), 765-769.
-        - D'Agostino, R.B. and Stephens, M.A. (1986). "Goodness-of-Fit Techniques." Marcel
+        - Anderson-Darling Test: D'Agostino, R.B. and Stephens, M.A. (1986). "Goodness-of-Fit Techniques." Marcel
         Dekker, New York.
-        - Lilliefors, H.W. (1967). "On the Kolmogorov-Smirnov Test for Normality with Mean and
-        Variance Unknown." Journal of the American Statistical Association, 62(318), 399-402.
-        - Dallal, G.E. and Wilkinson, L. (1986). "An Analytic Approximation to the Distribution
-        of Lilliefors's Test Statistic for Normality." The American Statistician, 40(4), 294-296.
-        - D'Agostino, R.B. and Pearson, E.S. (1973). "Tests for Departure from Normality.
+        - Lilliefors Test: Lilliefors, H.W. (1967). "On the Kolmogorov-Smirnov Test for Normality with Mean and Variance
+        Unknown." Journal of the American Statistical Association, 62(318), 399-402.
+        - Lilliefors Test: Dallal, G.E. and Wilkinson, L. (1986). "An Analytic Approximation to the Distribution of
+        Lilliefors's Test Statistic for Normality." The American Statistician, 40(4), 294-296.
+        - D'Agostino-Pearson Test: D'Agostino, R.B. and Pearson, E.S. (1973). "Tests for Departure from Normality.
         Empirical Results for the Distributions of b₂ and √b₁." Biometrika, 60(3), 613-622.
-        - Anscombe, F.J. and Glynn, W.J. (1983). "Distribution of the Kurtosis Statistic b₂ for
+        - D'Agostino-Pearson Test: Anscombe, F.J. and Glynn, W.J. (1983). "Distribution of the Kurtosis Statistic b₂ for
         Normal Samples." Biometrika, 70(1), 227-234.
 
-        Also known as: Shapiro-Wilk test, Anderson-Darling test, Lilliefors test,
-        Kolmogorov-Smirnov normality test, D'Agostino K-squared test, omnibus normality test.
+        Also known as:
+        - Shapiro-Wilk Test: Shapiro-Wilk W test, SW test, normality test
+        - Anderson-Darling Test: AD test, Anderson-Darling A-squared test
+        - Lilliefors Test: Kolmogorov-Smirnov normality test, KS normality test
+        - D'Agostino-Pearson Test: D'Agostino K-squared test, omnibus normality test, normaltest
 
         Referenced against:
-        - scipy, shapiro: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.shapiro.html
-        - statsmodels, normal_ad: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.normal_ad.html
-        - scipy, anderson: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.anderson.html
-        - statsmodels, lilliefors: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.lilliefors.html
-        - scipy, normaltest: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.normaltest.html
+        - scipy, shapiro (Shapiro-Wilk Test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.shapiro.html
+        - statsmodels, normal_ad (Anderson-Darling Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.normal_ad.html
+        - scipy, anderson (Anderson-Darling Test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.anderson.html
+        - statsmodels, lilliefors (Lilliefors Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.lilliefors.html
+        - scipy, normaltest (D'Agostino-Pearson Test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.normaltest.html
 
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
@@ -373,9 +433,9 @@ class DiagnosticsEconometrics:
             the entire period. Thus whether to look at the test within a specific year (if period = 'yearly')
             or look at the entirety of all years. Defaults to False. Note that this requires intraday data
             when period = 'daily', since a single day only nests observations when intraday data was fetched.
-            method (str, optional): The test. Options are: "shapiro_wilk" (Shapiro-Wilk),
-                "anderson_darling" (Anderson-Darling), "lilliefors" (Lilliefors),
-                "dagostino_pearson" (D'Agostino-Pearson). Defaults to "shapiro_wilk".
+            method (str, optional): The test. Options are: "shapiro_wilk" (Shapiro-Wilk Test),
+                "anderson_darling" (Anderson-Darling Test), "lilliefors" (Lilliefors Test),
+                "dagostino_pearson" (D'Agostino-Pearson Test). Defaults to "shapiro_wilk".
             include_benchmark (bool, optional): Whether to include "Benchmark" among the
             assets tested. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
@@ -707,60 +767,89 @@ class DiagnosticsEconometrics:
         number of lags, the Box-Pierce test it refines, or their weighted versions of Fisher and
         Gallagher (2012).
 
-        The test aggregates the squared Autocorrelation Function up to lag `h` into a single
-        statistic that is chi-squared distributed with `h` degrees of freedom under the null
-        hypothesis that the series exhibits no autocorrelation up to that lag. A significant
-        result (low p-value) indicates that the series is autocorrelated, which is relevant
-        both as a standalone diagnostic (e.g. to check whether a return series follows a random
-        walk) and as a residual diagnostic after fitting a model (e.g. checking that GARCH
-        residuals are no longer autocorrelated).
+        A portmanteau test asks whether a series is autocorrelated at any of the first h lags at once: the null
+        hypothesis is that every autocorrelation up to lag h is zero, the alternative that at least one is not. Testing
+        the lags one by one would find a significant one by chance among many; a portmanteau test sums the squared
+        autocorrelations into one statistic instead. It serves both as a test of predictability (whether past returns
+        say anything about the next one, as they would not for a random walk) and as a check of a fitted model, whose
+        residuals should no longer be autocorrelated. A p-value below the chosen significance level (such as 0.05)
+        rejects the absence of autocorrelation; a higher p-value means no autocorrelation is found up to that lag.
 
-        The formula is as follows:
+        The Ljung-Box Test (Ljung and Box, 1978) is the portmanteau test in general use. It refines the Box-Pierce Test,
+        whose statistic is too small in short samples, so that it rejects too rarely: scaling each lag brings the
+        distribution of the statistic close to its chi-squared limit in samples of the size of most return series.
+
+        The formula for the Ljung-Box Test starts from the sample autocorrelation rho_k of the n returns r_t at lag k,
+        the covariance of each return with the one k periods earlier divided by the variance:
+
+        - rho_k = sum(t=k+1..n, (r_t - mean(r)) * (r(t-k) - mean(r))) / sum(t=1..n, (r_t - mean(r))^2)
+
+        The statistic Q sums the squared autocorrelations up to lag h, each scaled by (n + 2) / (n - k):
 
         - Q = n * (n + 2) * sum(k=1..h, rho_k^2 / (n - k))
-        - rho_k = sum(t=k+1..n, (r_t - mean(r)) * (r(t-k) - mean(r))) / sum(t=1..n, (r_t - mean(r))^2)
+
+        Under the null hypothesis Q is chi-squared with h degrees of freedom. The weighted version of Fisher and
+        Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count most and a test over many lags
+        is not diluted by the later ones:
+
         - Q_W = n * (n + 2) * sum(k=1..h, ((h - k + 1) / h) * rho_k^2 / (n - k))
-        - where Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
-        - where Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
 
-        with rho_k the sample autocorrelation of the returns of `period` at lag k and h = `lags`
-        (10 by default). Q is chi-squared with h degrees of freedom. Q_W is the weighted test,
-        with the p-value from the Gamma distribution with the Shape and Scale above, which has
-        the mean and variance of Q_W.
+        Its p-value comes from the Gamma distribution with the mean and the variance of Q_W, whose shape and scale are:
 
-        The formula for the Box-Pierce test is as follows:
+        - Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
+        - Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
+
+        A large Q, with a p-value below the significance level, means the returns are autocorrelated. The result depends
+        on h:
+        a few lags miss a slow pattern and many lags dilute a short one, which the weighted version counters. The test
+        only sees linear dependence: returns without autocorrelation can still cluster in volatility, which shows in the
+        test on squared returns or the ARCH LM test.
+
+        The Box-Pierce Test (Box and Pierce, 1970) is the original portmanteau test, introduced to check the residuals
+        of ARIMA models: if the model has captured the dependence, the residual autocorrelations are small and their
+        squared sum behaves like a chi-squared variable.
+
+        The formula for the Box-Pierce Test starts from the sample autocorrelation rho_k of the n returns r_t at lag k,
+        the covariance of each return with the one k periods earlier divided by the variance:
+
+        - rho_k = sum(t=k+1..n, (r_t - mean(r)) * (r(t-k) - mean(r))) / sum(t=1..n, (r_t - mean(r))^2)
+
+        The statistic Q_BP is n times the sum of the squared autocorrelations up to lag h:
 
         - Q_BP = n * sum(k=1..h, rho_k^2)
+
+        Under the null hypothesis Q_BP is chi-squared with h degrees of freedom. The weighted version of Fisher and
+        Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count most:
+
         - Q_{BP,W} = n * sum(k=1..h, ((h - k + 1) / h) * rho_k^2)
 
-        Q_BP is chi-squared with h degrees of freedom; the weighted version Q_{BP,W} takes the same
-        Gamma p-value as Q_W.
+        Its p-value comes from the Gamma distribution with the mean and the variance of Q_{BP,W}, whose shape and scale
+        are:
 
-        The Box-Pierce statistic is the original portmanteau statistic; the Ljung-Box statistic
-        scales each term by (n + 2) / (n - k), which brings its small-sample distribution closer
-        to the chi-squared one (the Box-Pierce test rejects too rarely in short samples).
+        - Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
+        - Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
 
-        The weighted test of Fisher and Gallagher (2012) gives the first lags the most
-        weight, so a test over many lags is not diluted by the later ones and keeps its power;
-        it is the Ljung-Box test R's rugarch reports for a fitted GARCH model.
+        A large Q_BP, with a p-value below the significance level, means the returns are autocorrelated. In short
+        samples the statistic is smaller than its chi-squared distribution assumes, so the test rejects too rarely; the
+        Ljung-Box Test corrects that and gives nearly the same value in long samples.
 
-        For more information about the method, see the following papers:
+        For more information about the methods, see the following papers:
 
-        - Ljung, G.M., & Box, G.E.P. (1978). "On a Measure of Lack of Fit in Time Series
-        Models." Biometrika, 65(2), 297-303.
-        - Box, G.E.P. and Pierce, D.A. (1970). "Distribution of Residual Autocorrelations in
-        Autoregressive-Integrated Moving Average Time Series Models." Journal of the American
-        Statistical Association, 65(332), 1509-1526.
-        - Fisher, T.J. and Gallagher, C.M. (2012). "New Weighted Portmanteau Statistics for
-        Time Series Goodness of Fit Testing." Journal of the American Statistical
-        Association, 107(498), 777-787.
+        - Ljung-Box Test: Ljung, G.M., & Box, G.E.P. (1978). "On a Measure of Lack of Fit in Time Series Models."
+        Biometrika, 65(2), 297-303.
+        - Box-Pierce Test: Box, G.E.P. and Pierce, D.A. (1970). "Distribution of Residual Autocorrelations in
+        Autoregressive-Integrated Moving Average Time Series Models." Journal of the American Statistical Association,
+        65(332), 1509-1526.
+        - Ljung-Box Test, Box-Pierce Test: Fisher, T.J. and Gallagher, C.M. (2012). "New Weighted Portmanteau Statistics
+        for Time Series Goodness of Fit Testing." Journal of the American Statistical Association, 107(498), 777-787.
 
-        Also known as: Ljung-Box Q test, portmanteau test, weighted Ljung-Box test, Box-Pierce test,
-        Q statistic.
+        Also known as:
+        - Ljung-Box Test: Ljung-Box Q test, LB test, Q statistic, portmanteau test, weighted Ljung-Box test
+        - Box-Pierce Test: Box-Pierce Q test, portmanteau test, weighted Box-Pierce test
 
         Referenced against:
-        - statsmodels, acorr_ljungbox (Ljung-Box and Box-Pierce tests): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_ljungbox.html
-        - rugarch (R), Weighted.Box.test: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L1056
+        - statsmodels, acorr_ljungbox (Ljung-Box Test, Box-Pierce Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_ljungbox.html
+        - rugarch (R), Weighted.Box.test (Ljung-Box Test): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L1056
 
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
@@ -779,8 +868,8 @@ class DiagnosticsEconometrics:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             weighted (bool, optional): Whether to calculate the weighted test of Fisher and
                 Gallagher (2012). Defaults to False.
-            method (str, optional): The statistic. Options are: "ljung_box" (Ljung-Box test),
-                "box_pierce" (Box-Pierce test). Defaults to "ljung_box".
+            method (str, optional): The statistic. Options are: "ljung_box" (Ljung-Box Test),
+                "box_pierce" (Box-Pierce Test). Defaults to "ljung_box".
 
         Returns:
             pd.DataFrame: The Ljung-Box or Box-Pierce statistic (weighted or not) and its p-value
@@ -789,6 +878,9 @@ class DiagnosticsEconometrics:
         Notes:
         - The method retrieves historical return data based on the specified `period` and runs the
         Ljung-Box test for each asset in the Toolkit instance.
+        - The weighted Ljung-Box test is the one R's rugarch reports for a fitted GARCH model, and h is
+        `lags` (10 by default). The degrees of freedom are not reduced for estimated parameters, as the
+        test runs on the returns rather than on the residuals of a fitted model.
 
         As an example:
 
@@ -863,68 +955,170 @@ class DiagnosticsEconometrics:
         random walk, or trend (momentum) or mean-revert over several periods, or its
         multiple-horizon (Chow-Denning) and rank and sign (Wright) versions.
 
-        The test compares the Variance of `q`-period (overlapping) returns, the sum of `q`
-        consecutive returns, to `q` times the Variance of single-period returns. Under the
-        random walk hypothesis these should be equal, giving a Variance Ratio of 1. A Variance
-        Ratio above 1 with a significant (low) p-value indicates positive autocorrelation
-        (momentum/trending behavior), while a Variance Ratio below 1 with a significant p-value
-        indicates negative autocorrelation (mean-reversion).
+        A variance ratio test asks whether prices follow a random walk: if returns are uncorrelated, the variance of
+        returns over q periods is q times the variance of single-period returns, and their ratio is 1. The null
+        hypothesis is that random walk, the alternative that returns are autocorrelated over the horizon. A ratio above
+        1 means that moves tend to continue (momentum, trending), a ratio below 1 that they tend to reverse (mean
+        reversion). The ratio sums up the autocorrelations of all lags up to q in one number, which makes it more
+        powerful against slow, persistent patterns than a test of a single autocorrelation. A p-value below the chosen
+        significance level (such as 0.05) rejects the random walk; a higher p-value means the returns are consistent
+        with it at that horizon.
 
-        The result holds two statistics. The homoskedastic z(q) assumes a constant volatility;
-        daily returns cluster in volatility, and under such heteroskedasticity z(q) rejects the
-        random walk too often. The heteroskedasticity-robust z*(q) of Lo and MacKinlay stays
-        valid when volatility clusters and is the safer reading for returns.
-        `get_arch_lm_test` shows whether a series has that volatility clustering.
+        The Lo-MacKinlay Variance Ratio Test (Lo and MacKinlay, 1988) compares the variance of overlapping q-period
+        returns with q times the variance of single-period returns. Lo and MacKinlay use overlapping sums, which keep
+        more observations than adding up non-overlapping blocks, and give a statistic that stays valid when volatility
+        changes over time, where earlier tests of the random walk assumed a constant variance.
 
-        The formula is as follows:
+        The formula for the Lo-MacKinlay Variance Ratio Test starts from the variance of the n single-period returns r_t
+        around their mean mu:
 
-        - VR(q) = sigma_q^2 / sigma_1^2
         - sigma_1^2 = sum(t=1..n, (r_t - mu)^2) / (n - 1)
+
+        It then takes the variance of the overlapping q-period returns, the sums of q consecutive returns, around q
+        times the mean, with the unbiased divisor m of Lo and MacKinlay:
+
         - sigma_q^2 = sum(t=q..n, (sum(j=0..q-1, r(t-j)) - q * mu)^2) / m
         - m = q * (n - q + 1) * (1 - q / n)
+
+        The variance ratio divides the two:
+
+        - VR(q) = sigma_q^2 / sigma_1^2
+
+        Under a constant volatility the statistic z(q) divides the distance of the ratio from 1 by its asymptotic
+        standard deviation sqrt(phi(q)):
+
         - z(q) = (VR(q) - 1) / sqrt(phi(q))
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
-        - z_het(q) = sqrt(n) * (VR(q) - 1) / sqrt(theta(q))
-        - theta(q) = sum(k=1..q-1, 4 * (1 - k / q)^2 * delta(k))
+
+        The heteroskedasticity-robust statistic z*(q), written z_het(q), estimates the variance of each autocorrelation
+        at the lags k below q from the products of squared deviations, delta(k), and weighs them into theta(q), so that
+        it stays valid when volatility clusters:
+
         - delta(k) = n * sum(t=k+1..n, (r_t - mu)^2 * (r(t-k) - mu)^2) / sum(t=1..n, (r_t - mu)^2)^2
+        - theta(q) = sum(k=1..q-1, 4 * (1 - k / q)^2 * delta(k))
+        - z_het(q) = sqrt(n) * (VR(q) - 1) / sqrt(theta(q))
+
+        Both statistics are standard normal under the null hypothesis, and each p-value is two-sided, with Phi the
+        standard normal distribution function and z either statistic:
+
         - P Value = 2 * (1 - Phi(abs(z)))
 
-        with mu the mean return, the overlapping q-period sums and the unbiased estimators of Lo &
-        MacKinlay, and q = 2 by default. z_het is the heteroskedasticity-robust statistic z*(q).
-        The p-value takes the same form for both statistics, with Phi the standard normal
-        distribution function.
+        A ratio above 1 with a p-value below the significance level points to momentum, a ratio below 1 to mean
+        reversion. Daily returns cluster in volatility, and then z(q) rejects the random walk too often; the robust
+        z*(q) is the safer reading for returns. The answer depends on q: returns can be close to a random walk at one
+        horizon and not at another.
 
-        The Chow-Denning test reads the horizons 2, 4, 8 and 16 at once without the
-        multiple-testing bias of picking the best one:
+        The Chow-Denning Test (Chow and Denning, 1993) tests the variance ratios of several horizons at once. Running
+        the Lo-MacKinlay Variance Ratio Test at many horizons and keeping the most significant one overstates the
+        evidence, as one of many tests rejects by chance. The Chow-Denning Test controls for that search: its null
+        hypothesis is that the variance ratio is 1 at every horizon, its alternative that it differs from 1 at one or
+        more of them.
 
-        - CD = max over q in (2, 4, 8, 16) of |z*(q)|, with P-Value = 1 - (2·Φ(CD) - 1)⁴, the
-          studentized maximum modulus bound
+        The formula for the Chow-Denning Test takes the heteroskedasticity-robust Lo-MacKinlay statistic z_het(q) at the
+        horizons q of 2, 4, 8 and 16 periods, where z_het(q) is the distance from 1 of the ratio of the variance of
+        q-period returns to q times the variance of single-period returns, divided by its heteroskedasticity-robust
+        standard deviation. The statistic CD is the largest in absolute value:
 
-        Wright's tests replace the returns by their ranks or signs, which makes them exact in
-        finite samples and robust to fat tails:
+        - CD = max(abs(z_het(2)), abs(z_het(4)), abs(z_het(8)), abs(z_het(16)))
 
-        - Rank test: r1ₜ = (rank(rₜ) - (n + 1) / 2) / √((n - 1)(n + 1) / 12); rank score test:
-          r2ₜ = Φ⁻¹(rank(rₜ) / (n + 1)); sign test: sₜ = 1 when rₜ > 0 and -1 otherwise
-        - Statistic = (Σ(xₜ + ... + xₜ₋q₊₁)² / (n·q) / (Σxₜ² / n) - 1) / √φ(q), with xₜ the ranks or signs
-        - P-Value: two-sided, from the exact distribution under independence, simulated with 2,000
-          random orderings of the ranks (or random signs) with a fixed seed
+        Its p-value is the bound of the studentized maximum modulus distribution with four horizons and infinite degrees
+        of freedom, with Phi the standard normal distribution function:
+
+        - P Value = 1 - (2 * Phi(CD) - 1)^4
+
+        A p-value below the significance level rejects the random walk at one or more of the horizons; the horizon with
+        the largest statistic shows where, and the sign of its variance ratio whether it is momentum or mean reversion.
+        The bound treats the four statistics as independent, which they are not, so the test is conservative: it rejects
+        less often than the significance level says.
+
+        The Wright Rank Test (R1) of Wright (2000) is the variance ratio test on the ranks of the returns instead of the
+        returns themselves. The Lo-MacKinlay Variance Ratio Test relies on a normal approximation that can be poor in
+        small samples and with fat tails. Under independence every ordering of the ranks is equally likely, so the
+        distribution of the statistic is known exactly in any sample, and a few extreme returns cannot dominate it.
+
+        The formula for the Wright Rank Test first replaces each of the n returns r_t by its rank among them, Rank(r_t),
+        from 1 for the smallest to n for the largest, and standardizes the ranks to a mean of 0 and a variance of 1:
+
+        - x_t = (Rank(r_t) - (n + 1) / 2) / sqrt((n - 1) * (n + 1) / 12)
+
+        The statistic R_1 is the variance ratio of these standardized ranks: the variance of the sums of q consecutive
+        values over q times the variance of a single value, minus 1 and divided by its standard deviation sqrt(phi(q)):
+
+        - R_1 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / (n * q) / (sum(t=1..n, x_t^2) / n) - 1) / sqrt(phi(q))
+        - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+
+        The variance ratio of the ranks is 1 + R_1 * sqrt(phi(q)). The p-value is two-sided and comes from the exact
+        distribution of R_1 under independence, simulated by ordering the ranks at random. A positive statistic with a
+        p-value below the significance level points to momentum, a negative one to mean reversion. The ranks keep the
+        order of the returns but not their size, so the test is exact only for independent returns with a constant
+        distribution: volatility clustering on its own can lead it to reject.
+
+        The Wright Rank Score Test (R2) of Wright (2000) is the variance ratio test on the normal scores of the ranks of
+        the returns: each rank is mapped to the normal quantile at its position. Like the Wright Rank Test it has an
+        exact distribution in any sample and is robust to extreme returns, and the normal scores make it close to the
+        Lo-MacKinlay Variance Ratio Test in power when returns are close to normal.
+
+        The formula for the Wright Rank Score Test first replaces each of the n returns r_t by its rank among them,
+        Rank(r_t), from 1 for the smallest to n for the largest, and maps it to the standard normal quantile at that
+        position, with InverseNormal the inverse of the standard normal distribution function:
+
+        - x_t = InverseNormal(Rank(r_t) / (n + 1))
+
+        The statistic R_2 is the variance ratio of these scores: the variance of the sums of q consecutive values over q
+        times the variance of a single value, minus 1 and divided by its standard deviation sqrt(phi(q)):
+
+        - R_2 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / (n * q) / (sum(t=1..n, x_t^2) / n) - 1) / sqrt(phi(q))
+        - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+
+        The variance ratio of the scores is 1 + R_2 * sqrt(phi(q)). The p-value is two-sided and comes from the exact
+        distribution of R_2 under independence, simulated by ordering the scores at random. A positive statistic with a
+        p-value below the significance level points to momentum, a negative one to mean reversion. Like the Wright Rank
+        Test, it assumes independent returns with a constant distribution, so volatility clustering on its own can lead
+        it to reject.
+
+        The Wright Sign Test (S1) of Wright (2000) is the variance ratio test on the signs of the returns. A sign is +1
+        or -1 whatever the size of the return, so the test is exact in any sample and, unlike the rank tests, stays
+        valid when volatility clusters: it only needs returns that are as likely to rise as to fall, whatever their
+        past.
+
+        The formula for the Wright Sign Test first replaces each return r_t by its sign:
+
+        - s_t = 1 if r_t > 0
+        - s_t = -1 if r_t <= 0
+
+        The statistic S_1 is the variance ratio of the signs over the n periods: the variance of the sums of q
+        consecutive signs over q times the variance of a single sign, minus 1 and divided by its standard deviation
+        sqrt(phi(q)):
+
+        - S_1 = (sum(t=q..n, sum(j=0..q-1, s(t-j))^2) / (n * q) / (sum(t=1..n, s_t^2) / n) - 1) / sqrt(phi(q))
+        - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
+
+        The variance ratio of the signs is 1 + S_1 * sqrt(phi(q)). The p-value is two-sided and comes from the exact
+        distribution of S_1 when every sign is +1 or -1 with equal probability, simulated with random signs. A positive
+        statistic with a p-value below the significance level means rises follow rises and falls follow falls more often
+        than chance. The signs ignore the size of the returns, which costs power, and a strong drift, which makes rises
+        more likely than falls, breaks the assumption of equal probabilities.
 
         For more information about the methods, see the following papers:
 
-        - Lo, A.W., & MacKinlay, A.C. (1988). "Stock Market Prices Do Not Follow Random
-        Walks: Evidence from a Simple Specification Test." Review of Financial Studies,
-        1(1), 41-66.
-        - Chow, K.V. and Denning, K.C. (1993). "A Simple Multiple Variance Ratio Test."
-        Journal of Econometrics, 58(3), 385-401.
-        - Wright, J.H. (2000). "Alternative Variance-Ratio Tests Using Ranks and Signs."
-        Journal of Business & Economic Statistics, 18(1), 1-9.
+        - Lo-MacKinlay Variance Ratio Test, Chow-Denning Test: Lo, A.W., & MacKinlay, A.C. (1988). "Stock Market Prices
+        Do Not Follow Random Walks: Evidence from a Simple Specification Test." Review of Financial Studies, 1(1),
+        41-66.
+        - Chow-Denning Test: Chow, K.V. and Denning, K.C. (1993). "A Simple Multiple Variance Ratio Test." Journal of
+        Econometrics, 58(3), 385-401.
+        - Wright Rank Test, Wright Rank Score Test, Wright Sign Test: Wright, J.H. (2000). "Alternative Variance-Ratio
+        Tests Using Ranks and Signs." Journal of Business & Economic Statistics, 18(1), 1-9.
 
-        Also known as: Lo-MacKinlay test, VR test, random walk test, mean reversion test,
-        trending or mean-reverting, Chow-Denning test, multiple variance ratio test, Wright
-        rank test, Wright sign test.
+        Also known as:
+        - Lo-MacKinlay Variance Ratio Test: VR test, variance ratio test, Lo-MacKinlay test, random walk test, mean
+        reversion test, trending or mean-reverting
+        - Chow-Denning Test: Chow-Denning multiple variance ratio test, multiple variance ratio test, CD test
+        - Wright Rank Test: R1 test, Wright's rank test, rank variance ratio test
+        - Wright Rank Score Test: R2 test, Wright's rank score test
+        - Wright Sign Test: S1 test, Wright's sign test, sign variance ratio test
 
         Referenced against:
-        - arch, VarianceRatio: https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.VarianceRatio.html
+        - arch, VarianceRatio (Lo-MacKinlay Variance Ratio Test): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.VarianceRatio.html
 
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
@@ -942,10 +1136,10 @@ class DiagnosticsEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
-            method (str, optional): The test. Options are: "lo_mackinlay" (Lo-MacKinlay test),
-                "chow_denning" (Chow-Denning multiple variance ratio test), "wright_rank" (Wright's
-                rank test), "wright_rank_score" (Wright's rank score test), "wright_sign" (Wright's
-                sign test). Defaults to "lo_mackinlay".
+            method (str, optional): The test. Options are: "lo_mackinlay" (Lo-MacKinlay Variance Ratio
+                Test), "chow_denning" (Chow-Denning Test, the horizons 2, 4, 8 and 16 at once), "wright_rank"
+                (Wright Rank Test, R1), "wright_rank_score" (Wright Rank Score Test, R2), "wright_sign" (Wright
+                Sign Test, S1). Defaults to "lo_mackinlay".
 
         Returns:
             pd.DataFrame: The Variance Ratio, the homoskedastic test statistic and its p-value,
@@ -956,6 +1150,11 @@ class DiagnosticsEconometrics:
         Notes:
         - The method retrieves historical return data based on the specified `period` and runs the
         Variance Ratio test for each asset in the Toolkit instance.
+        - q is `q` (2 by default); the Chow-Denning Test always uses the horizons 2, 4, 8 and 16.
+        - The p-values of the Wright tests are simulated with 2,000 random orderings of the ranks (or random
+        signs) with a fixed seed, so they repeat exactly.
+        - `get_arch_lm_test` shows whether a series has the volatility clustering under which the
+        homoskedastic statistic rejects too often.
 
         As an example:
 
@@ -1036,90 +1235,158 @@ class DiagnosticsEconometrics:
         Calculate a CUSUM test: whether the mean of every asset's returns stayed stable over time
         or broke at some point.
 
-        Four CUSUM tests are available: the CUSUM of the OLS residuals of Ploberger and Krämer
-        (1992), the CUSUM of the recursive residuals of Brown, Durbin and Evans (1975), the
-        CUSUM of the log price of Chu, Stinchcombe and White (1996) and the CUSUM of squares of
-        Brown, Durbin and Evans (1975), which tests whether the variance, not the mean, stayed
-        stable.
+        A CUSUM test asks whether a series stayed stable over time: the null hypothesis is that its mean (or its
+        variance) did not change over the sample, the alternative that it changed at some date that is not known in
+        advance. A test at a given date, such as the Chow test, needs that date; a CUSUM test cumulates the deviations
+        from the stable model instead, and a break makes the cumulative sum drift away from where it would stay without
+        one. A break in the mean return, from a change of regime, a merger or a new policy, makes any model fitted over
+        the whole sample describe neither part well.
 
-        The CUSUM of the OLS residuals fits a constant-mean model to the returns and cumulates the (scaled)
-        OLS residuals into a path that behaves like a Brownian Bridge under the null
-        hypothesis of a stable mean. A stable mean keeps the path close to zero, while
-        a mean shift partway through the series (a structural break, e.g. a regime
-        change) drags the path away from zero; the test statistic is the maximum
-        absolute value of that path.
+        The OLS-CUSUM Test (Ploberger and Krämer, 1992) cumulates the residuals of the model fitted on the whole sample,
+        here the deviations of the returns from their mean. The CUSUM test of Brown, Durbin and Evans (1975) was built
+        on recursive residuals; Ploberger and Krämer showed that the ordinary least squares residuals give a valid test
+        as well, with the supremum of a Brownian bridge as its limit.
 
-        The CUSUM of the recursive residuals cumulates the one-step-ahead forecast errors of the mean return,
-        each from the returns before it (the recursive residuals). Under a stable mean they
-        are independent, so their path is a Brownian motion; a break makes the errors after
-        it share a sign and the path drifts out of two lines that widen with time. It reacts
-        to a break later in the sample better than the OLS version, which compares every
-        return with the mean of the whole sample.
-
-        The Chu-Stinchcombe-White CUSUM asks whether the log price has risen by more since an
-        earlier date than a random walk with the volatility up to now allows, the structural
-        break test López de Prado (2018) uses on prices. It is one-sided: it detects a rise,
-        such as a breakout or a bubble. It can also give the statistic, its critical value and
-        the verdict per date, each from the returns up to that date only.
-
-        The formula is as follows, with rₜ the returns of `period` and n the number of returns:
+        The formula for the OLS-CUSUM Test starts from the residuals of the n returns r_t around their mean and their
+        standard deviation, with n - 1 in the denominator for the one estimated mean:
 
         - hat(e_t) = r_t - mean(r)
-        - CUSUM_OLS = max(abs(sum(t=1..k, hat(e_t)))) / (hat(sigma) * sqrt(n))
-        - where hat(sigma)^2 = sum(hat(e_t)^2) / (n - 1)
+        - hat(sigma)^2 = sum(t=1..n, hat(e_t)^2) / (n - 1)
+
+        The statistic is the largest absolute value, over the dates j, of the cumulative sum of the residuals up to j,
+        scaled by hat(sigma) * sqrt(n):
+
+        - CUSUM_OLS = max(abs(sum(t=1..j, hat(e_t)))) / (hat(sigma) * sqrt(n))
+
+        Under a stable mean the scaled path behaves like a Brownian bridge, which starts and ends at zero, and the
+        p-value is the probability that the largest absolute value of a Brownian bridge exceeds the statistic (the
+        Kolmogorov distribution):
+
+        - P Value = 2 * sum(k=1..Infinity, (-1)^(k-1) * exp(-2 * k^2 * CUSUM_OLS^2))
+
+        A p-value below the chosen significance level (such as 0.05) rejects a stable mean; so does a statistic above
+        the critical values Ploberger and Krämer (1992) tabulate, 1.63 at 1%, 1.36 at 5% and 1.22 at 10%. The date of
+        the largest deviation points to where the mean shifted. The path returns to zero at the end of the sample, so a
+        break close to the start or the end leaves little trace.
+
+        The Recursive CUSUM Test (Brown, Durbin and Evans, 1975) cumulates the recursive residuals: the one-step-ahead
+        forecast errors of the mean return, each made from the returns before it only. Under a stable mean these errors
+        are independent with a constant variance, so their cumulative sum behaves like a Brownian motion; after a break
+        the errors share a sign and the path drifts out of two lines that widen with time. It reacts to a break late in
+        the sample better than the OLS-CUSUM Test, which compares every return with the mean of the whole sample.
+
+        The formula for the Recursive CUSUM Test starts from the recursive residual w_t of every return r_t from the
+        second on: its distance from M(t-1), the mean of the t - 1 returns before it, scaled by the standard error of
+        that forecast:
+
         - w_t = (r_t - M(t-1)) / sqrt(1 + 1 / (t - 1))
+
+        The path W_j cumulates the residuals up to date j and divides them by their standard deviation hat(sigma_w) over
+        the n - 1 residuals:
+
+        - hat(sigma_w)^2 = sum(t=2..n, w_t^2) / (n - 1)
         - W_j = sum(t=2..j, w_t) / hat(sigma_w)
-        - where hat(sigma_w)^2 = sum(t=2..n, w_t^2) / (n - 1)
+
+        The statistic is the largest multiple of the boundary sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1), two lines that
+        widen with time, that the path reaches:
+
         - CUSUM_Rec = max(abs(W_j) / (sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1)))
-        - P Value_Rec = 2 * (1 - Phi(3 * CUSUM_Rec) + exp(-4 * CUSUM_Rec^2) * Phi(CUSUM_Rec))
+
+        The p-value is the probability that a Brownian motion crosses the boundary at that multiple, with Phi the
+        standard normal distribution function:
+
+        - P Value = 2 * (1 - Phi(3 * CUSUM_Rec) + exp(-4 * CUSUM_Rec^2) * Phi(CUSUM_Rec))
+
+        A p-value below the significance level rejects a stable mean; so does a statistic above the critical values of
+        Brown, Durbin and Evans (1975), 1.143 at 1%, 0.948 at 5% and 0.850 at 10%. The first recursive residuals rest on
+        few returns, so the path is noisy at the start of the sample.
+
+        The Chu-Stinchcombe-White Test (Chu, Stinchcombe and White, 1996) monitors a series for a structural change as
+        new observations arrive. In the form López de Prado (2018) uses on prices, it asks whether the log price has
+        risen by more since an earlier date than a random walk with the volatility up to now allows. It is one-sided, a
+        test for a rise such as a breakout or a bubble, and as every date only uses the returns up to it, it can be run
+        date by date without look-ahead.
+
+        The formula for the Chu-Stinchcombe-White Test starts from the log price y_t, the cumulative sum of the log
+        returns up to date t, with r_i the returns:
+
         - y_t = sum(i=1..t, ln(1 + r_i))
+
+        It compares the rise of the log price since each earlier date n with the rise a random walk would show over the
+        t - n periods in between, with hat(sigma_t)^2 the mean of the squared changes of y up to t:
+
         - S_{n,t} = (y_t - y_n) / (hat(sigma_t) * sqrt(t - n))
+
+        The statistic at date t is the largest over the earlier dates n:
+
         - CUSUM_CSW = max(S_{n,t})
+
+        It is compared with the 5% critical value of Homm and Breitung (2012), which grows slowly with the distance t -
+        n from the earlier date n that gives the maximum:
+
         - Critical Value_CSW = sqrt(4.6 + ln(t - n))
-        - CUSUM_Sq = max(abs(sum(i=2..j, w_i^2) - (j / m) * sum(i=2..n, w_i^2))) / sqrt(m * hat(eta)^2)
-        - where hat(eta)^2 = sum(w_t^4) / m - (sum(w_t^2) / m)^2
 
-        CUSUM_OLS is the CUSUM of the OLS residuals, the maximum over k, with the p-value
-        P(sup abs(B(s)) > CUSUM) for a Brownian Bridge B (the Kolmogorov distribution).
-        CUSUM_Rec is the CUSUM of the recursive residuals w_t for t = 2, ..., n, with M(t-1) the
-        mean of r_1, ..., r_(t-1) and the maximum over j; its p-value is the probability that a
-        Brownian motion crosses the lines +/- CUSUM * (sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1)).
-        CUSUM_CSW is the Chu-Stinchcombe-White CUSUM on the log price y_t, with hat(sigma_t)^2
-        the mean of the squared changes of y up to t and the maximum over n < t at the last date
-        t; its 5% critical value is taken at that n. CUSUM_Sq is the CUSUM of squares of the
-        m = n - 1 recursive residuals, the maximum over j, with the p-value of the OLS CUSUM (the
-        supremum of a Brownian Bridge); scaling by hat(eta)^2 (Sansó, Aragó and Carrion, 2004)
-        keeps the test valid for fat-tailed returns, where the normal-error version of Brown,
-        Durbin and Evans rejects far too often. Stability is rejected at 5% when the p-value is
-        below 0.05 (or the CUSUM above its critical value).
+        A statistic above the critical value rejects stability: the log price has risen faster than a random walk
+        allows. The test has no p-value. The 5% holds for each date on its own, so over many dates some cross the
+        critical value by chance.
 
-        For more information about the method, see the following papers:
+        The CUSUM of Squares Test (Brown, Durbin and Evans, 1975) asks whether the variance, not the mean, stayed
+        stable: the cumulative sum of the squared recursive residuals grows in a straight line when the variance is
+        constant and bends away from it when the variance changes. Brown, Durbin and Evans scale the deviation from that
+        line for normal errors; for fat-tailed returns that version rejects far too often, and the scaling of Sansó,
+        Aragó and Carrion (2004) by the variance of the squared residuals keeps it valid.
 
-        - Ploberger, W., & Kramer, W. (1992). "The CUSUM Test with OLS Residuals."
-        Econometrica, 60(2), 271-285.
-        - Brown, R.L., Durbin, J. and Evans, J.M. (1975). "Techniques for Testing the
-        Constancy of Regression Relationships over Time." Journal of the Royal Statistical
-        Society, Series B, 37(2), 149-192.
-        - Chu, C.-S.J., Stinchcombe, M. and White, H. (1996). "Monitoring Structural
+        The formula for the CUSUM of Squares Test starts from the recursive residual w_t of every return r_t from the
+        second on: its distance from M(t-1), the mean of the t - 1 returns before it, scaled by the standard error of
+        that forecast, which leaves m = n - 1 residuals:
+
+        - w_t = (r_t - M(t-1)) / sqrt(1 + 1 / (t - 1))
+
+        The variance of the squared residuals, hat(eta)^2, sets the scale:
+
+        - hat(eta)^2 = sum(t=2..n, w_t^4) / m - (sum(t=2..n, w_t^2) / m)^2
+
+        The statistic is the largest distance between the cumulative sum of the squared residuals up to the j-th
+        residual and the straight line j / m of their total:
+
+        - CUSUM_Sq = max(abs(sum(i=2..j+1, w_i^2) - (j / m) * sum(i=2..n, w_i^2))) / sqrt(m * hat(eta)^2)
+
+        Under a constant variance the scaled path behaves like a Brownian bridge, and the p-value is the probability
+        that the largest absolute value of a Brownian bridge exceeds the statistic:
+
+        - P Value = 2 * sum(k=1..Infinity, (-1)^(k-1) * exp(-2 * k^2 * CUSUM_Sq^2))
+
+        A p-value below the significance level rejects a constant variance, and the date of the largest distance points
+        to where it changed. The scaling allows for fat tails but not for volatility clustering, which can still make
+        the test reject more often than the significance level says.
+
+        For more information about the methods, see the following papers:
+
+        - OLS-CUSUM Test: Ploberger, W., & Kramer, W. (1992). "The CUSUM Test with OLS Residuals." Econometrica, 60(2),
+        271-285.
+        - Recursive CUSUM Test, CUSUM of Squares Test: Brown, R.L., Durbin, J. and Evans, J.M. (1975). "Techniques for
+        Testing the Constancy of Regression Relationships over Time." Journal of the Royal Statistical Society, Series
+        B, 37(2), 149-192.
+        - Chu-Stinchcombe-White Test: Chu, C.-S.J., Stinchcombe, M. and White, H. (1996). "Monitoring Structural
         Change." Econometrica, 64(5), 1045-1065.
-        - Sansó, A., Aragó, V. and Carrion, J.L. (2004). "Testing for Changes in the
-        Unconditional Variance of Financial Time Series." Revista de Economía Financiera, 4,
-        32-53.
-        - Homm, U. and Breitung, J. (2012). "Testing for Speculative Bubbles in Stock
-        Markets: A Comparison of Alternative Methods." Journal of Financial Econometrics,
-        10(1), 198-231.
-        - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley,
+        - CUSUM of Squares Test: Sansó, A., Aragó, V. and Carrion, J.L. (2004). "Testing for Changes in the
+        Unconditional Variance of Financial Time Series." Revista de Economía Financiera, 4, 32-53.
+        - Chu-Stinchcombe-White Test: Homm, U. and Breitung, J. (2012). "Testing for Speculative Bubbles in Stock
+        Markets: A Comparison of Alternative Methods." Journal of Financial Econometrics, 10(1), 198-231.
+        - Chu-Stinchcombe-White Test: López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley,
         section 17.3 (17.3.2 for the Chu-Stinchcombe-White test).
 
-        Also known as: CUSUM test, CUSUM of OLS residuals test, Ploberger-Kramer test,
-        recursive CUSUM test, Brown-Durbin-Evans test, Chu-Stinchcombe-White test, CSW CUSUM,
-        CUSUM of squares, CUSUMSQ, variance break test, structural break test.
+        Also known as:
+        - OLS-CUSUM Test: CUSUM test, CUSUM of OLS residuals test, Ploberger-Kramer test, structural break test
+        - Recursive CUSUM Test: CUSUM of recursive residuals, Brown-Durbin-Evans test, recursive CUSUM test
+        - Chu-Stinchcombe-White Test: CSW CUSUM, CSW test, bubble test
+        - CUSUM of Squares Test: CUSUMSQ, CUSUM of squares, variance break test
 
         Referenced against:
-        - statsmodels, breaks_cusumolsresid (CUSUM of the OLS residuals): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_cusumolsresid.html
+        - statsmodels, breaks_cusumolsresid (OLS-CUSUM Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_cusumolsresid.html
 
         Shares similar logic:
-        - statsmodels, recursive_olsresiduals (CUSUM of the recursive residuals): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.recursive_olsresiduals.html
+        - statsmodels, recursive_olsresiduals (Recursive CUSUM Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.recursive_olsresiduals.html
 
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
@@ -1136,9 +1403,9 @@ class DiagnosticsEconometrics:
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
             method (str, optional): The CUSUM test.
-                Options are: "ols" (CUSUM of the OLS residuals), "recursive" (CUSUM of the recursive
-                residuals), "chu_stinchcombe_white" (Chu-Stinchcombe-White CUSUM of the log price),
-                "cusum_of_squares" (CUSUM of squares of the recursive residuals). Defaults to "ols".
+                Options are: "ols" (OLS-CUSUM Test, the OLS residuals), "recursive" (Recursive CUSUM Test,
+                the recursive residuals), "chu_stinchcombe_white" (Chu-Stinchcombe-White Test, the log
+                price), "cusum_of_squares" (CUSUM of Squares Test, the variance). Defaults to "ols".
             time_series (bool, optional): Whether to return the statistic, its critical value and
                 whether stability is rejected per date (method="chu_stinchcombe_white" only, as the
                 other two scale their path with the whole sample). Defaults to False.

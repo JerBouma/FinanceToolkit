@@ -1097,89 +1097,240 @@ class StatisticsEconometrics:
         unpredictable it is, from the sample entropy of Richman and Moorman to the entropies of
         encoded returns of López de Prado, over the full history or a rolling window.
 
-        An entropy is low for a series that repeats itself, trends or is driven by a few
-        cycles, and high for a series that looks like noise. On daily returns, which are close
-        to noise, most entropies sit near their maximum, so they are mainly of use to compare
-        assets or periods with each other (e.g. with `rolling` for a rolling value) rather than
-        as an absolute level.
+        An entropy measures how irregular and unpredictable a series is. It is low for a series that repeats itself,
+        trends or is driven by a few cycles, and high for a series that looks like noise. The entropies come from
+        information theory (Shannon, 1948) and from the study of physiological signals such as heart rate and EEG, where
+        they tell regular rhythms from irregular ones; López de Prado (2018) applies them to financial series as
+        features of how much structure the returns hold. They differ in what they count: matching stretches of values,
+        the order of values, the spread of the power spectrum, or the symbols of encoded returns. On daily returns,
+        which are close to noise, most entropies sit near their maximum, so they are of most use to compare assets or
+        periods with each other, such as a rolling value over time, rather than as an absolute level.
 
-        The methods are as follows (with the default order m = 2 for the sample and
-        approximate entropy and n = 3 for the permutation and SVD entropy):
+        The Sample Entropy (SampEn) of Richman and Moorman (2000) is the negative logarithm of the conditional
+        probability that two stretches of m values that are alike stay alike at the next value. It improves on the
+        Approximate Entropy, which counts every stretch as a match of itself: leaving out these self-matches removes the
+        bias towards regularity in short series and makes the value depend less on the length of the series.
 
-        - Sample (Richman and Moorman, 2000): SampEn = -ln(A / B), with B the number of pairs
-          of templates of m values within a Chebyshev distance of r = tolerance * Std(x) of
-          each other (a template not counted with itself) and A the same for m + 1 values.
-        - Approximate (Pincus, 1991): ApEn = Phi(m) - Phi(m + 1), Phi(m) = Mean(ln C_i(m)),
-          C_i(m) the share of templates within r of template i, itself included.
-        - Permutation (Bandt and Pompe, 2002): H = -Sum(p(pi) * log2(p(pi))) over the ordinal
-          patterns pi of n values `delay` apart, divided by log2(n!) when normalized.
-        - Spectral (Inouye et al., 1991): H = -Sum(p(f) * log2(p(f))), p(f) the power spectrum
-          (the periodogram or Welch's estimate) as shares of the total, divided by log2 of the
-          number of frequencies when normalized.
-        - SVD (Roberts, Penny and Rezek, 1999): H = -Sum(s_k * log2(s_k)), s_k the singular
-          values of the delay embedding of n values as shares of their sum, divided by log2(n)
-          when normalized.
-        - Shannon: the plug-in estimate -Sum(p(w) * log2(p(w))) / L over the words w of L
-          symbols (`word_length`) of the encoded returns, in bits per symbol.
-        - Lempel-Ziv: the number of distinct phrases of the Lempel-Ziv (1978) parsing of the
-          encoded returns divided by their number.
-        - Kontoyiannis (Kontoyiannis et al., 1998): Mean(log2(i + 1) / L_i) over the first half
-          of the encoded returns, L_i one more than the longest match of the symbols from
-          position i with the i symbols before it, in bits per symbol.
-        - Share (Shannon, 1948): H = -Sum(P * log_base(P)), P = x / Sum(x) the values (by
-          default the prices) as shares of their sum, divided by ln(n) of the n values when
-          normalized. It is at its maximum, log(n), when all values are equal and falls as they
-          spread out, so for prices a lower entropy points to a larger move.
+        The formula for the Sample Entropy first sets the tolerance r, a multiple c of the sample standard deviation of
+        the series x (c is 0.2 by default):
 
-        The Shannon, Lempel-Ziv and Kontoyiannis entropy encode the returns into symbols first: binary (1 for a rise, 0 for a
-        fall, returns of 0 left out), by quantile (the decile of the return with 10 bins) or
-        by sigma (the bucket of one standard deviation the return falls in).
+        - r = c * std(x)
+
+        Two templates, the stretches of m values (2 by default) from positions i and j, are alike when their largest
+        distance over the positions k = 0 to m - 1 is at most r:
+
+        - D_m(i, j) = max(abs(x(i + k) - x(j + k)))
+
+        B counts the pairs of different templates of m values that are alike and A the same for m + 1 values, both over
+        the same N - m templates of the N values; the entropy is the negative logarithm of their ratio:
+
+        - SampEn = -ln(A / B)
+
+        A low Sample Entropy means stretches that are alike tend to stay alike, a regular series; a high value an
+        irregular one. It has no unit and depends on m and r, so values are only comparable at the same settings. When
+        no two templates match, as in a very short series, it is undefined.
+
+        The Approximate Entropy (ApEn) of Pincus (1991) is the average logarithmic likelihood that stretches of m values
+        that are alike stay alike at the next value. It was the first regularity statistic built for the short and noisy
+        series of clinical data, where the entropies of dynamical systems theory need far more observations.
+
+        The formula for the Approximate Entropy first sets the tolerance r, a multiple c of the sample standard
+        deviation of the series x (c is 0.2 by default):
+
+        - r = c * std(x)
+
+        Two templates, the stretches of m values (2 by default) from positions i and j, are alike when their largest
+        distance over the positions k = 0 to m - 1 is at most r:
+
+        - D_m(i, j) = max(abs(x(i + k) - x(j + k)))
+
+        C_i(m) is the share of the templates of m values within r of template i, itself included, and Phi(m) the average
+        of their logarithms:
+
+        - Phi(m) = mean(ln(C_i(m)))
+
+        The entropy is the drop in Phi from templates of m values to templates of m + 1 values:
+
+        - ApEn = Phi(m) - Phi(m + 1)
+
+        A low Approximate Entropy means a regular series, a high value an irregular one. Counting every template as a
+        match of itself keeps the logarithms finite but biases the value towards regularity in short series and makes it
+        depend on the length of the series; the Sample Entropy removes that bias.
+
+        The Permutation Entropy of Bandt and Pompe (2002) is the Shannon entropy of the ordinal patterns of a series:
+        the order in which n values tau periods apart rank. It only looks at the order of the values, so it is robust to
+        outliers and to any monotonic transformation of the series, and it is fast to calculate.
+
+        The formula for the Permutation Entropy takes the share p(pi) of the stretches of n values tau periods apart (3
+        values and 1 period by default) that have the ordinal pattern pi, and sums the Shannon entropy over the
+        patterns:
+
+        - H = -sum(p(pi) * log_2(p(pi)))
+
+        Divided by its maximum, the logarithm of the number of possible patterns n!, it lies between 0 and 1:
+
+        - Normalized H = H / log_2(prod(j=1..n, j))
+
+        A trending or repeating series has few patterns and a low entropy; white noise has every pattern equally often
+        and the maximum, 1 when normalized. It ignores the size of the moves, so a series with the same order of values
+        but larger swings has the same entropy.
+
+        The Spectral Entropy of Inouye et al. (1991) is the Shannon entropy of the power spectrum of a series, taken as
+        a probability distribution over the frequencies. It measures how spread out the variance is over cycles of
+        different lengths.
+
+        The formula for the Spectral Entropy turns the one-sided power spectral density P(f) of the demeaned series, the
+        periodogram or Welch's average of periodograms, into shares p(f) of the total power:
+
+        - p(f) = P(f) / sum(P)
+
+        It then sums the Shannon entropy over the frequencies, and divides it by its maximum, the logarithm of the
+        number of frequencies K:
+
+        - H = -sum(p(f) * log_2(p(f)))
+        - Normalized H = H / log_2(K)
+
+        A series whose variance sits in a few cycles has a low Spectral Entropy; white noise, with the same power at
+        every frequency, has the maximum, 1 when normalized. The periodogram is noisy, which raises the entropy of a
+        short series; Welch's estimate smooths it at the cost of frequency resolution.
+
+        The Singular Value Decomposition Entropy (SVD Entropy) of Roberts, Penny and Rezek (1999) is the Shannon entropy
+        of the singular values of the delay embedding of a series. It counts how many independent directions the
+        stretches of n values need: a series driven by one smooth component needs few.
+
+        The formula for the Singular Value Decomposition Entropy takes the singular values sigma_k, k = 1 to n, of the
+        delay embedding, the matrix whose rows are the stretches of n values tau periods apart (3 values and 1 period by
+        default), as shares s_k of their sum:
+
+        - s_k = sigma_k / sum(k=1..n, sigma_k)
+
+        It then sums the Shannon entropy over the shares, and divides it by its maximum, the logarithm of n:
+
+        - H = -sum(k=1..n, s_k * log_2(s_k))
+        - Normalized H = H / log_2(n)
+
+        A series with one dominant singular value, such as a smooth trend, has a low entropy; white noise spreads the
+        singular values evenly and has the maximum, 1 when normalized.
+
+        The Shannon Entropy is the plug-in (maximum likelihood) estimate of the entropy rate of Shannon (1948) of the
+        returns encoded into symbols, as López de Prado (2018) estimates it: the entropy of the words of L symbols, per
+        symbol. The returns become symbols first: binary (1 for a rise and 0 for a fall, returns of 0 left out), by
+        quantile (the decile of the return with 10 bins) or by standard deviation (the bucket of one standard deviation
+        the return falls in).
+
+        The formula for the Shannon Entropy takes the share p(w) of the overlapping words of L symbols (1 by default)
+        that equal the word w, and divides their Shannon entropy by L:
+
+        - H = -sum(p(w) * log_2(p(w))) / L
+
+        It is in bits per symbol: with the binary encoding the maximum is 1 bit, when rises and falls are equally likely
+        and independent. A word length of 1 gives the entropy of the symbols themselves; longer words also capture the
+        dependence between consecutive symbols but need a long series, as the estimate is biased downwards when the
+        words are not each seen many times.
+
+        The Lempel-Ziv Entropy is the number of distinct phrases of the Lempel-Ziv (1978) parsing of the returns encoded
+        into symbols, divided by the number of symbols, as López de Prado (2018) defines it: a measure of how
+        compressible the series of symbols is. The returns become symbols first: binary (1 for a rise and 0 for a fall,
+        returns of 0 left out), by quantile (the decile of the return with 10 bins) or by standard deviation (the bucket
+        of one standard deviation the return falls in).
+
+        The formula for the Lempel-Ziv Entropy cuts the N symbols, from the start, into the shortest phrases not seen
+        before, and counts them as N_phrases:
+
+        - H = N_phrases / N
+
+        A redundant series of symbols is built from few, long phrases and has a low value; a random one needs many short
+        phrases. The value has no unit and depends on the length of the series, so compare series of the same length.
+
+        The Kontoyiannis Entropy of Kontoyiannis, Algoet, Suhov and Wyner (1998) estimates the entropy rate of the
+        returns encoded into symbols from the lengths of the longest matches with the past. It converges to the entropy
+        rate for long series without a model of the dependence between symbols. The returns become symbols first: binary
+        (1 for a rise and 0 for a fall, returns of 0 left out), by quantile (the decile of the return with 10 bins) or
+        by standard deviation (the bucket of one standard deviation the return falls in).
+
+        The formula for the Kontoyiannis Entropy takes, at every position i of the first half of the N symbols, L_i: one
+        more than the length of the longest stretch from position i that also starts in the i symbols before it. The
+        entropy is the average of log_2(i + 1) / L_i:
+
+        - H = mean(log_2(i + 1) / L_i)
+
+        It is in bits per symbol. In a redundant series the matches are long and the entropy low, in a random series
+        short. It runs over the first half of the series only, so it needs a long series.
+
+        The Share Entropy is the Shannon (1948) entropy of the values of a series, by default the prices, taken as
+        shares of their sum: a measure of how evenly the series is spread over the window rather than of the order of
+        its values.
+
+        The formula for the Share Entropy turns the n values x_i into shares P_i of their sum:
+
+        - P_i = x_i / sum(j=1..n, x_j)
+
+        It then sums the Shannon entropy over the shares, with the logarithm to the base b (2 by default, in bits), or
+        divides the entropy in natural logarithms by its maximum, ln(n), when normalized:
+
+        - Share Entropy = -sum(i=1..n, P_i * log_b(P_i))
+        - Normalized Share Entropy = -sum(i=1..n, P_i * ln(P_i)) / ln(n)
+
+        It is at its maximum, the logarithm of n, when all values are equal and falls as they spread out, so for prices
+        a lower entropy points to a larger move within the window. The shares are only probabilities for positive
+        values, such as prices.
 
         For more information, see the following sources:
 
-        - Richman, J.S. & Moorman, J.R. (2000). "Physiological time-series analysis using
-          approximate entropy and sample entropy." American Journal of Physiology - Heart and
-          Circulatory Physiology, 278(6), H2039-H2049.
-        - Pincus, S.M. (1991). "Approximate entropy as a measure of system complexity."
-          Proceedings of the National Academy of Sciences, 88(6), 2297-2301.
-        - Bandt, C. & Pompe, B. (2002). "Permutation entropy: a natural complexity measure for
-          time series." Physical Review Letters, 88(17), 174102.
-        - Inouye, T. et al. (1991). "Quantification of EEG irregularity by use of the entropy of
-          the power spectrum." Electroencephalography and Clinical Neurophysiology, 79(3),
-          204-210.
-        - Roberts, S.J., Penny, W. & Rezek, I. (1999). "Temporal and spatial complexity
-          measures for electroencephalogram based brain-computer interfacing." Medical &
-          Biological Engineering & Computing, 37(1), 93-98.
-        - Kontoyiannis, I., Algoet, P.H., Suhov, Y.M. & Wyner, A.J. (1998). "Nonparametric
-          entropy estimation for stationary processes and random fields, with applications to
-          English text." IEEE Transactions on Information Theory, 44(3), 1319-1327.
-        - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, chapter 18.
+        - Sample Entropy: Richman, J.S. & Moorman, J.R. (2000). "Physiological time-series analysis using approximate
+        entropy and sample entropy." American Journal of Physiology - Heart and Circulatory Physiology, 278(6),
+        H2039-H2049.
+        - Approximate Entropy: Pincus, S.M. (1991). "Approximate entropy as a measure of system complexity." Proceedings
+        of the National Academy of Sciences, 88(6), 2297-2301.
+        - Permutation Entropy: Bandt, C. & Pompe, B. (2002). "Permutation entropy: a natural complexity measure for time
+        series." Physical Review Letters, 88(17), 174102.
+        - Spectral Entropy: Inouye, T. et al. (1991). "Quantification of EEG irregularity by use of the entropy of the
+        power spectrum." Electroencephalography and Clinical Neurophysiology, 79(3), 204-210.
+        - Singular Value Decomposition Entropy: Roberts, S.J., Penny, W. & Rezek, I. (1999). "Temporal and spatial
+        complexity measures for electroencephalogram based brain-computer interfacing." Medical & Biological Engineering
+        & Computing, 37(1), 93-98.
+        - Shannon Entropy, Share Entropy: Shannon, C.E. (1948). "A Mathematical Theory of Communication." Bell System
+        Technical Journal, 27(3), 379-423.
+        - Lempel-Ziv Entropy: Ziv, J. & Lempel, A. (1978). "Compression of individual sequences via variable-rate
+        coding." IEEE Transactions on Information Theory, 24(5), 530-536.
+        - Kontoyiannis Entropy: Kontoyiannis, I., Algoet, P.H., Suhov, Y.M. & Wyner, A.J. (1998). "Nonparametric entropy
+        estimation for stationary processes and random fields, with applications to English text." IEEE Transactions on
+        Information Theory, 44(3), 1319-1327.
+        - Shannon Entropy, Lempel-Ziv Entropy, Kontoyiannis Entropy: López de Prado, M. (2018). "Advances in Financial
+        Machine Learning." Wiley, chapter 18.
 
         Referenced against:
-        - nolds, sampen: https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L699
-        - antropy, sample_entropy: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L740
-        - antropy, app_entropy: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L638
-        - antropy, perm_entropy: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L143
-        - antropy, spectral_entropy: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L315
-        - antropy, svd_entropy: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L437
-
-        - pandas-ta-classic, entropy (share): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/entropy.py#L13
+        - nolds, sampen (Sample Entropy): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L699
+        - antropy, sample_entropy (Sample Entropy): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L740
+        - antropy, app_entropy (Approximate Entropy): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L638
+        - antropy, perm_entropy (Permutation Entropy): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L143
+        - antropy, spectral_entropy (Spectral Entropy): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L315
+        - antropy, svd_entropy (Singular Value Decomposition Entropy): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L437
+        - pandas-ta-classic, entropy (Share Entropy): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/entropy.py#L13
 
         Shares similar logic:
-        - RiskLabAI, plug_in_entropy_estimator: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/entropy_features/plug_in.py#L10
-        - RiskLabAI, lempel_ziv_entropy: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/entropy_features/lempel_ziv.py#L6
-        - RiskLabAI, kontoyiannis_entropy: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/entropy_features/kontoyiannis.py#L57
+        - RiskLabAI, plug_in_entropy_estimator (Shannon Entropy): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/entropy_features/plug_in.py#L10
+        - RiskLabAI, lempel_ziv_entropy (Lempel-Ziv Entropy): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/entropy_features/lempel_ziv.py#L6
+        - RiskLabAI, kontoyiannis_entropy (Kontoyiannis Entropy): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/entropy_features/kontoyiannis.py#L57
 
-        Also known as: SampEn, ApEn, ordinal pattern entropy, spectral entropy, SVD entropy,
-        plug-in entropy, LZ entropy, Kontoyiannis entropy, entropy features, ENTP.
+        Also known as:
+        - Sample Entropy: SampEn
+        - Approximate Entropy: ApEn
+        - Permutation Entropy: ordinal pattern entropy
+        - Spectral Entropy: power spectral entropy
+        - Singular Value Decomposition Entropy: SVD entropy
+        - Shannon Entropy: plug-in entropy, entropy rate, entropy features
+        - Lempel-Ziv Entropy: LZ entropy
+        - Kontoyiannis Entropy: match-length entropy estimator
+        - Share Entropy: ENTP, entropy of prices
 
         Args:
             method (str, optional): The entropy. Options are: "sample" (Sample Entropy),
                 "approximate" (Approximate Entropy), "permutation" (Permutation Entropy),
-                "spectral" (Spectral Entropy), "svd" (SVD Entropy), "shannon" (Shannon entropy
-                rate), "lempel_ziv" (Lempel-Ziv entropy), "kontoyiannis" (Kontoyiannis entropy),
-                "share" (Shannon entropy of the values as shares of their sum). Defaults to
-                "sample".
+                "spectral" (Spectral Entropy), "svd" (Singular Value Decomposition Entropy, SVD),
+                "shannon" (Shannon Entropy, the entropy rate of the encoded returns), "lempel_ziv"
+                (Lempel-Ziv Entropy), "kontoyiannis" (Kontoyiannis Entropy), "share" (Share Entropy,
+                the values as shares of their sum). Defaults to "sample".
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
                 yearly). Defaults to None, which uses "daily".
             column (str | None, optional): The historical data column the entropy is calculated on.
@@ -1245,6 +1396,11 @@ class StatisticsEconometrics:
           nolds and antropy give infinity. Unlike antropy, the tolerance uses the sample standard deviation
           (ddof=1) and includes a distance of exactly r, as in Richman and Moorman.
         - The Shannon entropy counts every overlapping word, the last one included.
+        - In the formulas c is `tolerance`, m and n are `order`, tau is `delay`, L is `word_length` and b
+          is `base`; the normalized forms apply with `normalize`. The power spectrum of the Spectral Entropy
+          is `estimator`: the periodogram, or Welch's estimate with segments of 256 periods and a Hann
+          window. The returns are encoded by `encoding`, with `bins` quantiles for the quantile encoding;
+          the standard deviation encoding counts the buckets from the lowest return.
         - The rolling share entropy, not normalized, agrees with pandas-ta-classic's entropy (window 10, base 2). A
           window with a negative value or a sum of 0 has no share entropy.
 
@@ -1640,56 +1796,72 @@ class StatisticsEconometrics:
         Calculate the spectral density of every series: how much of its variance comes from
         cycles of each length, so a peak marks a cycle in the series.
 
-        The spectral density splits the variance of a series over frequencies, from slow
-        cycles (frequency near 0) to the fastest one that can be seen, every other period
-        (0.5). A frequency f is a cycle of 1 / f periods: 0.25 on quarterly data is a yearly
-        season and 0.02 to 0.17 on quarterly data the business cycle of 1.5 to 12 years. Returns
-        without memory have a flat density; a peak at a frequency shows a cycle, and a density
-        that rises towards 0 shows persistence (see `get_long_memory_test`).
+        The spectral density splits the variance of a series over frequencies, from slow cycles (a frequency near 0) to
+        the fastest one that can be seen, a cycle of two periods (0.5). A frequency f is a cycle of 1 / f periods: 0.25
+        on quarterly data is a yearly season, and 0.02 to 0.17 on quarterly data the business cycle of 1.5 to 12 years.
+        Returns without memory have a flat density, as white noise has the same power at every frequency; a peak at a
+        frequency shows a cycle, and a density that rises towards 0 shows persistence. Where the autocorrelation
+        function shows the dependence of a series lag by lag, the spectral density shows it cycle by cycle.
 
-        The formula for the periodogram (Schuster, 1898) is as follows:
+        The Periodogram of Schuster (1898), introduced to search for hidden periodicities in meteorological data, is the
+        squared size of the discrete Fourier transform of the series at each frequency: how strongly the series
+        correlates with a sine and cosine wave of that frequency.
+
+        The formula for the Periodogram starts from the discrete Fourier transform X_k of the demeaned series x_t, t = 0
+        to n - 1, at the frequency f_k, with i the imaginary unit and pi the circle constant:
 
         - X_k = sum(t=0..n-1, (x_t - bar(x)) * exp(-2 * pi * i * k * t / n))
         - f_k = k / n
+
+        The density at each frequency, for k = 0 to floor(n / 2), is the squared size of the transform, doubled to fold
+        the negative frequencies onto the positive ones:
+
         - P(f_k) = 2 * abs(X_k)^2 / n
 
-        for k = 0, ..., floor(n / 2), with x_t the `column` series (Return by default) and i the
-        imaginary unit. The density is one-sided (the frequency 0 and, for an even n, 0.5 are
-        not doubled), so the density summed over the frequencies and divided by n equals the
-        variance (with n in the denominator).
+        The frequency 0 and, for an even n, 0.5 are not doubled, so the density summed over the frequencies and divided
+        by n equals the variance (with n in the denominator). The Periodogram is unbiased in large samples but noisy:
+        its variance at every frequency does not shrink however long the sample, so a single peak can be chance.
 
-        The formula for Welch's averaged periodogram (Welch, 1967) is as follows:
+        The Welch Method of Welch (1967) averages the periodograms of overlapping segments of the series, each tapered
+        by a window. It trades frequency resolution for a much lower variance, and the fast Fourier transform of short
+        segments made it quick to calculate.
+
+        The formula for the Welch Method first tapers each segment of L values (256 by default) with the Hann window
+        w_t, which falls to zero at both ends of the segment, with pi the circle constant:
 
         - w_t = 0.5 - 0.5 * cos(2 * pi * t / L)
-        - P(f_k) = 2 / (S * sum(t=0..L-1, w_t^2)) * sum(s=1..S, abs(sum(t=0..L-1, w_t * (x_t - bar(x_s)) * exp(-2 * pi * i * k * t / L)))^2)
+
+        It then averages the periodograms of the S segments, which overlap by half, each with its own mean bar(x_s)
+        removed and with i the imaginary unit, scaled by the power of the window:
+
+        - P(f_k) = 2 / (S * sum(t=0..L-1, w_t^2)) * sum(s=1..S, abs(sum(t=0..L-1, w_t * (x_t - bar(x_s)) * exp(-2 * pi *
+          i * k * t / L)))^2)
         - f_k = k / L
 
-        over the S segments of L values (`segment_length`, 256 by default) that overlap by
-        half, each with its mean bar(x_s) removed and tapered by the Hann window w_t.
-
-        The periodogram is unbiased but noisy at every frequency, however long the sample;
-        Welch's estimate trades frequency resolution (1 / L) for a much lower variance.
+        Averaging S segments divides the variance of the estimate by about S, so peaks that stand out are less likely to
+        be chance; the resolution falls to 1 / L, so cycles longer than a segment cannot be seen and close frequencies
+        merge.
 
         For more information, see the following sources:
 
-        - Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
-        - Schuster, A. (1898). "On the investigation of hidden periodicities with application
-          to a supposed 26 day period of meteorological phenomena." Terrestrial Magnetism, 3(1),
-          13-41.
-        - Welch, P.D. (1967). "The use of fast Fourier transform for the estimation of power
-          spectra: A method based on time averaging over short, modified periodograms." IEEE
-          Transactions on Audio and Electroacoustics, 15(2), 70-73.
+        - Periodogram, Welch Method: Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
+        - Periodogram: Schuster, A. (1898). "On the investigation of hidden periodicities with application to a supposed
+        26 day period of meteorological phenomena." Terrestrial Magnetism, 3(1), 13-41.
+        - Welch Method: Welch, P.D. (1967). "The use of fast Fourier transform for the estimation of power spectra: A
+        method based on time averaging over short, modified periodograms." IEEE Transactions on Audio and
+        Electroacoustics, 15(2), 70-73.
 
-        Also known as: power spectrum, spectrum, periodogram, Welch, frequency domain, spectral
-        analysis, cycles.
+        Also known as:
+        - Periodogram: power spectrum, spectrum, spectral density, frequency domain, spectral analysis, cycles
+        - Welch Method: Welch's method, Welch periodogram, averaged periodogram, power spectral density
 
         Referenced against:
-        - scipy, signal.periodogram (periodogram): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.periodogram.html
-        - scipy, signal.welch (Welch): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html
+        - scipy, signal.periodogram (Periodogram): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.periodogram.html
+        - scipy, signal.welch (Welch Method): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.welch.html
 
         Args:
-            method (str, optional): The estimator. Options are: "periodogram" (periodogram), "welch"
-                (Welch's averaged periodogram). Defaults to "periodogram".
+            method (str, optional): The estimator. Options are: "periodogram" (Periodogram, the raw
+                estimate), "welch" (Welch Method, the averaged periodogram). Defaults to "periodogram".
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
                 "daily".
             column (str, optional): The historical data column. Defaults to "Return".
@@ -1712,6 +1884,8 @@ class StatisticsEconometrics:
         - Each series uses its own dates, so series of different lengths have periodograms at
           different frequencies (missing for the others); Welch's estimate with the same segment
           length shares them.
+        - The series x_t is `column` (Return by default) and L is `segment_length`.
+        - `get_long_memory_test` tests the persistence a density rising towards 0 shows.
 
         As an example:
 

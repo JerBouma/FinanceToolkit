@@ -109,168 +109,274 @@ class StationarityEconometrics:
         Calculate a unit root test per asset: whether the prices wander like a random walk or are
         stationary and revert to their mean.
 
-        Six tests are available: the Augmented Dickey-Fuller (ADF) test, the Phillips-Perron
-        (PP) test, the Zivot-Andrews test, which allows for a single structural break at an
-        unknown (endogenously estimated) date, and three tests on the GLS-detrended series of
-        Elliott, Rothenberg and Stock (1996): the DF-GLS test, the point-optimal test and the
-        Ng-Perron tests.
+        A unit root test asks whether a series wanders like a random walk, where every shock moves its level for good,
+        or is stationary and returns to its mean or trend after a shock. The tests share the same null hypothesis, a unit
+        root (a random walk, not mean-reverting), against the alternative that the series is stationary. Testing for it is
+        a standard first step before modelling a price, spread or rate with mean-reverting methods, which assume
+        stationarity, and before regressing one trending series on another, where a unit root in both makes the
+        regression spurious. The tests differ in how they handle autocorrelated errors, structural breaks and the
+        constant and trend, and in their power against a series that reverts only slowly. Not rejecting the unit root
+        does not prove it: on a short sample a slowly reverting series and a random walk are hard to tell apart. The
+        KPSS test swaps the null and the alternative and is the usual complement.
 
-        All six test the same null hypothesis: the series has a unit root (is a random walk,
-        not mean-reverting); the alternative is that it is stationary. This is a standard first
-        step before modeling a price series or spread with mean-reverting methods, since those
-        methods assume stationarity. `get_kpss_test` is the complement with the null and the
-        alternative swapped.
+        The Augmented Dickey-Fuller Test (ADF) is the standard unit root test. Dickey and Fuller (1979) derived the
+        distribution of the t-statistic of the lagged level in a regression of the change of a series on its level,
+        which under a unit root is not the Student-t distribution but lies further to the left. Said and Dickey (1984)
+        augmented that regression with lagged changes, so that the test stays valid when the errors are autocorrelated,
+        as they are for most economic series.
 
-        The ADF test regresses the first difference of the series on its own lagged level and
-        `p` lags of its own first difference. The Phillips-Perron test instead corrects for
-        heteroskedasticity and serial correlation in the errors nonparametrically via a
-        Newey-West long-run variance estimate, rather than by adding lagged-difference terms to
-        the regression, so PP and ADF should broadly agree on the same series.
-
-        The ADF and PP tests assume the deterministic component of the series (its constant
-        and/or trend) is stable throughout the sample. If a series instead has a single one-time
-        break -- e.g. a permanent level shift or a change in trend slope, such as a stock split,
-        spin-off, or a structural shift in the business -- the ordinary ADF test is biased
-        towards not rejecting the unit root even for a genuinely (trend-)stationary series with
-        a break. The Zivot-Andrews test corrects for this by adding a break dummy to the ADF
-        regression and choosing, for each asset, the break date that is most favorable to the
-        stationary alternative -- which is why it needs its own (more negative) critical values
-        rather than the ordinary ADF ones.
-
-        The formula for the Augmented Dickey-Fuller test is as follows:
+        The formula for the Augmented Dickey-Fuller Test starts from a regression, fitted by OLS, of the change of the
+        series on its lagged level, a constant and p lagged changes:
 
         - Delta Y_t = alpha + gamma * Y(t-1) + sum(i=1..p, delta_i * Delta Y(t-i)) + epsilon_t
+
+        The statistic is the t-statistic of gamma, the coefficient of the lagged level, which is 0 under a unit root and
+        negative when the series reverts to its mean:
+
         - ADF = hat(gamma) / SE(hat(gamma))
-        - Default Max Lag = min(ceil(12 * (n / 100)^(1 / 4)), floor((n - 5) / 3))
 
-        with Y_t the `column` level (Adj Close by default) and a constant (the default); the
-        trend version adds a trend beta * t and the version without deterministic terms drops
-        alpha. ADF is compared with MacKinnon (1994, 2010) critical values and p-values. p is
-        the number of lags that minimises the AIC, searched from 0 up to `max_lag`.
+        The number of lagged changes p minimises the Akaike information criterion (AIC), searched from 0 up to a maximum
+        that grows with the number of observations n (Schwert, 1989), capped for short samples:
 
-        The formula for the Phillips-Perron test is as follows:
+        - Max Lag = min(ceil(12 * (n / 100)^(1 / 4)), floor((n - 5) / 3))
+
+        Where Y_t is the level of the series, Delta Y_t its change from the period before, alpha the constant (the trend
+        version adds beta * t, the version without deterministic terms drops alpha), delta_i the coefficients of the
+        lagged changes, epsilon_t the error and SE the standard error. ADF is compared with the critical values and
+        p-values of MacKinnon (1994, 2010). The more negative the statistic, the stronger the evidence of mean
+        reversion: the unit root is rejected when the p-value is below the significance level (0.05 for the 5% level),
+        which is when ADF lies below the critical value. The test has little power against a stationary series close to
+        a unit root, such as a slowly reverting spread, and including a trend the series does not have, or leaving out
+        one it has, distorts it.
+
+        The Phillips-Perron Test (PP) tests the same null hypothesis as the Augmented Dickey-Fuller Test but treats
+        autocorrelated errors differently. Phillips and Perron (1988) keep the plain Dickey-Fuller regression without
+        lagged changes and correct its t-statistic afterwards with a nonparametric estimate of the long-run variance of
+        the errors, which makes the test robust to general forms of autocorrelation and heteroskedasticity without a
+        choice of lagged changes.
+
+        The formula for the Phillips-Perron Test starts from the Dickey-Fuller regression of the level on its own lagged
+        level and a constant, fitted by OLS, and the t-statistic of its slope against 1:
 
         - Y_t = alpha + rho * Y(t-1) + u_t
         - t_rho = (hat(rho) - 1) / SE(hat(rho))
+
+        It then measures the variance of the residuals hat(u_t) in three ways: the short-run variance gamma_0, the
+        variance s^2 corrected for the k coefficients, and the long-run variance lambda^2, which adds the
+        autocovariances gamma_j up to the truncation lag l with weights that decline linearly (Newey and West, 1987):
+
         - gamma_0 = sum(t=1..n, hat(u_t)^2) / n
         - s^2 = sum(t=1..n, hat(u_t)^2) / (n - k)
+        - gamma_j = sum(t=j+1..n, hat(u_t) * hat(u(t-j))) / n
         - lambda^2 = gamma_0 + 2 * sum(j=1..l, (1 - j / (l + 1)) * gamma_j)
-        - where gamma_j = sum(t=j+1..n, hat(u_t) * hat(u(t-j))) / n
-        - Default Lags = floor(12 * (n / 100)^(1 / 4))
+
+        The truncation lag follows the same rule as the maximum lag of the Augmented Dickey-Fuller Test:
+
+        - l = min(ceil(12 * (n / 100)^(1 / 4)), floor((n - 5) / 3))
+
+        The statistic corrects t_rho for the gap between the long-run and the short-run variance, which autocorrelation in
+        the errors opens:
+
         - Z_t = sqrt(gamma_0 / lambda^2) * t_rho - (lambda^2 - gamma_0) / (2 * lambda * s) * n * SE(hat(rho))
 
-        with the regression fitted by OLS on the `column` level (Adj Close by default), with a
-        constant (the default); the trend version adds a trend beta * t. k is the number of
-        coefficients and l = `lags`, with the default above. The p-value is the MacKinnon
-        (1994) approximation of the Dickey-Fuller distribution and the unit root is rejected at
-        5% when it is below 0.05, as in the ADF test; the critical values are the finite-sample
-        MacKinnon (2010) ones for the number of observations.
+        Where Y_t is the level of the series, alpha the constant (the trend version adds beta * t), rho the
+        autoregressive coefficient, SE the standard error and n the number of observations. Under the null Z_t has the
+        same distribution as the ADF statistic: its p-value is the approximation of MacKinnon (1994), its critical
+        values those of MacKinnon (2010), and the unit root is rejected when the p-value is below the significance level
+        (0.05 for the 5% level), the more negative Z_t the stronger the evidence of mean reversion. The Phillips-Perron
+        Test and the Augmented Dickey-Fuller Test should broadly agree on the same series. It shares the low power of the
+        Augmented Dickey-Fuller Test near a unit root, and with strongly negatively autocorrelated errors (a large
+        negative moving-average term) it rejects the unit root far too often (Schwert, 1989).
 
-        The formula for the Zivot-Andrews test is as follows:
+        The Zivot-Andrews Test (ZA) is the Augmented Dickey-Fuller Test with room for one structural break at an unknown
+        date. The ordinary test assumes that the constant and trend of a series stay the same throughout the sample. A
+        series that is stationary around a level or trend that shifted once, through a stock split, a spin-off or a
+        change in the business, then looks like a random walk, and the test is biased towards not rejecting the unit
+        root (Perron, 1989). Perron allowed for a break at a known date; Zivot and Andrews (1992) let the data choose
+        the date, the one most favourable to the stationary alternative, which is why the test has its own, more
+        negative, critical values.
+
+        The formula for the Zivot-Andrews Test adds a break dummy to the ADF regression with a constant and a trend, for
+        a break date T_B:
 
         - Delta Y_t = mu + theta * DU_t + beta * t + alpha * Y(t-1) + sum(i=1..p, c_i * Delta Y(t-i)) + epsilon_t
+
+        It runs this regression for every candidate break date and keeps the smallest t-statistic of alpha, the date
+        most favourable to the stationary alternative:
+
         - ZA = min(hat(alpha) / SE(hat(alpha)))
 
-        with Y_t the `column` level (Adj Close by default) and DU_t 1 after the break date T_B
-        and 0 before it (a level break, the default). A trend break replaces theta * DU_t by
-        gamma * DT_t, with DT_t = t - T_B after the break and 0 before it, and a break in both
-        includes both. ZA takes the minimum over T_B, searching every break date outside the
-        first and last `trim` (15% by default) of the sample. p is the number of lags that
-        minimises the AIC, up to `max_lag` (same default as the ADF test).
+        Where Y_t is the level of the series, Delta Y_t its change, mu the constant, DU_t a dummy that is 1 after the
+        break date T_B and 0 up to it (a break in the level), beta * t the trend, c_i the coefficients of the p lagged
+        changes, epsilon_t the error and SE the standard error. A break in the trend replaces theta * DU_t by
+        gamma * DT_t, with DT_t = t - T_B after the break and 0 up to it, and a break in both includes both. The minimum
+        runs over every break date outside the first and last 15% of the sample. The unit root is rejected when ZA lies
+        below the critical value of Zivot and Andrews (1992), or its p-value below the significance level (0.05 for the
+        5% level), and the selected date estimates where the break happened. Its null hypothesis is a unit root without
+        a break, so a random walk whose level jumped once can also lead it to reject.
 
-        The ADF and PP tests have little power against a stationary series that is close to a
-        unit root, such as a slowly reverting spread or rate. Removing the constant and trend
-        by GLS at a nearby alternative instead of by OLS (Elliott, Rothenberg and Stock, 1996)
-        raises that power close to the best attainable: the DF-GLS test is the ADF test on the
-        GLS-detrended series, the point-optimal test compares how well a random walk and that
-        nearby alternative fit, and the Ng-Perron tests modify the Phillips-Perron statistics on
-        the GLS-detrended series and choose the lags by a modified AIC, which keeps their size
-        when the errors are strongly autocorrelated.
+        The DF-GLS Test of Elliott, Rothenberg and Stock (1996) is the Augmented Dickey-Fuller Test on a series whose
+        constant and trend were removed by generalised least squares (GLS) instead of OLS. The ordinary tests have
+        little power against a stationary series that is close to a unit root, such as a slowly reverting spread or
+        rate. Elliott, Rothenberg and Stock showed that estimating the constant and trend on quasi-differences, at a
+        nearby stationary alternative, raises that power close to the best attainable.
 
-        The GLS detrending used by the last three tests is as follows:
+        The formula for the DF-GLS Test starts from the quasi-differences of the series at the local alternative
+        bar(alpha), with bar(c) = -7 with a constant and -13.5 with a constant and trend:
 
-        - ᾱ = 1 + c̄ / T, with c̄ = -7 with a constant and -13.5 with a constant and trend
-        - y_ᾱ = (y₁, y₂ - ᾱ·y₁, ..., y_T - ᾱ·y_T₋₁) and zₜ = 1 or (1, t) quasi-differenced alike
-        - δ̂ = the OLS coefficients of y_ᾱ on z_ᾱ, with S(ᾱ) its residual sum of squares, and S(1) the
-          same at ᾱ = 1
-        - ỹₜ = yₜ - zₜ'δ̂
+        - bar(alpha) = 1 + bar(c) / T
+        - y_{alpha,1} = y_1
+        - y_{alpha,t} = y_t - bar(alpha) * y(t-1)
 
-        The formula for the DF-GLS test is as follows:
+        The deterministic terms z_t (1, or 1 and t with a trend) are quasi-differenced alike into Z_alpha, the OLS
+        regression of the quasi-differenced series Y_alpha on them estimates their coefficients, and the detrended series
+        is the series minus these terms:
+
+        - hat(delta) = (Z_alpha' * Z_alpha)^(-1) * Z_alpha' * Y_alpha
+        - y_{d,t} = y_t - z_t' * hat(delta)
+
+        The statistic is the t-statistic of the ADF regression without deterministic terms on the detrended series:
 
         - Delta y_{d,t} = gamma * y_d(t-1) + sum(i=1..p, delta_i * Delta y_d(t-i)) + epsilon_t
         - DF GLS = hat(gamma) / SE(hat(gamma))
 
-        with y_d the GLS-detrended series, the regression without deterministic terms and
-        p = `lags` or chosen by the AIC up to `max_lag` as in the ADF test. With a constant the
-        p-value and critical values are MacKinnon's (1994, 2010) for the Dickey-Fuller test
-        without deterministic terms; with a trend the critical values are those of Elliott,
-        Rothenberg and Stock (1996), Table I, and there is no p-value.
+        Where y_t is the level of the series, T the number of observations, delta_i the coefficients of the p lagged
+        changes, chosen by the AIC as in the Augmented Dickey-Fuller Test, epsilon_t the error and SE the standard
+        error. The unit root is rejected when the statistic lies below the critical value, or its p-value below the
+        significance level (0.05 for the 5% level). With a constant the p-value and critical values are those of
+        MacKinnon (1994, 2010) for the Dickey-Fuller test without deterministic terms; with a trend the critical values
+        come from Elliott, Rothenberg and Stock (1996), Table I, and there is no p-value. Its power gain is largest for a
+        series that is only just stationary; like the Augmented Dickey-Fuller Test it rejects too often when the errors
+        have a large negative moving-average term.
 
-        The formula for the point-optimal test is as follows:
+        The ERS Point Optimal Test of Elliott, Rothenberg and Stock (1996) compares how well a random walk and a nearby
+        stationary alternative fit the series. Where the other tests measure the coefficient of the lagged level, it
+        takes the ratio of the residual variances of the two fits, the test that is most powerful against that one
+        alternative, and close to the most powerful against the others.
+
+        The formula for the ERS Point Optimal Test starts from the quasi-differences of the series at the local
+        alternative bar(alpha), with bar(c) = -7 with a constant and -13.5 with a constant and trend:
+
+        - bar(alpha) = 1 + bar(c) / T
+        - y_{alpha,1} = y_1
+        - y_{alpha,t} = y_t - bar(alpha) * y(t-1)
+
+        The deterministic terms z_t (1, or 1 and t with a trend) are quasi-differenced alike into Z_alpha, and the OLS
+        regression of the quasi-differenced series Y_alpha on them gives the residual sum of squares S(bar(alpha)); S(1)
+        is the same at bar(alpha) = 1, the random walk:
+
+        - hat(delta) = (Z_alpha' * Z_alpha)^(-1) * Z_alpha' * Y_alpha
+        - S(bar(alpha)) = U' * U
+        - where U = Y_alpha - Z_alpha * hat(delta)
+
+        The long-run variance omega^2 of the errors comes from an autoregression of the changes, fitted by OLS with k
+        lagged changes:
 
         - Delta y_t = mu + beta * t + b_0 * y(t-1) + sum(j=1..k, b_j * Delta y(t-j)) + e_t
+        - hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
         - hat(omega)^2 = hat(sigma)^2 / (1 - sum(j=1..k, hat(b_j)))^2
-        - where hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
+
+        The statistic compares the two residual sums of squares, scaled by that long-run variance:
+
         - P_T = (S(bar(alpha)) - bar(alpha) * S(1)) / hat(omega)^2
 
-        with the autoregression fitted by OLS, the trend beta * t only with a trend, k = `lags`
-        or chosen by the AIC up to `max_lag` and m the coefficients. P_T rejects the unit root
-        when it is below the critical values of Elliott, Rothenberg and Stock (1996), Table I.
+        Where y_t is the level of the series, T and n the number of observations, beta * t the trend (only in the trend
+        version), k the lagged changes, chosen by the AIC as in the Augmented Dickey-Fuller Test, and m the number of
+        coefficients of the autoregression. A small P_T means the stationary alternative fits nearly as well as the random
+        walk: the unit root is rejected when P_T lies below the critical value of Elliott, Rothenberg and Stock (1996),
+        Table I. Only critical values are published, so there is no p-value. Like the DF-GLS Test it has high power for a
+        series that is only just stationary, and its long-run variance estimate makes it sensitive to the lag choice.
 
-        The formula for the Ng-Perron tests is as follows:
+        The Ng-Perron Test of Ng and Perron (2001) is a set of four statistics, MZ_alpha, MZ_t, MSB and MP_T, that modify
+        the Phillips-Perron statistics and apply them to the GLS-detrended series of Elliott, Rothenberg and Stock (1996).
+        The unit root tests with good power reject far too often when the errors have a large negative moving-average
+        term; Ng and Perron combined GLS detrending with a modified information criterion for the lag length, which keeps
+        the size close to the nominal level in that case while keeping the power.
 
-        - kappa = sum(t=2..T, y_d(t-1)^2) / T^2
+        The formula for the Ng-Perron Test starts from the GLS-detrended series y_d: the series minus its constant (and
+        trend), estimated on quasi-differences at the local alternative bar(alpha), with bar(c) = -7 with a constant and
+        -13.5 with a constant and trend:
+
+        - bar(alpha) = 1 + bar(c) / T
+        - y_{alpha,t} = y_t - bar(alpha) * y(t-1)
+        - hat(delta) = (Z_alpha' * Z_alpha)^(-1) * Z_alpha' * Y_alpha
+        - y_{d,t} = y_t - z_t' * hat(delta)
+
+        An autoregression of the changes of the detrended series with k lagged changes gives the long-run variance
+        s_AR^2, and kappa sums the squared lagged levels:
+
         - Delta y_{d,t} = b_0 * y_d(t-1) + sum(j=1..k, b_j * Delta y_d(t-j)) + e_t
         - s_AR^2 = hat(sigma_k)^2 / (1 - sum(j=1..k, hat(b_j)))^2
+        - kappa = sum(t=2..T, y_d(t-1)^2) / T^2
+
+        The four statistics combine the last detrended value, kappa and s_AR^2 (the first MP_T with a constant, the
+        second with a trend):
+
         - MZ_alpha = (y_{d,T}^2 / T - s_AR^2) / (2 * kappa)
         - MSB = sqrt(kappa / s_AR^2)
         - MZ_t = MZ_alpha * MSB
         - MP_T = (bar(c)^2 * kappa - bar(c) * y_{d,T}^2 / T) / s_AR^2
         - MP_T = (bar(c)^2 * kappa + (1 - bar(c)) * y_{d,T}^2 / T) / s_AR^2
-        - MAIC(k) = ln(hat(sigma_k)^2) + 2 * (tau(k) + k) / (T - k_max)
-        - tau(k) = hat(b_0)^2 * sum(y_d(t-1)^2) / hat(sigma_k)^2
 
-        with y_d the GLS-detrended series. The first MP_T is with a constant, the second with a
-        trend. k minimises MAIC(k), every k up to k_max = `max_lag` fitted on the same sample.
-        All four reject the unit root below the asymptotic critical values of Ng and Perron
-        (2001), Table 1; the rejection flag follows MZ_t.
+        The lag length k minimises the modified AIC, with every k up to the maximum k_max fitted on the same sample:
+
+        - tau(k) = hat(b_0)^2 * sum(y_d(t-1)^2) / hat(sigma_k)^2
+        - MAIC(k) = ln(hat(sigma_k)^2) + 2 * (tau(k) + k) / (T - k_max)
+
+        Where y_t is the level of the series, T the number of observations, z_t the deterministic terms (1, or 1 and t
+        with a trend) and Z_alpha and Y_alpha their quasi-differences and those of the series, b_j the coefficients and
+        hat(sigma_k)^2 the residual variance of the autoregression with k lags. All four statistics reject the unit root
+        when they lie below the asymptotic critical values of Ng and Perron (2001), Table 1, and only critical values
+        are published, so there are no p-values. The four usually agree; MZ_t is the counterpart of the ADF statistic.
 
         For more information about the methods, see the following papers:
 
-        - Dickey, D.A. and Fuller, W.A. (1979). "Distribution of the Estimators for
-        Autoregressive Time Series with a Unit Root." Journal of the American Statistical
-        Association, 74(366a), 427-431.
-        - Phillips, P.C.B., & Perron, P. (1988). "Testing for a Unit Root in Time Series
+        - Augmented Dickey-Fuller Test: Dickey, D.A. and Fuller, W.A. (1979). "Distribution of the Estimators for
+        Autoregressive Time Series with a Unit Root." Journal of the American Statistical Association, 74(366a),
+        427-431.
+        - Augmented Dickey-Fuller Test: Said, S.E. and Dickey, D.A. (1984). "Testing for Unit Roots in
+        Autoregressive-Moving Average Models of Unknown Order." Biometrika, 71(3), 599-607.
+        - Augmented Dickey-Fuller Test, Phillips-Perron Test, DF-GLS Test: MacKinnon, J.G. (1994). "Approximate
+        Asymptotic Distribution Functions for Unit-Root and Cointegration Tests." Journal of Business & Economic
+        Statistics, 12(2), 167-176.
+        - Augmented Dickey-Fuller Test, Phillips-Perron Test: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte
+        Carlo Investigation." Journal of Business & Economic Statistics, 7(2), 147-159.
+        - Phillips-Perron Test: Phillips, P.C.B., & Perron, P. (1988). "Testing for a Unit Root in Time Series
         Regression." Biometrika, 75(2), 335-346.
-        - Zivot, E., & Andrews, D.W.K. (1992). "Further Evidence on the Great Crash,
-        the Oil-Price Shock, and the Unit-Root Hypothesis." Journal of Business &
-        Economic Statistics, 10(3), 251-270.
-        - Perron, P. (1989). "The Great Crash, the Oil Price Shock, and the Unit Root
+        - Phillips-Perron Test: Newey, W.K. and West, K.D. (1987). "A Simple, Positive Semi-Definite,
+        Heteroskedasticity and Autocorrelation Consistent Covariance Matrix." Econometrica, 55(3), 703-708.
+        - Zivot-Andrews Test: Zivot, E., & Andrews, D.W.K. (1992). "Further Evidence on the Great Crash,
+        the Oil-Price Shock, and the Unit-Root Hypothesis." Journal of Business & Economic Statistics, 10(3), 251-270.
+        - Zivot-Andrews Test: Perron, P. (1989). "The Great Crash, the Oil Price Shock, and the Unit Root
         Hypothesis." Econometrica, 57(6), 1361-1401.
-        - Elliott, G., Rothenberg, T.J. and Stock, J.H. (1996). "Efficient Tests for an
-        Autoregressive Unit Root." Econometrica, 64(4), 813-836.
-        - Ng, S. and Perron, P. (2001). "Lag Length Selection and the Construction of Unit Root
+        - DF-GLS Test, ERS Point Optimal Test, Ng-Perron Test: Elliott, G., Rothenberg, T.J. and Stock, J.H. (1996).
+        "Efficient Tests for an Autoregressive Unit Root." Econometrica, 64(4), 813-836.
+        - Ng-Perron Test: Ng, S. and Perron, P. (2001). "Lag Length Selection and the Construction of Unit Root
         Tests with Good Size and Power." Econometrica, 69(6), 1519-1554.
 
-        Also known as: ADF test, augmented Dickey-Fuller test, PP test, Z_t test, ZA test,
-        structural break unit root test, DF-GLS test, ERS test, point-optimal test, P_T test,
-        Ng-Perron test, MZa, MZt, MSB, MPT, stationarity test, mean reversion test, random walk
-        test, trending or mean-reverting.
+        Also known as:
+        - Augmented Dickey-Fuller Test: ADF test, augmented Dickey-Fuller test, Dickey-Fuller test, unit root test,
+        stationarity test, mean reversion test, random walk test, trending or mean-reverting
+        - Phillips-Perron Test: PP test, Z_t test
+        - Zivot-Andrews Test: ZA test, structural break unit root test
+        - DF-GLS Test: DFGLS, ERS DF-GLS test, GLS-detrended Dickey-Fuller test
+        - ERS Point Optimal Test: ERS test, point-optimal test, P_T test
+        - Ng-Perron Test: Ng-Perron tests, MZa, MZt, MSB, MPT, modified unit root tests
 
         Referenced against:
-        - statsmodels, adfuller (Augmented Dickey-Fuller test): https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.adfuller.html
-        - arch, PhillipsPerron (Phillips-Perron test): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.PhillipsPerron.html
-        - arch, DFGLS (DF-GLS test): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.DFGLS.html
+        - statsmodels, adfuller (Augmented Dickey-Fuller Test): https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.adfuller.html
+        - arch, PhillipsPerron (Phillips-Perron Test): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.PhillipsPerron.html
+        - arch, DFGLS (DF-GLS Test): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.DFGLS.html
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
                 "daily".
             column (str, optional): The historical data column to test. Defaults to "Adj Close".
             method (str, optional): The test. Options are: "augmented_dickey_fuller" (Augmented
-            Dickey-Fuller test), "phillips_perron" (Phillips-Perron test), "zivot_andrews"
-            (Zivot-Andrews test with a structural break), "dickey_fuller_gls" (DF-GLS test),
-            "ers_point_optimal" (point-optimal test of Elliott, Rothenberg and Stock), "ng_perron"
-            (Ng-Perron tests). Defaults to "augmented_dickey_fuller".
+            Dickey-Fuller Test), "phillips_perron" (Phillips-Perron Test), "zivot_andrews"
+            (Zivot-Andrews Test, with a structural break), "dickey_fuller_gls" (DF-GLS Test),
+            "ers_point_optimal" (ERS Point Optimal Test), "ng_perron" (Ng-Perron Test, four
+            statistics). Defaults to "augmented_dickey_fuller".
             regression (str, optional): Which deterministic terms to include. For
             "augmented_dickey_fuller" one of "n" (none), "c" (constant) or "ct" (constant and trend);
             for "phillips_perron", "dickey_fuller_gls", "ers_point_optimal" and "ng_perron" one of
@@ -315,7 +421,19 @@ class StationarityEconometrics:
 
         Notes:
         - The method retrieves historical price data based on the specified `period` and runs the
-        chosen test for each asset in the Toolkit instance.
+        chosen test for each asset in the Toolkit instance, on the level of `column` (Adj Close by
+        default).
+        - `regression` sets the deterministic terms: a constant by default, a constant and trend with
+        "ct", and none with "n" (the Augmented Dickey-Fuller Test only). For the Zivot-Andrews Test it
+        sets the break instead: the level ("c"), the trend ("t") or both ("ct").
+        - The lag searches run up to `max_lag`, or the rule above when it is not given; `lags` sets the
+        Phillips-Perron truncation lag, or a fixed number of lagged changes for the DF-GLS Test and the
+        ERS Point Optimal Test.
+        - The Zivot-Andrews break search leaves out the first and last `trim` (0.15 by default) of the
+        sample, and selects the lag length once, reusing it for every break date. Its p-value is the
+        approximation that statsmodels' zivot_andrews gives.
+        - The Ng-Perron Test reports MZa, MZt, MSB and MPT with their 5% critical values, and its
+        rejection flag follows MZ_t.
         - The Phillips-Perron p-value is MacKinnon's (1994) approximation and its critical values the
         finite-sample MacKinnon (2010) ones.
         - The DF-GLS lag search follows the ADF test (the AIC on the sample of the largest lag), so
@@ -563,102 +681,138 @@ class StationarityEconometrics:
         Calculate the Engle-Granger test for every ordered pair of tickers: whether the two prices
         are cointegrated, held together by a long-run equilibrium so that the spread reverts.
 
-        Two individually non-stationary series (e.g. two stock prices, each following a
-        random walk) are cointegrated if some linear combination of them is stationary,
-        i.e. they share a long-run equilibrium relationship even though each wanders on
-        its own in the short run. This is the classic statistical foundation for
-        pairs-trading: if two assets are cointegrated, deviations of the spread from its
-        equilibrium level tend to revert, making the spread itself tradeable.
+        Two individually non-stationary series, such as two stock prices that each follow a random walk, are
+        cointegrated if some linear combination of them is stationary: they share a long-run equilibrium even though each
+        wanders on its own in the short run. This is the statistical foundation of pairs trading. If two assets are
+        cointegrated, the spread between them reverts to its equilibrium level, so the spread itself can be traded, with
+        the slope of the regression of one price on the other as the hedge ratio. A residual-based test of cointegration
+        asks whether the residual of that regression, the spread, has a unit root (no cointegration, the null
+        hypothesis) or is stationary (cointegration, the alternative). The result depends on which ticker is the
+        dependent one, so the two orderings of a pair can disagree; the Johansen test treats the pair without that
+        choice. Cointegration found in one window often breaks down in the next, so a relation is usually tested again on
+        a later sample before it is relied on.
 
-        In pairs trading the slope of the regression of the dependent on the independent
-        ticker is the hedge ratio, and its residual is the spread that is traded.
-        Cointegration found in one window often breaks down in the next, so the relationship
-        is usually tested again on a later sample before it is relied on. The result depends
-        on which ticker is the dependent one, so the two orderings can disagree;
-        `get_johansen_cointegration` tests the pair without that choice.
+        The Engle-Granger Test (EG) is the two-step test of Engle and Granger (1987): estimate the long-run relation by
+        OLS, then run an Augmented Dickey-Fuller test on its residuals. It is the simplest and most widely used test of
+        cointegration between two series. Because the residuals come from a fitted regression, which makes them look as
+        stationary as possible, the statistic needs its own, more negative, critical values instead of those of the
+        ordinary unit root test.
 
-        Two further residual-based tests are available. The Phillips-Ouliaris tests correct the
-        serial correlation of the residuals nonparametrically, with a long-run variance, instead
-        of with lagged differences, and add two statistics (P̂u and P̂z) that compare the
-        variance of the spread with its long-run variance. The Gregory-Hansen test allows the
-        long-run relation to shift once at an unknown date: a pair whose hedge ratio or level
-        changed (a merger, a change in index weights, a new regime) looks not cointegrated to
-        the Engle-Granger test, while it is cointegrated before and after the shift.
-
-        The formula for the Engle-Granger test is as follows:
+        The formula for the Engle-Granger Test starts with the OLS regression of the dependent price on the independent
+        one, whose residual u_t is the spread:
 
         - A_t = alpha + beta * B_t + u_t
+
+        It then runs an ADF regression without a constant on these residuals and takes the t-statistic of their lagged
+        level:
+
         - Delta u_t = gamma * u(t-1) + sum(i=1..p, delta_i * Delta u(t-i)) + epsilon_t
         - EG = hat(gamma) / SE(hat(gamma))
 
-        Step 1 is the OLS regression of the dependent on the independent `column` level (Adj
-        Close by default); Step 2 an ADF regression without constant on its residuals u_t. EG is
-        compared with the MacKinnon (1994, 2010) cointegration critical values and p-values for
-        two variables. p is the number of lags that minimises the AIC, up to `max_lag` (same
-        default as `get_unit_root_test`).
+        Where A_t and B_t are the prices of the dependent and the independent ticker, alpha the constant, beta the hedge
+        ratio, Delta u_t the change of the residual, delta_i the coefficients of the p lagged changes (chosen by the
+        Akaike information criterion, AIC), epsilon_t the error and SE the standard error. EG is compared with the
+        cointegration critical values and p-values of MacKinnon (1994, 2010) for two variables. The more negative EG,
+        the faster the spread reverts: no cointegration is rejected when the p-value is below the significance level
+        (0.05 for the 5% level). The test inherits the low power of the unit root test, so a slowly reverting spread is
+        often not recognised as cointegrated on a short sample, and the hedge ratio's OLS standard errors are not valid
+        for inference.
 
-        The formula for the Phillips-Ouliaris tests is as follows:
+        The Phillips-Ouliaris Test (PO) is the residual-based test of Phillips and Ouliaris (1990), which corrects the
+        autocorrelation of the residuals nonparametrically, with a long-run variance, as the Phillips-Perron test does
+        for a single series, instead of with lagged differences. It adds two statistics, P_u and P_z, that compare the
+        variance of the spread with its long-run variance; P_z does not depend on which ticker is the dependent one.
+
+        The formula for the Phillips-Ouliaris Test starts from the residuals u_t of the OLS regression of the dependent
+        on the independent price, A_t = alpha + beta * B_t + u_t, and fits a first-order autoregression to them by OLS:
 
         - u_t = hat(rho) * u(t-1) + k_t
         - s_k^2 = sum(k_t^2) / n
+
+        The statistics Z_t and Z_alpha correct the t-statistic and the normalised coefficient of that autoregression with
+        the long-run variance s_l^2 of its residuals k_t:
+
         - Z_t = (hat(rho) - 1) * sqrt(sum(u(t-1)^2)) / s_l - 0.5 * (s_l^2 - s_k^2) / (s_l * sqrt(sum(u(t-1)^2) / n^2))
         - Z_alpha = n * (hat(rho) - 1) - 0.5 * (s_l^2 - s_k^2) / (sum(u(t-1)^2) / n^2)
+
+        The variance ratio statistics take the long-run covariance hat(Omega) of the residuals xi_t of a first-order
+        vector autoregression of the pair z_t:
+
         - z_t = c + Pi * z(t-1) + xi_t
         - omega_c = hat(omega_{1,1}) - hat(omega_{1,2})^2 / hat(omega_{2,2})
         - M = sum(z_{d,t} * z_{d,t}') / T
         - P_u = n * omega_c / (sum(u_t^2) / T)
         - P_z = n * Tr(hat(Omega) * M^(-1))
 
-        with the autoregression fitted by OLS on the residuals u_t of Step 1, n = T - 1 and s_l^2
-        the Newey-West long-run variance of k_t with truncation lag l = `lags`. Z_t takes the
-        MacKinnon p-value and critical values of the Engle-Granger test. hat(Omega) is the
-        long-run covariance of the residuals xi_t of the autoregression of the pair
-        z_t = (A_t, B_t)', with elements hat(omega_{i,j}), M uses the demeaned pair z_{d,t} and
-        Tr is the trace. Z_alpha rejects below, P_u and P_z above the asymptotic critical values
-        of Phillips and Ouliaris (1990) for one regressor with a constant.
+        Where A_t and B_t are the two prices, z_t the pair of both, z_{d,t} the pair demeaned, T the number of
+        observations and n = T - 1, s_l^2 the Newey-West long-run variance of k_t with truncation lag l,
+        hat(omega_{i,j}) the elements of hat(Omega), omega_c the long-run variance of the dependent price given the
+        independent one, c and Pi the coefficients of the vector autoregression and Tr the trace. Z_t takes the
+        MacKinnon p-value and critical values of the Engle-Granger Test. Z_alpha rejects no cointegration below, P_u and
+        P_z above the asymptotic critical values of Phillips and Ouliaris (1990) for one regressor with a constant. The
+        statistics are robust to general autocorrelation of the spread, but like the Phillips-Perron test they are
+        sensitive to strongly negative autocorrelation and to the choice of the truncation lag.
 
-        The formula for the Gregory-Hansen test is as follows:
+        The Gregory-Hansen Test is the residual-based test of Gregory and Hansen (1996) that allows the long-run relation
+        to shift once at an unknown date. A pair whose level or hedge ratio changed, through a merger, a change in index
+        weights or a new regime, looks not cointegrated to the Engle-Granger Test, while it is cointegrated before and
+        after the shift. The test searches every candidate date for the break that makes the residuals most stationary.
+
+        The formula for the Gregory-Hansen Test defines, for a break date T_B, a dummy phi_t that switches on from the
+        break:
 
         - phi_t = 1 if t >= T_B
         - phi_t = 0 if t < T_B
+
+        It fits one of three regressions by OLS, a level shift, a level shift with a trend or a regime shift of both the
+        level and the hedge ratio:
+
         - A_t = mu_1 + mu_2 * phi_t + alpha * B_t + e_t
         - A_t = mu_1 + mu_2 * phi_t + beta * t + alpha * B_t + e_t
         - A_t = mu_1 + mu_2 * phi_t + alpha_1 * B_t + alpha_2 * B_t * phi_t + e_t
+
+        For every break date it computes the ADF statistic and the Phillips-Ouliaris Z_t and Z_alpha of the residuals
+        e_t and keeps the smallest of each:
+
         - ADF_star = min(ADF(T_B))
         - Z_{t,star} = min(Z_t(T_B))
         - Z_{alpha,star} = min(Z_alpha(T_B))
 
-        for every break date T_B outside the first and last `trim` (15% by default) of the
-        sample. The three regressions are the level shift, the level shift with trend and the
-        regime shift. ADF_star, Z_{t,star} and Z_{alpha,star} (ADF*, Zt* and Z alpha*) are the
-        smallest ADF statistic (as in Step 2, with the lags chosen once on the residuals without
-        a break), Z_t and Z_alpha of the residuals over the break dates, rejecting no
-        cointegration below the critical values of Gregory and Hansen (1996); the rejection flag
-        and the break date follow ADF_star.
+        Where A_t and B_t are the two prices, mu_1 the level before the break and mu_2 its shift, alpha the hedge ratio
+        (alpha_1 before and alpha_1 + alpha_2 after the break in the regime shift), beta * t the trend and e_t the
+        residual. The minimum runs over every break date outside the first and last 15% of the sample. ADF_star,
+        Z_{t,star} and Z_{alpha,star} (ADF*, Zt* and Z alpha*) reject no cointegration below the critical values of
+        Gregory and Hansen (1996), and the date of the minimum estimates the break. Only critical values are published, so
+        there are no p-values. A rejection does not by itself show that a break occurred: the test also rejects for a pair
+        that is cointegrated without a break, where the Engle-Granger Test suffices.
 
         For more information about the methods, see the following papers:
 
-        - Engle, R.F. and Granger, C.W.J. (1987). "Co-integration and Error Correction:
+        - Engle-Granger Test: Engle, R.F. and Granger, C.W.J. (1987). "Co-integration and Error Correction:
         Representation, Estimation, and Testing." Econometrica, 55(2), 251-276.
-        - Phillips, P.C.B. and Ouliaris, S. (1990). "Asymptotic Properties of Residual Based
+        - Engle-Granger Test, Phillips-Ouliaris Test: MacKinnon, J.G. (1994). "Approximate Asymptotic Distribution
+        Functions for Unit-Root and Cointegration Tests." Journal of Business & Economic Statistics, 12(2), 167-176.
+        - Phillips-Ouliaris Test: Phillips, P.C.B. and Ouliaris, S. (1990). "Asymptotic Properties of Residual Based
         Tests for Cointegration." Econometrica, 58(1), 165-193.
-        - Gregory, A.W. and Hansen, B.E. (1996). "Residual-Based Tests for Cointegration in
+        - Gregory-Hansen Test: Gregory, A.W. and Hansen, B.E. (1996). "Residual-Based Tests for Cointegration in
         Models with Regime Shifts." Journal of Econometrics, 70(1), 99-126.
 
-        Also known as: EG test, residual-based cointegration test, pairs-trading test,
-        Phillips-Ouliaris test, PO test, Pu, Pz, Gregory-Hansen test, cointegration with a
-        structural break, regime shift cointegration.
+        Also known as:
+        - Engle-Granger Test: EG test, Engle-Granger cointegration test, residual-based cointegration test, pairs-trading
+        test
+        - Phillips-Ouliaris Test: PO test, Phillips-Ouliaris cointegration test, Pu, Pz
+        - Gregory-Hansen Test: GH test, cointegration with a structural break, regime shift cointegration
 
         Referenced against:
-        - statsmodels, coint (Engle-Granger test): https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.coint.html
-        - arch, phillips_ouliaris (Phillips-Ouliaris tests): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html
+        - statsmodels, coint (Engle-Granger Test): https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.coint.html
+        - arch, phillips_ouliaris (Phillips-Ouliaris Test): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.cointegration.phillips_ouliaris.html
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
                 "daily".
             column (str, optional): The historical data column to test. Defaults to "Adj Close".
-            method (str, optional): The test. Options are: "engle_granger" (Engle-Granger test),
-            "phillips_ouliaris" (Phillips-Ouliaris tests), "gregory_hansen" (Gregory-Hansen test
+            method (str, optional): The test. Options are: "engle_granger" (Engle-Granger Test),
+            "phillips_ouliaris" (Phillips-Ouliaris Test), "gregory_hansen" (Gregory-Hansen Test,
             with a structural break). Defaults to "engle_granger".
             regression (str, optional): The break model of "gregory_hansen"; not used by the other
             methods. Options are: "c" (level shift), "ct" (level shift with trend), "cs" (regime
@@ -693,7 +847,15 @@ class StationarityEconometrics:
 
         Notes:
         - The method retrieves historical price data based on the specified `period` for every
-        ticker in the Toolkit instance and runs the chosen test on every ordered pair.
+        ticker in the Toolkit instance and runs the chosen test on every ordered pair, on the level
+        of `column` (Adj Close by default).
+        - The ADF lag search on the residuals runs up to `max_lag`, by default the Schwert (1989) rule
+        capped at (n - 5) // 3; `lags` sets the truncation lag of the Phillips-Ouliaris long-run
+        variances and of Zt* and Z alpha* of the Gregory-Hansen Test.
+        - The Gregory-Hansen Test fits the level shift by default; `regression` selects the level
+        shift with trend ("ct") or the regime shift ("cs"). Its break search leaves out the first and
+        last `trim` (0.15 by default) of the sample, chooses the ADF lags once on the residuals without
+        a break, and its rejection flag and break date follow ADF*.
         - The Phillips-Ouliaris Ẑt and Ẑα differ from arch's by up to about 0.3%, as arch scales
         some of the sample moments by T where the paper's formulas above use n = T - 1; P̂u and P̂z
         are equal.
@@ -909,70 +1071,132 @@ class StationarityEconometrics:
         hedge ratio of one price on another, estimated efficiently and with standard errors that
         are valid when the prices are cointegrated.
 
-        The OLS slope of one cointegrated price on another is consistent, but its standard
-        errors and t-statistics are not valid: the regression errors are autocorrelated and
-        correlated with the shocks of the regressor. Three estimators correct this. Dynamic OLS
-        adds leads and lags of the differenced regressor, Fully Modified OLS corrects the
-        dependent series and the slope with the long-run covariances of the errors and the
-        regressor's shocks, and the Canonical Cointegrating Regression transforms both series
-        before OLS. Their slope is the hedge ratio of a pairs trade, with a standard error to
-        judge it by.
+        When two prices are cointegrated, the OLS slope of one on the other is consistent, it converges to the true
+        long-run relation even faster than in an ordinary regression, but its standard errors and t-statistics are not
+        valid: the regression errors are autocorrelated and correlated with the shocks of the regressor, which biases the
+        slope in finite samples and makes its distribution non-standard. A cointegrating regression estimator corrects
+        this, so that the slope, the hedge ratio of a pairs trade, comes with a standard error that can be used to judge
+        it. The estimators assume that the pair is cointegrated; a cointegration test comes first.
 
-        The formula for Dynamic OLS is as follows:
+        The Dynamic OLS (DOLS) of Stock and Watson (1993) corrects the regression by adding leads and lags of the
+        changes of the regressor. These soak up the correlation between the regression errors and the regressor's
+        shocks, so that the remaining errors only need a correction for their autocorrelation. It is simple, as it is an
+        ordinary regression with extra terms.
+
+        The formula for the Dynamic OLS regresses the dependent price on the independent one and p leads and p lags of
+        its changes, fitted by OLS:
 
         - A_t = alpha + beta * B_t + sum(j=-p..p, gamma_j * Delta B(t-j)) + e_t
+
+        The covariance of the constant and the slope scales the OLS one by the long-run variance of the errors instead of
+        their variance:
+
         - cov(hat(alpha), hat(beta)) = hat(omega)^2 * (X' * X)^(-1)
 
-        fitted by OLS, with A the dependent and B the independent ticker's `column` level (Adj
-        Close by default), p = `leads_lags`, or the p from 0 to floor(T^(1/3)) that minimises the
-        BIC on a shared sample, and hat(omega)^2 the Newey-West long-run variance of the
-        residuals.
+        Where A_t and B_t are the prices of the dependent and the independent ticker, alpha the constant, beta the
+        long-run slope (the hedge ratio), Delta B_t the change of B_t, gamma_j the coefficients of the leads and lags, e_t
+        the error, X the matrix of all the regressors and hat(omega)^2 the Newey-West long-run variance of the residuals.
+        The number of leads and lags p minimises the Bayesian information criterion (BIC) when it is not given. The
+        slope's t-statistic is standard normal, with a two-sided p-value: a p-value below the significance level (0.05
+        for the 5% level) means the hedge ratio differs from 0, and the standard error gives its confidence interval. Too
+        few leads and lags leave part of the bias, too many cost observations at both ends of the sample.
 
-        The moments shared by Fully Modified OLS and the Canonical Cointegrating Regression are
-        as follows:
+        The Fully Modified OLS (FMOLS) of Phillips and Hansen (1990) corrects the OLS regression afterwards instead of
+        adding terms to it: it removes the part of the dependent price that the regressor's shocks explain in the long
+        run, and the bias that the correlation of those shocks with the errors leaves in the slope, with nonparametric
+        estimates of the long-run covariances.
 
-        - Aₜ = α + β·Bₜ + uₜ by OLS and wₜ = (ûₜ, ΔBₜ)', t = 2..T, n = T - 1
-        - Σ̂ = Σwₜwₜ' / n, Λ̂ = Σ(s=1..l) (1 - s / (l + 1))·Σₜ wₜ₋ₛwₜ' / n, with l = `bandwidth`
-        - Ω̂ = Σ̂ + Λ̂ + Λ̂', Δ̂ = Σ̂ + Λ̂ and ω̂₁₁.₂ = ω̂₁₁ - ω̂₁₂² / ω̂₂₂
+        The formula for the Fully Modified OLS starts from the static OLS regression of the dependent on the independent
+        price and pairs its residual hat(u_t) with the change of the regressor Delta B_t into w_t, for t = 2, ..., T:
 
-        The formula for Fully Modified OLS is as follows:
+        - A_t = alpha + beta * B_t + u_t
+
+        It estimates the covariance hat(Sigma) of w_t, the weighted sum hat(Lambda) of its autocovariances up to the
+        truncation lag l, and from them the long-run covariance hat(Omega) and the one-sided long-run covariance
+        hat(Delta):
+
+        - hat(Sigma) = sum(t=2..T, w_t * w_t') / n
+        - hat(Lambda) = sum(s=1..l, (1 - s / (l + 1)) * sum(t=s+2..T, w(t-s) * w_t') / n)
+        - hat(Omega) = hat(Sigma) + hat(Lambda) + hat(Lambda)'
+        - hat(Delta) = hat(Sigma) + hat(Lambda)
+
+        The correction removes from the dependent price what the regressor's shocks explain in the long run, and the bias
+        term hat(delta_plus) from the slope:
 
         - A_{plus,t} = A_t - (hat(omega_{1,2}) / hat(omega_{2,2})) * Delta B_t
         - hat(delta_plus) = hat(Delta_{2,1}) - hat(Delta_{2,2}) * hat(omega_{2,1}) / hat(omega_{2,2})
         - hat(theta) = (Z' * Z)^(-1) * (Z' * A_plus - n * e_2 * hat(delta_plus))
+
+        The covariance of the estimates scales the OLS one by the long-run variance of the errors given the regressor's
+        shocks:
+
+        - omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
         - cov(hat(theta)) = omega_c * (Z' * Z)^(-1)
-        - where omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
 
-        with hat(theta) = (hat(alpha), hat(beta))', Z_t = (1, B_t), e_2 = (0, 1)' and
-        hat(omega_{i,j}) and hat(Delta_{i,j}) the elements of the long-run and one-sided
-        long-run covariances.
+        Where A_t and B_t are the prices of the dependent and the independent ticker, alpha the constant and beta the
+        long-run slope (the hedge ratio), T the number of observations and n = T - 1, l the truncation lag,
+        hat(omega_{i,j}) and hat(Delta_{i,j}) the elements of hat(Omega) and hat(Delta), hat(theta) the estimates of the
+        constant and the slope, Z_t the regressors 1 and B_t and e_2 the vector (0, 1)'. The slope's t-statistic is
+        standard normal, with a two-sided p-value: a p-value below the significance level (0.05 for the 5% level) means
+        the hedge ratio differs from 0. The estimate depends on the truncation lag l, and in small samples it can keep
+        part of the bias that it corrects asymptotically.
 
-        The formula for the Canonical Cointegrating Regression is as follows:
+        The Canonical Cointegrating Regression (CCR) of Park (1992) transforms both series before the regression instead
+        of correcting the estimates afterwards: the transformed series have errors that are no longer correlated with the
+        regressor's shocks, so OLS on them is efficient and its t-statistics standard normal.
 
+        The formula for the Canonical Cointegrating Regression starts from the static OLS regression of the dependent on
+        the independent price and pairs its residual hat(u_t) with the change of the regressor Delta B_t into w_t, for
+        t = 2, ..., T:
+
+        - A_t = alpha + beta * B_t + u_t
+
+        It estimates the covariance hat(Sigma) of w_t, the weighted sum hat(Lambda) of its autocovariances up to the
+        truncation lag l, and from them the long-run covariance hat(Omega) and the one-sided long-run covariance
+        hat(Delta):
+
+        - hat(Sigma) = sum(t=2..T, w_t * w_t') / n
+        - hat(Lambda) = sum(s=1..l, (1 - s / (l + 1)) * sum(t=s+2..T, w(t-s) * w_t') / n)
+        - hat(Omega) = hat(Sigma) + hat(Lambda) + hat(Lambda)'
+        - hat(Delta) = hat(Sigma) + hat(Lambda)
+
+        Both series are transformed with these moments, the regressor with G and the dependent price with H:
+
+        - G = hat(Sigma)^(-1) * hat(Gamma_2)
         - B_{star,t} = B_t - G' * w_t
-        - where G = hat(Sigma)^(-1) * hat(Gamma_2)
+        - H = G * hat(beta_OLS) + e_2 * hat(omega_{1,2}) / hat(omega_{2,2})
         - A_{star,t} = A_t - H' * w_t
-        - where H = G * hat(beta_OLS) + e_2 * hat(omega_{1,2}) / hat(omega_{2,2})
+
+        The OLS regression of the transformed dependent price on the transformed regressor gives the estimates and their
+        covariance:
+
         - hat(theta) = (Z_star' * Z_star)^(-1) * Z_star' * A_star
+        - omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
         - cov(hat(theta)) = omega_c * (Z_star' * Z_star)^(-1)
 
-        with hat(Gamma_2) = (hat(Delta_{2,1}), hat(Delta_{2,2}))', e_2 = (0, 1)',
-        Z_{star,t} = (1, B_{star,t}) and hat(theta) = (hat(alpha), hat(beta))', the OLS
-        regression of A_star on Z_star.
-
-        The slope's p-value is two-sided from the standard normal distribution.
+        Where A_t and B_t are the prices of the dependent and the independent ticker, alpha the constant and beta the
+        long-run slope (the hedge ratio), hat(beta_OLS) its static OLS estimate, T the number of observations and
+        n = T - 1, l the truncation lag, hat(omega_{i,j}) and hat(Delta_{i,j}) the elements of hat(Omega) and hat(Delta),
+        hat(Gamma_2) the second column of hat(Delta)', e_2 the vector (0, 1)', Z_{star,t} the regressors 1 and
+        B_{star,t} and hat(theta) the estimates of the constant and the slope. The slope's t-statistic is standard
+        normal, with a two-sided p-value: a p-value below the significance level (0.05 for the 5% level) means the hedge
+        ratio differs from 0. It shares the asymptotic properties of the Fully Modified OLS and, like it, depends on the
+        truncation lag l.
 
         For more information about the methods, see the following papers:
 
-        - Stock, J.H. and Watson, M.W. (1993). "A Simple Estimator of Cointegrating Vectors in
+        - Dynamic OLS: Stock, J.H. and Watson, M.W. (1993). "A Simple Estimator of Cointegrating Vectors in
         Higher Order Integrated Systems." Econometrica, 61(4), 783-820.
-        - Phillips, P.C.B. and Hansen, B.E. (1990). "Statistical Inference in Instrumental
+        - Fully Modified OLS: Phillips, P.C.B. and Hansen, B.E. (1990). "Statistical Inference in Instrumental
         Variables Regression with I(1) Processes." Review of Economic Studies, 57(1), 99-125.
-        - Park, J.Y. (1992). "Canonical Cointegrating Regressions." Econometrica, 60(1),
-        119-143.
+        - Canonical Cointegrating Regression: Park, J.Y. (1992). "Canonical Cointegrating Regressions." Econometrica,
+        60(1), 119-143.
 
-        Also known as: DOLS, dynamic OLS, FMOLS, fully modified OLS, CCR, canonical
-        cointegrating regression, long-run hedge ratio, cointegrating vector.
+        Also known as:
+        - Dynamic OLS: DOLS, dynamic ordinary least squares, Stock-Watson estimator, long-run hedge ratio,
+        cointegrating vector
+        - Fully Modified OLS: FMOLS, fully modified ordinary least squares, Phillips-Hansen estimator
+        - Canonical Cointegrating Regression: CCR, Park's canonical cointegrating regression
 
         Referenced against:
         - arch, DynamicOLS (Dynamic OLS): https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.cointegration.DynamicOLS.html
@@ -1006,7 +1230,13 @@ class StationarityEconometrics:
 
         Notes:
         - The method retrieves historical price data based on the specified `period` for every
-        ticker in the Toolkit instance and estimates the regression on every ordered pair.
+        ticker in the Toolkit instance and estimates the regression on every ordered pair, on the
+        level of `column` (Adj Close by default).
+        - `leads_lags` sets the leads and lags p of the Dynamic OLS; when it is not given, p is the
+        value from 0 to floor(T^(1/3)) that minimises the BIC, every candidate fitted on the same
+        sample. `bandwidth` sets the truncation lag l of the long-run (co)variances, by default the
+        Schwert (1989) rule capped at (n - 5) // 3.
+        - The slope's p-value is two-sided from the standard normal distribution.
         - The estimators assume the pair is cointegrated; test that first with
         `get_engle_granger_cointegration` or `get_johansen_cointegration`.
         - The Dynamic OLS search uses as many leads as lags, where arch's DynamicOLS chooses
@@ -2286,76 +2516,130 @@ class StationarityEconometrics:
         fractionally integrated, with a memory parameter d above 0 (persistent) or below 0
         (anti-persistent), rather than having short memory as an ARMA process.
 
-        A fractionally integrated series (1 - L)^d·xₜ = uₜ has autocorrelations that decay
-        hyperbolically, like k^(2d - 1), instead of exponentially: d = 0 is short memory, 0 < d < 0.5
-        long memory that is still stationary, 0.5 ≤ d < 1 non-stationary but mean-reverting and
-        d = 1 a unit root. Returns of liquid assets usually have d close to 0, while their absolute
-        or squared returns (volatility) and many macroeconomic series such as inflation have d
-        between 0.2 and 0.5. The Hurst exponent of the series is H = d + 0.5 (see
-        `get_hurst_exponent` in the risk module); the fractional difference that removes the
-        memory is `get_fractional_difference`.
+        A series has long memory when its shocks fade so slowly that its autocorrelations decay hyperbolically, like
+        k^(2d - 1) at lag k, instead of exponentially as for an ARMA process. Such a series is fractionally integrated
+        with a memory parameter d: differencing it d times, a fraction, leaves short memory. d = 0 is short memory,
+        0 < d < 0.5 long memory that is still stationary (persistent), -0.5 < d < 0 anti-persistence, d from 0.5 up to 1
+        a non-stationary but mean-reverting series and d = 1 a unit root. A long memory test asks whether d differs from
+        0: the null hypothesis is short memory, the alternative long memory or anti-persistence. Returns of liquid assets
+        usually show d close to 0, while their absolute or squared returns (volatility) and many macroeconomic series
+        such as inflation show d clearly above 0. The Hurst exponent of the series is d + 0.5, and the fractional
+        difference removes the memory once d is known.
 
-        The formula for the GPH test (Geweke and Porter-Hudak, 1983) is as follows:
+        The Geweke-Porter-Hudak Estimator (GPH) of Geweke and Porter-Hudak (1983) estimates d from the periodogram near
+        frequency zero. The spectral density of a fractionally integrated series rises like a power of the frequency
+        towards zero, with d in the exponent, so the slope of the log periodogram on a function of the lowest
+        frequencies estimates d. It needs no model for the short-run dynamics, as long as only frequencies close to zero
+        are used.
 
-        - I(lambda_j) = abs(sum(t=1..n, (x_t - bar(x)) * exp(-i * lambda_j * t)))^2 / (2 * pi * n)
+        The formula for the Geweke-Porter-Hudak Estimator starts from the periodogram I of the series at the m lowest
+        Fourier frequencies lambda_j, j = 1, ..., m:
+
         - lambda_j = 2 * pi * j / n
-        - m = floor(n^`power`)
+        - m = floor(n^a)
+        - I(lambda_j) = abs(sum(t=1..n, (x_t - bar(x)) * exp(-i * lambda_j * t)))^2 / (2 * pi * n)
+
+        It estimates d as the least squares slope of the log periodogram on the log of the squared frequency term:
+
         - ln(I(lambda_j)) = c + d * (-ln(4 * sin(lambda_j / 2)^2)) + u_j
+
+        The statistic divides d by its standard error, which depends only on the number of frequencies (Robinson, 1995a):
+
         - Standard Error = pi / sqrt(24 * m)
         - Statistic = d / Standard Error
 
-        with I the periodogram at the Fourier frequencies lambda_j, j = 1, ..., m, i the
-        imaginary unit, `power` = 0.5 by default and x_t the `column` series (Return by
-        default). d is the least squares slope and u_j the error. The Standard Error is
-        Robinson's (1995a); the Statistic is standard normal without long memory, with a
-        two-sided p-value.
+        Where x_t is the series, bar(x) its mean, n the number of observations, a the bandwidth power (0.5 by default),
+        i the imaginary unit, c the constant and u_j the error. Without long memory the Statistic is standard normal: the
+        short memory null is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level),
+        with d above 0 pointing to persistence and below 0 to anti-persistence. The bandwidth trades bias against
+        variance: more frequencies lower the standard error, but let short-run autocorrelation bias d, so a strongly
+        autocorrelated short-memory series can look like one with long memory.
 
-        The formula for the local Whittle test (Robinson, 1995b) is as follows:
+        The Local Whittle Estimator of Robinson (1995b), also called the Gaussian semiparametric estimator, estimates d
+        from the same low frequencies as the Geweke-Porter-Hudak Estimator, but by maximising a local Whittle likelihood
+        of the periodogram instead of a log regression. It needs no assumption of normality and has a smaller variance
+        than the log-periodogram regression for the same frequencies.
+
+        The formula for the Local Whittle Estimator starts from the periodogram I of the series at the m lowest Fourier
+        frequencies lambda_j, j = 1, ..., m:
+
+        - lambda_j = 2 * pi * j / n
+        - m = floor(n^a)
+        - I(lambda_j) = abs(sum(t=1..n, (x_t - bar(x)) * exp(-i * lambda_j * t)))^2 / (2 * pi * n)
+
+        It estimates d as the value that minimises the concentrated local Whittle objective R(d), searched between -0.5
+        and 1:
 
         - R(d) = ln(sum(j=1..m, lambda_j^(2 * d) * I(lambda_j)) / m) - (2 * d / m) * sum(j=1..m, ln(lambda_j))
         - hat(d) = argmin(R(d))
+
+        The statistic divides that estimate by its standard error, which depends only on the number of frequencies:
+
         - Standard Error = 1 / (2 * sqrt(m))
         - Statistic = hat(d) / Standard Error
 
-        with the minimum over -0.5 < d < 1, the same frequencies and a two-sided p-value.
+        Where x_t is the series, bar(x) its mean, n the number of observations, a the bandwidth power (0.5 by default)
+        and i the imaginary unit. Without long memory the Statistic is standard normal: the short memory null is rejected
+        when the two-sided p-value is below the significance level (0.05 for the 5% level), with hat(d) above 0 pointing
+        to persistence and below 0 to anti-persistence. As for the Geweke-Porter-Hudak Estimator, more frequencies lower
+        the standard error but let short-run autocorrelation bias the estimate.
 
-        The formula for the modified rescaled range test (Lo, 1991) is as follows:
+        The Modified Rescaled Range Test of Lo (1991) is a test of long memory based on the rescaled range (R/S) of Hurst
+        and Mandelbrot: the range of the cumulative deviations from the mean, divided by a standard deviation. The
+        classical rescaled range also reacts to short-run autocorrelation, so it finds long memory where there is none.
+        Lo replaced the standard deviation by a long-run standard deviation that absorbs the short-run autocorrelation,
+        so that only long memory moves the statistic.
 
-        - V = (max(S_k) - min(S_k)) / (hat(sigma_q) * sqrt(n))
-        - where S_k = sum(j=1..k, x_j - bar(x))
+        The formula for the Modified Rescaled Range Test starts from the partial sums S_k of the deviations of the series
+        from its mean and their range:
+
+        - S_k = sum(j=1..k, x_j - bar(x))
+
+        It divides that range by the Newey-West long-run standard deviation hat(sigma_q), with q lags and the
+        autocovariances hat(gamma_j):
+
         - hat(sigma_q)^2 = hat(gamma_0) + 2 * sum(j=1..q, (1 - j / (q + 1)) * hat(gamma_j))
+        - V = (max(S_k) - min(S_k)) / (hat(sigma_q) * sqrt(n))
+
+        The number of lags q follows Andrews (1991) from the first autocorrelation hat(rho) of the series:
+
         - q = floor((3 * n / 2)^(1 / 3) * (2 * abs(hat(rho)) / (1 - hat(rho)^2))^(2 / 3))
+
+        Without long memory V follows the range of a Brownian bridge, with distribution function F, and the p-value is
+        two-sided:
+
         - F(v) = 1 + 2 * sum(k=1..Infinity, (1 - 4 * k^2 * v^2) * exp(-2 * k^2 * v^2))
         - P Value = 2 * min(F(V), 1 - F(V))
 
-        with the maximum and minimum over k. hat(sigma_q)^2 is the Newey-West variance with the
-        autocovariances hat(gamma_j) (n in the denominator), so short-term autocorrelation alone
-        does not reject; q comes from the first autocorrelation hat(rho) (Andrews, 1991) unless
-        `lags` is given. Without long memory V follows the range of a Brownian bridge, with
-        distribution function F, and the p-value is two-sided (V below 0.809 or above 1.862
-        rejects at 5%).
+        Where x_j is the series, bar(x) its mean, n the number of observations, the maximum and minimum run over k, and
+        hat(gamma_j) are the autocovariances with n in the denominator. The short memory null is rejected when the
+        p-value is below the significance level (0.05 for the 5% level), which at 5% is when V lies below 0.809 or above
+        1.862 (Lo, 1991); a large V points to persistence, a small one to anti-persistence. The correction for short-run
+        autocorrelation costs power: the more lags q, the harder it is to detect long memory.
 
         For more information, see the following papers:
 
-        - Geweke, J. and Porter-Hudak, S. (1983). "The Estimation and Application of Long Memory
-          Time Series Models." Journal of Time Series Analysis, 4(4), 221-238.
-        - Robinson, P.M. (1995a). "Log-Periodogram Regression of Time Series with Long Range
-          Dependence." The Annals of Statistics, 23(3), 1048-1072.
-        - Robinson, P.M. (1995b). "Gaussian Semiparametric Estimation of Long Range Dependence."
-          The Annals of Statistics, 23(5), 1630-1661.
-        - Lo, A.W. (1991). "Long-Term Memory in Stock Market Prices." Econometrica, 59(5),
-          1279-1313.
-        - Andrews, D.W.K. (1991). "Heteroskedasticity and Autocorrelation Consistent Covariance
-          Matrix Estimation." Econometrica, 59(3), 817-858.
+        - Geweke-Porter-Hudak Estimator: Geweke, J. and Porter-Hudak, S. (1983). "The Estimation and Application of Long
+        Memory Time Series Models." Journal of Time Series Analysis, 4(4), 221-238.
+        - Geweke-Porter-Hudak Estimator: Robinson, P.M. (1995a). "Log-Periodogram Regression of Time Series with Long
+        Range Dependence." The Annals of Statistics, 23(3), 1048-1072.
+        - Local Whittle Estimator: Robinson, P.M. (1995b). "Gaussian Semiparametric Estimation of Long Range
+        Dependence." The Annals of Statistics, 23(5), 1630-1661.
+        - Modified Rescaled Range Test: Lo, A.W. (1991). "Long-Term Memory in Stock Market Prices." Econometrica, 59(5),
+        1279-1313.
+        - Modified Rescaled Range Test: Andrews, D.W.K. (1991). "Heteroskedasticity and Autocorrelation Consistent
+        Covariance Matrix Estimation." Econometrica, 59(3), 817-858.
 
-        Also known as: long memory, long-range dependence, fractional integration, ARFIMA d,
-        GPH, log-periodogram regression, local Whittle, Gaussian semiparametric estimator, Lo's
-        modified R/S, persistence.
+        Also known as:
+        - Geweke-Porter-Hudak Estimator: GPH, GPH test, log-periodogram regression, long memory, long-range dependence,
+        fractional integration, ARFIMA d, persistence
+        - Local Whittle Estimator: local Whittle, Gaussian semiparametric estimator, Robinson estimator
+        - Modified Rescaled Range Test: Lo's modified R/S, modified R/S test, Lo test
 
         Args:
-            method (str, optional): The test. Options are: "gph" (Geweke-Porter-Hudak log periodogram
-                regression), "local_whittle" (Robinson's local Whittle estimator), "modified_rescaled_range"
-                (Lo's modified rescaled range). Defaults to "gph".
+            method (str, optional): The test. Options are: "gph" (Geweke-Porter-Hudak Estimator, a log
+                periodogram regression), "local_whittle" (Local Whittle Estimator), "modified_rescaled_range"
+                (Modified Rescaled Range Test, Lo's modified R/S). Defaults to "gph".
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
                 "daily".
             column (str, optional): The historical data column. Defaults to "Return".
@@ -2380,6 +2664,10 @@ class StationarityEconometrics:
             and the Observations.
 
         Notes:
+        - The tests run on `column` (Return by default). `power` sets the bandwidth power a of the
+          Geweke-Porter-Hudak Estimator and the Local Whittle Estimator (m = floor(n^power)), and
+          `lags` the lags q of the Modified Rescaled Range Test instead of Andrews' (1991) choice.
+        - The Local Whittle Estimator searches d between -0.5 and 1.
         - The test of volatility memory takes the absolute returns, for instance with
           `Econometrics(data=returns.abs(), changes=None)`.
         - A series needs 50 observations.

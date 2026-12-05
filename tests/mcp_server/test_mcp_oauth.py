@@ -443,6 +443,13 @@ def test_a_browser_opening_the_mcp_url_gets_the_setup_page() -> None:
     assert "<script" not in page.text
     assert "script-src" not in page.headers["Content-Security-Policy"]
 
+    # Its font comes from the server itself, with the font's licence next to it.
+    assert "font-src 'self'" in page.headers["Content-Security-Policy"]
+    font = client.get("/fonts/inter-latin.woff2")
+    assert font.status_code == 200  # noqa
+    assert font.content.startswith(b"wOF2")
+    assert "SIL Open Font License" in client.get("/fonts/inter-OFL.txt").text
+
     # An MCP client asking for an event stream, or posting JSON, is still challenged.
     stream = client.get("/mcp", headers={"Accept": "text/event-stream"})
     assert stream.status_code == 401  # noqa

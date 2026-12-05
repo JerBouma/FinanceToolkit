@@ -2144,57 +2144,90 @@ class CurvesFixedIncome:
         every date: the level, slope and curvature factors that describe each curve with a
         few parameters.
 
-        The model smooths out the noise of individual maturities, gives a yield for any
-        maturity in between and turns the history of curves into a history of a handful of
-        factors. It is the model central banks such as the ECB, the Bundesbank and the
-        Federal Reserve (Gürkaynak, Sack and Wright) publish their curves with.
+        A government yield curve is observed at a dozen maturities, each with its own noise. A parametric curve model
+        describes the whole curve with a handful of parameters: it smooths out the noise of individual maturities,
+        gives a yield for any maturity in between and turns the history of curves into a history of a few factors,
+        the level, the slope and the curvature, which move with monetary policy and the economic cycle. The models
+        here are fitted to continuously compounded zero-coupon rates, as central banks fit them, so their parameters
+        are continuously compounded rates that compare with the published ones; the yields they give at chosen
+        maturities are converted to annual compounding.
 
-        The Nelson-Siegel model has a level β0 (the yield at an infinite maturity), a slope
-        β1 (the short end minus the long end) and a curvature β2 (a hump that peaks at about
-        1.8 τ1 years):
+        The Nelson-Siegel-Svensson Model (NSS) is the Nelson-Siegel Model with a second hump. Svensson (1994) added a
+        second curvature term with its own decay, which gives the curve the flexibility to fit the long end and the
+        more complex shapes of the forward curve. It is the model central banks such as the European Central Bank,
+        the Bundesbank and the Federal Reserve (Gürkaynak, Sack and Wright, 2007) publish their curves with.
 
-            y(m) = β0 + β1 (1 - e^(-m/τ1)) / (m/τ1) + β2 [(1 - e^(-m/τ1)) / (m/τ1) - e^(-m/τ1)]
+        The formula for the Nelson-Siegel-Svensson Model builds the zero rate at a maturity of m years from the
+        loadings of its factors, the weight each factor gets at that maturity. The slope loading L_1 is 1 at the
+        shortest maturity and decays to 0 at a speed set by the first decay tau_1:
 
-        Svensson adds a second curvature β3 with its own decay τ2, which fits the long end
-        better. With the dozen maturities a government curve has, the six Svensson
-        parameters are weakly identified, as the level and the second curvature can offset
-        each other; the Nelson-Siegel model has three factors that read as level, slope and
-        curvature (Diebold and Li, 2006).
+        - L_1 = (1 - exp(-m / tau_1)) / (m / tau_1)
 
-        Given the decays the betas follow exactly from least squares, so the decays are
-        searched on a grid and refined for every date. The second decay is kept at least 1.5
-        times the first and the first at least a third of the shortest maturity, and the
-        level at or above the lower of zero and the longest yield (as Gürkaynak, Sack and
-        Wright keep it at or above zero), so that the curve extrapolates sensibly beyond the
-        maturities it is fitted to. The curve is the zero-coupon curve of
-        `get_zero_coupon_curve`, so the countries are those it covers that have at least as
-        many maturities as the model has parameters. The model is fitted to the
-        continuously compounded rates, as the ECB, the Bundesbank and the Federal Reserve
-        fit it, so the parameters compare with theirs; the yields at `maturities` are
-        annually compounded, like those of `get_zero_coupon_curve`.
+        The two curvature loadings are 0 at both ends and peak in between, the first with the decay tau_1 and the
+        second with its own decay tau_2:
+
+        - C_1 = L_1 - exp(-m / tau_1)
+        - C_2 = (1 - exp(-m / tau_2)) / (m / tau_2) - exp(-m / tau_2)
+
+        The continuously compounded zero rate y(m) is the level plus each factor times its loading:
+
+        - y(m) = beta_0 + beta_1 * L_1 + beta_2 * C_1 + beta_3 * C_2
+
+        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the rate at the
+        shortest maturity is beta_0 + beta_1, beta_2 the first curvature, a hump (or a trough when negative) that
+        peaks at about 1.8 times tau_1 years, and beta_3 the second curvature, which peaks at about 1.8 times tau_2
+        years. A negative beta_1 is an upward-sloping curve and a positive beta_1 an inverted one. With the dozen
+        maturities a government curve has, the six parameters are weakly identified: the level and the second
+        curvature can offset each other, so similar curves can have quite different parameters from one date to the
+        next. The fitted curve is more reliable than its individual parameters, and beyond the longest maturity it
+        tends to the level beta_0.
+
+        The Nelson-Siegel Model is the three-factor curve of Nelson and Siegel (1987): a level, a slope and one hump,
+        a parsimonious form that fits the usual shapes of the yield curve, upward-sloping, inverted and humped, with
+        four parameters. Diebold and Li (2006) showed that its three factors read as the level, slope and curvature of
+        the curve and are a good basis to forecast it.
+
+        The formula for the Nelson-Siegel Model builds the zero rate at a maturity of m years from the loadings of its
+        factors. The slope loading L_1 is 1 at the shortest maturity and decays to 0 at a speed set by the decay tau_1,
+        and the curvature loading C_1 is 0 at both ends and peaks in between:
+
+        - L_1 = (1 - exp(-m / tau_1)) / (m / tau_1)
+        - C_1 = L_1 - exp(-m / tau_1)
+
+        The continuously compounded zero rate y(m) is the level plus each factor times its loading:
+
+        - y(m) = beta_0 + beta_1 * L_1 + beta_2 * C_1
+
+        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the rate at the
+        shortest maturity is beta_0 + beta_1, and beta_2 the curvature, a hump (or a trough when negative) that peaks
+        at about 1.8 times tau_1 years. A negative beta_1 is an upward-sloping curve and a positive beta_1 an inverted
+        one. With three factors the parameters are better identified than those of the Nelson-Siegel-Svensson Model,
+        which makes them suited to tracking the level, slope and curvature over time, but a single hump can miss the
+        shape of the long end.
 
         For more information, see the following papers:
 
-        - Nelson, C.R. and Siegel, A.F. (1987). "Parsimonious Modeling of Yield Curves."
-          The Journal of Business, 60(4), 473-489.
-        - Svensson, L.E.O. (1994). "Estimating and Interpreting Forward Interest Rates:
+        - Nelson-Siegel Model, Nelson-Siegel-Svensson Model: Nelson, C.R. and Siegel, A.F. (1987). "Parsimonious
+          Modeling of Yield Curves." The Journal of Business, 60(4), 473-489.
+        - Nelson-Siegel-Svensson Model: Svensson, L.E.O. (1994). "Estimating and Interpreting Forward Interest Rates:
           Sweden 1992-1994." NBER Working Paper 4871.
-        - Diebold, F.X. and Li, C. (2006). "Forecasting the Term Structure of Government
-          Bond Yields." Journal of Econometrics, 130(2), 337-364.
-        - Gürkaynak, R.S., Sack, B. and Wright, J.H. (2007). "The U.S. Treasury Yield Curve:
-          1961 to the Present." Journal of Monetary Economics, 54(8), 2291-2304.
+        - Nelson-Siegel Model: Diebold, F.X. and Li, C. (2006). "Forecasting the Term Structure of Government Bond
+          Yields." Journal of Econometrics, 130(2), 337-364.
+        - Nelson-Siegel-Svensson Model: Gürkaynak, R.S., Sack, B. and Wright, J.H. (2007). "The U.S. Treasury Yield
+          Curve: 1961 to the Present." Journal of Monetary Economics, 54(8), 2291-2304.
 
-        Also known as: NSS, Svensson curve, Nelson-Siegel curve, yield curve fitting,
-        level slope curvature factors.
+        Also known as:
+        - Nelson-Siegel-Svensson Model: NSS, Svensson model, Svensson curve, yield curve fitting
+        - Nelson-Siegel Model: NS, Nelson-Siegel curve, level slope curvature factors
 
         Args:
             countries (list[str] | str, optional): The countries, see
                 `get_zero_coupon_curve`. Defaults to "United States".
             period (str, optional): The frequency of the curves. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
-            method (str, optional): The model to fit. Options are: "svensson" (the six
-                parameters of Svensson, 1994) or "nelson_siegel" (the three factors of Nelson and
-                Siegel, 1987). Defaults to "svensson".
+            method (str, optional): The model to fit. Options are: "svensson" (Nelson-Siegel-Svensson
+                Model, the six parameters of Svensson, 1994) or "nelson_siegel" (Nelson-Siegel Model, the
+                three factors of Nelson and Siegel, 1987). Defaults to "svensson".
             maturities (list[float | str] | str | None, optional): The maturities, in years or
                 as labels such as "3M" and "10Y" (a list or a comma-separated string), to
                 return the fitted zero-coupon yields at instead of the parameters. Defaults
@@ -2215,6 +2248,16 @@ class CurvesFixedIncome:
             compounded rates, Tau 1 and Tau 2 in years) and the Root Mean Squared Error of the
             fit, or the fitted (annually compounded) yields, with a column per country and
             parameter (or maturity).
+
+        Notes:
+        - The curve is the zero-coupon curve of `get_zero_coupon_curve`, so the countries are those it covers that
+        have at least as many maturities as the model has parameters. Its annually compounded rates are converted to
+        continuous compounding before the fit, and the yields at `maturities` back to annual compounding.
+        - Given the decays the betas follow exactly from least squares, so the decays are searched on a grid and
+        refined for every date. The second decay is kept at least 1.5 times the first and the first at least a third
+        of the shortest maturity, and the level at or above the lower of zero and the longest yield (as Gürkaynak,
+        Sack and Wright keep it at or above zero), so that the curve extrapolates sensibly beyond the maturities it is
+        fitted to.
 
         As an example:
 
@@ -2652,46 +2695,67 @@ class CurvesFixedIncome:
         Bank of New York estimates from 1961, or from the three-factor model of Kim and
         Wright (2005), which the Federal Reserve Board estimates from 1990.
 
-        A Treasury yield is split into the average short rate investors expect over the
-        bond's life and the term premium. The split tells whether a move in long yields
-        comes from expected monetary policy or from compensation for risk, such as inflation
-        and fiscal uncertainty.
+        A Treasury yield is split into the average short rate investors expect over the bond's life and the term
+        premium, the compensation for bearing the risk that rates turn out differently over that time. The split tells
+        whether a move in long yields comes from expected monetary policy or from compensation for risk, such as
+        inflation and fiscal uncertainty. Neither part is observed: both are estimates of a term structure model,
+        fitted to the zero-coupon Treasury curve of Gürkaynak, Sack and Wright (2007). Every rate is a continuously
+        compounded zero-coupon rate, as the models are fitted to continuously compounded zero-coupon yields. The term
+        premium is a model estimate rather than an observed price, and the models give different levels with similar
+        movements, so a change over time is more informative than the level of either one.
 
-        Adrian, T., Crump, R. K., & Moench, E. (2013). Pricing the Term Structure with Linear
-        Regressions. Journal of Financial Economics, 110(1), 110-138.
-        https://doi.org/10.1016/j.jfineco.2013.04.009
+        The Adrian-Crump-Moench Term Premium (ACM) comes from the affine term structure model of Adrian, Crump and
+        Moench (2013), which the Federal Reserve Bank of New York publishes. Where affine models are usually fitted by
+        maximum likelihood, a computationally demanding search, they estimate the model with linear regressions: a vector
+        autoregression of five principal components of Treasury yields, a regression of the excess returns of bonds
+        of many maturities on those factors and their innovations, and a cross-sectional regression that gives the
+        market prices of risk. Setting those prices of risk to zero gives the risk-neutral yields, the yields if
+        investors were indifferent to risk.
 
-        Kim, D. H., & Wright, J. H. (2005). An Arbitrage-Free Three-Factor Term Structure
-        Model and the Recent Behavior of Long-Term Yields and Distant-Horizon Forward Rates.
-        Finance and Economics Discussion Series 2005-33, Federal Reserve Board.
-        https://www.federalreserve.gov/pubs/feds/2005/200533/200533abs.html
-
-        The Adrian-Crump-Moench model prices the curve with five principal components of
-        yields, estimated by linear regressions; the Kim-Wright model is a three-factor
-        Gaussian affine model that also uses survey forecasts of the short rate, which
-        anchors its expected short rates. Both are fitted to the zero-coupon curve of
-        Gürkaynak, Sack and Wright (2007).
-
-        The formula of both models is as follows:
+        The formula for the Adrian-Crump-Moench Term Premium is as follows:
 
         - Term Premium = Fitted Yield - Expected Short Rate
 
-        Three components are returned per maturity: the "Term Premium", the "Expected Short
-        Rate" (the risk-neutral yield, the yield if investors were indifferent to risk) and
-        the "Fitted Yield" of the model, which is their sum. Every value is a continuously
-        compounded zero-coupon rate, as both models are fitted to continuously compounded
-        zero-coupon yields, as a decimal fraction (0.0067 for 0.67%). Weekly and monthly
-        periods take the last day of each period, matching the New York Fed's own month-end
-        series.
+        Where the Fitted Yield is the model's continuously compounded zero-coupon yield of a maturity, close to the
+        observed yield, and the Expected Short Rate the risk-neutral yield of the same maturity, the average short rate
+        the model expects over the bond's life. A positive term premium means investors demand extra yield to hold the
+        long bond, a negative one that they accept less, for instance when long bonds serve as a hedge against other
+        risks or central bank purchases hold their yields down. The expected short rates come from the yields alone,
+        so how a move in long yields splits into the two parts depends on how persistent the model finds the short
+        rate.
 
-        The term premium is a model estimate rather than an observed price, and the two models give different levels
-        with similar movements.
+        The Kim-Wright Term Premium comes from the three-factor arbitrage-free model of Kim and Wright (2005), which the
+        Federal Reserve Board publishes. It is a Gaussian affine term structure model with three latent factors, fitted
+        to the yields together with survey forecasts of the short rate. Those forecasts anchor the expected short rates
+        to what forecasters expect, which a model fitted to yields alone pins down poorly, as the short rate is highly
+        persistent.
 
-        See definitions: https://www.newyorkfed.org/research/data_indicators/term-premia-tabs and
-        https://www.federalreserve.gov/data/three-factor-nominal-term-structure-model.htm
+        The formula for the Kim-Wright Term Premium is as follows:
 
-        Also known as: ACM term premium, Kim-Wright term premium, Treasury term premium,
-        risk-neutral yield, expected short rate, bond risk premium.
+        - Term Premium = Fitted Yield - Expected Short Rate
+
+        Where the Fitted Yield is the model's continuously compounded zero-coupon yield of a maturity and the Expected
+        Short Rate the risk-neutral yield of the same maturity, the average short rate the model expects over the
+        bond's life. A positive term premium means investors demand extra yield to hold the long bond, a negative one
+        that they accept less. Its expected short rates lean on the survey forecasts, so they follow the forecasters'
+        views of the short rate, including their errors.
+
+        For more information, see the following sources:
+
+        - Adrian-Crump-Moench Term Premium: Adrian, T., Crump, R.K. and Moench, E. (2013). "Pricing the Term Structure
+        with Linear Regressions." Journal of Financial Economics, 110(1), 110-138.
+        https://doi.org/10.1016/j.jfineco.2013.04.009
+        - Kim-Wright Term Premium: Kim, D.H. and Wright, J.H. (2005). "An Arbitrage-Free Three-Factor Term Structure
+        Model and the Recent Behavior of Long-Term Yields and Distant-Horizon Forward Rates." Finance and Economics
+        Discussion Series 2005-33, Federal Reserve Board.
+        https://www.federalreserve.gov/pubs/feds/2005/200533/200533abs.html
+        - Adrian-Crump-Moench Term Premium, Kim-Wright Term Premium: Gürkaynak, R.S., Sack, B. and Wright, J.H. (2007).
+        "The U.S. Treasury Yield Curve: 1961 to the Present." Journal of Monetary Economics, 54(8), 2291-2304.
+
+        Also known as:
+        - Adrian-Crump-Moench Term Premium: ACM term premium, ACMTP, New York Fed term premium, Treasury term premium,
+        bond risk premium
+        - Kim-Wright Term Premium: KW term premium, Fed Board term premium, three-factor term premium
 
         Data source:
         - Federal Reserve Bank of New York, Treasury term premia of the Adrian, Crump and Moench model (ACMTermPremium):
@@ -2700,8 +2764,9 @@ class CurvesFixedIncome:
           https://www.federalreserve.gov/data/three-factor-nominal-term-structure-model.htm
 
         Args:
-            method (str, optional): The model. Options are: "acm" (Adrian, Crump and Moench, from the Federal Reserve
-                Bank of New York), "kim_wright" (Kim and Wright, from the Federal Reserve Board). Defaults to "acm".
+            method (str, optional): The model. Options are: "acm" (Adrian-Crump-Moench Term Premium, from the Federal
+                Reserve Bank of New York), "kim_wright" (Kim-Wright Term Premium, from the Federal Reserve Board).
+                Defaults to "acm".
             period (str, optional): The frequency of the data. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
             maturity_years (list[int] | str | None, optional): The maturities in years to keep,
@@ -2726,6 +2791,13 @@ class CurvesFixedIncome:
         Returns:
             pd.DataFrame: The rates, indexed by date with a column per component ("Term
             Premium", "Expected Short Rate" and "Fitted Yield") and maturity ("1Y" to "10Y").
+
+        Notes:
+        - Three components are returned per maturity: the "Term Premium", the "Expected Short Rate" (the risk-neutral
+        yield) and the "Fitted Yield" of the model, which is their sum, each a continuously compounded zero-coupon rate
+        as a decimal fraction (0.0067 for 0.67%).
+        - Weekly and monthly periods take the last day of each period, matching the New York Fed's own month-end
+        series.
 
         As an example:
 

@@ -688,48 +688,107 @@ class BondsFixedIncome(MarketsFixedIncome):
         Calculates the duration of individual bonds at their yield to maturity: how sensitive the price of each bond
         is to a change in its yield, or how long on average its cash flows take to arrive.
 
-        It has the option to calculate the following type of bond durations:
+        Duration sums up the interest rate risk of a bond in one number. A bond's price is the present value of its
+        coupons and principal, so when yields rise the price falls, and it falls further the later the cash flows
+        arrive. Duration measures that lateness, or equivalently the sensitivity of the price to the yield, which makes
+        bonds with different coupons and maturities comparable and lets a portfolio's interest rate risk be added up
+        and hedged. All duration measures here are taken at the bond's yield to maturity, the one rate that discounts
+        its cash flows to its market price, compounded twice a year (the bond-equivalent yield the Treasury and US
+        corporate bond markets quote). Every duration is a first-order measure: it treats the price-yield relation as a
+        straight line, so it understates the price for large yield moves in either direction, which convexity corrects,
+        and it assumes the cash flows are fixed.
 
-        - Macaulay's Duration: The weighted average time to receive the bond's cash flows.
-        - Modified Duration: The Macaulay's duration divided by 1 plus the per-period yield (YTM / 2).
-        - Effective Duration: The percentage change in the bond price for a 1% change in the yield to maturity.
-        - Dollar Duration: The modified duration multiplied by the bond price, divided by 100.
+        The Macaulay Duration is the weighted average time until the bond's cash flows arrive, each weighted by its
+        present value as a share of the price. Macaulay (1938) introduced it to compare the length of bonds with
+        different coupons, as the maturity alone ignores that a high coupon returns much of the money early.
 
-        These duration measures can be used to estimate the sensitivity of a bond's price to changes in interest rates as well as
-        to compare the risk of different bonds. The modified duration is particularly useful for estimating the percentage change
-        in the bond price for a 1% change in the yield to maturity. Note that it is a percentage sensitivity and therefore not the
-        same as the dollar duration, the price value of a basis point (PVBP) or the dollar value of a 0.01% change (DV01), which are
-        all expressed as a currency amount instead. The DV01 is part of `collect_bond_statistics`.
+        The formula for the Macaulay Duration starts by discounting every remaining cash flow CF_t, paid t years from
+        today, at the yield to maturity YTM, compounded twice a year:
 
-        The sum runs over the remaining payment times t in years on the actual coupon dates, with coupons of
-        100 * Coupon / 2 and the principal repaid with the last coupon. The formula is as follows (the default is
-        the modified duration):
+        - PV_t = CF_t / (1 + YTM / 2)^(2 * t)
 
-        - PV(t) = Cash Flow(t) / (1 + YTM / 2)^(2 * t)
-        - Dirty Price = sum(PV(t))
-        - Macaulay Duration = sum(t * PV(t)) / Dirty Price
+        These present values add up to the dirty price, the market price plus the accrued interest:
+
+        - Dirty Price = sum(PV_t)
+
+        The Macaulay Duration is then the average payment time t, weighted by each cash flow's share of that price:
+
+        - Macaulay Duration = sum(t * PV_t) / Dirty Price
+
+        Where the cash flows CF_t are the coupons, 100 times the annual coupon rate divided by 2 per half year, and the
+        principal of 100 repaid with the last coupon, on the bond's actual coupon dates. It is measured in years and
+        never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the higher the
+        coupon, the shorter the duration. It is also the holding period over which a parallel shift in yields leaves
+        the bond's return about unchanged, as the price change and the reinvestment of the coupons offset each other,
+        which is why it is the target of immunisation.
+
+        The Modified Duration is the percentage change in the bond's price for a change in its yield: the elasticity of
+        the price with respect to one plus the per-period yield that Hicks (1939) derived, which turns the Macaulay
+        Duration from a time into a price sensitivity.
+
+        The formula for the Modified Duration divides the Macaulay Duration, the present-value weighted average time
+        until the cash flows arrive, by one plus the per-period yield, the yield to maturity YTM, compounded twice a
+        year, divided by the two coupon periods of a year:
+
         - Modified Duration = Macaulay Duration / (1 + YTM / 2)
+
+        This equals minus the derivative of the dirty price with respect to the yield, divided by the dirty price.
+        Modified duration is the first estimate of interest rate risk: a Modified Duration of 7 means the price falls
+        by about 7% if the yield rises by one percentage point, and rises by about as much if it falls. The estimate
+        worsens for larger moves, and it holds only for a bond whose cash flows do not change with the yield.
+
+        The Effective Duration measures the same percentage sensitivity by repricing the bond with its yield shifted
+        down and up, rather than from the formula of a fixed set of cash flows (Fabozzi, 2007). For a bond whose cash
+        flows depend on rates, such as a callable bond or a mortgage-backed security, that repricing is done with a
+        model of the embedded option, which is why it is the duration measure for such bonds.
+
+        The formula for the Effective Duration is as follows:
+
         - Effective Duration = (Dirty Price(YTM - 0.01) - Dirty Price(YTM + 0.01)) / (2 * Dirty Price * 0.01)
+
+        Where Dirty Price is the price plus the accrued interest, Dirty Price(YTM - 0.01) and Dirty Price(YTM + 0.01)
+        the dirty prices with the yield to maturity YTM, compounded twice a year, lowered and raised by one percentage
+        point, and 0.01 that shift. Shifting the yield in both directions cancels most of the curvature of the
+        price-yield relation, so for a bond with fixed cash flows the Effective Duration lies close to the Modified
+        Duration; the gap grows with the convexity of the bond. It reads the same way: an Effective Duration of 7 means
+        a price change of about 7% for a one percentage point move in the yield.
+
+        The Dollar Duration is the price change, in currency per 100 of face value, for a one percentage point change in
+        the yield (Fabozzi, 2007). Where the other measures are percentages of the price, it is an amount, so the
+        Dollar Durations of positions add up to the interest rate risk of a portfolio and size a hedge.
+
+        The formula for the Dollar Duration is as follows:
+
         - Dollar Duration = Modified Duration * Dirty Price / 100
 
-        Where YTM is the bond's yield to maturity at its market price, compounded twice a year (see
-        `get_yield_to_maturity`). The bonds are selected as in `collect_bond_statistics`.
+        Where the Modified Duration is the percentage price change for a change in the yield to maturity, compounded
+        twice a year, and the Dirty Price the price plus the accrued interest per 100 of face value. A Dollar Duration
+        of 7 means the price of 100 of face value changes by about 7 for a one percentage point move in the yield; one
+        hundredth of it is the price value of a basis point (PVBP), close to the DV01. Like the Modified Duration it is
+        a first-order estimate that worsens for larger moves.
 
-        Modified duration is the first estimate of interest rate risk: a modified duration of 7 means the price falls
-        by about 7% if the yield rises by one percentage point. The estimate worsens for larger moves, which convexity
-        corrects (see `get_taylor_price_change`), and it assumes the cash flows are fixed. For callable bonds the
-        relevant measure is an effective duration from a model that values the embedded option, which this method does
-        not include. For terms of your own, use the duration functions of `bond_model`.
+        For more information, see the following sources:
 
-        Also known as: Macaulay duration, modified duration, bond price sensitivity.
+        - Macaulay Duration: Macaulay, F.R. (1938). "Some Theoretical Problems Suggested by the Movements of Interest
+        Rates, Bond Yields and Stock Prices in the United States Since 1856." National Bureau of Economic Research.
+        - Modified Duration: Hicks, J.R. (1939). "Value and Capital." Oxford University Press.
+        - Effective Duration, Dollar Duration: Fabozzi, F.J. (2007). "Fixed Income Analysis." 2nd edition, CFA
+        Institute Investment Series, Wiley.
+
+        Also known as:
+        - Macaulay Duration: Macaulay's duration, weighted average time to cash flows
+        - Modified Duration: adjusted duration, bond price sensitivity, volatility of a bond
+        - Effective Duration: curve duration, option-adjusted duration, OAD
+        - Dollar Duration: money duration
 
         Referenced against:
-        - QuantLib, BondFunctions.duration (modified, macaulay): https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+        - QuantLib, BondFunctions.duration (Modified Duration, Macaulay Duration): https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
 
         Args:
-            method (str, optional): The duration measure. Options are: "modified" (Modified Duration),
-                "macaulay" (Macaulay's Duration), "effective" (Effective Duration), "dollar" (Dollar
-                Duration). Defaults to "modified".
+            method (str, optional): The duration measure. Options are: "modified" (Modified Duration, the
+                percentage sensitivity), "macaulay" (Macaulay Duration, the weighted average time),
+                "effective" (Effective Duration, from repricing at shifted yields), "dollar" (Dollar Duration,
+                per 100 of face value). Defaults to "modified".
             bonds (list[str] | str | None, optional): CUSIPs or ISINs, see
                 `collect_bond_statistics`. Defaults to None.
             issuer (list[str] | str | None, optional): Part of an issuer's name, such as
@@ -753,6 +812,19 @@ class BondsFixedIncome(MarketsFixedIncome):
             pd.DataFrame: One row per bond with the Issuer, Security Type, Coupon, Maturity,
             Price, Price Date and the duration (in years, or per 100 of par for the dollar
             duration).
+
+        Notes:
+        - The bonds are selected as in `collect_bond_statistics`, and the yield to maturity is that of
+        `get_yield_to_maturity`, compounded twice a year. The time t of each cash flow is in years on the bond's
+        actual coupon dates.
+        - A Treasury bill pays once, at maturity, and is priced on its bond-equivalent yield, simple interest up to
+        half a year, rather than as a semi-annual bond: its Macaulay Duration is its maturity t (days to maturity
+        divided by 365) and its Modified Duration t / (1 + YTM * t) up to half a year.
+        - The Macaulay Duration is returned in the column "Macaulay's Duration".
+        - The Effective Duration shifts the yield to maturity by 0.01 down and up. It reprices the fixed cash flows,
+        so for a callable bond it does not include the embedded option, which needs a model that values the option.
+        - Convexity, the second-order correction, is part of `get_taylor_price_change`; the DV01 is part of
+        `collect_bond_statistics`. For terms of your own, use the duration functions of `bond_model`.
 
         As an example:
 

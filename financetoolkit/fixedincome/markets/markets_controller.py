@@ -940,84 +940,150 @@ class MarketsFixedIncome(CurvesFixedIncome):
         themselves imply, with each bond's residual showing whether it is rich (priced above
         the curve) or cheap (below it), the relative value view of a bond desk.
 
-        Where `get_zero_coupon_curve` bootstraps the dozen constant maturity par yields of
-        the Treasury's own curve, this takes the roughly 330 notes and bonds themselves, so
-        the curve reflects what trades.
+        A constant maturity curve is quoted at a dozen maturities. Fitting the curve to the roughly 330 Treasury notes
+        and bonds themselves gives the term structure that what trades implies, at every maturity, and measures each
+        bond against it: a bond priced above the curve is rich, one priced below it cheap, the basis of relative value
+        trading. The curve is a discount function d(t), the value today of 1 paid t years from now, and the methods
+        differ in the shape they give it, from a parametric curve with a handful of parameters to a spline that
+        follows the prices more closely.
 
-        The curve minimizes the weighted squared differences between the bonds' prices and
-        their prices on the curve, with weights inversely proportional to duration, as
-        Gürkaynak, Sack and Wright (2007) fit the Federal Reserve's Treasury curve. A price
-        error is about the duration times the price times the yield error, so the weights
-        reduce the weight of the long bonds' larger price errors, while still giving a basis
-        point of a long bond more weight than one of a short bond (equal weight in yield would
-        need 1 / D²).
+        The fit is the same for every discount function. Each bond's price on the curve is its coupons and principal
+        discounted with it:
 
-        The formula is as follows:
+        - Model Price_i = sum(CF_{i,k} * d(t_{i,k}))
+
+        The parameters of the discount function minimise the weighted squared differences between these prices and the
+        market prices, with weights inversely proportional to duration, as Gürkaynak, Sack and Wright (2007) fit the
+        Federal Reserve's Treasury curve:
 
         - Objective = sum(i=1..N, w_i * (Model Price_i - P_i)^2)
-        - Model Price_i = sum(CF_{i,k} * d(t_{i,k}))
         - w_i = 1 / D_i
 
-        where the parameters of d(t) minimise the Objective, P_i is the clean price plus
-        accrued interest of bond i, CF_{i,k} its coupons and principal at times t_{i,k} (actual days / 365 from the
-        price date, on its actual coupon dates), D_i its modified duration and d(t) the discount function of the
-        method:
+        Where P_i is the market price plus the accrued interest of bond i, CF_{i,k} its coupons and principal at times
+        t_{i,k} in years, D_i its modified duration and N the number of bonds. A price error is about the duration
+        times the price times the yield error, so the weights reduce the weight of the long bonds' larger price errors,
+        while still giving a basis point of a long bond more weight than one of a short bond (equal weight in yield
+        would need weights of 1 / D_i^2). The zero rates of the fitted curve are given annually compounded, while the
+        parametric models are fitted on continuously compounded rates, so their parameters compare with the Federal
+        Reserve's; the instantaneous forward rate is continuously compounded, and the yields of the bonds are
+        bond-equivalent, compounded twice a year, as the Treasury quotes them. A residual is the gap between a bond's
+        market price or yield and that on the curve: a positive price residual (a negative yield residual) marks a rich
+        bond, a negative price residual a cheap one. Residuals reflect more than mispricing, such as the liquidity of
+        the most recently issued bonds and the demand for particular bonds in the repo market.
 
-        - Svensson: d(t) = e^(-y(t) t), with y(t) the Svensson (1994) zero rate
-          β0 + β1 (1 - e^(-t/τ1)) / (t/τ1) + β2 [(1 - e^(-t/τ1)) / (t/τ1) - e^(-t/τ1)]
-          + β3 [(1 - e^(-t/τ2)) / (t/τ2) - e^(-t/τ2)], the model of the Federal Reserve's
-          curve (Gürkaynak, Sack and Wright, 2007)
-        - Nelson-Siegel: the same without β3 (Nelson and Siegel, 1987)
-        - Exponential spline: d(t) = Σ_{k=1}^{9} a_k e^(-k κ t) with Σ a_k = 1, the
-          exponential basis of Vasicek and Fong (1982)
-        - Cubic spline: d(t) a cubic spline with d(0) = 1 and about √n basis functions for
-          n bonds, with knots at quantiles of the maturities so that as many bonds mature
-          between every two knots (McCulloch, 1975)
+        The Svensson Model is the Nelson-Siegel-Svensson zero rate of Svensson (1994): a level, a slope and two humps,
+        with six parameters. It is the model of the Federal Reserve's Treasury curve (Gürkaynak, Sack and Wright,
+        2007), fitted here to the bonds' prices rather than to a set of yields.
 
-        The Nelson-Siegel and Svensson fits are a bounded nonlinear least squares from fixed
-        starts (the model fitted to the bonds' yields at their durations, and its betas with
-        first decays of 0.5, 1, 2 and 5 years), with the bounds of
-        `get_nelson_siegel_svensson`; a fit whose parameters are not identified (a flat ridge
-        of equally good fits) raises an error rather than return an arbitrary point on it. The
-        splines are linear in their coefficients and fitted exactly. As Gürkaynak, Sack and
-        Wright do, bills, TIPS, floating rate notes and notes and bonds within three months of
-        maturity are left out. Each day uses its own prices only. For prices of your own, use
-        `fitted_curve_model.fit_bond_curve`.
+        The formula for the Svensson Model builds the continuously compounded zero rate at a maturity of t years from
+        the loadings of its factors. The slope loading L_1 is 1 at the shortest maturity and decays to 0 at a speed
+        set by the first decay tau_1, and the two curvature loadings are 0 at both ends and peak in between, the first
+        with the decay tau_1 and the second with its own decay tau_2:
 
-        The fitted zero rates are annually compounded, like those of `get_zero_coupon_curve`,
-        while the models are fitted on continuously compounded rates, so the betas compare
-        with the Federal Reserve's; the instantaneous forward rate is continuously compounded.
-        Yields of the bonds are bond-equivalent (compounded twice a year), as the Treasury
-        quotes them.
+        - L_1 = (1 - exp(-t / tau_1)) / (t / tau_1)
+        - C_1 = L_1 - exp(-t / tau_1)
+        - C_2 = (1 - exp(-t / tau_2)) / (t / tau_2) - exp(-t / tau_2)
+
+        The zero rate y(t) is the level plus each factor times its loading, and the discount function discounts at it
+        continuously:
+
+        - y(t) = beta_0 + beta_1 * L_1 + beta_2 * C_1 + beta_3 * C_2
+        - d(t) = exp(-y(t) * t)
+
+        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the shortest rate
+        is beta_0 + beta_1, and beta_2 and beta_3 the two curvatures. The second hump lets it fit the long end, where
+        the Nelson-Siegel Model often misses, but its six parameters are weakly identified: the level and the second
+        curvature can offset each other, so the curve is more reliable than its parameters. As a smooth curve it
+        leaves the bond-specific deviations in the residuals, which suits rich and cheap analysis.
+
+        The Nelson-Siegel Model is the three-factor zero rate of Nelson and Siegel (1987): a level, a slope and one
+        hump, with four parameters, a parsimonious form that fits the usual shapes of the yield curve.
+
+        The formula for the Nelson-Siegel Model builds the continuously compounded zero rate at a maturity of t years
+        from the loadings of its factors. The slope loading L_1 is 1 at the shortest maturity and decays to 0 at a
+        speed set by the decay tau_1, and the curvature loading C_1 is 0 at both ends and peaks in between:
+
+        - L_1 = (1 - exp(-t / tau_1)) / (t / tau_1)
+        - C_1 = L_1 - exp(-t / tau_1)
+
+        The zero rate y(t) is the level plus each factor times its loading, and the discount function discounts at it
+        continuously:
+
+        - y(t) = beta_0 + beta_1 * L_1 + beta_2 * C_1
+        - d(t) = exp(-y(t) * t)
+
+        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the shortest rate
+        is beta_0 + beta_1, and beta_2 the curvature, a hump that peaks at about 1.8 times tau_1 years. It is the
+        stiffest of the curves: its parameters are well identified and stable from day to day, but a single hump can
+        miss the shape of the long end, which then shows up as a pattern in the residuals of the long bonds.
+
+        The Vasicek-Fong Exponential Spline writes the discount function as a sum of exponentials. Vasicek and Fong
+        (1982) observed that a discount function decays roughly exponentially with maturity, so polynomial splines in
+        time fit it poorly and give forward rates that swing at the long end; they fitted splines in an exponential
+        transform of maturity instead, which keeps the forward rates stable.
+
+        The formula for the Vasicek-Fong Exponential Spline is as follows:
+
+        - d(t) = sum(k=1..9, a_k * exp(-k * kappa * t))
+        - sum(k=1..9, a_k) = 1
+
+        Where t is the maturity in years, kappa the decay rate, fitted with the coefficients, and a_k the coefficients
+        of the nine exponentials, which add up to 1 so that d(0) = 1. The slowest exponential governs the long end, so
+        the forward rates tend to kappa at long maturities rather than swing. With nine free parameters it follows the
+        prices more closely than the parametric models and leaves smaller residuals, but some of the bond-specific
+        deviations then end up in the curve.
+
+        The McCulloch Cubic Spline fits the discount function with a cubic spline, a smooth curve made of cubic pieces
+        joined at knots. McCulloch (1971, 1975) introduced the spline estimate of the term structure: the discount
+        function is linear in the spline's coefficients, so it is fitted to the bond prices by least squares, and the
+        number of knots grows with the number of bonds.
+
+        The formula for the McCulloch Cubic Spline is as follows:
+
+        - d(t) = sum(j=1..J, c_j * B_j(t))
+
+        Where t is the maturity in years, B_j(t) the cubic B-spline basis functions on the knots, c_j their
+        coefficients and J the number of basis functions, about the square root of the number of bonds, with d(0) = 1.
+        The knots lie at quantiles of the maturities, so that as many bonds mature between every two knots, as
+        McCulloch places them. It is the most flexible of the curves and fits the prices closest, but its forward
+        rates can swing between knots and beyond the longest bond, so its residuals understate how rich or cheap a
+        bond is and its long end is less reliable.
 
         For more information, see the following papers:
 
-        - McCulloch, J.H. (1975). "The Tax-Adjusted Yield Curve." The Journal of Finance,
+        - McCulloch Cubic Spline: McCulloch, J.H. (1971). "Measuring the Term Structure of Interest Rates." The
+          Journal of Business, 44(1), 19-31.
+        - McCulloch Cubic Spline: McCulloch, J.H. (1975). "The Tax-Adjusted Yield Curve." The Journal of Finance,
           30(3), 811-830.
-        - Vasicek, O.A. and Fong, H.G. (1982). "Term Structure Modeling Using Exponential
-          Splines." The Journal of Finance, 37(2), 339-348.
-        - Nelson, C.R. and Siegel, A.F. (1987). "Parsimonious Modeling of Yield Curves." The
-          Journal of Business, 60(4), 473-489.
-        - Svensson, L.E.O. (1994). "Estimating and Interpreting Forward Interest Rates: Sweden
+        - Vasicek-Fong Exponential Spline: Vasicek, O.A. and Fong, H.G. (1982). "Term Structure Modeling Using
+          Exponential Splines." The Journal of Finance, 37(2), 339-348.
+        - Nelson-Siegel Model, Svensson Model: Nelson, C.R. and Siegel, A.F. (1987). "Parsimonious Modeling of Yield
+          Curves." The Journal of Business, 60(4), 473-489.
+        - Svensson Model: Svensson, L.E.O. (1994). "Estimating and Interpreting Forward Interest Rates: Sweden
           1992-1994." NBER Working Paper 4871.
-        - Gürkaynak, R.S., Sack, B. and Wright, J.H. (2007). "The U.S. Treasury Yield Curve:
-          1961 to the Present." Journal of Monetary Economics, 54(8), 2291-2304.
+        - Svensson Model, Nelson-Siegel Model, Vasicek-Fong Exponential Spline, McCulloch Cubic Spline: Gürkaynak,
+          R.S., Sack, B. and Wright, J.H. (2007). "The U.S. Treasury Yield Curve: 1961 to the Present." Journal of
+          Monetary Economics, 54(8), 2291-2304.
 
         Shares similar logic:
         - QuantLib, FittedBondDiscountCurve: https://www.quantlib.org/reference/class_quant_lib_1_1_fitted_bond_discount_curve.html
-        - QuantLib, SvenssonFitting (svensson): https://www.quantlib.org/reference/class_quant_lib_1_1_svensson_fitting.html
-        - QuantLib, NelsonSiegelFitting (nelson_siegel): https://www.quantlib.org/reference/class_quant_lib_1_1_nelson_siegel_fitting.html
-        - QuantLib, ExponentialSplinesFitting (exponential_spline): https://www.quantlib.org/reference/class_quant_lib_1_1_exponential_splines_fitting.html
-        - QuantLib, CubicBSplinesFitting (cubic_spline): https://www.quantlib.org/reference/class_quant_lib_1_1_cubic_b_splines_fitting.html
+        - QuantLib, SvenssonFitting (Svensson Model): https://www.quantlib.org/reference/class_quant_lib_1_1_svensson_fitting.html
+        - QuantLib, NelsonSiegelFitting (Nelson-Siegel Model): https://www.quantlib.org/reference/class_quant_lib_1_1_nelson_siegel_fitting.html
+        - QuantLib, ExponentialSplinesFitting (Vasicek-Fong Exponential Spline): https://www.quantlib.org/reference/class_quant_lib_1_1_exponential_splines_fitting.html
+        - QuantLib, CubicBSplinesFitting (McCulloch Cubic Spline): https://www.quantlib.org/reference/class_quant_lib_1_1_cubic_b_splines_fitting.html
 
-        Also known as: fitted yield curve, Treasury curve fitting, rich cheap analysis,
-        bond relative value, Svensson curve on bond prices, spline curve.
+        Also known as:
+        - Svensson Model: Nelson-Siegel-Svensson, NSS, Svensson curve on bond prices, fitted yield curve, Treasury
+          curve fitting, rich cheap analysis, bond relative value
+        - Nelson-Siegel Model: Nelson-Siegel curve, NS
+        - Vasicek-Fong Exponential Spline: exponential spline, exponential splines fitting
+        - McCulloch Cubic Spline: cubic spline, cubic B-spline, spline curve, regression spline
 
         Args:
-            method (str, optional): The discount function. Options are: "svensson" (the
-                Nelson-Siegel-Svensson zero rate), "nelson_siegel" (the Nelson-Siegel zero rate),
-                "exponential_spline" (the exponential spline of Vasicek and Fong), "cubic_spline"
-                (McCulloch's cubic spline). Defaults to "svensson".
+            method (str, optional): The discount function. Options are: "svensson" (Svensson Model, the
+                Nelson-Siegel-Svensson zero rate), "nelson_siegel" (Nelson-Siegel Model, the Nelson-Siegel
+                zero rate), "exponential_spline" (Vasicek-Fong Exponential Spline, a sum of exponentials),
+                "cubic_spline" (McCulloch Cubic Spline, a cubic B-spline). Defaults to "svensson".
             maturities (float | str | list | None, optional): The maturities to return the
                 curve at, in years or as labels such as '6M' (a list or a comma-separated
                 string). Defaults to None, 6 months and 1, 2, 3, 5, 7, 10, 20 and 30 years.
@@ -1040,6 +1106,20 @@ class MarketsFixedIncome(CurvesFixedIncome):
             Price, Fitted Price (clean, on the curve), Price Residual (Price minus Fitted
             Price, positive for a bond that is rich), Yield to Maturity, Fitted Yield and Yield
             Residual (Yield to Maturity minus Fitted Yield, positive for a bond that is cheap).
+
+        Notes:
+        - Where `get_zero_coupon_curve` bootstraps the dozen constant maturity par yields of the Treasury's own
+        curve, this takes the notes and bonds themselves. As Gürkaynak, Sack and Wright do, bills, TIPS, floating rate
+        notes and notes and bonds within three months of maturity are left out. Each day uses its own prices only.
+        - The times t_{i,k} are actual days / 365 from the price date, on each bond's actual coupon dates.
+        - The Nelson-Siegel and Svensson fits are a bounded nonlinear least squares from fixed starts (the model
+        fitted to the bonds' yields at their durations, and its betas with first decays of 0.5, 1, 2 and 5 years),
+        with the bounds of `get_nelson_siegel_svensson`; a fit whose parameters are not identified (a flat ridge of
+        equally good fits) raises an error rather than return an arbitrary point on it.
+        - The exponential spline searches kappa on a grid and refines it, with the coefficients fitted by weighted
+        least squares for every kappa; the cubic spline is linear in its coefficients and fitted exactly, with at
+        least 5 basis functions.
+        - For prices of your own, use `fitted_curve_model.fit_bond_curve`.
 
         As an example:
 

@@ -3687,7 +3687,6 @@ class BreadthTechnicals:
         For more information, see the following sources:
 
         - Steidlmayer, J.P. and Koy, K. (1986). "Markets and Market Logic." Porcupine Press.
-        - StockCharts ChartSchool, "Volume by Price" (https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/volume-by-price).
 
         Referenced against:
         - pandas-ta-classic, vp: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volume/vp.py#L13

@@ -450,8 +450,8 @@ class VolatilityTechnicals:
 
         - Bollinger Bands: Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
         - Price Bands: Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
-        - Moving Average Envelope: StockCharts ChartSchool, "Moving Average Envelopes"; Murphy, J.J. (1999).
-          "Technical Analysis of the Financial Markets." New York Institute of Finance.
+        - Moving Average Envelope: Murphy, J.J. (1999). "Technical Analysis of the Financial Markets." New York
+          Institute of Finance.
 
         Referenced against:
         - TA-Lib, BBANDS (Bollinger Bands): https://ta-lib.org/functions/bbands.html
@@ -1877,7 +1877,6 @@ class VolatilityTechnicals:
 
         - Keltner Channels, Original Keltner Channels: Keltner, C.W. (1960). "How to Make Money in Commodities." The
           Keltner Statistical Service.
-        - Keltner Channels: StockCharts ChartSchool, "Keltner Channels".
         - Aberration Bands: Fitschen, K. (2013). "Building Reliable Trading Systems." John Wiley & Sons, on the
           Aberration system (1993), to which the Aberration bands are attributed; no definitive source of the formula
           exists.

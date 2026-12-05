@@ -2689,8 +2689,6 @@ class MomentumTechnicals:
 
         - Stochastic Oscillator: Lane, G.C. (1984). "Lane's Stochastics." Technical Analysis of Stocks & Commodities,
           2(3).
-        - Stochastic Oscillator, Stochastic RSI: StockCharts ChartSchool, "Stochastic Oscillator (Fast, Slow, and
-          Full)" and "Stochastic RSI (StochRSI)".
         - Stochastic RSI: Chande, T.S. & Kroll, S. (1994). "The New Technical Trader." Wiley.
 
         Referenced against:
@@ -9572,7 +9570,6 @@ class MomentumTechnicals:
         For more information, see the following sources:
 
         - Elder, A. (2002). "Come Into My Trading Room: A Complete Guide to Trading." John Wiley & Sons.
-        - StockCharts ChartSchool, "Elder Impulse System".
 
         Also known as: Elder Impulse System, Impulse System, Elder bars, impulse bars.
 

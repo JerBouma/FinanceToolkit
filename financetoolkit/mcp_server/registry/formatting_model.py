@@ -1056,7 +1056,6 @@ def format_result(
     sources: list[str] | None = None,
     outcome: list[str] | None = None,
     empty_is_answer: bool = False,
-    calculated_by: str | None = None,
 ) -> str:
     """Format a Finance Toolkit result as a compact JSON string for LLM consumption.
 
@@ -1070,17 +1069,15 @@ def format_result(
             dataset turns out to be empty.
         max_characters: Optional size a response may have. A larger table is cut to the
             most recent rows (or the first columns) with a note on how to narrow it.
-        sources: Optional publishers the data comes from, such as FinancialModelingPrep or
-            the Bank for International Settlements, included under a ``"_sources"`` key.
+        sources: Optional sources of the answer, included under a ``"_sources"`` key: the
+            Finance Toolkit for figures it calculated, else the publishers of the data, such as
+            FinancialModelingPrep or the Bank for International Settlements.
         outcome: Optional list the kind of answer is appended to, for the usage statistics:
             "empty" for an answer without data, "cut" for one cut to max_characters and
             "data" for any other.
         empty_is_answer: Whether a note explains an empty table as the answer itself (no
             bubble episode in the range), so a table with columns and no rows is answered
             as such rather than as missing data. Defaults to False.
-        calculated_by: Optional statement that the Finance Toolkit calculated the figures from
-            the data of the sources, included under a ``"_calculated_by"`` key before them, so
-            a metric is not mistaken for a figure the data provider published.
 
     Returns:
         A JSON string.  DataFrames become ``{"columns": [...], "rows": [[...], ...]}``
@@ -1099,11 +1096,7 @@ def format_result(
         """Wrap payload in a dict with ``_notes`` and ``_sources`` when present."""
         extras = {
             key: value
-            for key, value in (
-                ("_notes", notes),
-                ("_calculated_by", calculated_by),
-                ("_sources", sources),
-            )
+            for key, value in (("_notes", notes), ("_sources", sources))
             if value
         }
         if not extras:

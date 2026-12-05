@@ -28,7 +28,6 @@ description: Use the Finance Toolkit tools to analyse companies, funds, portfoli
 
 - Rates, ratios and returns are decimal fractions: 0.05 is 5%.
 - Read the `_notes` of an answer: they say what was left out, ignored or converted.
-- The `_sources` of an answer name the publishers of its data. Ratios, models, technical indicators, performance, risk,
-  econometrics, options and portfolio figures are calculated by the Finance Toolkit from that data, as `_calculated_by`
-  says: cite them as calculated with the Finance Toolkit from the data of the `_sources`, not as published figures.
+- The `_sources` of an answer name its source: the Finance Toolkit for the figures it calculates, else the publisher of
+  the data. Mention them when citing figures.
 - The server's prompts (`company_analysis`, `financial_strength`, `portfolio_check`, `economy_check`, `week_ahead`) list the calls of a full analysis in order.

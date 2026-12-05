@@ -1114,8 +1114,6 @@ def get_household_savings_rate(
     momentum (a falling savings rate can temporarily prop up spending even as income
     growth slows) and a household sector's buffer against future income shocks.
 
-    See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
-
     Also known as: household savings ratio, personal savings rate.
 
     Args:
@@ -1160,8 +1158,6 @@ def get_household_debt_to_income_ratio(
     or interest rate increases (debt-servicing costs rise directly with rates on
     variable-rate or refinanced debt), and has historically preceded credit-cycle
     downturns (e.g. in the lead-up to the 2008 financial crisis).
-
-    See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
 
     Also known as: household leverage ratio, debt-to-income ratio.
 

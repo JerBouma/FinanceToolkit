@@ -48,64 +48,54 @@ class GreeksOptions:
         price of the underlying asset, the strike price, the volatility, time, the risk free rate and the dividend
         yield.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        **First Order Greeks:**
+        The first order Greeks measure how the option value responds to a small change in one input:
 
-        - Delta: measures the rate of change of the theoretical option value with respect to changes in the underlying
-        asset's price.
+        - Delta: the rate of change of the theoretical option value with respect to the underlying asset's price.
         - Dual Delta: the first derivative of the option price with respect to the strike price. Up to the discount
         factor and a sign it is the risk-neutral probability of the option finishing in the money, negative for a
         call and positive for a put.
-        - Vega: measures sensitivity to volatility. Vega is the derivative of the option value with respect to the volatility
-        of the underlying asset.
-        - Theta: measures the sensitivity of the value of the derivative to the passage of time, the "time decay."
-        - Rho: measures sensitivity to the interest rate: it is the derivative of the option value with respect to
-        the risk-free interest rate (for the relevant outstanding term).
-        - Epsilon: measures the change in option value per unit (1.00) change in the dividend yield, the derivative of
-        the value with respect to the dividend yield, a measure of the dividend risk.
-        - Lambda: measures the percentage change in option value per percentage change in the underlying price, a measure of
+        - Vega: the sensitivity to volatility, the derivative of the option value with respect to the volatility of
+        the underlying asset.
+        - Theta: the sensitivity of the value of the option to the passage of time, the "time decay."
+        - Rho: the sensitivity to the interest rate, the derivative of the option value with respect to the
+        risk-free interest rate (for the relevant outstanding term).
+        - Epsilon: the change in option value per unit (1.00) change in the dividend yield, the derivative of the
+        value with respect to the dividend yield, a measure of the dividend risk.
+        - Lambda: the percentage change in option value per percentage change in the underlying price, a measure of
         leverage, sometimes called gearing. This greek is also sometimes called Omega or Elasticity.
 
-        **Second Order Greeks:**
+        The second order Greeks measure how the first order Greeks themselves change:
 
-        - Gamma: measures the rate of change in the delta with respect to changes in the underlying price. Gamma is
-        the second derivative of the value function with respect to the underlying price.
+        - Gamma: the rate of change in the delta with respect to changes in the underlying price, the second
+        derivative of the value function with respect to the underlying price.
         - Dual Gamma: the second derivative of the option value with respect to the strike price rather than the
         underlying price. It is the discounted risk-neutral probability density of the underlying at expiration.
-        - Vanna: also referred to as DvegaDspot and DdeltaDvol, is a second—order derivative of the option value,
+        - Vanna: also referred to as DvegaDspot and DdeltaDvol, a second-order derivative of the option value,
         once to the underlying spot price and once to volatility.
-        - Charm: Charm  or delta decay measures the instantaneous rate of change of delta over the passage of time.
-        - Vomma: also referred to as volga, vega convexity, or DvegaDvol measures second—order sensitivity to
-        volatility. Vomma is the second derivative of the option value with respect to the volatility, or,
-        stated another way, vomma measures the rate of change to vega as volatility changes.
-        - Veta: also referred to as DvegaDtime, measures the rate of change in the vega with respect to
-        the passage of time. Veta is the second derivative of the value function; once to volatility and once to time.
-        - Vera: also referred to as rhova, measures the rate of change in rho with respect to volatility. Vera is the
-        second derivative of the value function; once to volatility and once to interest rate.
+        - Charm: also referred to as delta decay, the instantaneous rate of change of delta over the passage of time.
+        - Vomma: also referred to as volga, vega convexity, or DvegaDvol, the second-order sensitivity to
+        volatility: the second derivative of the option value with respect to the volatility, or, stated another
+        way, the rate of change to vega as volatility changes.
+        - Veta: also referred to as DvegaDtime, the rate of change in the vega with respect to the passage of time,
+        the second derivative of the value function once to volatility and once to time.
+        - Vera: also referred to as rhova, the rate of change in rho with respect to volatility, the second
+        derivative of the value function once to volatility and once to interest rate.
         - Partial Derivative: the second derivative of the option price with respect to the strike price, the rate
         at which the dual delta changes with the strike.
 
-        **Third Order Greeks:**
+        The third order Greeks measure how the second order Greeks change in turn:
 
-        - Speed: measures the rate of change in Gamma with respect to changes in the underlying price.
-        - Zomma: measures the rate of change of Gamma with respect to changes in volatility.
-        - Color: also referred to as gamma decay or DgammaDtime measures the rate of change of gamma over
-        the passage of time.
-        - Ultima: measures the sensitivity of the option vomma with respect to change in volatility.
-
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
+        - Speed: the rate of change in Gamma with respect to changes in the underlying price.
+        - Zomma: the rate of change of gamma with respect to changes in volatility.
+        - Color: also referred to as gamma decay or DgammaDtime, the rate of change of gamma over the passage of
+        time.
+        - Ultima: the sensitivity of the option vomma with respect to change in volatility.
 
         For more information, see the following sources:
 
@@ -153,6 +143,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the greeks values containing the tickers and strike prices as the index and the
             time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -269,35 +271,27 @@ class GreeksOptions:
         responds to the price of the underlying asset, the strike price, the volatility, time, the risk free rate
         and the dividend yield.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        - Delta: measures the rate of change of the theoretical option value with respect to changes in the underlying
-        asset's price.
+        The first order Greeks measure how the option value responds to a small change in one input:
+
+        - Delta: the rate of change of the theoretical option value with respect to the underlying asset's price.
         - Dual Delta: the first derivative of the option price with respect to the strike price. Up to the discount
         factor and a sign it is the risk-neutral probability of the option finishing in the money, negative for a
         call and positive for a put.
-        - Vega: measures sensitivity to volatility. Vega is the derivative of the option value with respect to the volatility
-        of the underlying asset.
-        - Theta: measures the sensitivity of the value of the derivative to the passage of time, the "time decay."
-        - Rho: measures sensitivity to the interest rate: it is the derivative of the option value with respect to
-        the risk—free interest rate (for the relevant outstanding term).
-        - Epsilon: measures the change in option value per unit (1.00) change in the dividend yield, the derivative of
-        the value with respect to the dividend yield, a measure of the dividend risk.
-        - Lambda: measures the percentage change in option value per percentage change in the underlying price, a measure of
+        - Vega: the sensitivity to volatility, the derivative of the option value with respect to the volatility of
+        the underlying asset.
+        - Theta: the sensitivity of the value of the option to the passage of time, the "time decay."
+        - Rho: the sensitivity to the interest rate, the derivative of the option value with respect to the
+        risk-free interest rate (for the relevant outstanding term).
+        - Epsilon: the change in option value per unit (1.00) change in the dividend yield, the derivative of the
+        value with respect to the dividend yield, a measure of the dividend risk.
+        - Lambda: the percentage change in option value per percentage change in the underlying price, a measure of
         leverage, sometimes called gearing. This greek is also sometimes called Omega or Elasticity.
-
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         For more information, see the following sources:
 
@@ -345,6 +339,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the first order greek values containing the tickers and strike prices as the index
             and the time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -500,22 +506,19 @@ class GreeksOptions:
         Calculate the delta of an option based on the Black Scholes Model: how much the option value changes for a
         1.00 change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        delta is the rate of change of the option price with respect to the price of the underlying asset.
+        The delta is the rate of change of an option's value with respect to the price of the underlying asset. Like
+        the other Greeks it is a theoretical value of the Black-Scholes model for European-style options, which
+        assumes among others a constant volatility and risk free rate; the actual delta can differ from it.
 
-        The delta calculation is the theoretical value of the delta. The actual delta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the delta is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Call Option Delta = exp(-q * t) * N(d_1)
         - Put Option Delta = -exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Delta can be interpreted as follows:
 
@@ -531,8 +534,8 @@ class GreeksOptions:
         Delta is read as the hedge ratio: a call with a delta of 0.6 moves about $0.60 for a $1 move in the stock,
         so a market maker that is short calls on 100 shares buys 60 shares to stay neutral. It is often used as a
         quick gauge of how far in or out of the money an option is (traders talk of "25-delta" puts), and loosely
-        as the chance of finishing in the money, although that (risk-neutral) probability is N(d2), which
-        `get_dual_delta` gives up to discounting and sign. Delta changes with the stock price and with time (see
+        as the chance of finishing in the money, although that (risk-neutral) probability is N(d2), which the
+        dual delta gives up to discounting and sign. Delta changes with the stock price and with time (see
         gamma and charm), so a delta hedge has to be rebalanced.
 
         Also known as: option price sensitivity to underlying, hedge ratio.
@@ -715,15 +718,12 @@ class GreeksOptions:
         Calculate the dual delta of an option based on the Black Scholes Model: how much the option value changes
         for a 1.00 change in the strike price.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        dual delta is the first derivative of the option price with respect to the strike price; up to the discount
-        factor and its sign it is the risk-neutral probability of the option finishing in the money.
+        The dual delta is the first derivative of an option's value with respect to the strike price rather than to
+        the price of the underlying asset. Like the other Greeks it is a theoretical value of the Black-Scholes model
+        for European-style options, which assumes among others a constant volatility and risk free rate; the actual
+        dual delta can differ from it.
 
-        The dual delta calculation is the theoretical value of the dual delta. The actual dual delta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the dual delta is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -731,13 +731,12 @@ class GreeksOptions:
         - Put Dual Delta = exp(-r * t) * N(-d_2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
-        The Dual Delta is the sensitivity of the option value to the strike price rather than to the underlying price.
-        Up to the discount factor and a sign it is the risk-neutral probability that the option finishes in the money:
-        a call Dual Delta of —0.5 corresponds to a roughly 50% chance of finishing in the money. It is negative for a
-        call, since raising the strike lowers the call's value, and positive for a put.
+        Up to the discount factor and a sign the Dual Delta is the risk-neutral probability that the option finishes
+        in the money: a call Dual Delta of —0.5 corresponds to a roughly 50% chance of finishing in the money. It is
+        negative for a call, since raising the strike lowers the call's value, and positive for a put.
 
         Also known as: strike delta, binary option delta.
 
@@ -923,25 +922,18 @@ class GreeksOptions:
         Calculate the vega of an option based on the Black Scholes Model: how much the option value changes for a
         one percentage point change in the volatility of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vega is the rate of change of the option price with respect to the volatility of the underlying asset.
+        The vega is the rate of change of an option's value with respect to the volatility of the underlying asset.
+        Like the other Greeks it is a theoretical value of the Black-Scholes model for European-style options, which
+        assumes among others a constant volatility and risk free rate; the actual vega can differ from it.
 
-        The vega calculation is the theoretical value of the vega. The actual vega can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vega is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Vega = S * exp(-q * t) * phi(d_1) * sqrt(t) / 100
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
-
-        The division by 100 expresses Vega per 1 percentage point change in volatility, the usual market quote. The
-        higher order volatility Greeks (Vanna, Vomma, Zomma, Vera, Ultima) are reported unscaled, per 1.00 of
-        volatility; only Vega and Veta carry this factor.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Vega can be interpreted as follows:
 
@@ -950,7 +942,7 @@ class GreeksOptions:
         - If Vega is negative, it implies that the option value will decrease as the volatility increases,
         and vice versa.
 
-        Note that the vega of a call option and put option are equal to each other.
+        The vega of a call option and a put option are equal.
 
         Vega is quoted per volatility point: a vega of 0.25 means the option gains about $0.25 when volatility rises
         from 20% to 21%. It is largest for at-the-money options and grows with the square root of the time to
@@ -1004,6 +996,11 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the vega values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - The division by 100 expresses Vega per 1 percentage point change in volatility, the usual market quote. The
+          higher order volatility Greeks (Vanna, Vomma, Zomma, Vera, Ultima) are reported unscaled, per 1.00 of
+          volatility; only Vega and Veta carry this factor.
 
         As an example:
 
@@ -1135,14 +1132,11 @@ class GreeksOptions:
         Calculate the theta of an option based on the Black Scholes Model: how much the option value changes as time
         passes, its time decay.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        theta is the rate of change of the option price with respect to the passage of time.
+        The theta is the rate of change of an option's value as time passes, its time decay. Like the other Greeks it
+        is a theoretical value of the Black-Scholes model for European-style options, which assumes among others a
+        constant volatility and risk free rate; the actual theta can differ from it.
 
-        The theta calculation is the theoretical value of the theta. The actual theta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the theta is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -1152,12 +1146,8 @@ class GreeksOptions:
           q * S * exp(-q * t) * N(-d_1)) / 365
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
-
-        Theta is the derivative with respect to calendar time elapsed, not with respect to the remaining time to
-        maturity, and the division by 365 expresses it per calendar day rather than per year. Charm, Veta and Color
-        measure the same passage of time in the same direction.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Theta can be interpreted as follows:
 
@@ -1219,6 +1209,11 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the theta values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Theta is the derivative with respect to calendar time elapsed, not with respect to the remaining time to
+          maturity, and the division by 365 expresses it per calendar day rather than per year. Charm, Veta and Color
+          measure the same passage of time in the same direction.
 
         As an example:
 
@@ -1348,14 +1343,11 @@ class GreeksOptions:
         Calculate the rho of an option based on the Black Scholes Model: how much the option value changes for a
         1.00 change in the risk free rate.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        rho is the rate of change of the option price with respect to the risk free interest rate.
+        The rho is the rate of change of an option's value with respect to the risk free interest rate. Like the other
+        Greeks it is a theoretical value of the Black-Scholes model for European-style options, which assumes among
+        others a constant volatility and risk free rate; the actual rho can differ from it.
 
-        The rho calculation is the theoretical value of the rho. The actual rho can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the rho is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -1363,8 +1355,8 @@ class GreeksOptions:
         - Put Rho = -K * t * exp(-r * t) * N(-d_2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Rho can be interpreted as follows:
 
@@ -1372,11 +1364,6 @@ class GreeksOptions:
         and vice versa.
         - If Rho is negative, it implies that the option value will decrease as the risk free rate increases,
         and vice versa.
-
-        Rho is reported unscaled, as the amount of money per share of the underlying that the value of the option
-        gains or loses per 1.00 change in the risk—free rate. Divide by 100 for the more commonly quoted move per
-        1.0% per annum (100 basis points). Epsilon and Vera follow the same unscaled convention, while Vega and Veta
-        are already divided by 100.
 
         Also known as: option sensitivity to interest rate.
 
@@ -1426,6 +1413,12 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the rho values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Rho is reported unscaled, as the amount of money per share of the underlying that the value of the option
+          gains or loses per 1.00 change in the risk—free rate. Divide by 100 for the more commonly quoted move per
+          1.0% per annum (100 basis points). Epsilon and Vera follow the same unscaled convention, while Vega and Veta
+          are already divided by 100.
 
         As an example:
 
@@ -1553,24 +1546,20 @@ class GreeksOptions:
         Calculate the epsilon of an option based on the Black Scholes Model: how much the option value changes for a
         1.00 change in the dividend yield.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        epsilon is the rate of change of the option price with respect to the dividend yield.
+        The epsilon is the rate of change of an option's value with respect to the dividend yield of the underlying
+        asset, a measure of the dividend risk. Like the other Greeks it is a theoretical value of the Black-Scholes
+        model for European-style options, which assumes among others a constant volatility and risk free rate; the
+        actual epsilon can differ from it.
 
-        The epsilon calculation is the theoretical value of the epsilon. The actual epsilon can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the epsilon is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Call Epsilon = -S * t * exp(-q * t) * N(d_1)
         - Put Epsilon = S * t * exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
-
-        Epsilon is reported unscaled, per 1.00 change in the dividend yield, matching Rho and Vera.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Epsilon can be interpreted as follows:
 
@@ -1627,6 +1616,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the epsilon values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Epsilon is reported unscaled, per 1.00 change in the dividend yield, matching Rho and Vera.
 
         As an example:
 
@@ -1755,15 +1747,12 @@ class GreeksOptions:
         Calculate the lambda of an option based on the Black Scholes Model: the percentage change in the option
         value per percentage change in the price of the underlying asset, the leverage the option gives.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        lambda, or elasticity, is the percentage change in the option price for a 1% change in the price of the
-        underlying asset, i.e. the leverage the option gives.
+        The lambda, or elasticity, is the percentage change in an option's value for a 1% change in the price of the
+        underlying asset, i.e. the leverage the option gives. Like the other Greeks it is a theoretical value of the
+        Black-Scholes model for European-style options, which assumes among others a constant volatility and risk free
+        rate; the actual lambda can differ from it.
 
-        The lambda calculation is the theoretical value of the lambda. The actual lambda can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the lambda is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -1775,8 +1764,8 @@ class GreeksOptions:
         - Put Lambda = Put Delta * Stock Price / Put Option Price
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Lambda can be interpreted as follows:
 
@@ -1966,37 +1955,31 @@ class GreeksOptions:
         Calculate the second order Greeks of an option based on the Black Scholes Model: how the first order Greeks
         themselves respond to the price of the underlying asset, the strike price, the volatility and time.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        - Gamma: measures the rate of change in the delta with respect to changes in the underlying price. Gamma is
-        the second derivative of the value function with respect to the underlying price.
+        The second order Greeks measure how the first order Greeks themselves change with the price of the
+        underlying asset, the strike price, the volatility and time:
+
+        - Gamma: the rate of change in the delta with respect to changes in the underlying price, the second
+        derivative of the value function with respect to the underlying price.
         - Dual Gamma: the second derivative of the option value with respect to the strike price rather than the
         underlying price. It is the discounted risk-neutral probability density of the underlying at expiration.
-        - Vanna: also referred to as DvegaDspot and DdeltaDvol, is a second—order derivative of the option value,
+        - Vanna: also referred to as DvegaDspot and DdeltaDvol, a second-order derivative of the option value,
         once to the underlying spot price and once to volatility.
-        - Charm: Charm  or delta decay measures the instantaneous rate of change of delta over the passage of time.
-        - Vomma: also referred to as volga, vega convexity, or DvegaDvol measures second—order sensitivity to
-        volatility. Vomma is the second derivative of the option value with respect to the volatility, or,
-        stated another way, vomma measures the rate of change to vega as volatility changes.
-        - Veta: also referred to as DvegaDtime, measures the rate of change in the vega with respect to
-        the passage of time. Veta is the second derivative of the value function; once to volatility and once to time.
-        - Vera: also referred to as rhova, measures the rate of change in rho with respect to volatility. Vera is the
-        second derivative of the value function; once to volatility and once to interest rate.
+        - Charm: also referred to as delta decay, the instantaneous rate of change of delta over the passage of time.
+        - Vomma: also referred to as volga, vega convexity, or DvegaDvol, the second-order sensitivity to
+        volatility: the second derivative of the option value with respect to the volatility, or, stated another
+        way, the rate of change to vega as volatility changes.
+        - Veta: also referred to as DvegaDtime, the rate of change in the vega with respect to the passage of time,
+        the second derivative of the value function once to volatility and once to time.
+        - Vera: also referred to as rhova, the rate of change in rho with respect to volatility, the second
+        derivative of the value function once to volatility and once to interest rate.
         - Partial Derivative: the second derivative of the option price with respect to the strike price, the rate
         at which the dual delta changes with the strike.
-
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         For more information, see the following sources:
 
@@ -2040,6 +2023,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the second order greeks values containing the tickers and strike prices as the index and the
             time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -2201,21 +2196,19 @@ class GreeksOptions:
         Calculate the gamma of an option based on the Black Scholes Model: how much the delta changes for a 1.00
         change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        gamma is the rate of change of the delta with respect to the price of the underlying asset.
+        The gamma is the rate of change of the delta with respect to the price of the underlying asset, the second
+        derivative of the option value with respect to that price. Like the other Greeks it is a theoretical value of
+        the Black-Scholes model for European-style options, which assumes among others a constant volatility and risk
+        free rate; the actual gamma can differ from it.
 
-        The gamma calculation is the theoretical value of the gamma. The actual gamma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the gamma is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Gamma = exp(-q * t) * phi(d_1) / (S * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Gamma can be interpreted as follows:
 
@@ -2224,7 +2217,7 @@ class GreeksOptions:
         - If Gamma is low, it suggests that the option's Delta is relatively insensitive to changes in the
         underlying asset's price. The option's Delta changes more gradually with movements in the stock price.
 
-        Note that the gamma of a call option and put option are equal to each other.
+        The gamma of a call option and a put option are equal.
 
         Gamma is largest for at-the-money options close to expiry, which is where a delta hedge needs the most
         frequent rebalancing and where a short option position can lose money fastest on a sharp move. Because it
@@ -2403,28 +2396,25 @@ class GreeksOptions:
         Calculate the dual gamma of an option based on the Black Scholes Model: how much the dual delta changes for
         a 1.00 change in the strike price.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        dual gamma is the second derivative of the option price with respect to the strike price, i.e. the rate of
-        change of the dual delta as the strike price changes. It is the strike-space counterpart of gamma and
-        describes the (discounted) risk-neutral probability density of the underlying finishing at the strike.
+        The dual gamma is the second derivative of an option's value with respect to the strike price, i.e. the rate
+        of change of the dual delta as the strike price changes. It is the strike-space counterpart of gamma and
+        describes the (discounted) risk-neutral probability density of the underlying finishing at the strike. Like
+        the other Greeks it is a theoretical value of the Black-Scholes model for European-style options, which
+        assumes among others a constant volatility and risk free rate; the actual dual gamma can differ from it.
 
-        The dual gamma calculation is the theoretical value of the dual gamma. The actual dual gamma can differ
-        from this value due to several factors such as the volatility of the underlying asset, the time to
-        expiration, the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the dual gamma is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Dual Gamma = exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution. Note that Dual Gamma is a second
-        derivative with respect to the strike price, so it is the strike and not the stock price that appears in the
-        denominator.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution. Note that Dual
+        Gamma is a second derivative with respect to the strike price, so it is the strike and not the stock price
+        that appears in the denominator.
 
-        Note that the dual gamma of a call option and put option are equal to each other.
+        The dual gamma of a call option and a put option are equal.
 
         Also known as: strike gamma, binary option gamma.
 
@@ -2594,22 +2584,20 @@ class GreeksOptions:
         Calculate the vanna of an option based on the Black Scholes Model: how much the delta changes for a 1.00
         change in the volatility, or equally the vega for a 1.00 change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vanna is the rate of change of the vega with respect to the price of the underlying asset.
+        The vanna is the rate of change of the vega with respect to the price of the underlying asset, or equally of
+        the delta with respect to the volatility. Like the other Greeks it is a theoretical value of the Black-Scholes
+        model for European-style options, which assumes among others a constant volatility and risk free rate; the
+        actual vanna can differ from it.
 
-        The vanna calculation is the theoretical value of the vanna. The actual vanna can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vanna is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Vanna = -exp(-q * t) * phi(d_1) * (d_2 / sigma)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Vanna can be interpreted as follows:
 
@@ -2618,7 +2606,7 @@ class GreeksOptions:
         - If Vanna is negative, it suggests that the Delta of the option becomes more negative as both the underlying
         asset's price and implied volatility increase, and more positive as they both decrease.
 
-        Note that the vanna of a call option and put option are equal to each other.
+        The vanna of a call option and a put option are equal.
 
         Also known as: delta-vega cross-derivative.
 
@@ -2796,14 +2784,11 @@ class GreeksOptions:
         Calculate the charm of an option based on the Black Scholes Model: how much the delta changes as time
         passes, the delta decay.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        charm is the rate of change of the delta with respect to the time to expiration.
+        The charm, or delta decay, is the rate of change of the delta as time passes. Like the other Greeks it is a
+        theoretical value of the Black-Scholes model for European-style options, which assumes among others a constant
+        volatility and risk free rate; the actual charm can differ from it.
 
-        The charm calculation is the theoretical value of the charm. The actual charm can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the charm is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -2813,12 +2798,8 @@ class GreeksOptions:
           (2 * t * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
-
-        Charm is the derivative with respect to calendar time elapsed, in the same direction as Theta, but it is
-        reported per year rather than per day. Divide by 365 for delta decay per calendar day. Color follows the same
-        per-year convention.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Charm can be interpreted as follows:
 
@@ -2871,6 +2852,11 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the charm values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Charm is the derivative with respect to calendar time elapsed, in the same direction as Theta, but it is
+          reported per year rather than per day. Divide by 365 for delta decay per calendar day. Color follows the
+          same per-year convention.
 
         As an example:
 
@@ -3009,22 +2995,20 @@ class GreeksOptions:
         Calculate the vomma of an option based on the Black Scholes Model: how much the vega changes for a 1.00
         change in the volatility, the convexity of the option value in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vomma is the rate of change of the vega with respect to the volatility of the underlying asset.
+        The vomma, or volga, is the rate of change of the vega with respect to the volatility of the underlying asset,
+        the convexity of the option value in the volatility. Like the other Greeks it is a theoretical value of the
+        Black-Scholes model for European-style options, which assumes among others a constant volatility and risk free
+        rate; the actual vomma can differ from it.
 
-        The vomma calculation is the theoretical value of the vomma. The actual vomma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vomma is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Vomma = S * exp(-q * t) * phi(d_1) * sqrt(t) * (d_1 * d_2) / sigma
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The vomma can be interpreted as follows:
 
@@ -3212,24 +3196,19 @@ class GreeksOptions:
         Calculate the vera of an option based on the Black Scholes Model: how much the rho changes for a 1.00 change
         in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vera is the rate of change of the rho with respect to volatility.
+        The vera, or rhova, is the rate of change of the rho with respect to the volatility. Like the other Greeks it
+        is a theoretical value of the Black-Scholes model for European-style options, which assumes among others a
+        constant volatility and risk free rate; the actual vera can differ from it.
 
-        The vera calculation is the theoretical value of the vera. The actual vera can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vera is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Vera = -K * t * exp(-r * t) * phi(d_2) * (d_1 / sigma)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
-
-        Vera is reported unscaled, per 1.00 of volatility and per 1.00 of the risk free rate, matching Rho.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Vera can be interpreted as follows:
 
@@ -3238,7 +3217,7 @@ class GreeksOptions:
         - If Vera is negative, it suggests that the option's Rho becomes more negative as implied volatility rises.
         The option loses sensitivity to the risk free rate when volatility increases.
 
-        Note that the vera of a call option and put option are equal to each other.
+        The vera of a call option and a put option are equal.
 
         Also known as: rho-vega cross-derivative.
 
@@ -3282,6 +3261,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the vera values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Vera is reported unscaled, per 1.00 of volatility and per 1.00 of the risk free rate, matching Rho.
 
         As an example:
 
@@ -3413,14 +3395,11 @@ class GreeksOptions:
         """
         Calculate the veta of an option based on the Black Scholes Model: how much the vega changes as time passes.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        veta is the rate of change of the vega with respect to the time to expiration.
+        The veta is the rate of change of the vega as time passes. Like the other Greeks it is a theoretical value of
+        the Black-Scholes model for European-style options, which assumes among others a constant volatility and risk
+        free rate; the actual veta can differ from it.
 
-        The veta calculation is the theoretical value of the veta. The actual veta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the veta is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -3428,16 +3407,8 @@ class GreeksOptions:
           (q + ((r - q) * d_1) / (sigma * sqrt(t)) - (1 + d_1 * d_2) / (2 * t)) / (100 * 365)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
-
-        This expression equals dVega/dt, the change in Vega as calendar time passes (the negative of the derivative
-        with respect to the remaining time to maturity t), and is used as is, without a change of sign. Veta thus,
-        like Theta, Charm and Color, measures the change per unit of time that passes: an option close to the money
-        loses Vega as expiry approaches, so its Veta is typically negative.
-
-        It is common practice to divide the mathematical result of veta by 100 times the number of days per year to
-        express it as the change in Vega (per percentage point of volatility) per calendar day. This is also done here.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and N the cumulative standard normal distribution.
 
         The Veta can be interpreted as follows:
 
@@ -3488,6 +3459,15 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the veta values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - This expression equals dVega/dt, the change in Vega as calendar time passes (the negative of the derivative
+          with respect to the remaining time to maturity t), and is used as is, without a change of sign. Veta thus,
+          like Theta, Charm and Color, measures the change per unit of time that passes: an option close to the money
+          loses Vega as expiry approaches, so its Veta is typically negative.
+        - It is common practice to divide the mathematical result of veta by 100 times the number of days per year to
+          express it as the change in Vega (per percentage point of volatility) per calendar day. This is also done
+          here.
 
         As an example:
 
@@ -3618,27 +3598,27 @@ class GreeksOptions:
         Calculate the partial derivative of an option based on the Black Scholes Model: how fast the dual delta
         changes with the strike price, the second derivative of the option value with respect to the strike price.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        partial derivative is the second derivative of the option price with respect to the strike price, the rate
-        at which the dual delta changes with the strike.
+        The partial derivative is the second derivative of an option's value with respect to the strike price, the
+        rate at which the dual delta changes with the strike. Like the other Greeks it is a theoretical value of the
+        Black-Scholes model for European-style options, which assumes among others a constant volatility and risk free
+        rate; the actual partial derivative can differ from it.
 
-        Note that this uses a single, flat assumed volatility (the same value at every strike price) rather than
-        the market's actual implied volatility smile. This means it is NOT the Breeden-Litzenberger risk-neutral
-        density -- with a flat volatility input the second derivative can only ever recover a lognormal density,
-        regardless of what the real market smile looks like, which defeats the entire purpose of that theorem. For
-        the actual market-implied (smile-consistent) risk-neutral density, see `get_risk_neutral_density`, which
-        uses this same second-derivative relationship but applied to a volatility surface calibrated to real
-        market option prices instead of a flat assumption.
-
-        The formula is as follows:
+        The formula for the partial derivative is as follows:
 
         - Partial Derivative = exp(-r * t) * (1 / K) * (1 / sqrt(2 * pi * sigma^2 * t)) *
           exp(-(1 / (2 * sigma^2 * t)) * (ln(K / S) - ((r - q) - (0.5 * sigma^2)) * t)^2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility and t is the time to expiration. This expression is algebraically
-        identical to exp(-r * t) * phi(d_2) / (K * σ * sqrt(t)), i.e. to the Dual Gamma, since both are the second
-        derivative of the option price with respect to the strike price.
+        continuous dividend yield, sigma is the annualized volatility and t is the time to expiration in years. This
+        expression is algebraically identical to exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t)), i.e. to the Dual
+        Gamma, since both are the second derivative of the option price with respect to the strike price.
+
+        The partial derivative uses a single, flat assumed volatility (the same value at every strike price) rather
+        than the market's actual implied volatility smile. It is therefore not the Breeden-Litzenberger risk-neutral
+        density: with a flat volatility input the second derivative can only ever recover a lognormal density,
+        regardless of what the real market smile looks like, which defeats the entire purpose of that theorem. The
+        market-implied (smile-consistent) risk-neutral density applies this same second-derivative relationship to
+        a volatility surface calibrated to real market option prices instead.
 
         Also known as: second strike derivative, lognormal risk-neutral density.
 
@@ -3682,6 +3662,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the partial derivative values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Related measures: get_dual_gamma, get_risk_neutral_density.
 
         As an example:
 
@@ -3821,26 +3804,20 @@ class GreeksOptions:
         Calculate the third order Greeks of an option based on the Black Scholes Model: how the second order Greeks
         themselves respond to the price of the underlying asset, the volatility and time.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        - Speed: measures the rate of change in Gamma with respect to changes in the underlying price.
-        - Zomma: measures the rate of change of gamma with respect to changes in volatility.
-        - Color: also referred to as gamma decay or DgammaDtime measures the rate of change of gamma over
-        the passage of time.
-        - Ultima: measures the sensitivity of the option vomma with respect to change in volatility.
+        The third order Greeks measure how the second order Greeks change in turn with the price of the underlying
+        asset, the volatility and time:
 
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
+        - Speed: the rate of change in Gamma with respect to changes in the underlying price.
+        - Zomma: the rate of change of gamma with respect to changes in volatility.
+        - Color: also referred to as gamma decay or DgammaDtime, the rate of change of gamma over the passage of
+        time.
+        - Ultima: the sensitivity of the option vomma with respect to change in volatility.
 
         For more information, see the following sources:
 
@@ -3882,6 +3859,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the third order greeks values containing the tickers and strike prices as the index and the
             time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -4012,21 +4001,18 @@ class GreeksOptions:
         Calculate the speed of an option based on the Black Scholes Model: how much the gamma changes for a 1.00
         change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        speed is the rate of change of the gamma with respect to the price of the underlying asset.
+        The speed is the rate of change of the gamma with respect to the price of the underlying asset. Like the other
+        Greeks it is a theoretical value of the Black-Scholes model for European-style options, which assumes among
+        others a constant volatility and risk free rate; the actual speed can differ from it.
 
-        The speed calculation is the theoretical value of the speed. The actual speed can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the speed is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Speed = -exp(-q * t) * ((phi(d_1) / (S ^2 * sigma * sqrt(t)))) * ((d_1 / (sigma * sqrt(t))) + 1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
-        probability density.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi is
+        the standard normal probability density.
 
         The Speed can be interpreted as follows:
 
@@ -4035,7 +4021,7 @@ class GreeksOptions:
         - If Speed is negative, the option's Gamma falls as the underlying price rises, which is the usual case just
         below the strike where Gamma is already close to its peak.
 
-        Note that the speed of a call option and put option are equal to each other.
+        The speed of a call option and a put option are equal.
 
         Also known as: gamma rate of change.
 
@@ -4202,23 +4188,19 @@ class GreeksOptions:
         Calculate the zomma of an option based on the Black Scholes Model: how much the gamma changes for a 1.00
         change in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        zomma is the rate of change of the gamma with respect to volatility.
+        The zomma is the rate of change of the gamma with respect to the volatility. Like the other Greeks it is a
+        theoretical value of the Black-Scholes model for European-style options, which assumes among others a constant
+        volatility and risk free rate; the actual zomma can differ from it.
 
-        The zomma calculation is the theoretical value of the zomma. The actual zomma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the zomma is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Zomma = exp(-q * t) * (phi(d_1) * (d_1 * d_2 - 1)) / (S * sigma^2 * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
-        probability density. This is equivalently Gamma * (d_1 * d_2 - 1) / σ, and it is reported unscaled, per 1.00 of
-        volatility.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi is
+        the standard normal probability density. This is equivalently Gamma * (d_1 * d_2 - 1) / sigma.
 
         The Zomma can be interpreted as follows:
 
@@ -4227,7 +4209,7 @@ class GreeksOptions:
         - If Zomma is negative, the option's Gamma falls as implied volatility rises, which is typical for strikes
         near the money where Gamma is already at its peak.
 
-        Note that the zomma of a call option and put option are equal to each other.
+        The zomma of a call option and a put option are equal.
 
         Also known as: gamma sensitivity to volatility.
 
@@ -4271,6 +4253,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the zomma values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Zomma is reported unscaled, per 1.00 of volatility.
 
         As an example:
 
@@ -4399,14 +4384,11 @@ class GreeksOptions:
         Calculate the color of an option based on the Black Scholes Model: how much the gamma changes as time
         passes.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        color is the rate of change of the gamma with respect to time to expiration.
+        The color, or gamma decay, is the rate of change of the gamma as time passes. Like the other Greeks it is a
+        theoretical value of the Black-Scholes model for European-style options, which assumes among others a constant
+        volatility and risk free rate; the actual color can differ from it.
 
-        The color calculation is the theoretical value of the color. The actual color can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the color is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -4414,14 +4396,8 @@ class GreeksOptions:
           (2 * q * t + 1 + ((2 * (r - q) * t - d_2 * sigma * sqrt(t)) / (sigma * sqrt(t))) * d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
-        probability density.
-
-        This expression equals dGamma/dt, the change in Gamma as calendar time passes (the negative of the derivative
-        with respect to the remaining time to maturity t), so Color, like Theta, Charm and Veta, measures the change
-        per unit of time that passes. Tables that print the expression with a leading minus sign give the derivative
-        with respect to the time to maturity instead. The result is per year, matching Charm; divide by 365 for gamma
-        decay per calendar day.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi is
+        the standard normal probability density.
 
         The Color can be interpreted as follows:
 
@@ -4430,7 +4406,7 @@ class GreeksOptions:
         - If Color is negative, the option's Gamma bleeds away with each day that passes, which is what happens to a
         strike far from the money that is running out of time to reach it.
 
-        Note that the color of a call option and put option are equal to each other.
+        The color of a call option and a put option are equal.
 
         Also known as: gamma time decay.
 
@@ -4474,6 +4450,13 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the color values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - This expression equals dGamma/dt, the change in Gamma as calendar time passes (the negative of the
+          derivative with respect to the remaining time to maturity t), so Color, like Theta, Charm and Veta, measures
+          the change per unit of time that passes. Tables that print the expression with a leading minus sign give the
+          derivative with respect to the time to maturity instead. The result is per year, matching Charm; divide by
+          365 for gamma decay per calendar day.
 
         As an example:
 
@@ -4599,23 +4582,19 @@ class GreeksOptions:
         Calculate the ultima of an option based on the Black Scholes Model: how much the vomma changes for a 1.00
         change in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        ultima is the rate of change of the vomma with respect to volatility.
+        The ultima is the rate of change of the vomma with respect to the volatility. Like the other Greeks it is a
+        theoretical value of the Black-Scholes model for European-style options, which assumes among others a constant
+        volatility and risk free rate; the actual ultima can differ from it.
 
-        The ultima calculation is the theoretical value of the ultima. The actual gamma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the ultima is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Ultima = (-Vega / sigma^2) * (d_1 * d_2 * (1 - d_1 * d_2) + d_1^2 + d_2^2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and Vega is the unscaled S * exp(-q * t) * phi(d_1) * sqrt(t), i.e. the Vega before the
-        division by 100 that `get_vega` applies. Ultima itself is likewise reported unscaled, per 1.00 of volatility.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
+        the standard normal probability density and Vega is the unscaled vega.
 
         The Ultima can be interpreted as follows:
 
@@ -4624,7 +4603,7 @@ class GreeksOptions:
         - If Ultima is negative, the option's Vomma falls as implied volatility rises, which is the usual case for
         strikes near the money.
 
-        Note that the ultima of a call option and put option are equal to each other.
+        The ultima of a call option and a put option are equal.
 
         Also known as: third-order vega.
 
@@ -4668,6 +4647,10 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the ultima values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Vega in the formula is the unscaled S * exp(-q * t) * phi(d_1) * sqrt(t), i.e. the vega before the division
+          by 100 of the vega measure. Ultima itself is likewise reported unscaled, per 1.00 of volatility.
 
         As an example:
 

@@ -278,8 +278,9 @@ class OptimizationConstruction:
         Calculate the weights of the minimum variance portfolio: the fully invested portfolio of
         the Toolkit's assets with the lowest volatility.
 
-        It uses only the covariance matrix, not the expected returns, which makes it the most
-        robust of the mean-variance portfolios to estimation error.
+        The minimum variance portfolio is the fully invested portfolio with the lowest volatility. It uses only the
+        covariance matrix, not the expected returns, which makes it the most robust of the mean-variance portfolios to
+        estimation error.
 
         The weights minimize w'Σw subject to the weights summing to one and lying between
         the minimum and maximum weight, where Σ is the annualized covariance matrix of the
@@ -486,9 +487,9 @@ class OptimizationConstruction:
         """
         Calculate the weights of the maximum Sharpe ratio portfolio.
 
-        It is the fully invested portfolio with the highest expected return per unit of
-        volatility above the risk free rate. It is the tangency portfolio, where a line from the
-        risk free rate touches the efficient frontier.
+        The maximum Sharpe ratio portfolio is the fully invested portfolio with the highest expected return per unit
+        of volatility above the risk free rate. It is the tangency portfolio, where a line from the risk free rate
+        touches the efficient frontier.
 
         The weights maximize (w'μ - r_f) / sqrt(w'Σw) subject to the weights summing to one
         and lying between the minimum and maximum weight, with μ the annualized expected
@@ -718,14 +719,12 @@ class OptimizationConstruction:
         """
         Calculate the weights of a mean-variance efficient portfolio.
 
-        With a target return, it is the portfolio with the lowest volatility that expects that
-        return. With a target volatility σ*, it is the portfolio with the highest expected
-        return whose annualized volatility is at most σ*: max w'μ subject to w'Σw ≤ σ*². Without
-        either, it is the portfolio that maximizes the investor's utility, the expected return
-        minus half the risk aversion times the variance: w'μ - (λ/2) w'Σw.
-
-        A risk aversion of 2 to 4 is typical; 2.5 is the value commonly used for the
-        market as a whole.
+        A mean-variance efficient portfolio is one that no other portfolio beats on both expected return and
+        volatility (Markowitz, 1952). With a target return, it is the portfolio with the lowest volatility that
+        expects that return. With a target volatility σ*, it is the portfolio with the highest expected return whose
+        annualized volatility is at most σ*: max w'μ subject to w'Σw ≤ σ*². Without either, it is the portfolio that
+        maximizes the investor's utility, the expected return minus half the risk aversion times the variance: w'μ -
+        (λ/2) w'Σw.
 
         An L2 regularization γ adds the penalty γ w'w, which moves the portfolio towards
         equal weights: with a target return the weights minimize w'(Σ + γI)w, the utility
@@ -867,6 +866,7 @@ class OptimizationConstruction:
           is returned.
         - A target return and a target volatility together are refused: on the efficient
           frontier the one fixes the other.
+        - The default risk aversion is 2.5.
 
         As an example:
 
@@ -967,8 +967,8 @@ class OptimizationConstruction:
         """
         Calculate the efficient frontier.
 
-        These are the portfolios with the lowest volatility for each level of expected return,
-        from the minimum variance portfolio up to the highest return the weight bounds allow.
+        The efficient frontier of Markowitz (1952) is the set of portfolios with the lowest volatility for each level
+        of expected return, from the minimum variance portfolio up to the highest return the weight bounds allow.
         Every portfolio below the frontier takes more risk than needed for its return.
 
         An L2 regularization γ minimizes w'(Σ + γI)w for each target return, which moves
@@ -1158,15 +1158,16 @@ class OptimizationConstruction:
         Calculate the risk parity weights: the portfolio in which every asset contributes the
         same share of the volatility, or the share set by a risk budget.
 
-        Volatile assets get smaller weights, and correlated assets share their risk budget, so no single asset
-        dominates the portfolio's risk. Risk parity needs no expected returns, which are the inputs mean-variance
-        analysis is most sensitive to, and spreads the risk where an equally weighted portfolio spreads the capital
-        (Maillard, Roncalli and Teïletche, 2010). The risk contribution of an asset is its weight times the derivative
-        of the risk measure by that weight; for the measures here, which double when every weight doubles, the
-        contributions add up to the risk of the portfolio, and risk parity sets each to its budget, an equal share by
-        default. For a risk measure other than the volatility, the weights are those of the y that minimizes the
-        measure subject to a logarithmic barrier on the budgets, scaled to sum to one (Roncalli, 2013), which makes
-        the problem convex.
+        Risk parity is the portfolio in which every asset contributes the same share of the risk, or the share set by
+        a risk budget. Volatile assets get smaller weights, and correlated assets share their risk budget, so no
+        single asset dominates the portfolio's risk. Risk parity needs no expected returns, which are the inputs
+        mean-variance analysis is most sensitive to, and spreads the risk where an equally weighted portfolio spreads
+        the capital (Maillard, Roncalli and Teïletche, 2010). The risk contribution of an asset is its weight times
+        the derivative of the risk measure by that weight; for the measures here, which double when every weight
+        doubles, the contributions add up to the risk of the portfolio, and risk parity sets each to its budget, an
+        equal share by default. For a risk measure other than the volatility, the weights are those of the y that
+        minimizes the measure subject to a logarithmic barrier on the budgets, scaled to sum to one (Roncalli, 2013),
+        which makes the problem convex.
 
         The Volatility Risk Parity gives every asset the same share, or its budgeted share, of the volatility of the
         portfolio from the covariance estimate. It is the equal risk contribution portfolio of Maillard, Roncalli and
@@ -1602,16 +1603,11 @@ class OptimizationConstruction:
         Calculate the Hierarchical Risk Parity (HRP) weights, which split the risk over clusters
         of similar assets without inverting the covariance matrix.
 
-        The assets are clustered by their correlations, ordered so that similar assets sit next
-        to each other, and the weight is split top-down between the two halves of every cluster
-        in inverse proportion to their variance. It never inverts the covariance matrix, so it
-        stays stable with many or highly correlated assets, where mean-variance weights become
-        erratic.
-
-        As in the paper, the clustering uses the Euclidean distance between the columns of
-        the correlation distance matrix √((1 - ρ) / 2): two assets are close when they
-        relate to all the other assets in the same way. Some libraries cluster on the
-        correlation distance itself, which can order the assets differently.
+        Hierarchical Risk Parity (López de Prado, 2016) splits the risk over clusters of similar assets. The assets
+        are clustered by their correlations, ordered so that similar assets sit next to each other, and the weight is
+        split top-down between the two halves of every cluster in inverse proportion to their variance. It never
+        inverts the covariance matrix, so it stays stable with many or highly correlated assets, where mean-variance
+        weights become erratic.
 
         The risk of each half is that of its inverse risk portfolio, every asset weighted by
         the inverse of its own risk: the variance by default, as in the paper, or another
@@ -1731,6 +1727,9 @@ class OptimizationConstruction:
         - A split only moves weight between the two halves of a cluster, so sector and
           country bounds, which cut across the clusters, do not apply; neither do short
           positions or a net or gross exposure, as HRP is long only and fully invested.
+        - As in the paper, the clustering uses the Euclidean distance between the columns of the correlation distance
+          matrix √((1 - ρ) / 2): two assets are close when they relate to all the other assets in the same way. Some
+          libraries cluster on the correlation distance itself, which can order the assets differently.
 
         As an example:
 
@@ -1816,26 +1815,25 @@ class OptimizationConstruction:
         Calculate the Schur Complementary Allocation weights, which run from Hierarchical Risk
         Parity (γ = 0) towards the minimum variance portfolio (γ near 1).
 
-        HRP splits every cluster between its two halves by their own variances and ignores how
-        the two halves move together; the minimum variance portfolio uses exactly that, through
-        the Schur complements of the inverse covariance matrix, but becomes unstable when the
-        covariance matrix is noisy. Schur Complementary Allocation augments the covariance block
-        of each half with a share γ of what the other half tells about it, and then splits as
-        HRP does on the augmented blocks.
+        Schur Complementary Allocation (Cotton, 2024) unifies Hierarchical Risk Parity and the minimum variance
+        portfolio. Hierarchical Risk Parity splits every cluster between its two halves by their own variances and
+        ignores how the two halves move together; the minimum variance portfolio uses exactly that, through the Schur
+        complements of the inverse covariance matrix, but becomes unstable when the covariance matrix is noisy. Schur
+        Complementary Allocation augments the covariance block of each half with a share γ of what the other half
+        tells about it, and then splits as Hierarchical Risk Parity does on the augmented blocks.
 
-        For a cluster split into halves with covariance blocks A and D and the block B between
-        them, M the step-up matrix that spreads the assets of the other half over those of this
-        one (the identity for halves of equal size), 1 a vector of ones and Var_IV the variance
-        of the inverse variance portfolio of a block, the formula is as follows:
+        The formula for the Schur Complementary Allocation of a cluster is as follows:
 
         - A_c = A - gamma * B * D^(-1) * B'
         - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
         - A_tilde^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
         - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
 
-        A_tilde is made symmetric, and by the third line its inverse gives the minimum variance
-        weights of the half up to a scale. D_tilde is the same for the other half and α is the
-        share of the first half.
+        Where A and D are the covariance blocks of the two halves of a cluster and B the block between them, M the
+        step-up matrix that spreads the assets of the other half over those of this one (the identity for halves of
+        equal size), 1 a vector of ones and Var_IV the variance of the inverse variance portfolio of a block. A_tilde
+        is made symmetric, and by the third line its inverse gives the minimum variance weights of the half up to a
+        scale. D_tilde is the same for the other half and α is the share of the first half.
 
         The halves are then split further on Ã and D̃. The assets are clustered and
         ordered as in Hierarchical Risk Parity, so γ = 0 gives its weights.
@@ -2003,25 +2001,22 @@ class OptimizationConstruction:
         """
         Calculate the weights of a stacked portfolio.
 
-        Several optimizers each give their portfolio, and a final optimizer divides the weight
-        over those portfolios as if they were assets, judged by the returns each earns out of
-        sample. Each optimizer has its own strengths (inverse volatility is robust, maximum
-        diversification spreads the risk, HRP avoids inverting the covariance matrix, minimum
-        CVaR guards the tail); stacking combines them by how they hold up rather than choosing
-        one.
+        Stacking (Wolpert, 1992) combines several portfolio optimizers instead of choosing one. Each optimizer gives
+        its portfolio, and a final optimizer divides the weight over those portfolios as if they were assets, judged
+        by the returns each earns out of sample. Each optimizer has its own strengths (inverse volatility is robust,
+        maximum diversification spreads the risk, Hierarchical Risk Parity avoids inverting the covariance matrix,
+        minimum CVaR guards the tail); stacking combines them by how they hold up.
 
-        The formula is as follows, with W the N by K matrix whose column k holds the weights of
-        method k optimized on all periods, and v the weights the final method gives the K
-        portfolios:
+        The formula for the stacked portfolio is as follows:
 
         - w = W * v
 
-        The final method is optimized on the returns of the K portfolios. With folds,
-        the periods are cut into that many consecutive blocks; for each block the
-        methods are optimized on the other periods and their portfolios earn the
-        block's returns, so every return the final method sees is out of sample (a
-        K-fold cross-validation without shuffling). Without folds it uses the
-        in-sample returns R W, which favours the methods that fit the past best.
+        Where W is the N by K matrix whose column k holds the weights of method k optimized on all periods, and v the
+        weights the final method gives the K portfolios, optimized on the returns of the K portfolios. With folds, the
+        periods are cut into that many consecutive blocks; for each block the methods are optimized on the other
+        periods and their portfolios earn the block's returns, so every return the final method sees is out of sample
+        (a K-fold cross-validation without shuffling). Without folds it uses the in-sample returns R W, which favours
+        the methods that fit the past best.
 
         For more information, see the following sources:
 
@@ -2231,12 +2226,12 @@ class OptimizationConstruction:
         Calculate the Hierarchical Equal Risk Contribution (HERC) weights, which split the
         weight top-down over clusters of similar assets by their risk.
 
-        The assets are clustered by their correlations and the dendrogram is cut into clusters.
-        Within a cluster every asset gets a weight in inverse proportion to its variance;
-        between clusters the weight is split top-down along the dendrogram, each branch getting
-        a weight in inverse proportion to its risk, the sum of the variances of its clusters.
-        Unlike Hierarchical Risk Parity, which halves the ordered list of assets, the splits
-        follow the tree, so assets that belong together are never split up, and the weight is
+        Hierarchical Equal Risk Contribution (Raffinot, 2018) splits the weight top-down over clusters of similar
+        assets by their risk. The assets are clustered by their correlations and the dendrogram is cut into clusters.
+        Within a cluster every asset gets a weight in inverse proportion to its variance; between clusters the weight
+        is split top-down along the dendrogram, each branch getting a weight in inverse proportion to its risk, the
+        sum of the variances of its clusters. Unlike Hierarchical Risk Parity, which halves the ordered list of
+        assets, the splits follow the tree, so assets that belong together are never split up, and the weight is
         allocated over the clusters rather than over the assets: riskier clusters get less.
 
         The clustering uses the correlation distance √((1 - ρ) / 2) with Ward linkage, as
@@ -2493,23 +2488,18 @@ class OptimizationConstruction:
         Calculate the Nested Clustered Optimization (NCO) weights, optimized within clusters of
         similar assets and then across the clusters.
 
-        The assets are clustered by their correlations, the objective is optimized within every
-        cluster, and then once more across the clusters, each cluster acting as one asset that
-        holds its own optimal portfolio. Estimation noise in the covariance matrix mostly sits
-        among correlated assets, which is what makes mean-variance weights unstable; by
-        optimizing within and across clusters separately, NCO keeps that noise contained and the
-        weights steadier out of sample.
+        Nested Clustered Optimization (López de Prado, 2019) optimizes the weights within clusters of similar assets
+        and then across the clusters. The assets are clustered by their correlations, the objective is optimized
+        within every cluster, and then once more across the clusters, each cluster acting as one asset that holds its
+        own optimal portfolio. Estimation noise in the covariance matrix mostly sits among correlated assets, which is
+        what makes mean-variance weights unstable; by optimizing within and across clusters separately, the noise
+        stays contained and the weights steadier out of sample.
 
-        With W the matrix whose column k holds the optimal weights within cluster k, the
-        clusters have the expected returns W'μ and the covariance matrix W'ΣW; the weights
-        across the clusters v are optimal for those, and the weight of every asset is
-        w = W v. The clusters are found as in HERC (correlation distance, Ward linkage,
-        the number of clusters from the two-order difference of the gap statistic) and the
-        covariance matrix is denoised by default, as in the paper. With another risk
-        measure than the variance, the minimum variance objective minimizes that measure of the
-        historical returns and the risk parity objective equalizes its risk contributions,
-        within the clusters and across them on the returns of the clusters' portfolios, as
-        Riskfolio-Lib's HCPortfolio does.
+        With W the matrix whose column k holds the optimal weights within cluster k, the clusters have the expected
+        returns W'μ and the covariance matrix W'ΣW; the weights across the clusters v are optimal for those, and the
+        weight of every asset is w = W v. With another risk measure than the variance, the minimum variance objective
+        minimizes that measure of the historical returns and the risk parity objective equalizes its risk
+        contributions, within the clusters and across them on the returns of the clusters' portfolios.
 
         For more information, see the following papers:
 
@@ -2639,6 +2629,10 @@ class OptimizationConstruction:
           clusters, at least one cluster needs an expected return above it.
         - The paper clusters with k-means and solves both levels without bounds,
           allowing short positions. Here the clustering is hierarchical, as in HERC.
+        - The clusters are found as in get_hierarchical_equal_risk_contribution_weights (correlation distance, Ward
+          linkage, the number of clusters from the two-order difference of the gap statistic) and the covariance
+          matrix is denoised by default, as in the paper.
+        - With another risk measure than the variance, the objectives follow Riskfolio-Lib's HCPortfolio.
 
         As an example:
 
@@ -2740,8 +2734,9 @@ class OptimizationConstruction:
         Calculate inverse volatility weights: each asset's weight is proportional to one over
         its volatility, w_i = (1/σ_i) / Σ(1/σ_j).
 
-        It is the simplest risk-based allocation and equals risk parity when all correlations
-        are the same.
+        Inverse volatility weighting gives every asset a weight proportional to one over its volatility, w_i = (1/σ_i)
+        / Σ(1/σ_j). It is the simplest risk-based allocation and equals risk parity when all correlations are the
+        same.
 
         Also known as: naive risk parity, volatility weighting.
 
@@ -2846,8 +2841,9 @@ class OptimizationConstruction:
         Calculate the weights of the portfolio with the highest Omega ratio over the historical
         returns: the gains above a minimum acceptable return divided by the losses below it.
 
-        The Omega ratio uses the whole return distribution instead of its mean and variance, so
-        it rewards positive skew and penalizes fat left tails that a Sharpe ratio overlooks.
+        The Omega ratio of Keating and Shadwick (2002) divides the gains above a minimum acceptable return by the
+        losses below it. It uses the whole return distribution instead of its mean and variance, so it rewards
+        positive skew and penalizes fat left tails that a Sharpe ratio overlooks.
 
         With τ the minimum acceptable return, Ω(w) = 1 + (r̄'w - τ) / E[max(0, τ - r_t'w)].
         This ratio is maximized exactly as a linear programme with the Charnes-Cooper
@@ -3045,12 +3041,12 @@ class OptimizationConstruction:
         Calculate the weights of a mean-risk portfolio with a risk measure other than the
         volatility.
 
-        It is the portfolio with the lowest risk, the lowest risk at a target return, or the highest ratio of the
-        average excess return to the risk. Mean-variance analysis measures risk by the variance; the mean-risk
-        portfolios keep its trade-off between expected return and risk and measure the risk of the historical
-        portfolio returns in another way. Measures that only count losses leave upside swings unpenalized, the
-        dispersion measures count deviations in proportion to their size rather than their square, and the drawdown
-        measures penalize deep and long falls, which are what investors feel and what ends strategies.
+        A mean-risk portfolio is the portfolio with the lowest risk, the lowest risk at a target return, or the
+        highest ratio of the average excess return to the risk. Mean-variance analysis measures risk by the variance;
+        the mean-risk portfolios keep its trade-off between expected return and risk and measure the risk of the
+        historical portfolio returns in another way. Measures that only count losses leave upside swings unpenalized,
+        the dispersion measures count deviations in proportion to their size rather than their square, and the
+        drawdown measures penalize deep and long falls, which are what investors feel and what ends strategies.
 
         There are two objectives. The minimum risk portfolio minimizes the risk measure, at a target expected return
         when one is given. The maximum ratio portfolio maximizes the expected excess return over the risk measure,
@@ -3553,26 +3549,26 @@ class OptimizationConstruction:
         Calculate the corner portfolios of the efficient frontier with the critical line
         algorithm of Markowitz (1956).
 
-        These are the exact points where an asset enters or leaves the portfolio. Between two
-        neighbouring corners the efficient weights move along a straight line, so the corners
-        describe the whole long-only (or bounded) frontier without a grid of target returns. The
-        minimum variance portfolio (the last corner) and the maximum Sharpe ratio portfolio
-        follow from them exactly.
+        The critical line algorithm of Markowitz (1956) finds the corner portfolios of the efficient frontier, the
+        exact points where an asset enters or leaves the portfolio. Between two neighbouring corners the efficient
+        weights move along a straight line, so the corners describe the whole long-only (or bounded) frontier without
+        a grid of target returns. The minimum variance portfolio (the last corner) and the maximum Sharpe ratio
+        portfolio follow from them exactly.
 
-        Every efficient portfolio minimizes ½ w'Σw - λ μ'w subject to the weights summing to
-        one and lying between their bounds, for some λ ≥ 0, the risk tolerance (the inverse
-        of the risk aversion). The algorithm starts at the portfolio with the highest
-        expected return (λ = ∞) and lowers λ. For the assets strictly between their bounds
-        (the free assets F, the others B are at a bound) the first-order conditions are a
-        linear system. The formula is as follows, with e a vector of ones:
+        Every efficient portfolio minimizes ½ w'Σw - λ μ'w subject to the weights summing to one and lying between
+        their bounds, for some λ ≥ 0, the risk tolerance (the inverse of the risk aversion). The algorithm starts at
+        the portfolio with the highest expected return (λ = ∞) and lowers λ. For the assets strictly between their
+        bounds (the free assets F, the others B are at a bound) the first-order conditions are a linear system.
+
+        The formula for the first-order conditions of the free assets is as follows:
 
         - Sigma_FF * w_F + gamma * e = lambda * mu_F - Sigma_FB * w_B
         - e' * w_F = 1 - e' * w_B
 
-        so the weights are affine in λ until a free asset reaches a bound or the gradient
-        (Σw)_j - λ μ_j + γ of a bound asset changes sign, which frees it. That λ is a corner.
-        On the line between two corners the Sharpe ratio has a single stationary point,
-        which gives the maximum Sharpe ratio portfolio in closed form.
+        Where e is a vector of ones and gamma the multiplier of the budget constraint. The weights are therefore
+        affine in λ until a free asset reaches a bound or the gradient (Σw)_j - λ μ_j + γ of a bound asset changes
+        sign, which frees it. That λ is a corner. On the line between two corners the Sharpe ratio has a single
+        stationary point, which gives the maximum Sharpe ratio portfolio in closed form.
 
         For more information, see the following papers:
 
@@ -3727,15 +3723,12 @@ class OptimizationConstruction:
         """
         Calculate the weights of a worst-case (robust) mean-variance portfolio.
 
-        It is the portfolio that is optimal for the least favourable expected returns within a
-        confidence region around the estimates, instead of for the estimates themselves. The
-        expected returns are the noisiest input of a mean-variance optimization, and the worst
-        case penalizes the portfolios whose return rests most on them.
+        A worst-case (robust) mean-variance portfolio is optimal for the least favourable expected returns within a
+        confidence region around the estimates, instead of for the estimates themselves. The expected returns are the
+        noisiest input of a mean-variance optimization, and the worst case penalizes the portfolios whose return rests
+        most on them.
 
-        With μ the annualized expected returns, Σ the annualized covariance matrix, P the
-        periods per year, Σ_μ the covariance of the annualized average over T periods, α the
-        confidence level and n the number of assets, the formula of the worst-case return R(w)
-        is as follows:
+        The formula for the worst-case return R(w) is as follows:
 
         - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
         - Box Return = mu' * w - delta' * abs(w)
@@ -3743,11 +3736,12 @@ class OptimizationConstruction:
         - where kappa^2 = Chi Sq Inv(alpha, n)
         - where delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
 
-        The ellipsoid gives the lowest return over the joint confidence ellipsoid of the n
-        expected returns (Goldfarb and Iyengar, 2003), the box the lowest return when each
-        expected return can lie anywhere in its own confidence interval (Tütüncü and Koenig,
-        2004). Chi Sq Inv(α, n) is the α quantile of the chi-squared distribution with n degrees
-        of freedom and Phi_inv the inverse of the standard normal distribution function.
+        Where μ is the annualized expected returns, Σ the annualized covariance matrix, P the periods per year, Σ_μ
+        the covariance of the annualized average over T periods, α the confidence level and n the number of assets.
+        Chi Sq Inv(α, n) is the α quantile of the chi-squared distribution with n degrees of freedom and Phi_inv the
+        inverse of the standard normal distribution function. The ellipsoid gives the lowest return over the joint
+        confidence ellipsoid of the n expected returns (Goldfarb and Iyengar, 2003), the box the lowest return when
+        each expected return can lie anywhere in its own confidence interval (Tütüncü and Koenig, 2004).
 
         The objectives replace the expected return μ'w by R(w):
 
@@ -3755,8 +3749,6 @@ class OptimizationConstruction:
           Charnes-Cooper transformation (Charnes and Cooper, 1962).
         - The utility: maximize R(w) - (λ/2) w'Σw with λ the risk aversion.
         - The minimum variance: minimize w'Σw subject to R(w) ≥ the target return.
-
-        R(w) is concave, so every objective is a convex problem, solved with SLSQP.
 
         For more information, see the following papers:
 
@@ -3888,6 +3880,7 @@ class OptimizationConstruction:
           ellipsoid changes the weights of the utility and minimum variance objectives,
           and the box changes those of all three.
         - skfolio's EmpiricalMuUncertaintySet shares the ellipsoid κ² = χ²_n(α) and Σ_μ = Σ / T.
+        - R(w) is concave, so every objective is a convex problem, solved with SLSQP.
 
         As an example:
 
@@ -4019,12 +4012,11 @@ class OptimizationConstruction:
         """
         Calculate the weights of the distributionally robust mean-CVaR portfolio.
 
-        It is the portfolio that minimizes the expected loss plus the risk aversion times the
-        Conditional Value at Risk (CVaR) under the least favourable distribution of the returns
-        within a Wasserstein ball around the historical returns. The historical returns are one
-        sample of the distribution; the ball holds every distribution that lies within a
-        transport distance ε of it, so the portfolio is protected against distributions with
-        heavier losses than the sample happened to show.
+        The distributionally robust mean-CVaR portfolio minimizes the expected loss plus the risk aversion times the
+        Conditional Value at Risk (CVaR) under the least favourable distribution of the returns within a Wasserstein
+        ball around the historical returns. The historical returns are one sample of the distribution; the ball holds
+        every distribution that lies within a transport distance ε of it, so the portfolio is protected against
+        distributions with heavier losses than the sample happened to show.
 
         With X = ξ'w the portfolio return, α the tail probability, ρ the risk aversion and
         ε the radius, the weights minimize
@@ -4221,11 +4213,11 @@ class OptimizationConstruction:
         """
         Calculate the weights of the maximum diversification portfolio.
 
-        It is the fully invested portfolio with the highest diversification ratio, the weighted
-        average volatility of its assets divided by its own volatility. The ratio is one for a
-        single asset and grows as the assets move less together, so the portfolio holds the
-        assets that diversify each other most. It needs no expected returns, and when every
-        asset has the same Sharpe ratio it is also the maximum Sharpe ratio portfolio.
+        The maximum diversification portfolio of Choueifaty and Coignard (2008) is the fully invested portfolio with
+        the highest diversification ratio, the weighted average volatility of its assets divided by its own
+        volatility. The ratio is one for a single asset and grows as the assets move less together, so the portfolio
+        holds the assets that diversify each other most. It needs no expected returns, and when every asset has the
+        same Sharpe ratio it is also the maximum Sharpe ratio portfolio.
 
         The weights maximize DR(w) = w'σ / √(w'Σw) subject to the weights summing to one
         and lying between the minimum and maximum weight, with σ the volatilities of the
@@ -4405,20 +4397,15 @@ class OptimizationConstruction:
         Calculate the weights of the portfolio of the Toolkit's assets that follows the
         benchmark most closely.
 
-        It is the fully invested portfolio with the lowest tracking error, the volatility of its
-        return minus the benchmark's. With the information ratio as the objective it is instead
-        the portfolio with the highest information ratio, the expected return above the
-        benchmark per unit of tracking error, which is what an active manager measured against
-        the benchmark maximizes.
+        The minimum tracking error portfolio is the fully invested portfolio with the lowest tracking error, the
+        volatility of its return minus the benchmark's (Roll, 1992). With the information ratio as the objective it is
+        instead the portfolio with the highest information ratio, the expected return above the benchmark per unit of
+        tracking error, which is what an active manager measured against the benchmark maximizes.
 
-        The tracking error is TE(w) = √Var(R w - r_b) = √(w'Σ_AA w - 2 w'Σ_Ab + σ_b²), with
-        Σ_AA the annualized covariance matrix of the assets, Σ_Ab their covariances with the
-        benchmark and σ_b² the benchmark's variance. The information ratio is
-        (w'μ + (1 - Σw) r_f - μ_b) / TE(w), with μ and μ_b the annualized expected returns
-        and the part not invested at the risk free rate r_f, which leaves the tracking error
-        as it is. The weights sum to the net exposure, one by default, and lie between the
-        minimum and maximum weight; the benchmark is the Toolkit's (SPY by default) and is
-        not one of the assets.
+        The tracking error is TE(w) = √Var(R w - r_b) = √(w'Σ_AA w - 2 w'Σ_Ab + σ_b²), with Σ_AA the annualized
+        covariance matrix of the assets, Σ_Ab their covariances with the benchmark and σ_b² the benchmark's variance.
+        The information ratio is (w'μ + (1 - Σw) r_f - μ_b) / TE(w), with μ and μ_b the annualized expected returns
+        and the part not invested at the risk free rate r_f, which leaves the tracking error as it is.
 
         For more information, see the following papers:
 
@@ -4528,6 +4515,8 @@ class OptimizationConstruction:
           deviation (ddof=1) of the historical active returns R w - r_b.
         - The information ratio needs an asset that expects more than the benchmark;
           otherwise no portfolio has a positive information ratio and an error is raised.
+        - The weights sum to the net exposure, one by default, and lie between the minimum and maximum weight.
+        - The benchmark is the Toolkit's (SPY by default) and is not one of the assets.
 
         As an example:
 
@@ -4641,11 +4630,11 @@ class OptimizationConstruction:
         """
         Calculate the weights of the growth optimal (Kelly) portfolio.
 
-        It is the fully invested portfolio with the highest expected logarithmic growth of
-        wealth, which in the long run ends up with more wealth than any other strategy with near
-        certainty. Because the full Kelly portfolio is volatile and sensitive to errors in the
-        expected returns, investors often hold a fraction of it (fractional Kelly) and keep the
-        rest in cash.
+        The growth optimal portfolio, the Kelly criterion of Kelly (1956) applied to a portfolio, is the fully
+        invested portfolio with the highest expected logarithmic growth of wealth, which in the long run ends up with
+        more wealth than any other strategy with near certainty (Breiman, 1961). Because the full Kelly portfolio is
+        volatile and sensitive to errors in the expected returns, investors often hold a fraction of it (fractional
+        Kelly) and keep the rest in cash.
 
         The exact method maximizes the average log return over the historical returns,
         (1/T) Σ ln(1 + r_t'w). The approximate method maximizes its second-order
@@ -4858,12 +4847,11 @@ class OptimizationConstruction:
         """
         Calculate the weights of the resampled efficient portfolio (Michaud resampling).
 
-        It is the average of the optimal weights over many return histories that could have been
-        observed instead of the actual one. A single optimization takes the estimated expected
-        returns and covariances at face value and piles into the assets whose estimates happen
-        to be highest; averaging over resampled histories only gives an asset a large weight
-        when it earns it in most of them, which makes the weights more diversified and more
-        stable from one estimate to the next.
+        The resampled efficient portfolio of Michaud (1998) is the average of the optimal weights over many return
+        histories that could have been observed instead of the actual one. A single optimization takes the estimated
+        expected returns and covariances at face value and piles into the assets whose estimates happen to be highest;
+        averaging over resampled histories only gives an asset a large weight when it earns it in most of them, which
+        makes the weights more diversified and more stable from one estimate to the next.
 
         Every draw has as many periods as the returns. With parametric resampling, as in
         Michaud, the draws come from a multivariate normal distribution with the
@@ -5197,8 +5185,10 @@ class OptimizationConstruction:
           Portfolios." Goldman Sachs Investment Management Research.
         - Black-Litterman Model: Idzorek, T. (2005). "A Step-by-Step Guide to the Black-Litterman Model: Incorporating
           User-Specified Confidence Levels." Working paper.
-        - Black-Litterman Model: Walters, J. (2014). "The Black-Litterman Model in Detail." https://ssrn.com/abstract=1314585
-        - Augmented Black-Litterman Model: Cheung, W. (2009). "The Augmented Black-Litterman Model: A Ranking-Free Approach to Factor-Based Portfolio Construction and Beyond." https://ssrn.com/abstract=1347648
+        - Black-Litterman Model: Walters, J. (2014). "The Black-Litterman Model in Detail." SSRN Working Paper
+          1314585.
+        - Augmented Black-Litterman Model: Cheung, W. (2009). "The Augmented Black-Litterman Model: A Ranking-Free
+          Approach to Factor-Based Portfolio Construction and Beyond." SSRN Working Paper 1347648.
         - Bayesian Black-Litterman Model: Kolm, P. and Ritter, G. (2017). "On the Bayesian Interpretation of
           Black-Litterman." European Journal of Operational Research, 258(2), 564-572.
 

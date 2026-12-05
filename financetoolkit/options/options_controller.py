@@ -478,22 +478,21 @@ class OptionsBase:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Get the Option Chains: the currently available options of each ticker as reported by
+        Get the Option Chains: the available options of each ticker as reported by
         Yahoo Finance, with their prices, volume, open interest and implied volatility.
 
-        This returns the Expiration Date, Contract Symbol, Last Trade Date, Last Price, Bid,
-        Ask, Change, Percent Change, Volume, Open Interest, Implied Volatility, whether the
-        option is In The Money and the Currency.
+        An option chain is the list of all option contracts listed on an underlying, the calls and the puts, by
+        expiration date and strike price. For each contract it shows the last traded price, the bid and the ask,
+        the change on the day, the volume and open interest, the implied volatility and whether the option is in
+        the money. The chains come from Yahoo Finance.
 
-        Every ticker has its own expiration dates (one lists weekly options, another only
-        monthly ones). Without an expiration date each ticker shows its nearest expiry; with
-        one, a ticker that has no options expiring on that date is left out with a warning
-        that lists its own expiration dates.
+        The chain shows where the market prices an underlying's options: the bid-ask spread and the open interest
+        say how liquid a contract is, and the implied volatilities across strikes and expirations form the
+        volatility smile and term structure that option models are calibrated to.
 
-        The data comes from Yahoo Finance. When Yahoo Finance has no options for a ticker,
-        it is advised to use the theoretical calculations as provided by the
-        Black Scholes Model as well as the Greeks to get a better understanding of the
-        option prices over time.
+        Every ticker has its own expiration dates: one lists weekly options, another only monthly ones. When Yahoo
+        Finance has no options for a ticker, the theoretical prices of the Black-Scholes model and the Greeks give
+        an understanding of what its options would be worth over time.
 
         Also known as: calls, puts, strike prices, expiry dates, option data.
 
@@ -526,6 +525,13 @@ class OptionsBase:
             Volatility, In The Money and Currency) as the columns. When every ticker shares
             the expiration date, it is also stored as the DataFrame's name. If
             show_expiration_dates is True, it returns the expiration dates instead.
+
+        Notes:
+        - The columns are the Expiration Date, Contract Symbol, Last Trade Date, Last Price, Bid, Ask, Change,
+          Percent Change, Volume, Open Interest, Implied Volatility, In The Money and Currency.
+        - Without an expiration date each ticker shows its nearest expiry; with one, a ticker that has no options
+          expiring on that date is left out with a warning that lists its own expiration dates.
+        - Related measures: get_black_scholes_model, collect_all_greeks.
 
         As an example:
 

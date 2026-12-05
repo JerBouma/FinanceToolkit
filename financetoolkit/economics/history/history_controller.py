@@ -725,13 +725,12 @@ class HistoryEconomics(PricesEconomics):
         dividends, earnings, interest rates and the CAPE ratio, nominal and real. It is the data behind "Irrational
         Exuberance" and the CAPE ratio. It holds the trailing price-earnings ratio (P/E), over the earnings of the last
         twelve months, and the cyclically adjusted price-earnings ratio (CAPE), over the average of ten years of real
-        earnings. With more than 150 years of history it is the standard source for long-run equity returns, valuations
-        and their relation to subsequent returns.
+        earnings, over more than 150 years of history.
 
         Prices are monthly averages of daily closes and dividends and earnings are trailing twelve-month totals. The long
         interest rate is a decimal fraction (0.0475 for 4.75%).
 
-        The CAPE is mostly used as a long-run valuation gauge. Across the history of the data, higher starting CAPE
+        The CAPE is a long-run valuation gauge. Across the history of the data, higher starting CAPE
         ratios have gone with lower average returns over the following ten years, while saying little about returns over
         the next year, so it is not a timing tool. Comparisons with the distant past are imperfect, as accounting rules,
         payout policy (buybacks instead of dividends) and the composition of the index have changed. The Total Return

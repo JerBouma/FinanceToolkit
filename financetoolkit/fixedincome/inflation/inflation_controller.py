@@ -164,7 +164,17 @@ class InflationFixedIncome(MarketsFixedIncome):
         discount factor. Every rate is annually compounded.
 
         The year-on-year rates carry no convexity adjustment, which needs the volatilities of real and nominal
-        rates: it is a few basis points up to ten years.
+        rates.
+
+        For more information, see the following sources:
+
+        - Jarrow, R. and Yildirim, Y. (2003). "Pricing Treasury Inflation Protected Securities
+          and Related Derivatives using an HJM Model." Journal of Financial and Quantitative
+          Analysis, 38(2), 337-358.
+        - Kerkhof, J. (2005). "Inflation Derivatives Explained." Lehman Brothers Fixed Income
+          Quantitative Research.
+        - Brigo, D. and Mercurio, F. (2006). "Interest Rate Models - Theory and Practice."
+          Springer, 2nd edition, ch. 15.
 
         Referenced against:
         - QuantLib, ZeroCouponInflationSwap.fairRate: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_inflation_swap.html
@@ -198,9 +208,9 @@ class InflationFixedIncome(MarketsFixedIncome):
             the curves.
 
         Notes:
-        - The rates are breakevens of government bonds. Traded inflation swaps are quoted a
-          few basis points above them (the inflation swap basis), which reflects the
-          liquidity of inflation-linked bonds and the funding of the hedge.
+        - The rates are breakevens of government bonds. Traded inflation swaps can be quoted
+          above them (the inflation swap basis), which can reflect the liquidity of
+          inflation-linked bonds and the funding of the hedge.
         - The breakevens include the inflation risk premium, so they are not a pure forecast
           of inflation.
         - The index of the swaps is observed with the lag of the bonds (three months for TIPS
@@ -324,6 +334,13 @@ class InflationFixedIncome(MarketsFixedIncome):
         compounded nominal and real zero rates of the Treasury and TIPS curves, Mean_k the mean over the
         months of calendar month k and S the seasonal factors (all 1 without seasonality), with S_M that
         of the calendar month of m and S_B that of the base month.
+
+        For more information, see the following sources:
+
+        - Belgrade, N., Benhamou, E. and Koehler, E. (2004). "A Market Model for Inflation."
+          SSRN working paper 576081.
+        - Kerkhof, J. (2005). "Inflation Derivatives Explained." Lehman Brothers Fixed Income
+          Quantitative Research, section on seasonality.
 
         Referenced against:
         - QuantLib, ZeroInflationIndex: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_inflation_index.html

@@ -149,9 +149,9 @@ class VolatilityOptions:
         the two hardly differ. Index options such as those on the S&P 500 (^SPX) are European.
 
         Deep in-the-money and far out-of-the-money strikes have wide quotes and can show extreme values (above 100%)
-        that say more about the spread than about the market's view. Practitioners read the smile around the money,
-        where trading is liquid, and use a fitted volatility surface, which filters outliers and fits a smooth
-        curve, when they need values across all strikes.
+        that say more about the spread than about the market's view. The smile is most reliable around the money,
+        and a fitted volatility surface (get_volatility_surface), which filters outliers and fits a smooth curve,
+        gives values across all strikes.
 
         Also known as: IV, option-implied volatility.
 
@@ -740,7 +740,7 @@ class VolatilityOptions:
         The Stochastic Volatility Inspired Parametrization (SVI) of Gatheral (2004) describes the smile of one expiry
         with five parameters. Gatheral derived its form from the large-maturity limit of the Heston stochastic
         volatility model, and its total variance grows linearly in the log strike in both wings, the steepest growth
-        an arbitrage-free smile allows. Gatheral devised it at Merrill Lynch in 1999.
+        an arbitrage-free smile allows (Lee, 2004). Gatheral devised it at Merrill Lynch in 1999.
 
         The formula for the Stochastic Volatility Inspired Parametrization gives the total implied variance w, the
         implied volatility squared times the time to expiration t in years, at the log-moneyness k = ln(K / F), with K
@@ -782,8 +782,7 @@ class VolatilityOptions:
         The SABR Model (Hagan, Kumar, Lesniewski and Woodward, 2002), short for stochastic alpha, beta, rho, lets the
         forward price follow a process whose volatility is itself random and correlated with it. Hagan et al. expand
         the implied volatility of a European option in the time to expiration, which gives a closed formula for the
-        smile of one expiry. It is the standard smile model of the interest rate market and a common alternative for
-        equities, and unlike local volatility it moves the smile in the same direction as the forward.
+        smile of one expiry. Unlike local volatility it moves the smile in the same direction as the forward.
 
         The formula for the SABR Model gives the implied volatility sigma(K) at the strike price K from the forward
         price F, F = S * exp((r - q) * T) with S the price of the underlying, r the continuously compounded risk free
@@ -811,6 +810,8 @@ class VolatilityOptions:
         Risk Management, Madrid.
         - Stochastic Volatility Inspired Parametrization, Surface SVI Parametrization: Gatheral, J. and Jacquier, A.
         (2014). "Arbitrage-Free SVI Volatility Surfaces." Quantitative Finance, 14(1), 59-71.
+        - Stochastic Volatility Inspired Parametrization: Lee, R.W. (2004). "The Moment Formula for Implied
+        Volatility at Extreme Strikes." Mathematical Finance, 14(3), 469-480.
         - SABR Model: Hagan, P.S., Kumar, D., Lesniewski, A.S. and Woodward, D.E. (2002). "Managing Smile Risk."
         Wilmott Magazine, September, 84-108.
         - SABR Model: West, G. (2005). "Calibration of the SABR Model in Illiquid Markets." Applied Mathematical
@@ -1280,8 +1281,8 @@ class VolatilityOptions:
 
         The density is only as good as the smile it starts from. With one flat volatility at every strike the
         second derivative can only ever recover a lognormal density, regardless of what the real market smile
-        looks like, which defeats the entire purpose of the theorem. The density therefore starts from a raw SVI
-        curve (Gatheral, 2004) calibrated to the actual market smile.
+        looks like, so it would not show the density the market implies. The density therefore starts from a raw
+        SVI curve (Gatheral, 2004) calibrated to the actual market smile.
 
         The formula for the risk-neutral density is as follows:
 
@@ -1575,13 +1576,13 @@ class VolatilityOptions:
 
         Its five parameters read directly: √v0 is today's volatility, √θ the volatility the market expects in the
         long run, κ how fast it gets there (a half-life of ln(2) / κ years), σ the volatility of the variance (the
-        curvature of the smile) and ρ the correlation of the stock with its variance (the skew: negative for
-        equities, whose volatility rises as they fall).
+        curvature of the smile) and ρ the correlation of the stock with its variance (the skew: negative when the
+        variance rises as the stock falls).
 
         The fit uses expirations far apart, so that κ and θ, which describe how the variance moves across the term
         structure, are pinned down. Each expiration contributes its out-of-the-money quotes: the puts below the
-        forward price and the calls above it. Those are the liquid side of the chain; an in-the-money option is
-        mostly its exercise value, so its implied volatility is dominated by the bid-ask spread. The parameters
+        forward price and the calls above it. An in-the-money option is mostly its exercise value, so its implied
+        volatility is dominated by the bid-ask spread. The parameters
         minimize the vega-weighted price errors, to first order the errors in implied volatility, with a soft-l1
         loss so that a few stale quotes cannot dominate.
 
@@ -1601,13 +1602,14 @@ class VolatilityOptions:
         expiration in years and sigma_i the market implied volatility of quote i (a put and a call of the same
         strike have the same implied volatility error, as both models satisfy put-call parity).
 
-        A Feller ratio of 1 or more keeps the variance above zero. It is reported rather than imposed: fits to
-        equity smiles commonly break it, because the steep skew asks for a high σ.
+        A Feller ratio of 1 or more keeps the variance above zero. It is reported rather than imposed: a steep skew
+        asks for a high σ, which can break it.
 
         For more information, see the following sources:
 
         - Heston, S. L. (1993). "A Closed-Form Solution for Options with Stochastic Volatility with Applications to
           Bond and Currency Options." The Review of Financial Studies, 6(2), 327-343.
+        - Gatheral, J. (2006). "The Volatility Surface: A Practitioner's Guide." Wiley.
         - Albrecher, H., Mayer, P., Schoutens, W. and Tistaert, J. (2007). "The Little Heston Trap." Wilmott
           Magazine.
         - Fang, F. and Oosterlee, C. W. (2008). "A Novel Pricing Method for European Options Based on
@@ -1896,7 +1898,7 @@ class VolatilityOptions:
         daily variance follow a GARCH(1, 1) process with a leverage effect: it starts from the variance the GARCH
         filter forecasts for tomorrow, reverts to its long-run level at the speed the returns show, and rises more
         after a fall than after a rise. The prices therefore follow the current volatility regime of the stock and
-        carry a skew, without any option prices as input. It is the GARCH option pricing model with a closed form.
+        carry a skew, without any option prices as input. It is a GARCH option pricing model with a closed form.
 
         The parameters are fitted by maximum likelihood on the daily log returns over the risk-free rate, so a
         past pricing date only uses what was known then. Under the risk-neutral measure the price of risk λ becomes

@@ -97,13 +97,13 @@ class TestingEconometrics:
         A two-sample test asks whether two samples, such as the daily returns of two assets, could come from the same
         distribution, or whether they differ by more than chance explains. The tests differ in what they compare: the
         means, the whole distribution, the differences paired by date, or the variances, and in what they assume about
-        the shape of the returns, whose fat tails break the normality that the classical tests rest on.
+        the shape of the returns, where fat tails break the normality that the classical tests rest on.
 
         The Two-Sample t-Test compares the means of two samples. Student (1908) derived the t-distribution for a mean
         estimated from a small sample; its two-sample form tests the null hypothesis that two samples come from
         distributions with the same mean, against the two-sided alternative that the means differ. Applied to returns it
         answers whether one asset has had a genuinely different average return than another. Welch (1947) dropped the
-        assumption that the two samples share the same variance, which assets rarely do, and Welch's t-test is the
+        assumption that the two samples share the same variance, and Welch's t-test is the
         version used by default; Student's pooled t-test assumes equal variances.
 
         The formula for the Two-Sample t-Test in Welch's version divides the difference of the means by its standard
@@ -122,8 +122,8 @@ class TestingEconometrics:
         and n_a and n_b the sizes of the two samples. t follows the t-distribution with DF degrees of freedom: the equal
         means null is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), with
         a positive t meaning the first sample has the higher mean. Student's version is slightly more powerful, but only
-        valid when the variances are truly equal. Daily returns are so noisy compared with their mean that even large
-        differences in average return are rarely significant over a few years, and returns that are correlated over
+        valid when the variances are truly equal. When returns are volatile compared with their mean, even large
+        differences in average return need many observations to be significant, and returns that are correlated over
         time or with each other make the p-value too small.
 
         The Mann-Whitney U Test of Mann and Whitney (1947), equivalent to the Wilcoxon rank-sum test, compares the two
@@ -182,7 +182,7 @@ class TestingEconometrics:
         the stronger the evidence that the distributions differ. Its p-value comes from the Kolmogorov distribution for
         n_a * n_b / (n_a + n_b) observations, with n_a and n_b the sizes of the samples, and the null is rejected when it
         is below the significance level (0.05 for the 5% level). The test is most sensitive near the middle of the
-        distributions and has little power against differences in the tails, where returns differ most.
+        distributions and has little power against differences in the tails.
 
         The Levene Test of Levene (1960) asks whether two samples are equally dispersed: the null hypothesis is equal
         variances, the alternative that one sample is more volatile than the other. It runs an analysis of variance on
@@ -303,9 +303,8 @@ class TestingEconometrics:
         Notes:
         - The tests compare `column` (Return by default) of every pair of tickers. The Two-Sample
         t-Test is Welch's version by default and Student's pooled version with `equal_variance`.
-        - The two return series are compared as independent samples (not paired by date), which is
-        the standard use of a two-sample t-test -- if a date-by-date, paired comparison is needed
-        instead, take the difference of the two return series and run a one-sample test on it. The
+        - The two return series are compared as independent samples (not paired by date) -- if a date-by-date, paired
+        comparison is needed instead, take the difference of the two return series and run a one-sample test on it. The
         Wilcoxon Signed-Rank Test is the exception: it pairs the two series on the dates both have.
         - The Mann-Whitney U Test and the Wilcoxon Signed-Rank Test take their two-sided p-values from
         the normal approximation, and the Kolmogorov-Smirnov Test from the Kolmogorov distribution
@@ -984,7 +983,7 @@ class TestingEconometrics:
         OLS standard errors assume that the residual variance is constant (homoskedasticity). When it is not, the
         coefficients stay unbiased, but the standard errors, t-statistics and p-values of the regression are unreliable.
         A test for heteroskedasticity asks whether the residual variance is constant, the null hypothesis, or moves with
-        the regressors or over time, the alternative. In returns it usually does: errors grow when the market moves more,
+        the regressors or over time, the alternative. In returns it can: errors grow when the market moves more,
         and volatility clusters in turbulent periods. A rejection calls for a robust (heteroskedasticity-consistent)
         covariance or weighted least squares.
 
@@ -1175,8 +1174,8 @@ class TestingEconometrics:
         lags.
 
         OLS standard errors assume that the residuals of consecutive periods are uncorrelated. When they are
-        autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, usually too small, and
-        positive autocorrelation in the residuals often signals an omitted trend or lagged effect. A test of
+        autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, and positive
+        autocorrelation in the residuals can signal an omitted trend or lagged effect. A test of
         autocorrelation asks whether the residuals are uncorrelated over time, the null hypothesis, or correlated with
         their own past, the alternative. A rejection calls for a HAC (heteroskedasticity and autocorrelation consistent)
         covariance or generalised least squares with autocorrelated errors.
@@ -1281,7 +1280,7 @@ class TestingEconometrics:
         the LM test.
         - Unlike the other tests in this module, the Durbin-Watson statistic does not carry a formal p-value/reject flag at a
         stated significance level -- see `specification_tests_model.get_durbin_watson_test` for why.
-        Its interpretation flag is a rule of thumb: below 1.5 likely positive, above 2.5 likely
+        Its interpretation flag reads below 1.5 as likely positive and above 2.5 as likely
         negative autocorrelation.
 
         As an example:
@@ -1401,7 +1400,7 @@ class TestingEconometrics:
         of model A and of the combined model, q the number of columns of Z_B, n the number of observations and k the
         number of parameters of the combined model. F is F(q, n - k) distributed under the null that model A
         encompasses model B: model A is rejected when the p-value is below the significance level (0.05 for the 5%
-        level). With many added regressors it loses power compared with the J Test, which adds only one.
+        level). With many added regressors it spends more degrees of freedom than the J Test, which adds only one.
 
         The Cox Test of Cox (1961, 1962), in the form of Pesaran (1974) for linear regressions, compares the
         log-likelihoods of the two models with the difference expected if the tested model were right. It is the
@@ -1443,6 +1442,8 @@ class TestingEconometrics:
         Royal Statistical Society, Series B, 24(2), 406-424.
         - Cox Test: Pesaran, M.H. (1974). "On the General Problem of Model Selection." Review of Economic
         Studies, 41(2), 153-171.
+        - J Test, Cox Test: Godfrey, L.G. and Pesaran, M.H. (1983). "Tests of Non-Nested Regression Models: Small
+        Sample Adjustments and Monte Carlo Evidence." Journal of Econometrics, 21(1), 133-154.
 
         Also known as:
         - J Test: Davidson-MacKinnon J test, non-nested model test, model comparison test
@@ -1596,10 +1597,15 @@ class TestingEconometrics:
         Where R_i^2 is the R-squared of the OLS regression of regressor i on a constant and every other regressor.
 
         A VIF of 1 means the regressor is uncorrelated with the others; a VIF of V means the variance of its
-        coefficient is V times larger than it would be without multicollinearity. As a rule of thumb, a VIF above 10
-        (or above 5 for a stricter cutoff) signals problematic multicollinearity. This is common with assets that move
-        closely together, such as several stocks from the same sector, and is worth checking before using them
-        together as independent tickers in a regression.
+        coefficient is V times larger than it would be without multicollinearity. Marquardt (1970) treats a VIF above
+        10 as a sign of harmful multicollinearity. Assets that move closely together, such as several stocks from the
+        same sector, have high VIFs, which is worth checking before using them together as independent tickers in a
+        regression.
+
+        For more information, see the following paper:
+
+        - Marquardt, D.W. (1970). "Generalized Inverses, Ridge Regression, Biased Linear Estimation, and Nonlinear
+        Estimation." Technometrics, 12(3), 591-612.
 
         Also known as: VIF.
 
@@ -1625,7 +1631,7 @@ class TestingEconometrics:
         Notes:
         - Unlike the other methods in this module, `get_vif` has no `dependent_ticker` -- VIF is a
         property of the regressors alone, independent of any particular dependent variable.
-        - `VIF > 10` is the conventional rule-of-thumb threshold for concerning multicollinearity.
+        - `VIF > 10` is the threshold of Marquardt (1970) for harmful multicollinearity.
         - Every regressor is a ticker's column (Return by default).
         - Related measures: get_ols.
 

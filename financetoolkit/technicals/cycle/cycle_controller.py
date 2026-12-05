@@ -64,8 +64,8 @@ class CycleTechnicals:
         Cycle indicators treat the price as a mix of a trend and of waves that repeat over a number of periods. Most
         of them come from John Ehlers, who applied digital signal processing to markets: they measure the length of
         the dominant cycle, where the price stands within it, whether the market trends or cycles, and filter the
-        price so that only the cycles of interest remain. Because they adapt to the cycle actually present, they
-        mark turning points with less lag than an oscillator with a fixed window.
+        price so that only the cycles of interest remain. Ehlers designed them to adapt to the cycle actually
+        present, so that they mark turning points with less lag than an oscillator with a fixed window.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):

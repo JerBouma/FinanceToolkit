@@ -201,7 +201,7 @@ class CausalEconometrics:
         between the two groups and the second the move they share, such as a market-wide rally, so what remains is the
         effect of the event.
 
-        Typical events are an index-inclusion announcement, a regulatory change affecting only some companies or an
+        Events can be an index-inclusion announcement, a regulatory change affecting only some companies or an
         earnings surprise. The question is whether the treated tickers behaved differently after the event, beyond
         both their normal average gap with the control tickers and the common market-wide move over the same before
         and after window.
@@ -755,7 +755,7 @@ class CausalEconometrics:
         poorly-identified synthetic control and a very coarse placebo p-value (with
         `k` donors, the smallest achievable p-value is `1 / (k + 1)`).
         - All series are the tickers' column (Return by default), and the weights W are found with SLSQP.
-        - Matching is done on the pre-event outcome path only, a common simplification of the original method.
+        - Matching is done on the pre-event outcome path only; the original method also matches on other predictors.
 
         As an example:
 
@@ -833,9 +833,8 @@ class CausalEconometrics:
         around an event beyond what its relation with the market explains (the abnormal return).
 
         An event study measures how a stock's price reacts to an event, such as an earnings announcement, a merger or
-        acquisition, an index addition or deletion, a dividend change or a regulatory action. MacKinlay (1997) is the
-        canonical reference, and the market model he describes is the dominant approach to measure the stock-price
-        impact of corporate events.
+        acquisition, an index addition or deletion, a dividend change or a regulatory action. MacKinlay (1997) describes
+        the method with the market model used here.
 
         The market model describes a stock's normal return through its relation with the market. Fitted over a clean
         estimation window that ends some time before the event, it predicts the expected return on each day of an

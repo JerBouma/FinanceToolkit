@@ -1525,9 +1525,10 @@ class AnalysisConstruction:
         Estimate the annualized expected return of every asset with every estimator the
         optimizers take, side by side.
 
-        The expected return of an asset is the input that mean-variance weights are most sensitive to, and it can only
-        be estimated from a short and noisy history: the precision of an average return grows with the length of the
-        history in years, not with the number of periods within them, so even decades of data leave it imprecise. An
+        The expected return of an asset is the input that mean-variance weights are most sensitive to (Chopra and
+        Ziemba, 1993), and it can only be estimated from a short and noisy history: the precision of an average return
+        grows with the length of the history in years, not with the number of periods within them (Merton, 1980), so
+        even decades of data leave it imprecise. An
         optimizer that takes such estimates at face value bets most on the assets whose averages happen to be highest
         in the sample. The estimators differ in how they deal with this: by weighting recent periods, by deriving the
         returns from a model of risk, by shrinking the averages towards a common value or by using only an ordering of
@@ -1606,7 +1607,8 @@ class AnalysisConstruction:
         - mu_i = r_f + beta_i * (P * mean(r_m) - r_f)
 
         Assets with the same beta get the same expected return, whatever their own history, so the estimate is as good
-        as the model: assets with a low beta have earned more, and those with a high beta less, than it predicts.
+        as the model: assets with a low beta have earned more, and those with a high beta less, than it predicts
+        (Frazzini and Pedersen, 2014).
 
         The Bayes-Stein Shrinkage pulls the average returns towards the average return of the minimum variance
         portfolio, by an intensity that grows as the averages differ less compared to their estimation error. Jorion
@@ -1704,8 +1706,14 @@ class AnalysisConstruction:
         For more information, see the following papers:
 
         - Historical Mean: Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
+        - Historical Mean: Merton, R. C. (1980). "On Estimating the Expected Return on the Market: An Exploratory
+          Investigation." Journal of Financial Economics, 8(4), 323-361.
+        - Historical Mean: Chopra, V. K. and Ziemba, W. T. (1993). "The Effect of Errors in Means, Variances, and
+          Covariances on Optimal Portfolio Choice." The Journal of Portfolio Management, 19(2), 6-11.
         - CAPM Expected Return: Sharpe, W. F. (1964). "Capital Asset Prices: A Theory of Market Equilibrium under
           Conditions of Risk." The Journal of Finance, 19(3), 425-442.
+        - CAPM Expected Return: Frazzini, A. and Pedersen, L. H. (2014). "Betting Against Beta." Journal of Financial
+          Economics, 111(1), 1-25.
         - James-Stein Shrinkage: James, W. and Stein, C. (1961). "Estimation with Quadratic Loss." Proceedings of the
           Fourth Berkeley Symposium on Mathematical Statistics and Probability, 1, 361-379.
         - James-Stein Shrinkage: Meucci, A. (2005). "Risk and Asset Allocation." Springer.
@@ -2332,7 +2340,7 @@ class AnalysisConstruction:
         - Sigma_{i,j} = sigma_{i,T+1} * sigma_{j,T+1} * R_{i,j}
 
         After a calm spell it is lower and after a turbulent one higher than the sample covariance; the correlations
-        are held constant, so a rise in correlation during a crisis is not followed.
+        are held constant, so a change in correlation is not followed.
 
         The MM-Estimator is a robust covariance that stays reliable when almost half the periods are outliers while
         losing little efficiency for normal returns: an S-estimator of high breakdown followed by an M-step that
@@ -2434,6 +2442,9 @@ class AnalysisConstruction:
           Association, 101(475), 1198-1211.
         - MM-Estimator, Rocke S-Estimator: Maronna, R. A., Martin, R. D., Yohai, V. J. and Salibián-Barrera, M.
           (2019). "Robust Statistics: Theory and Methods (with R)." 2nd edition, Wiley.
+        - MM-Estimator, Rocke S-Estimator: Peña, D. and Prieto, F. J. (2007). "Combining Random and Specific
+          Directions for Outlier Detection and Robust Estimation in High-Dimensional Multivariate Data." Journal of
+          Computational and Graphical Statistics, 16(1), 228-254.
 
         Also known as:
         - Sample Covariance: covariance matrix, empirical covariance, historical covariance
@@ -3256,8 +3267,8 @@ class AnalysisConstruction:
         - K = argmax(W_{k+2} + W_k - 2 * W_{k+1}) + 1
 
         The tree shows at which distance groups merge, so a cluster that only joins the others high up is a distinct
-        source of risk. Different linkages give different trees: Ward's method favours compact groups of similar size,
-        single linkage long chains.
+        source of risk. Different linkages give different trees: Ward's method (Ward, 1963) favours compact groups of
+        similar size, single linkage long chains.
 
         The Fast Threshold Clustering Algorithm (FTCA) of Varadi (2013) is a greedy clustering on a codependence
         threshold that needs no number of clusters. Among the assets not yet clustered it takes the one with the
@@ -3299,6 +3310,8 @@ class AnalysisConstruction:
 
         For more information, see the following papers:
 
+        - Hierarchical Clustering: Ward, J. H. (1963). "Hierarchical Grouping to Optimize an Objective Function."
+          Journal of the American Statistical Association, 58(301), 236-244.
         - Hierarchical Clustering: Yue, S., Wang, X. and Wei, M. (2008). "Application of Two-Order Difference to Gap
           Statistic." Transactions of Tianjin University, 14(3), 217-221.
         - Hierarchical Clustering: Tibshirani, R., Walther, G. and Hastie, T. (2001). "Estimating the Number of
@@ -3917,7 +3930,7 @@ class AnalysisConstruction:
         Notes:
         - The Fama and French factors are excess returns while the asset returns are
           total returns, so the Alpha holds the risk free rate. Ken French publishes the
-          factors about a month after each month ends, so the latest weeks are left out.
+          factors with a delay, so the latest weeks are left out.
         - OLS gives the loadings of Riskfolio-Lib's loadings_matrix as a backward selection at a
           threshold of 1; the AIC and BIC are defined as statsmodels defines them
           (Riskfolio-Lib's AIC and SIC).
@@ -4213,6 +4226,8 @@ class AnalysisConstruction:
 
         - Meucci, A. (2008). "Fully Flexible Views: Theory and Practice." Risk, 21(10),
           97-102.
+        - Meucci, A., Ardia, D. and Keel, S. (2011). "Fully Flexible Extreme Views." The
+          Journal of Risk, 14(2), 39-49.
         - Stone, M. (1961). "The Opinion Pool." The Annals of Mathematical Statistics,
           32(4), 1339-1342.
         - Genest, C. and Zidek, J. V. (1986). "Combining Probability Distributions: A

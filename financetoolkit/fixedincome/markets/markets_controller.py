@@ -145,9 +145,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Treasury auction results record every bill, note, bond, TIPS and floating rate note the US
         Treasury sold: the yield it sold at, how many times the offering was bid (the bid-to-cover
         ratio) and who bought it. The U.S. Department of the Treasury publishes them through its Fiscal
-        Data API, from 1979 on. Auction results are the most direct read of the demand for US government
-        debt: a lower bid-to-cover ratio or a smaller share for indirect bidders (which include foreign
-        central banks) at a large auction is a sign of weak demand.
+        Data API, from 1979 on. Auction results show the demand for US government debt at issuance: a
+        lower bid-to-cover ratio means fewer bids for every dollar offered, and the share for indirect
+        bidders (which include foreign central banks) shows who bought.
 
         The yield of notes and bonds is the high yield of the auction, a bond-equivalent yield compounded
         twice a year, and that of bills the investment rate (the bond equivalent yield); the high discount
@@ -377,8 +377,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
           the date of the feed (the Vanguard holdings are those of the last month end), so
           their bonds are left out, with a warning.
         - The yield is to maturity. A callable bond that trades above its call price
-          yields less to its call date (the yield to worst), which is common among high
-          yield bonds; call schedules are not in the holdings.
+          yields less to its call date (the yield to worst); call schedules are not in the
+          holdings.
         - The fund prints the coupon to two decimals (2.125% shows as 2.13%), which moves the
           yield by well under a basis point a year of maturity.
         - Left out, with a count in the log: lines that are not fixed-coupon bonds (cash,
@@ -646,7 +646,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Issuer spreads compare the credit of bond issuers at the same maturities: the G-Spread (yield to
         maturity minus the Treasury par yield) of each issuer at, for example, 2, 5 and 10 years,
         interpolated between the issuer's own bonds. Picking one bond per issuer by hand compares bonds of
-        different maturities, and spreads rise with maturity; at the same maturity the difference is the
+        different maturities, and spreads differ by maturity; at the same maturity the difference is the
         credit.
 
         The formula for the issuer spread is as follows:
@@ -948,14 +948,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Fit the US Treasury zero-coupon curve to the prices of every Treasury note and bond
         on a day, from the Treasury's FedInvest prices: the term structure the bonds
         themselves imply, with each bond's residual showing whether it is rich (priced above
-        the curve) or cheap (below it), the relative value view of a bond desk.
+        the curve) or cheap (below it).
 
         A constant maturity curve is quoted at a dozen maturities. Fitting the curve to the roughly 330 Treasury notes
         and bonds themselves gives the term structure that what trades implies, at every maturity, and measures each
-        bond against it: a bond priced above the curve is rich, one priced below it cheap, the basis of relative value
-        trading. The curve is a discount function d(t), the value today of 1 paid t years from now, and the methods
-        differ in the shape they give it, from a parametric curve with a handful of parameters to a spline that
-        follows the prices more closely.
+        bond against it: a bond priced above the curve is rich, one priced below it cheap. The curve is a discount
+        function d(t), the value today of 1 paid t years from now, and the methods differ in the shape they give it,
+        from a parametric curve with a handful of parameters to a spline that follows the prices more closely.
 
         The fit is the same for every discount function. Each bond's price on the curve is its coupons and principal
         discounted with it:
@@ -1024,8 +1023,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the shortest rate
         is beta_0 + beta_1, and beta_2 the curvature, a hump that peaks at about 1.8 times tau_1 years. It is the
-        stiffest of the curves: its parameters are well identified and stable from day to day, but a single hump can
-        miss the shape of the long end, which then shows up as a pattern in the residuals of the long bonds.
+        stiffest of the curves, with the fewest parameters, but a single hump can miss the shape of the long end, which
+        then shows up as a pattern in the residuals of the long bonds.
 
         The Vasicek-Fong Exponential Spline writes the discount function as a sum of exponentials. Vasicek and Fong
         (1982) observed that a discount function decays roughly exponentially with maturity, so polynomial splines in
@@ -1971,6 +1970,10 @@ class MarketsFixedIncome(CurvesFixedIncome):
         A positive carry (coupon income above the repo cost) makes the forward price lower than the price.
         The implied repo rate of a quoted forward price inverts this formula.
 
+        For more information, see the following book:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+
         Also known as: bond forward price, repo carry, forward drop, cost of carry, forward
         yield, bond forward.
 
@@ -2171,6 +2174,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         - CME Group, Treasury Conversion Factors:
           https://www.cmegroup.com/trading/interest-rates/treasury-conversion-factors.html
+        - Burghardt, G.D. and Belton, T.M. (2005). "The Treasury Bond Basis." McGraw-Hill, 3rd edition.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition.
 
         Also known as: cheapest to deliver, CTD, Treasury basis, implied repo rate, IRR,
         conversion factor, net basis, gross basis, invoice price, delivery basket.

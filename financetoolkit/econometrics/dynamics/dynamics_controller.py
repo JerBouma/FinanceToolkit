@@ -63,7 +63,7 @@ class DynamicsEconometrics:
 
         A Markov regime switching model describes a series whose behaviour depends on a regime that is not observed.
         Hamilton (1989) let that regime switch from one period to the next with fixed probabilities, so the model
-        infers from the data which regime each date most likely belongs to. With two regimes it typically separates
+        infers from the data which regime each date most likely belongs to. With two regimes it can separate
         calm markets (a higher mean and a low volatility) from turbulent ones (a lower mean and a high volatility),
         and it says which regime the market is most likely in today, how persistent each regime is and how long it
         lasts on average.
@@ -605,7 +605,7 @@ class DynamicsEconometrics:
             Standard Deviation, with the Penalty used.
 
         Notes:
-        - Daily returns have fat tails, so the Gaussian cost splits them more often than a
+        - When returns have fat tails, the Gaussian cost splits them more often than a
           volatility model would: weekly or monthly returns, or a larger penalty, give fewer
           and longer segments.
         - A variance is floored at 1e-6 times that of the whole series, so a segment of
@@ -883,8 +883,9 @@ class DynamicsEconometrics:
         Estimate the dynamic conditional correlation between every pair of assets: how it changes
         over time, with the DCC-GARCH(1,1) model of Engle (2002).
 
-        Dynamic conditional correlation is the correlation between two assets as it changes over time. Correlations
-        between assets tend to rise in crises, exactly when diversification is needed most. A rolling correlation sees
+        Dynamic conditional correlation is the correlation between two assets as it changes over time. Longin and
+        Solnik (2001) find that the correlation of international equity markets rises in bear markets, when
+        diversification is needed most. A rolling correlation sees
         that late and depends on its window, while the DCC-GARCH(1,1) model of Engle (2002) updates the correlation
         every period. Every asset gets its own GARCH(1,1) volatility, and the correlation of the standardized returns
         follows a GARCH-like recursion around their long-run correlation, with a (how strongly it reacts to news) and
@@ -904,11 +905,13 @@ class DynamicsEconometrics:
         of z and Q_0 = bar(Q). R_t holds the conditional correlations and Det is the determinant. a and b maximize the
         correlation log-likelihood, with a >= 0, b >= 0 and a + b < 1.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Engle, R. (2002). "Dynamic Conditional Correlation: A Simple Class of
           Multivariate Generalized Autoregressive Conditional Heteroskedasticity Models."
           Journal of Business & Economic Statistics, 20(3), 339-350.
+        - Longin, F. and Solnik, B. (2001). "Extreme Correlation of International Equity Markets."
+          The Journal of Finance, 56(2), 649-676.
 
         Also known as: DCC-GARCH, dynamic conditional correlation, time-varying correlation, multivariate GARCH.
 
@@ -1019,8 +1022,7 @@ class DynamicsEconometrics:
 
         Gatev, Goetzmann and Rouwenhorst (2006) open a position when the normalized prices of a pair drift two
         standard deviations (of their formation period) apart and close it when the prices cross, which is an exit
-        threshold of 0; closing at 0.5 is a common variant that takes profits before the spread is fully back at its
-        mean.
+        threshold of 0; closing at 0.5 takes profits before the spread is fully back at its mean.
 
         The formula for pairs trading is as follows:
 
@@ -1199,10 +1201,12 @@ class DynamicsEconometrics:
         tight stop-loss. For a price that hardly reverts (Phi close to 1, a long Half-Life) the Sharpe ratios are
         close to zero and the rule matters little.
 
-        For more information, see the following book:
+        For more information, see the following sources:
 
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, chapter
         13, "Backtesting on Synthetic Data".
+        - Broadie, M., Glasserman, P., & Kou, S. (1997). "A Continuity Correction for Discrete Barrier Options."
+        Mathematical Finance, 7(4), 325-349.
 
         Also known as: optimal trading rule, OTR, profit-taking and stop-loss, Ornstein-Uhlenbeck trading rule, mean
         reversion trading rule, synthetic backtest.

@@ -1249,9 +1249,8 @@ class Ratios:
         capital. They cover the turnover ratios, which count how often the assets, inventory, receivables and
         payables turn over in a period, and the same ideas expressed in days, such as the days of inventory and
         sales outstanding and the cash conversion cycle. Next to them are measures of cost and investment
-        intensity, such as the expense lines and the capital expenditure relative to revenue. Analysts use them
-        to compare how lean companies run within an industry and to spot early changes in demand, credit or cost
-        control.
+        intensity, such as the expense lines and the capital expenditure relative to revenue. They compare how
+        lean companies run within an industry and show changes in demand, credit or cost control.
 
         For more information, see the following sources:
 
@@ -1536,8 +1535,8 @@ class Ratios:
 
         - Asset Turnover Ratio = Net Sales / Average Total Assets
 
-        A higher asset turnover ratio means the company generates more revenue per unit of assets, which is
-        generally seen as a sign of operational efficiency.
+        A higher asset turnover ratio means the company generates more revenue per unit of assets, a more
+        efficient use of its assets.
 
         Also known as: asset efficiency, revenue per asset.
 
@@ -1668,8 +1667,8 @@ class Ratios:
 
         Inventory turnover is only comparable within an industry: a grocer turns its
         stock many times a year, a maker of aircraft or luxury goods a few times at
-        most. Analysts watch the trend and the gap with peers, since a falling ratio
-        often comes before markdowns or write-downs. Because the ratio divides cost of
+        most. A falling ratio, or one below peers, can come before markdowns or
+        write-downs of inventory that does not sell. Because the ratio divides cost of
         goods sold by inventory, the inventory valuation method (LIFO or FIFO) and
         year-end stock building for a peak season both move it; quarterly data with a
         trailing window of four quarters smooths the seasonal effect.
@@ -2084,8 +2083,8 @@ class Ratios:
         quickly.
 
         DSO is read against the payment terms a company offers and against its own
-        history: a rising DSO, with receivables growing faster than revenue, often
-        points to looser credit terms, slower-paying customers or revenue booked ahead
+        history: a rising DSO, with receivables growing faster than revenue, can
+        point to looser credit terms, slower-paying customers or revenue booked ahead
         of collection. Compare it within an industry, since terms differ widely between
         retailers, who collect within days, and industrial or software suppliers.
 
@@ -2652,9 +2651,9 @@ class Ratios:
           Outstanding
 
         A negative cash conversion cycle means suppliers are paid after customers have paid, so growth releases cash
-        instead of absorbing it; large retailers and platforms with strong buying power are the usual examples. Read
-        the cycle through its three parts, the days of inventory, sales and payables outstanding, because a shorter
-        cycle bought by stretching suppliers is less durable than one from faster-moving inventory.
+        instead of absorbing it. Read the cycle through its three parts, the days of inventory, sales and payables
+        outstanding, because a shorter cycle can come from stretching suppliers as well as from faster-moving
+        inventory.
 
         Also known as: CCC, Cash-to-Cash Cycle, C2C, Net Operating Cycle.
 
@@ -2830,8 +2829,7 @@ class Ratios:
 
         - Cash Conversion Efficiency Ratio = Operating Cash Flow / Revenue
 
-        A higher ratio is generally favourable, as it suggests the company converts its sales into cash more
-        efficiently.
+        A higher ratio means the company converts more of its sales into cash.
 
         Also known as: CCE, cash conversion ratio, cash efficiency ratio.
 
@@ -2956,8 +2954,8 @@ class Ratios:
 
         - Receivables Turnover Ratio = Revenue / Average Accounts Receivable
 
-        A higher turnover ratio is generally favourable, as it suggests the company collects payments more
-        quickly, which improves its cash flow and working capital.
+        A higher turnover ratio means the company collects payments more quickly, which ties up less cash in
+        working capital.
 
         Also known as: receivables efficiency, accounts receivable turnover.
 
@@ -4133,7 +4131,7 @@ class Ratios:
 
         - SBC to Revenue Ratio = Stock Based Compensation / Revenue
 
-        A high or rising ratio is a common quality-of-earnings flag, particularly for technology companies.
+        A high or rising ratio means more of the pay is in shares, a cost the operating cash flow does not show.
 
         Also known as: SBC intensity, equity compensation ratio.
 
@@ -4240,15 +4238,14 @@ class Ratios:
         revenue (payments collected for goods or services not yet delivered) relative to its revenue.
 
         Deferred revenue is cash a company has collected for goods or services it has yet to deliver. The deferred
-        revenue ratio sets that backlog of prepaid revenue against the revenue of the period, which makes it a
-        common leading indicator for subscription and SaaS businesses.
+        revenue ratio sets that backlog of prepaid revenue against the revenue of the period.
 
         The formula for the deferred revenue ratio is as follows:
 
         - Deferred Revenue Ratio = Deferred Revenue / Revenue
 
-        A deferred revenue balance that grows relative to revenue can signal that revenue recognition will
-        accelerate.
+        A deferred revenue balance that grows relative to revenue means more cash collected ahead of the revenue
+        it becomes once the goods or services are delivered.
 
         Also known as: deferred revenue intensity, unearned revenue ratio.
 
@@ -4839,8 +4836,8 @@ class Ratios:
 
         - Revenue per Employee = Revenue / Employee Count
 
-        It is best compared within an industry: software and platform companies generate far
-        more revenue per employee than retailers or restaurants. A rising revenue per employee
+        It is best compared within an industry, as industries differ in how much labour their
+        revenue needs. A rising revenue per employee
         means the company grows its sales faster than its headcount.
 
         Also known as: sales per employee, revenue per head.
@@ -6072,8 +6069,8 @@ class Ratios:
         - Average Age = abs(Accumulated Depreciation) / Depreciation and Amortization
 
         Where Accumulated Depreciation is the depreciation written off the assets still held and Depreciation and
-        Amortization that of the year. An age that rises over the years, or lies above that of peers, signals that
-        capital expenditure is due.
+        Amortization that of the year. An age that rises over the years, or lies above that of peers, means older
+        assets that will need replacing.
 
         The Useful Life of Fixed Assets is the number of years over which the property, plant and equipment is
         written off: its cost in years of depreciation.
@@ -6537,8 +6534,7 @@ class Ratios:
         what falls due within a year. They range from the broad current ratio through the stricter quick and cash
         ratios to the cash flow based ratios, which set the cash from operations against the short-term
         obligations, and the working capital and defensive interval, which express liquidity as an amount or in
-        days. Lenders and suppliers use them to judge short-term credit risk, and a sustained fall often comes
-        before financial difficulty.
+        days. They measure the short-term credit risk lenders and suppliers take on.
 
         For more information, see the following sources:
 
@@ -6735,11 +6731,11 @@ class Ratios:
 
         - Current Ratio = Current Assets / Current Liabilities
 
-        A current ratio above 1 is the textbook comfort level, but the right level
-        depends on the business: companies that collect from customers before paying
-        suppliers, such as large retailers and restaurant chains, run below 1 without
-        strain, while manufacturers with long production cycles need more. Lenders read
-        it together with the quick ratio, since inventory can be hard to sell at book
+        A current ratio above 1 means the current assets exceed the current liabilities, but
+        the right level depends on the business: companies that collect from customers before
+        paying suppliers can run below 1 without strain, while manufacturers with long
+        production cycles need more. It is best read
+        together with the quick ratio, since inventory can be hard to sell at book
         value, and with the trend, since the year-end balance sheet can be managed to
         look better than the average day.
 
@@ -7595,8 +7591,8 @@ class Ratios:
         The defensive interval ratio expresses liquidity in days: how long a company could keep paying its daily
         cash expenses from its cash, short-term investments and receivables if no new cash came in. Unlike the
         current, quick and cash ratios, which set liquidity against current liabilities, it sets it against the
-        company's actual daily cash burn, which makes it a more direct measure of how long a company could survive
-        a sudden stop in incoming cash flow.
+        company's actual daily cash burn: Sorter and Benston (1960) proposed it as a measure of how long a company
+        could keep operating if incoming cash stopped.
 
         The formula for the defensive interval ratio is as follows:
 
@@ -7604,16 +7600,17 @@ class Ratios:
           Accounts Receivable) / Daily Operating Expenses
 
         Where Daily Operating Expenses = (Cost of Goods Sold + Operating Expenses -
-        Depreciation and Amortization) / Days, the daily cash expenditures (AccountingTools,
-        Wall Street Prep), and Days is the length of the window the expenses cover. The cost of goods sold is
+        Depreciation and Amortization) / Days, the daily cash expenditures, and Days is the length of the window
+        the expenses cover. The cost of goods sold is
         included because the depreciation and amortization from the cash flow statement also covers the part
-        charged to it, and because paying suppliers and production staff is the largest cash cost for most
-        companies.
+        charged to it, and because paying suppliers and production staff is a cash cost.
 
         Also known as: defensive interval period, basic defense interval.
 
         For more information, see the following sources:
 
+        - Sorter, G.H. and Benston, G. (1960). "Appraising the Defensive Position of a Firm: The Interval Measure."
+          The Accounting Review, 35(4), 633-640.
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
 
@@ -8078,9 +8075,8 @@ class Ratios:
         profit, from the gross profit down to the net income and the free cash flow, against the revenue. The
         returns set the profit against the assets or capital that earn it, such as the return on assets, the
         return on equity and the return on invested capital. With them come measures of earnings quality and
-        taxes, such as the income quality ratio and the effective tax rate. Analysts use them to judge the
-        quality of a business, compare it with its peers and its cost of capital, and follow how its earning
-        power changes over time.
+        taxes, such as the income quality ratio and the effective tax rate. They show the quality of a business
+        against its peers and its cost of capital, and how its earning power changes over time.
 
         For more information, see the following sources:
 
@@ -8373,8 +8369,8 @@ class Ratios:
         Gross margin is best compared within an industry and over time. What sits in cost of goods sold differs
         between companies (some include depreciation, freight or warehousing, others report
         them lower down), so small gaps between peers can be accounting rather than
-        economics. The trend matters most: a steady decline points to rising input costs
-        that cannot be passed on, or to a shift in the sales mix.
+        economics. A steady decline can point to rising input costs that cannot be passed
+        on, or to a shift in the sales mix.
 
         Also known as: gross profit margin, gross profit percentage.
 
@@ -8629,7 +8625,7 @@ class Ratios:
 
         - Net Profit Margin Ratio = Net Income / Revenue
 
-        A higher net profit margin is generally considered favourable.
+        A higher net profit margin means the company keeps more of each unit of revenue as profit.
 
         Also known as: net margin, bottom line margin, net income margin.
 
@@ -8852,7 +8848,7 @@ class Ratios:
         The EBITDA margin approximates a company's core operating profitability before the
         effects of financing decisions (interest), tax jurisdictions, and non-cash
         accounting choices around fixed and intangible assets (depreciation and
-        amortization). This makes it a common metric for comparing operating
+        amortization). This makes it a metric for comparing operating
         performance across companies with different capital structures, tax regimes,
         and depreciation policies.
 
@@ -9223,12 +9219,12 @@ class Ratios:
 
         - Effective Tax Rate = Income Tax Expense / Income Before Tax
 
-        Analysts compare the effective tax rate with the statutory rates of the
-        countries a company earns its profits in; a rate well below them usually comes
+        The effective tax rate can be compared with the statutory rates of the
+        countries a company earns its profits in; a rate well below them can come
         from profits booked in lower-tax countries, research credits or one-off
         benefits. Single years can be far from the trend because of settlements, law
         changes or the release of a valuation allowance, which can even make the rate
-        negative, so forecasts usually start from a normalized rate. The cash tax rate
+        negative. The cash tax rate
         shows what was actually paid.
 
         Also known as: ETR, actual tax rate.
@@ -9349,10 +9345,9 @@ class Ratios:
 
         - Return on Assets = Net Income / Average Total Assets
 
-        Return on assets is the natural measure for banks and insurers, whose assets are mostly loans
-        and investments, and where a return of about 1% is the usual benchmark for a bank. Outside
-        finance it is best compared within an industry, since asset-light businesses such as software
-        and services earn far higher returns on assets than utilities or manufacturers. Because net
+        Return on assets suits banks and insurers, whose assets are mostly loans and investments.
+        Outside finance it is best compared within an industry, since asset-light businesses need fewer
+        assets for the same profit than utilities or manufacturers. Because net
         income is after interest, two companies with the same operations but different leverage show
         different returns on assets.
 
@@ -9743,12 +9738,12 @@ class Ratios:
         the Total Equity includes.
 
         A higher ROE indicates that the company uses its equity effectively to generate higher returns for its
-        shareholders. ROE is usually read through the DuPont analysis, which splits it into net margin, asset
+        shareholders. ROE can be read through the DuPont analysis, which splits it into net margin, asset
         turnover and the equity multiplier, because the same ROE can come from high margins or from a thin equity
         base. Large buybacks and accumulated losses shrink equity and can push ROE to extreme or negative values
         (well above 1 for heavy buyers of their own shares), in which case ROIC or ROA says more. For banks and
-        insurers ROE is set against the cost of equity, and together with the price-to-book ratio it explains much
-        of their valuation.
+        insurers ROE is set against the cost of equity: the further it lies above it, the higher the price-to-book
+        ratio it justifies.
 
         Also known as: ROE, shareholders equity return, equity profitability.
 
@@ -10645,9 +10640,9 @@ class Ratios:
 
         A higher ratio suggests higher earnings quality and a better ability to convert profits into cash flow.
         A ratio above 1 means reported earnings are backed by at least as much operating cash flow,
-        which is typical for companies with large depreciation charges. A ratio that stays below 1 for
-        several years, for example because receivables or capitalized costs keep growing, is a common
-        warning sign in earnings-quality screens. The ratio loses meaning, and can flip sign, when net
+        as for companies with large depreciation charges. A ratio that stays below 1 for several
+        years, for example because receivables or capitalized costs keep growing, means earnings that
+        do not turn into cash. The ratio loses meaning, and can flip sign, when net
         income is close to zero or negative.
 
         The cash to operating income ratio compares the cash with the profit before interest and taxes, so
@@ -10915,8 +10910,7 @@ class Ratios:
         Where EBIT is the operating income, so non-operating gains and losses such as interest income or
         investment results do not enter the return.
 
-        ROCE is widely used for capital-intensive industries such as oil and gas, mining, utilities and
-        telecoms. It is compared with the cost of capital and with peers over a full cycle, since commodity
+        ROCE is compared with the cost of capital and with peers over a full cycle, since commodity
         producers show very high ROCE at the top of a price cycle. Because the capital employed is a balance at
         the end of the period, a large acquisition late in the year lowers the ratio before the acquired
         earnings come in.
@@ -11400,8 +11394,8 @@ class Ratios:
 
         - Cash Tax Rate = Income Taxes Paid / Income Before Tax
 
-        Analysts compare it with the effective tax rate to see whether reported earnings rely on taxes that are
-        deferred rather than saved.
+        Compared with the effective tax rate, it shows whether reported earnings rely on taxes that are deferred
+        rather than saved.
 
         Also known as: cash effective tax rate.
 
@@ -11995,7 +11989,9 @@ class Ratios:
         pp. 225-248.
         - Chen, A. Y. and T. Zimmermann, "Open Source Cross-Sectional Asset Pricing,"
         Critical Finance Review 11(2), 2022, pp. 207-264 (the CBOperProf signal and its
-        lagged-assets variant). Wang (2020), SSRN working paper 3507251, Table A1.
+        lagged-assets variant). Wang (2020), SSRN working paper 3507251, Table A1. Novy-Marx, R.,
+        "The Other Side of Value: The Gross Profitability Premium," Journal of Financial Economics
+        108(1), 2013, pp. 1-28.
         - The first period has no earlier balances to take the changes and the total assets
         from and is NaN, so set an earlier start date to obtain it.
         - When growth is requested, the method calculates the growth of the ratio values
@@ -12144,7 +12140,7 @@ class Ratios:
             pd.DataFrame: Cash return on invested capital values.
 
         Notes:
-        - CROIC is a practitioner measure (used by, among others, Morningstar); definitions
+        - CROIC is a practitioner measure; definitions
         of the invested capital differ, and this one matches the return on invested capital
         of the Finance Toolkit.
         - When growth is requested, the method calculates the growth of the ratio values
@@ -12227,8 +12223,8 @@ class Ratios:
         turns into free cash flow.
 
         Free cash flow conversion shows how much of the profit a company reports arrives as free cash flow.
-        Credit analysts and equity analysts use it alongside the income quality ratio (operating cash flow over
-        net income), which is the same comparison before capital expenditure.
+        It is read alongside the income quality ratio (operating cash flow over net income), which is the same
+        comparison before capital expenditure.
 
         The formula for the free cash flow conversion is as follows:
 
@@ -12236,8 +12232,8 @@ class Ratios:
 
         A conversion around or above 1 means the reported earnings are backed by cash, as
         depreciation and other non-cash charges outweigh the capital expenditure and the
-        working capital tied up. A conversion persistently well below 1 is an earnings
-        quality warning: profits are reported but do not arrive as cash, because of heavy
+        working capital tied up. A conversion persistently well below 1 means that
+        profits are reported but do not arrive as cash, because of heavy
         investment, growing receivables or inventory, or aggressive accruals. With a loss the ratio flips sign
         and has no meaning.
 
@@ -12339,9 +12335,9 @@ class Ratios:
         Calculate the free cash flow to EBITDA ratio, the share of EBITDA that remains as
         free cash flow after interest, taxes, working capital and capital expenditure.
 
-        EBITDA is often used as a proxy for cash flow (in leverage ratios such as net debt to EBITDA), and the
-        free cash flow to EBITDA ratio shows how good a proxy it is for a company. Credit analysts use it to see
-        how much of the EBITDA is available to repay debt.
+        EBITDA stands in for cash flow in leverage ratios such as net debt to EBITDA, and the free cash flow to
+        EBITDA ratio shows how good a proxy it is for a company: how much of the EBITDA is available to repay
+        debt.
 
         The formula for the free cash flow to EBITDA ratio is as follows:
 
@@ -13382,7 +13378,7 @@ class Ratios:
         other short-term obligations with the debt it owes. Lenders and bondholders use it to judge how much of
         their claim those assets would repay in a liquidation.
 
-        Intangible assets such as goodwill are left out, because they typically have little to no recovery value.
+        Intangible assets such as goodwill are left out, because they can have little to no recovery value.
         The current liabilities that are not debt are assumed to be settled first out of the current assets, so
         they are deducted. The short-term debt is taken out of the current liabilities before that, because it is
         already part of the total debt and would otherwise be counted twice.
@@ -13645,7 +13641,7 @@ class Ratios:
         - Interest Coverage Ratio = EBIT / Interest Expense
 
         Lenders and rating agencies use interest coverage to judge how much room a company has before its earnings
-        no longer cover its interest bill, and loan covenants often set a minimum. Some covenants use EBITDA
+        no longer cover its interest bill, and loan covenants can set a minimum. Some covenants use EBITDA
         instead of EBIT, which gives a higher ratio, most of all for capital-intensive companies.
 
         Also known as: times interest earned (TIE), EBIT interest coverage.
@@ -13770,8 +13766,8 @@ class Ratios:
         - Equity Multiplier = Average Total Assets / Average Total Equity
 
         The equity multiplier is the leverage component of the DuPont analysis: return on equity equals return on
-        assets times the equity multiplier. Banks run multipliers of around 10 or more, which is why their small
-        returns on assets translate into returns on equity in the teens. For other companies a rising multiplier
+        assets times the equity multiplier. A bank with a multiplier of 10 turns a return on assets of 1% into a
+        return on equity of 10%. For other companies a rising multiplier
         can come from new debt but also from buybacks that shrink equity.
 
         Also known as: financial leverage multiplier.
@@ -13907,7 +13903,7 @@ class Ratios:
         the earnings and interest cover, expressed in years.
 
         A ratio below 1 means the operating earnings do not cover the debt service, so the company depends on
-        refinancing or cash reserves; lenders often require 1.25 or more.
+        refinancing or cash reserves.
 
         Also known as: DSCR, debt service ratio.
 
@@ -14044,7 +14040,7 @@ class Ratios:
 
         The free cash flow yield is the cash a company generates for its shareholders as a share of what the market
         pays for them. It shows whether the valuation is reasonable compared with the cash the business produces,
-        and is often set against bond yields or the dividend yield to judge how much room there is for dividends
+        and can be set against bond yields or the dividend yield to judge how much room there is for dividends
         and buybacks.
 
         The formula for the free cash flow yield is as follows:
@@ -14194,9 +14190,8 @@ class Ratios:
         depreciation and amortization) it would take to repay the debt net of cash.
 
         The net debt to EBITDA ratio relates a company's debt, after deducting its cash, to the earnings it makes
-        from its operations. It is the leverage measure lenders, rating agencies and loan covenants use most, and
-        reads as the number of years of EBITDA needed to repay the debt net of cash. A lower ratio means better
-        financial health and a stronger ability to carry the debt.
+        from its operations. It reads as the number of years of EBITDA needed to repay the debt net of cash, so a
+        lower ratio means the debt could be repaid sooner.
 
         The formula for the net debt to EBITDA ratio is as follows:
 
@@ -14310,8 +14305,7 @@ class Ratios:
         Calculate the net debt to equity ratio (net gearing): the debt net of cash against the equity, how much a
         company relies on borrowed money.
 
-        Net gearing is the debt to equity ratio after deducting the cash the company could repay its debt with. It
-        is the way European and UK companies and their lenders usually report leverage.
+        Net gearing is the debt to equity ratio after deducting the cash the company could repay its debt with.
 
         The formula for the net debt to equity ratio is as follows:
 
@@ -15366,8 +15360,7 @@ class Ratios:
 
         - Solvency Ratio = (Net Income + Depreciation and Amortization) / Total Liabilities
 
-        A higher ratio is safer; around 0.2 is often named as a healthy level, though it differs widely by
-        industry.
+        A higher ratio is safer, and the level differs widely by industry.
 
         Also known as: cash flow to total liabilities (with net income plus depreciation as the cash flow).
 
@@ -15607,7 +15600,7 @@ class Ratios:
 
         A ratio consistently below one can indicate that interest is being accrued (e.g. on payment-in-kind debt)
         rather than paid. A ratio well above one can indicate the payment of previously accrued interest or a
-        mismatch between the cash and accrual reporting periods. A common reason for interest paid to exceed the
+        mismatch between the cash and accrual reporting periods. One reason for interest paid to exceed the
         interest expense is capitalized interest: companies building plants, fabs or networks add part of their
         interest to the cost of the asset, so the income statement shows less interest than was paid.
 
@@ -16142,6 +16135,7 @@ class Ratios:
         For more information, see the following sources:
 
         - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
+        - S&P Global Ratings (2013). "Corporate Methodology."
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -17109,8 +17103,8 @@ class Ratios:
         of the share price, such as the price to earnings, price to book and price to cash flow ratios, as
         multiples of the enterprise value, such as EV to EBITDA and EV to sales, and as yields, such as the
         earnings, dividend and free cash flow yields. Next to them are the per share figures they build on.
-        Investors use them to compare how expensive companies are relative to their peers and their own history,
-        keeping in mind that a low multiple can reflect weak prospects as well as a bargain.
+        They compare how expensive companies are relative to their peers and their own history, keeping in mind
+        that a low multiple can reflect weak prospects as well as a bargain.
 
         For more information, see the following sources:
 
@@ -17515,8 +17509,7 @@ class Ratios:
         of net income earned per share of outstanding common stock.
 
         Earnings per share (EPS) is the part of a company's profit that belongs to each outstanding share of its
-        common stock. It shows the profitability of a company on a per-share basis, and investors and analysts
-        use it to assess a company's financial performance and to compare it with other companies.
+        common stock. It shows the profitability of a company on a per-share basis.
 
         The formula for the earnings per share is as follows:
 
@@ -17629,8 +17622,7 @@ class Ratios:
         of revenue generated per outstanding share of a company's stock.
 
         The revenue per share is a company's revenue divided over its shares. It shows the company's ability to
-        generate revenue on a per-share basis, which helps investors understand its revenue-generation efficiency
-        and overall financial health.
+        generate revenue on a per-share basis.
 
         The formula for the revenue per share is as follows:
 
@@ -17748,8 +17740,8 @@ class Ratios:
         Calculate the price earnings ratio (P/E), a valuation ratio that compares a
         company's stock price to its earnings per share.
 
-        The price earnings ratio (P/E) is the price investors pay for each unit of a company's earnings, and the
-        most widely used valuation metric for judging the relative value of a stock. A higher P/E can mean that
+        The price earnings ratio (P/E) is the price investors pay for each unit of a company's earnings, a
+        valuation metric for judging the relative value of a stock. A higher P/E can mean that
         the market expects strong growth, while a lower P/E can suggest that the company is undervalued.
 
         The formula for the price earnings ratio is as follows:
@@ -17758,8 +17750,8 @@ class Ratios:
 
         The P/E is compared with the company's own history, its peers and the market, and is read together with
         growth: a high P/E is the market paying for expected growth. For cyclical companies it is misleading at the
-        extremes, lowest at peak earnings and highest in a downturn, so analysts often use normalized or forward
-        earnings. A negative or tiny EPS gives a negative or extreme P/E that should be left out of averages.
+        extremes, lowest at peak earnings and highest in a downturn, so normalized or forward earnings say more
+        there. A negative or tiny EPS gives a negative or extreme P/E that should be left out of averages.
 
         Also known as: PE ratio, P/E ratio, price-earnings ratio, earnings multiple.
 
@@ -18128,8 +18120,8 @@ class Ratios:
 
         A PEG around 1 is the traditional rule of thumb for a growth stock priced in line with its growth. This
         historical PEG uses a single period of earnings growth, so it swings widely, explodes when earnings barely
-        grow and turns negative when they fall. That is why practitioners prefer forward or multi-year growth and
-        leave negative values out of comparisons.
+        grow and turns negative when they fall. Forward or multi-year growth avoids this, and negative values are
+        best left out of comparisons.
 
         Also known as: PEG ratio, price earnings growth.
 
@@ -18464,8 +18456,7 @@ class Ratios:
         estimate for a future period instead of the trailing EPS.
 
         The forward price earnings ratio (forward P/E) values a company on the earnings analysts expect rather
-        than on those it has reported. It is the standard valuation multiple in equity research because prices
-        look ahead.
+        than on those it has reported.
 
         The formula for the forward price earnings ratio is as follows:
 
@@ -18475,7 +18466,7 @@ class Ratios:
         estimated EPS the average of the analyst estimates.
 
         The forward P/E rests on consensus estimates, which tend to be revised as results come in. Consensus EPS
-        is usually on the adjusted basis companies guide on, while the trailing P/E uses reported diluted EPS, so
+        can be on the adjusted basis companies guide on, while the trailing P/E uses reported diluted EPS, so
         for companies with large amortization or restructuring charges the forward P/E looks much lower than the
         trailing one without any change in earnings power.
 
@@ -18625,7 +18616,7 @@ class Ratios:
         Where Years is the number of years between the reported EPS and the estimate, so the PEG of every estimate
         period is based on a yearly growth rate.
 
-        The trailing EPS is the reported diluted EPS, while consensus estimates are usually on an adjusted basis,
+        The trailing EPS is the reported diluted EPS, while consensus estimates can be on an adjusted basis,
         which inflates the implied growth for companies with large non-cash charges.
 
         Also known as: forward PEG, PEG on forward growth.
@@ -19117,7 +19108,7 @@ class Ratios:
         Calculate the interest debt per share, a valuation ratio that measures a company's
         total debt plus one year of interest expense per outstanding share.
 
-        The interest debt per share shows how much debt, with its interest, ranks ahead of each share, and is often
+        The interest debt per share shows how much debt, with its interest, ranks ahead of each share, and can be
         compared with the share price.
 
         The formula for the interest debt per share is as follows:
@@ -19248,7 +19239,7 @@ class Ratios:
 
         - CAPEX per Share = Capital Expenditure / Weighted Average Shares
 
-        Capex per share is usually compared with operating cash flow or depreciation per share: capex well above
+        Capex per share can be compared with operating cash flow or depreciation per share: capex well above
         depreciation for years points to expansion, capex below it to an ageing asset base.
 
         Also known as: capital expenditure per share.
@@ -19737,16 +19728,15 @@ class Ratios:
 
         The tangible book value per share is the more conservative measure of what each share owns. Goodwill and
         acquired intangibles cannot be sold separately and are written off first when a company gets into
-        trouble, so they are left out. It is the denominator of the price to tangible book ratio and the usual book
-        value measure for banks and insurers.
+        trouble, so they are left out. It is the denominator of the price to tangible book ratio.
 
         The formula for the tangible book value per share is as follows:
 
         - Tangible Book Value = Total Shareholder Equity - Preferred Stock - Goodwill and Intangible Assets
         - Tangible Book Value per Share = Tangible Book Value / Weighted Average Shares
 
-        The tangible book value is negative when the goodwill and intangibles exceed the common equity, which is
-        common after large acquisitions or buybacks.
+        The tangible book value is negative when the goodwill and intangibles exceed the common equity, as can
+        happen after large acquisitions or buybacks.
 
         Also known as: TBVPS, tangible equity per share, tangible book per share.
 
@@ -19982,9 +19972,8 @@ class Ratios:
         Calculate the dividend yield ratio, a valuation ratio that measures the
         amount of dividends distributed per share of stock relative to the stock's price.
 
-        The dividend yield is the dividend a share pays over a year as a share of its price. Investors use it to
-        assess the income an investment in a company's stock brings, and a higher dividend yield can be attractive
-        to income-seeking investors.
+        The dividend yield is the dividend a share pays over a year as a share of its price: the income an
+        investment in a company's stock brings.
 
         The formula for the dividend yield is as follows:
 
@@ -20291,8 +20280,7 @@ class Ratios:
         Dividend growth tells investors how a company's dividend per share develops over time. Lintner (1956)
         found that managers smooth dividends and raise them only when they believe the higher earnings will last,
         so a dividend that keeps growing signals confidence in the earnings, and a cut is avoided until it cannot
-        be. Dividend investors look both at how fast the dividend grows and at how long it has grown without a
-        break.
+        be. Next to how fast the dividend grows, the streak counts how long it has grown without a break.
 
         The Dividend Growth Rate is the average yearly growth of the dividend per share over the last n years,
         compounded annually.
@@ -21472,9 +21460,9 @@ class Ratios:
         Calculate the enterprise value over EBITDA ratio, a valuation ratio that
         measures a company's total value (including debt and equity) relative to its EBITDA.
 
-        The EV to EBITDA ratio is the number of times the enterprise value exceeds the company's EBITDA. It is the
-        most common multiple in sector comparisons and takeover pricing because it is not affected by capital
-        structure, tax rates or depreciation policy.
+        The EV to EBITDA ratio is the number of times the enterprise value exceeds the company's EBITDA. It is not
+        affected by capital structure, tax rates or depreciation policy, which makes it a multiple for sector
+        comparisons and takeover pricing.
 
         The formula for the EV to EBITDA ratio is as follows:
 
@@ -21898,7 +21886,7 @@ class Ratios:
 
         Where Dividends Paid are the cash dividends of the period and Net Income the profit of the same period. A
         ratio above 1 means the dividend is paid partly from reserves or borrowing, which cannot last unless
-        profits were depressed by one-off charges. Because it uses net income, it is often checked against free
+        profits were depressed by one-off charges. Because it uses net income, it can be checked against free
         cash flow, and for real estate investment trusts, whose net income is reduced by depreciation, it is not a
         useful measure. It loses meaning when the net income is close to zero or negative.
 
@@ -22054,7 +22042,7 @@ class Ratios:
         pays out as dividends.
 
         The retention ratio is the part of a company's earnings that it keeps for future growth instead of paying
-        it out. It is a useful indicator for dividend investors, as it shows how sustainable the dividend payments
+        it out. It shows how sustainable the dividend payments
         are and how the company divides its profits. Times the return on equity it gives the sustainable growth
         rate.
 
@@ -22412,8 +22400,8 @@ class Ratios:
         - Net Net Working Capital per Share = Net Net Working Capital / Weighted Average Shares
 
         A share price below the net-net working capital per share means the market values the company below what
-        its current assets alone would return, Graham's "net-net" bargain. The value is negative for most
-        companies, whose liabilities exceed their current assets.
+        its current assets alone would return, Graham's "net-net" bargain. The value is negative for
+        companies whose liabilities exceed their current assets.
 
         Also known as: Graham net-net, NNWC, net-net working capital, net-net value per share.
 
@@ -23117,8 +23105,8 @@ class Ratios:
 
         The SBC adjusted free cash flow treats stock-based compensation as if it were a real cash cost. Free cash
         flow leaves it out, because it is added back in the cash flow from operations, which can overstate the
-        cash available to shareholders. Deducting it is a common quality-of-earnings adjustment, especially for
-        companies that rely heavily on equity compensation.
+        cash available to shareholders. Deducting it matters most for companies that rely heavily on equity
+        compensation.
 
         The formula for the SBC adjusted free cash flow is as follows:
 
@@ -23502,8 +23490,8 @@ class Ratios:
         - Tangible Book Value = Total Shareholder Equity - Preferred Stock - Goodwill and Intangible Assets
         - Price to Tangible Book = Market Capitalization / Tangible Book Value
 
-        The ratio is the usual valuation measure for banks and insurers, whose assets are mostly financial, and
-        shows for acquisitive companies how much of the price is paid for past acquisitions. It differs from the
+        The ratio suits banks and insurers, whose assets are mostly financial, and shows for acquisitive companies
+        how much of the price is paid for past acquisitions. It differs from the
         price to book ratio only by the goodwill and intangibles.
 
         Also known as: P/TBV, price to tangible book value, price to tangible equity, P/TB.
@@ -23542,7 +23530,7 @@ class Ratios:
         - When growth is requested, the method calculates the growth of the ratio values
         over the given lag.
         - The market capitalization uses the same close and shares as the price to book ratio
-          (get_price_to_book_ratio). A tangible book value of zero or less (common after large acquisitions or
+          (get_price_to_book_ratio). A tangible book value of zero or less (as after large acquisitions or
           buybacks) gives NaN.
 
         As an example:

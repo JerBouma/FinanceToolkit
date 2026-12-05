@@ -70,6 +70,11 @@ class StabilityEconomics:
         than a continuous economic one: 1 marks a year in which a country was in a sovereign debt crisis and 0 a year in
         which it was not.
 
+        For more information, see the following source:
+
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
+          Princeton University Press.
+
         Further information about the Global Macro Database variable can be found within
         https://www.globalmacrodata.com/documentation.html
 
@@ -170,6 +175,11 @@ class StabilityEconomics:
         series rather than a continuous economic one: 1 marks a year in which a country was in a currency crisis and 0 a
         year in which it was not.
 
+        For more information, see the following source:
+
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
+          Princeton University Press.
+
         Further information about the Global Macro Database variable can be found within
         https://www.globalmacrodata.com/documentation.html
 
@@ -267,6 +277,11 @@ class StabilityEconomics:
         them. The Global Macro Database (GMDB) dates these crises in the style of Reinhart and Rogoff, as a yearly binary
         series rather than a continuous economic one: 1 marks a year in which a country was in a systemic banking crisis
         and 0 a year in which it was not.
+
+        For more information, see the following source:
+
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
+          Princeton University Press.
 
         Further information about the Global Macro Database variable can be found within
         https://www.globalmacrodata.com/documentation.html
@@ -395,8 +410,8 @@ class StabilityEconomics:
 
         For more information, see the following source:
 
-        - Bank for International Settlements, The credit-to-GDP gap and countercyclical capital buffers: questions and
-          answers. BIS Quarterly Review, March 2014: https://www.bis.org/publ/qtrpdf/r_qt1403g.htm
+        - Drehmann, M. and Tsatsaronis, K. (2014). "The credit-to-GDP gap and countercyclical capital buffers: questions
+          and answers." BIS Quarterly Review, March 2014: https://www.bis.org/publ/qtrpdf/r_qt1403g.htm
 
         Also known as: credit gap, Basel gap, credit-to-GDP deviation from trend.
 
@@ -510,8 +525,10 @@ class StabilityEconomics:
         is disposable income plus interest paid for households, and gross operating surplus plus interest paid for
         corporations.
 
-        For more information, see the following source:
+        For more information, see the following sources:
 
+        - Drehmann, M. and Juselius, M. (2012). "Do debt service costs affect macroeconomic and financial stability?"
+          BIS Quarterly Review, September 2012: https://www.bis.org/publ/qtrpdf/r_qt1209e.htm
         - Drehmann, M., Illes, A., Juselius, M., & Santos, M. (2015). "How Much Income Is Used for Debt Payments? A
           New Database for Debt Service Ratios." BIS Quarterly Review, September 2015:
           https://www.bis.org/publ/qtrpdf/r_qt1509h.htm
@@ -753,8 +770,7 @@ class StabilityEconomics:
         The credit impulse is the change in the flow of new credit as a share of GDP, a leading indicator of private
         demand. Spending follows new borrowing, not the stock of debt, so GDP growth moves with the change in the flow of
         credit. Biggs, Mayer and Pick (2009) show that this explains recoveries without credit growth: demand recovers
-        once borrowing stops falling, while the stock of credit still shrinks. China's credit impulse is followed as a
-        lead of its demand for commodities and imports.
+        once borrowing stops falling, while the stock of credit still shrinks.
 
         For more information, see the following paper:
 
@@ -1649,9 +1665,8 @@ class StabilityEconomics:
         its highest in April 2025, with the tariff increases, above its peak at the start of the COVID-19 pandemic. The
         world index is the GDP-weighted average of the national indices (Davis, 2016), with GDP at market exchange rates.
 
-        Several national indices are built by other authors with the same method, as cited in the data file (such as
-        Arbatli, Davis, Ito and Miake (2019) for Japan and Davis, Liu and Sheng (2019) for China). The data is licensed
-        under CC BY 4.0.
+        Several national indices are built by other authors with the same method, as cited in the data file. The data is
+        licensed under CC BY 4.0.
 
         Also known as: EPU, policy uncertainty, economic uncertainty, global economic policy uncertainty, GEPU.
 

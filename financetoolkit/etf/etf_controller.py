@@ -785,8 +785,7 @@ class ETF:
         Get how every fund is allocated across countries, as decimals, the largest weights of the first fund first.
 
         A fund's country weightings show how its assets are spread across countries, as decimals, as Financial
-        Modeling Prep publishes them. Two funds tracking similar markets can differ considerably here, which matters
-        for the currency and political risk the fund carries.
+        Modeling Prep publishes them, which shows the currency and political risk the fund carries.
 
         Tickers that are not an ETF or fund return no data, which is logged. They are not removed from the Toolkit
         instance.
@@ -843,8 +842,7 @@ class ETF:
         Get how every fund is allocated across sectors, as decimals, the largest weights of the first fund first.
 
         A fund's sector weightings show how its assets are spread across sectors, as decimals, as Financial Modeling
-        Prep publishes them. They show whether a fund that looks broad is in fact concentrated in a few sectors, such
-        as technology in many large-cap indices.
+        Prep publishes them. They show whether a fund that looks broad is in fact concentrated in a few sectors.
 
         Tickers that are not an ETF or fund return no data, which is logged. They are not removed from the Toolkit
         instance.
@@ -917,7 +915,7 @@ class ETF:
         daily volume and dollar volume (in US dollars).
 
         The expense ratio is what holding the fund costs every year. A premium means buying the fund costs more than
-        its holdings are worth, which happens in stress for funds of less liquid assets such as bonds.
+        its holdings are worth, and a discount that it costs less.
 
         The NAV is the latest Financial Modeling Prep publishes, struck at a New York close (the last 16:00 close
         before its update), so the premium compares the close on that date with the NAV (SEC Rule 6c-11), not the
@@ -1161,11 +1159,11 @@ class ETF:
         index it follows.
 
         An index fund aims to return what its index returns, and how closely it does so is measured against a
-        benchmark, ideally the index the fund follows. Two measures are the standard:
+        benchmark, ideally the index the fund follows. Two measures are used:
 
         - Tracking Difference: the annualized return of the fund minus that of the benchmark over the period, as
-          issuers report it. An index fund trails its index by roughly its expense ratio; less points to securities
-          lending income, more to a costly or loose replication.
+          issuers report it. The expense ratio comes out of the fund's return, so an index fund that replicates its
+          index exactly trails it by that much; securities lending income narrows the gap, trading costs widen it.
         - Tracking Error: the annualized volatility of the per-period return difference, how far the fund strays from
           the index from period to period.
 
@@ -1174,7 +1172,7 @@ class ETF:
         each year.
 
         The daily closes of two funds can differ by the timing of their last trade, which adds noise to a daily
-        tracking error; fund reports usually measure it from monthly returns.
+        tracking error; a tracking error from monthly returns avoids most of it.
 
         A fund listed in another currency than the benchmark (a London listing of an S&P 500 fund in pounds against
         SPY in dollars) is compared with the benchmark converted into the fund's currency at the exchange rate of each

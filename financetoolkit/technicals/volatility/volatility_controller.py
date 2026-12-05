@@ -391,7 +391,7 @@ class VolatilityTechnicals:
         - Lower Band = Middle Band - k * StdDev(Close, n)
 
         The standard deviation is the population standard deviation (dividing by n), as Bollinger defines it.
-        Bollinger's own setting is n = 20 and k = 2, the default on most charting platforms.
+        Bollinger's own setting is n = 20 and k = 2.
 
         The bands are read in three ways. Their width measures volatility: bands that narrow sharply, a squeeze, often
         precede a larger move, without saying in which direction. The position of the price within the bands says how
@@ -664,6 +664,10 @@ class VolatilityTechnicals:
         A BandWidth of 0.10 means bands 10% of the middle band apart. A BandWidth at a six-month low marks what
         Bollinger calls the Squeeze, which often precedes a larger move without saying in which direction; %B above
         1 or below 0 shows a close outside the bands, which in a trend can last for weeks.
+
+        For more information, see the following source:
+
+        - Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
 
         Also known as: Percent B, %b, Bollinger Band Width, BBW, Bollinger Squeeze.
 
@@ -947,7 +951,7 @@ class VolatilityTechnicals:
 
         - ATR = Wilder MA(TR, n)
 
-        Wilder used n = 14. The ATR is in price units, which makes it the common basis for stop distances, such as two
+        Wilder used n = 14. The ATR is in price units, which makes it a basis for stop distances, such as two
         ATRs below the entry, and for sizing positions to equal risk. A rising ATR means the price swings more, a
         falling one that it calms down. For the same reason it is in price units, it cannot be compared across assets
         or over long periods in which the price changed a lot.
@@ -1329,7 +1333,7 @@ class VolatilityTechnicals:
         - Supertrend = Final Lower Band if Trend = 1
         - Supertrend = Final Upper Band if Trend = -1
 
-        The default on most charting platforms is n = 10 and k = 3. A flip of the Supertrend from above to below the
+        The defaults are n = 10 and k = 3. A flip of the Supertrend from above to below the
         price is read as a buy signal and the reverse as a sell signal, and in a trend the line serves as the stop of
         the position. A larger multiple flips less often but gives back more of a move before it does. In a market
         without a trend the Supertrend flips back and forth, and each flip comes only after the price has moved
@@ -1808,7 +1812,7 @@ class VolatilityTechnicals:
 
         The Keltner Channels are an envelope around a moving average of the price whose width follows the volatility,
         measured by the Average True Range. Chester Keltner introduced the first version in 1960 as a trading rule for
-        commodities; the version used on most charting platforms, with an exponential moving average of the close and
+        commodities; the version with an exponential moving average of the close and
         Average True Range bands, came later and is the one StockCharts describes. Unlike the Bollinger Bands, whose
         width follows the standard deviation of the close, the Keltner Channels follow the range of each period,
         including its gaps, so a single large close moves them less.
@@ -1827,10 +1831,9 @@ class VolatilityTechnicals:
 
         StockCharts uses n = 20, a = 10 and k = 2. The direction of the channel shows the trend. In a trend, a close
         above the upper line confirms the strength of an uptrend and a close below the lower line that of a downtrend;
-        in a market without a trend, the lines mark overbought and oversold levels, from which the price tends to
-        return to the middle line. Since the width follows the range rather than the close, the channels are smoother
-        than the Bollinger Bands, which some traders combine with them: Bollinger Bands inside the Keltner Channels
-        show a squeeze of volatility.
+        in a market without a trend, the lines mark overbought and oversold levels, from which a return to the
+        middle line is expected. Since the width follows the range rather than the close, the channels are smoother
+        than the Bollinger Bands, and Bollinger Bands inside the Keltner Channels show a squeeze of volatility.
 
         The Original Keltner Channels are the channels as Chester Keltner defined them: a simple moving average of the
         typical price, the average of the high, the low and the close, with the average high-low range of the periods
@@ -2192,7 +2195,7 @@ class VolatilityTechnicals:
 
         The Volatility Cone of Burghardt and Lane (1990) summarizes the distribution of historical annualized
         realized volatility over a range of rolling windows, showing how the current realized volatility for each
-        window compares to its own historical range. It is commonly used to judge whether current (or implied)
+        window compares to its own historical range. It serves to judge whether current (or implied)
         volatility is cheap or expensive relative to history. For each window, the cone shows the minimum, the
         10th, 25th, 50th (median), 75th and 90th percentiles, the maximum and the latest value of the realized
         volatility over the full history; drawn against the window length, the percentiles narrow into a cone, as
@@ -2498,7 +2501,7 @@ class VolatilityTechnicals:
         way up or on the way down. Donald Dorsey introduced it in 1993 as a companion to the Relative Strength Index,
         built the same way but with the standard deviation of the price in place of the size of each change. He
         designed it to confirm the signals of other indicators rather than to trade on its own: momentum indicators
-        and the RVI measure different things, so a signal both agree on is more reliable than one alone.
+        and the RVI measure different things, so he took a signal both agree on as more reliable than one alone.
 
         The formula for the Relative Volatility Index starts from the volatility of each period, the standard
         deviation of the closing price over the last s periods, which counts as upward volatility when the close rose

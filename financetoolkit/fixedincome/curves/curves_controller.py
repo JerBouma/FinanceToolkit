@@ -534,8 +534,7 @@ class CurvesFixedIncome:
         The instantaneous forward rate is, at every maturity t, the rate the zero-coupon curve implies
         for borrowing over an infinitesimal period starting at t. Where a zero rate averages the
         forward rates up to its maturity, the instantaneous forward shows each part of the curve on its
-        own, which makes it the sharpest view of the curve's shape and the curve the Heath-Jarrow-Morton
-        and Hull-White models start from.
+        own, and it is the curve the Heath-Jarrow-Morton and Hull-White models start from.
 
         The formula for the instantaneous forward rate is as follows:
 
@@ -559,6 +558,11 @@ class CurvesFixedIncome:
           Applied Mathematical Finance, 13(2), 89-129.
         - Hagan, P.S. and West, G. (2008). "Methods for Constructing a Yield Curve." Wilmott
           Magazine, May, 70-81.
+        - Heath, D., Jarrow, R. and Morton, A. (1992). "Bond Pricing and the Term Structure of
+          Interest Rates: A New Methodology for Contingent Claims Valuation." Econometrica, 60(1),
+          77-105.
+        - Hull, J. and White, A. (1990). "Pricing Interest-Rate-Derivative Securities." The
+          Review of Financial Studies, 3(4), 573-592.
 
         Referenced against:
         - QuantLib, ZeroCurve (linear_zero): https://www.quantlib.org/reference/class_quant_lib_1_1_interpolated_zero_curve.html
@@ -669,8 +673,8 @@ class CurvesFixedIncome:
         The Smith-Wilson method (Smith and Wilson, 2001) extends a yield curve to any maturity. It
         builds the risk-free curve that prices every bill and par bond of the curve exactly and,
         beyond its last liquid point, converges to an ultimate forward rate (UFR). EIOPA builds the
-        Solvency II risk-free rate term structures this way, since insurers and pension funds
-        discount liabilities of 50 to 100 years with such a curve, longer than any bond that trades.
+        Solvency II risk-free rate term structures this way, since the liabilities insurers and
+        pension funds discount with such a curve can run beyond the maturities of a liquid market.
 
         The formula for the Smith-Wilson curve is as follows:
 
@@ -867,12 +871,12 @@ class CurvesFixedIncome:
     ):
         """
         Calculate the spreads between pairs of maturities of a country's government bond yield
-        curve on a day: the slope of the curve, e.g. the widely followed 10-year minus 2-year
-        and 10-year minus 3-month Treasury spreads.
+        curve on a day: the slope of the curve, e.g. the 10-year minus 2-year and 10-year minus
+        3-month Treasury spreads.
 
         A yield curve spread is the difference between the yields of a long and a short maturity of the
-        government bond yield curve, a measure of its slope, such as the widely followed 10-year minus
-        2-year and 10-year minus 3-month Treasury spreads. A positive spread indicates a "normal"
+        government bond yield curve, a measure of its slope, such as the 10-year minus 2-year and
+        10-year minus 3-month Treasury spreads. A positive spread indicates a "normal"
         upward-sloping curve, while a negative spread ("inversion") has historically been used as a
         leading indicator of an economic slowdown (Estrella and Hardouvelis, 1991).
 
@@ -1157,8 +1161,8 @@ class CurvesFixedIncome:
         par yield minus the real (TIPS) par yield of the 5, 7, 10, 20 and 30-year maturities.
 
         The breakeven inflation rate is the rate of inflation that would make an investor indifferent
-        between holding a nominal Treasury and a TIPS of the same maturity. It is widely used as a
-        market-implied measure of expected inflation, here for the 5, 7, 10, 20 and 30-year maturities
+        between holding a nominal Treasury and a TIPS of the same maturity: the inflation compensation
+        the market prices in, here for the 5, 7, 10, 20 and 30-year maturities
         of the US Treasury curve.
 
         The formula for the breakeven inflation rate is as follows:
@@ -1169,8 +1173,8 @@ class CurvesFixedIncome:
         bond-equivalent yields compounded twice a year, and the breakeven rate is their simple
         difference, as FRED publishes it as T5YIE and T10YIE, not (1 + Nominal) / (1 + Real) - 1.
 
-        The breakeven rate is often read as the market's expected inflation, but it also
-        contains an inflation risk premium, which raises it, and a liquidity premium on
+        The breakeven rate is not the market's expected inflation alone: Gürkaynak, Sack and
+        Wright (2010) show it also contains an inflation risk premium, which raises it, and a liquidity premium on
         inflation-linked bonds, which lowers it, so it rises and falls in market stress for
         reasons other than inflation expectations. The comparison is with CPI-U, the index TIPS
         pay on.
@@ -1299,8 +1303,7 @@ class CurvesFixedIncome:
         Short-term interest rates are the rates at which short-term borrowings are effected between financial
         institutions or the rate at which short-term government paper is issued or traded in the market. They are
         based on three-month money market rates where available, which are simple interest rates. The OECD source
-        specifically gives the 3-month interbank offered rate rather than a government bill yield, so for most
-        countries it tracks the central bank's policy rate closely.
+        specifically gives the 3-month interbank offered rate rather than a government bill yield.
 
         For more information, see the following sources:
 
@@ -1417,8 +1420,8 @@ class CurvesFixedIncome:
 
         The government bond yield curve is the yield of every maturity a country's government borrows at,
         from treasury bills to bonds of 30 years and more. It is the basis for discounting cash flows and
-        pricing bonds, and its shape is one of the most watched signals in markets: an inverted curve, with
-        short rates above long rates, has preceded most recessions.
+        pricing bonds, and its slope, measured by get_yield_curve_spread, shows whether short rates lie above or
+        below long rates.
 
         Every curve comes from the official source:
 
@@ -1686,15 +1689,14 @@ class CurvesFixedIncome:
 
         The Treasury par yield curve is the curve of yields at which the US government borrows, for every
         maturity from 1 Month through 30 Year, as the U.S. Department of the Treasury publishes it every day.
-        It is the official, risk-free curve widely used as the discount curve for bond valuation and as the
-        benchmark for credit spreads.
+        It is the official curve of US government borrowing, which serves as a discount curve for bond valuation
+        and as the benchmark for credit spreads such as the G-spread.
 
         These are par yields: the coupons at which a new Treasury of each maturity would price at par,
         interpolated by the Treasury from the most recently auctioned securities. They are bond-equivalent
         yields, compounded twice a year like the coupons. Discounting individual cash flows needs zero-coupon
         (spot) rates bootstrapped from them; on a steep curve the two differ by several basis points at long
-        maturities. The 10-year minus 2-year and 10-year minus 3-month spreads from this curve are the most
-        watched recession indicators.
+        maturities.
 
         Also known as: the Treasury yield curve, the risk-free curve.
 
@@ -2932,8 +2934,7 @@ class CurvesFixedIncome:
         The Board fits the Svensson (1994) curve to the prices of off-the-run Treasury notes and bonds, leaving out
         bills and the most recently issued securities whose liquidity premium distorts their yields, so the curve
         is smooth and free of the quirks of single bonds. The real curve is fitted the same way to TIPS. Unlike a
-        curve bootstrapped from the Treasury's par yields of the day, this is the curve most academic work on US
-        yields uses, with history back to 1961.
+        curve bootstrapped from the Treasury's par yields of the day, it has history back to 1961.
 
         The Board publishes the zero-coupon yields continuously compounded; they are returned annually compounded,
         like the other zero-coupon curves of the Finance Toolkit. The formula for the conversion is as follows:
@@ -2950,6 +2951,8 @@ class CurvesFixedIncome:
           Journal of Monetary Economics, 54(8), 2291-2304. https://doi.org/10.1016/j.jmoneco.2007.06.029
         - Gürkaynak, R. S., Sack, B., & Wright, J. H. (2010). The TIPS Yield Curve and Inflation Compensation.
           American Economic Journal: Macroeconomics, 2(1), 70-92. https://doi.org/10.1257/mac.2.1.70
+        - Svensson, L. E. O. (1994). Estimating and Interpreting Forward Interest Rates: Sweden 1992-1994. NBER Working
+          Paper 4871. https://doi.org/10.3386/w4871
 
         Also known as: GSW yield curve, Gürkaynak-Sack-Wright curve, Fed zero-coupon curve, TIPS real yield curve,
         Svensson curve.
@@ -3092,6 +3095,8 @@ class CurvesFixedIncome:
           Journal of Monetary Economics, 54(8), 2291-2304. https://doi.org/10.1016/j.jmoneco.2007.06.029
         - Gürkaynak, R. S., Sack, B., & Wright, J. H. (2010). The TIPS Yield Curve and Inflation Compensation.
           American Economic Journal: Macroeconomics, 2(1), 70-92. https://doi.org/10.1257/mac.2.1.70
+        - Nelson, C. R., & Siegel, A. F. (1987). Parsimonious Modeling of Yield Curves. The Journal of Business, 60(4),
+          473-489. https://doi.org/10.1086/296409
 
         Also known as: GSW parameters, Svensson parameters, Nelson-Siegel-Svensson betas, Fed yield curve factors.
 
@@ -3343,8 +3348,8 @@ class CurvesFixedIncome:
         The symmetric adjustment, or "equity dampener", is the amount by which the equity capital charges of
         the Solvency II standard formula are raised or lowered. EIOPA publishes it daily from 1991. The
         adjustment raises the charge when equity prices are above their three-year average and lowers it
-        when they are below, between -10% and +10%, so insurers are not forced to sell equities into a
-        falling market. With the risk-free rate term structures it completes the market inputs of the
+        when they are below, between -10% and +10%, which lowers the capital charge after a fall in equity
+        prices. With the risk-free rate term structures it completes the market inputs of the
         standard formula's market risk module.
 
         The formula for the equity charges is as follows:

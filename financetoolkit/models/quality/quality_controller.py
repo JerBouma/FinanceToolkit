@@ -102,8 +102,8 @@ class QualityModels:
         are the total assets at the end of the previous period. Every criterion is 1 when the condition of its
         line holds and 0 otherwise, and the Piotroski Score adds the nine criteria Criteria_c.
 
-        The score is best compared within a sector: in some sectors it is normal practice for a firm to issue
-        shares each year, which nets a lower score.
+        A firm that issues shares each year scores lower on the share issuance criterion, so compare scores within
+        a sector.
 
         Also known as: Piotroski F-score, financial strength, quality score.
 
@@ -1490,8 +1490,7 @@ class QualityModels:
         once, the value counterpart of the Quality Score. A single multiple can mislead (a loss makes the
         earnings yield useless, a large debt load flatters the price-to-sales ratio), so composites of several
         yields pick value more reliably: O'Shaughnessy's Value Composite Two combines these six, and Asness,
-        Moskowitz and Pedersen (2013) find a value premium across markets and asset classes with composite
-        measures.
+        Moskowitz and Pedersen (2013) find a value premium across markets and asset classes.
 
         Every yield is ranked across the tickers given in each period and turned into a z-score, and the Value
         Score is the z-score of their average. A higher yield is cheaper, so a positive score is cheaper than
@@ -2348,6 +2347,8 @@ class QualityModels:
           163-197.
         - Hafzalla, N., Lundholm, R. and Van Winkle, E.M. (2011). "Percent Accruals." The
           Accounting Review, 86(1), 209-236.
+        - Hribar, P. and Collins, D.W. (2002). "Errors in Estimating Accruals: Implications
+          for Empirical Research." Journal of Accounting Research, 40(1), 105-134.
 
         Also known as: modified Jones model, abnormal accruals, Jones model, earnings
         management, percent discretionary accruals.
@@ -2417,9 +2418,9 @@ class QualityModels:
           years, in which case only the Total Accruals are returned. Lowering
           `min_observations` gives earlier but noisier estimates.
         - The cross-section design uses the companies of the same year, so it needs at
-          least `min_observations` tickers that report every input. Many later papers
-          estimate it per industry and year and add an intercept (Kothari, Leone and
-          Wasley, 2005), which the intercept option does.
+          least `min_observations` tickers that report every input. Kothari, Leone and
+          Wasley (2005) estimate it per industry and year with an intercept, which the
+          intercept option does.
         - Without an intercept the PPE term carries the average level of the accruals, so a
           company whose PPE intensity or size trends away from its estimation years gets
           discretionary accruals of one sign. In the example below AAPL's and MSFT's PPE
@@ -2554,6 +2555,8 @@ class QualityModels:
         - Richardson, S.A., Sloan, R.G., Soliman, M.T. and Tuna, I. (2005). "Accrual
           Reliability, Earnings Persistence and Stock Prices." Journal of Accounting and
           Economics, 39(3), 437-485.
+        - Sloan, R.G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and
+          Cash Flows about Future Earnings?" The Accounting Review, 71(3), 289-315.
         - Fairfield, P.M., Whisenant, J.S. and Yohn, T.L. (2003). "Accrued Earnings and
           Growth: Implications for Future Profitability and Market Mispricing." The Accounting
           Review, 78(1), 353-371.

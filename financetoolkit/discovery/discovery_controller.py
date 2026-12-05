@@ -3158,10 +3158,16 @@ class Discovery:
 
         Company insiders (officers, directors and shareholders owning more than 10%) report their trades in the
         company's shares to the SEC on Form 4. Financial Modeling Prep lists the most recent of these trades across
-        all companies: who traded, the type of transaction, the number of shares and the price. Insiders know their
-        company best, so clusters of buying in particular can be worth a closer look.
+        all companies: who traded, the type of transaction, the number of shares and the price. Purchases by
+        insiders have been followed by higher returns (Lakonishok and Lee, 2001), so clusters of buying in particular
+        can be worth a closer look.
 
         Also known as: insider trades, Form 4 filings, insider transactions.
+
+        For more information, see the following paper:
+
+        - Lakonishok, J. and Lee, I. (2001). "Are Insider Trades Informative?" The Review of Financial Studies, 14(1),
+          79-111.
 
         Data source:
         - FinancialModelingPrep, Latest Insider Trading (insider-trading/latest):

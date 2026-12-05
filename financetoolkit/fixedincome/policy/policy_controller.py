@@ -365,10 +365,9 @@ class PolicyFixedIncome:
         Treasury repo transactions cleared through FICC's DVP service, which the OFR also provides.
 
         SOFR is the US dollar reference rate that replaced dollar LIBOR in loans and derivatives.
-        Being secured by Treasuries, it usually trades a few basis points from the effective federal
-        funds rate but jumps at month and quarter ends and when reserves get scarce, so the spread
-        between its 1st and 99th percentiles, or between SOFR and the EFFR, is watched as a sign of
-        strain in the repo market.
+        Being a repo rate, it can jump at month and quarter ends and when reserves get scarce, so the
+        spread between its 1st and 99th percentiles, or between SOFR and the EFFR, shows strain in
+        the repo market.
 
         For more information, see the following sources:
 

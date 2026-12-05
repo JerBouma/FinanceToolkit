@@ -88,9 +88,9 @@ class SignificanceEconometrics:
         The significance of a level is how unusual the latest value of a series is against its own history: its
         percentile among the earlier values, the last date the series was at least as high ("the highest since") or at
         least as low ("the lowest since"), and how far it has come from the start, the peak and the trough of the
-        range. It is the question for rates and macroeconomic series, where the level matters more than any single
-        move: a 10-year yield of 5.13% is "the highest since May 2002" when no month since then was as high, and an
-        unemployment rate can be the lowest in decades without any single large move.
+        range. It suits rates and macroeconomic series, where the level can matter more than any single move: a 10-year
+        yield of 5.13% is "the highest since May 2002" when no month since then was as high, and an unemployment rate
+        can be the lowest in decades without any single large move.
 
         The formula for the level significance is as follows:
 
@@ -313,8 +313,8 @@ class SignificanceEconometrics:
         rise since").
 
         The significance of a move is how unusual a change of a series is for that series. A return only says how far
-        a price moved, not whether that is a lot for the asset: a 3% day is ordinary for a volatile growth stock and
-        exceptional for a utility or an index. Dividing the change by the volatility of the changes before it (the
+        a price moved, not whether that is a lot for the asset: a 3% day can be ordinary for a volatile stock and
+        exceptional for a calm one. Dividing the change by the volatility of the changes before it (the
         "sigma" of a move) makes moves comparable across series and across calm or turbulent markets, and dividing it
         by the trailing Value at Risk does the same against the size of a bad move. The percentile says how many
         earlier moves were smaller, and "largest since" gives the familiar headline ("the biggest one-day fall since

@@ -619,8 +619,8 @@ class RatesEconomics:
 
         Where Money Supply(t-1) and Nominal GDP(t-1) are those of the year before, so both are simple annual growth
         rates, not compounded or in logs. It is close to minus the growth of the velocity. A positive value means
-        money grows faster than spending, which the monetarist view reads as a signal of future inflation or asset
-        price rises; a negative value means velocity rises or money tightens.
+        money grows faster than spending, which the P-star model reads as pressure on the price level; a negative value
+        means velocity rises or money tightens.
 
         For more information, see the following sources:
 
@@ -1338,12 +1338,10 @@ class RatesEconomics:
     ):
         """
         Get the overnight rate of a variety of countries: the rate at which banks borrow from each other for a single
-        day, the most direct read of monetary conditions.
+        day.
 
         The overnight rate is the interest rate at which banks borrow from each other for a single day. It is the rate
-        central banks steer with their policy rate, and the benchmark that replaced LIBOR for loans, derivatives and
-        floating rate notes in each of these currencies, which makes it the most direct daily read of monetary
-        conditions.
+        central banks steer with their policy rate.
 
         Each currency has its own benchmark, published by its central bank:
 
@@ -1561,10 +1559,10 @@ class RatesEconomics:
         subtracted from its annual long or short-term rate (or the OECD's as the source) or its end-of-year policy rate.
 
         This is the ex post real rate: the nominal rate minus the inflation realised in the same year, not the inflation
-        investors expected when the rate was set. It shows how savers and borrowers actually fared, but for valuation or
-        the stance of monetary policy practitioners use the ex ante real rate, such as the yield on inflation-linked
-        bonds (get_real_yield_curve) or the nominal rate minus survey or breakeven inflation expectations
-        (get_inflation_expectations, get_breakeven_inflation_expectations).
+        investors expected when the rate was set. It shows how savers and borrowers actually fared; the ex ante real
+        rate subtracts the expected inflation instead, such as the yield on inflation-linked bonds (get_real_yield_curve)
+        or the nominal rate minus survey or breakeven inflation expectations (get_inflation_expectations,
+        get_breakeven_inflation_expectations).
 
         The gap to the natural rate of interest (r-star) shows the stance of monetary policy: a real policy rate above
         the natural rate restrains the economy, one below it stimulates (Holston, Laubach and Williams, 2017). The
@@ -1813,10 +1811,15 @@ class RatesEconomics:
         market rate, the shape of the yield curve in one number.
 
         The yield curve slope is the 10-year government bond yield minus the 3-month money market rate: the shape of the
-        yield curve in one number. A positive, upward-sloping curve is the historical norm and reflects investors
-        demanding a premium for locking up money for longer. A negative, inverted curve, where short-term rates exceed
-        long-term rates, has historically been one of the more reliable leading indicators of an upcoming recession, as
-        it signals that markets expect the central bank to cut rates in response to a weakening economy.
+        yield curve in one number. A positive slope means long-term rates exceed short-term rates. A negative, inverted
+        curve, where short-term rates exceed long-term rates, has preceded US recessions: Estrella and Mishkin (1998)
+        find that the term spread predicts them two to six quarters ahead better than other financial and macroeconomic
+        indicators (see get_yield_curve_recession_probability).
+
+        For more information, see the following paper:
+
+        - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
+          Indicators." Review of Economics and Statistics, 80(1), 45-61.
 
         The formula is as follows:
 
@@ -2542,7 +2545,7 @@ class RatesEconomics:
         This is the measure of the mortgage rate "lock-in": a homeowner with a rate well below the rate on a new mortgage
         (see get_mortgage_rate_30_year) gives that rate up when moving, so the further the outstanding rates lie below
         the market rate, the fewer existing homes come up for sale. The share of mortgages below 3%, 4%, 5% and 6%
-        (cumulative) is how the lock-in is usually reported, to be compared with the rate on a new mortgage.
+        (cumulative) is to be compared with the rate on a new mortgage.
 
         The Market Rate Gap makes that comparison: the 30-year fixed rate on a new mortgage (the quarterly average of
         Freddie Mac's weekly Primary Mortgage Market Survey, the rate of get_mortgage_rate_30_year) minus the average
@@ -3818,9 +3821,9 @@ class RatesEconomics:
         TGA or ON RRP lowers bank reserves even when the balance sheet does not change, as the H.4.1 release's factors
         supplying and absorbing reserve balances show.
 
-        Market practitioners track the difference as a measure of the dollar liquidity available to markets. It is a
-        market convention, not an official statistic, followed widely since 2021-2022, when the TGA and the ON RRP
-        facility each swung by more than a trillion dollars while the Fed's assets grew and then shrank.
+        The difference is a market convention for the dollar liquidity available to markets, not an official statistic.
+        In 2021-2022 the TGA and the ON RRP facility each swung by more than a trillion dollars while the Fed's assets
+        grew and then shrank.
 
         Board of Governors of the Federal Reserve System. Factors Affecting Reserve Balances (H.4.1), table 1.
 
@@ -3979,8 +3982,8 @@ class RatesEconomics:
         every quarter.
 
         The natural rate of interest cannot be observed, so it is estimated from what it does: a real rate above the
-        natural rate pushes output below its potential, and output below potential lowers inflation. Central banks
-        use it as the neutral level of the policy rate, for example in the Taylor rule. The estimates are uncertain
+        natural rate pushes output below its potential, and output below potential lowers inflation. It is the
+        neutral level of the policy rate, as in the Taylor rule (see get_taylor_rule). The estimates are uncertain
         and are revised as data arrive, so they are better read as a broad trend than as a precise level. The New
         York Fed publishes the one-sided estimates, which use only the data up to each quarter, and re-estimates the
         whole history with every quarter's data, so past values are revised.
@@ -4179,10 +4182,16 @@ class RatesEconomics:
 
         Household expectations run above those of professional forecasters (see get_inflation_expectations) and of the
         bond market (see get_breakeven_inflation_expectations), and react more to the prices households pay often, such
-        as food and gasoline.
+        as gasoline (Coibion and Gorodnichenko, 2015) and groceries (D'Acunto, Malmendier, Ospina and Weber, 2021).
 
         Armantier, O., Topa, G., van der Klaauw, W., & Zafar, B. (2017). An Overview of the Survey of Consumer
         Expectations. Federal Reserve Bank of New York Economic Policy Review, 23(2), 51-72.
+
+        Coibion, O., & Gorodnichenko, Y. (2015). Is the Phillips Curve Alive and Well after All? Inflation Expectations
+        and the Missing Disinflation. American Economic Journal: Macroeconomics, 7(1), 197-232.
+
+        D'Acunto, F., Malmendier, U., Ospina, J., & Weber, M. (2021). Exposure to Grocery Prices and Inflation
+        Expectations. Journal of Political Economy, 129(5), 1615-1639.
 
         Source: Survey of Consumer Expectations, © 2013-2026 Federal Reserve Bank of New York (FRBNY). The SCE data are
         available without charge at http://www.newyorkfed.org/microeconomics/sce and may be used subject to license

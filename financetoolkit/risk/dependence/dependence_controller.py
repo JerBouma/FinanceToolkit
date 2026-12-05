@@ -295,11 +295,10 @@ class DependenceRisk:
         rallies coincide. Five families are supported, each capturing a different shape of dependence:
 
         - Gaussian: zero tail dependence, so crashes and rallies are no more likely to happen together than the
-        correlation alone implies. It is included mainly as a baseline, since real asset returns typically show more
-        joint tail risk than this.
+        correlation alone implies. It is included mainly as a baseline, as asset returns can show more joint tail
+        risk than this (McNeil, Frey and Embrechts, 2015).
         - Student-T: symmetric, nonzero tail dependence in both tails.
-        - Clayton: nonzero lower tail dependence only, as assets crash together more than they rally together. The most
-        common choice for equity return pairs.
+        - Clayton: nonzero lower tail dependence only, as assets crash together more than they rally together.
         - Gumbel: nonzero upper tail dependence only, as assets rally together more than they crash together.
         - Frank: zero tail dependence in both tails, but (unlike the gaussian) it can represent negative dependence and is
         symmetric around independence.
@@ -466,8 +465,7 @@ class DependenceRisk:
         A copula simulation draws joint return scenarios of two assets that keep how the two move together, including
         in their tails. This is what a copula-based portfolio Monte Carlo simulation needs: draws that preserve the
         calibrated dependence structure, including the tail dependence of the Student-T, Clayton and Gumbel families,
-        rather than the (typically understated) joint crash risk a plain multivariate gaussian simulation would
-        produce.
+        which a plain multivariate gaussian simulation, without tail dependence, does not have.
 
         The copula is calibrated on the ranks of the returns as for the copula parameters, and each draw is mapped back
         to returns through the empirical distribution of each asset's own history.

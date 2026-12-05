@@ -56,15 +56,14 @@ class RegressionEconometrics:
         A linear regression explains one series, the dependent ticker, with a straight line (or plane) through one or
         more other series, the independent tickers. Each coefficient is the expected change in the dependent ticker for
         a one-unit change in that independent ticker, holding the others fixed, and the intercept is what remains when
-        all of them are zero. With returns this is the familiar way to estimate how strongly one asset moves with
-        others, such as a beta against an index. The estimators differ in how much a single observation may pull the
+        all of them are zero. With returns this estimates how strongly one asset moves with others, such as a beta
+        against an index. The estimators differ in how much a single observation may pull the
         line: least squares squares every residual, the robust M-estimators weight an observation down once its residual
         is large.
 
-        The Ordinary Least Squares (OLS) regression, which goes back to Legendre and Gauss, chooses the coefficients
-        that minimize the sum of squared residuals. Under the classical assumptions (linearity, no perfect
-        multicollinearity, homoskedastic and uncorrelated errors) it is the best linear unbiased estimator (the
-        Gauss-Markov theorem).
+        The Ordinary Least Squares (OLS) regression chooses the coefficients that minimize the sum of squared residuals.
+        Under the classical assumptions (linearity, no perfect multicollinearity, homoskedastic and uncorrelated errors)
+        it is the best linear unbiased estimator (the Gauss-Markov theorem).
 
         The formula for the Ordinary Least Squares estimate solves the normal equations, with y the dependent series and
         X the independent series plus a constant column:
@@ -361,7 +360,7 @@ class RegressionEconometrics:
         restores efficiency by minimising the weighted sum of squared residuals, so noisier observations (low weight)
         count less than precise ones (high weight).
 
-        A typical use is down-weighting periods of high volatility, so that a few turbulent periods do not dominate
+        One use is down-weighting periods of high volatility, so that a few turbulent periods do not dominate
         the estimated relationship. By default the weights are estimated from the regression itself with the feasible
         GLS procedure of Wooldridge (2016): the logarithm of the squared OLS residuals is regressed on the independent
         tickers, and each period's weight is 1 / exp(fitted value), the inverse of its estimated error variance.
@@ -525,8 +524,8 @@ class RegressionEconometrics:
         Generalized Least Squares (GLS) is a regression that accounts for errors that are correlated with each other.
         It generalises weighted least squares to an arbitrary error covariance matrix, Var(e) = sigma^2 * Omega. Where
         weighted least squares only corrects for heteroskedasticity (a diagonal Omega), GLS also corrects for
-        correlation between the errors of different observations, such as the autocorrelation that is common in
-        financial time series (a non-diagonal Omega). Aitken (1935) showed that under a correctly specified Omega it
+        correlation between the errors of different observations, such as autocorrelation over time (a non-diagonal
+        Omega). Aitken (1935) showed that under a correctly specified Omega it
         is the most efficient linear unbiased estimator.
 
         By default Omega is estimated from the regression itself as an AR(1) error structure, eₜ = ρ·eₜ₋₁ + uₜ: ρ is
@@ -698,8 +697,8 @@ class RegressionEconometrics:
         of a positive return by its coefficient, holding the others fixed, so a positive coefficient means a higher
         probability of a positive return. A Logit coefficient of 90 on the benchmark means the log-odds of an up period
         rise by about 0.9 for every 1% the benchmark moves. A p-value below the chosen significance level (such as 0.05)
-        means the coefficient differs from zero. The Pseudo R^2 is not on the scale of the R^2 of a linear regression
-        and tends to be much lower for the same fit.
+        means the coefficient differs from zero. The Pseudo R^2 is not on the scale of the R^2 of a linear
+        regression.
 
         The Probit Model, introduced by Bliss (1934), uses the standard normal distribution function as its link: the
         outcome is 1 when a latent normal variable, linear in the independent tickers, is positive.
@@ -725,15 +724,18 @@ class RegressionEconometrics:
 
         A positive coefficient means a higher probability of a positive return, but its size is a shift of the latent
         normal variable, not a change in the log-odds. A p-value below the chosen significance level (such as 0.05)
-        means the coefficient differs from zero. The Probit and Logit Model give very similar fitted probabilities, and
-        their coefficients differ mainly in scale; the Probit Model is the convention in parts of the econometrics
-        literature and underlies two-step estimators such as the Heckman selection correction.
+        means the coefficient differs from zero. The logistic and the standard normal distribution functions have a
+        similar shape, so the Probit and Logit Model give similar fitted probabilities and their coefficients differ
+        mainly in scale (the logistic distribution has a standard deviation of pi / sqrt(3), about 1.8). The Probit
+        Model underlies two-step estimators such as the selection correction of Heckman (1979).
 
         For more information about the methods, see the following papers:
 
         - Logit Model: Berkson, J. (1944). "Application of the Logistic Function to Bio-Assay." Journal of the American
         Statistical Association, 39(227), 357-365.
         - Probit Model: Bliss, C.I. (1934). "The Method of Probits." Science, 79(2037), 38-39.
+        - Probit Model: Heckman, J.J. (1979). "Sample Selection Bias as a Specification Error." Econometrica, 47(1),
+        153-161.
 
         Also known as:
         - Logit Model: logistic regression, logit regression, binary response model
@@ -981,8 +983,8 @@ class RegressionEconometrics:
         estimate of each factor's risk premium per period.
 
         The risk premium is the average of the per-period estimates, and its standard error comes from how much those
-        estimates vary over time. That is the method's key contribution: it accounts for correlation between the
-        assets' residuals without having to model it.
+        estimates vary over time, which accounts for correlation between the assets' residuals without having to
+        model it.
 
         The formula for the Fama-MacBeth regression is as follows:
 
@@ -1040,8 +1042,7 @@ class RegressionEconometrics:
         (plus an intercept, when a constant is added) to be identified -- with only a
         couple of Toolkit tickers loaded, either leave out the constant or (better)
         construct the Toolkit with many tickers, since Fama-MacBeth is fundamentally a
-        many-asset cross-sectional technique (dozens of assets is typical in practice),
-        not a limitation of this method's implementation.
+        many-asset cross-sectional technique, not a limitation of this method's implementation.
         - The asset tickers are the cross-section of test assets and the factor tickers the risk factors, with R the
           asset tickers' column (Return by default) and F the factor tickers' column (the Benchmark by default).
         - The first pass uses a single full-sample set of betas (the textbook variant), not the original

@@ -151,9 +151,8 @@ class ConstraintsModels:
         manufacturing firms of Fazzari, Hubbard and Petersen (1988), classified every firm-year from not to
         undoubtedly financially constrained and related the classes to accounting ratios with an ordered logit.
 
-        The index in common use is that of Lamont, Polk and Saa-Requejo (2001), who turned Steven Kaplan's
-        re-estimation of that logit on the five ratios available in Compustat into an index. That is the
-        version given here.
+        The index given here is that of Lamont, Polk and Saa-Requejo (2001), who turned Steven Kaplan's
+        re-estimation of that logit on the five ratios available in Compustat into an index.
 
         The formula for the Kaplan-Zingales index is as follows:
 
@@ -249,6 +248,13 @@ class ConstraintsModels:
         - Kaplan, Steven N. and Luigi Zingales. "Do Investment-Cash Flow Sensitivities Provide Useful
         Measures of Financing Constraints?" The Quarterly Journal of Economics, Vol. 112, No. 1,
         1997, pp. 169-215.
+        - Fazzari, Steven M., R. Glenn Hubbard and Bruce C. Petersen. "Financing Constraints and
+        Corporate Investment." Brookings Papers on Economic Activity, Vol. 1988, No. 1, 1988.
+        - Whited, Toni M. and Guojun Wu. "Financial Constraints Risk." The Review of Financial Studies,
+        Vol. 19, No. 2, 2006, pp. 531-559.
+        - Hadlock, Charles J. and Joshua R. Pierce. "New Evidence on Measuring Financial
+        Constraints: Moving Beyond the KZ Index." The Review of Financial Studies, Vol. 23, No. 5,
+        2010, pp. 1909-1940.
 
         As an example:
 
@@ -404,8 +410,8 @@ class ConstraintsModels:
         The Whited-Wu index can be interpreted as follows:
 
             - A higher index means a more constrained firm. As with the Kaplan-Zingales index, the
-              literature calls the top third of firms constrained and the bottom third
-              unconstrained, each year; the index has no absolute cut-off.
+              top third of firms ranked on it each year can be called constrained and the bottom
+              third unconstrained; the index has no absolute cut-off.
             - The size term dominates the level: -0.044 * ln(assets in millions) is about -0.20
               for a firm with $100 million of assets and -0.51 for one with $100 billion, so the
               index of most listed firms lies between about -0.6 and -0.1 on yearly data.
@@ -447,8 +453,7 @@ class ConstraintsModels:
             - The first period (the first four on quarterly data) is NaN because the sales growth
               needs a period to compare with.
             - On yearly statements the cash flow is a year's, four times a quarter's, so the CF
-              term weighs more than in the quarterly estimation; this is how the index is
-              commonly applied to yearly Compustat data (Hennessy and Whited 2007).
+              term weighs more than in the quarterly estimation.
             - Whited and Wu's Tables 2 and 3 report quartile means of a "structural index" of
               0.55 to 0.80, a level equation 13 does not reproduce (it has no constant, and the
               Euler equation is estimated in first differences, which leaves the level
@@ -594,8 +599,8 @@ class ConstraintsModels:
               37 years listed). A new firm with $1 million of 2004 assets has 0, and a smaller one
               above 0 (its Size is negative). A firm listed 10 years with $100 million of 2004
               assets has -2.88.
-            - As with the other indices, the literature calls the top third of firms constrained
-              and the bottom third unconstrained, each year; the index has no absolute cut-off.
+            - As with the other indices, the top third of firms ranked on it each year can be called
+              constrained and the bottom third unconstrained; the index has no absolute cut-off.
 
         Also known as: SA index, Hadlock-Pierce index, HP index, financing constraints.
 

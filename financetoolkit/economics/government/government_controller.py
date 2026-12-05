@@ -187,18 +187,22 @@ class GovernmentEconomics:
         government owes against the size of its economy.
 
         The government debt to GDP ratio sets what a government owes against the size of its economy, its nominal Gross
-        Domestic Product. It is the standard measure of a government's indebtedness, used by rating agencies, the IMF and
-        the European Union, whose fiscal rules refer to 60% of GDP. The Global Macro Database (GMDB) publishes it yearly
-        for the consolidated, the general and the central government.
+        Domestic Product. The fiscal rules of the European Union set a reference value of 60% of GDP for it. The Global
+        Macro Database (GMDB) publishes it yearly for the consolidated, the general and the central government.
+
+        For more information, see the following source:
+
+        - European Union, Protocol (No 12) on the excessive deficit procedure:
+          https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:12008M/PRO/12
 
         The formula is as follows:
 
         - Government Debt to GDP Ratio = Gross Government Debt / Nominal GDP
 
-        The ratio is a decimal fraction (1.3173 for 131.73% of GDP). Whether a ratio is sustainable depends less on its
-        level than on the gap between the interest rate on the debt and the growth rate of nominal GDP, and on the
-        primary balance. Compare countries on the same level of government, since central government debt can differ
-        substantially from general government debt.
+        The ratio is a decimal fraction (1.3173 for 131.73% of GDP). How the ratio moves depends on the gap between the
+        interest rate on the debt and the growth rate of nominal GDP, and on the primary balance (see
+        get_government_debt_dynamics). Compare countries on the same level of government, since central government debt
+        can differ substantially from general government debt.
 
         Further information about the Global Macro Database variable can be found within
         https://www.globalmacrodata.com/documentation.html
@@ -1181,10 +1185,15 @@ class GovernmentEconomics:
         The series is signed as a fiscal balance rather than as a deficit, a decimal fraction of GDP: -0.07068 means a
         deficit of 7.068% of GDP, and a positive value is a surplus.
 
-        It is the headline fiscal indicator, with the European Union's 3% of GDP as the best-known reference for
-        deficits. It includes interest payments and moves with the business cycle, so analysts also look at the primary
-        balance (excluding interest) and the cyclically adjusted balance to judge the fiscal stance. A deficit that stays
-        above the nominal growth rate times the debt ratio keeps pushing debt to GDP up.
+        The fiscal rules of the European Union set a reference value of 3% of GDP for the deficit. The balance includes
+        interest payments and moves with the business cycle; the primary balance leaves out the interest and the
+        cyclically adjusted balance the effect of the business cycle. A deficit that stays above the nominal growth rate
+        times the debt ratio keeps pushing debt to GDP up.
+
+        For more information, see the following source:
+
+        - European Union, Protocol (No 12) on the excessive deficit procedure:
+          https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:12008M/PRO/12
 
         Further information about the Global Macro Database variable can be found within
         https://www.globalmacrodata.com/documentation.html

@@ -110,8 +110,7 @@ class LiquidityRisk:
 
         The Amihud ratio is mainly a cross-sectional measure: it ranks stocks by how much a given dollar volume moves
         the price and is used as a liquidity factor in asset pricing. Its level depends on the scale, the frequency and
-        the price level of the market, so compare stocks within the same market and period, and expect the ratio of
-        large caps to be several orders of magnitude below that of small caps.
+        the price level of the market, so compare stocks within the same market and period.
 
         For more information about the method, see the following papers:
 
@@ -292,8 +291,8 @@ class LiquidityRisk:
         days within a period.
 
         The measures are mostly used to compare assets and periods: a rising price impact is a market that has become
-        thinner. Their level depends on the size of the asset (a large cap trades billions of dollars a day), so
-        compare assets of a similar size or look at the changes over time.
+        thinner. Their level depends on the size of the asset and the amount it trades, so compare assets of a similar
+        size or look at the changes over time.
 
         The Kyle Lambda is the price impact of the model of Kyle (1985), in which market makers cannot tell informed
         from uninformed orders and move the price by lambda per share of net order flow, so lambda measures the depth
@@ -748,9 +747,9 @@ class LiquidityRisk:
         Where P is the Close price and cov the sample autocovariance (with n - 1 in the denominator) of consecutive
         price changes. The Relative Roll Spread expresses the spread as a share of the mean price.
 
-        The Roll measure is used when no quote data is available, typically for less liquid stocks or historical
-        studies. On daily closes of liquid large caps it mostly picks up price noise rather than the bid-ask bounce,
-        and in trending periods the autocovariance is positive and no estimate exists, so treat it as a rough,
+        The Roll measure needs no quote data, so it suits markets and periods without quotes. Where the spread is
+        small relative to the daily price changes, it picks up price noise more than the bid-ask bounce, and in
+        trending periods the autocovariance is positive and no estimate exists, so treat it as a rough,
         relative measure.
 
         For more information about the method, see the following paper:
@@ -856,9 +855,9 @@ class LiquidityRisk:
         are trades at either. The range of a day and the distance of the Open and Close to it therefore hold both the
         volatility and the spread, and each estimator separates the two in its own way.
 
-        The estimators are mostly used where no quotes are available (historical studies, smaller markets) and rank
-        assets well by their spread. For liquid large caps the spread is a few basis points, close to the estimation
-        error and dominated by the volatility within the day, so read it as a relative measure there.
+        The estimators are meant for where no quotes are available (historical studies, smaller markets). Where the
+        spread is only a few basis points, it is close to the estimation error and dominated by the volatility within
+        the day, so read it as a relative measure there.
 
         The Efficient Discrete Generalized Estimator (EDGE) of Ardia, Guidotti and Kroencke (2024) uses all four
         prices of the day. It takes the mid-range, the average of the High and the Low, as a proxy for the efficient
@@ -958,8 +957,8 @@ class LiquidityRisk:
 
         - FHT Spread = 2 * sigma * Phi_inv((1 + z) / 2)
 
-        A period without a day unchanged has a spread of 0, so the estimator separates mostly smaller and less traded
-        stocks, where unchanged days are common. A spread of 0.005 is a round-trip cost of 0.5% of the price.
+        A period without a day unchanged has a spread of 0, so the estimator separates only the assets with unchanged
+        days. A spread of 0.005 is a round-trip cost of 0.5% of the price.
 
         For more information, see the following sources:
 
@@ -1966,12 +1965,12 @@ class LiquidityRisk:
         Calculate how often an asset does not trade or its price does not move, per period: the share of
         trading days with a return of zero or without volume, or Liu's (2006) turnover-adjusted measure.
 
-        Trading discontinuity is one of the oldest signs of illiquidity: an asset that often does not trade, or whose
+        Trading discontinuity is a sign of illiquidity: an asset that often does not trade, or whose
         price does not move while the market does, is costly to trade. A price only moves once the change of its value
         exceeds the cost of trading on it, so the more often the price stands still, the higher that cost. The
-        measures need nothing but daily prices and volume, which makes them some of the best liquidity proxies for
-        markets and periods without quote data. Large caps rarely have a day without a price change or without volume,
-        so the measures separate mostly small and less traded stocks.
+        measures need nothing but daily prices and volume, which makes them of use for markets and periods without
+        quote data. An asset that trades and moves every day scores 0, so the measures separate only the assets with
+        days without a price change or without volume.
 
         The Zero Return Days measure is the share of the trading days of a period on which the price does not change.
         Lesmond, Ogden and Trzcinka (1999) estimate the transaction costs of a stock from it: informed traders only
@@ -1994,8 +1993,8 @@ class LiquidityRisk:
 
         - Zero Volume Days = N_V / N
 
-        A higher share is a less liquid asset, which can go days without a trade. For most listed stocks the share is
-        0, so the measure separates only the least traded assets.
+        A higher share is a less liquid asset, which can go days without a trade. For an asset that trades every day
+        the share is 0, so the measure separates only the assets that go days without a trade.
 
         The Liu Liquidity Measure (LM) of Liu (2006) is the number of zero-volume days, standardised to a month of 21
         trading days and adjusted by the turnover to break ties between stocks with the same count: of two stocks that

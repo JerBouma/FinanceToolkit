@@ -274,17 +274,16 @@ class ValueAtRiskRisk:
         only falls below with a small probability alpha, a bad-case loss.
 
         The Value at Risk (VaR) is a risk measure: the return that a period only falls below with a small probability
-        alpha, so a 5% VaR of -0.03 means a loss of more than 3% in about one period out of twenty. It is the most
-        widely used measure of downside risk in banking and asset management: risk managers set limits with it and the
-        Basel rules built banks' market-risk capital on it (their current framework uses the Expected Shortfall),
-        because it sums up the risk of a position in one number in the unit that matters, the loss. The VaR is a
-        return (negative for a loss). The methods differ in how they estimate the tail of the returns, from the plain
-        history to fitted distributions and volatility models.
+        alpha, so a 5% VaR of -0.03 means a loss of more than 3% in about one period out of twenty. Risk managers set
+        limits with it (Jorion, 2006) and the Basel rules of 1996 built banks' market-risk capital on it (their
+        current framework of 2019 uses the Expected Shortfall), as it sums up the risk of a position in one number in the
+        unit that matters, the loss. The VaR is a return (negative for a loss). The methods differ in how they estimate
+        the tail of the returns, from the plain history to fitted distributions and volatility models.
 
         A VaR says how bad a period gets at the chosen confidence level, not how bad the periods beyond it are, so two
         assets with the same VaR can have very different tails (see the Conditional Value at Risk for that). Compare
         assets over the same period and confidence level. Scaling a daily VaR to a longer horizon with the square root
-        of time assumes independent returns, which tends to understate risk when volatility clusters.
+        of time assumes independent and identically distributed returns, which volatility clustering breaks.
 
         The Historical VaR is the empirical quantile of the returns: no distribution is assumed, the past returns are
         the distribution.
@@ -306,8 +305,8 @@ class ValueAtRiskRisk:
 
         Where Mean and Std are the average and the sample standard deviation of the returns (with n - 1 in the
         denominator), z the standard normal quantile at alpha and alpha the tail probability (0.05 for the 95%
-        confidence level). It needs only the mean and the standard deviation, but returns have fatter tails than the
-        normal distribution, so at small alphas it tends to understate the loss.
+        confidence level). It needs only the mean and the standard deviation, but for returns with fatter tails than
+        the normal distribution it understates the loss at small alphas.
 
         The Cornish-Fisher VaR, also called the modified VaR, corrects the Gaussian VaR for the skewness and excess
         kurtosis of the returns with the Cornish-Fisher expansion of the quantile.
@@ -326,8 +325,8 @@ class ValueAtRiskRisk:
         Negative skewness and fat tails make it worse than the Gaussian VaR; for very skewed or fat-tailed returns the
         expansion itself becomes unreliable.
 
-        The Student-T VaR takes the quantile of a Student-T distribution fitted to the returns, whose fat tails suit
-        financial returns better than the normal distribution.
+        The Student-T VaR takes the quantile of a Student-T distribution fitted to the returns, which allows for
+        fatter tails than the normal distribution.
 
         The formula for the Student-T VaR is as follows:
 
@@ -408,8 +407,9 @@ class ValueAtRiskRisk:
         - alpha * E(max(Return - Expectile VaR, 0)) = (1 - alpha) * E(max(Expectile VaR - Return, 0))
 
         Where E is the expected value over the returns and alpha the tail probability (0.05 for the 95% confidence
-        level). It weighs how large the losses below it are, not only how often they occur, and is the only risk
-        measure that is both coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014). It lies closer
+        level). It weighs how large the losses below it are, not only how often they occur, and for an alpha of at
+        most one half it is coherent and elicitable (Bellini, Klar, Müller and Rosazza Gianin, 2014), the only
+        law-invariant risk measure with both properties (Ziegel, 2016). It lies closer
         to the mean than the quantile at the same alpha: for normal returns the 1% quantile matches about the 0.15%
         expectile.
 
@@ -437,6 +437,11 @@ class ValueAtRiskRisk:
         Econometrica, 55(4), 819-847.
         - Expectile VaR: Bellini, F., Klar, B., Müller, A. and Rosazza Gianin, E. (2014). "Generalized Quantiles
         as Risk Measures." Insurance: Mathematics and Economics, 54, 41-48.
+        - Expectile VaR: Ziegel, J.F. (2016). "Coherence and Elicitability." Mathematical Finance, 26(4), 901-918.
+        - Historical VaR: Basel Committee on Banking Supervision (1996). "Amendment to the Capital Accord to
+        Incorporate Market Risks."
+        - Historical VaR: Basel Committee on Banking Supervision (2019). "Minimum capital requirements for market
+        risk."
 
         Also known as:
         - Historical VaR: VaR, value at risk, maximum expected loss, historical simulation VaR
@@ -700,10 +705,9 @@ class ValueAtRiskRisk:
         the sum of the VaRs of its parts, so it can penalise diversification. The VaR also ignores everything beyond
         its quantile, so a position with rare but catastrophic losses can have the same VaR as a much safer one. The
         CVaR is coherent (Acerbi and Tasche, 2002) and weighs the size of the losses in the tail, and Rockafellar and
-        Uryasev (2000) showed that it can be minimized as a linear program, which made it a standard objective in
-        portfolio optimization. The Basel Committee's minimum capital requirements for market risk (the Fundamental
-        Review of the Trading Book) replaced the 99% VaR with the 97.5% Expected Shortfall for banks' market-risk
-        capital.
+        Uryasev (2000) showed that it can be minimized as a linear program in portfolio optimization. The Basel
+        Committee's minimum capital requirements for market risk (the Fundamental Review of the Trading Book) replaced the
+        99% VaR with the 97.5% Expected Shortfall for banks' market-risk capital.
 
         The CVaR is a return (negative for a loss). It rests on the few returns in the tail (a year of daily returns
         at the 95% confidence level leaves about 12 days), so a single extreme day can move it a lot; a longer window
@@ -751,8 +755,8 @@ class ValueAtRiskRisk:
         denominator), z the standard normal quantile at alpha, NormalPDF the standard normal density and alpha the
         tail probability (0.05 for the 95% confidence level). At the 95% confidence level the Gaussian CVaR lies
         about 2.06 standard deviations below the mean, against 1.645 for the Gaussian VaR. It needs only the mean and
-        the standard deviation, but returns have fatter tails than the normal distribution, so it tends to understate
-        the loss.
+        the standard deviation, but for returns with fatter tails than the normal distribution it understates the
+        loss.
 
         The Cornish-Fisher CVaR, also called the modified CVaR or modified Expected Shortfall, averages the
         Cornish-Fisher VaR over the tail: it corrects the Gaussian CVaR for the skewness and excess kurtosis of the
@@ -778,8 +782,8 @@ class ValueAtRiskRisk:
         converges to the Gaussian CVaR. The expansion is only monotone for moderate skewness and excess kurtosis
         (Maillard, 2012): beyond that it bends back in the far tail and the Cornish-Fisher CVaR understates the loss.
 
-        The Student-T CVaR averages the tail of a Student-T distribution fitted to the returns, whose fat tails suit
-        financial returns better than the normal distribution.
+        The Student-T CVaR averages the tail of a Student-T distribution fitted to the returns, which allows for
+        fatter tails than the normal distribution.
 
         The formula for the Student-T CVaR first takes the quantile t of the standard Student-T distribution with v
         degrees of freedom at 1 - alpha, with alpha the tail probability (0.05 for the 95% confidence level) and
@@ -1212,8 +1216,8 @@ class ValueAtRiskRisk:
         The Generalized Pareto Distribution (GPD) describes the losses above a high threshold. By the
         Pickands-Balkema-de Haan theorem, these losses follow a GPD for a wide class of return distributions, which is
         the basis of the Peak-over-Threshold method of Extreme Value Theory. The shape xi says how heavy the tail is:
-        above 0 a power-law tail (as Student-t returns, with tail index 1 / xi; daily stock returns typically give 0.1
-        to 0.4), 0 an exponential tail (as normal returns) and below 0 a tail with a finite end point.
+        above 0 a power-law tail (as Student-t returns, with tail index 1 / xi), 0 an exponential tail (as normal returns)
+        and below 0 a tail with a finite end point.
 
         The formula for the Generalized Pareto fit is as follows:
 
@@ -1342,7 +1346,7 @@ class ValueAtRiskRisk:
         range of thresholds, the plot used to choose the threshold of a Generalized Pareto fit.
 
         The Mean Excess Function gives, for a range of thresholds, the average amount by which the losses exceed each
-        threshold. Its plot is the standard tool to choose the threshold of a Generalized Pareto fit: above a threshold
+        threshold. Its plot helps to choose the threshold of a Generalized Pareto fit: above a threshold
         where the losses follow a Generalized Pareto Distribution, the mean excess is a straight line in the threshold
         with slope xi / (1 - xi), rising for a heavy (power-law) tail, flat for an exponential tail and falling for a
         tail with an end point.
@@ -2337,11 +2341,11 @@ class ValueAtRiskRisk:
         breaches has no memory. McNeil and Frey's exceedance residual test of the Expected Shortfall checks whether the
         losses beyond the VaR are as large as the CVaR says, and the tick loss ranks VaR models.
 
-        Regulators backtest VaR on the number of exceptions over the last 250 trading days (the Basel traffic-light
-        approach at 99% confidence), and Kupiec's test formalises the same question. With few exceptions the test has
-        little power, so a model that passes is not necessarily well calibrated. Clustered exceptions, which
-        Christoffersen's and the duration test detect, are the usual failure of historical VaR when volatility rises; the
-        GARCH method follows the volatility from day to day.
+        The Basel Committee (1996) backtests VaR on the number of exceptions over the last 250 trading days (the
+        traffic-light approach at 99% confidence), and Kupiec's test formalises the same question. With few exceptions
+        the test has little power, so a model that passes is not necessarily well calibrated. Clustered exceptions,
+        which Christoffersen's and the duration test detect, come from a VaR that does not follow rising volatility, as
+        the historical VaR does not; the GARCH method follows the volatility from day to day.
 
         The formula for the VaR backtest is as follows:
 
@@ -2380,6 +2384,8 @@ class ValueAtRiskRisk:
 
         - Kupiec, P.H. (1995). "Techniques for Verifying the Accuracy of Risk
         Measurement Models." The Journal of Derivatives, 3(2), 73-84.
+        - Basel Committee on Banking Supervision (1996). "Supervisory Framework for the Use of 'Backtesting' in
+        Conjunction with the Internal Models Approach to Market Risk Capital Requirements."
         - Christoffersen, P.F. (1998). "Evaluating Interval Forecasts." International
         Economic Review, 39(4), 841-862.
         - Christoffersen, P.F. and Pelletier, D. (2004). "Backtesting Value-at-Risk: A Duration-Based

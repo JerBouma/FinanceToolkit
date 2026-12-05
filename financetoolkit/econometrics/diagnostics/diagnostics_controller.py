@@ -303,7 +303,7 @@ class DiagnosticsEconometrics:
         A normality test asks whether a sample could come from a normal distribution: the null hypothesis is that it
         does, the alternative that it comes from any other distribution. The question matters because the Gaussian Value
         at Risk, the Black-Scholes model and many statistical tests assume normally distributed returns, while returns
-        tend to be skewed and fat-tailed. The tests differ in the departure from normality they are most sensitive to.
+        can be skewed and fat-tailed. The tests differ in the departure from normality they are most sensitive to.
         Every one of them reads the same way: a p-value below the chosen significance level (such as 0.05) rejects
         normality, while a higher p-value only means the sample gives no evidence against it, not that the returns are
         normal. In a long sample a test rejects even a departure too small to matter, and in a short one it misses a
@@ -311,9 +311,7 @@ class DiagnosticsEconometrics:
 
         The Shapiro-Wilk Test (Shapiro and Wilk, 1965) compares the sorted returns with the values a normal sample of
         the same size is expected to have at each rank: it is the share of the variance of the returns that a straight
-        line through the normal quantile plot explains. It was the first test built for normality with an unknown mean
-        and variance, and in most comparisons it is the most powerful normality test against skewed and fat-tailed
-        alternatives.
+        line through the normal quantile plot explains. It is built for normality with an unknown mean and variance.
 
         The formula for the Shapiro-Wilk Test starts from the returns sorted from small to large, y_1 to y_n, and
         weights a_i that Royston (1992) approximates from the normal quantiles at (i - 3/8) / (n + 1/4). The statistic W
@@ -335,7 +333,7 @@ class DiagnosticsEconometrics:
         The Anderson-Darling Test (Anderson and Darling, 1952 and 1954) measures the distance between the empirical
         distribution of the standardized returns and the normal distribution, with weights that grow towards the tails.
         It improves on the Kolmogorov-Smirnov test, which only looks at the largest gap between the two distributions
-        and is least sensitive in the tails, where returns depart from normality most.
+        and is least sensitive in the tails.
 
         The formula for the Anderson-Darling Test first standardizes the sorted returns y_1 to y_n with the mean of the
         returns r and their sample standard deviation s (with n - 1 in the denominator):
@@ -358,7 +356,7 @@ class DiagnosticsEconometrics:
         - P Value = exp(1.2937 - 5.709 * A_adj + 0.0186 * A_adj^2) if A_adj >= 0.6
 
         A large statistic, with a p-value below the significance level, rejects normality. Its weight on the tails makes
-        it the test that reacts most to fat tails, so a few extreme returns can decide it.
+        it react to fat tails, so a few extreme returns can decide it.
 
         The Lilliefors Test (Lilliefors, 1967) is the Kolmogorov-Smirnov test for normality when the mean and the
         variance are estimated from the sample. The Kolmogorov-Smirnov test assumes a fully specified distribution; with
@@ -379,7 +377,7 @@ class DiagnosticsEconometrics:
         A large D, with a p-value below the significance level, rejects normality. The p-value comes from the
         approximation of Dallal and Wilkinson (1986) where that is at most 0.10 and from simulated normal samples
         otherwise. The largest gap tends to lie in the middle of the distribution, so the test gives fat tails no extra
-        weight and detects them later than the Anderson-Darling Test.
+        weight.
 
         The D'Agostino-Pearson Test (D'Agostino and Pearson, 1973) combines the skewness and the kurtosis of the returns
         into one omnibus statistic. Like the Jarque-Bera test it asks whether the returns are as symmetric and as
@@ -408,6 +406,8 @@ class DiagnosticsEconometrics:
         Samples)." Biometrika, 52(3/4), 591-611.
         - Shapiro-Wilk Test: Royston, P. (1992). "Approximating the Shapiro-Wilk W-test for non-normality." Statistics
         and Computing, 2(3), 117-119.
+        - Shapiro-Wilk Test: Royston, P. (1995). "Remark AS R94: A Remark on Algorithm AS 181: The W-test for
+        Normality." Journal of the Royal Statistical Society, Series C (Applied Statistics), 44(4), 547-551.
         - Anderson-Darling Test: Anderson, T.W. and Darling, D.A. (1952). "Asymptotic Theory of Certain 'Goodness of
         Fit' Criteria Based on Stochastic Processes." Annals of Mathematical Statistics, 23(2), 193-212.
         - Anderson-Darling Test: Anderson, T.W. and Darling, D.A. (1954). "A Test of Goodness of Fit." Journal of the
@@ -420,6 +420,8 @@ class DiagnosticsEconometrics:
         Lilliefors's Test Statistic for Normality." The American Statistician, 40(4), 294-296.
         - D'Agostino-Pearson Test: D'Agostino, R.B. and Pearson, E.S. (1973). "Tests for Departure from Normality.
         Empirical Results for the Distributions of b₂ and √b₁." Biometrika, 60(3), 613-622.
+        - D'Agostino-Pearson Test: D'Agostino, R.B. (1970). "Transformation to Normality of the Null Distribution of
+        g1." Biometrika, 57(3), 679-681.
         - D'Agostino-Pearson Test: Anscombe, F.J. and Glynn, W.J. (1983). "Distribution of the Kurtosis Statistic b₂ for
         Normal Samples." Biometrika, 70(1), 227-234.
 
@@ -797,9 +799,9 @@ class DiagnosticsEconometrics:
         residuals should no longer be autocorrelated. A p-value below the chosen significance level (such as 0.05)
         rejects the absence of autocorrelation; a higher p-value means no autocorrelation is found up to that lag.
 
-        The Ljung-Box Test (Ljung and Box, 1978) is the portmanteau test in general use. It refines the Box-Pierce Test,
+        The Ljung-Box Test (Ljung and Box, 1978) is a portmanteau test. It refines the Box-Pierce Test,
         whose statistic is too small in short samples, so that it rejects too rarely: scaling each lag brings the
-        distribution of the statistic close to its chi-squared limit in samples of the size of most return series.
+        distribution of the statistic close to its chi-squared limit in moderate samples.
 
         The formula for the Ljung-Box Test starts from the sample autocorrelation rho_k of the n returns r_t at lag k,
         the covariance of each return with the one k periods earlier divided by the variance:
@@ -1026,7 +1028,7 @@ class DiagnosticsEconometrics:
         - P Value = 2 * (1 - Phi(abs(z)))
 
         A ratio above 1 with a p-value below the significance level points to momentum, a ratio below 1 to mean
-        reversion. Daily returns cluster in volatility, and then z(q) rejects the random walk too often; the robust
+        reversion. When returns cluster in volatility, z(q) rejects the random walk too often; the robust
         z*(q) is the safer reading for returns. The answer depends on q: returns can be close to a random walk at one
         horizon and not at another.
 
@@ -1679,8 +1681,8 @@ class DiagnosticsEconometrics:
         from (i - 1) / g (included) to i / g (excluded) and g the number of bins. The statistic is chi-squared with g
         - 1 degrees of freedom.
 
-        A large statistic (low p-value) rejects the assumed distribution. Daily returns have fatter tails than a GARCH
-        model with normal innovations allows, so the test usually rejects the normal distribution; a Student-t or
+        A large statistic (low p-value) rejects the assumed distribution. When returns have fatter tails than a GARCH
+        model with normal innovations allows, the test rejects the normal distribution; a Student-t or
         skewed Student-t fits better when its p-value is larger.
 
         For more information about the method, see the following papers:
@@ -1846,6 +1848,8 @@ class DiagnosticsEconometrics:
         the American Statistical Association, 84(405), 223-230.
         - Hansen, B.E. (1992). "Testing for Parameter Instability in Linear Models." Journal
         of Policy Modeling, 14(4), 517-533.
+        - Imhof, J.P. (1961). "Computing the Distribution of Quadratic Forms in Normal Variables."
+        Biometrika, 48(3/4), 419-426.
 
         Also known as: Nyblom test, Hansen stability test, parameter constancy test, parameter instability test, GARCH
         stability test, structural change in GARCH, Hansen OLS stability test, beta stability test.
@@ -2085,8 +2089,8 @@ class DiagnosticsEconometrics:
         - The parameters are estimated, which the covariance of the conditions leaves out (as in
           rugarch), so read the p-values as a guide.
         - The conditions are correlated (zₜ with zₜ³, zₜ² with zₜ⁴, Q2 with Q4), so the joint test can reject
-          while none of the individual tests does: a negative skewness without the fatter tails that usually
-          come with it is such a combination.
+          while none of the individual tests does: a negative skewness without fatter tails is such a
+          combination.
         - The covariance of the conditions is the one the null implies, where rugarch takes the sample covariance
           of all conditions. That sample covariance rests on 8th and 16th moments of the residuals: on simulated
           normal innovations its joint test at 5% rejects about 20% of the time at 2,500 observations, against

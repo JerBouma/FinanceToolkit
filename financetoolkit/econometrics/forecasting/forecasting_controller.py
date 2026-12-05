@@ -114,6 +114,9 @@ class ForecastingEconometrics:
         Journal of Business & Economic Statistics, 13(3), 253-263.
         - Patton, A.J. (2011). "Volatility Forecast Comparison Using Imperfect Volatility
         Proxies." Journal of Econometrics, 160(1), 246-256.
+        - Harvey, D., Leybourne, S., & Newbold, P. (1997). "Testing the Equality of
+        Prediction Mean Squared Errors." International Journal of Forecasting, 13(2),
+        281-291.
 
         Also known as: DM test, forecast comparison test.
 
@@ -250,7 +253,7 @@ class ForecastingEconometrics:
 
         A slope below 1 means the forecast moves more than the variance that follows (it overreacts), above 1 that it
         moves too little. The R-squared shows how much of the variation in the realized variance the forecast
-        explains, the usual way to rank volatility forecasts of the same asset (Andersen and Bollerslev, 1998). The
+        explains, the measure Andersen and Bollerslev (1998) judge volatility forecasts of the same asset by. The
         squared return is a noisy measure of the variance, so the R-squared stays low even for a good forecast.
 
         For more information about the method, see the following papers:
@@ -821,8 +824,8 @@ class ForecastingEconometrics:
         fades and a seasonal pattern. Each is fitted here as a state space model with additive errors (Hyndman, Koehler,
         Ord and Snyder, 2008) by maximum likelihood, which gives the smoothing parameters and a prediction interval
         around the forecast that widens with the horizon. Exponential smoothing and the Theta Method serve as baselines
-        that a more elaborate model has to beat. For the price of a liquid asset, which is close to a random walk, the
-        forecasts say little beyond the last price: the prediction interval is the more informative part.
+        that a more elaborate model has to beat. For a price that follows a random walk, the forecasts say little
+        beyond the last price: the prediction interval is the more informative part.
 
         The Simple Exponential Smoothing (SES) of Brown (1959) tracks only the level of a series: it suits a series
         without a trend or season, whose mean wanders over time.
@@ -907,8 +910,8 @@ class ForecastingEconometrics:
 
         - hat(y_{t+h}) = ell_t + h * b_t + s(t+h-m)
 
-        It suits a series with a stable seasonal pattern, such as monthly sales or energy demand; the prices of liquid
-        assets have little season. A season that grows with the level of the series fits better on its logarithm.
+        It suits a series with a stable seasonal pattern, such as monthly sales or energy demand. A season that
+        grows with the level of the series fits better on its logarithm.
 
         The Theta Method of Assimakopoulos and Nikolopoulos (2000) splits a series into lines of different curvature,
         the theta lines, forecasts each and combines them. Hyndman and Billah (2003) showed that its standard form is
@@ -1085,10 +1088,10 @@ class ForecastingEconometrics:
 
         A seasonal decomposition splits a series into a trend, the slow movement of its level; a seasonal part, the
         pattern that repeats every year, quarter or week; and a remainder, what neither explains. The series without its
-        seasonal part is the seasonally adjusted series, the form in which statistical offices publish most
-        macroeconomic data, as it shows whether a change is more than the usual pattern of the time of year. Seasonal
-        patterns are strong in series published without seasonal adjustment, such as retail sales, employment, energy
-        demand and consumer prices, and weak in the prices of liquid assets. The decompositions here are additive, the
+        seasonal part is the seasonally adjusted series, the form in which statistical offices publish many
+        macroeconomic series, as it shows whether a change is more than the usual pattern of the time of year. Series
+        published without seasonal adjustment, such as retail sales, employment, energy demand and consumer prices,
+        still hold their seasonal pattern. The decompositions here are additive, the
         parts add up to the series, so a pattern that grows with the level of the series fits better on its logarithm.
         The trend and the season near the ends of the sample are the least certain and move as new data arrives.
 
@@ -1553,8 +1556,8 @@ class ForecastingEconometrics:
 
         A VAR whose largest root reaches 1 explodes or wanders instead of returning to its mean, so its forecasts and
         impulse responses do not settle. Autocorrelated residuals say it needs more lags. Non-normal residuals and
-        volatility clustering, which daily returns nearly always have, leave the coefficients valid but make the
-        classical standard errors and forecast intervals too narrow.
+        volatility clustering leave the coefficients valid but make the classical standard errors and forecast
+        intervals too narrow.
 
         For more information about the method, see the following books and papers:
 
@@ -1811,8 +1814,8 @@ class ForecastingEconometrics:
         Theta_{n,i,j} their (i, j) element and k the number of tickers. omega_{i,j}(h) is the share of ticker j's
         shock in ticker i's h-step forecast error variance.
 
-        A large own-shock share at short horizons that decays as the horizon grows is the classic signature of a
-        ticker that is initially self-driven but increasingly explained by the rest of the system over time.
+        A large own-shock share at short horizons that decays as the horizon grows marks a ticker that is self-driven
+        at first and increasingly explained by the rest of the system over time.
 
         Also known as: FEVD, variance decomposition.
 
@@ -2062,7 +2065,8 @@ class ForecastingEconometrics:
         due to shocks to ticker j, from the VAR fitted on the window of observations up to t, and N the number of
         tickers. Both are decimals.
 
-        A total connectedness that jumps marks a period in which shocks travel between the tickers (2008, March 2020);
+        A total connectedness that jumps marks a period in which shocks travel between the tickers (2008 in Diebold and
+        Yilmaz, 2012);
         a ticker whose net connectedness turns positive becomes a transmitter of shocks.
 
         For more information about the method, see the following papers:
@@ -2295,10 +2299,10 @@ class ForecastingEconometrics:
         units of the series itself. Here it compares two tickers directly, one taken as the forecast of the other: a
         simple, tracking-error style measure of how closely two series move together, such as a fund and its index or
         two listings of the same asset. A lower value means the two series track each other more closely. Both measures
-        are per period, so a daily value is usually multiplied by the square root of 252 to annualize it.
+        are per period, so a daily value is multiplied by the square root of 252 to annualize it.
 
         The Root Mean Squared Error (RMSE) is the square root of the average squared difference between the two series.
-        It is the forecast error measure that least squares minimizes and the one behind most model comparisons.
+        It is the forecast error measure that least squares minimizes.
 
         The formula for the Root Mean Squared Error is as follows:
 
@@ -3524,8 +3528,8 @@ class ForecastingEconometrics:
         after the search. The test says whether one does, not which ones; the Stepwise Multiple Testing Procedure names
         them.
 
-        The Reality Check of White (2000) was the first test of the best of many strategies that accounts for the
-        search: it compares the largest average excess return with its bootstrapped distribution when every strategy is
+        The Reality Check of White (2000) tests the best of many strategies in a way that accounts for the search: it
+        compares the largest average excess return with its bootstrapped distribution when every strategy is
         exactly as good as the benchmark.
 
         The formula for the Reality Check starts from the excess return d_{k,t} of every ticker k over the benchmark in

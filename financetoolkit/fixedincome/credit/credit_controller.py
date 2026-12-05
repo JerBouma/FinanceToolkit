@@ -656,8 +656,7 @@ class CreditFixedIncome:
         yield curve minus the Treasury constant maturity yield, at 2, 5, 10 and 30 years. Both legs
         are par yields averaged over the month, so they are directly comparable. The spread is what
         investors demand for the default and liquidity risk of investment grade companies, and its
-        shape across maturities, usually wider for longer maturities, shows how that compensation
-        grows with time.
+        shape across maturities shows how that compensation changes with time.
 
         Unlike the ICE BofA option-adjusted spreads, of which FRED only carries the last three
         years, this spread covers decades, long enough to calibrate how credit spreads behave
@@ -970,8 +969,7 @@ class CreditFixedIncome:
         A rating transition matrix shows, for every rating at the start of a period, the share
         of ratings that ended the period in each rating category, in default or withdrawn: how
         likely a rating is to be upgraded, downgraded or to default. It is the input of rating
-        migration and default models, such as the Jarrow-Lando-Turnbull model, and of credit
-        portfolio models.
+        migration and default models, such as the Jarrow-Lando-Turnbull model.
 
         The matrices come from CEREP, the central repository where every credit rating agency
         registered in the European Union reports its ratings to ESMA, published twice a
@@ -980,8 +978,7 @@ class CreditFixedIncome:
         insurance), sovereigns, structured finance and covered bonds, in each agency's own
         rating scale.
 
-        By default the matrix is withdrawal-adjusted, the convention of the agencies' own
-        default studies: ratings withdrawn during the period are left out, so each row sums
+        By default the matrix is withdrawal-adjusted: ratings withdrawn during the period are left out, so each row sums
         to 1. The matrix compares the rating at the start of the period with the rating at its
         end, so a default that was followed by a new rating within the period (as after a
         distressed exchange) shows as that new rating; the default rates count every default
@@ -995,10 +992,14 @@ class CreditFixedIncome:
         end category k: the ratings and default, plus withdrawals only when they are kept.
 
         A single year's matrix rests on few observations in the top and bottom rows: an AAA
-        row with few issuers is often 100% stable one year and shows a downgrade the next.
-        Credit models therefore use the average over many years, or a longer horizon, and
-        check how far the latest year deviates from it, which also shows where in the credit
-        cycle the year stands.
+        row with few issuers can be 100% stable one year and show a downgrade the next. The
+        average over many years, or a longer horizon, rests on more observations, and how far
+        the latest year deviates from it shows how unusual that year is.
+
+        For more information, see the following paper:
+
+        - Jarrow, R.A., Lando, D. and Turnbull, S.M. (1997). "A Markov Model for the Term
+          Structure of Credit Risk Spreads." The Review of Financial Studies, 10(2), 481-523.
 
         Also known as: rating migration matrix, credit migration matrix, transition
         probabilities.
@@ -1132,17 +1133,16 @@ class CreditFixedIncome:
 
         The one-year default rate of a rating is the share of the ratings outstanding at the start
         of a year that defaulted within it. The history of default rates per rating calibrates the
-        default intensity of credit risk models and shows how defaults cluster in recessions.
+        default intensity of credit risk models and shows how defaults vary from year to year.
 
         The default rates come from CEREP, the central repository where every credit rating agency
         registered in the European Union reports its ratings to ESMA, in each agency's own rating
         scale (AAA to C for S&P and Fitch, Aaa to C for Moody's), year by year from 1989.
 
         Default rates rise steeply down the rating scale, from close to zero for investment
-        grade to tens of percent a year for CCC, and because they cluster in recessions a
-        probability of default calibrated on calm years understates the risk. Practitioners
-        average over a full cycle, often decades, for through-the-cycle estimates and use the
-        worst years for stress scenarios. Rates for the top ratings rest on very few defaults.
+        grade to tens of percent a year for CCC, and a probability of default calibrated on the
+        calm years of the history is lower than one calibrated on its worst years. Rates for the
+        top ratings rest on very few defaults.
 
         Also known as: default frequency, annual default rate by rating, historical default
         rates.
@@ -1780,18 +1780,17 @@ class CreditFixedIncome:
         """
         Retrieve Moody's seasoned corporate bond yields for Aaa (the highest rating) and
         Baa (the lowest investment grade rating) US corporate bonds: what the safest and the
-        riskiest investment grade companies pay to borrow, the longest running corporate
-        bond yield benchmark there is, daily from 1986 and monthly from 1919.
+        riskiest investment grade companies pay to borrow, daily from 1986 and monthly from
+        1919.
 
         Moody's seasoned corporate bond yields are the yields of US corporate bonds rated Aaa (the
         highest rating) and Baa (the lowest investment grade rating), which Moody's publishes and
         FRED (Federal Reserve Bank of St. Louis) republishes. They show what the safest and the
-        riskiest investment grade companies pay to borrow, and are the longest running corporate bond
-        yield benchmark there is, daily from 1986 and monthly from 1919.
+        riskiest investment grade companies pay to borrow, daily from 1986 and monthly from 1919.
 
         The yields can also be expressed as spreads over the 10-year Treasury yield, together with
-        the Baa minus Aaa spread, the classic measure of default risk in the academic literature
-        (e.g. Fama and French, 1989), which widens sharply in recessions. Monthly spreads start in
+        the Baa minus Aaa spread, a measure of default risk close to the default spread of Fama
+        and French (1989), which they find is high when business conditions are poor. Monthly spreads start in
         1953, when the monthly 10-year Treasury yield does.
 
         The formula for the spreads is as follows:
@@ -1803,6 +1802,11 @@ class CreditFixedIncome:
         Where Treasury Yield_10 is the 10-year Treasury yield. Monthly spreads subtract the monthly
         average 10-year Treasury constant maturity yield; daily spreads are the ones FRED publishes
         against the daily 10-year yield.
+
+        For more information, see the following paper:
+
+        - Fama, E.F. and French, K.R. (1989). "Business Conditions and Expected Returns on Stocks
+          and Bonds." Journal of Financial Economics, 25(1), 23-49.
 
         Also known as: Moody's Aaa, Moody's Baa, corporate bond yields by rating, default
         spread, credit spread.
@@ -1929,7 +1933,7 @@ class CreditFixedIncome:
         bonds over Treasuries with the same cash flows, built bond by bond from the secondary market.
         The Federal Reserve Board updates it monthly, from 1973. The excess bond premium is the part
         of that spread that expected defaults do not explain: a measure of investors' appetite for
-        credit risk, and one of the best predictors of economic activity in the literature. From the
+        credit risk, which Gilchrist and Zakrajšek (2012) find predicts economic activity. From the
         premium follows the probability of a recession over the next twelve months.
 
         For more information, see the following sources:
@@ -2031,10 +2035,8 @@ class CreditFixedIncome:
         agreed rate: the rate the bank and the company agree on, converted to a rate compounded once
         a year.
 
-        Euro area companies borrow mostly from banks rather than in the bond market, which makes
-        this the broadest measure of their cost of credit, and the closest freely available proxy
-        for euro area corporate credit conditions, since euro area corporate bond indices are
-        licensed data.
+        It measures the cost of bank credit to euro area companies, and unlike euro area corporate
+        bond indices, which are licensed data, it is freely available.
 
         Also known as: cost of borrowing for corporations, euro area lending rate, corporate
         credit cost.

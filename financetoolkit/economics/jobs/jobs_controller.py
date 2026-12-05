@@ -120,12 +120,10 @@ class JobsEconomics:
         Get the gross household savings rate of a variety of countries from the OECD's Household Dashboard: the share
         of household disposable income that is saved rather than spent.
 
-        The household savings rate is the share of household disposable income that is saved rather than spent. It is a
-        key input to consumption-smoothing and life-cycle or permanent-income theories of household behaviour. It is also
-        a closely watched signal of near-term consumption momentum (a falling savings rate can temporarily prop up
-        spending even as income growth slows) and of a household sector's buffer against future income shocks. Together
-        with total consumption (see get_total_consumption) it shows how much of household income is spent and how much is
-        set aside.
+        The household savings rate is the share of household disposable income that is saved rather than spent. A
+        falling savings rate lets spending grow faster than income, and the savings are the households' buffer against
+        future income shocks. Together with total consumption (see get_total_consumption) it shows how much of household
+        income is spent and how much is set aside.
 
         The OECD publishes the gross savings rate in its Household Dashboard, seasonally adjusted, as a share of adjusted
         gross disposable income: a decimal fraction (0.1177 for 11.77%). Because the denominator is adjusted for the net
@@ -241,12 +239,10 @@ class JobsEconomics:
         debt (loans and debt securities) as a share of their gross disposable income. The OECD publishes it in its
         Household Dashboard as a decimal ratio (1.0014 means debt equals 100.14% of income).
 
-        It is a standard indicator of household leverage in financial-stability analysis. A high or rapidly rising ratio
-        means households are more exposed to income shocks or interest rate increases, as debt-servicing costs rise
-        directly with the rates on variable-rate or refinanced debt, and it has historically preceded credit-cycle
-        downturns, such as in the lead-up to the 2008 financial crisis. It is the household counterpart of government
-        debt (see get_government_debt_to_gdp_ratio); the two together give a fuller picture of an economy's overall
-        leverage.
+        A high or rapidly rising ratio means households are more exposed to income shocks or interest rate increases, as
+        debt-servicing costs rise directly with the rates on variable-rate or refinanced debt. It is the household
+        counterpart of government debt (see get_government_debt_to_gdp_ratio); the two together give a fuller picture of
+        an economy's overall leverage.
 
         Also known as: household leverage ratio, debt-to-income ratio.
 
@@ -1229,8 +1225,8 @@ class JobsEconomics:
 
         Labour market tightness is the number of job vacancies per unemployed person, above one when there are more open
         jobs than people looking for one. The ratio of vacancies to unemployment (V/U) is the measure of tightness of
-        search and matching models and the one the Federal Reserve watches for wage pressure: it peaked at two vacancies
-        per unemployed person in the United States in 2022. Beveridge (1944) defined full employment as more vacant jobs
+        search and matching models: it peaked at two vacancies per unemployed person in the United States in 2022.
+        Beveridge (1944) defined full employment as more vacant jobs
         than unemployed persons; Barlevy, Faberman, Hobijn and Şahin (2024) show how the Beveridge curve, vacancies
         against unemployment, shifted in the recovery from the pandemic.
 
@@ -1400,9 +1396,8 @@ class JobsEconomics:
         Get the wage growth of a variety of countries: how fast pay rises on the same period a year earlier, before or
         after inflation.
 
-        Wage growth is how fast pay rises on the same period a year earlier. Central banks watch it for second-round
-        effects of inflation: pay rising faster than productivity growth plus the inflation target pushes up unit labour
-        costs (see get_unit_labour_costs) and, in time, prices. Real wage growth, after consumer price inflation, shows
+        Wage growth is how fast pay rises on the same period a year earlier. Pay rising faster than labour productivity
+        pushes up unit labour costs (see get_unit_labour_costs). Real wage growth, after consumer price inflation, shows
         whether households' purchasing power rises.
 
         Two measures cover the countries:
@@ -1755,8 +1750,7 @@ class JobsEconomics:
 
         The labour income share is the part of GDP that goes to labour, as wages, salaries and the labour income of the
         self-employed, rather than to capital. A falling labour share means profits and capital income take a larger part
-        of what the economy produces; a rising one squeezes profit margins, often late in a business cycle when the
-        labour market is tight.
+        of what the economy produces, and a rising one a smaller part.
 
         Counting the compensation of employees alone understates the labour share where many people are self-employed, so
         the International Labour Organization (ILO) adds the part of the self-employed's mixed income that pays for their
@@ -1872,7 +1866,7 @@ class JobsEconomics:
         economic discomfort households feel.
 
         The Misery Index is the unemployment rate plus the inflation rate, a gauge of the economic discomfort households
-        feel. It was popularized by the economist Arthur Okun. A higher Misery Index indicates a more uncomfortable
+        feel. A higher Misery Index indicates a more uncomfortable
         economic climate for the average household, a lower value a more comfortable one.
 
         The formula is as follows:
@@ -2363,8 +2357,8 @@ class JobsEconomics:
             - foreign diplomatic personnel located in the country;
             - civilian aliens temporarily in the country.
 
-        Population projections are a common demographic tool. They provide a basis for other statistical projections,
-        helping governments in their decision making.
+        Population projections provide a basis for other statistical projections, helping governments in their decision
+        making.
 
         The Global Macro Database (GMDB) publishes a single total population series per country, in millions of people.
         The OECD breaks the total down by gender, with a Population, Men and Women series for each country, as a plain
@@ -2605,10 +2599,14 @@ class JobsEconomics:
 
         Nonfarm payrolls are the number of paid US workers excluding farm employees, general government
         employees, private household employees and nonprofit organization employees. The Bureau of Labor Statistics
-        publishes them in the headline monthly employment report, one of the most closely watched real-activity
-        indicators in macroeconomics, and FRED republishes them from 1939. Sharp month-over-month changes are a core
-        input to business-cycle dating, used directly by the NBER's Business Cycle Dating Committee, and, through Okun's
-        law, are closely tied to changes in the unemployment rate (see get_unemployment_rate).
+        publishes them in the headline monthly employment report, and FRED republishes them from 1939. They are one of
+        the monthly indicators the NBER's Business Cycle Dating Committee dates recessions from (see
+        get_recession_indicator).
+
+        For more information, see the following source:
+
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
 
         The series is the monthly level of employment in thousands of persons, seasonally adjusted, so 156857 means
         156.857 million jobs. It is not the monthly change the headline "jobs added" number refers to; the growth gives
@@ -2957,10 +2955,8 @@ class JobsEconomics:
 
         Initial jobless claims count the people filing for unemployment insurance in the United States for the first time
         in a given week. The Department of Labor publishes them weekly, and FRED republishes them. Because they are
-        reported weekly, where nonfarm payrolls (see get_nonfarm_payrolls) are monthly, and capture layoffs essentially
-        in real time, they are one of the most timely leading indicators of labour-market deterioration and a core
-        component of the Conference Board's Leading Economic Index. The continued claims of the same report are in
-        get_continuing_jobless_claims.
+        reported weekly, where nonfarm payrolls (see get_nonfarm_payrolls) are monthly, they show a rise in layoffs
+        within weeks. The continued claims of the same report are in get_continuing_jobless_claims.
 
         Each week is dated by the Saturday it ends, the week the claims were filed. On monthly, quarterly or yearly data
         the weeks are combined into that period: by default their average, as FRED converts its weekly series, or the
@@ -3087,7 +3083,7 @@ class JobsEconomics:
         Continued claims count the people in the United States who already receive unemployment insurance and claim it
         for another week: the stock of insured unemployed, where initial claims (see get_initial_jobless_claims) are the
         inflow. Rising continued claims with steady initial claims mean that people who lose their job take longer to
-        find a new one, which is why both are read together. The Department of Labor publishes them weekly, and FRED
+        find a new one. The Department of Labor publishes them weekly, and FRED
         republishes them.
 
         Each week is dated by the Saturday ending the week of unemployment the claims count, as FRED dates CCSA and the

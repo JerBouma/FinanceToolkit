@@ -245,7 +245,7 @@ class Discovery:
 
         stock_list = discovery.get_stock_list()
 
-        # The total list equals over 60.000 rows
+        # The total list equals over 60,000 rows
         stock_list.iloc[48000:48010]
         ```
 
@@ -576,7 +576,7 @@ class Discovery:
 
         stock_list = discovery.get_stock_list()
 
-        # The total list equals over 60.000 rows
+        # The total list equals over 60,000 rows
         stock_list.iloc[38000:38010]
         ```
 

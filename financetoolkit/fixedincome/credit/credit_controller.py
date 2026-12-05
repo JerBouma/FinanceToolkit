@@ -74,13 +74,14 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the ICE BofA Option-Adjusted Spreads (OASs): the extra yield that US corporate bonds of a given
+        Retrieve the ICE BofA Option-Adjusted Spreads (OASs): the extra yield that US corporate bonds of a given
         maturity or rating category pay over a spot Treasury curve once their embedded options are taken out, the
         compensation investors demand for credit risk.
 
-        The spreads are calculated between a computed OAS index of all bonds in a given maturity and rating category
-        and a spot Treasury curve. An OAS index is constructed using each constituent bond's OAS, weighted by market
-        capitalization.
+        The ICE BofA Option-Adjusted Spreads (OASs) are the spreads of the ICE BofA US corporate bond indices over
+        the spot Treasury curve, per maturity and per rating category. ICE Data Indices calculates them and FRED
+        (Federal Reserve Bank of St. Louis) republishes them. They measure the extra yield investors demand for the
+        credit risk of corporate bonds once the embedded options are taken out.
 
         The Option-Adjusted Spread (OAS) is the spread relative to a risk-free interest rate, usually quoted in
         basis points, that equates the theoretical present value of a series of uncertain cash flows to the
@@ -88,10 +89,8 @@ class CreditFixedIncome:
         uncertainty of the cash flows. ICE adds it to the semi-annually compounded forward rates of the Treasury
         curve (ICE Bond Index Methodologies), so it is a semi-annually compounded spread.
 
-        See definitions:
-
-        - Ratings: https://fred.stlouisfed.org/series/BAMLC0A4CBBB
-        - Maturity: https://fred.stlouisfed.org/series/BAMLC1A0C13Y
+        The spread of an index is that of a computed OAS index of all bonds in a given maturity and rating category,
+        constructed from each constituent bond's OAS, weighted by market capitalization.
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Option-Adjusted Spread by
@@ -190,26 +189,18 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the effective yield of the ICE BofA Indices: the yield that US corporate bonds of a given maturity
+        Retrieve the effective yield of the ICE BofA Indices: the yield that US corporate bonds of a given maturity
         or rating category pay, an index of the cost of corporate borrowing.
 
-        When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
-        result of month ending accrued interest adjustments.
+        The effective yield of an ICE BofA index is the yield of the US corporate bonds of a given maturity or rating
+        category as a whole, an index of the cost of corporate borrowing. ICE Data Indices calculates it and FRED
+        (Federal Reserve Bank of St. Louis) republishes it. It is aggregated from the yields of the constituent bonds,
+        weighted by their market capitalisation, so it is an index-level yield of the corporate bond market segment
+        rather than a statistic derived from any single bond's coupon.
 
-        The effective yield of an ICE BofA index is the yield of the index as a whole, aggregated from the
-        yields of its constituent bonds and weighted by their market capitalisation. It is an index-level yield of the corporate bond market segment,
-        not a statistic derived from any single bond's coupon; for the yield of a single bond, see the
-        "Yield to Maturity" of `collect_bond_statistics` instead. ICE states each bond's yield in conventional
-        terms, compounded at the bond's coupon frequency (ICE Bond Index Methodologies): twice a year for the US
-        indices, so their effective yields compound semi-annually like Treasury yields.
-
-        The FRED series are published in percent and are converted to decimals here, so a 5.40% BBB
-        index yield is returned as 0.054.
-
-        See definitions:
-
-        - Ratings: https://fred.stlouisfed.org/series/BAMLC0A4CBBBEY
-        - Maturity: https://fred.stlouisfed.org/series/BAMLC1A0C13YEY
+        ICE states each bond's yield in conventional terms, compounded at the bond's coupon frequency (ICE Bond Index
+        Methodologies): twice a year for the US indices, so their effective yields compound semi-annually like
+        Treasury yields.
 
         Also known as: ICE BofA corporate bond yield, credit yield.
 
@@ -241,6 +232,11 @@ class CreditFixedIncome:
             start_date earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
+        - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
+          result of month ending accrued interest adjustments.
+        - The FRED series are published in percent and are converted to decimals, so a 5.40% BBB index yield is
+          returned as 0.054.
+        - For the yield of a single bond, see the "Yield to Maturity" of collect_bond_statistics.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Effective Yield
@@ -308,19 +304,16 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the total return of the ICE BofA Indices: the gain of holding US corporate bonds of a given
+        Retrieve the total return of the ICE BofA Indices: the gain of holding US corporate bonds of a given
         maturity or rating category, coupons and price changes included.
 
-        When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
-        result of month ending accrued interest adjustments.
+        The total return of an ICE BofA index is the gain of holding the US corporate bonds of a given maturity or
+        rating category, as an index value. ICE Data Indices calculates it and FRED (Federal Reserve Bank of St.
+        Louis) republishes it.
 
-        The total return is the actual rate of return of an investment or a pool of investments over a given evaluation period.
-        Total return includes interest, capital gains, dividends and distributions realized over a given period of time.
-
-        See definitions:
-
-        - Ratings: https://fred.stlouisfed.org/series/BAMLCC0A4BBBTRIV
-        - Maturity: https://fred.stlouisfed.org/series/BAMLCC1A013YTRIV
+        The total return is the actual rate of return of an investment or a pool of investments over a given
+        evaluation period. It includes interest, capital gains, dividends and distributions realized over that
+        period, so for a bond index it combines the coupons with the changes in the bonds' prices.
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Total Return Index Value
@@ -352,6 +345,8 @@ class CreditFixedIncome:
             start_date earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
+        - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
+          result of month ending accrued interest adjustments.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Total Return, as an index level rather
@@ -420,22 +415,19 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the semi-annual yield to worst of the ICE BofA Indices: the lowest yield US corporate bonds of a
+        Retrieve the semi-annual yield to worst of the ICE BofA Indices: the lowest yield US corporate bonds of a
         given maturity or rating category pay if their issuers redeem them at the least favourable moment for
         investors.
 
-        When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
-        result of month ending accrued interest adjustments.
+        The yield to worst of an ICE BofA index is the lowest yield the US corporate bonds of a given maturity or
+        rating category pay if their issuers redeem them at the least favourable moment for investors. ICE Data
+        Indices calculates it and FRED (Federal Reserve Bank of St. Louis) republishes it.
 
-        Yield to worst is the lowest potential yield that a bond can generate without the issuer defaulting. The standard US
-        convention for this series is to use semi-annual coupon payments, whereas the standard in the foreign markets is
-        to use coupon payments with frequencies of annual, semi-annual, quarterly, and monthly. These series state
-        every index in semi-annual terms, so the yields are compounded twice a year whatever the coupon frequency.
-
-        See definitions:
-
-        - Ratings: https://fred.stlouisfed.org/series/BAMLC0A4CBBBSYTW
-        - Maturity: https://fred.stlouisfed.org/series/BAMLC1A0C13YSYTW
+        Yield to worst is the lowest potential yield that a bond can generate without the issuer defaulting. The
+        standard US convention for this series is to use semi-annual coupon payments, whereas the standard in the
+        foreign markets is to use coupon payments with frequencies of annual, semi-annual, quarterly, and monthly.
+        These series state every index in semi-annual terms, so the yields are compounded twice a year whatever the
+        coupon frequency.
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Semi-Annual Yield to Worst
@@ -467,6 +459,8 @@ class CreditFixedIncome:
             start_date earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
+        - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
+          result of month ending accrued interest adjustments.
 
         Returns:
             pd.DataFrame: A DataFrame containing the ICE BofA Yield to Worst. The FRED series are
@@ -537,25 +531,22 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the High Quality Market (HQM) corporate bond yield curve of the U.S.
+        Retrieve the High Quality Market (HQM) corporate bond yield curve of the U.S.
         Department of the Treasury: the yields of high quality (AAA, AA and A rated) US
-        corporate bonds by maturity, from 6 months to 100 years, monthly from 1984. The
-        Treasury builds it for discounting long-dated liabilities, which is why it is the
-        prescribed discount curve for US corporate pension obligations, and its long history
-        makes it a natural basis for modelling how corporate yields and spreads move.
+        corporate bonds by maturity, from 6 months to 100 years, monthly from 1984.
 
-        Two curves are available. Spot rates are zero-coupon yields, the rate to discount a
-        single payment at that maturity, for 17 maturities. Par yields are the coupons a bond
-        priced at par would pay, for 2, 5, 10 and 30 years, comparable to the Treasury par yield
-        curve (see `get_treasury_rates`). Every value is the average over the month.
+        The High Quality Market (HQM) corporate bond yield curve is the curve of yields of high
+        quality (AAA, AA and A rated) US corporate bonds by maturity, from 6 months to 100 years,
+        that the U.S. Department of the Treasury publishes monthly from 1984. The Treasury builds it
+        for discounting long-dated liabilities, which is why it is the prescribed discount curve for
+        US corporate pension obligations, and its long history makes it a natural basis for
+        modelling how corporate yields and spreads move.
 
-        Without a FRED API key the curve comes from the Treasury's own
-        HQM files, which gives the same figures. When a FRED API key is set (see the
-        `fred_api_key` parameter of the `FixedIncome` class), it comes from FRED, which
-        republishes the Treasury's curve. The rates are returned as decimal fractions (0.0558
-        for 5.58%), semi-annual bond-equivalent as the Treasury publishes them.
-
-        See definition: https://home.treasury.gov/data/treasury-coupon-issues-and-corporate-bond-yield-curves
+        There are two curves. Spot rates are zero-coupon yields, the rate to discount a single
+        payment at that maturity, for 17 maturities. Par yields are the coupons a bond priced at
+        par would pay, for 2, 5, 10 and 30 years, comparable to the Treasury par yield curve. Both
+        are semi-annual bond-equivalent rates, compounded twice a year, as the Treasury publishes
+        them, and every value is the average over the month.
 
         Also known as: HQM curve, corporate bond yield curve, pension discount curve, AA
         corporate curve.
@@ -589,6 +580,13 @@ class CreditFixedIncome:
 
         Returns:
             pd.DataFrame: The monthly average rates, indexed by month with a column per maturity.
+
+        Notes:
+        - Without a FRED API key the curve comes from the Treasury's own HQM files, which gives the same figures.
+          When a FRED API key is set (the fred_api_key parameter of the FixedIncome class), it comes from FRED,
+          which republishes the Treasury's curve.
+        - The rates are returned as decimal fractions (0.0558 for 5.58%).
+        - Related measures: get_treasury_rates (the Treasury par yield curve), get_hqm_corporate_bond_spread.
 
         As an example:
 
@@ -649,31 +647,29 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Computes the credit spread of high quality US corporate bonds per maturity: the
+        Compute the credit spread of high quality US corporate bonds per maturity: the
         Treasury's High Quality Market (HQM) corporate par yield minus the Treasury constant
-        maturity yield, at 2, 5, 10 and 30 years, monthly. Both legs are par
-        yields averaged over the month, so they are directly comparable. The spread is what
-        investors demand for the default and liquidity risk of investment grade companies,
-        and its shape across maturities, usually wider for longer maturities, shows how that
-        compensation grows with time.
+        maturity yield, at 2, 5, 10 and 30 years, monthly.
 
-        Unlike the ICE BofA option-adjusted spreads (see `get_ice_bofa_option_adjusted_spread`),
-        of which FRED only carries the last three years, this spread covers decades, long
-        enough to calibrate how credit spreads behave through several business cycles.
+        The HQM corporate bond spread is the credit spread of high quality US corporate bonds per
+        maturity: the par yield of the U.S. Treasury's High Quality Market (HQM) corporate bond
+        yield curve minus the Treasury constant maturity yield, at 2, 5, 10 and 30 years. Both legs
+        are par yields averaged over the month, so they are directly comparable. The spread is what
+        investors demand for the default and liquidity risk of investment grade companies, and its
+        shape across maturities, usually wider for longer maturities, shows how that compensation
+        grows with time.
 
-        The formula is as follows, for the maturities T of 2, 5, 10 and 30 years, with both
-        yields monthly averages:
+        Unlike the ICE BofA option-adjusted spreads, of which FRED only carries the last three
+        years, this spread covers decades, long enough to calibrate how credit spreads behave
+        through several business cycles.
+
+        The formula for the HQM spread is as follows, for the maturities T of 2, 5, 10 and 30 years,
+        with both yields monthly averages:
 
         - HQM Spread(T) = HQM Corporate Par Yield(T) - Treasury Constant Maturity Yield(T)
 
-        Without a FRED API key both legs come from the Treasury, the HQM
-        par yields from its HQM files and the Treasury yields as the monthly averages of its
-        daily par yield curve, rounded to two decimals in percent as the Federal Reserve's H.15
-        release publishes them. That curve starts in 1990 and has no 30-year yield from
-        February 2002 to February 2006, so the spread without a FRED API key starts in 1990
-        and leaves those 30-year months empty. When a FRED API key is set (see the `fred_api_key` parameter of
-        the `FixedIncome` class), the Treasury yields are FRED's constant maturity series, from
-        1984. The spreads are returned as decimal fractions (0.0079 for 0.79 percentage points).
+        Both yields are semi-annual bond-equivalent par yields, compounded twice a year, so the spread
+        is a difference of semi-annually compounded rates.
 
         Also known as: corporate credit spread curve, credit spread term structure,
         investment grade spread.
@@ -709,6 +705,17 @@ class CreditFixedIncome:
 
         Returns:
             pd.DataFrame: The monthly spreads, indexed by month with a column per maturity.
+
+        Notes:
+        - Without a FRED API key both legs come from the Treasury, the HQM par yields from its HQM files and the
+          Treasury yields as the monthly averages of its daily par yield curve, rounded to two decimals in percent as
+          the Federal Reserve's H.15 release publishes them. That curve starts in 1990 and has no 30-year yield from
+          February 2002 to February 2006, so the spread without a FRED API key starts in 1990 and leaves those
+          30-year months empty.
+        - When a FRED API key is set (the fred_api_key parameter of the FixedIncome class), the Treasury yields are
+          FRED's constant maturity series, from 1984.
+        - The spreads are returned as decimal fractions (0.0079 for 0.79 percentage points).
+        - Related measures: get_ice_bofa_option_adjusted_spread, get_hqm_corporate_bond_yield_curve.
 
         As an example:
 
@@ -769,10 +776,15 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the yields of corporate bonds of a variety of countries, by rating where
+        Retrieve the yields of corporate bonds of a variety of countries, by rating where
         the source splits them, monthly and with long histories: the input for a credit
         spread factor outside the United States, where corporate bond indices by rating
         (iBoxx, ICE BofA) are licensed data.
+
+        Corporate bond yields are what companies pay to borrow in the bond market. The central
+        banks of several countries publish them freely, by rating where they split them and with
+        long histories, which makes them the input for a credit spread factor outside the United
+        States, where corporate bond indices by rating (iBoxx, ICE BofA) are licensed data:
 
         - Germany: the average yield on debt securities outstanding of non-MFI corporations
           the Bundesbank publishes monthly from 1957 (monthly averages), all ratings
@@ -780,20 +792,12 @@ class CreditFixedIncome:
         - Australia: the yields of non-financial corporate bonds rated A and BBB with a
           target tenor of 3, 5, 7 and 10 years the Reserve Bank of Australia publishes from
           2005 (end of month), e.g. "BBB 10Y".
-        - United States: Moody's seasoned Aaa and Baa corporate bond yields, from 1919. This
-          requires a FRED API key (the fred_api_key of the FixedIncome class); see
-          get_moodys_corporate_bond_yields for daily data.
+        - United States: Moody's seasoned Aaa and Baa corporate bond yields, from 1919.
 
-        As spreads, each yield is returned over government bonds: for
-        Germany over the yield on public debt securities outstanding (from 1956), for
-        Australia over the Australian government bond yield of the same tenor (end of
-        month, interpolated between 5 and 10 years for 7 years, from 2013), and for the
-        United States over the 10-year Treasury yield.
-
-        The yields are decimal fractions (0.0446 for 4.46%), with one column per country
-        and rating.
-
-        See definition: https://www.bundesbank.de/en/statistics/money-and-capital-markets
+        The yields can also be expressed as spreads over government bonds: for Germany over the
+        yield on public debt securities outstanding (from 1956), for Australia over the Australian
+        government bond yield of the same tenor (end of month, interpolated between 5 and 10 years
+        for 7 years, from 2013), and for the United States over the 10-year Treasury yield.
 
         Also known as: corporate credit spread, corporate bond yield by rating, euro credit
         spread, BBB spread.
@@ -839,6 +843,11 @@ class CreditFixedIncome:
         Returns:
             pd.DataFrame: The yields (or spreads) as decimals, indexed by month with a column
             per country and rating.
+
+        Notes:
+        - The United States requires a FRED API key (the fred_api_key of the FixedIncome class); see
+          get_moodys_corporate_bond_yields for daily data.
+        - The yields are decimal fractions (0.0446 for 4.46%), with one column per country and rating.
 
         As an example:
 
@@ -953,15 +962,18 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the rating transition matrix of a credit rating agency: for every rating
+        Retrieve the rating transition matrix of a credit rating agency: for every rating
         at the start of a period, the share of ratings that ended the period in each rating
         category, in default or withdrawn, which shows how likely a rating is to be
         upgraded, downgraded or to default.
 
-        It is the input of rating migration and default models, such as the
-        Jarrow-Lando-Turnbull model, and of credit portfolio models.
+        A rating transition matrix shows, for every rating at the start of a period, the share
+        of ratings that ended the period in each rating category, in default or withdrawn: how
+        likely a rating is to be upgraded, downgraded or to default. It is the input of rating
+        migration and default models, such as the Jarrow-Lando-Turnbull model, and of credit
+        portfolio models.
 
-        The data comes from CEREP, the central repository where every credit rating agency
+        The matrices come from CEREP, the central repository where every credit rating agency
         registered in the European Union reports its ratings to ESMA, published twice a
         year with periods from 1989. It covers the global ratings of agencies such as S&P,
         Moody's, Fitch, DBRS and Scope, for corporates (non-financial, financial and
@@ -972,25 +984,21 @@ class CreditFixedIncome:
         default studies: ratings withdrawn during the period are left out, so each row sums
         to 1. The matrix compares the rating at the start of the period with the rating at its
         end, so a default that was followed by a new rating within the period (as after a
-        distressed exchange) shows as that new rating; get_default_rates counts every default
-        within the period and is the measure to calibrate default rates on. The withdrawals can
-        be kept as a separate "Withdrawals" column, and the counts can be returned instead of
-        the probabilities.
+        distressed exchange) shows as that new rating; the default rates count every default
+        within the period and are the measure to calibrate default rates on.
 
-        The formula of the probabilities is as follows:
+        The formula for the transition probabilities is as follows:
 
         - Transition Probability_{i,j} = Count_{i,j} / sum(Count_{i,k})
 
-        where i is the rating at the start, j the category at the end and the sum runs over every
-        end category k: the ratings and default, plus "Withdrawals" only when they are kept.
+        Where i is the rating at the start, j the category at the end and the sum runs over every
+        end category k: the ratings and default, plus withdrawals only when they are kept.
 
         A single year's matrix rests on few observations in the top and bottom rows: an AAA
         row with few issuers is often 100% stable one year and shows a downgrade the next.
         Credit models therefore use the average over many years, or a longer horizon, and
         check how far the latest year deviates from it, which also shows where in the credit
         cycle the year stands.
-
-        See definition: https://registers.esma.europa.eu/cerep-publication/
 
         Also known as: rating migration matrix, credit migration matrix, transition
         probabilities.
@@ -1031,6 +1039,11 @@ class CreditFixedIncome:
         Returns:
             pd.DataFrame: The transition matrix, with a row per rating at the start of the
             period and a column per rating at its end.
+
+        Notes:
+        - The withdrawals can be kept as a separate "Withdrawals" column, and the counts can be returned instead of
+          the probabilities.
+        - Related measures: get_default_rates.
 
         As an example:
 
@@ -1113,29 +1126,23 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the one-year default rates per rating of a credit rating agency, year by
+        Retrieve the one-year default rates per rating of a credit rating agency, year by
         year from 1989: the share of the ratings outstanding at the start of each year that
         defaulted within it.
 
-        The history of default rates per rating calibrates the default intensity of credit
-        risk models and shows how defaults cluster in recessions.
+        The one-year default rate of a rating is the share of the ratings outstanding at the start
+        of a year that defaulted within it. The history of default rates per rating calibrates the
+        default intensity of credit risk models and shows how defaults cluster in recessions.
 
-        The data comes from CEREP, the central repository where every credit rating agency
-        registered in the European Union reports its ratings to ESMA, in each agency's own
-        rating scale (AAA to C for S&P and Fitch, Aaa to C for Moody's). Only the years
-        between the start and end date are retrieved, one request per year. CEREP answers
-        slowly (up to half a minute per year), so a long history takes a few minutes the
-        first time; each year is cached afterwards. The years before an
-        agency reported to CEREP read as zero defaults and are left out, so the history
-        starts at the first year with a default.
+        The default rates come from CEREP, the central repository where every credit rating agency
+        registered in the European Union reports its ratings to ESMA, in each agency's own rating
+        scale (AAA to C for S&P and Fitch, Aaa to C for Moody's), year by year from 1989.
 
         Default rates rise steeply down the rating scale, from close to zero for investment
         grade to tens of percent a year for CCC, and because they cluster in recessions a
         probability of default calibrated on calm years understates the risk. Practitioners
         average over a full cycle, often decades, for through-the-cycle estimates and use the
         worst years for stress scenarios. Rates for the top ratings rest on very few defaults.
-
-        See definition: https://registers.esma.europa.eu/cerep-publication/
 
         Also known as: default frequency, annual default rate by rating, historical default
         rates.
@@ -1168,6 +1175,13 @@ class CreditFixedIncome:
         Returns:
             pd.DataFrame: The default rates as decimals, indexed by year with a column per
             rating.
+
+        Notes:
+        - Only the years between the start and end date are retrieved, one request per year. CEREP answers slowly
+          (up to half a minute per year), so a long history takes a few minutes the first time; each year is cached
+          afterwards.
+        - The years before an agency reported to CEREP read as zero defaults and are left out, so the history starts
+          at the first year with a default.
 
         As an example:
 
@@ -1267,21 +1281,23 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculates the default probabilities that credit spreads imply: how likely the
+        Calculate the default probabilities that credit spreads imply: how likely the
         market prices a default of an issuer of each rating within each horizon.
 
-        Investors in a corporate bond are compensated for the loss they expect from a
-        default, so with a constant default intensity (hazard rate) λ and a share R
-        recovered on default the spread s is about λ (1 - R), the "credit triangle":
+        An implied default probability is the likelihood of default that the market prices into
+        credit spreads. Investors in a corporate bond are compensated for the loss they expect from
+        a default, so with a constant default intensity (hazard rate) λ and a share R recovered on
+        default the spread s is about λ (1 - R), the "credit triangle":
 
             λ = s / (1 - R),  P(default within t years) = 1 - e^(-λt)
 
-        The spreads are the latest ICE BofA option-adjusted spreads of the US corporate bond
-        indices per rating (AAA to CCC) up to the end date, which need a FRED API key. For
-        a spread of your own, use `short_rate_model.get_implied_default_probability`. Spreads
-        also pay for liquidity and for the uncertainty of the losses, so these risk-neutral
-        probabilities are higher than the default rates that are observed historically (see
-        `get_default_rates`); the gap is the credit risk premium.
+        The spreads are the ICE BofA option-adjusted spreads of the US corporate bond indices per
+        rating (AAA to CCC), semi-annually compounded spreads over the Treasury curve, and the
+        hazard rate is a continuously compounded intensity.
+
+        Spreads also pay for liquidity and for the uncertainty of the losses, so these
+        risk-neutral probabilities are higher than the default rates that are observed
+        historically; the gap is the credit risk premium.
 
         For more information, see the following book:
 
@@ -1309,6 +1325,11 @@ class CreditFixedIncome:
         Returns:
             pd.DataFrame: The Spread, the Hazard Rate and the default probability per horizon
             as decimals, with a row per rating.
+
+        Notes:
+        - The spreads are the latest up to the end date, which need a FRED API key.
+        - For a spread of your own, use short_rate_model.get_implied_default_probability.
+        - Related measures: get_default_rates, get_survival_curve.
 
         As an example:
 
@@ -1460,35 +1481,37 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Bootstraps survival curves, the probability that a US corporate issuer has not
-        defaulted after each horizon, from the ICE BofA option-adjusted spreads. The default
-        time follows a hazard rate that is piecewise flat: constant between the maturities of
-        the spreads it is bootstrapped from and held at its last value beyond them (Jarrow and
-        Turnbull, 1995; O'Kane, 2008, ch. 7).
+        Bootstrap survival curves, the probability that a US corporate issuer has not
+        defaulted after each horizon, from the ICE BofA option-adjusted spreads.
+
+        A survival curve gives the probability that an issuer has not defaulted after each horizon.
+        Here the default time follows a hazard rate that is piecewise flat: constant between the
+        maturities of the spreads it is bootstrapped from and held at its last value beyond them
+        (Jarrow and Turnbull, 1995; O'Kane, 2008, ch. 7), bootstrapped from the ICE BofA
+        option-adjusted spreads of US corporate bonds.
 
         Each spread is read as a bond that trades at par: its coupon is the par yield of the
         Treasury zero-coupon curve plus the spread. The hazard rate up to its maturity is
         solved, in maturity order with the earlier ones fixed, so that the bond priced on the
         Treasury curve with that default risk is worth par again, every coupon and the
         principal paid only on survival and the recovery rate times the face value paid at
-        default:
+        default.
 
-        The formula is as follows:
+        The formula for the survival curve is as follows:
 
         - D_s(t) = P(t) * (1 + s_i / 2)^(-2 * t)
         - c_i = 2 * (1 - D_s(T_i)) / sum(D_s(t_k))
         - c_i / 2 * sum(P(t_k) * Q(t_k)) + P(T_i) * Q(T_i) + R * Integral(0, T_i, P(t) * lambda(t) * Q(t)) = 1
         - Q(t) = exp(-sum(j=1..i, lambda_j * max(min(t, T_j) - T_{j-1}, 0)))
 
-        where the third line is solved for the hazard rate lambda_i up to T_i with the earlier ones
-        fixed, D_s is the discount factor of the spread curve, c_i the par coupon, Integral(a, b, f)
-        the integral of f over t from a to b (lambda(t) * Q(t) * dt = -dQ(t)), s_i is the option-adjusted spread of
-        maturity T_i, compounded twice a year as ICE adds it to the semi-annual Treasury rates (an option-adjusted
-        spread is a Z-spread once the call options are taken out), P(t) = (1 + r(t))^(-t) the discount factor of the
-        annually compounded US Treasury zero-coupon curve (see `get_zero_coupon_curve`), t_k the semi-annual coupon
-        dates and R the recovery rate. The default integral is exact on the grid of the curve, hazard rate and coupon
-        dates (ISDA CDS Standard Model). The credit triangle λ ≈ s / (1 - R) of `get_implied_default_probability` is
-        its first-order version.
+        Where the third line is solved for the hazard rate lambda_i up to T_i with the earlier ones fixed, D_s is
+        the discount factor of the spread curve, c_i the par coupon, Integral(a, b, f) the integral of f over t from
+        a to b (lambda(t) * Q(t) * dt = -dQ(t)), s_i is the option-adjusted spread of maturity T_i, compounded twice a
+        year as ICE adds it to the semi-annual Treasury rates (an option-adjusted spread is a Z-spread once the call
+        options are taken out), P(t) = (1 + r(t))^(-t) the discount factor of the annually compounded US Treasury
+        zero-coupon curve, t_k the semi-annual coupon dates and R the recovery rate. The default integral is exact on
+        the grid of the curve, hazard rate and coupon dates (ISDA CDS Standard Model). The credit triangle
+        λ ≈ s / (1 - R) is its first-order version.
 
         By maturity, the curve is bootstrapped from the six maturity buckets of the ICE BofA
         US Corporate Index (investment grade), each taken at its middle: 2, 4, 6, 8.5 and 12.5
@@ -1496,10 +1519,8 @@ class CreditFixedIncome:
         has a single spread and so a flat hazard rate, bootstrapped from a par bond of 7 years;
         the hazard rate moves by less than 0.2% between 5 and 10 years.
 
-        The spreads are the latest up to the end date, and the Treasury curve that of the same
-        day (or the last day before it). Spreads also pay for liquidity and the uncertainty of
-        losses, so these risk-neutral survival probabilities are below those of the default
-        rates observed (see `get_default_rates`).
+        Spreads also pay for liquidity and the uncertainty of losses, so these risk-neutral
+        survival probabilities are below those of the default rates observed.
 
         For more information, see the following sources:
 
@@ -1551,6 +1572,10 @@ class CreditFixedIncome:
             so the end date must lie within them. The hazard rate between two maturities is a
             forward rate of default: where the spreads flatten between two buckets, it falls
             below the hazard rate of the bucket before.
+        - The spreads are the latest up to the end date, and the Treasury curve, that of get_zero_coupon_curve, the
+          one of the same day (or the last day before it).
+        - Related measures: get_implied_default_probability (the credit triangle), get_default_rates,
+          get_credit_default_swap_spread.
 
         As an example:
 
@@ -1608,35 +1633,37 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculates the CDS-equivalent spreads of US corporate credit: the spread a
+        Calculate the CDS-equivalent spreads of US corporate credit: the spread a
         protection buyer would pay each year to insure against a default of an issuer with
         that credit, by maturity or by rating.
 
-        These are the par spreads of credit default swaps on the survival curves the ICE
-        BofA option-adjusted spreads imply (see `get_survival_curve`), which turns the
-        spreads of corporate bonds into CDS spreads.
+        A credit default swap (CDS) insures against the default of an issuer: the protection buyer
+        pays a spread each year, and receives the loss on default. The CDS-equivalent spreads are
+        the par spreads of credit default swaps on the survival curves the ICE BofA option-adjusted
+        spreads imply, which turns the spreads of US corporate bonds into CDS spreads.
 
         The swaps follow the ISDA CDS Standard Model: the premium is paid quarterly on an
         ACT/360 basis, the premium accrued since the last payment is paid on default, and the
         protection pays (1 - R) of the notional at the time of default. The par spread is the
-        premium at which both legs are worth the same:
+        premium at which both legs are worth the same.
 
-        The formula is as follows:
+        The formula for the CDS spread is as follows:
 
         - RPV_01 = sum(tau_k * P(t_k) * Q(t_k)) + 365 / 360 * sum(Integral(t_{k-1}, t_k, (t - t_{k-1}) * P(t) *
           lambda(t) * Q(t)))
         - Protection Leg = (1 - R) * Integral(0, T, P(t) * lambda(t) * Q(t))
         - CDS Spread = Protection Leg / RPV_01
 
-        where RPV_01 is the risky annuity (RPV01), Integral(a, b, f) the integral of f over t from a
+        Where RPV_01 is the risky annuity (RPV01), Integral(a, b, f) the integral of f over t from a
         to b, lambda(t) the hazard rate (lambda(t) * Q(t) * dt = -dQ(t)), tau_k the ACT/360 accrual
-        of the k-th quarter, P(t) = (1 + r(t))^(-t) the
-        discount factor of the annually compounded US Treasury zero-coupon curve, Q(t) the
-        survival probability of the piecewise flat hazard rate curve and R the recovery rate.
-        The integrals are exact on the grid of the curve, hazard rate and premium dates, as in
-        the standard model. The spreads are discounted on the Treasury curve, the curve the
-        option-adjusted spreads are measured over, rather than the swap curve dealers use, and
-        the protection starts today without the standard model's step-in day.
+        of the k-th quarter, P(t) = (1 + r(t))^(-t) the discount factor of the annually compounded US
+        Treasury zero-coupon curve, Q(t) the survival probability of the piecewise flat hazard rate
+        curve and R the recovery rate. The spread is a simple annual rate on that ACT/360 accrual.
+
+        The integrals are exact on the grid of the curve, hazard rate and premium dates, as in the
+        standard model. The spreads are discounted on the Treasury curve, the curve the
+        option-adjusted spreads are measured over, rather than the swap curve dealers use, and the
+        protection starts today without the standard model's step-in day.
 
         The gap between a CDS-equivalent spread and the bond spread at the same maturity is a
         model basis: a bond loses its price less the recovery at default while a CDS pays the
@@ -1651,9 +1678,6 @@ class CreditFixedIncome:
         - Markit (2009). "ISDA CDS Standard Model."
         - Hull, J.C. and White, A. (2000). "Valuing Credit Default Swaps I: No Counterparty
           Default Risk." The Journal of Derivatives, 8(1), 29-40.
-
-        For a single name with spreads or hazard rates of your own, use
-        `cds_model.get_credit_default_swap` and `cds_model.get_cds_implied_hazard_rates`.
 
         Also known as: CDS spread, CDS-equivalent spread, credit default swap premium,
         bond-implied CDS spread.
@@ -1692,6 +1716,9 @@ class CreditFixedIncome:
         Notes:
             ICE licenses only the most recent three years of every ICE BofA series to FRED,
             so the end date must lie within them.
+        - The survival curves are those of get_survival_curve.
+        - For a single name with spreads or hazard rates of your own, use cds_model.get_credit_default_swap and
+          cds_model.get_cds_implied_hazard_rates.
 
         As an example:
 
@@ -1751,33 +1778,31 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves Moody's seasoned corporate bond yields for Aaa (the highest rating) and
+        Retrieve Moody's seasoned corporate bond yields for Aaa (the highest rating) and
         Baa (the lowest investment grade rating) US corporate bonds: what the safest and the
         riskiest investment grade companies pay to borrow, the longest running corporate
         bond yield benchmark there is, daily from 1986 and monthly from 1919.
 
-        The spreads over the 10-year Treasury yield can be returned instead,
-        together with the Baa minus Aaa spread, the classic measure of default risk in the
-        academic literature (e.g. Fama and French, 1989), which widens sharply in recessions.
-        Monthly spreads start in 1953, when the monthly 10-year Treasury yield does.
+        Moody's seasoned corporate bond yields are the yields of US corporate bonds rated Aaa (the
+        highest rating) and Baa (the lowest investment grade rating), which Moody's publishes and
+        FRED (Federal Reserve Bank of St. Louis) republishes. They show what the safest and the
+        riskiest investment grade companies pay to borrow, and are the longest running corporate bond
+        yield benchmark there is, daily from 1986 and monthly from 1919.
 
-        Monthly values are the averages over the month, as Moody's publishes them; weekly
-        values are the yields on the last day of each week (weeks end on Friday).
+        The yields can also be expressed as spreads over the 10-year Treasury yield, together with
+        the Baa minus Aaa spread, the classic measure of default risk in the academic literature
+        (e.g. Fama and French, 1989), which widens sharply in recessions. Monthly spreads start in
+        1953, when the monthly 10-year Treasury yield does.
 
-        The formula of the spreads is as follows:
+        The formula for the spreads is as follows:
 
         - Aaa = Aaa Yield - Treasury Yield_10
         - Baa = Baa Yield - Treasury Yield_10
         - Baa - Aaa = Baa Yield - Aaa Yield
 
-        where Treasury Yield_10 is the 10-year Treasury yield and the last line is the "Baa - Aaa"
-        column.
-
-        Monthly spreads subtract the monthly average 10-year Treasury constant maturity yield; daily
-        spreads are the ones FRED publishes against the daily 10-year yield.
-
-        The data comes from FRED, so a free FRED API key is required. The yields and spreads
-        are returned as decimal fractions (0.0675 for 6.75%).
+        Where Treasury Yield_10 is the 10-year Treasury yield. Monthly spreads subtract the monthly
+        average 10-year Treasury constant maturity yield; daily spreads are the ones FRED publishes
+        against the daily 10-year yield.
 
         Also known as: Moody's Aaa, Moody's Baa, corporate bond yields by rating, default
         spread, credit spread.
@@ -1819,6 +1844,13 @@ class CreditFixedIncome:
         Returns:
             pd.DataFrame: The "Aaa" and "Baa" yields, or as spreads the "Aaa", "Baa" and
             "Baa - Aaa" spreads.
+
+        Notes:
+        - Monthly values are the averages over the month, as Moody's publishes them; weekly values are the yields on
+          the last day of each week (weeks end on Friday).
+        - The last line of the formula is the "Baa - Aaa" column.
+        - The data comes from FRED, so a free FRED API key is required. The yields and spreads are returned as decimal
+          fractions (0.0675 for 6.75%).
 
         As an example:
 
@@ -1890,24 +1922,23 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the credit spread of Gilchrist and Zakrajšek (2012) and its excess bond
-        premium, monthly from 1973, as the Federal Reserve Board updates them. The GZ credit
-        spread is the average spread of US corporate bonds over Treasuries with the same cash
-        flows, built bond by bond from the secondary market. The excess bond premium is the
-        part of that spread that expected defaults do not explain: a measure of investors'
-        appetite for credit risk, and one of the best predictors of economic activity in the
-        literature. The Recession Probability column is the probability of a recession over
-        the next twelve months the premium implies.
+        Retrieve the credit spread of Gilchrist and Zakrajšek (2012) and its excess bond
+        premium, monthly from 1973, as the Federal Reserve Board updates them.
 
-        Gilchrist, S., & Zakrajšek, E. (2012). Credit Spreads and Business Cycle
-        Fluctuations. American Economic Review, 102(4), 1692-1720.
-        https://doi.org/10.1257/aer.102.4.1692
+        The GZ credit spread of Gilchrist and Zakrajšek (2012) is the average spread of US corporate
+        bonds over Treasuries with the same cash flows, built bond by bond from the secondary market.
+        The Federal Reserve Board updates it monthly, from 1973. The excess bond premium is the part
+        of that spread that expected defaults do not explain: a measure of investors' appetite for
+        credit risk, and one of the best predictors of economic activity in the literature. From the
+        premium follows the probability of a recession over the next twelve months.
 
-        The spread and premium are returned as decimal fractions
-        (0.0084 for 0.84 percentage points) and the probability as a fraction (0.108 for
-        10.8%).
+        For more information, see the following sources:
 
-        See definition: https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html
+        - Gilchrist, S., & Zakrajšek, E. (2012). Credit Spreads and Business Cycle
+          Fluctuations. American Economic Review, 102(4), 1692-1720.
+          https://doi.org/10.1257/aer.102.4.1692
+        - Federal Reserve Board, Updating the Recession Risk and the Excess Bond Premium:
+          https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html
 
         Also known as: GZ spread, Gilchrist-Zakrajšek spread, EBP, credit market sentiment.
 
@@ -1935,6 +1966,11 @@ class CreditFixedIncome:
         Returns:
             pd.DataFrame: The "GZ Credit Spread", "Excess Bond Premium" and "Recession
             Probability", indexed by month.
+
+        Notes:
+        - The recession probability is the Recession Probability column.
+        - The spread and premium are returned as decimal fractions (0.0084 for 0.84 percentage points) and the
+          probability as a fraction (0.108 for 10.8%).
 
         As an example:
 
@@ -1985,17 +2021,20 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the composite cost of borrowing for non-financial corporations the European
+        Retrieve the composite cost of borrowing for non-financial corporations the European
         Central Bank publishes monthly from 2003, for the euro area and every member: the
         average interest rate on new bank loans to companies across maturities and loan sizes.
-        Euro area companies borrow mostly from banks rather than in the bond market, which
-        makes this the broadest measure of their cost of credit, and the closest freely
-        available proxy for euro area corporate credit conditions, since euro area corporate
-        bond indices are licensed data.
 
-        The rate is a decimal fraction (0.0377 for 3.77%).
+        The composite cost of borrowing for non-financial corporations is the average interest rate
+        on new bank loans to companies across maturities and loan sizes, which the European Central
+        Bank publishes monthly from 2003 for the euro area and every member. It is an annualised
+        agreed rate: the rate the bank and the company agree on, converted to a rate compounded once
+        a year.
 
-        See definition: https://data.ecb.europa.eu/data/datasets/MIR
+        Euro area companies borrow mostly from banks rather than in the bond market, which makes
+        this the broadest measure of their cost of credit, and the closest freely available proxy
+        for euro area corporate credit conditions, since euro area corporate bond indices are
+        licensed data.
 
         Also known as: cost of borrowing for corporations, euro area lending rate, corporate
         credit cost.
@@ -2026,6 +2065,9 @@ class CreditFixedIncome:
 
         Returns:
             pd.DataFrame: The rate, indexed by month with a column per country.
+
+        Notes:
+        - The rate is a decimal fraction (0.0377 for 3.77%).
 
         As an example:
 
@@ -2084,20 +2126,22 @@ class CreditFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the Composite Indicator of Systemic Stress (CISS) the European Central Bank
+        Retrieve the Composite Indicator of Systemic Stress (CISS) the European Central Bank
         publishes daily for the euro area, its largest members, the United Kingdom, the United
-        States and China, back to 1980 for some. The index combines stress in money, bond,
-        equity and foreign exchange markets and among financial intermediaries into a number
-        between 0 (calm) and 1 (crisis), weighting the segments more heavily when they are
-        stressed at the same time; it peaked in 2008 and in the euro area debt crisis.
+        States and China, back to 1980 for some.
 
-        Hollo, D., Kremer, M., & Lo Duca, M. (2012). CISS - A Composite Indicator of
-        Systemic Stress in the Financial System. ECB Working Paper No. 1426.
+        The Composite Indicator of Systemic Stress (CISS) is an index of financial stress the
+        European Central Bank publishes daily for the euro area, its largest members, the United
+        Kingdom, the United States and China, back to 1980 for some (Hollo, Kremer and Lo Duca,
+        2012). It combines stress in money, bond, equity and foreign exchange markets and among
+        financial intermediaries into a number between 0 (calm) and 1 (crisis), weighting the
+        segments more heavily when they are stressed at the same time. It peaked in 2008 and in the
+        euro area debt crisis.
 
-        Weekly and monthly periods take the index on the last day of
-        each period.
+        For more information, see the following sources:
 
-        See definition: https://data.ecb.europa.eu/data/datasets/CISS
+        - Hollo, D., Kremer, M., & Lo Duca, M. (2012). CISS - A Composite Indicator of
+          Systemic Stress in the Financial System. ECB Working Paper No. 1426.
 
         Also known as: CISS, systemic stress, financial stress, financial conditions.
 
@@ -2128,6 +2172,9 @@ class CreditFixedIncome:
 
         Returns:
             pd.DataFrame: The index, indexed by date with a column per area.
+
+        Notes:
+        - Weekly and monthly periods take the index on the last day of each period.
 
         As an example:
 

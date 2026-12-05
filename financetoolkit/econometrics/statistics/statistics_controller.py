@@ -72,8 +72,8 @@ class StatisticsEconometrics:
         and b_0 the Intercept, the line at the oldest period of the window. The Linear Regression is the line at the
         latest period, the Time Series Forecast the line one period ahead and the Angle is in degrees.
 
-        A price above a rising regression line is read as a confirmed uptrend, and the slope turning negative as the
-        trend of the window turning down.
+        A price above a rising regression line lies above the trend of the window, and a negative slope means the
+        trend of the window points down.
 
         For more information, see the following sources:
 
@@ -757,7 +757,7 @@ class StatisticsEconometrics:
         Where Mean(Close) and StdDev(Close) are the mean and the sample standard deviation (ddof=1) of the full
         history or of every rolling window.
 
-        Mean-reversion strategies read large absolute values as stretched prices.
+        A large absolute value marks a price far from its average.
 
         Referenced against:
         - pandas-ta-classic, zscore: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/zscore.py#L12
@@ -1116,8 +1116,8 @@ class StatisticsEconometrics:
         information theory (Shannon, 1948) and from the study of physiological signals such as heart rate and EEG, where
         they tell regular rhythms from irregular ones; López de Prado (2018) applies them to financial series as
         features of how much structure the returns hold. They differ in what they count: matching stretches of values,
-        the order of values, the spread of the power spectrum, or the symbols of encoded returns. On daily returns,
-        which are close to noise, most entropies sit near their maximum, so they are of most use to compare assets or
+        the order of values, the spread of the power spectrum, or the symbols of encoded returns. On returns that are
+        close to noise, the entropies sit near their maximum, so they are of most use to compare assets or
         periods with each other, such as a rolling value over time, rather than as an absolute level.
 
         The Sample Entropy (SampEn) of Richman and Moorman (2000) is the negative logarithm of the conditional
@@ -1145,8 +1145,8 @@ class StatisticsEconometrics:
         no two templates match, as in a very short series, it is undefined.
 
         The Approximate Entropy (ApEn) of Pincus (1991) is the average logarithmic likelihood that stretches of m values
-        that are alike stay alike at the next value. It was the first regularity statistic built for the short and noisy
-        series of clinical data, where the entropies of dynamical systems theory need far more observations.
+        that are alike stay alike at the next value. It was built for the short and noisy series of clinical data, where
+        the entropies of dynamical systems theory need far more observations.
 
         The formula for the Approximate Entropy first sets the tolerance r, a multiple c of the sample standard
         deviation of the series x (c is 0.2 by default):
@@ -1580,8 +1580,8 @@ class StatisticsEconometrics:
         distinct symbols for the sigma encoding.
 
         Normalized, the complexity approaches 1 for independent, equally likely symbols and falls towards 0 for a
-        regular series, so on daily returns it is mostly close to 1 and of use to compare assets or periods with each
-        other.
+        regular series, so on returns that are close to noise it is close to 1 and of use to compare assets or periods
+        with each other.
 
         For more information, see the following sources:
 
@@ -1633,7 +1633,7 @@ class StatisticsEconometrics:
         - Each asset is measured over the dates it has a value. With `rolling`, the first value
           needs a full window of data from the start date.
         - It equals antropy's lziv_complexity of the same symbols; antropy leaves the encoding to
-          the user (often above or below the median, which for returns is close to the sign).
+          the user (such as above or below the median, which for returns is close to the sign).
 
         As an example:
 
@@ -1815,7 +1815,8 @@ class StatisticsEconometrics:
 
         The spectral density splits the variance of a series over frequencies, from slow cycles (a frequency near 0) to
         the fastest one that can be seen, a cycle of two periods (0.5). A frequency f is a cycle of 1 / f periods: 0.25
-        on quarterly data is a yearly season, and 0.02 to 0.17 on quarterly data the business cycle of 1.5 to 12 years.
+        on quarterly data is a yearly season, and 0.03 to 0.17 on quarterly data the business cycle of 1.5 to 8 years
+        (6 to 32 quarters, Baxter and King, 1999).
         Returns without memory have a flat density, as white noise has the same power at every frequency; a peak at a
         frequency shows a cycle, and a density that rises towards 0 shows persistence. Where the autocorrelation
         function shows the dependence of a series lag by lag, the spectral density shows it cycle by cycle.
@@ -1864,6 +1865,8 @@ class StatisticsEconometrics:
         - Periodogram, Welch Method: Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
         - Periodogram: Schuster, A. (1898). "On the investigation of hidden periodicities with application to a supposed
         26 day period of meteorological phenomena." Terrestrial Magnetism, 3(1), 13-41.
+        - Periodogram, Welch Method: Baxter, M. and King, R.G. (1999). "Measuring Business Cycles: Approximate
+        Band-Pass Filters for Economic Time Series." The Review of Economics and Statistics, 81(4), 575-593.
         - Welch Method: Welch, P.D. (1967). "The use of fast Fourier transform for the estimation of power spectra: A
         method based on time averaging over short, modified periodograms." IEEE Transactions on Audio and
         Electroacoustics, 15(2), 70-73.
@@ -1997,6 +2000,9 @@ class StatisticsEconometrics:
         - Granger, C.W.J. and Hatanaka, M. (1964). "Spectral Analysis of Economic Time Series."
           Princeton University Press.
         - Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
+        - Welch, P.D. (1967). "The use of fast Fourier transform for the estimation of power spectra: A method based
+          on time averaging over short, modified periodograms." IEEE Transactions on Audio and Electroacoustics,
+          15(2), 70-73.
 
         Also known as: spectral coherence, coherency, squared coherence, cross-spectrum, cross-spectral analysis,
         phase spectrum, lead-lag by frequency.

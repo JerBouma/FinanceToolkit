@@ -259,6 +259,8 @@ class DrawdownRisk:
 
         - Goldberg, L.R. and Mahmoud, O. (2017). "Drawdown: From Practice to Theory and Back Again." Mathematics
         and Financial Economics, 11(3), 275-297.
+        - Rockafellar, R.T. and Uryasev, S. (2002). "Conditional Value-at-Risk for General Loss
+        Distributions." Journal of Banking & Finance, 26(7), 1443-1471.
 
         Also known as: CED, conditional expected drawdown, expected maximum drawdown in the tail.
 
@@ -694,8 +696,8 @@ class DrawdownRisk:
 
         The Maximum Drawdown is a single-path statistic: it depends entirely on the window chosen, so a figure over a
         window that includes a market crash and one over a window that starts after it are not comparable. It says how
-        deep the worst fall was, not how long it lasted, which is why it is usually read together with the drawdown
-        duration and recovery time, and it underlies return-to-risk ratios such as the Calmar ratio.
+        deep the worst fall was, not how long it lasted, so read it together with the drawdown duration and recovery
+        time. It underlies return-to-risk ratios such as the Calmar ratio.
 
         For more information, see the following sources:
 

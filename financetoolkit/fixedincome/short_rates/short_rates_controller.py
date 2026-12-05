@@ -105,6 +105,8 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
           Journal of Financial Economics, 5(2), 177-188.
         - Cox, J.C., Ingersoll, J.E. and Ross, S.A. (1985). "A Theory of the Term Structure
           of Interest Rates." Econometrica, 53(2), 385-407.
+        - Feller, W. (1951). "Two Singular Diffusion Problems." Annals of Mathematics, 54(1),
+          173-182.
 
         Also known as: short rate model, mean reversion of interest rates, Vasicek model, CIR
         model, equilibrium term structure model.
@@ -276,10 +278,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
 
         The simulated short rates are continuously compounded, the rate these models describe.
 
-        For more information, see the following paper:
+        For more information, see the following sources:
 
         - Hull, J. and White, A. (1990). "Pricing Interest-Rate-Derivative Securities." The
           Review of Financial Studies, 3(4), 573-592.
+        - Glasserman, P. (2003). "Monte Carlo Methods in Financial Engineering." Springer,
+          sections 3.3 and 3.4.
 
         Also known as: interest rate simulation, Hull-White model, Monte Carlo short rate,
         interest rate scenarios.
@@ -552,7 +556,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         Notes:
         - One factor moves the whole curve, so the model ties the volatilities of all
           expiries and tenors to two parameters; fitted to the history of a short rate it
-          does not match the volatilities that swaption markets quote.
+          need not match the volatilities that swaption markets quote.
         - CIR++ needs a rate above zero throughout the calibration period (see
           `get_short_rate_model`), and the Feller Ratio there shows whether its process stays
           away from zero.

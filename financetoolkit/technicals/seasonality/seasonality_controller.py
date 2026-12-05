@@ -51,19 +51,25 @@ class SeasonalityTechnicals:
         Calculate the seasonality of every ticker's returns: the average return per calendar month or per day of the
         week.
 
-        Seasonality is the tendency of returns to differ with the time of year or the day of the week. Well-known
-        examples are the January effect and the "sell in May" pattern. Averaging the returns of a ticker per
-        calendar month or per weekday shows whether such a pattern exists, and the median, the hit rate (the share
-        of positive returns), the t-statistic of the average and the number of observations show how much it can be
-        trusted.
+        Seasonality is the tendency of returns to differ with the time of year or the day of the week. Examples
+        are the January effect (Rozeff and Kinney, 1976) and the "sell in May" pattern (Bouman and Jacobsen, 2002).
+        Averaging the returns of a ticker per calendar month or per weekday shows whether such a pattern exists, and the
+        median, the hit rate (the share of positive returns), the t-statistic of the average and the number of
+        observations show how much it can be trusted.
 
-        A pattern needs many years and a t-statistic well above 2 before it says much, and even then it can fade
-        once it is widely traded on.
+        A pattern needs many years and a high t-statistic before it says much, and even then it can fade once it is
+        published (McLean and Pontiff, 2016).
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Heston, S.L. and Sadka, R. (2008). "Seasonality in the Cross-Section of Stock
           Returns." Journal of Financial Economics, 87(2), 418-445.
+        - Rozeff, M.S. and Kinney, W.R. (1976). "Capital Market Seasonality: The Case of Stock Returns." Journal of
+          Financial Economics, 3(4), 379-402.
+        - Bouman, S. and Jacobsen, B. (2002). "The Halloween Indicator, 'Sell in May and Go Away': Another Puzzle."
+          American Economic Review, 92(5), 1618-1635.
+        - McLean, R.D. and Pontiff, J. (2016). "Does Academic Research Destroy Stock Return Predictability?" The
+          Journal of Finance, 71(1), 5-32.
 
         Also known as: seasonality, monthly seasonality, day of the week effect, January
         effect, calendar anomalies.
@@ -173,8 +179,8 @@ class SeasonalityTechnicals:
         independent returns of equal variance while daily returns cluster in volatility and are autocorrelated.
 
         - Day-of-week effect: the average return per weekday from a regression on a dummy per weekday, and the
-          joint test of whether all weekdays share one average (French, 1980; Gibbons and Hess, 1981). The
-          Monday effect, a lower return over the weekend, was strong in US stocks until the 1980s.
+          joint test of whether all weekdays share one average (French, 1980; Gibbons and Hess, 1981). French
+          (1980) found a lower return over the weekend, the Monday effect, in US stocks from 1953 to 1977.
         - Turn-of-the-month effect: the average return of the last trading day of a month and the first three of
           the next against the other days (Ariel, 1987; Lakonishok and Smidt, 1988), which once held most of the
           month's return.
@@ -221,6 +227,8 @@ class SeasonalityTechnicals:
           The Journal of Finance, 45(5), 1611-1626.
         - Newey, W.K. and West, K.D. (1987). "A Simple, Positive Semi-Definite, Heteroskedasticity and
           Autocorrelation Consistent Covariance Matrix." Econometrica, 55(3), 703-708.
+        - Newey, W.K. and West, K.D. (1994). "Automatic Lag Selection in Covariance Matrix Estimation." The Review
+          of Economic Studies, 61(4), 631-653.
 
         Referenced against:
         - statsmodels, OLS (HAC covariance and f_test): https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
@@ -352,8 +360,9 @@ class SeasonalityTechnicals:
         tickers outperform and by how much.
 
         Relative strength compares the price performance of a ticker with that of a benchmark or of other tickers.
-        Relative strength investing buys what has been outperforming, the momentum effect that has held across
-        markets and decades. It is measured in three common ways:
+        Relative strength investing buys what has been outperforming, the momentum effect that Jegadeesh and
+        Titman (1993) found in US stocks and Asness, Moskowitz and Pedersen (2013) across markets and asset
+        classes. It is measured in three ways:
 
         - Relative Strength: the price divided by the Benchmark's, set to 1 on the first date.
           It rises while the ticker outperforms the Benchmark.
@@ -364,7 +373,7 @@ class SeasonalityTechnicals:
           weighing most (the 3, 6, 9 and 12-month returns weighted 0.4, 0.2, 0.2 and
           0.2), ranked against the other tickers from 1 (weakest) to 99 (strongest), from daily
           prices. Investor's Business Daily publishes the original rating with a proprietary
-          formula; this weighting is its common public approximation. Tickers with the same
+          formula; this weighting is a public approximation of it. Tickers with the same
           score share the highest rank among them, so the rating reads as the share of the
           other tickers outperformed or matched and tied leaders both rate 99. It needs many
           tickers to be meaningful, such as the constituents of an index.
@@ -373,6 +382,8 @@ class SeasonalityTechnicals:
 
         - Jegadeesh, N. and Titman, S. (1993). "Returns to Buying Winners and Selling Losers:
           Implications for Stock Market Efficiency." The Journal of Finance, 48(1), 65-91.
+        - Asness, C.S., Moskowitz, T.J. and Pedersen, L.H. (2013). "Value and Momentum Everywhere." The Journal of
+          Finance, 68(3), 929-985.
         - Weinstein, S. (1988). "Stan Weinstein's Secrets for Profiting in Bull and Bear
           Markets." Dow Jones-Irwin.
         - O'Neil, W.J. (1988). "How to Make Money in Stocks." McGraw-Hill.

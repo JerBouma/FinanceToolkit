@@ -363,9 +363,8 @@ class DistributionRisk:
         Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
         denominator). This is the bias-adjusted sample excess kurtosis (G2) of pandas and Excel's KURT.
 
-        Daily stock returns typically show an excess kurtosis of several points, and within a single year one
-        exceptional day (an earnings shock, a market-wide gap) can push it above 10, so a high value often reflects one
-        event rather than a persistently fat-tailed distribution.
+        Within a single year one exceptional day (an earnings shock, a market-wide gap) can push the kurtosis of daily
+        returns far up, so a high value can reflect one event rather than a persistently fat-tailed distribution.
 
         Also known as: tail heaviness, fat tails, leptokurtosis.
 
@@ -514,12 +513,12 @@ class DistributionRisk:
         infinite, so with a tail index below 4 the kurtosis does not exist and below 2 not even the variance. For
         daily stock returns the tail index typically lies between about 2 and 5 (Cont, 2001), while the normal
         distribution has an infinite tail index. Every estimate depends on k: a small k is noisy and a large k pulls
-        in returns from the centre of the distribution, so practitioners plot the estimate against a range of k (a
-        Hill plot) and read it where it is stable.
+        in returns from the centre of the distribution, so the estimate is plotted against a range of k (a Hill plot)
+        and read where it is stable.
 
         The Hill Estimator, introduced by Bruce Hill in 1975, is the maximum likelihood estimator of the shape of a
         power-law tail: the average log distance of the k largest losses from the threshold where the tail starts. It
-        is the most widely used and, for a heavy tail, the most precise of the three estimators, but it assumes a
+        is, for a heavy tail, the most precise of the three estimators, but it assumes a
         positive shape and changes when all returns are shifted by a constant.
 
         The formula for the Hill Estimator starts from the shape of the tail, the average log ratio of the k largest
@@ -1281,20 +1280,20 @@ class DistributionRisk:
         is mean-reverting, trending, or a random walk.
 
         The Hurst Exponent (H) measures the long-term memory of a series: whether a move tends to be followed by a
-        move in the same direction or by a reversal. Harold Edwin Hurst found it in the yearly floods of the Nile,
-        whose wet and dry years cluster more than independent years would, and Benoit Mandelbrot carried it over to
-        prices. Each method measures how fast some spread of the price path grows with the horizon: for a random walk
-        it grows with the square root of the horizon, which gives H = 0.5. The Hurst Exponent is interpreted as
+        move in the same direction or by a reversal. Hurst (1951) found it in the yearly floods of the Nile, whose wet
+        and dry years cluster more than independent years would, and Peters (1994) applied it to prices. Each method
+        measures how fast some spread of the price path grows with the horizon: for a random walk it grows with the square
+        root of the horizon, which gives H = 0.5. The Hurst Exponent is interpreted as
         follows:
 
         - H < 0.5: the series is mean-reverting (anti-persistent).
         - H = 0.5: the series is a random walk (no memory).
         - H > 0.5: the series is trending (persistent).
 
-        For liquid stocks the estimate is usually close to 0.5, and from daily data over short horizons it describes
-        short-term behaviour only. A value slightly away from 0.5 over a few years is usually within the estimation
-        noise rather than evidence of a tradable pattern, so the exponent is mostly of use to compare assets with each
-        other or a rolling estimate over time.
+        From daily data over short horizons it describes short-term behaviour only. Lo (1991) found little evidence of
+        long memory in stock returns once short-term dependence is allowed for, and a value slightly away from 0.5
+        over a few years can be estimation noise rather than evidence of a tradable pattern, so the exponent is mostly of
+        use to compare assets with each other or a rolling estimate over time.
 
         The Generalized Hurst Exponent of Di Matteo, Aste and Dacorogna (2005) measures how the q-th moment of the
         price changes grows with the horizon over which they are measured. With q = 2 it is the scaling of the
@@ -1319,10 +1318,10 @@ class DistributionRisk:
         H(2) above 0.5 is a trending and below 0.5 a mean-reverting price. For fat-tailed returns H(1) above H(2)
         points to multifractality: small and large moves scale differently (Di Matteo, 2007).
 
-        The Rescaled Range Analysis (R/S analysis) is the original method of Hurst (1951), applied to prices by
-        Mandelbrot and Wallis (1969) and Peters (1994). It measures how far the cumulative sum of the returns wanders
-        from its trend within a window, in units of the standard deviation of the window, and how that range grows
-        with the length of the window.
+        The Rescaled Range Analysis (R/S analysis) is the original method of Hurst (1951), studied further by
+        Mandelbrot and Wallis (1969) and applied to prices by Peters (1994). It measures how far the cumulative sum of the
+        returns wanders from its trend within a window, in units of the standard deviation of the window, and how that
+        range grows with the length of the window.
 
         The formula for the Rescaled Range Analysis starts from the profile of a window of n log returns x: the
         cumulative sum of their deviations from the window mean, for k = 1, ..., n:
@@ -1578,9 +1577,9 @@ class DistributionRisk:
         travels. A straight line has a dimension of 1 and a path so jagged that it fills the plane a dimension of 2; a
         price path lies in between. For a self-affine path the dimension is 2 - H, with H the Hurst exponent, so a
         random walk has a dimension of 1.5, a trending path a lower and a mean-reverting path a higher one. The
-        measures come from the analysis of physiological signals (EEG and other waveforms) and work on the log prices
-        of N periods. Price paths are close to random walks, so the dimensions are mostly of use to compare assets
-        with each other or a rolling estimate over time.
+        measures come from the analysis of irregular time series and waveforms (Katz and Petrosian from EEG and other
+        physiological signals) and work on the log prices of N periods. The dimensions are mostly of use to compare
+        assets with each other or a rolling estimate over time.
 
         The Higuchi Fractal Dimension (HFD), introduced by Tomoyuki Higuchi in 1988 for irregular time series,
         measures how the length of the path grows as it is measured with a finer step. Halving the step leaves the
@@ -1768,8 +1767,8 @@ class DistributionRisk:
         Norm(X_i - X_j) < r, so C(r) is the share of the M * (M - 1) / 2 pairs of vectors closer than r, Norm the
         Euclidean norm and Slope(y, x) the least squares slope of y on x over the radii.
 
-        Daily returns behave mostly like noise, so a value well below the embedding dimension is the exception, and
-        comparing several embedding dimensions shows whether the dimension levels off.
+        A value well below the embedding dimension points to a low-dimensional process, and comparing several
+        embedding dimensions shows whether the dimension levels off.
 
         For more information, see the following sources:
 
@@ -1871,8 +1870,8 @@ class DistributionRisk:
         a fixed number of periods apart, which by Takens' theorem trace out a path with the same exponents as the
         underlying system.
 
-        A positive largest exponent points to chaos, a value around 0 or below to a regular process. For noise, such
-        as daily returns, the estimate is not 0 but depends on the embedding, so the exponent is mostly of use to
+        A positive largest exponent points to chaos, a value around 0 or below to a regular process. For noise the
+        estimate is not 0 but depends on the embedding, so the exponent is mostly of use to
         compare assets or periods with each other rather than as a test for chaos.
 
         The Rosenstein Lyapunov Exponent, from the method of Rosenstein, Collins and De Luca (1993), estimates the
@@ -2068,9 +2067,9 @@ class DistributionRisk:
         fall below it on average (the downside potential, the expected shortfall below the target), order 2
         the downside variance behind the Sortino Ratio and higher orders the weight of the extreme losses.
 
-        Investors who care about losses rather than about deviations in either direction use partial moments in
-        place of the variance, and the ratio of an upper to a lower partial moment is the Omega Ratio (order 1)
-        and the Upside Potential Ratio's building block.
+        Fishburn (1977) puts a lower partial moment in place of the variance for investors who care about losses
+        rather than about deviations in either direction, and the ratio of an upper to a lower partial moment is the Omega
+        Ratio (order 1) and the Upside Potential Ratio's building block.
 
         The formula for the Lower and Upper Partial Moments is as follows:
 
@@ -3243,8 +3242,8 @@ class DistributionRisk:
 
         The Skewness-Kurtosis Ratio (Bacon 2008) divides the skewness by the kurtosis, combining the two shape
         statistics an investor in fat-tailed assets cares about into one number. A positive skew is attractive and fat
-        tails are not, so a higher ratio is better. It is used to rank funds whose returns are far from normal, where
-        the Sharpe Ratio's reliance on the standard deviation misleads.
+        tails are not, so a higher ratio is better. It is meant for funds whose returns are far from normal, where the
+        Sharpe Ratio's reliance on the standard deviation misleads.
 
         The formula for the Skewness-Kurtosis Ratio is as follows:
 

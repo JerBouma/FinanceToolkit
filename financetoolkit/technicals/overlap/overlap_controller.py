@@ -513,7 +513,7 @@ class OverlapTechnicals:
         their trend.
 
         A moving average smooths the price by averaging it over the last n periods, so that the trend shows through
-        the noise of single periods. It is the oldest and most widely used trend indicator: the direction of the
+        the noise of single periods. The direction of the
         average shows the direction of the trend, the price above (below) it an uptrend (downtrend), and other
         indicators, from the MACD to the Bollinger Bands, are built on it. Every moving average trades smoothness
         against lag: the more periods it averages, the smoother it is and the later it turns after the price. The
@@ -2756,7 +2756,7 @@ class OverlapTechnicals:
         Pivot points are price levels that floor traders worked out before the open from the high, low and close of
         the period before: a pivot point, the balance of the previous period, and levels of resistance above and
         support below it where the price is likely to stall or turn. Because everyone can calculate them the same way,
-        many traders watch the same levels. The methods differ in which prices make up the
+        every trader gets the same levels. The methods differ in which prices make up the
         pivot and how far apart they place the levels.
 
         The central pivot range adds a zone around the pivot point P of each method, from the middle of the previous

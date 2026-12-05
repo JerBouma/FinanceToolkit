@@ -1003,8 +1003,8 @@ class Performance:
         Beta is the slope of an asset's returns on those of the market: the part of its risk that comes from moving
         with the market as a whole. In the Capital Asset Pricing Model (CAPM) of Sharpe, Lintner and Mossin this is the
         only risk that earns a premium, because the rest disappears in a diversified portfolio, so Beta sets the return
-        investors require and enters the cost of equity. The market is the benchmark, typically a broad index such as
-        the S&P 500.
+        investors require and enters the cost of equity. The market is the benchmark, a broad index such as the S&P
+        500.
 
         Beta is read against 1, the benchmark's own Beta: above 1 the asset tends to amplify market moves, below 1 to
         dampen them, and a negative Beta means it tends to move against the market. A Beta close to zero can come from
@@ -1023,13 +1023,13 @@ class Performance:
         Where R_a are the returns of the asset and R_m those of the benchmark over the same dates, for example the
         daily returns within a year for a yearly Beta. Each period's Beta comes from the daily returns within that
         period, so a yearly figure rests on about 250 observations and can swing with a single turbulent month; monthly
-        returns over a rolling window of 36 give a steadier estimate for cost of capital work. A stock that trades
+        returns over a rolling window of 36 give a steadier estimate. A stock that trades
         thinly or reacts to the market a day late gets too low an Ordinary Least Squares Beta, as part of its reaction
         falls on the next day.
 
         The Blume Adjusted Beta pulls the Ordinary Least Squares Beta a third of the way towards 1. Blume (1971)
         found that Betas estimated in one window drift towards 1 in the next, about a third of the way, as an extreme
-        estimate is partly noise. The adjustment forecasts that drift, and is the adjusted Beta that Bloomberg reports.
+        estimate is partly noise. The adjustment forecasts that drift.
 
         The formula for the Blume Adjusted Beta is as follows:
 
@@ -1176,6 +1176,8 @@ class Performance:
         under Conditions of Risk." Journal of Finance, 19(3), 425-442.
         - Ordinary Least Squares Beta: Lintner, J. (1965). "The Valuation of Risk Assets and the Selection of Risky
         Investments in Stock Portfolios and Capital Budgets." Review of Economics and Statistics, 47(1), 13-37.
+        - Ordinary Least Squares Beta: Mossin, J. (1966). "Equilibrium in a Capital Asset Market." Econometrica, 34(4),
+        768-783.
 
         Also known as:
         - Ordinary Least Squares Beta: OLS Beta, Beta, market beta, CAPM beta, market sensitivity, systematic risk
@@ -1519,13 +1521,13 @@ class Performance:
         Calculate the Capital Asset Pricing Model (CAPM): the return an asset should have earned given
         its Beta and what the market returned, the yardstick its actual return is judged against.
 
-        The Capital Asset Pricing Model (CAPM) is a widely used financial model that determines the expected return
+        The Capital Asset Pricing Model (CAPM) is a financial model that determines the expected return
         of an investment, such as a stock or a portfolio of stocks, from its systematic risk and the prevailing
         risk-free rate. It shows how an asset should be priced to offer an appropriate rate of return for its level
         of risk compared to the overall market, and rests on the following key components:
 
             - Risk-Free Rate (Rf): This is the theoretical return an investor could earn from an investment
-            with no risk of financial loss. It is typically based on the yield of a government bond.
+            with no risk of financial loss. The Toolkit takes it from the yield of a government bond.
             - Market Risk Premium (Rm - Rf): This represents the additional return that investors expect
             to earn for taking on the risk of investing in the overall market as opposed to a risk-free asset.
             It is calculated as the difference between the expected return of the market (Rm) and the risk-free
@@ -1544,8 +1546,8 @@ class Performance:
 
         The CAPM here uses the benchmark's realised return of each period, so the result is the return the asset
         should have earned given what the market actually did. That makes it a yardstick for Jensen's Alpha rather
-        than a forward-looking expected return. For a cost of equity, practitioners use an expected market risk
-        premium instead of the realised one together with a longer-run Beta. In periods in which the benchmark
+        than a forward-looking expected return. A cost of equity needs an expected market risk premium instead of
+        the realised one. In periods in which the benchmark
         returns less than the risk-free rate, a high-Beta asset gets a lower required return than a low-Beta one.
 
         Also known as: CAPM, expected return model, required return for Jensen's alpha.
@@ -1769,8 +1771,8 @@ class Performance:
         French model runs a linear regression and reads the exposure to each factor from its R-squared or slope,
         this measure takes the correlation instead.
 
-        To assess the exposure or influence of a stock to external factors, the R-squared (R²) or the Beta is often
-        preferable, because it explicitly measures how well the factors explain the stock's returns. A higher R²
+        To assess the exposure or influence of a stock to external factors, the R-squared (R²) or the Beta is more
+        direct, because it explicitly measures how well the factors explain the stock's returns. A higher R²
         means the stock's returns are more closely related to the factors, so the factors have a greater influence
         on its performance. The results are closely related and tend to point in the same direction, so the
         correlations can serve as well, depending on the level of accuracy required.
@@ -2129,8 +2131,8 @@ class Performance:
         historical data, which uses the risk-free rate the Toolkit is initialised with.
 
         The slopes show how much influence each factor has on a stock and how much of its return each explains. The
-        market factor (Mkt-RF) generally has a high slope, as it is the main factor that explains a stock's return
-        (as in the CAPM), while the other factors can differ greatly from one stock to another.
+        market factor (Mkt-RF) is the one factor of the CAPM, while the other factors can differ greatly from one
+        stock to another.
 
         The other slopes are read as tilts: a positive HML slope is a value tilt and a negative one a growth tilt, a
         negative SMB slope marks a large-cap profile, and RMW and CMA show exposure to profitable and conservatively
@@ -2154,8 +2156,12 @@ class Performance:
         - Excess Return = Intercept + Beta_1 * MKT + Beta_2 * ME + Beta_3 * IA + Beta_4 * ROE + Beta_5 * EG +
           Residuals
 
-        For more information about the q-factor models, see the following papers:
+        For more information, see the following papers:
 
+        - Fama, E.F. and French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds." Journal of
+        Financial Economics, 33(1), 3-56.
+        - Fama, E.F. and French, K.R. (2015). "A Five-Factor Asset Pricing Model." Journal of Financial Economics,
+        116(1), 1-22.
         - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach." Review of
         Financial Studies, 28(3), 650-705.
         - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with Expected Growth."
@@ -3064,8 +3070,8 @@ class Performance:
         Beta explains.
 
         Alpha is the part of a return that the benchmark does not explain: what an investment earned above or below what
-        holding the benchmark would have given. Investors pay active managers for it, as anyone can hold the benchmark
-        cheaply, so it is the usual measure of whether stock selection or timing added value. The measures differ in what
+        holding the benchmark would have given. As the benchmark itself can be held passively, Alpha measures whether
+        stock selection or timing added value. The measures differ in what
         they take as the return the investment should have earned: the benchmark's own return, or the return the
         Capital Asset Pricing Model (CAPM) expects for the investment's market risk. A positive Alpha means the
         investment outperformed on that measure, a negative one that it underperformed. One period of outperformance is
@@ -3558,11 +3564,10 @@ class Performance:
         A risk-adjusted return puts the return of an investment next to the risk taken to earn it, so that a calm and a
         volatile asset can be compared: a higher return is only worth more if it does not come with more than
         proportionally more risk. Sharpe (1966) first ranked mutual funds this way, with the standard deviation as the
-        measure of risk, and his ratio became the most widely quoted measure of risk-adjusted performance. The
-        standard deviation treats every return as drawn from the same normal distribution, independent of the one
-        before. Real returns are skewed, fat-tailed and often serially correlated, and a ratio estimated from a few
-        years of data is uncertain, so the variants correct the ratio for the shape of the returns, for their serial
-        correlation or for the uncertainty of the estimate.
+        measure of risk. The standard deviation treats every return as drawn from the same normal distribution,
+        independent of the one before. Returns can be skewed, fat-tailed and serially correlated, and a ratio estimated
+        from a few years of data is uncertain, so the variants correct the ratio for the shape of the returns, for their
+        serial correlation or for the uncertainty of the estimate.
 
         The Sharpe Ratio is the average excess return of an asset over the risk free rate divided by the standard
         deviation of that excess return: the excess return per unit of total volatility. Sharpe called it the
@@ -4130,6 +4135,8 @@ class Performance:
         17(4), 27-31.
         - Sortino Ratio: Sortino, F.A., & Price, L.N. (1994). "Performance Measurement in a Downside Risk
         Framework." Journal of Investing, 3(3), 59-64.
+        - Adjusted Sortino Ratio: Schwager, J.D. (2012). "Hedge Fund Market Wizards: How Winning Traders Win." John
+        Wiley & Sons.
         - Smart Sortino Ratio: Lo, A.W. (2002). "The Statistics of Sharpe Ratios." Financial Analysts Journal, 58(4),
         36-52.
         - Probabilistic Sortino Ratio, Probabilistic Adjusted Sortino Ratio: Bailey, D.H., & López de Prado, M. (2012).
@@ -4694,6 +4701,11 @@ class Performance:
 
         Similar to the Sharpe Ratio, a higher UPI is better than a lower one, since investors prefer more return for
         less risk.
+
+        For more information, see the following source:
+
+        - Martin, P.G., & McCann, B.B. (1989). "The Investor's Guide to Fidelity Funds." John Wiley & Sons (the
+        Ulcer Index and the Ulcer Performance Index).
 
         Also known as: UPI, Martin ratio.
 
@@ -5896,7 +5908,7 @@ class Performance:
         Tracking Error, how consistently it beats the benchmark.
 
         The Information Ratio (IR) quantifies how much active return a portfolio generates per unit of the
-        volatility of that active return, its Tracking Error. It is commonly used to evaluate the skill of a
+        volatility of that active return, its Tracking Error. It is used to evaluate the skill of a
         portfolio manager in generating returns beyond what would be expected based on the risk taken: a manager who
         beats the benchmark by a little every period scores higher than one who beats it by the same amount on
         average with large swings.
@@ -6060,8 +6072,8 @@ class Performance:
         volatile the returns within the up periods were.
 
         The Upside Capture Ratio is read together with the Downside Capture Ratio: an upside capture above the
-        downside capture means the asset kept more of the benchmark's gains than of its losses, which is what
-        defensive and low-volatility strategies aim for even with both ratios below 1.
+        downside capture means the asset kept more of the benchmark's gains than of its losses, even with both ratios
+        below 1.
 
         For more information, see the following sources:
 
@@ -7305,7 +7317,7 @@ class Performance:
         With one regressor this is the squared correlation with the benchmark. An R-squared close to 1 means the
         asset moves almost entirely with the market, so its Beta and Alpha describe it well; a low R-squared
         means most of its risk is its own (the specific risk of the risk decomposition), and a Beta or Treynor
-        ratio says little about it. Funds that hug their index have an R-squared above 0.95.
+        ratio says little about it.
 
         For more information, see the following source:
 
@@ -9850,13 +9862,15 @@ class Performance:
 
         The frequency of the returns sets the number of observations: yearly returns over five years give only a
         handful of points per pair, which makes the correlations close to meaningless, so monthly or weekly returns
-        over the same span are the usual choice for diversification and portfolio work. Correlations between risky
-        assets tend to rise in sell-offs, so a matrix estimated over a calm stretch understates how much assets fall
-        together when it matters.
+        over the same span give more observations. Correlations between equity markets rise in bear markets (Longin
+        and Solnik, 2001), so a matrix estimated over a calm stretch understates how much assets fall together when it
+        matters.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
+        - Longin, F. and Solnik, B. (2001). "Extreme Correlation of International Equity Markets." The Journal of
+        Finance, 56(2), 649-676.
 
         Referenced against:
         - PyPortfolioOpt, cov_to_corr: https://pyportfolioopt.readthedocs.io/en/latest/RiskModels.html#pypfopt.risk_models.cov_to_corr
@@ -10308,6 +10322,10 @@ class Performance:
         diversified portfolio of the same total risk would not have. Selectivity plus
         Diversification equals Jensen's Alpha.
 
+        For more information, see the following paper:
+
+        - Fama, E.F. (1972). "Components of Investment Performance." Journal of Finance, 27(3), 551-567.
+
         Also known as: Fama's Net Selectivity, Fama performance decomposition.
 
         Shares similar logic:
@@ -10646,6 +10664,11 @@ class Performance:
         Where ES_right(alpha) is the average of the best alpha fraction of returns and ES_left(alpha) the average
         magnitude of the worst alpha fraction of returns. A ratio above 1 indicates that the average size of
         extreme gains outweighs the average size of extreme losses.
+
+        For more information, see the following paper:
+
+        - Biglova, A., Ortobelli, S., Rachev, S.T. and Stoyanov, S. (2004). "Different Approaches to Risk Estimation
+        in Portfolio Theory." The Journal of Portfolio Management, 31(1), 103-112.
 
         Also known as: R-Ratio.
 
@@ -12976,7 +12999,7 @@ class Performance:
         stock's returns that the Fama and French three factors do not explain, standardized by its volatility.
 
         Ordinary momentum buys the stocks that did well, which tilts it towards whatever factors did well, and it
-        crashed when those factors reversed (as in 2009). Ranking on the residual returns of a factor model removes
+        suffers when those factors reverse. Ranking on the residual returns of a factor model removes
         these exposures: in the paper residual momentum earned about the same return as ordinary momentum with
         about half the volatility, and its profits were stable over the business cycle.
 
@@ -13114,7 +13137,7 @@ class Performance:
 
         Pastor and Stambaugh measure market liquidity as the average order flow reversal of stocks (how much of a
         day's volume-signed return reverses the next day) and take its unexpected changes as the liquidity
-        factor. Stocks whose returns fall when liquidity dries up, as it did in 1987, 1998, 2008 and March 2020,
+        factor. Stocks whose returns fall when liquidity dries up, as it did in October 1987 and in 1998,
         are risky for investors who may need to sell then, and in the paper the stocks with the highest liquidity
         betas earned about 7.5% a year more than those with the lowest, after the market, size, value and
         momentum factors.
@@ -13429,8 +13452,8 @@ class Performance:
         Past returns predict future returns across stocks in a pattern that depends on the horizon. Stocks that rose most
         over the past year kept outperforming over the next months (momentum), while the winners of the last month and
         of the years before the last one tended to underperform (reversal), and a stock's return in a calendar month
-        tends to repeat in that month of later years (seasonality). These patterns are among the most studied anomalies
-        of the asset pricing literature, as the Capital Asset Pricing Model does not explain them. Each signal is a
+        tends to repeat in that month of later years (seasonality). These patterns are anomalies of the asset pricing
+        literature, as the Capital Asset Pricing Model does not explain them. Each signal is a
         stock's return over a window of past months, counted back from month t, the month the signal predicts. They are
         cross-sectional signals: they rank stocks against each other in the same month, so compare the tickers with each
         other rather than a ticker with its own past, and read a signal as a tilt in expected returns, not a forecast for

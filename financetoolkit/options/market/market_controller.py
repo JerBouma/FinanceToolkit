@@ -321,13 +321,13 @@ class MarketOptions:
     ) -> pd.DataFrame:
         """
         Calculate the put-call ratio of every expiry, by volume and by open interest:
-        how many puts are traded or held per call, which is usually read as hedging
-        demand or bearish sentiment when above one.
+        how many puts are traded or held per call, above one when more puts than calls
+        are traded or held.
 
         The put-call ratio compares the number of put options on an underlying with the number of call options.
         Puts gain when the price falls and calls when it rises, so the ratio shows how investors position around a
-        stock: a ratio above one is usually read as hedging demand or bearish sentiment, and an unusually low ratio
-        as complacency.
+        stock: a ratio above one means more puts than calls, so more positions that gain from or protect against a
+        fall, and a ratio below one the other way round.
 
         The ratio is the number of puts divided by the number of calls. By volume it reflects today's trading, by
         open interest the positions that remain.
@@ -423,9 +423,8 @@ class MarketOptions:
         falls short of it. Weighted by the open interest, these payouts add up to what all option holders receive
         at a given expiry price, and the max pain strike is the price where that sum is smallest.
 
-        Option writers, often market makers, profit most there, and some traders expect the price to drift towards
-        it as the expiry nears. The evidence for that is mixed, so it is best read as a description of where open
-        interest is concentrated.
+        Option writers pay out the least there, and some traders expect the price to drift towards it as the expiry
+        nears. It is best read as a description of where open interest is concentrated.
 
         Also known as: max pain theory, option pain, maximum pain.
 
@@ -498,7 +497,7 @@ class MarketOptions:
         and expiries and weighted by the open interest, this gives the dollar value of shares the dealers would
         trade for a 1% move in the underlying.
 
-        Following the common convention, dealers are assumed long the calls and short the puts that investors
+        Following SqueezeMetrics (2017), dealers are assumed long the calls and short the puts that investors
         trade, so the exposure is positive for calls and negative for puts.
 
         The formula for the gamma exposure is as follows:
@@ -651,9 +650,9 @@ class MarketOptions:
         leaves out the effect of the strike, so the curve shows how much movement the market expects over each
         horizon.
 
-        Normally longer expiries carry a higher volatility (contango). An inverted curve, with short-dated options
-        dearer than long-dated ones, shows that the market expects turbulence soon, as around earnings or in a
-        sell-off.
+        A curve in which longer expiries carry a higher volatility is in contango. An inverted curve, with
+        short-dated options dearer than long-dated ones, shows that the market expects more movement soon than
+        later.
 
         Also known as: volatility term structure, IV curve, volatility curve.
 
@@ -739,8 +738,8 @@ class MarketOptions:
         """
         Calculate the volatility skew of every expiry: how much more the market pays for
         downside than for upside protection (the risk reversal) and how much both tails cost
-        relative to the centre (the butterfly), from the 25-delta and 10-delta options, the
-        standard way to compare skew across underlyings and dates.
+        relative to the centre (the butterfly), from the 25-delta and 10-delta options, so
+        skew compares across underlyings and dates.
 
         The volatility skew describes how implied volatility differs across the strikes of one expiry. Measuring it
         at a fixed delta rather than at a fixed strike makes it comparable across underlyings and dates. Two
@@ -756,7 +755,7 @@ class MarketOptions:
         volatility of the call and the put with that delta and ATM IV the at-the-money volatility.
 
         For equities the risk reversal is usually negative: out-of-the-money puts are
-        dearer than calls because investors pay for crash protection. A more negative risk
+        dearer than calls. A more negative risk
         reversal means more fear of a fall; the butterfly measures how much both tails cost
         relative to the centre. The 10-delta options lie further in the tails, so their risk
         reversal and butterfly show the price of crash and tail protection that the
@@ -871,8 +870,8 @@ class MarketOptions:
         market expects the price to end in, and the Bid Ask Spread shows how firmly the straddle is quoted.
 
         Around earnings the first expiry after the next earnings date gives the move the market prices for the
-        earnings announcement (an expiry on the announcement day itself settles at that day's close, before the
-        usual after-the-close announcement).
+        earnings announcement (an expiry on the announcement day itself settles at that day's close, before an
+        announcement made after the close).
 
         Also known as: expected move, straddle move, earnings move, implied earnings move.
 
@@ -1104,7 +1103,7 @@ class MarketOptions:
         variance of the two expiries is interpolated at the target number of days.
 
         Applied to the S&P 500 index options ("^SPX") over 30 days it approximates the VIX,
-        within about a tenth of a volatility point: the Cboe counts the time to expiry in
+        which differs in that the Cboe counts the time to expiry in
         minutes, uses Treasury rates for each expiry and the Friday expiries between 23 and
         37 days away. For a single stock it gives the equivalent volatility index.
 
@@ -1201,9 +1200,9 @@ class MarketOptions:
         in the past, and the same in variance units.
 
         The volatility risk premium is the gap between the volatility the options market prices in and the
-        volatility the stock actually delivers. Implied volatility usually exceeds realized volatility, because
-        investors pay a premium for protection, which is the return option sellers earn. A premium that turns
-        negative means the market prices less movement than it has just seen, often after a shock.
+        volatility the stock actually delivers. Implied volatility usually exceeds realized volatility (Carr and
+        Wu, 2009), a premium investors pay for protection and option sellers earn. A premium that turns negative
+        means the market prices less movement than it has just seen.
 
         The formula for the volatility risk premium is as follows:
 
@@ -1492,8 +1491,7 @@ class MarketOptions:
 
         The SKEW index measures the tail risk the options market prices in: the risk-neutral skewness of the log
         return, read from the prices of out-of-the-money options and expressed on a scale on which 100 is a
-        symmetric distribution. The higher the index, the more the options price a large fall. The Cboe SKEW of
-        the S&P 500 has mostly ranged between 110 and 150.
+        symmetric distribution. The higher the index, the more the options price a large fall.
 
         The formula for the skewness of each expiry is as follows:
 

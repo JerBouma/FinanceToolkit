@@ -1163,9 +1163,9 @@ class BreadthTechnicals:
 
         - CMF = Sum(Money Flow Volume, n) / Sum(Volume, n)
 
-        The common setting is n = 20 or 21 periods. Sustained readings above zero show buying pressure, accumulation,
-        dominating over the window, and sustained readings below zero selling pressure, distribution. Crossings of
-        zero and divergences from the price are the common signals. The multiplier only looks at the range of each
+        Sustained readings above zero show buying pressure, accumulation, dominating over the window, and sustained
+        readings below zero selling pressure, distribution. Crossings of zero and divergences from the price serve
+        as signals. The multiplier only looks at the range of each
         period, so a gap between the previous close and the open does not count: a stock that gaps up and closes near
         its low counts as selling.
 
@@ -1361,6 +1361,10 @@ class BreadthTechnicals:
         Where the volume divisor scales the volume down to the size of the price range. High positive readings mean
         price is moving up easily on relatively little volume; high negative readings mean price is moving down
         easily on relatively little volume.
+
+        For more information, see the following source:
+
+        - Colby, R.W. (2003). "The Encyclopedia of Technical Market Indicators." 2nd ed. McGraw-Hill.
 
         Also known as: EMV, Ease of Movement.
 
@@ -1671,8 +1675,7 @@ class BreadthTechnicals:
         - TRIN = (Advancing Issues / Declining Issues) / (Advancing Volume / Declining Volume)
 
         A TRIN below 1 means the volume in rising stocks outweighs their number, which is read
-        as buying pressure, and above 1 as selling pressure; readings far above 2 tend to come
-        with capitulation days. It is meant for a broad universe, such as all stocks of an
+        as buying pressure, and above 1 as selling pressure. It is meant for a broad universe, such as all stocks of an
         exchange. Across a handful of tickers it jumps between extremes and is
         undefined on days when none of them fell.
 
@@ -1840,7 +1843,7 @@ class BreadthTechnicals:
 
         Where New Highs and New Lows are the numbers of tickers at a high and a low of the last n periods. The
         reading needs a broad universe. Persistently more new lows than new highs while an index still rises is a
-        classic sign of narrowing breadth.
+        sign of narrowing breadth.
 
         For more information, see the following sources:
 
@@ -2012,8 +2015,8 @@ class BreadthTechnicals:
         turned.
 
         Klinger designed it to follow the long-term flow of money while staying sensitive to short-term
-        reversals: the KVO crossing its signal line, or diverging from price at a new high or low, is the
-        usual signal. Its level is in units of volume and depends on how many shares trade, so it is not
+        reversals: the KVO crossing its signal line, or diverging from price at a new high or low, is his
+        signal. Its level is in units of volume and depends on how many shares trade, so it is not
         comparable across tickers.
 
         For more information, see the following sources:
@@ -2453,8 +2456,7 @@ class BreadthTechnicals:
         The Relative Volume (RVOL) compares the volume of a period with the average volume of the periods before it.
         Volume on its own says little, since a busy day for one stock is a quiet day for another; as a ratio to its
         own average it shows whether a period is unusually busy for that stock. A breakout or a gap on high relative
-        volume carries more conviction than one on thin trading, because many traders took part in it, and traders use
-        it to screen for stocks in play.
+        volume is one in which many traders took part.
 
         The formula for the Relative Volume divides the volume of the period by the simple moving average of the
         volume over the n periods before it, so a spike does not raise its own benchmark:
@@ -2474,8 +2476,8 @@ class BreadthTechnicals:
 
         - Z = (Volume - SMA(Volume(t-1), n)) / StdDev(Volume(t-1), n)
 
-        Charting platforms colour the z-score into a heat map, the Volume Heat Map: below -0.5 extremely cold, up to 1
-        cold, up to 2.5 medium, up to 4 hot and above 4 extremely hot.
+        The Heatmap Volume study of xdecow on TradingView colours the z-score into a heat map: below -0.5 extremely
+        cold, up to 1 cold, up to 2.5 medium, up to 4 hot and above 4 extremely hot.
 
         For more information, see the following sources:
 
@@ -3080,9 +3082,8 @@ class BreadthTechnicals:
         each period.
 
         The Price-Volume is the value traded in a period: the close times the volume. Unlike the number of
-        shares, it can be compared across stocks with very different prices and is the usual measure of
-        liquidity for position sizing. Signed, it carries the direction of the close, as a money flow per
-        period.
+        shares, it can be compared across stocks with very different prices. Signed, it carries the direction of the
+        close, as a money flow per period.
 
         The formula for the Price-Volume is as follows:
 
@@ -3799,18 +3800,17 @@ class BreadthTechnicals:
         Calculate the breadth of the market the Toolkit's tickers make up: how many of them take part in a move.
 
         Market breadth measures how many of the stocks of a market take part in a move. An index can rise on the
-        strength of a few large companies while most of its members fall; breadth shows that divergence, which often
-        comes before the index itself turns. Breadth is most meaningful across many tickers, such as the
-        constituents of an index (e.g. the 500 tickers of the S&P 500). Today's members leave out the companies that
-        were removed from the index since (often after falling behind), so breadth of past dates computed from them
-        is biased towards the survivors, the further back the more.
+        strength of a few large companies while most of its members fall; breadth shows that divergence. Breadth is most
+        meaningful across many tickers, such as the constituents of an index (e.g. the 500 tickers of the S&P 500).
+        Today's members leave out the companies that were removed from the index since, so breadth of past dates computed
+        from them is biased towards the survivors, the further back the more.
 
         Breadth is measured per date in several ways:
 
         - Advancers, Decliners and Unchanged: the number of tickers whose close rose, fell or
           stayed the same, and the Net Advances.
         - Advance-Decline Line: the running total of the net advances. A rising index with a
-          falling line is the classic negative divergence.
+          falling line is a negative divergence.
         - Advance-Decline Ratio: the advancers divided by the decliners.
         - McClellan Oscillator: the ratio-adjusted version, the 19-period minus the 39-period
           exponential moving average (smoothing constants of 0.10 and 0.05) of the net advances

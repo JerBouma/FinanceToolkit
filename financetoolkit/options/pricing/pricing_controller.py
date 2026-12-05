@@ -68,10 +68,9 @@ class PricingOptions:
         volatility.
 
         The Black Scholes Model gives the value of a European option, one that can only be exercised at expiration,
-        when the price of the underlying stock follows a lognormal process with a constant volatility. It is widely
-        used by traders and investors to determine the theoretical value of an option, and to assess the potential
-        risks and rewards of a position. A long put held to hedge a portfolio, for example, can be valued with it
-        to see what the protection is worth.
+        when the price of the underlying stock follows a lognormal process with a constant volatility. It gives the
+        theoretical value of an option and, with that, the potential risks and rewards of a position. A long put
+        held to hedge a portfolio, for example, can be valued with it to see what the protection is worth.
 
         The Black Scholes Model is based on several assumptions, including the following:
 
@@ -92,9 +91,9 @@ class PricingOptions:
         the cumulative standard normal distribution.
 
         The model price is only as good as its volatility input, and here that input is realised (historical)
-        volatility, while traded options are priced off implied volatility, which usually differs from it and varies
-        by strike and expiry. Practitioners therefore use the Black Scholes value as a benchmark and compare it with
-        the market prices of the option chains, or back the market's volatility out as the implied volatility. Deep
+        volatility, while traded options are priced off implied volatility, which can differ from it and varies by
+        strike and expiry. The Black Scholes value is therefore a benchmark to compare with the market prices of the
+        option chains, from which the market's volatility can be backed out as the implied volatility. Deep
         out-of-the-money options are most sensitive to that choice, since the model's flat volatility ignores the
         skew.
 
@@ -127,8 +126,8 @@ class PricingOptions:
         compounded risk free rate and E is the expectation over the lognormal stock price S(t_{i+1}) given
         S(t_i) = x.
 
-        The escrowed model is the market convention; it applies the volatility to S_star instead of S, which the
-        Haug-Haug-Lewis method does not, so the latter gives slightly higher prices when the dividends are large.
+        The escrowed model applies the volatility to S_star instead of S, which the Haug-Haug-Lewis method does not,
+        so the latter gives slightly higher prices when the dividends are large.
 
         For more information, see the following sources:
 
@@ -137,6 +136,8 @@ class PricingOptions:
         - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
           4(1), 141-183.
         - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 17.
+        - Haug, E.G., Haug, J. and Lewis, A. (2003). "Back to Basics: A New Approach to the Discrete Dividend Problem."
+          Wilmott Magazine, September, 37-47.
 
         Also known as: BSM, Black-Scholes-Merton, option pricing model, escrowed dividend model, discrete dividends.
 
@@ -387,8 +388,8 @@ class PricingOptions:
         there pays.
 
         As the number of steps grows, the prices at expiration approach the lognormal distribution of the
-        Black-Scholes model and the price of a European option converges to its Black-Scholes price. The tree is the
-        standard way to value early exercise, as an American option has no closed-form price. Trees differ in how they
+        Black-Scholes model and the price of a European option converges to its Black-Scholes price. The tree values
+        early exercise, for which an American option has no closed-form price. Trees differ in how they
         choose u, d and p, which sets how fast and how smoothly the price converges as the number of steps grows.
 
         Every tree prices the option in the same way. After j up moves and n - j down moves, the stock price S today
@@ -534,8 +535,7 @@ class PricingOptions:
         The Exact Inversion Tree is the Leisen-Reimer Tree with the Peizer-Pratt inversion replaced by the exact
         inverse of the binomial distribution: the probability for which a tree of n steps ends above its middle with
         exactly the normal probability. Joshi (2010) studied this tree and gave a fourth-order expansion of the
-        inverse. It prices a European option at its Black-Scholes value at every odd number of steps and converges
-        fastest of the trees for American options.
+        inverse. It prices a European option at its Black-Scholes value at every odd number of steps.
 
         The formula for the Exact Inversion Tree starts from the terms d_1 and d_2 of the Black-Scholes model, with S
         the stock price, K the strike price, r the continuously compounded risk free rate, q the continuously
@@ -1702,8 +1702,8 @@ class PricingOptions:
         - P = K - S if S <= B(T)
         - C(S, K, r, q) = P(K, S, q, r)
 
-        It is the most accurate of the approximations, within about 0.3% of the exact value across typical inputs,
-        and slower than the closed forms as it solves the boundary at every point of the integral.
+        Li (2010) found it more accurate than the earlier approximations he compared. It is slower than the closed
+        forms as it solves the boundary at every point of the integral.
 
         The Barone-Adesi-Whaley Approximation (Barone-Adesi and Whaley, 1987) writes the early exercise premium as a
         power of the stock price, which solves the Black-Scholes equation once a term of the equation is left out.
@@ -1733,8 +1733,7 @@ class PricingOptions:
         - V = V_E(S) + A * (S / S_star)^lambda if phi * (S_star - S) > 0
         - V = phi * (S - K) if phi * (S_star - S) <= 0
 
-        It is fast and within about 1% of the exact value for most options, but several percent off for maturities
-        of a year or more.
+        It is fast and accurate for short maturities, but less so for long ones (Ju and Zhong, 1999).
 
         The Ju-Zhong Approximation (Ju and Zhong, 1999) corrects the Barone-Adesi-Whaley Approximation for the term
         it leaves out, the derivative of the early exercise premium to h = 1 - exp(-rT), which it keeps to first
@@ -1775,8 +1774,8 @@ class PricingOptions:
         - V = V_E(S) + A_h * (S / S_star)^lambda / (1 - chi(S)) if phi * (S_star - S) > 0
         - V = phi * (S - K) if phi * (S_star - S) <= 0
 
-        It is as fast as the Barone-Adesi-Whaley Approximation and within about 0.3% of the exact value for most
-        options, including the longer maturities where the Barone-Adesi-Whaley Approximation is several percent off.
+        It is as fast as the Barone-Adesi-Whaley Approximation and more accurate, most of all for the longer
+        maturities (Ju and Zhong, 1999).
 
         The QD Fixed Point Method (Andersen, Lake and Offengenden, 2016) solves the early exercise boundary rather
         than approximating it. At the boundary the put is worth its exercise value, which gives an integral equation
@@ -1945,6 +1944,11 @@ class PricingOptions:
         of American Options." Scandinavian Journal of Management, 9, S87-S99.
         - Bjerksund-Stensland 2002 Approximation, Bjerksund-Stensland 1993 Approximation: Haug, E.G. (2007). "The
         Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill, sections 3.1.4 and 3.1.3.
+        - QD+ Approximation, QD Fixed Point Method: McDonald, R.L. and Schroder, M.D. (1998). "A Parity Result for
+        American Options." Journal of Computational Finance, 1(3), 5-13.
+        - QD+ Approximation, Barone-Adesi-Whaley Approximation, Ju-Zhong Approximation, QD Fixed Point Method:
+        Battauz, A., De Donno, M. and Sbuelz, A. (2015). "Real Options and American Derivatives: The Double
+        Continuation Region." Management Science, 61(5), 1094-1107.
 
         Also known as:
         - QD+ Approximation: QD+, QdPlus, Li's approximation, American option price
@@ -2284,12 +2288,12 @@ class PricingOptions:
         The constant elasticity of variance (CEV) model lets the volatility of a stock depend on its price, σ(S) = δ *
         S^(β - 1). With an elasticity β below 1 the volatility rises as the price falls (the leverage effect), so
         out-of-the-money puts are worth more and out-of-the-money calls less than in the Black-Scholes model (β = 1):
-        the downward sloping skew of equity options. β = 0.5 is the square-root process and β = 0 an absolute (normal)
+        a downward sloping skew. β = 0.5 is the square-root process and β = 0 an absolute (normal)
         volatility. The stock is absorbed at zero.
 
         The historical volatility is taken as the local volatility at today's price, δ = σ * S^(1 - β), so the
         at-the-money options are priced close to Black-Scholes and β only adds the skew. β is a model choice rather
-        than data: fitted to an option chain it is typically between 0 and 1 for stocks and indices.
+        than data.
 
         The formula for the CEV model is as follows:
 
@@ -3515,8 +3519,8 @@ class PricingOptions:
         An Asian option pays on the average A of the stock price over its life rather than on the price at
         expiration: a call pays max(A - K, 0) and a put max(K - A, 0), with K the strike price. Averaging makes the
         payoff harder to move by trading near expiration and lowers its variance, which typically makes an Asian
-        option cheaper than the equivalent vanilla option; commodity and currency hedgers use it to lock in an
-        average price over a period. The average is taken continuously, or over n equally spaced fixings, the first a
+        option cheaper than the equivalent vanilla option, and it locks in an average price over a period. The
+        average is taken continuously, or over n equally spaced fixings, the first a
         1/n-th of the life from now and the last at expiration. The arithmetic average, the kind that is traded, has
         no known distribution when the price is lognormal, so its price is approximated, while the geometric average
         of lognormal prices is itself lognormal and has an exact price.
@@ -3583,7 +3587,7 @@ class PricingOptions:
 
         The Curran Approximation (Curran, 1994) conditions on the geometric average G. On the paths where G ends above
         the strike, the arithmetic average does too (A >= G >= K), so that part of the price is exact; only the paths
-        where G ends below the strike are approximated. It is the most accurate of the closed-form approximations.
+        where G ends below the strike are approximated.
 
         The formula for the Curran Approximation starts from the mean mu_i and the variance sigma_i^2 of the log price
         at each fixing t_i = i * T / n, and the mean mu_G and the variance sigma_G^2 of the log of the geometric
@@ -4767,8 +4771,8 @@ class PricingOptions:
         cliquet (ratchet) option, a series of them, or of their performance versions.
 
         A forward-start option is a European option whose strike is not known today: it is set later, at the start of
-        the option, to a share of the stock price then, the moneyness. Employee stock options granted in the future
-        work this way. A series of forward-start options, each starting when the previous one ends, forms a cliquet or
+        the option, to a share of the stock price then, the moneyness. A series of forward-start options, each
+        starting when the previous one ends, forms a cliquet or
         ratchet option, which locks in the gains of every period.
 
         The three kinds are the following:

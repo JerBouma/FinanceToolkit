@@ -52,11 +52,11 @@ class ProfitabilityModels:
 
         The DuPont decomposition writes the return on equity (ROE) as a product of ratios that each stand for one
         driver. The return on equity says how much a company earns on the capital of its shareholders, but not how
-        it earns it; the decomposition, developed at the DuPont Corporation in the early twentieth century, traces
-        a change in the return to the margin, the use of the assets or the leverage behind it.
+        it earns it; the decomposition, named after the DuPont Corporation, traces a change in the return to the
+        margin, the use of the assets or the leverage behind it.
 
-        The value of the decomposition is in comparing the factors with peers and over time: a retailer earns its
-        return on equity through asset turnover, a software company through its margin and a bank through
+        The value of the decomposition is in comparing the factors with peers and over time: two companies can
+        earn the same return on equity, one through its asset turnover and the other through its margin or its
         leverage. Soliman (2008) found that the components carry information about future profitability that the
         return on equity alone does not.
 
@@ -73,7 +73,7 @@ class ProfitabilityModels:
         - ROE = Net Profit Margin * Asset Turnover * Equity Multiplier
 
         A rising return on equity driven only by the Equity Multiplier, for example through share buybacks that
-        shrink the equity, is of lower quality than one driven by the margin or the turnover, and with negative
+        shrink the equity, comes from leverage rather than from the margin or the turnover, and with negative
         equity the decomposition stops being meaningful.
 
         The Extended DuPont Analysis splits the Net Profit Margin of the three-factor analysis further into the Tax
@@ -95,7 +95,7 @@ class ProfitabilityModels:
         An Interest Burden Ratio of 1 means no net interest expense, and it falls as interest costs rise; the Tax
         Burden Ratio is one minus the effective tax rate. The first three factors multiply back to the Net Profit
         Margin, so both analyses give the same return on equity. As with the three-factor analysis, a return on
-        equity that rises through the Equity Multiplier alone is of lower quality, and with negative equity the
+        equity that rises through the Equity Multiplier alone comes from leverage, and with negative equity the
         decomposition stops being meaningful.
 
         Also known as:
@@ -531,8 +531,7 @@ class ProfitabilityModels:
         Since the share price equals the Earnings per Share times the P/E ratio, the price
         relative over a window is the product of the earnings relative and the multiple
         relative, which is the earnings and valuation split of equity returns used in return
-        attribution (e.g. Bogle, "Common Sense on Mutual Funds", and the building blocks of
-        Grinold and Kroner, "The Equity Risk Premium", 2002).
+        attribution (e.g. Bogle, "Common Sense on Mutual Funds").
 
         The formula for the return decomposition is as follows:
 
@@ -761,7 +760,7 @@ class ProfitabilityModels:
             pd.DataFrame: DataFrame containing the Sustainable Growth Rate.
 
         Notes:
-        - Growing faster than the SGR without external financing typically requires either
+        - Growing faster than the SGR without external financing requires either
         improving profitability, reducing the dividend payout, or increasing leverage.
         - Following Higgins ("Analysis for Financial Management"), the Return on Equity is measured
         on the equity at the beginning of the period (the previous period's closing balance, or that of
@@ -1141,8 +1140,7 @@ class ProfitabilityModels:
         A company growing 30% a year should keep a margin of at least 10%, one that grows 10% a margin of 30%.
 
         The rule comes from venture capital practice for software companies (attributed to Brad Feld, 2015) and
-        has no academic source. Investors measure the margin with the free cash flow margin or the EBITDA
-        margin.
+        has no academic source. The margin is the free cash flow margin or the EBITDA margin.
 
         The formula for the Rule of 40 is as follows:
 

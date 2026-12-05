@@ -163,6 +163,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         curve of the government bond yield curve of the day, whose par rates are those of
         government bonds rather than swaps.
 
+        For more information, see the following books:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 7.
+        - Andersen, L.B.G. and Piterbarg, V.V. (2010). "Interest Rate Modeling." Atlantic Financial Press, volume 1.
+
         Referenced against:
         - QuantLib, VanillaSwap.fairRate: https://www.quantlib.org/reference/class_quant_lib_1_1_vanilla_swap.html
         - rateslib, IRS.rate: https://rateslib.com/py/en/3.0.x/api/rateslib.instruments.IRS.html#rateslib.instruments.IRS.rate
@@ -291,6 +296,10 @@ class SwapsFixedIncome(MarketsFixedIncome):
         day, whose bills price the first months. The EIOPA curve is EIOPA's swap-based
         risk-free rate term structure of the last month end, which starts at 1 year.
 
+        For more information, see the following book:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
+
         Referenced against:
         - QuantLib, ForwardRateAgreement: https://www.quantlib.org/reference/class_quant_lib_1_1_forward_rate_agreement.html
 
@@ -326,7 +335,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
             interest on the day count).
 
         Notes:
-        - Government bill and bond yields sit below the interbank and overnight rates FRAs
+        - Government bill and bond yields differ from the interbank and overnight rates FRAs
           are settled on (the swap spread), so on the government curve these are risk-free
           forward rates rather than market FRA quotes.
         - The government zero-coupon curve is that of get_zero_coupon_curve.
@@ -488,6 +497,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         derives from US dollar swap rates, of the last month end on or before each bond's Price
         Date. The government curve is the Treasury zero-coupon curve of the Price Date instead,
         which gives the asset swap spread over Treasuries.
+
+        For more information, see the following sources:
+
+        - O'Kane, D. (2000). "Introduction to Asset Swaps." Lehman Brothers, Analytical Research Series.
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
 
         Referenced against:
         - QuantLib, AssetSwap.fairSpread: https://www.quantlib.org/reference/class_quant_lib_1_1_asset_swap.html
@@ -773,6 +787,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         government bond yield curves of the date, whose bills price the first months, for the
         countries that have one.
 
+        For more information, see the following sources:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 5.
+        - Du, W., Tepper, A. and Verdelhan, A. (2018). "Deviations from Covered Interest Rate Parity." The Journal of
+          Finance, 73(3), 915-957.
+
         Referenced against:
         - rateslib, forward_fx: https://rateslib.com/py/en/3.0.x/api/rateslib.fx.forward_fx.html
 
@@ -814,8 +834,8 @@ class SwapsFixedIncome(MarketsFixedIncome):
           here are per 10,000 for every pair.
         - The spot rate is the BIS rate of the day, while EIOPA's curves are those of the last
           month end; the government curves are those of the same day.
-        - Covered interest parity leaves out the cross-currency basis, which makes US dollar
-          forwards trade some basis points of carry away from the parity rate.
+        - Covered interest parity leaves out the cross-currency basis, which Du, Tepper and
+          Verdelhan (2018) find moves US dollar forwards away from the parity rate.
         - The spot rate is that of the last day with a rate on or before the date.
         - The government zero-coupon curves are those of get_zero_coupon_curve.
         - The value of a forward you hold follows from forward_model.get_fx_forward_rate.

@@ -946,9 +946,7 @@ class GreeksOptions:
 
         Vega is quoted per volatility point: a vega of 0.25 means the option gains about $0.25 when volatility rises
         from 20% to 21%. It is largest for at-the-money options and grows with the square root of the time to
-        expiry, so long-dated options are mostly a bet on volatility while short-dated ones are mostly a bet on
-        gamma. Desks sum vega across positions per expiry, since short- and long-dated implied volatilities rarely
-        move by the same amount.
+        expiry, so a long-dated option is more sensitive to volatility than a short-dated one.
 
         Also known as: option sensitivity to volatility changes.
 
@@ -2221,9 +2219,9 @@ class GreeksOptions:
 
         Gamma is largest for at-the-money options close to expiry, which is where a delta hedge needs the most
         frequent rebalancing and where a short option position can lose money fastest on a sharp move. Because it
-        is per $1 move in the underlying, it is not comparable across stocks with different prices; risk reports
-        therefore use dollar gamma (Gamma x S^2 / 100, the change in the dollar delta for a 1% move) when they add
-        up gamma across underlyings.
+        is per $1 move in the underlying, it is not comparable across stocks with different prices; dollar gamma
+        (Gamma x S^2 / 100, the change in the dollar delta for a 1% move) puts it on a scale that can be added up
+        across underlyings.
 
         Also known as: rate of change of delta, option convexity.
 
@@ -3465,9 +3463,8 @@ class GreeksOptions:
           with respect to the remaining time to maturity t), and is used as is, without a change of sign. Veta thus,
           like Theta, Charm and Color, measures the change per unit of time that passes: an option close to the money
           loses Vega as expiry approaches, so its Veta is typically negative.
-        - It is common practice to divide the mathematical result of veta by 100 times the number of days per year to
-          express it as the change in Vega (per percentage point of volatility) per calendar day. This is also done
-          here.
+        - The mathematical result of veta is divided by 100 times the number of days per year to express it as the
+          change in Vega (per percentage point of volatility) per calendar day.
 
         As an example:
 
@@ -3616,9 +3613,9 @@ class GreeksOptions:
         The partial derivative uses a single, flat assumed volatility (the same value at every strike price) rather
         than the market's actual implied volatility smile. It is therefore not the Breeden-Litzenberger risk-neutral
         density: with a flat volatility input the second derivative can only ever recover a lognormal density,
-        regardless of what the real market smile looks like, which defeats the entire purpose of that theorem. The
-        market-implied (smile-consistent) risk-neutral density applies this same second-derivative relationship to
-        a volatility surface calibrated to real market option prices instead.
+        regardless of what the real market smile looks like, so it does not show the density the market implies.
+        The market-implied (smile-consistent) risk-neutral density applies this same second-derivative relationship
+        to a volatility surface calibrated to real market option prices instead.
 
         Also known as: second strike derivative, lognormal risk-neutral density.
 
@@ -3628,6 +3625,8 @@ class GreeksOptions:
           Economy, 81(3), 637-654.
         - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
           4(1), 141-183.
+        - Breeden, D.T. and Litzenberger, R.H. (1978). "Prices of State-Contingent Claims Implicit in Option Prices."
+          The Journal of Business, 51(4), 621-651.
         - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
         - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 

@@ -912,10 +912,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         - t_i = Time of the i-th cash flow in years, on the bond's actual coupon dates
         - F = Face value of 100
 
-        The yield to maturity is the standard way to quote and compare bonds, but it is one average rate for all cash
-        flows: bonds with the same maturity but different coupons have different yields even when both are priced in
-        line with the same spot curve, which the Z-spread accounts for. For callable bonds the yield to worst is quoted
-        instead.
+        The yield to maturity puts bonds of different prices and coupons on one rate, but it is one average rate for
+        all cash flows: bonds with the same maturity but different coupons have different yields even when both are
+        priced in line with the same spot curve, which the Z-spread accounts for. For callable bonds the yield to worst
+        is quoted instead.
 
         Also known as: YTM, bond return to maturity, redemption yield.
 
@@ -1020,10 +1020,9 @@ class BondsFixedIncome(MarketsFixedIncome):
         The zero-volatility spread (Z-spread) is the constant spread that, added to every point of
         the Treasury zero-coupon curve, discounts a bond's cash flows to its price. Unlike a simple
         yield spread (the bond's yield to maturity minus a Treasury yield of the same maturity, the
-        G-spread), it is measured against the entire curve rather than a single point, which makes
-        it a more accurate measure of the compensation an investor receives for a bond's credit and
-        liquidity risk. For a Treasury it shows how far the issue trades off the curve, typically a
-        few basis points.
+        G-spread), it is measured against the entire curve rather than a single point, so it
+        discounts every cash flow at the rate of its own maturity. For a Treasury it shows how far
+        the issue trades off the curve.
 
         The formula for the Z-spread is as follows, solved for the Z-Spread with the secant method:
 
@@ -1305,7 +1304,8 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         The bucketed delta of a bond is the change in its present value when one maturity of the
         curve rises by a basis point, one bucket at a time. Where key rate durations shock a
-        zero-coupon rate with a tent around it, these deltas move the rates traders hedge with.
+        zero-coupon rate with a tent around it, these deltas move the par yields of the quoted
+        maturities or the forward rates between them.
 
         For the par-rate delta one par yield of the Treasury par curve rises by a
         basis point and the zero-coupon curve is bootstrapped again, so the deltas are the

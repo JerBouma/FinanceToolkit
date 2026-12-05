@@ -161,7 +161,7 @@ class ValuationModels:
         It represents the cost of acquiring the entire business: the equity is bought at its market
         value, the debt (and any preferred equity and minority interest) is assumed, and the acquired
         cash reduces the effective price, which is why cash is subtracted rather than added.
-        - Enterprise Value is positive for essentially every going concern. It only turns negative
+        - Enterprise Value only turns negative
         when a company's cash exceeds its market capitalization plus its debt, which is a sign of a
         cash-rich balance sheet priced below its net cash — not of financial distress. A distressed,
         heavily indebted company shows the opposite: an Enterprise Value far above its market
@@ -1839,7 +1839,7 @@ class ValuationModels:
 
         The analyst growth forecast is the growth in earnings per share that the analysts' consensus implies,
         both for the next fiscal year and per year over the furthest years they cover. The long-term growth
-        forecast is among the most watched analyst numbers and among the most biased: La Porta (1996) finds
+        forecast is biased: La Porta (1996) finds
         that the companies analysts expect to grow fastest underperform, as the forecasts are too optimistic and
         the market believes them, and Da and Warachka (2011) that a long-term forecast far above the short-term
         one predicts lower returns.
@@ -2529,7 +2529,7 @@ class ValuationModels:
 
         Where n is the number of years and t the year. Following Mauboussin and Callahan, the invested capital
         is lagged by a year: the capital invested in a year earns its profit in the years after. A longer span
-        (often 3 or 5 years) smooths the lumpy year-to-year changes.
+        (such as 3 or 5 years) smooths the lumpy year-to-year changes.
 
         For more information, see the following sources:
 
@@ -3428,8 +3428,8 @@ class ValuationModels:
         Equity). Of the three formulas it gives the highest unlevered beta for the same leverage (with a debt beta
         below the Levered Beta), as it counts the debt net of its tax shield.
 
-        The Harris-Pringle Unlevered Beta assumes that the company keeps its debt at a fixed share of its value, as
-        most valuations do, so that the debt and its tax shields rise and fall with the value of the business and
+        The Harris-Pringle Unlevered Beta assumes that the company keeps its debt at a fixed share of its value,
+        so that the debt and its tax shields rise and fall with the value of the business and
         the tax shields are as risky as the assets (Harris and Pringle, 1985). The tax rate then drops out.
 
         The formula for the Harris-Pringle Unlevered Beta starts from the Debt to Equity, the Total Debt over the
@@ -4591,7 +4591,7 @@ class ValuationModels:
         independent of its market price, from the cash flows the business is expected to generate. Those cash
         flows are projected for a number of periods and discounted to the present to account for the time value
         of money, and a terminal value captures everything after them. Comparing the intrinsic value with the
-        share price is the core of value investing, the approach of Benjamin Graham and Warren Buffett.
+        share price shows whether the market prices the share above or below it.
 
         The formula for the Discounted Cash Flow valuation is as follows:
 
@@ -4628,8 +4628,8 @@ class ValuationModels:
         multiple. The growing perpetuity assumes the cash flow keeps growing with the reinvestment of
         the projection's last year, however much growth that reinvestment buys. The value driver
         formula ties the growth to the reinvestment it needs at a return on new capital (RONIC), so
-        growth only adds value when RONIC exceeds the WACC. The exit multiple, common in banking and
-        private equity, values the company at the end of the projection at a multiple of its EBITDA,
+        growth only adds value when RONIC exceeds the WACC. The exit multiple values the company at
+        the end of the projection at a multiple of its EBITDA,
         which puts the market's pricing into the terminal value.
 
         The formula for these terminal values is as follows, with NOPAT_{N+1} the NOPAT of the first year after
@@ -4653,10 +4653,10 @@ class ValuationModels:
             - Enterprise Value = Invested Capital + Present Value of Economic Profits + Present Value of
             Continuing Value
 
-        In a five-year DCF the discounted terminal value is often 60% to 80% of the enterprise value, so the
-        result is driven mostly by the gap between the WACC and the perpetual growth rate. Practitioners
-        therefore show the intrinsic value as a range over several WACC and growth assumptions rather than a
-        single number, and keep the perpetual growth rate at or below long-run nominal GDP growth.
+        In a five-year DCF the discounted terminal value can make up most of the enterprise value, so the result
+        is driven mostly by the gap between the WACC and the perpetual growth rate. The intrinsic value is
+        therefore better read as a range over several WACC and growth assumptions than as a single number, with
+        the perpetual growth rate at or below long-run nominal GDP growth (Koller, Goedhart and Wessels, 2020).
 
         For more information, see the following book:
 
@@ -5363,8 +5363,8 @@ class ValuationModels:
         - The Capital Expenditure and Change in Working Capital line items from the cash flow
         statement are stored using a cash-flow-impact sign convention (a use of cash is
         negative). This method negates them internally so that they represent positive
-        magnitudes (amount spent / amount of the increase), matching the standard academic
-        FCFF formula. See `get_free_cash_flow_to_firm` in the Intrinsic module for details.
+        magnitudes (amount spent / amount of the increase), matching the FCFF formula above.
+        See `get_free_cash_flow_to_firm` in the Intrinsic module for details.
         - FCFF is the default base cash flow of `get_intrinsic_valuation`, which discounts it
         at the Weighted Average Cost of Capital.
 
@@ -5498,7 +5498,7 @@ class ValuationModels:
         - The Capital Expenditure and Change in Working Capital line items from the cash flow
         statement are stored using a cash-flow-impact sign convention (a use of cash is
         negative). This method negates them internally so that they represent positive
-        magnitudes, matching the standard academic FCFE formula. Net Debt Issued (used as
+        magnitudes, matching the FCFE formula above. Net Debt Issued (used as
         Net Borrowing) is already reported using the cash-flow-impact convention (a positive
         value means the company was a net borrower) and is therefore used as-is.
         - FCFE is the natural cash-flow-based counterpart to Residual Income
@@ -5692,9 +5692,9 @@ class ValuationModels:
         The Gordon Growth Model shows the intrinsic value of a stock from its expected future
         dividends.
 
-        A dividend discount model values a share at the present value of the cash it pays its owners. Investors
-        use it to compare the intrinsic value of a stock with its market price: an intrinsic value above the price
-        may indicate that the stock is undervalued.
+        A dividend discount model values a share at the present value of the cash it pays its owners. It compares
+        the intrinsic value of a stock with its market price: an intrinsic value above the price may indicate that
+        the stock is undervalued.
 
         The Gordon Growth Model, the dividend discount model with constant growth, values a share by its dividends
         alone. It is named after Gordon (1959), who used it to study how dividends and earnings drive share prices.
@@ -6480,8 +6480,8 @@ class ValuationModels:
         Residual income is the profit a company generates in excess of the return required by its equity
         holders. It is the equity-side counterpart to Economic Value Added (EVA), and underpins the Residual
         Income Model, an alternative equity valuation lens to a traditional Discounted Cash Flow (DCF) that is
-        particularly useful when a company's free cash flows are negative or unpredictable but its accounting
-        earnings are more stable.
+        also applies when a company's free cash flows are negative or unpredictable but its accounting earnings are
+        more stable.
 
         The formula for the residual income is as follows:
 
@@ -8393,7 +8393,7 @@ class ValuationModels:
         Debt-to-Equity ratio and the Dividend Yield.
 
         The Peer Mean of the four valuation multiples is the harmonic mean of the positive
-        values, the standard average of multiples: the arithmetic mean is dominated by
+        values, the average of multiples Baker and Ruback (1999) favour: the arithmetic mean is dominated by
         peers with earnings (or book value, or sales) close to zero, and a negative multiple
         says nothing about the price paid. The other metrics use the arithmetic mean.
 

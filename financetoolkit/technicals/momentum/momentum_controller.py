@@ -1167,7 +1167,7 @@ class MomentumTechnicals:
         over the current and three prior periods, and the Signal Line smooths the RVI the same way.
 
         The RVI usually lies between -1 and 1 and is positive when closes sit above opens.
-        Crossovers of the RVI and its signal line are the usual trigger, and a divergence from
+        Crossovers of the RVI and its signal line serve as the trigger, and a divergence from
         price warns that a move lacks conviction.
 
         For more information, see the following sources:
@@ -1648,7 +1648,7 @@ class MomentumTechnicals:
         - Histogram = PVO - Signal Line
 
         Where MA is the Exponential Moving Average. With the Simple Moving Average it is the Volume Oscillator (VOSC)
-        of StockCharts, pandas-ta-classic and Tulip Indicators, often used with 14 and 28 periods.
+        of StockCharts, pandas-ta-classic and Tulip Indicators.
 
         A positive PVO means recent volume runs above its longer-term average, which gives weight to
         a breakout or a trend in price; a PVO below zero in a rising market says the move happens on
@@ -1975,10 +1975,10 @@ class MomentumTechnicals:
         - DX = 100 * abs(Plus DI - Minus DI) / (Plus DI + Minus DI)
         - ADX = Wilder MA(DX, n)
 
-        Wilder used n = 14. The ADX measures trend strength, not direction: a reading above about 25 is usually taken
-        as a trending market and below 20 as a range, whether prices are rising or falling. A rising ADX means the
-        trend gains strength, a falling one that it weakens, even while prices still move in its direction. Traders
-        combine it with the +DI and -DI lines, or with the price itself, to know the direction. With Wilder's
+        Wilder used n = 14. The ADX measures trend strength, not direction: a high reading marks a trending market and a
+        low one a range, whether prices are rising or falling. A rising ADX means the trend gains strength, a falling
+        one that it weakens, even while prices still move in its direction. The +DI and -DI lines, or the price
+        itself, give the direction. With Wilder's
         smoothing it reacts slowly and needs a few times the window of history before its values settle.
 
         The Average Directional Movement Index Rating (ADXR) is Wilder's smoothed ADX: the average of the current ADX
@@ -1995,7 +1995,7 @@ class MomentumTechnicals:
 
         - ADXR = (ADX + ADX(t-n+1)) / 2
 
-        The ADXR is read like the ADX, above about 25 a trending market and below 20 a range, but since it averages
+        The ADXR is read like the ADX, high for a trending market and low for a range, but since it averages
         two ADX values it changes direction later and filters out short bursts of trend strength.
 
         For more information, see the following sources:
@@ -2660,7 +2660,7 @@ class MomentumTechnicals:
         Readings above 80 are read as overbought and below 20 as oversold, and a cross of %K above or below %D as a
         signal in that direction. Lane gave most weight to divergences, a new price high that the oscillator does not
         confirm. In a strong trend the stochastic can stay overbought or oversold for long stretches, so its extremes
-        are read together with the trend; the common setting is n = 14 with d = 3.
+        are read together with the trend. The defaults are n = 14 and d = 3.
 
         The Stochastic RSI applies the Stochastic Oscillator to the Relative Strength Index instead of to the price:
         it shows where the current RSI lies within its own range over the last periods. Tushar Chande and Stanley
@@ -2900,7 +2900,7 @@ class MomentumTechnicals:
         Elastic Volume Weighted MACD uses Christian Fries' Elastic Volume Weighted Moving Average, which moves towards
         the price by the share of the window's volume traded in a period.
 
-        The MACD line crossing its signal line is the usual trigger, and the MACD crossing zero means the fast average
+        The MACD line crossing its signal line serves as the trigger, and the MACD crossing zero means the fast average
         has crossed the slow one. The histogram crosses zero with every crossover and shrinks before one, which is why
         it is read as an early warning, and divergences between the MACD and the price warn that a trend weakens.
         Because the MACD is a price difference, its level scales with the price and cannot be compared across assets
@@ -3210,7 +3210,7 @@ class MomentumTechnicals:
 
         Wilder used n = 14 and read the RSI above 70 as overbought and below 30 as oversold. In a strong trend the RSI
         can stay above 70 or below 30 for weeks, so a crossing is not a signal on its own: Wilder also looked at
-        divergences, a new price high with a lower RSI high, and the 50 line is a common trend filter. A shorter
+        divergences, a new price high with a lower RSI high. A shorter
         window swings more and reaches the extremes more often.
 
         The ConnorsRSI is a short-term version of the RSI by Larry Connors, Cesar Alvarez and Matt Radtke, built for
@@ -3329,7 +3329,7 @@ class MomentumTechnicals:
         - RMI = 100 - (100 / (1 + Momentum RS))
 
         With m = 1 the Relative Momentum Index is the RSI. It is read like the RSI, but a longer momentum period keeps
-        it in the overbought or oversold zone longer in a trend, so it is often read by its turns out of those zones.
+        it in the overbought or oversold zone longer in a trend, so it can be read by its turns out of those zones.
 
         For more information, see the following sources:
 
@@ -3609,11 +3609,10 @@ class MomentumTechnicals:
 
         - Signal Line = EMA(TSI, p)
 
-        Blau smooths over r = 25 and then s = 13 periods; the 7-period signal line is the one StockCharts uses. The
-        TSI is 100 when every change was up and -100 when every change was down. The TSI crossing zero means the
-        smoothed momentum has turned, crossing its signal line is the faster trigger, and readings beyond about +25 or
-        -25 are read as overbought or oversold. Divergences between the TSI and the price warn that a trend loses
-        strength.
+        Blau smooths over r = 25 and then s = 13 periods, and the signal line runs over 7 periods by default. The TSI
+        is 100 when every change was up and -100 when every change was down. The TSI crossing zero means the smoothed
+        momentum has turned, and crossing its signal line is the faster trigger. Divergences between the TSI and the price
+        warn that a trend loses strength.
 
         The SMI Ergodic Indicator is the True Strength Index with short smoothing periods, also by William Blau,
         together with its signal line and the gap between the two, the SMI Ergodic Oscillator. The shorter smoothing
@@ -3639,7 +3638,7 @@ class MomentumTechnicals:
         - Signal Line = EMA(SMI Ergodic Indicator, p)
         - SMI Ergodic Oscillator = SMI Ergodic Indicator - Signal Line
 
-        The common parameters are r = 20, s = 5 and p = 5. Blau trades the direction of the SMI Ergodic Oscillator: a
+        The defaults are r = 20, s = 5 and p = 5. Blau trades the direction of the SMI Ergodic Oscillator: a
         turn up from below zero is a buy signal, a turn down from above zero a sell signal. With short smoothing it
         gives more signals than the TSI, and more false ones in a market without a trend.
 
@@ -4435,6 +4434,10 @@ class MomentumTechnicals:
         Where VM Plus and VM Minus are the upward and downward vortex movements and Sum(x, n) the sum of x over the
         last n periods.
 
+        For more information, see the following source:
+
+        - Botes, E. and Siepman, D. (2010). "The Vortex Indicator." Technical Analysis of Stocks & Commodities, 28(1).
+
         Also known as: VI, Vortex Indicator +/-, trend direction indicator.
 
         Args:
@@ -4700,9 +4703,9 @@ class MomentumTechnicals:
         price over a window, the speed at which the price moves.
 
         The Rate of Change (ROC) is a pure momentum oscillator: the change of the price over a fixed number of periods
-        as a share of the price at the start. It is one of the oldest momentum measures and the basis of many others:
-        it compares the price with itself some periods earlier, so it shows how fast the price moves, and expressing
-        the change as a share of the earlier price makes it comparable between assets and over time.
+        as a share of the price at the start. It is the basis of many other momentum measures: it compares the price with
+        itself some periods earlier, so it shows how fast the price moves, and expressing the change as a share of the
+        earlier price makes it comparable between assets and over time.
 
         The formula for the Rate of Change divides the closing price by the closing price n periods earlier:
 
@@ -4710,7 +4713,7 @@ class MomentumTechnicals:
 
         The Rate of Change oscillates around zero: positive values mean the price is higher than n periods ago, upward
         momentum, and negative values that it is lower. A Rate of Change that falls while the price still rises says
-        the move slows down, and its turns often come before those of the price. Its extremes depend on the asset and
+        the move slows down, and its turns can come before those of the price. Its extremes depend on the asset and
         the window, so overbought and oversold levels are read from its own history rather than from fixed thresholds.
         The price n periods ago drops out of the window with the next period, so a large move that far back can make
         the Rate of Change jump without any change in the current price.
@@ -5557,8 +5560,12 @@ class MomentumTechnicals:
         - Coppock Curve = WMA(ROC(Close, `long_roc_window`) + ROC(Close, `short_roc_window`), `wma_window`)
         - ROC(Close, n) = Close(t) / Close(t-n) - 1
 
-        Where WMA is the linearly Weighted Moving Average, so Coppock's windows give WMA10(ROC14 + ROC11). The classic
+        Where WMA is the linearly Weighted Moving Average, so Coppock's windows give WMA10(ROC14 + ROC11). Coppock's
         signal is the curve turning up while below zero; Coppock did not use it for sell signals.
+
+        For more information, see the following source:
+
+        - Coppock, E.S.C. (1962). "Practical Relative Strength Charting." Trendex Research Group.
 
         Also known as: Coppock Indicator, Coppock Guide.
 
@@ -6012,9 +6019,8 @@ class MomentumTechnicals:
         Calculate the KDJ indicator: the Stochastic Oscillator's %K and %D with the J line that leads them, to show
         overbought and oversold levels and turning points.
 
-        The KDJ indicator is a stochastic oscillator, widely used in Chinese and other Asian
-        markets, that smooths the raw stochastic with Wilder's average instead of a simple one
-        and adds a third line, J, which extrapolates K away from D. J leaves the 0 to 100 range
+        The KDJ indicator is a stochastic oscillator that smooths the raw stochastic with Wilder's average instead of a
+        simple one and adds a third line, J, which extrapolates K away from D. J leaves the 0 to 100 range
         when the momentum is strong, so J above 100 (or below 0) is read as overbought (or
         oversold) before K and D get there, and K crossing D is the trade signal, as with the
         stochastic.
@@ -7188,8 +7194,8 @@ class MomentumTechnicals:
         Where QQE is a trailing line: it is the Long Line while the RSI Moving Average stays above QQE and the Short
         Line while it stays below. On the period the RSI Moving Average crosses QQE, QQE restarts at RSI Moving
         Average - Distance (crossing upwards) or RSI Moving Average + Distance (crossing downwards). The EMA over
-        2 * window - 1 periods has the smoothing constant 1 / window of Wilder's average. The common parameters are
-        14, 5 and 4.236.
+        2 * window - 1 periods has the smoothing constant 1 / window of Wilder's average. The defaults are 14, 5 and
+        4.236.
 
         Also known as: QQE, QQE fast and slow line.
 
@@ -7652,11 +7658,11 @@ class MomentumTechnicals:
         """
         Calculate the Bias: the distance of the price from its moving average, as a share of that average.
 
-        The Bias, or deviation rate, is a standard indicator on Asian trading platforms. It measures how
+        The Bias, or deviation rate, measures how
         far the close has run from its moving average as a share of that average: a price far above
         its average is read as overbought and likely to return to it, and far below as oversold. What
-        counts as far depends on the security and the window, so it is usually compared with the
-        Bias's own history.
+        counts as far depends on the security and the window, so it is compared with the Bias's own
+        history.
 
         The formula for the Bias is as follows:
 
@@ -7710,8 +7716,7 @@ class MomentumTechnicals:
         - Equals pandas-ta-classic's bias, also a decimal; some platforms multiply it by 100.
         - When growth is requested, the method calculates the growth of the Bias
           over the given lag.
-        - The indicator has no single primary source; it is a standard indicator on Asian trading platforms, defined
-          here as in pandas-ta-classic.
+        - The indicator has no single primary source; it is defined here as in pandas-ta-classic.
 
         As an example:
 
@@ -7794,9 +7799,8 @@ class MomentumTechnicals:
         The AR and BR are sentiment indicators that set how far the prices rose against how far they fell. AR
         (popularity) compares how far the price rose above the open with how far it fell below it
         over the window, and BR (willingness) does the same against the previous close, which also
-        counts the gaps between periods. Both are 100 when the upward and downward moves balance. AR
-        from 150 and BR from 300 are read as overheated and AR below 50 and BR below 40 as depressed;
-        BR crossing AR from below is a buy signal.
+        counts the gaps between periods. Both are 100 when the upward and downward moves balance, above
+        100 when the rises outweigh the falls and below 100 when the falls do.
 
         The formula for the AR and BR is as follows:
 
@@ -7845,8 +7849,7 @@ class MomentumTechnicals:
           downward move has no AR or BR (missing) where pandas-ta-classic gives an infinite value.
         - When growth is requested, the method calculates the growth of the AR and BR
           over the given lag.
-        - The indicator has no single primary source; it is a standard indicator on Asian trading platforms, defined
-          here as in pandas-ta-classic.
+        - The indicator has no single primary source; it is defined here as in pandas-ta-classic.
 
         As an example:
 
@@ -8135,8 +8138,7 @@ class MomentumTechnicals:
         - Equals pandas-ta-classic's psl, also on the scale of 0 to 100.
         - When growth is requested, the method calculates the growth of the PSL
           over the given lag.
-        - The indicator has no single primary source; it is a standard indicator on Asian trading platforms, defined
-          here as in pandas-ta-classic.
+        - The indicator has no single primary source; it is defined here as in pandas-ta-classic.
 
         As an example:
 

@@ -142,7 +142,7 @@ class VolatilityRisk:
 
         The Generalized Autoregressive Conditional Heteroskedasticity Model (GARCH) of Bollerslev (1986) makes the
         variance of a period a weighted sum of a constant, the last squared shock and the last variance, the
-        GARCH(1, 1) that is the workhorse of volatility modelling.
+        GARCH(1, 1).
 
         The formula for the Generalized Autoregressive Conditional Heteroskedasticity Model is as follows:
 
@@ -300,8 +300,8 @@ class VolatilityRisk:
         then shows as a spike of the variance above q_t, and a lasting shift of the risk level as a rise of q_t.
 
         The Fractionally Integrated GARCH (FIGARCH) of Baillie, Bollerslev and Mikkelsen (1996) lets a shock fade
-        hyperbolically rather than by a fixed factor per period, the long memory that the squared returns of most
-        assets show.
+        hyperbolically rather than by a fixed factor per period, the long memory that squared and absolute returns
+        can show (Ding, Granger and Engle, 1993).
 
         The formula for the Fractionally Integrated GARCH starts from the fractional difference (1 - L)^D of Granger
         and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights pi_k decay
@@ -1016,10 +1016,8 @@ class VolatilityRisk:
 
 
 
-        For daily equity returns, the GARCH Alpha is typically between 0.05 and 0.15 and Alpha + Beta (the
-        persistence) between 0.95 and 0.99, meaning a volatility shock fades over weeks rather than
-        days. The long-run variance the model reverts to is Omega / (1 - Alpha - Beta). A fit far
-        outside these ranges is a reason to check the data and the window before using the parameters.
+        With Alpha + Beta (the persistence) close to 1, a volatility shock of daily returns fades over weeks rather
+        than days. The long-run variance the model reverts to is Omega / (1 - Alpha - Beta).
 
         For more information about the methods, see the following sources:
 
@@ -1044,6 +1042,10 @@ class VolatilityRisk:
         36(1/2), 149-176.
         - Bollerslev, T. and Wooldridge, J.M. (1992). "Quasi-Maximum Likelihood Estimation and Inference in
         Dynamic Models with Time-Varying Covariances." Econometric Reviews, 11(2), 143-172.
+        - Conrad, C. and Haag, B.R. (2006). "Inequality Constraints in the Fractionally Integrated GARCH Model."
+        Journal of Financial Econometrics, 4(3), 413-449.
+        - Hansen, P.R., Huang, Z. and Shek, H.H. (2012). "Realized GARCH: A Joint Model for Returns and Realized
+        Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
 
 
         Also known as: GARCH weights, GARCH coefficients, conditional variance parameters, GJR-GARCH
@@ -1257,10 +1259,12 @@ class VolatilityRisk:
         - News Impact(z) = exp(ln(sigma^2) + Gamma * (Tau_1 * z + Tau_2 * (z^2 - 1)))
         - sigma^2 = exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi))
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Engle, R.F. and Ng, V.K. (1993). "Measuring and Testing the Impact of News on Volatility." The Journal
         of Finance, 48(5), 1749-1778.
+        - Hansen, P.R., Huang, Z. and Shek, H.H. (2012). "Realized GARCH: A Joint Model for Returns and Realized
+        Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
 
         Also known as: news impact, leverage effect curve, asymmetric volatility response.
 
@@ -2039,8 +2043,8 @@ class VolatilityRisk:
 
         - Realized Variance and Realized Volatility: the sum of the squared intraday returns and its square root.
         - Positive and Negative Semivariance: the part of the realized variance from the rises and from the falls
-          (Barndorff-Nielsen, Kinnebrock and Shephard, 2010). The downside semivariance tells most about the
-          volatility to come.
+          (Barndorff-Nielsen, Kinnebrock and Shephard, 2010). In their study the downside semivariance told most
+          about the volatility to come.
         - Bipower Variation: the integrated variance without the jumps, from the products of neighbouring absolute
           returns, as a single jump only enters next to an ordinary return (Barndorff-Nielsen and Shephard, 2004).
         - Jump Variation: the part of the realized variance the bipower variation leaves out. The jump test shows

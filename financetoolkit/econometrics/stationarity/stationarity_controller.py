@@ -111,19 +111,19 @@ class StationarityEconometrics:
 
         A unit root test asks whether a series wanders like a random walk, where every shock moves its level for good,
         or is stationary and returns to its mean or trend after a shock. The tests share the same null hypothesis, a unit
-        root (a random walk, not mean-reverting), against the alternative that the series is stationary. Testing for it is
-        a standard first step before modelling a price, spread or rate with mean-reverting methods, which assume
+        root (a random walk, not mean-reverting), against the alternative that the series is stationary. Testing for it
+        matters before modelling a price, spread or rate with mean-reverting methods, which assume
         stationarity, and before regressing one trending series on another, where a unit root in both makes the
         regression spurious. The tests differ in how they handle autocorrelated errors, structural breaks and the
         constant and trend, and in their power against a series that reverts only slowly. Not rejecting the unit root
         does not prove it: on a short sample a slowly reverting series and a random walk are hard to tell apart. The
-        KPSS test swaps the null and the alternative and is the usual complement.
+        KPSS test swaps the null and the alternative and so complements them.
 
-        The Augmented Dickey-Fuller Test (ADF) is the standard unit root test. Dickey and Fuller (1979) derived the
+        The Augmented Dickey-Fuller Test (ADF) builds on Dickey and Fuller (1979), who derived the
         distribution of the t-statistic of the lagged level in a regression of the change of a series on its level,
         which under a unit root is not the Student-t distribution but lies further to the left. Said and Dickey (1984)
-        augmented that regression with lagged changes, so that the test stays valid when the errors are autocorrelated,
-        as they are for most economic series.
+        augmented that regression with lagged changes, so that the test stays valid when the errors are
+        autocorrelated.
 
         The formula for the Augmented Dickey-Fuller Test starts from a regression, fitted by OLS, of the change of the
         series on its lagged level, a constant and p lagged changes:
@@ -327,7 +327,7 @@ class StationarityEconometrics:
         with a trend) and Z_alpha and Y_alpha their quasi-differences and those of the series, b_j the coefficients and
         hat(sigma_k)^2 the residual variance of the autoregression with k lags. All four statistics reject the unit root
         when they lie below the asymptotic critical values of Ng and Perron (2001), Table 1, and only critical values
-        are published, so there are no p-values. The four usually agree; MZ_t is the counterpart of the ADF statistic.
+        are published, so there are no p-values. MZ_t is the counterpart of the ADF statistic.
 
         For more information about the methods, see the following papers:
 
@@ -341,6 +341,8 @@ class StationarityEconometrics:
         Statistics, 12(2), 167-176.
         - Augmented Dickey-Fuller Test, Phillips-Perron Test: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte
         Carlo Investigation." Journal of Business & Economic Statistics, 7(2), 147-159.
+        - Phillips-Perron Test: MacKinnon, J.G. (2010). "Critical Values for Cointegration Tests." Queen's Economics
+        Department Working Paper No. 1227.
         - Phillips-Perron Test: Phillips, P.C.B., & Perron, P. (1988). "Testing for a Unit Root in Time Series
         Regression." Biometrika, 75(2), 335-346.
         - Phillips-Perron Test: Newey, W.K. and West, K.D. (1987). "A Simple, Positive Semi-Definite,
@@ -556,10 +558,9 @@ class StationarityEconometrics:
 
         The Kwiatkowski-Phillips-Schmidt-Shin (KPSS) test asks whether a series is stationary, around a constant or a
         trend: the null hypothesis is that it is, the alternative that it has a unit root. It reverses the hypotheses
-        of the Augmented Dickey-Fuller test, whose null hypothesis is the unit root, which makes it the natural
-        complement to it. Running both together is standard practice: the ADF test rejecting a unit root and the KPSS
-        test failing to reject stationarity together give a confident conclusion of stationarity, while the two tests
-        disagreeing flags an ambiguous case.
+        of the Augmented Dickey-Fuller test, whose null hypothesis is the unit root, and Kwiatkowski et al. (1992)
+        propose using the two together: the ADF test rejecting a unit root and the KPSS test failing to reject
+        stationarity together point to stationarity, while the two tests disagreeing flags an ambiguous case.
 
         The test regresses the series on a constant, or a constant and a trend, and asks whether the cumulative sums
         of the residuals wander further than a stationary series allows.
@@ -579,11 +580,13 @@ class StationarityEconometrics:
         A large statistic rejects stationarity. The p-value is interpolated from the KPSS (1992) critical value table,
         so it is bounded between 0.01 and 0.10.
 
-        For more information about the method, see the following paper:
+        For more information about the method, see the following papers:
 
         - Kwiatkowski, D., Phillips, P.C.B., Schmidt, P., & Shin, Y. (1992). "Testing the Null
         Hypothesis of Stationarity against the Alternative of a Unit Root." Journal of
         Econometrics, 54(1-3), 159-178.
+        - Hobijn, B., Franses, P.H. and Ooms, M. (2004). "Generalizations of the KPSS-test for
+        Stationarity." Statistica Neerlandica, 58(4), 483-502.
 
         Also known as: KPSS test, stationarity test.
 
@@ -689,20 +692,19 @@ class StationarityEconometrics:
 
         Two individually non-stationary series, such as two stock prices that each follow a random walk, are
         cointegrated if some linear combination of them is stationary: they share a long-run equilibrium even though each
-        wanders on its own in the short run. This is the statistical foundation of pairs trading. If two assets are
+        wanders on its own in the short run. If two assets are
         cointegrated, the spread between them reverts to its equilibrium level, so the spread itself can be traded, with
         the slope of the regression of one price on the other as the hedge ratio. A residual-based test of cointegration
         asks whether the residual of that regression, the spread, has a unit root (no cointegration, the null
         hypothesis) or is stationary (cointegration, the alternative). The result depends on which ticker is the
         dependent one, so the two orderings of a pair can disagree; the Johansen test treats the pair without that
-        choice. Cointegration found in one window often breaks down in the next, so a relation is usually tested again on
-        a later sample before it is relied on.
+        choice. Cointegration found in one window can break down in the next; testing again on a later sample shows
+        whether the relation holds.
 
         The Engle-Granger Test (EG) is the two-step test of Engle and Granger (1987): estimate the long-run relation by
-        OLS, then run an Augmented Dickey-Fuller test on its residuals. It is the simplest and most widely used test of
-        cointegration between two series. Because the residuals come from a fitted regression, which makes them look as
-        stationary as possible, the statistic needs its own, more negative, critical values instead of those of the
-        ordinary unit root test.
+        OLS, then run an Augmented Dickey-Fuller test on its residuals. Because the residuals come from a fitted
+        regression, which makes them look as stationary as possible, the statistic needs its own, more negative,
+        critical values instead of those of the ordinary unit root test.
 
         The formula for the Engle-Granger Test starts with the OLS regression of the dependent price on the independent
         one, whose residual u_t is the spread:
@@ -798,6 +800,10 @@ class StationarityEconometrics:
         Representation, Estimation, and Testing." Econometrica, 55(2), 251-276.
         - Engle-Granger Test, Phillips-Ouliaris Test: MacKinnon, J.G. (1994). "Approximate Asymptotic Distribution
         Functions for Unit-Root and Cointegration Tests." Journal of Business & Economic Statistics, 12(2), 167-176.
+        - Engle-Granger Test, Phillips-Ouliaris Test: MacKinnon, J.G. (2010). "Critical Values for Cointegration
+        Tests." Queen's Economics Department Working Paper No. 1227.
+        - Engle-Granger Test: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte Carlo Investigation." Journal of
+        Business & Economic Statistics, 7(2), 147-159.
         - Phillips-Ouliaris Test: Phillips, P.C.B. and Ouliaris, S. (1990). "Asymptotic Properties of Residual Based
         Tests for Cointegration." Econometrica, 58(1), 165-193.
         - Gregory-Hansen Test: Gregory, A.W. and Hansen, B.E. (1996). "Residual-Based Tests for Cointegration in
@@ -1198,6 +1204,8 @@ class StationarityEconometrics:
         Variables Regression with I(1) Processes." Review of Economic Studies, 57(1), 99-125.
         - Canonical Cointegrating Regression: Park, J.Y. (1992). "Canonical Cointegrating Regressions." Econometrica,
         60(1), 119-143.
+        - Dynamic OLS: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte Carlo Investigation." Journal of Business
+        & Economic Statistics, 7(2), 147-159.
 
         Also known as:
         - Dynamic OLS: DOLS, dynamic ordinary least squares, Stock-Watson estimator, long-run hedge ratio,
@@ -1333,8 +1341,7 @@ class StationarityEconometrics:
         to another: the null hypothesis is that there is no such level relationship, the alternative that there is.
         The Engle-Granger and Johansen tests need both series to be integrated of order one. The bounds test works
         whether the regressor is stationary, integrated or a mix, so the order of integration of each series does not
-        have to be decided first. This makes it a common test for macroeconomic series and rates, where unit root
-        tests are often inconclusive.
+        have to be decided first. This helps where unit root tests are inconclusive.
 
         The test fits an autoregressive distributed lag (ARDL) model in its error correction form, tests the lagged
         levels with an F-statistic and compares it with two bounds, one for a stationary and one for an integrated
@@ -1616,8 +1623,8 @@ class StationarityEconometrics:
         A low p-value means the past of B helps predict A. On daily data a significant result can reflect trading
         hours rather than information: of two markets that close at different times, the one that closes later already
         contains news the other only prices the next day, so it appears to predict it. The result also depends on the
-        number of lags, so it is usually checked at a few lag lengths, and across many pairs some significant results
-        arise by chance alone.
+        number of lags, so checking a few lag lengths shows how robust it is, and across many pairs some significant
+        results arise by chance alone.
 
         For more information about the method, see the following paper:
 
@@ -1725,8 +1732,8 @@ class StationarityEconometrics:
         The fractional difference of a series is a difference of a non-integer order d between 0 and 1: (1 - L)^d with
         L the lag operator. A price series has a unit root, so models that need a stationary input usually take
         returns, the first difference (d = 1), which throws away the memory of the series: the return of today says
-        nothing about where the price stands. López de Prado (2018) shows that a fractional d, often between 0.2 and
-        0.6 for prices, already gives a stationary series that keeps most of that memory, with a correlation with the
+        nothing about where the price stands. López de Prado (2018) shows that a fractional d well below 1 already
+        gives a stationary series that keeps most of that memory, with a correlation with the
         prices well above that of the returns.
 
         The formula for the fractional difference is as follows:
@@ -2567,9 +2574,9 @@ class StationarityEconometrics:
         with a memory parameter d: differencing it d times, a fraction, leaves short memory. d = 0 is short memory,
         0 < d < 0.5 long memory that is still stationary (persistent), -0.5 < d < 0 anti-persistence, d from 0.5 up to 1
         a non-stationary but mean-reverting series and d = 1 a unit root. A long memory test asks whether d differs from
-        0: the null hypothesis is short memory, the alternative long memory or anti-persistence. Returns of liquid assets
-        usually show d close to 0, while their absolute or squared returns (volatility) and many macroeconomic series
-        such as inflation show d clearly above 0. The Hurst exponent of the series is d + 0.5, and the fractional
+        0: the null hypothesis is short memory, the alternative long memory or anti-persistence. Lo (1991) finds little
+        evidence of long memory in US stock returns, while Ding, Granger and Engle (1993) find it in the absolute
+        returns of the S&P 500. The Hurst exponent of the series is d + 0.5, and the fractional
         difference removes the memory once d is known.
 
         The Geweke-Porter-Hudak Estimator (GPH) of Geweke and Porter-Hudak (1983) estimates d from the periodogram near
@@ -2673,6 +2680,9 @@ class StationarityEconometrics:
         Dependence." The Annals of Statistics, 23(5), 1630-1661.
         - Modified Rescaled Range Test: Lo, A.W. (1991). "Long-Term Memory in Stock Market Prices." Econometrica, 59(5),
         1279-1313.
+        - Geweke-Porter-Hudak Estimator, Local Whittle Estimator, Modified Rescaled Range Test: Ding, Z., Granger,
+        C.W.J. and Engle, R.F. (1993). "A Long Memory Property of Stock Market Returns and a New Model." Journal of
+        Empirical Finance, 1(1), 83-106.
         - Modified Rescaled Range Test: Andrews, D.W.K. (1991). "Heteroskedasticity and Autocorrelation Consistent
         Covariance Matrix Estimation." Econometrica, 59(3), 817-858.
 

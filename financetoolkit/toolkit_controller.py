@@ -2306,9 +2306,8 @@ class Toolkit:
         releases cover the Toolkit's start and end date; when the end date is today or later (the default), the
         scheduled releases after today are included too, with the estimates and without reported figures yet.
 
-        The surprise is the reported EPS against the estimate, usually as a percentage of the estimate. Most companies
-        report above the consensus, so a small beat is the norm, and the share price tends to react to the size of the
-        surprise, to revenue against its estimate and to the guidance given on the call rather than to a beat as such.
+        The surprise is the reported EPS against the estimate, usually as a percentage of the estimate. The size of
+        the surprise and the share price reaction to it come from get_earnings_surprise.
 
         This data requires a Premium FMP subscription.
 
@@ -2473,6 +2472,8 @@ class Toolkit:
           Premium?" Journal of Accounting Research, 27 (Supplement), 1-36.
         - Loh, R. K., and Warachka, M. (2012). "Streaks in Earnings Surprises and the Cross-Section of Stock Returns."
           Management Science, 58(7), 1305-1321.
+        - Frankel, R., and Lee, C. M. C. (1998). "Accounting Valuation, Market Expectation, and Cross-Sectional Stock
+          Returns." Journal of Accounting and Economics, 25(3), 283-319.
 
         Data source:
         - FinancialModelingPrep, Earnings Report (earnings):
@@ -3652,8 +3653,7 @@ class Toolkit:
 
         Together the scores give a holistic view of a company's sustainability and ethical practices. Investors use
         them to identify socially responsible investments and to guide capital towards companies that prioritize
-        long-term sustainability and responsible business practices, which gives companies a reason to improve their
-        scores, not only for ethical reasons but also to attract those investors.
+        long-term sustainability and responsible business practices.
 
         Also known as: environmental social governance, sustainability, ESG rating.
 
@@ -3767,6 +3767,11 @@ class Toolkit:
 
         Also known as: ESG rating, ESG risk rating, sustainability rating, ESG industry rank.
 
+        For more information, see the following paper:
+
+        - Berg, F., Kölbel, J. F., and Rigobon, R. (2022). "Aggregate Confusion: The Divergence of ESG Ratings." Review
+          of Finance, 26(6), 1315-1344.
+
         Data source:
         - FinancialModelingPrep, ESG Ratings (esg-ratings):
           https://site.financialmodelingprep.com/developer/docs/stable/esg-ratings
@@ -3847,16 +3852,21 @@ class Toolkit:
 
         The equity risk premium is the extra return investors require for holding equities. For a country it is the
         equity risk premium of a mature market plus a country risk premium, the country's default spread scaled by the
-        volatility of its equities relative to its bonds. Aswath Damodaran popularized this approach, which is widely
-        used to calibrate country-specific costs of equity and discount rates in a multi-country setting. Financial
-        Modeling Prep publishes the premium for every country.
+        volatility of its equities relative to its bonds, following Aswath Damodaran (2012), and it gives
+        country-specific costs of equity and discount rates in a multi-country setting. Financial Modeling Prep
+        publishes the premium for every country.
 
-        In a cost of equity the premium is applied in one of two common ways: beta times the total equity risk
-        premium, or beta times the mature market premium with the country risk premium added on top. For a company
-        that earns its revenue in several countries the premium is often weighted by where the revenue comes from
-        rather than by where the company is listed.
+        In a cost of equity the premium can be applied in one of two ways: beta times the total equity risk premium,
+        or beta times the mature market premium with the country risk premium added on top. For a company that earns
+        its revenue in several countries the premium can be weighted by where the revenue comes from rather than by
+        where the company is listed.
 
         Also known as: country risk premium, Damodaran equity risk premium.
+
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation: Tools and Techniques for Determining the Value of Any Asset."
+          Wiley, 3rd edition.
 
         Data source:
         - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
@@ -4041,15 +4051,15 @@ class Toolkit:
 
         The Commitment of Traders (COT) report, published weekly by the U.S. Commodity Futures Trading Commission
         (CFTC), breaks down the open interest in futures markets by trader type: Non-Commercial (large speculators),
-        Commercial (hedgers) and Non-Reportable (small traders). It is widely used to gauge positioning and sentiment
-        in commodity, currency, interest rate and stock index futures markets. The report shows the positions of
+        Commercial (hedgers) and Non-Reportable (small traders), which shows the positioning in commodity, currency,
+        interest rate and stock index futures markets. The report shows the positions of
         Tuesday and is published on Friday. It covers only the futures markets the CFTC tracks, so tickers without a
         corresponding futures contract (e.g. most individual equities) return no data.
 
-        Positioning is usually read from the net position of the non-commercial traders (long minus short), often as a
-        share of open interest and against its own history: an extreme reading means a crowded trade. Commercial
-        traders are mostly hedgers whose positions mirror their physical business, so a large commercial net short in
-        a commodity is normal rather than a bearish view.
+        Positioning can be read from the net position of the non-commercial traders (long minus short), as a share of
+        open interest and against its own history: an extreme reading points to a crowded trade. The CFTC classifies
+        as commercial the traders who use futures to hedge their business, so a large commercial net short in a
+        commodity reflects the hedging of physical supply rather than a bearish view.
 
         Next to the long and short positions of every group, the report gives each group's net position and the net of
         the non-commercial and commercial traders as a share of open interest. The shares of open interest are
@@ -4541,8 +4551,7 @@ class Toolkit:
 
         The free float is the number of a company's shares available for public trading. Financial Modeling Prep
         publishes it next to the number of shares outstanding and as a share of those outstanding shares, as a
-        decimal. A low free float means few shares change hands, which tends to make a stock less liquid and more
-        volatile.
+        decimal. A low free float means few shares are available to trade.
 
         Also known as: free float, float shares, public float, share liquidity.
 
@@ -4798,11 +4807,16 @@ class Toolkit:
         Form 4. Financial Modeling Prep sums these filings up per quarter: the number of acquisitions and disposals,
         their ratio, the number of shares acquired and disposed of, and the number of open market purchases and sales.
 
-        Insiders know their company best, so heavy buying can signal confidence while persistent selling can be worth
-        a closer look. Many disposals are routine, though, such as sales to cover taxes on vested stock awards. The
-        statistics cover the Toolkit's start and end date.
+        Purchases by insiders have been followed by higher returns, while their sales say less about the future
+        (Lakonishok and Lee, 2001). Many disposals are routine, such as sales to cover taxes on vested stock awards.
+        The statistics cover the Toolkit's start and end date.
 
         Also known as: insider trading, insider transactions, Form 4 statistics.
+
+        For more information, see the following paper:
+
+        - Lakonishok, J., and Lee, I. (2001). "Are Insider Trades Informative?" The Review of Financial Studies, 14(1),
+          79-111.
 
         Data source:
         - FinancialModelingPrep, Insider Trade Statistics (insider-trading/statistics):
@@ -4908,14 +4922,21 @@ class Toolkit:
 
         Institutional ownership shows how widely professional investors hold a company. A rising number of holders and
         ownership points to growing interest, while many closed and reduced positions can signal the opposite. A high
-        ownership of the ten largest holders means a few holders can move the share price when they buy or sell, and
-        crowding in a share increases the risk of forced selling (Sias, Starks and Titman, 2006; Gompers and Metrick,
-        2001, "Institutional Investors and Equity Prices").
+        ownership of the ten largest holders means a few holders own much of the company. The demand of institutions
+        moves share prices (Gompers and Metrick, 2001), and changes in institutional ownership go together with
+        returns (Sias, Starks and Titman, 2006).
 
         The ownership covers the Toolkit's start and end date.
 
         Also known as: 13F holdings, institutional holders, institutional investors, ownership
         concentration.
+
+        For more information, see the following papers:
+
+        - Gompers, P. A., and Metrick, A. (2001). "Institutional Investors and Equity Prices." The Quarterly Journal
+          of Economics, 116(1), 229-259.
+        - Sias, R. W., Starks, L. T., and Titman, S. (2006). "Changes in Institutional Ownership and Stock Returns:
+          Assessment and Methodology." The Journal of Business, 79(6), 2869-2910.
 
         Data source:
         - FinancialModelingPrep, Positions Summary (institutional-ownership/symbol-positions-summary):
@@ -5042,6 +5063,13 @@ class Toolkit:
 
         Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
 
+        For more information, see the following papers:
+
+        - Ziobrowski, A. J., Cheng, P., Boyd, J. W., and Ziobrowski, B. J. (2004). "Abnormal Returns from the Common
+          Stock Investments of the U.S. Senate." Journal of Financial and Quantitative Analysis, 39(4), 661-676.
+        - Eggers, A. C., and Hainmueller, J. (2013). "Capitol Losses: The Mediocre Performance of Congressional Stock
+          Portfolios." The Journal of Politics, 75(2), 535-551.
+
         Data source:
         - FinancialModelingPrep, Senate Trading Activity (senate-trades):
           https://site.financialmodelingprep.com/developer/docs/stable/senate-trading
@@ -5162,12 +5190,16 @@ class Toolkit:
         investors such as index funds, and an amendment when the holding changes materially. Each filing gives the
         shares the investor owns, the power to vote and to sell them, alone or shared with others, and its percentage
         of the class. A new 13D in particular can announce an activist investor, which comes with positive abnormal
-        returns around the filing (Brav, Jiang, Partnoy and Thomas, 2008, "Hedge Fund Activism, Corporate Governance,
-        and Firm Performance").
+        returns around the filing (Brav, Jiang, Partnoy and Thomas, 2008).
 
         The filings cover the Toolkit's start and end date, by the filing date.
 
         Also known as: 13D filings, 13G filings, major holders, 5% holders, blockholders, activist stakes.
+
+        For more information, see the following paper:
+
+        - Brav, A., Jiang, W., Partnoy, F., and Thomas, R. (2008). "Hedge Fund Activism, Corporate Governance, and
+          Firm Performance." The Journal of Finance, 63(4), 1729-1775.
 
         Data source:
         - FinancialModelingPrep, Acquisition Ownership (acquisition-of-beneficial-ownership):
@@ -5361,14 +5393,19 @@ class Toolkit:
         large share of the day's selling was short selling.
 
         Short sale volume is not short interest, the short positions still open, which FINRA publishes twice a month
-        through api.finra.org (see get_short_interest). Most short sales are closed again within days, and market
-        makers sell short to fill buy orders, so a ratio around 0.4 to 0.5 is normal for liquid stocks. Research finds
-        that heavy short selling predicts lower returns in the following weeks, see Boehmer, Jones and Zhang (2008),
-        "Which Shorts Are Informed?", Journal of Finance 63(2), and Diether, Lee and Werner (2009), "Short-Sale
-        Strategies and Return Predictability", Review of Financial Studies 22(2).
+        through api.finra.org (see get_short_interest). Market makers also sell short to fill buy orders, so short
+        volume is part of ordinary trading. Heavy short selling predicts lower returns in the following weeks
+        (Boehmer, Jones and Zhang, 2008; Diether, Lee and Werner, 2009).
 
         Also known as: short sale volume, short volume ratio, daily short volume, Reg SHO
         short volume.
+
+        For more information, see the following papers:
+
+        - Boehmer, E., Jones, C. M., and Zhang, X. (2008). "Which Shorts Are Informed?" The Journal of Finance, 63(2),
+          491-527.
+        - Diether, K. B., Lee, K.-H., and Werner, I. M. (2009). "Short-Sale Strategies and Return Predictability."
+          The Review of Financial Studies, 22(2), 575-607.
 
         Data source:
         - FINRA, Daily Short Sale Volume Files, Consolidated NMS (CNMSshvol):
@@ -5517,7 +5554,7 @@ class Toolkit:
         long and can drive the price up sharply (a short squeeze).
 
         Short interest counts the positions still open at the settlement date, unlike the daily short sale volume of
-        get_short_volume, most of which is closed again within days.
+        get_short_volume, which counts every short sale of the day, also those closed again soon after.
 
         The formulas are as follows:
 
@@ -5672,8 +5709,7 @@ class Toolkit:
         Analysts grade the companies they follow and change the grade as their view changes. Financial Modeling Prep
         lists every grade per date and grading company, with the previous and the new grade and whether the grade was
         upgraded, downgraded or maintained. Following how the grades change over time shows how sentiment among
-        analysts develops, with upgrades and downgrades by well-followed firms often moving the share price. The
-        grades cover the Toolkit's start and end date.
+        analysts develops. The grades cover the Toolkit's start and end date.
 
         Also known as: analyst ratings, upgrades and downgrades, analyst grades.
 
@@ -5796,6 +5832,11 @@ class Toolkit:
 
         Also known as: analyst price target, consensus price target, target upside, stale
         price targets.
+
+        For more information, see the following paper:
+
+        - Diether, K. B., Malloy, C. J., and Scherbina, A. (2002). "Differences of Opinion and the Cross Section of
+          Stock Returns." The Journal of Finance, 57(5), 2113-2141.
 
         Data source:
         - FinancialModelingPrep, Price Target Consensus (price-target-consensus):
@@ -6056,10 +6097,12 @@ class Toolkit:
 
         Also known as: analyst consensus, buy/hold/sell ratings, recommendation trends.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Barber, B., Lehavy, R., McNichols, M., and Trueman, B. (2001). "Can Investors Profit from the Prophets? Security
           Analyst Recommendations and Stock Returns." Journal of Finance, 56(2), 531-563.
+        - Jegadeesh, N., Kim, J., Krische, S. D., and Lee, C. M. C. (2004). "Analyzing the Analysts: When Do
+          Recommendations Add Value?" The Journal of Finance, 59(3), 1083-1124.
 
         Data source:
         - FinancialModelingPrep, Historical Stock Grades (grades-historical):
@@ -6180,8 +6223,10 @@ class Toolkit:
 
         Also known as: analyst ratings, consensus rating, buy/hold/sell counts, street consensus.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
+        - Womack, K. L. (1996). "Do Brokerage Analysts' Recommendations Have Investment Value?" The Journal of
+          Finance, 51(1), 137-167.
         - Barber, B., Lehavy, R., McNichols, M., and Trueman, B. (2001). "Can Investors Profit from the Prophets? Security
           Analyst Recommendations and Stock Returns." Journal of Finance, 56(2), 531-563.
 
@@ -6324,7 +6369,7 @@ class Toolkit:
         Along with its results, a company holds an earnings call in which management presents the quarter and answers
         the questions of analysts. The transcript is the full text of that call, with management's prepared remarks
         followed by the questions and the answers. Transcripts explain the numbers in the financial statements in
-        management's own words, and with that are a strong input for text analysis and AI models, e.g. to track
+        management's own words, and with that are an input for text analysis and AI models, e.g. to track
         sentiment, guidance or recurring themes over time.
 
         By default only the most recent transcript is retrieved. With a fiscal period (e.g. 2025Q4) it is the call of
@@ -6429,8 +6474,7 @@ class Toolkit:
 
         Historical statistics describe where and how a ticker trades: the currency it is denoted in, the exchange it
         is listed on and its time zone, the type of instrument and the date it was first traded. They help to
-        understand why certain tickers fluctuate more than others, as that can be due to local regulations or the
-        currency the instrument is denoted in.
+        compare tickers listed on different exchanges and in different currencies.
 
         Also known as: listing details, instrument information, exchange and currency.
 

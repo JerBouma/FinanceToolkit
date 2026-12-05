@@ -279,8 +279,8 @@ class OptimizationConstruction:
         the Toolkit's assets with the lowest volatility.
 
         The minimum variance portfolio is the fully invested portfolio with the lowest volatility. It uses only the
-        covariance matrix, not the expected returns, which makes it the most robust of the mean-variance portfolios to
-        estimation error.
+        covariance matrix, not the expected returns, so the estimation error of the expected returns does not enter
+        it.
 
         The weights minimize w'Σw subject to the weights summing to one and lying between
         the minimum and maximum weight, where Σ is the annualized covariance matrix of the
@@ -299,6 +299,8 @@ class OptimizationConstruction:
           Portfolio Norms." Management Science, 55(5), 798-812.
         - Hoerl, A. E. and Kennard, R. W. (1970). "Ridge Regression: Biased Estimation for
           Nonorthogonal Problems." Technometrics, 12(1), 55-67.
+        - Lobo, M. S., Fazel, M. and Boyd, S. (2007). "Portfolio Optimization with Linear
+          and Fixed Transaction Costs." Annals of Operations Research, 152(1), 341-365.
 
         Also known as: global minimum variance portfolio, GMV, lowest risk portfolio.
 
@@ -2246,7 +2248,7 @@ class OptimizationConstruction:
         or, as in the paper, another risk measure of the historical returns, such as the CVaR or
         the CDaR. With equal weights within the clusters, the assets of a cluster share its
         weight equally while the clusters are still split by the risk of their inverse risk
-        portfolios, the HERC2 variant of Cajas.
+        portfolios, the HERC2 variant of Riskfolio-Lib.
 
         For more information, see the following papers:
 
@@ -2735,8 +2737,7 @@ class OptimizationConstruction:
         its volatility, w_i = (1/σ_i) / Σ(1/σ_j).
 
         Inverse volatility weighting gives every asset a weight proportional to one over its volatility, w_i = (1/σ_i)
-        / Σ(1/σ_j). It is the simplest risk-based allocation and equals risk parity when all correlations are the
-        same.
+        / Σ(1/σ_j). It equals risk parity when all correlations are the same.
 
         Also known as: naive risk parity, volatility weighting.
 
@@ -3046,7 +3047,7 @@ class OptimizationConstruction:
         the mean-risk portfolios keep its trade-off between expected return and risk and measure the risk of the
         historical portfolio returns in another way. Measures that only count losses leave upside swings unpenalized,
         the dispersion measures count deviations in proportion to their size rather than their square, and the
-        drawdown measures penalize deep and long falls, which are what investors feel and what ends strategies.
+        drawdown measures penalize deep and long falls.
 
         There are two objectives. The minimum risk portfolio minimizes the risk measure, at a target expected return
         when one is given. The maximum ratio portfolio maximizes the expected excess return over the risk measure,
@@ -3188,8 +3189,7 @@ class OptimizationConstruction:
         extreme returns weighing more.
 
         The Ulcer Index is the root mean square of the drawdowns of the uncompounded cumulative return of the
-        portfolio (Martin and McCann, 1989). Squaring the drawdowns penalizes deep and long drawdowns most, which is
-        what makes holding an investment painful.
+        portfolio (Martin and McCann, 1989). Squaring the drawdowns penalizes deep and long drawdowns most.
 
         The formula for the Ulcer Index starts from the uncompounded cumulative return Y_t of the portfolio, with w_i
         the weight and r_{i,s} the return of asset i of the N assets in period s, and its drawdowns D_t below the
@@ -3293,6 +3293,8 @@ class OptimizationConstruction:
           Sons, New York.
         - Conditional Value at Risk: Rockafellar, R. T. and Uryasev, S. (2000). "Optimization of Conditional
           Value-at-Risk." Journal of Risk, 2(3), 21-41.
+        - Conditional Value at Risk, Conditional Drawdown at Risk: Rockafellar, R. T. and Uryasev, S. (2002).
+          "Conditional Value-at-Risk for General Loss Distributions." Journal of Banking & Finance, 26(7), 1443-1471.
         - Conditional Value at Risk: Martin, R. D., Rachev, S. T. and Siboulet, F. (2003). "Phi-Alpha Optimal
           Portfolios and Extreme Risk Management." Wilmott Magazine, November, 70-83.
         - Conditional Drawdown at Risk, Maximum Drawdown, Average Drawdown: Chekhlov, A., Uryasev, S. and Zabarankin,

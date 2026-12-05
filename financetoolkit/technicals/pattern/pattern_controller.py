@@ -50,7 +50,7 @@ class PatternTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Recognise 62 classic candlestick patterns in every ticker's candles: the shapes of one to five candles that
+        Recognise 62 candlestick patterns in every ticker's candles: the shapes of one to five candles that
         traders read as a reversal or a continuation of the trend.
 
         Candlestick charting reads the open, high, low and close of a period as one candle: the real body between
@@ -790,9 +790,9 @@ class PatternTechnicals:
     ) -> pd.DataFrame:
         """
         Mark the liquidity sweeps in every ticker's candles: a candle that trades through the lowest low (or highest
-        high) of the previous 15 bars, where stop orders tend to rest, and closes back inside with a long wick.
+        high) of the previous 15 bars, where stop orders are assumed to rest, and closes back inside with a long wick.
 
-        A liquidity sweep is a candle that briefly trades beyond a recent extreme, where stop orders tend to rest,
+        A liquidity sweep is a candle that briefly trades beyond a recent extreme, where stop orders are assumed to rest,
         and then closes back inside the range with a long wick. The liquidity sweep (or stop hunt) is a pattern
         defined by the ICT (Inner Circle Trader) and Smart Money Concepts community, without a primary publication.
         Traders read it as a stop hunt that has run its course, so a sweep below the lows (bullish) hints at a move
@@ -916,7 +916,8 @@ class PatternTechnicals:
     ) -> pd.DataFrame:
         """
         Mark the fair value gaps and their order blocks in every ticker's candles: three-candle price imbalances that
-        a fast move leaves behind and the last opposite candle before that move, levels that prices often return to.
+        a fast move leaves behind and the last opposite candle before that move, levels that traders expect prices to
+        return to.
 
         A fair value gap is the part of the middle candle of three that the first and the third candle do not
         overlap: in a bullish gap the low of the third candle lies above the high of the first, so the price range in
@@ -1072,9 +1073,9 @@ class PatternTechnicals:
           the default 50 and 200 periods a golden cross (1) or a death cross (-1).
         - MACD Crossover: the MACD line crossing its signal line, the classic trigger of the MACD.
         - RSI Overbought: the RSI entering (1) or leaving (-1) the overbought zone above
-          its threshold (70 by default). Leaving it is the classic sell signal.
+          its threshold (70 by default). Leaving it is read as a sell signal.
         - RSI Oversold: the RSI leaving (1) or entering (-1) the oversold zone below
-          its threshold (30 by default). Leaving it is the classic buy signal.
+          its threshold (30 by default). Leaving it is read as a buy signal.
         - Upper Bollinger Band: the price breaking out above (1) or falling back below (-1) the
           upper band.
         - Lower Bollinger Band: the price recovering above (1) or breaking down below (-1) the

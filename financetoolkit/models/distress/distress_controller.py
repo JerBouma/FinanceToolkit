@@ -523,8 +523,7 @@ class DistressModels:
         covering its size, leverage, liquidity and profitability. Unlike the Altman Z-Score, which is built with
         multiple discriminant analysis, its coefficients come from a fitted logistic regression (logit) model.
 
-        The two models are therefore usually reported side by side rather than one replacing the other. The
-        Z-Score is only meaningful against Altman's empirically derived threshold bands, while the O-Score is
+        The Z-Score is only meaningful against Altman's empirically derived threshold bands, while the O-Score is
         directly interpretable as a probability of bankruptcy once passed through the logistic transform.
 
         The formula for the Ohlson O-Score is as follows:
@@ -595,10 +594,9 @@ class DistressModels:
             currency the SIZE term (and the 0.038 cutoff) is only indicative.
             - Ohlson's original FUTL term uses "Funds from Operations", an accounting-flow concept that
             predates standardized cash flow statements. This implementation approximates Funds from
-            Operations with Operating Cash Flow, the standard simplification used in modern
-            reproductions of the O-Score.
-            - The Beneish M-Score, Altman Z-Score, Piotroski F-Score and Ohlson O-Score are natural
-            companions, using the same normalized financial statements as their input.
+            Operations with Operating Cash Flow.
+            - The Beneish M-Score, Altman Z-Score, Piotroski F-Score and Ohlson O-Score use the same
+            normalized financial statements as their input.
             - As with the other bankruptcy and distress models, this is a probabilistic, not a
             definitive, indicator and should be combined with further fundamental analysis.
 
@@ -779,9 +777,8 @@ class DistressModels:
 
         The Zmijewski Score predicts how likely a company is to go bankrupt from three ratios: its return on
         assets, its leverage and its liquidity. It is simpler than both the Altman Z-Score and the Ohlson
-        O-Score, and is commonly used as a robustness check when those two models disagree, since it was
-        estimated on a different sample and with a different statistical technique (a probit model rather than
-        discriminant analysis or logistic regression).
+        O-Score, and was estimated on a different sample and with a different statistical technique (a probit
+        model rather than discriminant analysis or logistic regression).
 
         The formula for the Zmijewski Score is as follows:
 
@@ -1140,8 +1137,7 @@ class DistressModels:
         The Grover Score can be interpreted as follows:
 
             - A Grover Score of -0.02 or lower indicates a high likelihood of bankruptcy.
-            - A Grover Score of 0.01 or higher indicates a low likelihood of bankruptcy
-            (per some secondary sources), leaving a gray area in between the two thresholds.
+            - A higher Grover Score indicates a lower likelihood of bankruptcy.
 
         Also known as: Grover Score, G-Score, bankruptcy prediction, financial distress score.
 
@@ -1177,7 +1173,7 @@ class DistressModels:
         - EBIT is the reported Operating Income, as in the Altman Z-Score calculation elsewhere
         in this module. Return on
         Assets uses the point-in-time Total Assets balance (not averaged), matching the
-        original Grover (2001) specification.
+        original Grover specification.
 
         References:
         - Grover, Jeffrey S. "Validating the Grover Bankruptcy Model." Doctoral dissertation,
@@ -1764,9 +1760,8 @@ class DistressModels:
         - Recovery Rate = V * exp(r * T) * N(-d_1) / (D * N(-d_2))
         - Expected Loss = Probability of Default * (1 - Recovery Rate)
 
-        A larger distance to default means a safer company. The probability is risk-neutral: it ranks companies by
-        credit risk well but tends to understate the actual default rate of safe ones, and the credit spread of a
-        one-year horizon is close to zero for all but the riskiest companies, well below the spreads their bonds
+        A larger distance to default means a safer company. The probability is risk-neutral, and the credit spread of
+        a one-year horizon is close to zero for all but the riskiest companies, well below the spreads their bonds
         trade at.
 
         The Iterative Distance to Default is the procedure of Moody's KMV (Crosbie and Bohn, 2003) as Vassalou and
@@ -1946,8 +1941,7 @@ class DistressModels:
             Default (a decimal) as the last row.
 
         Notes:
-        - The probability is the model's risk-neutral probability; it ranks companies by
-          credit risk well but tends to understate the actual default rate of safe ones.
+        - The probability is the model's risk-neutral probability.
         - Financial companies, whose debt is their raw material, are outside the model's
           intended use, and so is the debt of a captive finance arm (a carmaker's lending
           business), which raises the default point and the CreditGrades spread.

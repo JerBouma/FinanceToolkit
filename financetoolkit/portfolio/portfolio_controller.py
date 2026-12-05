@@ -2257,6 +2257,10 @@ class Portfolio:
         weighted average of their volatilities, so it reflects the diversification between imperfectly correlated
         assets.
 
+        For more information, see the following paper:
+
+        - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full

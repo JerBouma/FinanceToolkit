@@ -510,9 +510,13 @@ class ActivityEconomics:
         consumers spend in shops and restaurants each month.
 
         Retail sales measure nominal spending at retail and food-service establishments, what consumers spend in shops
-        and restaurants each month. Personal consumption expenditures make up roughly two-thirds to three-quarters of US
-        GDP, so this monthly, high-frequency series is a core input to real-time (nowcast) GDP estimates such as the
-        Federal Reserve Bank of Atlanta's GDPNow.
+        and restaurants each month. As a monthly measure of consumer spending, it is one of the inputs of real-time
+        (nowcast) GDP estimates such as the Federal Reserve Bank of Atlanta's GDPNow (Higgins, 2014).
+
+        For more information, see the following source:
+
+        - Higgins, P. C. (2014). "GDPNow: A Model for GDP 'Nowcasting'." Federal Reserve Bank of Atlanta Working Paper
+          2014-7.
 
         The Census Bureau publishes the advance retail sales of the United States, in millions of US dollars, seasonally
         adjusted, covering retail trade and food services. FRED republishes the same figures.
@@ -977,9 +981,12 @@ class ActivityEconomics:
         Bureau, a leading indicator of construction and the housing market.
 
         Housing starts count the new privately-owned housing units whose construction began in a month. Residential
-        investment is one of the most interest-rate-sensitive components of GDP, and construction activity leads the
-        broader business cycle: it typically turns down before a recession and turns up before a recovery. That makes
-        housing starts one of the ten components of the Conference Board's Leading Economic Index.
+        investment leads the broader business cycle: Leamer (2007) finds that it weakened before most post-war US
+        recessions, which makes housing starts a leading indicator.
+
+        For more information, see the following source:
+
+        - Leamer, E. E. (2007). "Housing IS the Business Cycle." NBER Working Paper 13428.
 
         The Census Bureau publishes them for the United States, and FRED republishes them.
 
@@ -1204,15 +1211,20 @@ class ActivityEconomics:
         Get the NBER-based US recession indicator: 1 in the months the National Bureau of Economic Research dates as a
         recession and 0 otherwise.
 
-        The NBER recession indicator is the official US business-cycle chronology of the Business Cycle Dating Committee
+        The NBER recession indicator is the US business-cycle chronology of the Business Cycle Dating Committee
         of the National Bureau of Economic Research (NBER), as a monthly series: 1 during the months of an NBER-dated
         recession (from peak through trough) and 0 otherwise. The Committee determines recession dates retrospectively
         from a broad set of coincident indicators, including nonfarm payrolls (see get_nonfarm_payrolls) and the
-        Industrial Production Index (see get_industrial_production_index). It does not use the popular rule of thumb of
-        two consecutive quarters of negative GDP growth.
+        Industrial Production Index (see get_industrial_production_index). It does not use the rule of thumb of two
+        consecutive quarters of negative GDP growth.
 
-        The series is the standard ground-truth label in academic and applied business-cycle research to backtest whether
-        other indicators lead, lag or coincide with recessions.
+        For more information, see the following source:
+
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
+
+        The series serves as the recession label to backtest whether other indicators lead, lag or coincide with
+        recessions.
 
         Also known as: USREC, NBER recession dummy, business cycle indicator.
 
@@ -1328,8 +1340,7 @@ class ActivityEconomics:
         The index is the first principal component of the series after removing the part explained by demand, measured in
         standard deviations from its average: zero is the average pressure and 1 is one standard deviation above it. It
         is not a rate, so it is not a decimal fraction. The index peaked in December 2021 at more than four standard
-        deviations, when the reopening after COVID-19 met congested ports, and is a common leading indicator of goods
-        inflation.
+        deviations, when the reopening after COVID-19 met congested ports.
 
         Also known as: GSCPI, supply chain pressure, supply chain index, shipping and delivery
         pressure.
@@ -1441,6 +1452,11 @@ class ActivityEconomics:
         have historically come with economic contractions, and values above +0.70 more than two years into an expansion
         with rising inflation. The diffusion index, also averaged over three months, measures how widely a change in the
         index is spread over its 85 indicators; values below -0.35 have historically come with contractions.
+
+        For more information, see the following source:
+
+        - Federal Reserve Bank of Chicago, About the Chicago Fed National Activity Index (CFNAI):
+          https://www.chicagofed.org/research/data/cfnai/about
 
         Also known as: CFNAI, CFNAI-MA3, Chicago Fed National Activity Index, national activity.
 

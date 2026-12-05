@@ -186,7 +186,7 @@ class PricesEconomics:
         for goods and services, the measure of inflation.
 
         The Consumer Price Index (CPI) measures the average change in the prices consumers pay for a basket of goods and
-        services. It is the standard measure of inflation: when the index rises, the same money buys less.
+        services. Its change is the inflation rate: when the index rises, the same money buys less.
 
         The national statistics offices publish it, and every country comes from its most current source. Eurostat
         publishes the harmonised index (HICP, 2015 = 100) for the euro area and the European Economic Area, the Office
@@ -461,15 +461,20 @@ class PricesEconomics:
         1982-84 = 100, with the full history through FRED). Other countries have all items only.
 
         For the United States the inflation can also be that of the price index of personal consumption expenditures
-        (PCE) and of PCE excluding food and energy (core PCE), the measures the Federal Reserve's 2% target refers to.
+        (PCE), the measure the Federal Reserve's 2% target refers to, and of PCE excluding food and energy (core PCE).
         They come from the Bureau of Economic Analysis (NIPA table 2.8.4, chain-type, seasonally adjusted, 2017 = 100,
         monthly from 1959). PCE covers what households and the non-profits serving them buy and what is bought on their
         behalf (such as medical care paid by insurers and the government), with weights that follow spending each month,
         so it usually runs a few tenths of a percentage point below CPI inflation (U.S. Bureau of Economic Analysis, NIPA
         Handbook, chapter 5, "Personal Consumption Expenditures").
 
-        A horizon annualizes the inflation over fewer months: the inflation momentum the Federal Reserve and markets
-        follow, such as the three and six-month annualized rates. It needs seasonally adjusted indices: the PCE indices
+        For more information, see the following source:
+
+        - Federal Open Market Committee, Statement on Longer-Run Goals and Monetary Policy Strategy:
+          https://www.federalreserve.gov/monetarypolicy/files/FOMC_LongerRunGoals.pdf
+
+        A horizon annualizes the inflation over fewer months, such as the three and six-month annualized rates of the
+        inflation momentum. It needs seasonally adjusted indices: the PCE indices
         and, for all items and the core index, the seasonally adjusted US CPI-U of the BLS (with the full history through
         FRED). Other countries publish indices that are not seasonally adjusted, whose seasonal pattern the annualization
         would compound, so they are left out with a warning.
@@ -486,8 +491,7 @@ class PricesEconomics:
 
         The rate is a decimal fraction (0.041166 for 4.1166%), like every other rate in the Finance Toolkit.
 
-        Headline inflation is what most central banks target, usually at 2% a year, but they read it together with core
-        inflation, which excludes energy and food, to see past temporary price shocks. Year-on-year rates react to base
+        Core inflation leaves out the prices of energy and food. Year-on-year rates react to base
         effects: a large price jump a year earlier lowers today's rate once it drops out of the comparison. The Eurostat
         figures are the harmonised index (HICP), which differs from national CPIs, for example in leaving out the costs
         of owner-occupied housing.
@@ -1001,8 +1005,8 @@ class PricesEconomics:
         producers receive for their output.
 
         The Producer Price Index (PPI) measures the average change in the prices domestic producers receive for their
-        output. Because producers tend to pass rising input costs on to their customers with a lag, the PPI is generally
-        seen as a leading, upstream indicator of cost pressure that later shows up in the Consumer Price Index (CPI).
+        output. It measures cost pressure upstream of the Consumer Price Index (CPI), as far as producers pass rising
+        input costs on to their customers.
 
         Each country's headline index comes monthly from its official publisher:
 
@@ -1671,8 +1675,9 @@ class PricesEconomics:
         Two of the OECD's analytical house price indicators value housing against fundamentals. The price-to-income ratio
         sets house prices against the nominal disposable income per head, and the price-to-rent ratio sets them against
         rents, the housing counterpart of a price-earnings ratio. Both are indices with 2015 = 100, so a value of 120
-        means housing is 20% more expensive relative to incomes or rents than in 2015; a ratio far above its long-term
-        average points to overvaluation. They cover the OECD's members and some partner countries, quarterly or annual,
+        means housing is 20% more expensive relative to incomes or rents than in 2015, and a ratio far above its
+        long-term average means housing is expensive against its own history. They cover the OECD's members and some
+        partner countries, quarterly or annual,
         and not the countries of the GMDB or the BIS.
 
         The formula for each ratio is as follows, with Income Index the nominal disposable income per head index:
@@ -1985,8 +1990,13 @@ class PricesEconomics:
         class, the United States comes from FRED's series sourced from the IMF's Financial Soundness Indicators instead.
 
         These are transaction-based indices rather than the appraisal-smoothed indices of institutional benchmarks such
-        as the NCREIF Property Index, which is not freely available anywhere. Expect more volatility and less
-        autocorrelation than an appraisal-based series would show.
+        as the NCREIF Property Index, which is not freely available anywhere. Appraisals lag and smooth market values
+        (Geltner, 1993), so expect more volatility and less autocorrelation than an appraisal-based series would show.
+
+        For more information, see the following source:
+
+        - Geltner, D. (1993). "Estimating Market Values from Appraised Values without Assuming an Efficient Market."
+          Journal of Real Estate Research, 8(3), 325-345.
 
         Also known as: commercial property price index, CRE price index.
 

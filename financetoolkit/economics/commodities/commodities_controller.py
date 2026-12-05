@@ -141,6 +141,11 @@ class CommoditiesEconomics:
         Schwartz-Smith (2000) two-factor commodity price model needs to back out the term structure of the convenience
         yield under the risk-neutral (Q) measure.
 
+        For more information, see the following paper:
+
+        - Schwartz, E. and Smith, J. E. (2000). "Short-Term Variations and Long-Term Dynamics in Commodity Prices."
+          Management Science, 46(7), 893-911.
+
         The curve can be read in two ways. By default each column is a contract listed today, so a past date shows how
         those contracts traded then, not the curve as it stood that day. The generic curve instead takes the positions on
         each day's curve: the front (the nearest contract that has not expired on that day), +1, +2 and so on, rolling to

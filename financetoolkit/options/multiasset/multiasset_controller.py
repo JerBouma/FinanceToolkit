@@ -187,6 +187,10 @@ class MultiAssetOptions:
           33(1), 177-186.
         - Bjerksund, P. and Stensland, G. (1993). "American Exchange Options and a Put-Call Transformation: A
           Note." Journal of Business Finance & Accounting, 20(5), 761-764.
+        - Li, M. (2010). "Analytical Approximations for the Critical Stock Prices of American Options: A Performance
+          Comparison." Review of Derivatives Research, 13(1), 75-99.
+        - Andersen, L., Lake, M. and Offengenden, D. (2016). "High-Performance American Option Pricing." Journal of
+          Computational Finance, 20(1), 39-87.
         - Haug, E. G. (2007). "The Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill,
           chapter 5.
 
@@ -327,7 +331,7 @@ class MultiAssetOptions:
         """
         Calculate the price of a European spread option of each ticker over a second asset (the benchmark by
         default): what an option on how much the ticker gains over the second asset is worth, with the closed-form
-        approximation of Bjerksund and Stensland (2011) or of Kirk (1995).
+        approximation of Bjerksund and Stensland (2014) or of Kirk (1995).
 
         A spread option pays the difference between two prices less a strike: a call pays max(S1 - S2 - K, 0) at
         expiration and a put max(K - S1 + S2, 0). Spread options trade on the crack spread between crude oil and its
@@ -339,7 +343,7 @@ class MultiAssetOptions:
 
         The Kirk Approximation (Kirk, 1995) treats the second asset's forward price plus the strike as the price of
         one lognormal asset, which turns the spread option into an option to exchange that asset for the first and
-        prices it with Margrabe's formula. It is the simplest closed form for a spread option.
+        prices it with Margrabe's formula.
 
         The formula for the Kirk Approximation starts from the forward prices F_1 and F_2 of the two assets, with S_1
         and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their continuously

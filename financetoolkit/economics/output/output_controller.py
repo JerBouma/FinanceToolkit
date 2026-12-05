@@ -226,9 +226,15 @@ class OutputEconomics:
         Get the quarterly growth of real Gross Domestic Product (GDP) of a variety of countries: how fast each economy
         grows.
 
-        The growth of real Gross Domestic Product (GDP) is the headline measure of how fast an economy grows: the change
-        in the volume of everything produced, adjusted for inflation, seasonal patterns and the number of working days.
-        Two consecutive quarters of negative growth is the common rule of thumb for a technical recession.
+        The growth of real Gross Domestic Product (GDP) is the measure of how fast an economy grows: the change in the
+        volume of everything produced, adjusted for inflation, seasonal patterns and the number of working days. Two
+        consecutive quarters of negative growth is a rule of thumb for a recession that the NBER does not use for its
+        recession dates (see get_recession_indicator).
+
+        For more information, see the following source:
+
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
 
         Every country comes from its most current source: Eurostat for the euro area and the countries it covers
         (including the preliminary flash estimate for the euro area, about thirty days after the quarter ends), the
@@ -379,11 +385,10 @@ class OutputEconomics:
         Get the GDP deflator of a variety of countries from the Global Macro Database (GMDB): the price level of
         everything an economy produces, against a base year.
 
-        The GDP deflator is the price level of everything an economy produces, against a base year. It is the broadest
-        measure of domestic inflation: it covers everything produced in the economy, including investment goods and
-        government services, and leaves out imports, whereas the Consumer Price Index follows a fixed basket of what
-        households buy, imports included. Its yearly change is compared with CPI inflation; a gap between the two often
-        points to import prices or the terms of trade, as during an energy shock.
+        The GDP deflator is the price level of everything an economy produces, against a base year. It covers everything
+        produced in the economy, including investment goods and government services, and leaves out imports, whereas the
+        Consumer Price Index follows a fixed basket of what households buy, imports included. A gap between its yearly
+        change and CPI inflation can therefore come from import prices or the terms of trade, as during an energy shock.
 
         The Global Macro Database (GMDB) publishes it as an annual index with 2015 = 100 for every country.
 
@@ -637,9 +642,11 @@ class OutputEconomics:
         more from the one published years later. Treat recent values as provisional and compare the gap with other
         measures of slack, such as unemployment or capacity utilisation.
 
-        For more information, see the following source:
+        For more information, see the following sources:
 
         - OECD, Output gaps: https://www.oecd.org/en/data/indicators/output-gaps.html
+        - Orphanides, A. and van Norden, S. (2002). "The Unreliability of Output-Gap Estimates in Real Time." The Review
+          of Economics and Statistics, 84(4), 569-583.
 
         Also known as: business cycle gap, GDP gap.
 
@@ -1943,10 +1950,10 @@ class OutputEconomics:
         measure of profits from current production. The inventory valuation adjustment takes out the gains and losses
         from holding inventories at changing prices, and the capital consumption adjustment replaces the depreciation the
         tax code allows with depreciation at current cost over the assets' economic lives. Profits before tax leave both
-        adjustments out, so they follow company accounts and the S&P 500's earnings more closely.
+        adjustments out, so they follow company accounts more closely.
 
-        Profits as a share of gross domestic income, the profit share, trace the profit cycle: they rise in recoveries
-        and peak before recessions, when labour costs and interest squeeze margins.
+        Profits as a share of gross domestic income, the profit share, show how much of the income earned in the economy
+        goes to corporate profits.
 
         - U.S. Bureau of Economic Analysis. NIPA Handbook: Concepts and Methods of the U.S. National Income and
           Product Accounts, chapter 13, "Corporate Profits".
@@ -2308,10 +2315,13 @@ class OutputEconomics:
 
         The current account balance to GDP ratio is the trade balance plus the net income and transfers from abroad, as a
         share of the economy. It shows whether a country saves more than it invests (a surplus) or relies on foreign
-        financing (a deficit). Persistent deficits are not a problem in themselves, but they leave a country exposed when
-        capital inflows stop, which is why emerging markets with large deficits are watched closely for currency stress.
-        The European Union's macroeconomic imbalance procedure uses a three-year average between -4% and +6% of GDP as
-        its threshold.
+        financing (a deficit). A deficit leaves a country exposed when capital inflows stop. The European Union's
+        macroeconomic imbalance procedure uses a three-year average between -4% and +6% of GDP as its threshold.
+
+        For more information, see the following source:
+
+        - European Commission (2016). The Macroeconomic Imbalance Procedure: Rationale, Process, Application: A
+          Compendium. Institutional Paper 039.
 
         The Global Macro Database (GMDB) publishes it yearly.
 
@@ -2722,6 +2732,12 @@ class OutputEconomics:
         external debt (the Greenspan-Guidotti rule asks for reserves at least equal to the external debt falling due
         within a year).
 
+        For more information, see the following sources:
+
+        - International Monetary Fund (2011). "Assessing Reserve Adequacy." IMF Policy Paper.
+        - International Monetary Fund (2013). International Reserves and Foreign Currency Liquidity: Guidelines for a
+          Data Template.
+
         The World Bank publishes the total reserves including gold, from the IMF's International Financial Statistics, as
         the end-of-year stock in millions of current US dollars, yearly, with the euro area and the European Union as
         aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
@@ -2832,10 +2848,16 @@ class OutputEconomics:
         IMF (IMF Balance of Payments and International Investment Position Manual, sixth edition; IMF (2013),
         International Reserves and Foreign Currency Liquidity: Guidelines for a Data Template).
 
-        Import cover is the classic measure of reserve adequacy for countries whose main external risk runs through the
-        current account rather than the capital account. Three months of imports is the traditional rule of thumb for the
-        minimum, and the IMF's reserve adequacy assessments use it next to measures of short-term external debt and broad
-        money for countries with open capital accounts.
+        Import cover measures reserve adequacy for countries whose main external risk runs through the current account
+        rather than the capital account. Three months of imports is the traditional rule of thumb for the minimum, and the
+        IMF's reserve adequacy assessments use it next to measures of short-term external debt and broad money for
+        countries with open capital accounts (IMF, 2011).
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2011). "Assessing Reserve Adequacy." IMF Policy Paper.
+        - International Monetary Fund (2013). International Reserves and Foreign Currency Liquidity: Guidelines for a
+          Data Template.
 
         The formula is as follows:
 

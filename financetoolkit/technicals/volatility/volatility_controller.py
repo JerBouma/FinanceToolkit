@@ -368,64 +368,77 @@ class VolatilityTechnicals:
         relative to its trend.
 
         The Bollinger Bands are a volatility indicator: an upper and a lower band around a moving average of the
-        price, a number of standard deviations wide. John Bollinger developed them in the 1980s to answer a
-        question a fixed percentage band cannot: is a price high or low relative to how much it usually moves?
-        Because the width follows the standard deviation, the bands widen when the price swings more and narrow
-        when it calms down, so the same distance from the average means more in a quiet market than in a
-        turbulent one.
+        price, a number of standard deviations wide. John Bollinger developed them in the 1980s to answer a question a
+        fixed percentage band cannot: is a price high or low relative to how much it usually moves? Because the width
+        follows the standard deviation, the bands widen when the price swings more and narrow when it calms down, so
+        the same distance from the average means more in a quiet market than in a turbulent one.
 
-        The formula for the Bollinger Bands is as follows:
+        The formula for the Bollinger Bands starts from the middle band, the simple moving average of the closing
+        price over the last n periods:
 
         - Middle Band = SMA(Close, n)
+
+        The upper and lower bands sit k standard deviations of the closing price over those same n periods above and
+        below the middle band:
+
         - Upper Band = Middle Band + k * StdDev(Close, n)
         - Lower Band = Middle Band - k * StdDev(Close, n)
 
-        Where n is the number of periods of the moving average and k the number of standard deviations. The standard
-        deviation is the population standard deviation (dividing by n), as Bollinger defines it. Bollinger's own
-        setting is n = 20 and k = 2, the default on most charting platforms.
+        The standard deviation is the population standard deviation (dividing by n), as Bollinger defines it.
+        Bollinger's own setting is n = 20 and k = 2, the default on most charting platforms.
 
-        The bands are read in three ways. Their width measures volatility: bands that narrow sharply, a squeeze,
-        often precede a larger move, without saying in which direction. The position of the price within the
-        bands says how far it is stretched from its trend: near the upper band the price is high relative to its
-        recent range, near the lower band low. And a close outside a band marks an unusually large move. None of
-        these is a buy or sell signal by itself: in a strong trend prices can walk along a band for weeks, so
-        Bollinger advises combining the bands with other indicators.
+        The bands are read in three ways. Their width measures volatility: bands that narrow sharply, a squeeze, often
+        precede a larger move, without saying in which direction. The position of the price within the bands says how
+        far it is stretched from its trend: near the upper band the price is high relative to its recent range, near
+        the lower band low. And a close outside a band marks an unusually large move. None of these is a buy or sell
+        signal by itself: in a strong trend prices can walk along a band for weeks, so Bollinger advises combining the
+        bands with other indicators.
 
-        The Price Bands are a variant of the Bollinger Bands whose width comes from how far a fast moving average
-        of the price strays from the slow one, rather than from how far the price itself strays. Brian G. Peterson
+        The Price Bands are a variant of the Bollinger Bands whose width comes from how far a fast moving average of
+        the price strays from the slow one, rather than from how far the price itself strays. Brian G. Peterson
         defined them in the R package TTR.
 
-        The formula for the Price Bands is as follows:
+        The formula for the Price Bands starts from the same middle band as the Bollinger Bands, the simple moving
+        average of the closing price over the last n periods:
 
         - Middle Band = SMA(Close, n)
+
+        What sets them apart is the deviation: how far a fast moving average of the last m periods, with m shorter
+        than n, lies from that middle band:
+
         - Deviation = Middle Band - SMA(Close, m)
+
+        The width of the bands is the standard deviation of that deviation over the same n periods, and the bands sit
+        k widths above and below the middle band:
+
         - Width = StdDev(Deviation, n)
         - Upper Band = Middle Band + k * Width
         - Lower Band = Middle Band - k * Width
 
-        Where n is the number of periods of the moving average, m the number of periods of the fast moving average,
-        shorter than n, and k the number of standard deviations. The fast average filters out the noise of single
-        periods, so a one-day spike widens the Price Bands less than it widens the Bollinger Bands, and the bands
-        react to sustained moves away from the average instead. They are read like the Bollinger Bands, but since
-        their width follows the smoothed price, they are narrower than the Bollinger Bands of the same length and a
-        close outside them is more common.
+        The fast average filters out the noise of single periods, so a one-day spike widens the Price Bands less than
+        it widens the Bollinger Bands, and the bands react to sustained moves away from the average instead. They are
+        read like the Bollinger Bands, but since their width follows the smoothed price, they are narrower than the
+        Bollinger Bands of the same length and a close outside them is more common.
 
-        The Moving Average Envelope places a band a fixed percentage above and below a moving average of the
-        price. It is the older and simpler of the band indicators: its width is set by the analyst, not by the
-        market, so it does not widen when volatility rises.
+        The Moving Average Envelope places a band a fixed percentage above and below a moving average of the price. It
+        is the older and simpler of the band indicators: its width is set by the analyst, not by the market, so it
+        does not widen when volatility rises.
 
-        The formula for the Moving Average Envelope is as follows:
+        The formula for the Moving Average Envelope starts from the middle band, the simple moving average of the
+        closing price over the last n periods:
 
         - Middle Band = SMA(Close, n)
+
+        The bands sit a fixed fraction p above and below it, so their distance from the middle band grows and shrinks
+        with the price, not with its volatility:
+
         - Upper Band = Middle Band * (1 + p)
         - Lower Band = Middle Band * (1 - p)
 
-        Where n is the number of periods of the moving average and p the width of the envelope as a fraction of the
-        moving average. A close outside the envelope marks a move of more than that share away from the trend: in a
-        range-bound market it reads as overbought above the upper band and oversold below the lower one, while in a
-        trend a close outside the band confirms its strength. The width is chosen to fit the asset's usual swings,
-        wide enough that most closes stay inside the envelope, so a volatile stock needs a wider envelope than a
-        stable one.
+        A close outside the envelope marks a move of more than that share away from the trend: in a range-bound market
+        it reads as overbought above the upper band and oversold below the lower one, while in a trend a close outside
+        the band confirms its strength. The width is chosen to fit the asset's usual swings, wide enough that most
+        closes stay inside the envelope, so a volatile stock needs a wider envelope than a stable one.
 
         For more information, see the following sources:
 

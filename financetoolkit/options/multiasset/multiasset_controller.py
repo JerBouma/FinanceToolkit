@@ -317,53 +317,97 @@ class MultiAssetOptions:
         default): what an option on how much the ticker gains over the second asset is worth, with the closed-form
         approximation of Bjerksund and Stensland (2011) or of Kirk (1995).
 
-        The option is on one share of the ticker less the units of the second asset worth the same today, so the
-        spread starts at 0 and the call pays max(S1 - S2 - K, 0) at expiration, where S1 - S2 is what the ticker
-        gained over the second asset per share. The strikes run from the strike price range below to the strike
-        price range above a spread of 0, as a share of the ticker's price.
+        A spread option pays the difference between two prices less a strike: a call pays max(S1 - S2 - K, 0) at
+        expiration and a put max(K - S1 + S2, 0). Spread options trade on the crack spread between crude oil and its
+        products, the spark spread between power and gas and the calendar spread between futures of two maturities,
+        and on two stocks they price the right to the outperformance of one over the other. The difference of two
+        lognormal prices is not lognormal and can be negative, so a spread option has no exact closed-form price,
+        except at a strike of zero, where it is the option to exchange one asset for the other that Margrabe priced
+        exactly (get_exchange_option). The approximations work on the forward prices of the two assets and are exact
+        at that strike of zero.
 
-        The spread of two lognormal prices has no closed-form distribution. Kirk takes F2 + K as one lognormal
-        price, and Bjerksund and Stensland exercise where F1 exceeds a boundary fitted to the exercise region,
-        which gives a lower bound that is closer to the exact price. At a strike of 0 both are Margrabe's exact
-        exchange option (get_exchange_option).
+        The Kirk Approximation (Kirk, 1995) treats the second asset's forward price plus the strike as the price of
+        one lognormal asset, which turns the spread option into an option to exchange that asset for the first and
+        prices it with Margrabe's formula. It is the simplest closed form for a spread option.
 
-        With S_2 = S_1 today and b = F_2 / (F_2 + K), the formula is as follows:
+        The formula for the Kirk Approximation starts from the forward prices F_1 and F_2 of the two assets, with S_1
+        and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their continuously
+        compounded dividend yields and T the time to expiration in years:
 
         - F_1 = S_1 * exp((r - q_1) * T)
         - F_2 = S_2 * exp((r - q_2) * T)
+
+        The volatility sigma_K of the ratio of F_1 to F_2 + K, with K the strike price, combines the volatilities
+        sigma_1 and sigma_2 of the two assets and the correlation rho of their returns, with the second volatility
+        weighted by the share b of F_2 in F_2 + K:
+
+        - b = F_2 / (F_2 + K)
         - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * b + sigma_2^2 * b^2
-        - Kirk Call = exp(-r * T) * (F_1 * N(d_1) - (F_2 + K) * N(d_1 - sigma_K * sqrt(T)))
+
+        The call is the exchange option of the first asset for F_2 + K, with N the standard normal cumulative
+        distribution function, and the put follows from put-call parity:
+
         - d_1 = (ln(F_1 / (F_2 + K)) + sigma_K^2 * T / 2) / (sigma_K * sqrt(T))
-        - Bjerksund Stensland Call = exp(-r * T) * (F_1 * N(e_1) - F_2 * N(e_2) - K * N(e_3))
+        - d_2 = d_1 - sigma_K * sqrt(T)
+        - Call = exp(-r * T) * (F_1 * N(d_1) - (F_2 + K) * N(d_2))
+        - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
+
+        At a strike of zero b is 1 and the price is Margrabe's exact value. The further the strike lies from zero,
+        the less F_2 + K behaves like a lognormal price and the larger the error, which becomes large as F_2 + K
+        approaches zero (a strike near minus the second asset's forward price): there the put can be worth several
+        tenths where the exact value is close to zero.
+
+        The Bjerksund-Stensland Approximation (Bjerksund and Stensland, 2014) values the spread option as the strategy
+        that exercises when the first asset's forward price at expiration exceeds a boundary in the second asset's
+        forward price, a boundary fitted to the exact exercise region. As that strategy is a feasible one, the price
+        is a lower bound of the exact value, and it lies closer to the exact value than the Kirk Approximation.
+
+        The formula for the Bjerksund-Stensland Approximation starts from the forward prices F_1 and F_2 of the two
+        assets, with S_1 and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their
+        continuously compounded dividend yields and T the time to expiration in years:
+
+        - F_1 = S_1 * exp((r - q_1) * T)
+        - F_2 = S_2 * exp((r - q_2) * T)
+
+        The volatility sigma_K combines the volatilities sigma_1 and sigma_2 of the two assets and the correlation rho
+        of their returns, with the second volatility weighted by the share b of F_2 in F_2 + K, with K the strike
+        price:
+
+        - b = F_2 / (F_2 + K)
+        - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * b + sigma_2^2 * b^2
+
+        The call then has one term for each part of the payoff, the first asset, the second asset and the strike,
+        each with its own probability under the fitted exercise boundary, with N the standard normal cumulative
+        distribution function, and the put follows from put-call parity:
+
         - e_1 = (ln(F_1 / (F_2 + K)) + (sigma_1^2 / 2 - b * rho * sigma_1 * sigma_2 + b^2 * sigma_2^2 / 2) * T) /
           (sigma_K * sqrt(T))
         - e_2 = (ln(F_1 / (F_2 + K)) + (-sigma_1^2 / 2 + rho * sigma_1 * sigma_2 + b^2 * sigma_2^2 / 2 -
           b * sigma_2^2) * T) / (sigma_K * sqrt(T))
         - e_3 = (ln(F_1 / (F_2 + K)) + (-sigma_1^2 / 2 + b^2 * sigma_2^2 / 2) * T) / (sigma_K * sqrt(T))
+        - Call = exp(-r * T) * (F_1 * N(e_1) - F_2 * N(e_2) - K * N(e_3))
         - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
-        Where S1 is the ticker's price (the traded close on the pricing date), K the strike price, r the
-        continuously compounded risk-free rate, q1 and q2 the dividend yields (ln(1 + dividend yield),
-        continuously compounded), σ1 and σ2 the annualized volatilities (the standard deviation of the daily
-        returns over the trailing 252 trading days of each times √252), ρ the correlation of the daily returns of
-        the two over the trailing 252 days on which both traded, T the time to expiration in years (days / 365)
-        and N the cumulative standard normal distribution.
+        At a strike of zero the price is Margrabe's exact value. Both approximations take F_2 + K as a lognormal price
+        and lose accuracy as it approaches zero, but the Bjerksund-Stensland Approximation stays close to the exact
+        value there, where the Kirk Approximation can overprice the put by several tenths.
 
-        Spread options on prices, strikes and correlations of your own (such as a crack or a calendar spread of
-        futures), are priced by the model function
-        financetoolkit.options.multiasset.multi_asset_model.get_spread_option.
+        For more information, see the following sources:
 
-        See: Kirk, E. (1995), "Correlation in the Energy Markets", in Managing Energy Price Risk, Risk
-        Publications, 71-78; Bjerksund, P. & Stensland, G. (2014), "Closed Form Spread Option Valuation",
-        Quantitative Finance, 14(10), 1785-1794; Haug, E. G. (2007), The Complete Guide to Option Pricing
-        Formulas, 2nd ed., chapter 5.
+        - Kirk Approximation: Kirk, E. (1995). "Correlation in the Energy Markets." In Managing Energy Price Risk,
+        Risk Publications, 71-78.
+        - Bjerksund-Stensland Approximation: Bjerksund, P. and Stensland, G. (2014). "Closed Form Spread Option
+        Valuation." Quantitative Finance, 14(10), 1785-1794.
+        - Kirk Approximation, Bjerksund-Stensland Approximation: Haug, E.G. (2007). "The Complete Guide to Option
+        Pricing Formulas." 2nd edition, McGraw-Hill, chapter 5.
 
-        Also known as: spread option, relative performance option, Kirk's approximation.
+        Also known as:
+        - Bjerksund-Stensland Approximation: spread option, relative performance option, closed form spread option
+        - Kirk Approximation: Kirk's approximation, Kirk's formula, crack spread option, spark spread option
 
         Referenced against:
-        - QuantLib, BjerksundStenslandSpreadEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_bjerksund_stensland_spread_engine.html
-        - QuantLib, KirkEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_kirk_engine.html
-
+        - QuantLib, BjerksundStenslandSpreadEngine (Bjerksund-Stensland Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_bjerksund_stensland_spread_engine.html
+        - QuantLib, KirkEngine (Kirk Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_kirk_engine.html
         Args:
             start_date (str | None, optional): The date whose prices, volatilities, correlation and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -372,8 +416,8 @@ class MultiAssetOptions:
             second_ticker (str | None, optional): The second asset, "Benchmark" or one of the tickers (which is
             then left out of the rows). Defaults to None, which uses the benchmark.
             put_option (bool, optional): Whether the option is a put. Defaults to False.
-            method (str, optional): The approximation. Options are: "bjerksund_stensland" (Bjerksund and Stensland,
-            2011, the more accurate), "kirk" (Kirk, 1995). Defaults to "bjerksund_stensland".
+            method (str, optional): The approximation. Options are: "bjerksund_stensland" (Bjerksund-Stensland
+            Approximation, the more accurate), "kirk" (Kirk Approximation). Defaults to "bjerksund_stensland".
             strike_price_range (float): The range of the strike prices around a spread of 0, as a share of the
             ticker's price, at most 0.5 (both approximations take the second asset's forward price plus the strike
             as a lognormal price, which lower strikes bring close to zero). Defaults to 0.25, which gives strikes from -25 to 25 for a price of 100.
@@ -402,6 +446,21 @@ class MultiAssetOptions:
             InvalidArgumentError: If strike_price_range is not between 0 and 0.5, strike_step_size is not above 0 or
             the method is not one of the two.
             ValueError: If the second asset is not in the historical data.
+
+        Notes:
+        - The option is on one share of the ticker less the units of the second asset worth the same today, so
+        S_2 = S_1, the spread starts at 0 and S_1 - S_2 at expiration is what the ticker gained over the second asset
+        per share. The strikes run from the strike price range below to the strike price range above a spread of 0,
+        as a share of the ticker's price.
+        - S_1 is the ticker's traded close on the pricing date, r the Toolkit's risk free rate converted to continuous
+        compounding, q_1 and q_2 the dividend yields as ln(1 + dividend yield), sigma_1 and sigma_2 the standard
+        deviations of the daily returns over the trailing 252 trading days times sqrt(252), rho the correlation of
+        the daily returns over the trailing 252 days on which both traded and T the days to expiration divided by
+        365.
+        - The Bjerksund-Stensland Approximation follows the 2014 article, which was a working paper from 2006 and
+        revised in 2011.
+        - Spread options on prices, strikes and correlations of your own (such as a crack or a calendar spread of
+        futures) are priced by the model function financetoolkit.options.multiasset.multi_asset_model.get_spread_option.
 
         As an example:
 

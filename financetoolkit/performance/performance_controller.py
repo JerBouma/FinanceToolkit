@@ -1172,7 +1172,10 @@ class Performance:
         - Fama Beta: Fama, E.F. (1972). "Components of Investment Performance." Journal of Finance, 27(3), 551-567.
         - Fama Beta: Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition,
         John Wiley & Sons.
-        - Ordinary Least Squares Beta: Wikipedia, Beta (finance): https://en.wikipedia.org/wiki/Beta_(finance)
+        - Ordinary Least Squares Beta: Sharpe, W.F. (1964). "Capital Asset Prices: A Theory of Market Equilibrium
+        under Conditions of Risk." Journal of Finance, 19(3), 425-442.
+        - Ordinary Least Squares Beta: Lintner, J. (1965). "The Valuation of Risk Assets and the Selection of Risky
+        Investments in Stock Portfolios and Capital Budgets." Review of Economics and Statistics, 47(1), 13-37.
 
         Also known as:
         - Ordinary Least Squares Beta: OLS Beta, Beta, market beta, CAPM beta, market sensitivity, systematic risk
@@ -1391,7 +1394,6 @@ class Performance:
 
         - Sharpe, W.F. (1963). "A Simplified Model for Portfolio Analysis." Management Science, 9(2),
           277-293.
-        - Wikipedia, Single-index model: https://en.wikipedia.org/wiki/Single-index_model
 
         Args:
             period (str, optional): The period whose returns are explained. Options are: "daily", "weekly",
@@ -1548,9 +1550,12 @@ class Performance:
 
         Also known as: CAPM, expected return model, required return for Jensen's alpha.
 
-        For more information, see the following source:
+        For more information, see the following sources:
 
-        - Wikipedia, Capital asset pricing model: https://en.wikipedia.org/wiki/Capital_asset_pricing_model
+        - Sharpe, W.F. (1964). "Capital Asset Prices: A Theory of Market Equilibrium under Conditions of
+        Risk." Journal of Finance, 19(3), 425-442.
+        - Lintner, J. (1965). "The Valuation of Risk Assets and the Selection of Risky Investments in Stock
+        Portfolios and Capital Budgets." Review of Economics and Statistics, 47(1), 13-37.
 
         Shares similar logic:
         - empyrical, roll_alpha_beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1058
@@ -3118,8 +3123,6 @@ class Performance:
         2nd edition, John Wiley & Sons.
         - Jensen Alpha: Jensen, M.C. (1968). "The Performance of Mutual Funds in the Period 1945-1964." The Journal
         of Finance, 23(2), 389-416.
-        - Alpha: Wikipedia, Alpha (finance): https://en.wikipedia.org/wiki/Alpha_(finance)
-        - Jensen Alpha: Wikipedia, Jensen's alpha: https://en.wikipedia.org/wiki/Jensen%27s_alpha
 
         Also known as:
         - Alpha: excess return, outperformance, active return, relative return
@@ -3399,7 +3402,6 @@ class Performance:
         Review, 43(1), 63-75.
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons, p. 77.
-        - Wikipedia, Treynor ratio: https://en.wikipedia.org/wiki/Treynor_ratio
 
         Also known as: reward-to-volatility ratio.
 
@@ -3683,7 +3685,6 @@ class Performance:
         Frontier." Journal of Risk, 15(2), 3-44.
         - Deflated Sharpe Ratio: Bailey, D.H. and López de Prado, M. (2014). "The Deflated Sharpe Ratio: Correcting for
         Selection Bias, Backtest Overfitting, and Non-Normality." Journal of Portfolio Management, 40(5), 94-107.
-        - Sharpe Ratio: Wikipedia, Sharpe ratio: https://en.wikipedia.org/wiki/Sharpe_ratio
 
         Also known as:
         - Sharpe Ratio: SR, reward-to-variability ratio, risk-adjusted return
@@ -4133,7 +4134,6 @@ class Performance:
         36-52.
         - Probabilistic Sortino Ratio, Probabilistic Adjusted Sortino Ratio: Bailey, D.H., & López de Prado, M. (2012).
         "The Sharpe Ratio Efficient Frontier." Journal of Risk, 15(2), 3-44.
-        - Sortino Ratio: Wikipedia, Sortino ratio: https://en.wikipedia.org/wiki/Sortino_ratio
 
         Also known as:
         - Sortino Ratio: downside risk-adjusted return, downside Sharpe ratio
@@ -4844,7 +4844,6 @@ class Performance:
         For more information, see the following sources:
 
         - Young, T.W. (1991). "Calmar Ratio: A Smoother Tool." Futures, 20(1), 40.
-        - Wikipedia, Calmar ratio: https://en.wikipedia.org/wiki/Calmar_ratio
 
         Also known as: Drawdown ratio.
 
@@ -5597,8 +5596,6 @@ class Performance:
         Portfolio Management, 23(2), 45-54.
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons, pp. 68 and 102-103.
-        - Wikipedia, Modigliani risk-adjusted performance:
-          https://en.wikipedia.org/wiki/Modigliani_risk-adjusted_performance
 
         Also known as: Modigliani-Modigliani measure, M2, risk-adjusted performance.
 
@@ -5778,7 +5775,7 @@ class Performance:
 
         For more information, see the following source:
 
-        - Wikipedia, Tracking error: https://en.wikipedia.org/wiki/Tracking_error
+        - Roll, R. (1992). "A Mean/Variance Analysis of Tracking Error." Journal of Portfolio Management, 18(4), 13-22.
 
         Shares similar logic:
         - PerformanceAnalytics (R), TrackingError: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TrackingError.R#L32
@@ -5926,7 +5923,6 @@ class Performance:
         For more information, see the following sources:
 
         - Grinold, R.C. and Kahn, R.N. (2000). "Active Portfolio Management." 2nd edition, McGraw-Hill.
-        - Wikipedia, Information ratio: https://en.wikipedia.org/wiki/Information_ratio
 
         Shares similar logic:
         - PerformanceAnalytics (R), InformationRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/InformationRatio.R#L32
@@ -8064,7 +8060,8 @@ class Performance:
 
         For more information, see the following source:
 
-        - Wikipedia, Omega ratio: https://en.wikipedia.org/wiki/Omega_ratio
+        - Keating, C. and Shadwick, W.F. (2002). "A Universal Performance Measure." Journal of Performance
+        Measurement, 6(3), 59-84.
 
         Shares similar logic:
         - PerformanceAnalytics (R), Omega: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Omega.R#L72
@@ -10076,7 +10073,6 @@ class Performance:
         Selection." Journal of Business, 46(1), 66-86.
         - Modified Jensen Alpha, Alternative Jensen Alpha: Bacon, C.R. (2008). "Practical Portfolio Performance
         Measurement and Attribution." 2nd edition, John Wiley & Sons, p. 77.
-        - Appraisal Ratio: Wikipedia, Information ratio: https://en.wikipedia.org/wiki/Information_ratio
 
         Also known as:
         - Appraisal Ratio: Treynor-Black Appraisal Ratio, Treynor-Black ratio, information ratio of the CAPM regression
@@ -10500,7 +10496,8 @@ class Performance:
 
         For more information, see the following source:
 
-        - Wikipedia, Expected shortfall: https://en.wikipedia.org/wiki/Expected_shortfall
+        - Martin, R.D., Rachev, S.T. and Siboulet, F. (2003). "Phi-Alpha Optimal Portfolios and Extreme Risk
+        Management." Wilmott, 2003(6), 70-83.
 
         Shares similar logic:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42

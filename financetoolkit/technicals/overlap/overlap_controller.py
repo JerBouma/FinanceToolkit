@@ -593,7 +593,7 @@ class OverlapTechnicals:
         periods, with alpha = 2 / (n + 1). The ZLEMA turns with the price, almost without lag, but the extrapolation
         makes it noisier than the EMA.
 
-        Wilder's Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
+        The Wilder's Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
         average J. Welles Wilder (1978) built his Relative Strength Index, Average True Range and Average Directional
         Index on: an EMA with a smoothing factor of 1 / n instead of 2 / (n + 1).
 
@@ -888,8 +888,8 @@ class OverlapTechnicals:
         The SuperSmoother of John Ehlers is a low-pass filter that removes the cycles shorter than its critical period
         n with far less lag than a moving average of the same length. Angles are in degrees.
 
-        The formula for the two-pole SuperSmoother (Ehlers, 2013) first sets its coefficients a_2 and b_2 from the
-        critical period n:
+        The formula for the SuperSmoother, in its two-pole form (Ehlers, 2013), first sets its coefficients a_2 and
+        b_2 from the critical period n:
 
         - a_2 = exp(-sqrt(2) * pi / n)
         - b_2 = 2 * a_2 * cos(sqrt(2) * 180 / n)
@@ -899,7 +899,7 @@ class OverlapTechnicals:
         - Two Pole Filter = (1 - b_2 + a_2^2) * (Price + Price(t-1)) / 2 + b_2 * Two Pole Filter(t-1) - a_2^2 * Two
           Pole Filter(t-2)
 
-        The formula for the three-pole SuperSmoother (Ehlers, 2004) sets its coefficients a_3 and b_3 from the same
+        In its three-pole form (Ehlers, 2004), the SuperSmoother sets its coefficients a_3 and b_3 from the same
         critical period n:
 
         - a_3 = exp(-pi / n)
@@ -1109,8 +1109,7 @@ class OverlapTechnicals:
                 Weighted Moving Average), "mcginley" (McGinley Dynamic), "variable_index_dynamic" (Variable
                 Index Dynamic Average), "fractal_adaptive" (Fractal Adaptive Moving Average),
                 "holt_winters" (Holt-Winters Moving Average), "elastic_volume_weighted" (Elastic Volume Weighted
-                Moving Average), "volume_adjusted" (Volume Adjusted Moving Average), "super_smoother" (Ehlers'
-                SuperSmoother filter), "hilbert_trendline" (Hilbert Transform Instantaneous Trendline). Defaults
+                Moving Average), "volume_adjusted" (Volume Adjusted Moving Average), "super_smoother" (SuperSmoother), "hilbert_trendline" (Hilbert Transform Instantaneous Trendline). Defaults
                 to "simple".
             short_window (int, optional): The number of periods that corresponds to the fastest EMA
                 constant, used when the Efficiency Ratio is at its maximum (1.0). Only used when
@@ -1646,9 +1645,9 @@ class OverlapTechnicals:
             close_column (str, optional): The column name for closing prices in the historical data.
                 Defaults to "Adj Close", in which case the open, high and low prices are adjusted
                 for dividends in the same way.
-            method (str, optional): The price. Options are: "average" (the average of the open, high, low and
-                close), "median" (the average of the high and low), "typical" (the average of the high, low and
-                close), "weighted_close" (the weighted close, (high + low + 2 × close) / 4). Defaults to
+            method (str, optional): The price. Options are: "average" (Average Price, of the open, high, low and
+                close), "median" (Median Price, of the high and low), "typical" (Typical Price, of the high, low
+                and close), "weighted_close" (Weighted Close Price, (high + low + 2 × close) / 4). Defaults to
                 "typical".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -1812,8 +1811,8 @@ class OverlapTechnicals:
                 Defaults to "Adj Close", in which case the high and low prices are adjusted for
                 dividends in the same way.
             window (int, optional): The number of periods, including the current one. Defaults to 14.
-            method (str, optional): Options are: "close" (the midpoint of the closes, MIDPOINT), "high_low" (the
-                midpoint of the highs and lows, MIDPRICE). Defaults to "close".
+            method (str, optional): Options are: "close" (Midpoint, of the closes), "high_low" (Midpoint Price, of
+                the highs and lows). Defaults to "close".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the midpoint.
@@ -2887,9 +2886,9 @@ class OverlapTechnicals:
             close_column (str, optional): The column name for closing prices in the historical data.
                 Defaults to "Adj Close", in which case the open, high and low prices are adjusted
                 for dividends in the same way.
-            method (str, optional): The pivots. Options are: "classic" (classic floor pivots),
-                "fibonacci" (Fibonacci pivots), "camarilla" (Camarilla pivots), "woodie" (Woodie's pivots),
-                "demark" (DeMark's pivots). Defaults to "classic".
+            method (str, optional): The pivots. Options are: "classic" (Classic Pivot Points),
+                "fibonacci" (Fibonacci Pivot Points), "camarilla" (Camarilla Pivot Points), "woodie" (Woodie
+                Pivot Points), "demark" (DeMark Pivot Points). Defaults to "classic".
             central_pivot_range (bool, optional): Whether to add the Top and Bottom Central Pivot.
                 Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses

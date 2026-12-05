@@ -851,8 +851,8 @@ class CycleTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The sine wave. Options are: "standard" (the Hilbert Transform SineWave),
-                "mesa" (the MESA Sine Wave over a fixed window). Defaults to "standard".
+            method (str, optional): The sine wave. Options are: "standard" (Hilbert Transform SineWave), "mesa" (MESA
+                Sine Wave, over a fixed window). Defaults to "standard".
             median_price (bool, optional): Whether to filter the median price (High + Low) / 2, as
                 Ehlers does, or the close of `close_column`, as Tulip Indicators and
                 pandas-ta-classic do. Only used when method="mesa". Defaults to True.
@@ -1462,10 +1462,10 @@ class CycleTechnicals:
                 and the roofing filter (the longest cycle it keeps) and the centre period of the band-pass filter,
                 at least 5. Defaults to None, which uses 48 for the roofing filter, 60 for the decycler and 20 for
                 the others, as in Ehlers' listings.
-            method (str, optional): The filter. Options are: "high_pass" (one-pole high-pass filter),
-                "two_pole_high_pass" (two-pole high-pass filter), "band_pass" (band-pass filter),
-                "butterworth" (two-pole Butterworth low-pass filter), "gaussian" (Gaussian low-pass filter),
-                "decycler" (Ehlers' decycler), "roofing" (Ehlers' roofing filter). Defaults to "band_pass", the
+            method (str, optional): The filter. Options are: "high_pass" (High-Pass Filter, one-pole),
+                "two_pole_high_pass" (Two-Pole High-Pass Filter), "band_pass" (Band-Pass Filter),
+                "butterworth" (Butterworth Filter, a two-pole low-pass filter), "gaussian" (Gaussian Filter, a
+                low-pass filter), "decycler" (Decycler), "roofing" (Roofing Filter). Defaults to "band_pass", the
                 default of Ehlers' listing.
             delta (float, optional): The half bandwidth of the band-pass filter as a fraction of its centre
                 frequency, above 0 and at most 0.5. Defaults to 0.1.

@@ -1222,8 +1222,8 @@ class BreadthTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The variant. Options are: "standard" (the Chaikin Money Flow),
-                "twiggs" (Twiggs Money Flow). Defaults to "standard".
+            method (str, optional): The variant. Options are: "standard" (Chaikin Money Flow), "twiggs" (Twiggs Money
+                Flow). Defaults to "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -1520,16 +1520,16 @@ class BreadthTechnicals:
 
         For more information, see the following sources:
 
-        - NVI, PVI: Fosback, N.G. (1976). "Stock Market Logic: A Sophisticated Approach to Profits on Wall Street."
-          The Institute for Econometric Research.
+        - Negative Volume Index, Positive Volume Index: Fosback, N.G. (1976). "Stock Market Logic: A Sophisticated
+          Approach to Profits on Wall Street." The Institute for Econometric Research.
 
         Referenced against:
         - TA-Lib, NVI (NVI): https://ta-lib.org/functions/nvi.html
         - TA-Lib, PVI (PVI): https://ta-lib.org/functions/pvi.html
 
         Also known as:
-        - NVI: Negative Volume Index, volume index
-        - PVI: Positive Volume Index
+        - Negative Volume Index: NVI, volume index
+        - Positive Volume Index: PVI
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1549,8 +1549,8 @@ class BreadthTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The index. Options are: "negative" (the Negative Volume Index),
-                "positive" (the Positive Volume Index). Defaults to "negative".
+            method (str, optional): The index. Options are: "negative" (Negative Volume Index), "positive" (Positive
+                Volume Index). Defaults to "negative".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and

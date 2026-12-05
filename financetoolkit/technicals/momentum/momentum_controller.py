@@ -1342,8 +1342,8 @@ class MomentumTechnicals:
                 Force Index. Defaults to None, which is 13 with method="standard", Elder's setting
                 for the trend (2 is his setting for timing entries), and 10 with
                 method="cumulative"; 1 gives the Weighted On-Balance Volume.
-            method (str, optional): The index. Options are: "standard" (the Force Index), "cumulative" (its
-                running total from the start date, the Cumulative Force Index). Defaults to "standard".
+            method (str, optional): The index. Options are: "standard" (Force Index), "cumulative" (Cumulative Force
+                Index, its running total from the start date). Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the indicator values.
@@ -1928,7 +1928,7 @@ class MomentumTechnicals:
         the part of each period's range that lies beyond the range of the period before, upwards or downwards. When
         one direction dominates the recent ranges, the market trends; when both are about equal, it moves sideways.
 
-        The formula for the ADX starts from the upward and downward move of each period, the rise of the high and the
+        The formula for the Average Directional Index starts from the upward and downward move of each period, the rise of the high and the
         fall of the low against the period before:
 
         - Up Move = High - High(t-1)
@@ -1967,9 +1967,9 @@ class MomentumTechnicals:
         and the ADX a window earlier. Wilder used it to rate markets on how strongly they trend, to choose the ones to
         trade with his trend-following systems. It moves more slowly than the ADX and lags it.
 
-        The formula for the ADXR starts from the ADX of the last n periods, built as above: the Wilder's moving
-        average of the directional movement index DX, which compares the smoothed upward and downward movement of the
-        high and the low with the smoothed True Range:
+        The formula for the Average Directional Movement Index Rating starts from the Average Directional Index (ADX)
+        of the last n periods: Wilder's moving average of the directional movement index DX, which compares the
+        smoothed upward and downward movement of the high and the low with the smoothed True Range:
 
         - ADX = Wilder MA(DX, n)
 
@@ -1982,15 +1982,15 @@ class MomentumTechnicals:
 
         For more information, see the following sources:
 
-        - ADX, ADXR: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
+        - Average Directional Index, Average Directional Movement Index Rating: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
 
         Referenced against:
         - TA-Lib, ADX (ADX): https://ta-lib.org/functions/adx.html
         - TA-Lib, ADXR (ADXR): https://ta-lib.org/functions/adxr.html
 
         Also known as:
-        - ADX: Average Directional Index, Average Directional Movement Index, trend strength indicator
-        - ADXR: Average Directional Movement Rating, Average Directional Movement Index Rating
+        - Average Directional Index: ADX, Average Directional Movement Index, trend strength indicator
+        - Average Directional Movement Index Rating: Average Directional Movement Rating, ADXR
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -2011,7 +2011,8 @@ class MomentumTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): Options are: "standard" (the ADX), "rating" (the ADXR). Defaults to
+            method (str, optional): Options are: "standard" (Average Directional Index), "rating" (Average
+                Directional Movement Index Rating). Defaults to
                 "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
@@ -2036,7 +2037,7 @@ class MomentumTechnicals:
           ADX seeds its running sums with `window` - 1 values, so the first values differ from
           TA-Lib's until the two converge (within 0.01% after about 120 periods with the default
           window).
-        - ADXR: the ADXR starts 3 * `window` — 2 periods after the first price, as in TA-Lib,
+        - Average Directional Movement Index Rating: the ADXR starts 3 * `window` — 2 periods after the first price, as in TA-Lib,
           and its first values differ from TA-Lib's ADXR in the same way until the two converge
           (within 0.01% after about 100 to 125 periods with the default window).
         - When growth is requested, the method calculates the growth of the indicator values
@@ -2712,8 +2713,8 @@ class MomentumTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The stochastic. Options are: "standard" (of the price), "rsi" (the
-                Stochastic RSI). Defaults to "standard".
+            method (str, optional): The stochastic. Options are: "standard" (Stochastic Oscillator, of the price),
+                "rsi" (Stochastic RSI). Defaults to "standard".
             stochastic_window (int, optional): The number of periods of RSI values whose high-low
                 range gives %K. Only used when method="rsi". Defaults to 14.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
@@ -2872,7 +2873,7 @@ class MomentumTechnicals:
         a trend gains speed and narrows as it loses speed, so the MACD shows the momentum of the trend before the
         averages cross. Thomas Aspray added the histogram to show that narrowing sooner.
 
-        The formula for the MACD starts from the MACD line, the difference between a moving average of the closing
+        The formula for the Moving Average Convergence Divergence starts from the MACD line, the difference between a moving average of the closing
         price over the last m periods and one over the last n periods, with m shorter than n:
 
         - MACD Line = EMA(Close, m) - EMA(Close, n)
@@ -2920,14 +2921,14 @@ class MomentumTechnicals:
 
         For more information, see the following sources:
 
-        - MACD: Appel, G. (1979). "The Moving Average Convergence-Divergence Trading Method." Signalert Corp.
-        - MACD: Aspray, T. (1988). "MACD Momentum." Technical Analysis of Stocks & Commodities, 6(8), 294-297, for the
+        - Moving Average Convergence Divergence: Appel, G. (1979). "The Moving Average Convergence-Divergence Trading Method." Signalert Corp.
+        - Moving Average Convergence Divergence: Aspray, T. (1988). "MACD Momentum." Technical Analysis of Stocks & Commodities, 6(8), 294-297, for the
           MACD histogram.
-        - MACD, Percentage Price Oscillator: Achelis, S.B. (2000). "Technical Analysis from A to Z." 2nd ed.
+        - Moving Average Convergence Divergence, Percentage Price Oscillator: Achelis, S.B. (2000). "Technical Analysis from A to Z." 2nd ed.
           McGraw-Hill.
-        - MACD: Appel, G. (2005). "Technical Analysis: Power Tools for Active Investors." FT Press.
-        - MACD: Dormeier, B.P. (2011). "Investing with Volume Analysis." FT Press.
-        - MACD: Fries, C.P. (2001). "Elastic Moving Averages." Technical Analysis of Stocks & Commodities, 19(6),
+        - Moving Average Convergence Divergence: Appel, G. (2005). "Technical Analysis: Power Tools for Active Investors." FT Press.
+        - Moving Average Convergence Divergence: Dormeier, B.P. (2011). "Investing with Volume Analysis." FT Press.
+        - Moving Average Convergence Divergence: Fries, C.P. (2001). "Elastic Moving Averages." Technical Analysis of Stocks & Commodities, 19(6),
           52-56 (https://www.christian-fries.de/evwma/).
 
         Referenced against:
@@ -2946,7 +2947,7 @@ class MomentumTechnicals:
         - finta, PPO (Percentage Price Oscillator): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L541
 
         Also known as:
-        - MACD: Moving Average Convergence Divergence, MACD histogram, MACDEXT, MACDFIX, VWMACD, volume weighted MACD,
+        - Moving Average Convergence Divergence: MACD, MACD histogram, MACDEXT, MACDFIX, VWMACD, volume weighted MACD,
           EVMACD, elastic volume weighted MACD, APO, absolute price oscillator, price oscillator
         - Percentage Price Oscillator: PPO, PPO signal line, PPO histogram
 
@@ -2990,8 +2991,8 @@ class MomentumTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): Options are: "absolute" (the MACD in price units), "percentage" (the
-                Percentage Price Oscillator, a decimal of the long average). The volume weighted moving averages
+            method (str, optional): Options are: "absolute" (Moving Average Convergence Divergence, in price
+                units), "percentage" (Percentage Price Oscillator, a decimal of the long average). The volume weighted moving averages
                 and `fixed` apply to the MACD only. Defaults to "absolute".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
@@ -3184,7 +3185,7 @@ class MomentumTechnicals:
         The RSI solves both by turning the ratio of the average gain to the average loss into a bounded index and by
         smoothing those averages, so it measures how one-sided the recent moves were rather than how large.
 
-        The formula for the RSI starts from the change of the closing price in each period, split into a gain and a
+        The formula for the Relative Strength Index starts from the change of the closing price in each period, split into a gain and a
         loss, each zero when the price moved the other way:
 
         - Gain = max(Close - Close(t-1), 0)
@@ -3324,7 +3325,7 @@ class MomentumTechnicals:
 
         For more information, see the following sources:
 
-        - RSI: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
+        - Relative Strength Index: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
         - ConnorsRSI: Connors, L., Alvarez, C. & Radtke, M. (2012). "An Introduction to ConnorsRSI." Connors Research
           Trading Strategy Series.
         - ConnorsRSI: Connors, L. & Alvarez, C. (2009). "Short Term Trading Strategies That Work." TradingMarkets
@@ -3346,7 +3347,7 @@ class MomentumTechnicals:
         - finta, DYMI (Dynamic Momentum Index): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L752
 
         Also known as:
-        - RSI: Relative Strength Index, Wilder's RSI, momentum oscillator
+        - Relative Strength Index: RSI, Wilder's RSI, momentum oscillator
         - ConnorsRSI: CRSI, Connors RSI
         - Laguerre RSI: LRSI, Ehlers' Laguerre RSI
         - Dynamic Momentum Index: DYMI, Chande's Dynamic Momentum Index, variable-term RSI
@@ -3375,10 +3376,9 @@ class MomentumTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The RSI. Options are: "standard" (Wilder's RSI), "connors" (ConnorsRSI),
-                "laguerre" (Ehlers' Laguerre RSI), "dynamic" (Chande's Dynamic Momentum Index),
-                "intraday" (Chande's Intraday Momentum Index), "momentum" (Altman's Relative Momentum
-                Index). Defaults to "standard".
+            method (str, optional): The RSI. Options are: "standard" (Relative Strength Index), "connors"
+                (ConnorsRSI), "laguerre" (Laguerre RSI), "dynamic" (Dynamic Momentum Index), "intraday" (Intraday
+                Momentum Index), "momentum" (Relative Momentum Index). Defaults to "standard".
             streak_window (int, optional): The number of periods of the RSI of the streak. Only
                 used when method="connors". Defaults to 2.
             rank_window (int, optional): The number of previous returns of the percent rank. Only
@@ -3413,7 +3413,7 @@ class MomentumTechnicals:
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates the
           RSI for each asset in the Toolkit instance.
-        - RSI: the RSI agrees with TA-Lib's RSI. Wilder's moving average starts from the simple average
+        - Relative Strength Index: the RSI agrees with TA-Lib's RSI. Wilder's moving average starts from the simple average
           of its first `window` values, as Wilder and TA-Lib start it.
         - ConnorsRSI: equals TA-Lib's CRSI. It starts `rank_window` + 1 periods after the first
           price, the first percent rank of a return.
@@ -3590,7 +3590,7 @@ class MomentumTechnicals:
         lagging less, and dividing it by the same double smoothing of the absolute change bounds the result, so its
         level can be compared over time and between assets.
 
-        The formula for the TSI starts from the momentum, the change of the closing price over one period:
+        The formula for the True Strength Index starts from the momentum, the change of the closing price over one period:
 
         - Momentum = Close - Close(t-1)
 
@@ -3639,14 +3639,14 @@ class MomentumTechnicals:
 
         For more information, see the following sources:
 
-        - TSI, SMI Ergodic Indicator: Blau, W. (1995). "Momentum, Direction, and Divergence." Wiley.
+        - True Strength Index, SMI Ergodic Indicator: Blau, W. (1995). "Momentum, Direction, and Divergence." Wiley.
 
         Referenced against:
         - TA-Lib, TSI (TSI): https://ta-lib.org/functions/tsi.html
         - pandas-ta-classic, smi (SMI Ergodic Indicator): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/smi.py#L13
 
         Also known as:
-        - TSI: True Strength Index, double smoothed momentum
+        - True Strength Index: TSI, double smoothed momentum
         - SMI Ergodic Indicator: SMI Ergodic, SMIIO, SMI Ergodic Oscillator, ergodic oscillator
 
         Args:
@@ -3664,9 +3664,9 @@ class MomentumTechnicals:
             signal_window (int | None, optional): The number of periods of the EMA of the indicator
                 that gives the signal line. Defaults to None, which is 7 with method="standard" and 5
                 with method="ergodic".
-            method (str, optional): Options are: "standard" (the True Strength Index and its signal line),
-                "ergodic" (the SMI Ergodic Indicator, its signal line and the histogram, the SMI Ergodic
-                Oscillator). Defaults to "standard".
+            method (str, optional): Options are: "standard" (True Strength Index, with its signal line), "ergodic"
+                (SMI Ergodic Indicator, its signal line and the histogram, the SMI Ergodic Oscillator). Defaults to
+                "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the indicator lines.
@@ -4226,12 +4226,12 @@ class MomentumTechnicals:
         within a rise above zero, and the twin peaks, two lows below zero of which the second is higher. Like every
         momentum measure based on moving averages, it lags the price.
 
-        The Accelerator/Decelerator Oscillator (AC) measures how the momentum of the Awesome Oscillator changes, its
-        acceleration. Bill Williams built it on the premise that momentum changes direction before the price does, and
-        acceleration before momentum: the AC turns before the AO, which turns before the price, so it is the earliest
-        warning of the three.
+        The Accelerator Oscillator (AC), or Accelerator/Decelerator Oscillator, measures how the momentum of the
+        Awesome Oscillator changes, its acceleration. Bill Williams built it on the premise that momentum changes
+        direction before the price does, and acceleration before momentum: the AC turns before the AO, which turns
+        before the price, so it is the earliest warning of the three.
 
-        The formula for the Accelerator/Decelerator Oscillator starts from the median price of each period:
+        The formula for the Accelerator Oscillator starts from the median price of each period:
 
         - Median Price = (High + Low) / 2
 
@@ -4279,8 +4279,8 @@ class MomentumTechnicals:
                 median price. Defaults to 34.
             signal_window (int, optional): The number of periods for the SMA of the Awesome
                 Oscillator, with method="accelerator" only. Defaults to 5.
-            method (str, optional): Options are: "standard" (the Awesome Oscillator), "accelerator" (the
-                Accelerator Oscillator). Defaults to "standard".
+            method (str, optional): Options are: "standard" (Awesome Oscillator), "accelerator" (Accelerator
+                Oscillator). Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the oscillator.
@@ -4746,8 +4746,8 @@ class MomentumTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): Options are: "percentage" (the Rate of Change as a decimal), "absolute" (the
-                Momentum in price units). Defaults to "percentage".
+            method (str, optional): Options are: "percentage" (Rate of Change, as a decimal), "absolute" (Momentum, in
+                price units). Defaults to "percentage".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -5091,8 +5091,8 @@ class MomentumTechnicals:
                 Defaults to "Adj Close".
             window (int, optional): The number of periods of the change and the path. Defaults to 10, as Kaufman
                 and Hannula use.
-            method (str, optional): The measure. Options are: "standard" (Kaufman's Efficiency Ratio),
-                "polarized_fractal" (Hannula's Polarized Fractal Efficiency). Defaults to "standard".
+            method (str, optional): The measure. Options are: "standard" (Efficiency Ratio), "polarized_fractal"
+                (Polarized Fractal Efficiency). Defaults to "standard".
             smooth_window (int, optional): The number of periods of the exponential moving average of the Polarized
                 Fractal Efficiency. Only used when method="polarized_fractal". Defaults to 5, as Hannula uses.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses

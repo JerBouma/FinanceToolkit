@@ -482,9 +482,9 @@ class VolatilityTechnicals:
                 Average). Defaults to "simple", Bollinger's own.
             short_window (int, optional): The number of periods of the fast moving average, with
                 method="price_bands" only. Defaults to 2.
-            method (str, optional): The variant of the bands. Options are: "standard" (the Bollinger Bands),
-                "price_bands" (the Price Bands, whose width comes from the fast moving average), "envelope" (the
-                Moving Average Envelope, a fixed percentage wide). Defaults to "standard".
+            method (str, optional): The variant of the bands. Options are: "standard" (Bollinger Bands), "price_bands"
+                (Price Bands, whose width comes from the fast moving average), "envelope" (Moving Average
+                Envelope, a fixed percentage wide). Defaults to "standard".
             percentage (float, optional): The distance of the bands of the Moving Average Envelope from the
                 average, as a decimal (0.025 is 2.5%). Only used when method="envelope". Defaults to 0.025, as on
                 StockCharts.
@@ -925,7 +925,7 @@ class VolatilityTechnicals:
         the low from the previous close, captures them. The ATR measures how far the price moves, not in which
         direction.
 
-        The formula for the ATR starts from the True Range of each period, the largest of its high-low range and the
+        The formula for the Average True Range starts from the True Range of each period, the largest of its high-low range and the
         distances of its high and its low from the previous close:
 
         - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
@@ -945,7 +945,7 @@ class VolatilityTechnicals:
         Forman proposed it to compare volatility across markets: an ATR of 2 means much more for a stock at 20 than
         for one at 200, while the NATR gives both as a percentage of their price.
 
-        The formula for the NATR starts from the True Range of each period, the largest of its high-low range and the
+        The formula for the Normalized Average True Range starts from the True Range of each period, the largest of its high-low range and the
         distances of its high and its low from the previous close:
 
         - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
@@ -967,7 +967,7 @@ class VolatilityTechnicals:
         True Range it leaves out the gaps between periods, so it measures how far the price moves within a period
         rather than from one period to the next. Chester Keltner used it for the width of his original channel.
 
-        The formula for the ADR is the simple moving average of the high-low range over the last n periods:
+        The formula for the Average Day Range is the simple moving average of the high-low range over the last n periods:
 
         - ADR = SMA(High - Low, n)
 
@@ -977,10 +977,10 @@ class VolatilityTechnicals:
 
         For more information, see the following sources:
 
-        - ATR: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
-        - NATR: Forman, J. (2006). "Cross-Market Evaluations With Normalized Average True Range." Technical Analysis
+        - Average True Range: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
+        - Normalized Average True Range: Forman, J. (2006). "Cross-Market Evaluations With Normalized Average True Range." Technical Analysis
           of Stocks & Commodities, 24(5).
-        - ADR: Keltner, C.W. (1960). "How to Make Money in Commodities." The Keltner Statistical Service, whose
+        - Average Day Range: Keltner, C.W. (1960). "How to Make Money in Commodities." The Keltner Statistical Service, whose
           channel is the average day range around the typical price.
 
         Referenced against:
@@ -993,9 +993,9 @@ class VolatilityTechnicals:
         - Tulip Indicators, natr (NATR): https://tulipindicators.org/natr
 
         Also known as:
-        - ATR: Average True Range, volatility indicator
-        - NATR: Normalized Average True Range, ATR percent, ATRP
-        - ADR: Average Day Range, average daily range, average high-low range
+        - Average True Range: ATR, volatility indicator
+        - Normalized Average True Range: NATR, ATR percent, ATRP
+        - Average Day Range: ADR, average daily range, average high-low range
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1018,8 +1018,8 @@ class VolatilityTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): Options are: "standard" (the ATR), "normalized" (the NATR, a decimal of the
-                close), "day_range" (the Average Day Range). Defaults to "standard".
+            method (str, optional): Options are: "standard" (Average True Range), "normalized" (Normalized
+                Average True Range, a decimal of the close), "day_range" (Average Day Range). Defaults to "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -1431,8 +1431,8 @@ class VolatilityTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): Options are: "standard" (the Supertrend), "profit_maximizer" (the Profit
-                Maximizer, PMax), "atr_trailing_stop" (the ATR Trailing Stop). Defaults to "standard".
+            method (str, optional): Options are: "standard" (Supertrend), "profit_maximizer" (Profit Maximizer, PMax),
+                "atr_trailing_stop" (ATR Trailing Stop). Defaults to "standard".
             atr_window (int, optional): The number of periods of the Average True Range of the
                 Profit Maximizer. Only used when method="profit_maximizer". Defaults to 10, as
                 defined by Ozbilgic.
@@ -1567,7 +1567,7 @@ class VolatilityTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Chandelier Exit or Elder's SafeZone stop: a stop below the highest high or the previous low
+        Calculate the Chandelier Exit or Elder's SafeZone Stop: a stop below the highest high or the previous low
         (or above the lowest low or the previous high) by a multiple of the volatility, which keeps a trade open
         while the trend lasts.
 
@@ -1595,13 +1595,13 @@ class VolatilityTechnicals:
         highest high and the Average True Range, so it can fall while the high holds when volatility rises. The exits
         are in price units, so they are compared with the asset's own price rather than across assets.
 
-        The SafeZone stop of Alexander Elder places the stop outside the noise of the market instead of a fixed number
+        The SafeZone Stop of Alexander Elder places the stop outside the noise of the market instead of a fixed number
         of Average True Ranges away. In an uptrend, Elder regards the part of a period's low below the previous low,
         the downside penetration, as noise: the long stop lies below the previous low by a multiple of the average of
         those penetrations, so that ordinary dips do not reach it. The short stop lies above the previous high by a
         multiple of the average upside penetration.
 
-        The formula for the SafeZone stop starts from the penetrations of each period, the part of the low below the
+        The formula for the SafeZone Stop starts from the penetrations of each period, the part of the low below the
         previous low and the part of the high above the previous high, zero when there is none:
 
         - Downside Penetration = max(Low(t-1) - Low, 0)
@@ -1634,14 +1634,14 @@ class VolatilityTechnicals:
         - Chandelier Exit: Le Beau, C. & Lucas, D.W. (1992). "Technical Traders Guide to Computer Analysis of the
           Futures Market." Business One Irwin.
         - Chandelier Exit, SafeZone Stop: Elder, A. (2002). "Come Into My Trading Room." John Wiley & Sons, which
-          popularised the exit and defines the SafeZone stop (chapter 9).
+          popularised the exit and defines the SafeZone Stop (chapter 9).
 
         Shares similar logic:
         - TA-Lib, CE (Chandelier Exit): https://ta-lib.org/functions/ce.html
 
         Also known as:
         - Chandelier Exit: CE, chandelier stop
-        - SafeZone Stop: SafeZone, Elder's SafeZone stop, Elder SafeZone
+        - SafeZone Stop: SafeZone, Elder's SafeZone Stop, Elder SafeZone
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1652,15 +1652,15 @@ class VolatilityTechnicals:
                 Defaults to "Adj Close", in which case the open, high and low prices are adjusted
                 for dividends in the same way.
             window (int | None, optional): The number of periods of the highest high, the lowest low and the
-                Average True Range, or of the average penetration of the SafeZone stop. Defaults to None, which
-                uses 22, about a month of trading days, as defined by Le Beau, and 10 for the SafeZone stop, as
+                Average True Range, or of the average penetration of the SafeZone Stop. Defaults to None, which
+                uses 22, about a month of trading days, as defined by Le Beau, and 10 for the SafeZone Stop, as
                 Elder uses.
             multiplier (float | None, optional): The number of Average True Ranges the exits sit from the
                 highest high and the lowest low, or of average penetrations from the previous low and high.
-                Defaults to None, which uses 3.0, as defined by Le Beau, and 2.0 for the SafeZone stop, as Elder
+                Defaults to None, which uses 3.0, as defined by Le Beau, and 2.0 for the SafeZone Stop, as Elder
                 uses.
-            method (str, optional): The stop. Options are: "standard" (the Chandelier Exit), "safezone" (Elder's
-                SafeZone stop). Defaults to "standard".
+            method (str, optional): The stop. Options are: "standard" (Chandelier Exit), "safezone" (SafeZone Stop).
+                Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Long Exit and Short Exit.
@@ -1684,7 +1684,7 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame: The Long Exit and Short Exit, in price units.
 
         Notes:
-        - n is `window` and k `multiplier`; method="safezone" gives the SafeZone stop.
+        - n is `window` and k `multiplier`; method="safezone" gives the SafeZone Stop.
         - SafeZone: Elder never lowers the stop of a long position (or raises that of a short one) once a trade is
           open. The exits here are the levels per period; a trade carries the best one forward from its entry. A
           window without any penetration has no average (NaN).
@@ -1898,9 +1898,9 @@ class VolatilityTechnicals:
             multiplier (float, optional): Multiplier for ATR (or, for the original channel, the
                 average range) to determine channel width. Defaults to 2; Keltner's original channel
                 uses 1. Not used by "aberration", whose bands sit one ATR away.
-            method (str, optional): The channels. Options are: "exponential" (the EMA of the close with ATR
-                bands, as StockCharts), "original" (Keltner's simple average of the typical price with average
-                range bands), "aberration" (the Aberration bands). Defaults to "exponential".
+            method (str, optional): The channels. Options are: "exponential" (Keltner Channels, the EMA of the close with ATR
+                bands, as StockCharts), "original" (Original Keltner Channels, the simple average of the typical price with
+                average range bands), "aberration" (Aberration Bands). Defaults to "exponential".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the channels.

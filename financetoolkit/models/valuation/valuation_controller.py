@@ -1129,99 +1129,167 @@ class ValuationModels:
         Calculate the implied cost of equity capital: the return on equity the share price
         implies, from the earnings analysts expect.
 
-        It is the expected rate of return on equity at which the share price equals the value
-        of the earnings, book value and dividends expected by analysts. Where the Cost of
-        Equity of `get_weighted_average_cost_of_capital` is the return the Capital Asset Pricing
-        Model (CAPM) requires from a beta and a market risk premium, this is the return the
-        market price itself implies (ex-ante). The models differ in what they assume after the
-        years analysts forecast, so the research literature reports several of them and their
-        average (Hou, van Dijk and Zhang, 2012).
+        The implied cost of capital is the expected rate of return on equity at which the share price equals the
+        value of the earnings, book value and dividends that analysts expect. Where the cost of equity of the
+        Capital Asset Pricing Model (CAPM) is the return required for a beta and a market risk premium, the implied
+        cost of capital is the return the market price itself implies, an ex-ante estimate that does not rest on
+        past returns. A higher rate means the market pays less for the same expected earnings. The models differ in
+        what they assume after the years analysts forecast, so the research literature reports several of them and
+        their average (Hou, van Dijk and Zhang, 2012). Every rate is a yearly rate, annually compounded.
 
-        The formula for Easton's model is as follows:
+        The Easton Model of Easton (2004) derives the cost of equity from the growth in the expected earnings from
+        the first to the second forecast year relative to the share price, the idea behind the PEG ratio, and
+        assumes that the abnormal growth in earnings stays constant after the second year. The MPEG rate, which
+        Easton prefers, includes the expected dividends; the PEG rate leaves them out.
 
-            - r_PEG = sqrt((EPS_2 - EPS_1) / P_0)
-            - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
-            - where A = DPS_1 / (2 * P_0)
+        The formula for the Easton Model starts from Easton's valuation equation, with EPS_1 and EPS_2 the consensus
+        EPS estimates of the first and second fiscal year after the period, P_0 the share price at the end of the
+        period, DPS_1 the dividends per share of the next year and r the cost of equity:
 
-        The first line is the PEG rate, the second the MPEG rate. The MPEG rate is the positive
-        root of Easton's valuation equation P_0 = EPS_1 / r + (EPS_2 + r * DPS_1 - (1 + r) *
-        EPS_1) / r^2, which assumes the abnormal growth in earnings stays constant after the
-        second year; the PEG rate leaves the dividends out (DPS_1 = 0).
+        - P_0 = EPS_1 / r + (EPS_2 + r * DPS_1 - (1 + r) * EPS_1) / r^2
 
-        The formula for the Gebhardt, Lee and Swaminathan model is as follows:
+        Its positive root is the MPEG rate:
 
-            - P_0 = B_0 + sum(t=1..11, (FROE_t - r) * B(t-1) / (1 + r)^t) + (FROE_12 - r) * B_11 / (r * (1 + r)^11)
-            - FROE_t = EPS_t / B(t-1) if t <= 3
-            - FROE_t = FROE_3 + (t - 3) / 9 * (Target ROE - FROE_3) if t >= 4
-            - B_t = B(t-1) + FROE_t * B(t-1) * (1 - Payout Ratio)
+        - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
+        - where A = DPS_1 / (2 * P_0)
 
-        FROE_t is the forecast return on equity of year t, up to year 12.
+        Without the dividends (DPS_1 = 0) the root is the PEG rate:
 
-        The formula for the Claus and Thomas model is as follows:
+        - r_PEG = sqrt((EPS_2 - EPS_1) / P_0)
 
-            - P_0 = B_0 + sum(t=1..5, AE_t / (1 + r)^t) + AE_5 * (1 + g) / ((r - g) * (1 + r)^5)
-            - AE_t = EPS_t - r * B(t-1)
-            - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
-            - g = Risk Free Rate - 0.03
+        The rate rises with the expected growth in earnings per unit of price. There is no rate when the earnings
+        are not expected to grow, and as it rests on two years of estimates alone, a revision of either moves it
+        strongly.
 
-        The formula for the Ohlson and Juettner-Nauroth model (as Gode and Mohanram, 2003,
-        implement it) is as follows:
+        The Gebhardt-Lee-Swaminathan Model of Gebhardt, Lee and Swaminathan (2001) is a residual income model: the
+        share price equals the book value plus the discounted earnings above the cost of equity on that book
+        value. The return on equity follows the analysts for three years and then fades to a target return on
+        equity by year twelve, as competition pulls profitability towards that of the industry, after which the
+        residual income stays flat.
 
-            - r = A + sqrt(A^2 + EPS_1 / P_0 * (g_2 - g))
-            - where A = 0.5 * (g + DPS_1 / P_0)
-            - where g_2 = (EPS_2 - EPS_1) / EPS_1
-            - g = Risk Free Rate - 0.03
+        The formula for the Gebhardt-Lee-Swaminathan Model forecasts the return on equity FROE_t of every year t up
+        to twelve: the consensus EPS estimate EPS_t over the book value per share B of the year before for the first
+        three years, then a linear fade to the Target ROE:
 
-        The formula for the Gordon growth model (as Hou, van Dijk and Zhang, 2012, apply it) is
-        as follows:
+        - FROE_t = EPS_t / B(t-1) if t <= 3
+        - FROE_t = FROE_3 + (t - 3) / 9 * (Target ROE - FROE_3) if t >= 4
 
-            - r = EPS_1 / P_0
+        The book value grows by the earnings retained, with the Payout Ratio the share of the earnings paid out in
+        every forecast year:
 
-        The average is the mean of the five rates (Easton, Gebhardt-Lee-Swaminathan,
-        Claus-Thomas, Ohlson-Juettner-Nauroth and Gordon) that are available for a period.
+        - B_t = B(t-1) + FROE_t * B(t-1) * (1 - Payout Ratio)
 
-        Where EPSₜ is the analyst consensus (average) EPS estimate of the t-th fiscal year after
-        the period, P₀ the share price at the end of the period, B₀ the book value of common
-        equity per share, DPS₁ the dividends per share of the next year, the Payout Ratio the
-        share of the earnings paid out in every forecast year and g the perpetual growth rate
-        (the expected inflation: the 10-year risk-free rate minus 3%, as Claus and Thomas, 2001,
-        and Gode and Mohanram, 2003, set it). Every rate is a yearly rate, annually compounded.
+        The cost of equity r is the rate at which the book value per share B_0 plus the discounted residual income
+        equals the share price P_0 at the end of the period, with the residual income of year twelve as a
+        perpetuity:
+
+        - P_0 = B_0 + sum(t=1..11, (FROE_t - r) * B(t-1) / (1 + r)^t) + (FROE_12 - r) * B_11 / (r * (1 + r)^11)
+
+        Most of the value lies beyond the years analysts forecast, so the target return on equity drives the rate:
+        a higher target gives a higher rate for the same price.
+
+        The Claus-Thomas Model of Claus and Thomas (2001) is a residual income model over five years of forecasts,
+        after which the abnormal earnings grow at the expected rate of inflation. Claus and Thomas used it to show
+        that the equity premium implied by analysts' forecasts was as low as three percent, well below the
+        historical excess return of equities.
+
+        The formula for the Claus-Thomas Model starts from the abnormal earnings AE_t of every forecast year t, the
+        consensus EPS estimate EPS_t less the cost of equity r on the book value per share B of the year before,
+        with the book value growing by the earnings retained (the Payout Ratio is the share paid out):
+
+        - AE_t = EPS_t - r * B(t-1)
+        - B_t = B(t-1) + EPS_t * (1 - Payout Ratio)
+
+        After year five the abnormal earnings grow at g, the expected inflation, which Claus and Thomas set at the
+        risk free rate less three percentage points:
+
+        - g = Risk Free Rate - 0.03
+
+        The cost of equity r is the rate at which the book value per share B_0 plus the discounted abnormal earnings
+        equals the share price P_0 at the end of the period:
+
+        - P_0 = B_0 + sum(t=1..5, AE_t / (1 + r)^t) + AE_5 * (1 + g) / ((r - g) * (1 + r)^5)
+
+        It needs five years of estimates, so it is the model most often without a rate.
+
+        The Ohlson-Juettner-Nauroth Model of Ohlson and Juettner-Nauroth (2005) values a share by its expected
+        earnings and their abnormal growth, without book values: the growth from the first to the second forecast
+        year decays towards a perpetual growth rate. Gode and Mohanram (2003) derived the closed form for the cost
+        of equity used here.
+
+        The formula for the Ohlson-Juettner-Nauroth Model starts from the short-term growth g_2 of the consensus EPS
+        estimates from the first year EPS_1 to the second EPS_2, and the perpetual growth g, the expected inflation,
+        which Gode and Mohanram set at the risk free rate less three percentage points:
+
+        - g_2 = (EPS_2 - EPS_1) / EPS_1
+        - g = Risk Free Rate - 0.03
+
+        The cost of equity r follows from the next year's EPS_1 and dividends per share DPS_1 over the share price
+        P_0 at the end of the period:
+
+        - r = A + sqrt(A^2 + EPS_1 / P_0 * (g_2 - g))
+        - where A = 0.5 * (g + DPS_1 / P_0)
+
+        The rate rises with the short-term growth above the perpetual growth; like the Easton Model it rests on the
+        estimates of two years, so a revision of either moves it.
+
+        The Gordon Growth Model, as Hou, van Dijk and Zhang (2012) apply it, takes the expected earnings yield of the
+        next year as the cost of equity: with all earnings paid out and no growth, the dividend discount model of
+        Gordon (1962) reduces to the next year's earnings over the price.
+
+        The formula for the Gordon Growth Model divides the consensus EPS estimate of the next fiscal year EPS_1 by
+        the share price P_0 at the end of the period:
+
+        - r = EPS_1 / P_0
+
+        It needs only one year of estimates, so it has a rate where the other models do not, but it leaves out
+        growth, so for a company that invests at returns above its cost of equity it understates that cost.
+
+        The Average Implied Cost of Capital is the mean of the rates of the five models, as Hou, van Dijk and Zhang
+        (2012) report it, so that the errors in the assumptions of each model partly cancel out.
+
+        The formula for the Average Implied Cost of Capital takes the mean of the rates r of the Easton Model (the
+        MPEG or the PEG rate), the Gebhardt-Lee-Swaminathan Model, the Claus-Thomas Model, the
+        Ohlson-Juettner-Nauroth Model and the Gordon Growth Model:
+
+        - r_Average = mean(r_Easton, r_GLS, r_CT, r_OJN, r_Gordon)
+
+        A model without a rate for a period, because an estimate is missing or no rate solves its equation, is
+        left out of the mean, so the averages of different periods can rest on different models.
 
         For more information, see the following papers:
 
-        - Easton, P. D. (2004). PE Ratios, PEG Ratios, and Estimating the Implied Expected Rate
-          of Return on Equity Capital. The Accounting Review, 79(1), 73-95.
-        - Gebhardt, W. R., Lee, C. M. C. and Swaminathan, B. (2001). Toward an Implied Cost of
-          Capital. Journal of Accounting Research, 39(1), 135-176.
-        - Claus, J. and Thomas, J. (2001). Equity Premia as Low as Three Percent? Evidence from
-          Analysts' Earnings Forecasts for Domestic and International Stock Markets. The Journal
-          of Finance, 56(5), 1629-1666.
-        - Ohlson, J. A. and Juettner-Nauroth, B. E. (2005). Expected EPS and EPS Growth as
-          Determinants of Value. Review of Accounting Studies, 10(2-3), 349-365.
-        - Gode, D. and Mohanram, P. (2003). Inferring the Cost of Capital Using the
+        - Easton Model: Easton, P. D. (2004). PE Ratios, PEG Ratios, and Estimating the Implied Expected Rate of
+          Return on Equity Capital. The Accounting Review, 79(1), 73-95.
+        - Gebhardt-Lee-Swaminathan Model: Gebhardt, W. R., Lee, C. M. C. and Swaminathan, B. (2001). Toward an
+          Implied Cost of Capital. Journal of Accounting Research, 39(1), 135-176.
+        - Claus-Thomas Model: Claus, J. and Thomas, J. (2001). Equity Premia as Low as Three Percent? Evidence from
+          Analysts' Earnings Forecasts for Domestic and International Stock Markets. The Journal of Finance, 56(5),
+          1629-1666.
+        - Ohlson-Juettner-Nauroth Model: Ohlson, J. A. and Juettner-Nauroth, B. E. (2005). Expected EPS and EPS
+          Growth as Determinants of Value. Review of Accounting Studies, 10(2-3), 349-365.
+        - Ohlson-Juettner-Nauroth Model: Gode, D. and Mohanram, P. (2003). Inferring the Cost of Capital Using the
           Ohlson-Juettner Model. Review of Accounting Studies, 8(4), 399-431.
-        - Gordon, M. J. (1962). The Investment, Financing, and Valuation of the Corporation.
+        - Gordon Growth Model: Gordon, M. J. (1962). The Investment, Financing, and Valuation of the Corporation.
           Irwin.
-        - Hou, K., van Dijk, M. A. and Zhang, Y. (2012). The Implied Cost of Capital: A New
-          Approach. Journal of Accounting and Economics, 53(3), 504-526.
+        - Gordon Growth Model, Average Implied Cost of Capital: Hou, K., van Dijk, M. A. and Zhang, Y. (2012). The
+          Implied Cost of Capital: A New Approach. Journal of Accounting and Economics, 53(3), 504-526.
 
-        The estimates are the analysts' consensus from FinancialModelingPrep, the same estimates
-        as `get_forward_price_earnings_ratio` of the Ratios module uses, which requires an
-        `api_key` and a Premium FMP subscription. They are fetched once per Toolkit instance.
-        These are the current analyst estimates, also for past periods, so the result of every
-        period, the example below included, changes as analysts revise their estimates.
-
-        Also known as: implied cost of capital, ICC, PEG / MPEG cost of equity, Easton model,
-        GLS, Claus-Thomas, Ohlson-Juettner, Gode-Mohanram, expected return from analyst
-        forecasts.
+        Also known as:
+        - Easton Model: PEG cost of equity, MPEG cost of equity, Easton PEG model
+        - Gebhardt-Lee-Swaminathan Model: GLS, GLS implied cost of capital
+        - Claus-Thomas Model: CT model, Claus-Thomas implied cost of capital
+        - Ohlson-Juettner-Nauroth Model: OJ model, Ohlson-Juettner, Gode-Mohanram, abnormal earnings growth model
+        - Gordon Growth Model: forward earnings yield, Gordon implied cost of capital
+        - Average Implied Cost of Capital: implied cost of capital, ICC, expected return from analyst forecasts
 
         Args:
-            method (str, optional): The model whose implied rate to return. Options are:
-                "easton" (Easton's PEG or MPEG rate), "gebhardt_lee_swaminathan" (Gebhardt,
-                Lee and Swaminathan's residual income model), "claus_thomas" (Claus and
-                Thomas' abnormal earnings model), "ohlson_juettner_nauroth" (Ohlson and
-                Juettner-Nauroth's abnormal earnings growth model), "gordon" (the Gordon growth
-                model), "average" (the mean of the five). Defaults to "easton".
+            method (str, optional): The model whose implied rate to return. Options are: "easton" (Easton
+                Model, the PEG or MPEG rate), "gebhardt_lee_swaminathan" (Gebhardt-Lee-Swaminathan Model, a
+                residual income model), "claus_thomas" (Claus-Thomas Model, an abnormal earnings model),
+                "ohlson_juettner_nauroth" (Ohlson-Juettner-Nauroth Model, an abnormal earnings growth model),
+                "gordon" (Gordon Growth Model, the earnings yield of the next year), "average" (Average Implied
+                Cost of Capital, the mean of the five). Defaults to "easton".
             modified (bool, optional): Whether Easton's rate is the MPEG rate, which includes the
                 dividends and is the version Easton prefers, instead of the PEG rate; it applies
                 to Easton's model and to the average. Defaults to True.
@@ -1291,6 +1359,13 @@ class ValuationModels:
         only the latest periods have a rate, and the models needing three or five years rarely do.
         - Without daily data from a year before the start date, the dividends of the first periods
         cover less than a year, which is logged.
+        - The estimates are the analysts' consensus from FinancialModelingPrep, the same estimates
+        as `get_forward_price_earnings_ratio` of the Ratios module uses, which requires an
+        `api_key` and a Premium FMP subscription. They are fetched once per Toolkit instance.
+        These are the current analyst estimates, also for past periods, so the result of every
+        period, the example below included, changes as analysts revise their estimates.
+        - The Cost of Equity of `get_weighted_average_cost_of_capital` is the CAPM counterpart of
+        these rates.
 
         As an example:
 
@@ -2044,42 +2119,71 @@ class ValuationModels:
         Economic Value Added (EVA) shows the value a company creates above the return its
         capital providers require.
 
-        It captures whether a company is generating returns above its true cost of capital,
-        which distinguishes it from purely accounting-based measures such as Net Income.
+        Accounting profit charges the cost of debt against the earnings but not the cost of equity, so a company can
+        report a profit while earning less than its shareholders could earn elsewhere at the same risk. Economic
+        profit charges the cost of all the capital, which shows whether a company earns more on its capital than
+        that capital costs. Stewart (1991) made it operational as Economic Value Added, with adjustments to the
+        accounts, as a measure of performance and a basis for management compensation.
 
-        The formula is as follows:
+        The Economic Value Added (EVA) is the operating profit after tax less a charge for the capital invested to
+        earn it, at the weighted average cost of capital. It is mostly used to compare value creation across
+        business units or companies and over time.
 
-            - NOPAT = EBIT * (1 - Corporate Tax Rate)
-            - Invested Capital = Total Equity + Total Debt
-            - Return on Invested Capital = NOPAT / Invested Capital
-            - EVA Spread = Return on Invested Capital - Weighted Average Cost of Capital
-            - EVA = NOPAT - Weighted Average Cost of Capital * Invested Capital
+        The formula for the Economic Value Added starts from the net operating profit after tax (NOPAT), the
+        earnings before interest and taxes (EBIT) after tax at the Corporate Tax Rate, and the Invested Capital,
+        the equity plus the debt that finance the business:
 
-        EVA is mostly used to compare value creation across business units or companies and over time, and
-        as a basis for management compensation. It equals EVA Spread * Invested Capital, that is (Return on
-        Invested Capital - WACC) * Invested Capital, so a company with a high return on capital but a small
-        capital base can create less EVA than a larger, less profitable one.
+        - NOPAT = EBIT * (1 - Corporate Tax Rate)
+        - Invested Capital = Total Equity + Total Debt
 
-        The EVA Spread, the return on capital above its cost (Stewart, 1991), compares value creation
-        between companies of different sizes.
+        It compares the return on that capital with its cost, the Weighted Average Cost of Capital (WACC); the
+        difference is the EVA Spread:
 
-        EVA Momentum (Stewart, 2009) is the change in the EVA over a year as a share of the revenue of
-        the year before. It rises only when the company creates more value than a year earlier, through
-        margins, capital efficiency or profitable growth, and compares companies of every size because
-        the revenue, unlike the invested capital, is rarely tiny or negative. With t - 1 the same period
-        a year earlier, the formula for EVA Momentum is as follows:
+        - Return on Invested Capital = NOPAT / Invested Capital
+        - EVA Spread = Return on Invested Capital - Weighted Average Cost of Capital
+
+        The Economic Value Added charges the cost of the capital against the NOPAT, which equals the EVA Spread
+        times the Invested Capital:
+
+        - EVA = NOPAT - Weighted Average Cost of Capital * Invested Capital
+
+        A positive Economic Value Added means the company earns more than its capital costs and creates value for
+        its capital providers; a negative one means it destroys value even when it reports a profit. As the EVA is
+        the spread times the capital, a company with a high return on a small capital base can create less EVA
+        than a larger, less profitable one; the EVA Spread compares value creation between companies of different
+        sizes.
+
+        The Economic Value Added Momentum (EVA Momentum) of Stewart (2009) is the change in the Economic Value
+        Added over a year as a share of the revenue of the year before. It rises only when the company creates more
+        value than a year earlier, through margins, capital efficiency or profitable growth, and compares companies
+        of every size because the revenue, unlike the invested capital, is rarely tiny or negative.
+
+        The formula for the Economic Value Added Momentum starts from the Economic Value Added of the period: the
+        net operating profit after tax (NOPAT, the EBIT after tax) less the Weighted Average Cost of Capital times
+        the Invested Capital (the equity plus the debt):
+
+        - EVA = NOPAT - Weighted Average Cost of Capital * Invested Capital
+
+        It divides the change in the EVA over a year, with t-1 the same period a year earlier, by the revenue of
+        that earlier period:
 
         - EVA Momentum = (EVA(t) - EVA(t-1)) / Revenue(t-1)
 
+        A positive EVA Momentum means growing economic profit, and Stewart presented it as the one ratio a company
+        should maximize, since raising it requires creating more value rather than only being large. A company
+        whose EVA is negative but less negative than a year earlier also has a positive EVA Momentum.
+
         For more information, see the following sources:
 
-        - Stewart, G. B. (1991). "The Quest for Value." HarperBusiness.
-        - Stern, J. M., Stewart, G. B. and Chew, D. H. (1995). "The EVA Financial Management
+        - Economic Value Added: Stewart, G. B. (1991). "The Quest for Value." HarperBusiness.
+        - Economic Value Added: Stern, J. M., Stewart, G. B. and Chew, D. H. (1995). "The EVA Financial Management
           System." Journal of Applied Corporate Finance, 8(2), 32-46.
-        - Stewart, G. B. (2009). "EVA Momentum: The One Ratio That Tells the Whole Story." Journal
-          of Applied Corporate Finance, 21(2), 74-86.
+        - Economic Value Added Momentum: Stewart, G. B. (2009). "EVA Momentum: The One Ratio That Tells the Whole
+          Story." Journal of Applied Corporate Finance, 21(2), 74-86.
 
-        Also known as: EVA, economic profit, EVA spread, economic spread, ROIC minus WACC, EVA momentum.
+        Also known as:
+        - Economic Value Added: EVA, economic profit, EVA spread, economic spread, ROIC minus WACC
+        - Economic Value Added Momentum: EVA Momentum
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -2098,9 +2202,9 @@ class ValuationModels:
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the data.
-            method (str, optional): The measures to show. Options are: "standard" (the EVA and its
-                components), "momentum" (also the Revenue of a year earlier and the EVA Momentum).
-                Defaults to "standard".
+            method (str, optional): The measures to show. Options are: "standard" (Economic Value Added, the
+                EVA and its components), "momentum" (Economic Value Added Momentum, also the Revenue of a year
+                earlier and the EVA Momentum). Defaults to "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -3283,52 +3387,98 @@ class ValuationModels:
         debt, its business risk apart from its financial leverage, with the formula of Hamada
         (1972), Harris and Pringle (1985) or Miles and Ezzell (1985).
 
-        Unlevered betas can be compared across companies with different amounts of debt,
-        averaged over an industry and relevered at a company's own leverage (Damodaran's
-        bottom-up beta, see `wacc_model.get_relevered_beta`).
+        The beta of a company's shares measures the risk of its business and the risk its debt adds on top: the more
+        debt, the more the shareholders' returns swing with those of the business. Removing the effect of the debt
+        gives the unlevered or asset beta, the business risk alone, which can be compared across companies with
+        different amounts of debt, averaged over an industry and relevered at a company's own leverage (Damodaran's
+        bottom-up beta). The formulas differ in what they assume about the debt policy, and with it about the risk
+        of the tax shields the debt brings (Fernandez, 2004). All of them can take a debt beta, the beta of the
+        debt itself, which is close to zero for investment grade debt; a debt beta above zero suits companies whose
+        debt trades well below investment grade, as its holders then share the business risk.
 
-        The Levered Beta is the regression beta of the shares against the benchmark over the
-        period. With the default method (Hamada) and debt beta (0), the formula is as follows:
+        The Hamada Unlevered Beta assumes a fixed amount of debt, whose tax shields are as risky as the debt itself.
+        Hamada (1972) combined the capital structure theory of Modigliani and Miller with the Capital Asset Pricing
+        Model to separate the business risk from the financial risk in the beta of the shares.
 
-            - Debt to Equity = Total Debt / Market Value of Equity
-            - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt to Equity)
+        The formula for the Hamada Unlevered Beta starts from the Debt to Equity, the Total Debt over the market
+        value of the equity:
 
-        The methods differ in what they assume about the debt policy, and with it the risk of the
-        tax shields (Fernandez, 2004). Hamada's holds for a fixed amount of debt. A company that
-        keeps its debt at a target share of its value, as most valuations assume, has tax shields
-        as risky as its assets, which Harris and Pringle's formula gives, and when it rebalances
-        once a year, Miles and Ezzell's. The formula of each method, with a debt beta beta_D (0 by
-        default) and D / E the Debt to Equity, is as follows:
+        - Debt to Equity = Total Debt / Market Value of Equity
 
-            - Hamada = (Levered Beta + beta_D * (1 - Tax Rate) * D / E) / (1 + (1 - Tax Rate) * D / E)
-            - Harris Pringle = (Levered Beta + beta_D * D / E) / (1 + D / E)
-            - Miles Ezzell = (Levered Beta + beta_D * x * D / E) / (1 + x * D / E)
-            - where x = 1 - Tax Rate * Cost of Debt / (1 + Cost of Debt)
+        It removes the leverage from the Levered Beta, the regression beta of the shares against the benchmark,
+        with the Tax Rate shielding part of the debt and beta_D the debt beta:
 
-        Harris-Pringle with beta_D = 0 is Fernandez's "practitioners'" formula. A debt beta above zero
-        suits companies whose debt trades well below investment grade, as its holders then share
-        the business risk.
+        - Unlevered Beta = (Levered Beta + beta_D * (1 - Tax Rate) * Debt to Equity) /
+          (1 + (1 - Tax Rate) * Debt to Equity)
+
+        With a debt beta of zero this is the familiar Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt to
+        Equity). Of the three formulas it gives the highest unlevered beta for the same leverage (with a debt beta
+        below the Levered Beta), as it counts the debt net of its tax shield.
+
+        The Harris-Pringle Unlevered Beta assumes that the company keeps its debt at a fixed share of its value, as
+        most valuations do, so that the debt and its tax shields rise and fall with the value of the business and
+        the tax shields are as risky as the assets (Harris and Pringle, 1985). The tax rate then drops out.
+
+        The formula for the Harris-Pringle Unlevered Beta starts from the Debt to Equity, the Total Debt over the
+        market value of the equity:
+
+        - Debt to Equity = Total Debt / Market Value of Equity
+
+        It removes the leverage from the Levered Beta, the regression beta of the shares against the benchmark,
+        with beta_D the debt beta:
+
+        - Unlevered Beta = (Levered Beta + beta_D * Debt to Equity) / (1 + Debt to Equity)
+
+        With a debt beta of zero this is the "practitioners'" formula of Fernandez (2004). Of the three formulas it
+        gives the lowest unlevered beta for the same leverage.
+
+        The Miles-Ezzell Unlevered Beta assumes that the company rebalances its debt to a target share of its value
+        once a year: the tax shield of the coming year is known and as risky as the debt, those of later years as
+        risky as the assets (Miles and Ezzell, 1980, 1985).
+
+        The formula for the Miles-Ezzell Unlevered Beta starts from the Debt to Equity, the Total Debt over the
+        market value of the equity:
+
+        - Debt to Equity = Total Debt / Market Value of Equity
+
+        The tax shield of the coming year enters through x, with the Tax Rate and the Cost of Debt:
+
+        - x = 1 - Tax Rate * Cost of Debt / (1 + Cost of Debt)
+
+        It removes the leverage from the Levered Beta, the regression beta of the shares against the benchmark,
+        with beta_D the debt beta:
+
+        - Unlevered Beta = (Levered Beta + beta_D * x * Debt to Equity) / (1 + x * Debt to Equity)
+
+        As x lies just below 1, the Miles-Ezzell Unlevered Beta lies between the other two and close to the
+        Harris-Pringle Unlevered Beta.
 
         For more information, see the following sources:
 
-        - Hamada, R. S. (1972). "The Effect of the Firm's Capital Structure on the Systematic Risk
-          of Common Stocks." The Journal of Finance, 27(2), 435-452.
-        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
-        - Harris, R. S. and Pringle, J. J. (1985). "Risk-Adjusted Discount Rates: Extensions from
-          the Average-Risk Case." Journal of Financial Research, 8(3), 237-244.
-        - Miles, J. A. and Ezzell, J. R. (1985). "Reformulating Tax Shield Valuation: A Note." The
-          Journal of Finance, 40(5), 1485-1492.
-        - Fernandez, P. (2004). "The Value of Tax Shields Is NOT Equal to the Present Value of Tax
-          Shields." Journal of Financial Economics, 73(1), 145-165.
+        - Hamada Unlevered Beta: Hamada, R. S. (1972). "The Effect of the Firm's Capital Structure on the Systematic
+          Risk of Common Stocks." The Journal of Finance, 27(2), 435-452.
+        - Hamada Unlevered Beta: Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
+        - Harris-Pringle Unlevered Beta: Harris, R. S. and Pringle, J. J. (1985). "Risk-Adjusted Discount Rates:
+          Extensions from the Average-Risk Case." Journal of Financial Research, 8(3), 237-244.
+        - Miles-Ezzell Unlevered Beta: Miles, J. A. and Ezzell, J. R. (1980). "The Weighted Average Cost of
+          Capital, Perfect Capital Markets, and Project Life: A Clarification." Journal of Financial and
+          Quantitative Analysis, 15(3), 719-730.
+        - Miles-Ezzell Unlevered Beta: Miles, J. A. and Ezzell, J. R. (1985). "Reformulating Tax Shield Valuation:
+          A Note." The Journal of Finance, 40(5), 1485-1492.
+        - Hamada Unlevered Beta, Harris-Pringle Unlevered Beta, Miles-Ezzell Unlevered Beta: Fernandez, P. (2004).
+          "The Value of Tax Shields Is NOT Equal to the Present Value of Tax Shields." Journal of Financial
+          Economics, 73(1), 145-165.
 
-        Also known as: asset beta, unlevered beta, Hamada equation, business risk beta,
-        Harris-Pringle beta, Miles-Ezzell beta, practitioners' beta, Fernandez beta.
+        Also known as:
+        - Hamada Unlevered Beta: Hamada equation, asset beta, unlevered beta, business risk beta
+        - Harris-Pringle Unlevered Beta: Harris-Pringle beta, practitioners' beta, Fernandez beta
+        - Miles-Ezzell Unlevered Beta: Miles-Ezzell beta
 
         Args:
-            method (str, optional): The unlevering formula. Options are: "hamada" (a fixed amount
-                of debt), "harris_pringle" (debt at a fixed share of the value), "miles_ezzell" (debt
-                rebalanced yearly, with the Cost of Debt of `get_weighted_average_cost_of_capital`).
-                Defaults to "hamada".
+            method (str, optional): The unlevering formula. Options are: "hamada" (Hamada Unlevered Beta, a
+                fixed amount of debt), "harris_pringle" (Harris-Pringle Unlevered Beta, debt at a fixed share of
+                the value), "miles_ezzell" (Miles-Ezzell Unlevered Beta, debt rebalanced yearly, with the Cost of
+                Debt of `get_weighted_average_cost_of_capital`). Defaults to "hamada".
             debt_beta (float, optional): The beta of the debt. Defaults to 0, debt without market
                 risk.
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -5526,63 +5676,72 @@ class ValuationModels:
         The Gordon Growth Model shows the intrinsic value of a stock from its expected future
         dividends.
 
-        It is also known as the Dividend Discount Model (DDM) with Constant Growth. The model
-        assumes that dividends will grow at a constant rate indefinitely.
+        A share is worth the present value of the cash it pays its owners. When the dividends grow at a constant
+        rate forever, that infinite sum of discounted dividends has a closed form: next year's dividend divided by
+        the required rate of return minus the growth rate. Investors use it to compare the intrinsic value of a
+        stock with its market price: an intrinsic value above the price may indicate that the stock is
+        undervalued. The value reacts strongly to both rates when they lie close together, so it suits mature
+        companies whose payouts grow steadily, and is best used together with other valuation methods.
 
-        The formula is as follows:
+        The Gordon Growth Model, the dividend discount model with constant growth, values a share by its dividends
+        alone. It is named after Gordon (1959), who used it to study how dividends and earnings drive share prices.
 
-            - Intrinsic Value = (Dividends Per Share * (1 + Growth Rate)) / (Rate of Return - Growth Rate)
+        The formula for the Gordon Growth Model discounts next year's dividend, this year's Dividends Per Share grown
+        once at the Growth Rate, at the Rate of Return (the return investors require) minus the Growth Rate (the
+        rate at which the dividends grow forever):
 
-        The formula essentially discounts the future expected dividends to their present value, taking into account
-        the required rate of return and the growth rate. The numerator represents the expected dividend in the
-        next period. The denominator represents the required rate of return minus the growth rate.
+        - Intrinsic Value = Dividends Per Share * (1 + Growth Rate) / (Rate of Return - Growth Rate)
 
-        Investors often use the Gordon Growth Model to compare the intrinsic value of a stock with its current
-        market price. If the intrinsic value is higher than the market price, some investors may interpret it
-        as an indication that the stock is undervalued.
+        The assumption of constant dividend growth is often unrealistic: dividends may fluctuate or be suspended,
+        and a company that pays no dividend has no value in the model, so other models suit companies whose
+        dividends are irregular or absent.
 
-        It's important to note that the Gordon Growth Model is based on several assumptions, including the
-        assumption of constant growth in dividends. It is most applicable to mature companies with stable and
-        predictable dividend growth. If a company's dividend growth is expected to fluctuate or if it does
-        not pay dividends, alternative valuation models may be more appropriate.
+        The Total Payout Model values the dividends plus the net buybacks per share, Damodaran's augmented
+        dividends, as many companies return much of their cash through buybacks instead of dividends.
 
-        The assumption of constant growth of dividends is often unrealistic. In reality, dividends may fluctuate
-        or even be suspended. Therefore, the Gordon Growth Model should be used with caution and in conjunction
-        with other valuation methods.
+        The formula for the Total Payout Model first adds to the Dividends Per Share the shares bought back
+        (Common Stock Purchased) less the shares issued (Common Stock Issued), per diluted weighted average share:
 
-        The Rate of Return must exceed the growth rate; periods where it doesn't are left out with a
-        warning. Within 2 percentage points of it the value is calculated with a warning, as a tenth of a
-        percentage point on either rate then moves it by about 5%.
+        - Total Payout per Share = Dividends Per Share + (abs(Common Stock Purchased) - Common Stock Issued) /
+          Weighted Average Shares Diluted
 
-        Companies return much of their cash through buybacks instead of dividends, so the total payout
-        model values the dividends plus the net buybacks per share (Damodaran's augmented dividends). The
-        cash flow statement reports the Common Stock Purchased as a negative amount, hence its size.
-        The formula for the total payout model is as follows:
+        It then discounts next year's payout, this year's grown once at the Growth Rate, at the Rate of Return
+        (the return investors require) minus the Growth Rate (the rate at which the payout grows forever):
 
-            - Total Payout per Share = Dividends Per Share + (abs(Common Stock Purchased) - Common Stock
-              Issued) / Weighted Average Shares Diluted
-            - Intrinsic Value = (Total Payout per Share * (1 + Growth Rate)) / (Rate of Return - Growth Rate)
+        - Intrinsic Value = Total Payout per Share * (1 + Growth Rate) / (Rate of Return - Growth Rate)
 
-        Walter's model values the dividend and the retained earnings apart, with the retained earnings
-        earning the company's return on equity (r) forever. Retaining earnings adds value when r exceeds
-        the rate of return (k) and destroys it when r is below k. The formula for Walter's model is as
-        follows:
+        Buybacks vary more from year to year than dividends, so the value moves more with the year it starts from,
+        and a year of net share issuance lowers the payout, which can turn negative.
 
-            - Intrinsic Value = (Dividends Per Share + (r / k) * (EPS - Dividends Per Share)) / k
-            - r = Net Income / Total Equity
+        The Walter Model values the dividend and the retained earnings apart, with the retained earnings earning the
+        company's return on equity forever (Walter, 1956). It has no growth rate: the growth comes from the earnings
+        that are retained and what they earn.
+
+        The formula for the Walter Model adds to the Dividends Per Share the retained earnings per share (the EPS
+        less the Dividends Per Share) scaled by the ratio of the return on equity r to the rate of return k, and
+        capitalizes the sum at k:
+
+        - Intrinsic Value = (Dividends Per Share + (r / k) * (EPS - Dividends Per Share)) / k
+        - r = Net Income / Total Equity
+
+        Retaining earnings adds value when r exceeds k and destroys it when r is below k; when the two are equal
+        the payout does not matter. With a return on equity far above the rate of return the value runs to many
+        times the share price, so the model suits companies whose return on equity is close to the rate of return.
 
         For more information, see the following sources:
 
-        - Gordon, M. J. (1959). "Dividends, Earnings, and Stock Prices." The Review of Economics and
-          Statistics, 41(2), 99-105.
-        - Walter, J. E. (1956). "Dividend Policies and Common Stock Prices." The Journal of Finance,
+        - Gordon Growth Model, Total Payout Model: Gordon, M. J. (1959). "Dividends, Earnings, and Stock Prices."
+          The Review of Economics and Statistics, 41(2), 99-105.
+        - Walter Model: Walter, J. E. (1956). "Dividend Policies and Common Stock Prices." The Journal of Finance,
           11(1), 29-41.
-        - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 13.
-        - Hurley, W. J. and Johnson, L. D. (1994). "A Realistic Dividend Valuation Model." Financial
-          Analysts Journal, 50(4), 50-54.
+        - Total Payout Model: Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 13.
+        - Gordon Growth Model: Hurley, W. J. and Johnson, L. D. (1994). "A Realistic Dividend Valuation Model."
+          Financial Analysts Journal, 50(4), 50-54.
 
-        Also known as: Gordon Growth Model, DDM, dividend discount model, GGM, total payout model,
-        augmented dividend discount model, Walter's model, Walter dividend model.
+        Also known as:
+        - Gordon Growth Model: GGM, dividend discount model, DDM, constant growth dividend discount model
+        - Total Payout Model: total payout, augmented dividend discount model, augmented dividends
+        - Walter Model: Walter's model, Walter dividend model
 
         Args:
             rate_of_return (float, list or dict, optional): The required rate of return, one
@@ -5596,10 +5755,10 @@ class ValuationModels:
                 long-run growth rate of 2.5% (2.5% where it has none).
             project_periods (int, optional): The number of years to project the intrinsic value for, beyond the
                 last complete period. Defaults to 5.
-            method (str, optional): What is discounted. Options are: "dividends" (the Dividends per Share),
-                "total_payout" (the dividends plus the net buybacks per share), "walter" (Walter's model of
-                the dividends and retained earnings, which has no growth rate and no projections). Defaults
-                to "dividends".
+            method (str, optional): What is discounted. Options are: "dividends" (Gordon Growth Model, the
+                Dividends per Share), "total_payout" (Total Payout Model, the dividends plus the net buybacks per
+                share), "walter" (Walter Model, the dividends and retained earnings, with no growth rate and no
+                projections). Defaults to "dividends".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
@@ -5637,6 +5796,11 @@ class ValuationModels:
         equity is close to the rate of return.
         - Hurley and Johnson's (1994) geometric model, in which the dividend grows by g with probability p
         and stays flat otherwise, is the Gordon Growth Model at the growth rate p * g.
+        - The Rate of Return must exceed the growth rate; periods where it doesn't are left out with a
+        warning. Within 2 percentage points of it the value is calculated with a warning, as a tenth of a
+        percentage point on either rate then moves it by about 5%.
+        - The cash flow statement reports the Common Stock Purchased as a negative amount, hence its absolute
+        value in the total payout.
 
         As an example:
 

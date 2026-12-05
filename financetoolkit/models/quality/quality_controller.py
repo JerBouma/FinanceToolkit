@@ -337,13 +337,26 @@ class QualityModels:
         """
         The Beneish M-Score shows how likely it is that a company has manipulated its earnings.
 
-        It is a probabilistic model, developed by Messod Beneish, that uses eight financial
-        ratios derived from a company's financial statements to identify whether a company has
-        manipulated its earnings. It is a natural companion to the Altman Z-Score and Piotroski
-        F-Score, using the same normalized financial statements as its input.
+        Messod Beneish built the M-Score to tell companies that manipulated their earnings from those that did not,
+        from their financial statements alone. He compared companies known to have manipulated their earnings, most
+        of them through enforcement actions of the SEC, with other companies of the same industries, and found that
+        the manipulators had receivables growing faster than their sales, worsening gross margins, more of their
+        assets in costs carried forward, fast sales growth and large accruals. Each of those signals is an index that
+        compares a ratio with its value a year earlier, so an index of 1 means no change, and a probit model weighs
+        the indices into one score: the higher the score, the more the company looks like the manipulators.
 
-        The formula is as follows, where (t-1) is the same period a year earlier (the previous column on yearly
-        data, four quarters back on quarterly data, so quarterly comparisons are year over year):
+        Fast-growing companies are flagged more often because sales growth itself raises the score, and the model was
+        estimated without financial companies and is not suited to banks and insurers, so a score above the
+        threshold is a prompt to read the accounts, not a finding.
+
+        The Eight-Variable Beneish M-Score is the model of Beneish (1999), which weighs eight indices: the five
+        of the five-variable model and the indices of the overhead costs, the leverage and the total accruals.
+
+        The formula for the Eight-Variable Beneish M-Score starts from the eight indices, each comparing a ratio with
+        its value of the same period a year earlier (t-1): the Days Sales in Receivables Index DSRI, the Gross Margin
+        Index GMI, the Asset Quality Index AQI, the Sales Growth Index SGI, the Depreciation Index DEPI, the SG&A
+        Expenses Index SGAI (selling, general and administrative expenses), the Leverage Index LVGI and the Total
+        Accruals to Total Assets TATA, with PPE the property, plant and equipment:
 
         - Receivables to Sales = Net Receivables / Revenue
         - DSRI = Receivables to Sales / Receivables to Sales(t-1)
@@ -359,32 +372,48 @@ class QualityModels:
         - Leverage = (Total Current Liabilities + Long Term Debt) / Total Assets
         - LVGI = Leverage / Leverage(t-1)
         - TATA = (Net Income - Operating Cash Flow) / Total Assets
+
+        The probit model of Beneish (1999) weighs them into the M-Score:
+
         - M Score = -4.84 + 0.92 * DSRI + 0.528 * GMI + 0.404 * AQI + 0.892 * SGI + 0.115 * DEPI - 0.172 * SGAI +
           4.679 * TATA - 0.327 * LVGI
 
-        DSRI is the Days Sales in Receivables Index, GMI the Gross Margin Index, AQI the Asset Quality
-        Index, SGI the Sales Growth Index, DEPI the Depreciation Index, SGAI the SG&A Expenses Index (SGA
-        Expenses are the selling, general and administrative expenses), LVGI the Leverage Index, TATA the
-        Total Accruals to Total Assets, PPE the property, plant and equipment and M Score the M-Score.
+        A score above -1.78 suggests that the company is likely to be an earnings manipulator, and a score below it
+        that it is unlikely to be one (Beneish, 1999).
 
-        With `trailing`, the flows are summed over the trailing periods, while the balance sheet items are taken
-        at the end of each period.
+        The Five-Variable Beneish M-Score is the model of Beneish (1997), which weighs only the five indices of the
+        receivables, the gross margin, the asset quality, the sales growth and the depreciation, and leaves out the
+        overhead costs, the leverage and the total accruals.
 
-        The formula for the five-variable model of Beneish (1997), which leaves out SGAI, LVGI and TATA, is as
-        follows:
+        The formula for the Five-Variable Beneish M-Score starts from the five indices, each comparing a ratio with
+        its value of the same period a year earlier (t-1): the Days Sales in Receivables Index DSRI, the Gross Margin
+        Index GMI, the Asset Quality Index AQI, the Sales Growth Index SGI and the Depreciation Index DEPI, with PPE
+        the property, plant and equipment:
+
+        - Receivables to Sales = Net Receivables / Revenue
+        - DSRI = Receivables to Sales / Receivables to Sales(t-1)
+        - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
+        - GMI = Gross Margin(t-1) / Gross Margin
+        - Asset Quality = 1 - (Total Current Assets + PPE) / Total Assets
+        - AQI = Asset Quality / Asset Quality(t-1)
+        - SGI = Revenue / Revenue(t-1)
+        - Depreciation Rate = Depreciation and Amortization / (Depreciation and Amortization + PPE)
+        - DEPI = Depreciation Rate(t-1) / Depreciation Rate
+
+        The model of Beneish (1997) weighs them into the M-Score:
 
         - M Score = -6.065 + 0.823 * DSRI + 0.906 * GMI + 0.593 * AQI + 0.717 * SGI + 0.107 * DEPI
 
-        The -1.78 threshold belongs to the eight-variable model; the five-variable version uses -2.22.
-        Fast-growing companies are flagged more often because sales growth itself raises the score, and the
-        model was estimated without financial companies and is not suited to banks and insurers, so a score
-        above the threshold is a prompt to read the accounts, not a finding.
+        The -1.78 threshold belongs to the eight-variable model and does not carry over, as the constant and the
+        weights differ; -2.22 is the threshold commonly used with the five-variable model.
 
-        Also known as: Beneish M-Score, earnings manipulation score.
+        Also known as:
+        - Eight-Variable Beneish M-Score: Beneish M-Score, M-Score, earnings manipulation score
+        - Five-Variable Beneish M-Score: five-factor M-Score, Beneish (1997) model
 
         Args:
-            method (str, optional): The variant of the M-Score. Options are: "eight" (the eight-variable
-                model of Beneish, 1999) or "five" (the five-variable model of Beneish, 1997, which returns its
+            method (str, optional): The variant of the M-Score. Options are: "eight" (Eight-Variable Beneish
+                M-Score, Beneish, 1999) or "five" (Five-Variable Beneish M-Score, Beneish, 1997, which returns its
                 five indices and score). Defaults to "eight".
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
             growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
@@ -420,15 +449,17 @@ class QualityModels:
         Beneish, Lee and Nichols (2013), rather than the balance sheet form of Beneish (1999).
         - The Depreciation Index uses Depreciation and Amortization, since statements report the two
         as one line, where Beneish (1999) uses depreciation alone.
+        - With `trailing`, the flows are summed over the trailing periods, while the balance sheet
+        items are taken at the end of each period.
 
         References:
-        - Beneish, Messod D. "Detecting GAAP Violation: Implications for Assessing Earnings
-        Management among Firms with Extreme Financial Performance." Journal of Accounting and
-        Public Policy, Vol. 16, No. 3, 1997, pp. 271-309.
-        - Beneish, Messod D. "The Detection of Earnings Manipulation." Financial Analysts Journal,
-        Vol. 55, No. 5, 1999, pp. 24-36.
-        - Beneish, Messod D., Charles M. C. Lee, and D. Craig Nichols. "Earnings Manipulation and
-        Expected Returns." Financial Analysts Journal, Vol. 69, No. 2, 2013, pp. 57-82.
+        - Five-Variable Beneish M-Score: Beneish, Messod D. "Detecting GAAP Violation: Implications for Assessing
+        Earnings Management among Firms with Extreme Financial Performance." Journal of Accounting and Public
+        Policy, Vol. 16, No. 3, 1997, pp. 271-309.
+        - Eight-Variable Beneish M-Score: Beneish, Messod D. "The Detection of Earnings Manipulation." Financial
+        Analysts Journal, Vol. 55, No. 5, 1999, pp. 24-36.
+        - Eight-Variable Beneish M-Score: Beneish, Messod D., Charles M. C. Lee, and D. Craig Nichols. "Earnings
+        Manipulation and Expected Returns." Financial Analysts Journal, Vol. 69, No. 2, 2013, pp. 57-82.
 
         As an example:
 
@@ -1616,44 +1647,71 @@ class QualityModels:
         """
         Calculate the accrual quality of Dechow and Dichev (2002).
 
-        How well a company's working capital accruals map into its operating cash flows of the
-        year before, the year itself and the year after. Accruals anticipate cash flows (a sale
-        on credit is collected next year), so accruals that the cash flows do not explain are
-        estimation errors; their standard deviation measures the quality of the accruals and of
-        the earnings they are part of. A higher value means lower quality. Francis et al. (2005)
-        found that companies with poor accrual quality have a higher cost of capital.
+        Accruals anticipate cash flows: a sale on credit is booked as revenue this year and collected next year, and
+        an expense is booked before it is paid. Accruals that the cash flows of the year before, the year itself and
+        the year after do not explain are estimation errors, so the variability of those errors measures the
+        quality of the accruals and of the earnings they are part of. A higher value means lower quality. Francis et
+        al. (2005) found that companies with poor accrual quality have a higher cost of capital.
 
-        The regression is estimated per company over the `window` years before the period; the
-        second line is that of McNichols (2002), and the Accrual Quality is the standard deviation
-        of the residuals e_t (ddof=1).
+        The Dechow-Dichev Accrual Quality of Dechow and Dichev (2002) maps the working capital accruals of a company
+        into its operating cash flows of the year before, the year itself and the year after, and takes the
+        variability of what the cash flows leave unexplained.
 
-        The formula is as follows:
+        The formula for the Dechow-Dichev Accrual Quality starts from a regression, per company over the N years
+        before the period, of the increase in working capital Delta WC on the cash flow from operations CFO of the
+        year before, the year itself and the year after, with coefficients b_0 to b_3 and residual e_t, every
+        variable divided by the average total assets of its year:
 
-            - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + e_t
-            - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + b_4 * Delta Revenue +
-              b_5 * PPE + e_t
-            - Accrual Quality = std(e_t)
+        - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + e_t
 
-        with Delta WC the increase in working capital (minus the Change in Working Capital of the cash
-        flow statement: the change in receivables and inventory less the change in payables,
-        taxes payable and other working capital) and every variable divided by the average total
-        assets of its year.
+        The accrual quality is the standard deviation of the residuals:
+
+        - Accrual Quality = std(e_t)
+
+        A larger standard deviation means accruals that turn into cash less predictably, and with them less
+        reliable earnings. Companies with volatile operations, long operating cycles or large accruals tend to have
+        a higher value by their nature, so the measure is best compared within an industry.
+
+        The McNichols Accrual Quality adds the change in revenue and the property, plant and equipment to the
+        regression of Dechow and Dichev. McNichols (2002) proposed to combine the regression with those drivers of
+        accruals from the Jones model, so that the residual no longer counts the accruals that follow from growth
+        and from the asset base as estimation errors.
+
+        The formula for the McNichols Accrual Quality starts from a regression, per company over the N years before
+        the period, of the increase in working capital Delta WC on the cash flow from operations CFO of the year
+        before, the year itself and the year after, the change in revenue Delta Revenue and the property, plant and
+        equipment PPE, with coefficients b_0 to b_5 and residual e_t, every variable divided by the average total
+        assets of its year:
+
+        - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + b_4 * Delta Revenue + b_5 * PPE + e_t
+
+        The accrual quality is the standard deviation of the residuals:
+
+        - Accrual Quality = std(e_t)
+
+        As with the Dechow-Dichev Accrual Quality, a larger value means lower quality. Over the same years it is
+        never above the Dechow-Dichev value of the same company, as the two extra variables can only explain more of
+        the accruals.
 
         For more information, see the following sources:
 
-        - Dechow, P. M. and Dichev, I. D. (2002). "The Quality of Accruals and Earnings: The Role
-          of Accrual Estimation Errors." The Accounting Review, 77(Supplement), 35-59.
-        - McNichols, M. F. (2002). "Discussion of The Quality of Accruals and Earnings: The Role of
-          Accrual Estimation Errors." The Accounting Review, 77(Supplement), 61-69.
-        - Francis, J., LaFond, R., Olsson, P. and Schipper, K. (2005). "The Market Pricing of
-          Accruals Quality." Journal of Accounting and Economics, 39(2), 295-327.
+        - Dechow-Dichev Accrual Quality, McNichols Accrual Quality: Dechow, P. M. and Dichev, I. D. (2002). "The
+          Quality of Accruals and Earnings: The Role of Accrual Estimation Errors." The Accounting Review,
+          77(Supplement), 35-59.
+        - McNichols Accrual Quality: McNichols, M. F. (2002). "Discussion of The Quality of Accruals and Earnings:
+          The Role of Accrual Estimation Errors." The Accounting Review, 77(Supplement), 61-69.
+        - Dechow-Dichev Accrual Quality, McNichols Accrual Quality: Francis, J., LaFond, R., Olsson, P. and
+          Schipper, K. (2005). "The Market Pricing of Accruals Quality." Journal of Accounting and Economics, 39(2),
+          295-327.
 
-        Also known as: Dechow-Dichev model, accruals quality, AQ, DD model, McNichols model.
+        Also known as:
+        - Dechow-Dichev Accrual Quality: Dechow-Dichev model, DD model, accruals quality, AQ
+        - McNichols Accrual Quality: McNichols model, modified Dechow-Dichev model
 
         Args:
-            method (str, optional): Options are: "dechow_dichev" (Dechow and Dichev, 2002), "mcnichols" (McNichols,
-                2002, which adds the change in revenue and the property, plant and equipment). Defaults to
-                "dechow_dichev".
+            method (str, optional): Options are: "dechow_dichev" (Dechow-Dichev Accrual Quality, Dechow and
+                Dichev, 2002), "mcnichols" (McNichols Accrual Quality, McNichols, 2002, which adds the change in
+                revenue and the property, plant and equipment). Defaults to "dechow_dichev".
             window (int, optional): The number of years every regression is estimated on, at
                 least one more than the coefficients it estimates: 5 for the Dechow and Dichev
                 model and 7 for the McNichols model. Dechow and Dichev required at least 8 years
@@ -1684,6 +1742,10 @@ class QualityModels:
           company over the window, so the measure is known at each period.
         - On quarterly data the flows are summed over the trailing twelve months and the years of
           the regression are four quarters apart.
+        - The increase in working capital is minus the Change in Working Capital of the cash flow
+          statement (the change in receivables and inventory less the change in payables, taxes
+          payable and other working capital), and the standard deviation of the residuals is a
+          sample standard deviation (ddof=1).
 
         As an example:
 
@@ -1789,70 +1851,71 @@ class QualityModels:
         Calculate the accounting-based earnings attributes of Francis, LaFond, Olsson and
         Schipper (2004).
 
-        These are the persistence, predictability and smoothness of a company's earnings over
-        the past years. Persistent and predictable earnings are more useful to forecast with,
-        and the paper finds that companies with less favourable attributes have a higher cost of
-        equity. Together with the accrual quality (`get_accrual_quality`) they are the paper's
-        accounting attributes.
+        The Francis Earnings Attributes are the persistence, predictability and smoothness of a company's earnings
+        over the past years, three of the accounting-based attributes that Francis, LaFond, Olsson and Schipper
+        (2004) relate to the cost of equity; the fourth is the accrual quality. Persistent and predictable earnings
+        are more useful to forecast with, and the paper finds that companies with less favourable attributes have a
+        higher cost of equity.
 
-        Persistence is the slope phi_1 of the regression in the first line, estimated over the
-        N = `window` years up to the period, Predictability the square root of the error variance
-        of that regression, and the standard deviations std are taken over the same years with
-        ddof=1.
+        The formula for the Francis Earnings Attributes starts from a regression of the earnings per share EPS on
+        those of the year before over the N years up to the period, with intercept phi_0, slope phi_1 and residual
+        nu_t. The persistence is the slope, and the predictability the standard deviation of the residuals:
 
-        The formula is as follows:
+        - EPS = phi_0 + phi_1 * EPS(t-1) + nu_t
+        - Persistence = phi_1
+        - Predictability = sqrt(sum(t=1..N, nu_t^2) / (N - 2))
 
-            - EPS = phi_0 + phi_1 * EPS(t-1) + nu_t
-            - Persistence = phi_1
-            - Predictability = sqrt(sum(t=1..N, nu_t^2) / (N - 2))
-            - Smoothness = std(Net Income / Total Assets(t-1)) / std(Cash Flow from Operations /
-              Total Assets(t-1))
+        The smoothness compares how much the earnings vary with how much the cash flows from operations vary, both
+        over the total assets at the start of the year, with std the standard deviation over the same N years:
 
-        with EPS the net income from continuing operations (the earnings before extraordinary
-        items of the paper) over the weighted average shares. A persistence near 1 means earnings
-        shocks last; larger predictability and smoothness values mean less predictable and less
-        smooth earnings (as in the paper, larger values are less desirable).
+        - Smoothness = std(Net Income / Total Assets(t-1)) / std(Cash Flow from Operations / Total Assets(t-1))
 
-        The earnings management measures of Leuz, Nanda and Wysocki (2003) show how much
-        management smooths the earnings with accruals instead. Each is taken over the `window`
-        years up to the period: the Operating Earnings Smoothness is below 1 when the reported
-        earnings vary less than the cash flows they come from, the Accruals and Cash Flow
-        Correlation (Spearman the rank correlation, Delta the change from the year before) is
-        strongly negative when accruals absorb the cash flow shocks, and the Accruals Magnitude
-        (Median the median over the years) shows how large the accruals are next to the cash
-        earnings.
+        Where EPS is the net income from continuing operations (the earnings before extraordinary items of the
+        paper) over the weighted average shares, and the net income in the smoothness is that same income. A
+        persistence near 1 means earnings shocks last; larger predictability and smoothness values mean less
+        predictable and less smooth earnings, and as in the paper larger values are less desirable.
 
-        The formula for them is as follows:
+        The Leuz Earnings Management Measures show how much management smooths the reported earnings with accruals
+        instead of letting them follow the cash flows. Leuz, Nanda and Wysocki (2003) built them to compare earnings
+        management across countries and found it to be lower where outside investors are better protected.
 
-            - Operating Earnings Smoothness = std(Operating Income / Total Assets(t-1)) /
-              std(Cash Flow from Operations / Total Assets(t-1))
-            - Accruals and Cash Flow Correlation = Spearman(Delta Accruals / Total Assets(t-1),
-              Delta Cash Flow from Operations / Total Assets(t-1))
-            - Accruals Magnitude = Median(abs(Accruals) / abs(Cash Flow from Operations))
-            - Accruals = (Delta Current Assets - Delta Cash) - (Delta Current Liabilities -
-              Delta Short Term Debt - Delta Taxes Payable) - Depreciation
+        The formula for the Leuz Earnings Management Measures starts from the accruals of the balance sheet, as in
+        the paper, with Delta the change from the year before:
 
-        with the accruals those of the balance sheet, as in the paper. Lower
-        smoothness, a more negative correlation and a larger magnitude point at more earnings
-        management. The paper measures them per country over its companies; here they are per
-        company over the years of the window.
+        - Accruals = (Delta Current Assets - Delta Cash) - (Delta Current Liabilities - Delta Short Term Debt -
+          Delta Taxes Payable) - Depreciation
+
+        The three measures compare the operating income, the accruals and the cash flows from operations, each over
+        the total assets at the start of the year, over the N years up to the period, with std the standard
+        deviation, Spearman the rank correlation and Median the median over those years:
+
+        - Operating Earnings Smoothness = std(Operating Income / Total Assets(t-1)) /
+          std(Cash Flow from Operations / Total Assets(t-1))
+        - Accruals and Cash Flow Correlation = Spearman(Delta Accruals / Total Assets(t-1),
+          Delta Cash Flow from Operations / Total Assets(t-1))
+        - Accruals Magnitude = Median(abs(Accruals) / abs(Cash Flow from Operations))
+
+        The Operating Earnings Smoothness is below 1 when the reported earnings vary less than the cash flows they
+        come from, the Accruals and Cash Flow Correlation is strongly negative when accruals absorb the cash flow
+        shocks, and the Accruals Magnitude shows how large the accruals are next to the cash earnings. Lower
+        smoothness, a more negative correlation and a larger magnitude point at more earnings management.
 
         For more information, see the following sources:
 
-        - Francis, J., LaFond, R., Olsson, P. M. and Schipper, K. (2004). "Costs of Equity and
-          Earnings Attributes." The Accounting Review, 79(4), 967-1010.
-        - Leuz, C., Nanda, D. and Wysocki, P.D. (2003). "Earnings Management and Investor
-          Protection: An International Comparison." Journal of Financial Economics, 69(3),
-          505-527.
+        - Francis Earnings Attributes: Francis, J., LaFond, R., Olsson, P. M. and Schipper, K. (2004). "Costs of
+          Equity and Earnings Attributes." The Accounting Review, 79(4), 967-1010.
+        - Leuz Earnings Management Measures: Leuz, C., Nanda, D. and Wysocki, P.D. (2003). "Earnings Management and
+          Investor Protection: An International Comparison." Journal of Financial Economics, 69(3), 505-527.
 
-        Also known as: earnings persistence, earnings predictability, earnings smoothness, earnings
-        quality attributes, Francis LaFond Olsson Schipper, earnings management, income
-        smoothing, Leuz earnings management.
+        Also known as:
+        - Francis Earnings Attributes: earnings persistence, earnings predictability, earnings smoothness, earnings
+          quality attributes, Francis LaFond Olsson Schipper
+        - Leuz Earnings Management Measures: earnings management, income smoothing, Leuz earnings management
 
         Args:
-            method (str, optional): The set of attributes. Options are: "francis" (the
-                persistence, predictability and smoothness of Francis et al., 2004) and "leuz"
-                (the earnings management measures of Leuz, Nanda and Wysocki, 2003). Defaults to
+            method (str, optional): The set of attributes. Options are: "francis" (Francis Earnings
+                Attributes, the persistence, predictability and smoothness of Francis et al., 2004) and "leuz"
+                (Leuz Earnings Management Measures, those of Leuz, Nanda and Wysocki, 2003). Defaults to
                 "francis".
             window (int | None, optional): The number of years of every window, at least 3.
                 Defaults to None, which is 10 for "francis" (as in the paper) and 5 for "leuz".
@@ -1881,6 +1944,10 @@ class QualityModels:
           statements do not report it.
         - On quarterly data the flows are summed over the trailing twelve months and the years of
           the window are four quarters apart.
+        - The windows cover the `window` years up to the period (N in the formulas), and the
+          standard deviations are sample standard deviations (ddof=1).
+        - Leuz, Nanda and Wysocki measure their earnings management per country over its
+          companies; here the measures are per company over the years of the window.
 
         As an example:
 

@@ -117,16 +117,12 @@ class VolatilityOptions:
         price) reproduces the actual option prices, for any of the available expiration dates.
 
         Implied Volatility (IV) is a measure of how much the market expects the price of the underlying asset to
-        fluctuate in the future. It is a key component of options pricing and can also be used to calculate the
-        theoretical value of an option.
+        fluctuate in the future. Of the inputs of an option pricing model it is the only one that cannot be
+        observed, so it is read back from the price at which the option trades: it is the volatility at which the
+        model price equals the market price. It is a key component of options pricing and can also be used to
+        calculate the theoretical value of an option.
 
-        The price of the underlying quoted with the option chain and the most recent risk free rate and dividend
-        yield are used, and the implied volatility is the volatility at which the Black Scholes price equals the
-        option's mid price, the middle of its bid and ask (the last traded price when the option has no two-sided
-        quote, for example outside market hours). A strike without a two-sided quote and without open interest or
-        volume has no implied volatility: its last trade can be weeks old, from when the underlying stood elsewhere.
-
-        The formula is as follows:
+        The formula for the Black Scholes price of a call and a put is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -134,41 +130,28 @@ class VolatilityOptions:
         - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration (the minutes up to 16:00 New York
-        time on the expiration date over the 525,600 minutes of a year, as the Cboe counts it) and N is the
+        continuous dividend yield, sigma is the volatility, t is the time to expiration in years and N is the
         cumulative standard normal distribution.
 
         The formula for the Implied Volatility is as follows:
 
         - Black Scholes Price(Implied Volatility) - Actual Option Price = 0
 
-        Solved for the Implied Volatility, the σ at which the theoretical price equals the actual price.
-
-        To determine the Implied Volatility, the Black Scholes Model is used to calculate the theoretical option price in
-        which sigma (σ) is the only unknown variable. Since that price rises strictly with σ, the implied volatility is
-        the root of the difference between the theoretical and actual option price, found with Brent's method on the
-        interval [1e-6, 5]. Prices outside the no-arbitrage bounds have no root and return NaN.
+        Solved for the Implied Volatility, the sigma at which the theoretical price equals the actual price, the
+        middle of the option's bid and ask. Since that price rises strictly with sigma, there is one such volatility
+        for every price within the no-arbitrage bounds; prices outside them have none.
 
         Listed options on single stocks are American and can be exercised before expiration, which the Black Scholes
-        price leaves out. For American options the implied volatility is the σ at which the American price of the QD+
-        method (Li, 2010; Andersen, Lake and Offengenden, 2016, see ``get_american_option``) equals the mid price,
-        found with Brent's method on [0.001, 5]. The European volatility attributes the value of exercising early to
-        a higher volatility, so in-the-money puts and calls on stocks with a high dividend yield show a lower American
-        implied volatility; for out-of-the-money options the two hardly differ. Index options such as those on the
-        S&P 500 (^SPX) are European. The prices of QuantLib's QdPlusAmericanEngine invert to the volatility they
-        were priced at.
+        price leaves out. For American options the implied volatility is the sigma at which the American price of
+        the QD+ method (Li, 2010; Andersen, Lake and Offengenden, 2016) equals the mid price. The European
+        volatility attributes the value of exercising early to a higher volatility, so in-the-money puts and calls
+        on stocks with a high dividend yield show a lower American implied volatility; for out-of-the-money options
+        the two hardly differ. Index options such as those on the S&P 500 (^SPX) are European.
 
-        Mid prices and the underlying price quoted with the chain describe the same moment, unlike last traded
-        prices, which can be hours or days old for illiquid strikes. Deep in-the-money and far out-of-the-money
-        strikes still have wide quotes and can show extreme values (above 100%) that say more about the spread than
-        about the market's view. Practitioners read the smile around the money, where trading is liquid, and use
-        `get_volatility_surface`, which filters outliers and fits a smooth curve, when they need values across all
-        strikes.
-
-        The quotes, the underlying price quoted with them and the time to expiration are live, while the risk free
-        rate and the dividend yield come from the last historical date, as does the stock price when a chain quotes
-        no price of the underlying. When that date lies more than five days before today (for example with an
-        end_date in the past), a warning is logged.
+        Deep in-the-money and far out-of-the-money strikes have wide quotes and can show extreme values (above 100%)
+        that say more about the spread than about the market's view. Practitioners read the smile around the money,
+        where trading is liquid, and use a fitted volatility surface, which filters outliers and fits a smooth
+        curve, when they need values across all strikes.
 
         Also known as: IV, option-implied volatility.
 
@@ -206,6 +189,26 @@ class VolatilityOptions:
         Returns:
             pd.Series | list[str]: Implied Volatility values indexed by ticker and strike price, with the expiration
             date as the Series name. If show_expiration_dates is True, it returns the expiration dates.
+
+        Notes:
+        - The price of the underlying quoted with the option chain and the most recent risk free rate and dividend
+          yield are used, and the implied volatility is solved at the option's mid price, the middle of its bid and
+          ask (the last traded price when the option has no two-sided quote, for example outside market hours). A
+          strike without a two-sided quote and without open interest or volume has no implied volatility: its last
+          trade can be weeks old, from when the underlying stood elsewhere.
+        - The time to expiration is the minutes up to 16:00 New York time on the expiration date over the 525,600
+          minutes of a year, as the Cboe counts it.
+        - The European implied volatility is the root of the difference between the theoretical and actual option
+          price, found with Brent's method on the interval [1e-6, 5]; prices outside the no-arbitrage bounds return
+          NaN. The American one is found with Brent's method on [0.001, 5]. The prices of QuantLib's
+          QdPlusAmericanEngine invert to the volatility they were priced at.
+        - Mid prices and the underlying price quoted with the chain describe the same moment, unlike last traded
+          prices, which can be hours or days old for illiquid strikes.
+        - The quotes, the underlying price quoted with them and the time to expiration are live, while the risk free
+          rate and the dividend yield come from the last historical date, as does the stock price when a chain
+          quotes no price of the underlying. When that date lies more than five days before today (for example with
+          an end_date in the past), a warning is logged.
+        - Related measures: get_american_option, get_volatility_surface.
 
         As an example:
 
@@ -721,7 +724,7 @@ class VolatilityOptions:
     ):
         """
         Calibrate an implied volatility surface across multiple expiries: the smooth smile
-        of each expiry that fits the market-implied smile (see `get_implied_volatility`), a
+        of each expiry that fits the market-implied smile, a
         raw SVI curve (Gatheral 2004) per expiry, an SSVI surface (Gatheral and Jacquier
         2014) across all expiries at once, or a SABR smile (Hagan et al. 2002) per expiry.
 
@@ -1055,18 +1058,20 @@ class VolatilityOptions:
         """
         Calculate the Dupire (1994) local volatility surface: the volatility of the stock at
         each price and time that reproduces the SVI or SSVI implied volatility surface
-        fitted to the option chains (see `get_volatility_surface`).
+        fitted to the option chains.
 
         The Dupire Local Volatility (Dupire, 1994) is the volatility, as a function of the price of the underlying and
         the time, of the only diffusion of the stock price that reprices every European option of an implied
         volatility surface. Dupire showed that the prices of European options at all strikes and expirations
-        determine that function. Where the implied volatility at a strike is an average of the volatility along the
-        paths to expiration, the local volatility is the instantaneous volatility the market prices for the moment
-        the underlying stands at the strike K at the time T. It is the input of local volatility models, which price
-        path-dependent options consistently with the smile, and it shows the skew more steeply than the implied
-        volatility, about twice as steep near the money. The surface it starts from is either the Stochastic
-        Volatility Inspired Parametrization, fitted per expiry, or the Surface SVI Parametrization, fitted to all
-        expiries at once (see get_volatility_surface); the formula is the same for both.
+        determine that function.
+
+        Where the implied volatility at a strike is an average of the volatility along the paths to expiration, the
+        local volatility is the instantaneous volatility the market prices for the moment the underlying stands at
+        the strike K at the time T. It is the input of local volatility models, which price path-dependent options
+        consistently with the smile, and it shows the skew more steeply than the implied volatility, about twice as
+        steep near the money. The surface it starts from is either the Stochastic Volatility Inspired
+        Parametrization, fitted per expiry, or the Surface SVI Parametrization, fitted to all expiries at once; the
+        formula is the same for both.
 
         The formula for the Dupire Local Volatility writes the Dupire equation in the total implied variance w(k, T),
         the implied volatility squared times the time to expiration T in years, at the log-moneyness k = ln(K / F_T),
@@ -1148,6 +1153,7 @@ class VolatilityOptions:
         (1 - strike_price_range) to (1 + strike_price_range) times it, the same for every expiry, and every expiry
         has its own forward price, so the same strike is another log-moneyness at each expiry.
         - The risk free rate is converted to continuous compounding and the dividend yield is ln(1 + dividend yield).
+        - Related measures: get_volatility_surface.
 
         As an example:
 
@@ -1264,47 +1270,35 @@ class VolatilityOptions:
         Calculate the market-implied risk-neutral probability density of the underlying's
         price at expiration: how likely the market prices each price at expiration, via the
         Breeden-Litzenberger (1978) theorem, applied to a volatility smile calibrated to
-        real market option prices (see `get_implied_volatility`) rather than a single flat
-        assumed volatility.
+        real market option prices rather than a single flat assumed volatility.
 
-        `get_partial_derivative` computes the same second-derivative relationship
-        but with one flat volatility value applied at every strike -- with a flat
-        volatility input, the second derivative can only ever recover a lognormal
-        density regardless of what the real market smile looks like, which defeats
-        the entire purpose of the theorem. This method instead first calibrates a
-        raw SVI (Gatheral 2004) curve to the actual market smile (see
-        `get_volatility_surface`) and evaluates the density from that.
+        The risk-neutral density is the probability distribution of the underlying's price at expiration that
+        option prices imply. Breeden and Litzenberger (1978) showed that it is the second derivative of the call
+        price with respect to the strike, grown at the risk-free rate, so it can be read from the prices of calls
+        across strikes. It shows how likely the market prices each outcome, including the skew and fat tails that
+        a lognormal distribution leaves out.
 
-        The formula is as follows:
+        The density is only as good as the smile it starts from. With one flat volatility at every strike the
+        second derivative can only ever recover a lognormal density, regardless of what the real market smile
+        looks like, which defeats the entire purpose of the theorem. The density therefore starts from a raw SVI
+        curve (Gatheral, 2004) calibrated to the actual market smile.
+
+        The formula for the risk-neutral density is as follows:
 
         - f(K) = exp(r * t) * C_KK(K)
         - where C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
 
-        Where C(K) is the Black-Scholes call price at strike K, using the
-        SVI-smoothed implied volatility at that strike, r is the continuously compounded risk-free rate and
-        t is the time to expiration. C_KK is the second derivative of the call price in the strike,
-        approximated numerically by the three-point central difference of the where line on a fine,
-        evenly-spaced strike grid with spacing h, since the smile only gives implied volatility at a sparse set
-        of traded strikes. The first and last grid points have no neighbor on one side
-        and are left out.
+        Where C(K) is the Black-Scholes call price at strike K, using the SVI-smoothed implied volatility at that
+        strike, r is the continuously compounded risk-free rate and t is the time to expiration in years. C_KK is
+        the second derivative of the call price in the strike, approximated numerically by the three-point central
+        difference on a fine, evenly-spaced strike grid with spacing h, since the smile only gives implied
+        volatility at a sparse set of traded strikes.
 
-        The option chains, the price of the underlying quoted with them and the time to
-        expiration (to 16:00 New York time on the expiration date) are live, while the
-        risk free rate and the dividend yield come from the last historical date; a
-        warning is logged when that date lies more than five days before today.
-
-        See the paper: Breeden, D.T., & Litzenberger, R.H. (1978), "Prices of
-        State-Contingent Claims Implicit in Option Prices", Journal of Business,
-        51(4), 621-651. https://www.jstor.org/stable/2352653
+        A density that goes negative at some strike indicates a butterfly-arbitrage violation (the call price is
+        not convex in the strike) in the underlying market quotes or the SVI fit, which a well-calibrated, liquid
+        smile should not produce.
 
         Also known as: Breeden-Litzenberger, implied risk-neutral distribution.
-
-        Notes:
-            A warning is logged (not raised) for any ticker whose density goes
-            negative at some strike -- this indicates a butterfly-arbitrage
-            violation (the call price is not convex in the strike) in the
-            underlying market quotes or the SVI fit, which a well-calibrated,
-            liquid smile should not produce.
 
         For more information, see the following papers:
 
@@ -1356,6 +1350,13 @@ class VolatilityOptions:
         Returns:
             pd.DataFrame: The risk-neutral probability density, indexed by strike
             price, with one column per ticker.
+        Notes:
+        - The first and last grid points have no neighbour on one side and are left out.
+        - The option chains, the price of the underlying quoted with them and the time to expiration (to 16:00 New
+          York time on the expiration date) are live, while the risk free rate and the dividend yield come from the
+          last historical date; a warning is logged when that date lies more than five days before today.
+        - A warning is logged (not raised) for any ticker whose density goes negative at some strike.
+        - Related measures: get_implied_volatility, get_volatility_surface, get_partial_derivative.
 
         As an example:
 
@@ -1566,33 +1567,25 @@ class VolatilityOptions:
         volatility across the term structure, from about a month to a year and a half, at
         once.
 
-        In the Heston model the variance of the stock follows a mean-reverting square-root
-        process correlated with the stock, dS = (r - q)S dt + √v S dW_1 and
-        dv = κ(θ - v) dt + σ√v dW_2 with dW_1 dW_2 = ρ dt. Its five parameters read directly:
-        √v0 is today's volatility, √θ the volatility the market expects in the long run, κ how
-        fast it gets there (a half-life of ln(2) / κ years), σ the volatility of the variance
-        (the curvature of the smile) and ρ the correlation of the stock with its variance (the
-        skew: negative for equities, whose volatility rises as they fall).
+        The Heston (1993) model is a stochastic volatility model: the variance of the stock follows a
+        mean-reverting square-root process correlated with the stock, dS = (r - q)S dt + √v S dW_1 and
+        dv = κ(θ - v) dt + σ√v dW_2 with dW_1 dW_2 = ρ dt. With one set of parameters it produces both the smile
+        and the term structure of implied volatility, and calibrating it means finding the parameters at which its
+        prices match the market's.
 
-        By default the fit uses the listed expiration nearest to each of 1, 2, 3, 6, 9, 12 and
-        18 months (expiration_months), leaving out those less than 14 calendar days away, so
-        that κ and θ, which describe how the variance moves across the term structure, are
-        pinned down by expirations far apart. Each expiration contributes its out-of-the-money
-        quotes: the puts below the forward price and the calls above it. Those are the liquid
-        side of the chain; an in-the-money option is mostly its exercise value, so its implied
-        volatility is dominated by the bid-ask spread. The implied volatility of each side (see
-        `get_implied_volatility`) is cleaned of outliers with the same median-absolute-deviation
-        filter as `get_volatility_surface`.
+        Its five parameters read directly: √v0 is today's volatility, √θ the volatility the market expects in the
+        long run, κ how fast it gets there (a half-life of ln(2) / κ years), σ the volatility of the variance (the
+        curvature of the smile) and ρ the correlation of the stock with its variance (the skew: negative for
+        equities, whose volatility rises as they fall).
 
-        The parameters minimize the vega-weighted price errors, to first order the errors in
-        implied volatility, with a soft-l1 loss so that a few stale quotes cannot dominate.
-        Quotes whose vega is below 5% of the at-the-money vega of their expiration are left
-        out. The fit is a bounded least squares from two fixed starting points (see
-        `heston_model.get_heston_parameters`), with every expiration priced by the COS method of
-        Fang and Oosterlee (2008) with as many terms as the fitted parameters need, so the same
-        quotes always give the same parameters.
+        The fit uses expirations far apart, so that κ and θ, which describe how the variance moves across the term
+        structure, are pinned down. Each expiration contributes its out-of-the-money quotes: the puts below the
+        forward price and the calls above it. Those are the liquid side of the chain; an in-the-money option is
+        mostly its exercise value, so its implied volatility is dominated by the bid-ask spread. The parameters
+        minimize the vega-weighted price errors, to first order the errors in implied volatility, with a soft-l1
+        loss so that a few stale quotes cannot dominate.
 
-        The formula is as follows:
+        The formula for the Heston calibration is as follows:
 
         - phi(u) = exp(C + D * v_0)
         - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
@@ -1601,51 +1594,26 @@ class VolatilityOptions:
           Vega_BS(K_i, T_i, sigma_i)))
         - Feller Ratio = 2 * kappa * theta / sigma^2
 
-        Where φ(u) is the characteristic function of ln(S_T / F) in the form of Albrecher et al. (2007), Re the
-        real part, i the imaginary unit, Integral(0, Infinity, f) the integral of f over u from 0 to infinity, and
-        the parameters minimize the Loss, with Soft Loss the soft-l1 loss.
-
-        Where S is the price of the underlying quoted with the nearest chain, K the strike, F the
-        forward price, r the continuously compounded risk-free rate, q the continuous dividend
-        yield, T the time to expiration in years (to 16:00 New York time on the expiration
-        date) and σ_i the market implied volatility of quote i (a put and a call of the same
+        Where phi(u) is the characteristic function of ln(S_T / F) in the form of Albrecher et al. (2007), Re the
+        real part, i the imaginary unit, Integral(0, Infinity, f) the integral of f over u from 0 to infinity and
+        Soft Loss the soft-l1 loss. S is the price of the underlying, K the strike, F the forward price, r the
+        continuously compounded risk-free rate, q the continuously compounded dividend yield, T the time to
+        expiration in years and sigma_i the market implied volatility of quote i (a put and a call of the same
         strike have the same implied volatility error, as both models satisfy put-call parity).
-        A Feller ratio of 1 or more keeps the variance above zero. It is reported rather than
-        imposed: fits to equity smiles commonly break it, because the steep skew asks for a high
-        σ.
 
-        The RMSE is the root mean squared difference between the implied volatility of the
-        fitted Heston prices, from a COS series converged to 1e-10 per unit of the strike, and
-        the market's, over the quotes fitted.
+        A Feller ratio of 1 or more keeps the variance above zero. It is reported rather than imposed: fits to
+        equity smiles commonly break it, because the steep skew asks for a high σ.
 
-        See: Heston, S. L. (1993), "A Closed-Form Solution for Options with Stochastic Volatility
-        with Applications to Bond and Currency Options", The Review of Financial Studies, 6(2),
-        327-343; Albrecher, H., Mayer, P., Schoutens, W. and Tistaert, J. (2007), "The Little
-        Heston Trap", Wilmott Magazine; Fang, F. and Oosterlee, C. W. (2008), "A Novel Pricing
-        Method for European Options Based on Fourier-Cosine Series Expansions", SIAM Journal on
-        Scientific Computing, 31(2), 826-848.
+        For more information, see the following sources:
+
+        - Heston, S. L. (1993). "A Closed-Form Solution for Options with Stochastic Volatility with Applications to
+          Bond and Currency Options." The Review of Financial Studies, 6(2), 327-343.
+        - Albrecher, H., Mayer, P., Schoutens, W. and Tistaert, J. (2007). "The Little Heston Trap." Wilmott
+          Magazine.
+        - Fang, F. and Oosterlee, C. W. (2008). "A Novel Pricing Method for European Options Based on
+          Fourier-Cosine Series Expansions." SIAM Journal on Scientific Computing, 31(2), 826-848.
 
         Also known as: Heston calibration, stochastic volatility calibration, Heston model fit.
-
-        Notes:
-            Heston is calibrated across the term structure because its parameters describe it:
-            with one expiration, or several within a few weeks, κ and θ are hardly identified
-            separately and κ and σ run to their bounds. The expirations under 14 days are left
-            out by default: their smiles are dominated by jump risk (earnings and other events)
-            and by the bid-ask spread, which a diffusion like Heston cannot produce without an
-            implausibly fast mean reversion and volatile variance. The At Bound column names
-            the parameters that end at a bound of the search (v0 and θ from 0.0001 to 4, κ from
-            0.001 to 20, a half-life of under two weeks at 20, σ from 0.01 to 5 and ρ from
-            -0.999 to 0.999), and a warning is logged with it. A parameter at its bound is a
-            sign that the quotes ask for more than the model has, such as jumps or a humped
-            term structure, and the other parameters then compensate for it, so they are less
-            meaningful. Even within the bounds κ and σ trade off: a faster mean reversion with a
-            more volatile variance gives much the same smile, so on a real surface the fit is
-            flat along that direction and two similar smiles can give a quite different κ. The
-            long-run level θ, the Feller ratio and the at-the-money term structure are far
-            better determined than κ and σ separately. Listed options on single stocks are American; the fit treats
-            their implied volatility as European, as `get_volatility_surface` does. The Heston
-            prices themselves are available as `heston_model.get_heston_price`.
 
         Referenced against:
         - QuantLib, HestonModelHelper: https://www.quantlib.org/reference/class_quant_lib_1_1_heston_model_helper.html
@@ -1686,6 +1654,36 @@ class VolatilityOptions:
 
         Raises:
             ValueError: If no ticker lists an expiration 14 days or more away.
+
+        Notes:
+        - Heston is calibrated across the term structure because its parameters describe it: with one expiration,
+          or several within a few weeks, κ and θ are hardly identified separately and κ and σ run to their bounds.
+          The expirations under 14 days are left out by default: their smiles are dominated by jump risk (earnings
+          and other events) and by the bid-ask spread, which a diffusion like Heston cannot produce without an
+          implausibly fast mean reversion and volatile variance.
+        - The At Bound column names the parameters that end at a bound of the search (v0 and θ from 0.0001 to 4, κ
+          from 0.001 to 20, a half-life of under two weeks at 20, σ from 0.01 to 5 and ρ from -0.999 to 0.999), and
+          a warning is logged with it. A parameter at its bound is a sign that the quotes ask for more than the model
+          has, such as jumps or a humped term structure, and the other parameters then compensate for it, so they
+          are less meaningful.
+        - Even within the bounds κ and σ trade off: a faster mean reversion with a more volatile variance gives
+          much the same smile, so on a real surface the fit is flat along that direction and two similar smiles can
+          give a quite different κ. The long-run level θ, the Feller ratio and the at-the-money term structure are
+          far better determined than κ and σ separately.
+        - Listed options on single stocks are American; the fit treats their implied volatility as European, as
+          get_volatility_surface does. The Heston prices themselves are available as heston_model.get_heston_price.
+        - By default the fit uses the listed expiration nearest to each of 1, 2, 3, 6, 9, 12 and 18 months
+          (expiration_months), leaving out those less than 14 calendar days away. The implied volatility of each
+          side (see get_implied_volatility) is cleaned of outliers with the same median-absolute-deviation filter as
+          get_volatility_surface.
+        - Quotes whose vega is below 5% of the at-the-money vega of their expiration are left out. The fit is a
+          bounded least squares from two fixed starting points (see heston_model.get_heston_parameters), with every
+          expiration priced by the COS method of Fang and Oosterlee (2008) with as many terms as the fitted
+          parameters need, so the same quotes always give the same parameters.
+        - S is the price of the underlying quoted with the nearest chain and T runs to 16:00 New York time on the
+          expiration date.
+        - The RMSE is the root mean squared difference between the implied volatility of the fitted Heston prices,
+          from a COS series converged to 1e-10 per unit of the strike, and the market's, over the quotes fitted.
 
         As an example:
 
@@ -1893,22 +1891,19 @@ class VolatilityOptions:
         with a leverage effect, with the GARCH parameters fitted on each ticker's own daily
         returns.
 
-        Where the Black-Scholes model takes one volatility for the whole life of the option, the
-        Heston-Nandi model lets the daily variance follow a GARCH(1, 1) process with a leverage
-        effect: it starts from the variance the GARCH filter forecasts for tomorrow, reverts to
-        its long-run level at the speed the returns show, and rises more after a fall than after
-        a rise. The prices therefore follow the current volatility regime of the stock and carry
-        a skew, without any option prices as input. It is the GARCH option pricing model with a
-        closed form.
+        The Heston-Nandi model prices options on a stock whose variance changes from day to day. Where the
+        Black-Scholes model takes one volatility for the whole life of the option, the Heston-Nandi model lets the
+        daily variance follow a GARCH(1, 1) process with a leverage effect: it starts from the variance the GARCH
+        filter forecasts for tomorrow, reverts to its long-run level at the speed the returns show, and rises more
+        after a fall than after a rise. The prices therefore follow the current volatility regime of the stock and
+        carry a skew, without any option prices as input. It is the GARCH option pricing model with a closed form.
 
-        The parameters are fitted by maximum likelihood on the daily log returns (from the
-        Adj Close) over the risk-free rate of the historical data up to the pricing date (see
-        `garch_option_model.get_heston_nandi_parameters`), so a past pricing date only uses what
-        was known then. Under the risk-neutral measure the price of risk λ becomes -½ and the
-        asymmetry γ becomes γ + λ + ½, and the price follows from the moment generating
-        function of the log price by Fourier inversion.
+        The parameters are fitted by maximum likelihood on the daily log returns over the risk-free rate, so a
+        past pricing date only uses what was known then. Under the risk-neutral measure the price of risk λ becomes
+        -½ and the asymmetry γ becomes γ + λ + ½, and the price follows from the moment generating function of the
+        log price by Fourier inversion.
 
-        The formula is as follows:
+        The formula for the Heston-Nandi model is as follows:
 
         - R_t - r_t / 252 = lambda * h_t + sqrt(h_t) * z_t
         - h(t+1) = omega + beta * h_t + alpha * (z_t - gamma * sqrt(h_t))^2
@@ -1916,24 +1911,13 @@ class VolatilityOptions:
         - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
           Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi_X(u - i / 2)) / (u^2 + 1 / 4))
 
-        With A and B from a backward recursion over the trading days, Re the real part, i the imaginary unit and
-        Integral(0, Infinity, f) the integral of f over u from 0 to infinity.
-
-        Where R_t is the daily log return, r_t the risk-free rate of that day, h_t the
-        conditional variance, z_t the standard normal shock, ω, α, β, γ and λ the fitted
-        parameters, S the traded close on the pricing date, K the strike, h the variance
-        forecast for the next trading day, r the continuously compounded risk-free rate, q the
-        continuous dividend yield (ln(1 + dividend yield)), T the number of trading days to
-        expiration over 252 and φ_X the characteristic function of ln(S_T / F) with F the
-        forward price. The trading days to an expiration are the weekdays after the pricing date
-        up to and including it, so an expiration on a weekend has the value of the Friday before
-        it and one on the next weekday is one GARCH step away. The prices are computed with the
-        COS method of Fang and Oosterlee (2008), which agrees with the Fourier integral within
-        1e-10 here and prices all strikes of an expiration at once.
-
-        See: Heston, S. L. and Nandi, S. (2000), "A Closed-Form GARCH Option Valuation Model",
-        The Review of Financial Studies, 13(3), 585-625. Checked against a Monte Carlo
-        simulation of the risk-neutral process and the Black-Scholes price at α = β = 0.
+        Where R_t is the daily log return, r_t the risk-free rate of that day, h_t the conditional variance, z_t
+        the standard normal shock, omega, alpha, beta, gamma and lambda the fitted parameters, S the price on the
+        pricing date, K the strike, h the variance forecast for the next trading day, r the continuously
+        compounded risk-free rate, q the continuously compounded dividend yield, T the time to expiration in
+        years, A and B the result of a backward recursion over the trading days, phi_X the characteristic function
+        of ln(S_T / F) with F the forward price, Re the real part, i the imaginary unit and Integral(0, Infinity, f)
+        the integral of f over u from 0 to infinity.
 
         Also known as: Heston-Nandi model, GARCH option pricing, HN-GARCH.
 
@@ -1982,6 +1966,18 @@ class VolatilityOptions:
         Returns:
             pd.DataFrame: Heston-Nandi option values with the tickers and strike prices as the index and the
             expiration dates as the columns, or with show_parameters the fitted parameters per ticker.
+
+        Notes:
+        - The parameters are fitted on the daily log returns of the Adj Close over the risk-free rate of the
+          historical data up to the pricing date (see garch_option_model.get_heston_nandi_parameters).
+        - S is the traded close on the pricing date, q is ln(1 + dividend yield) and T is the number of trading days
+          to expiration over 252. The trading days to an expiration are the weekdays after the pricing date up to and
+          including it, so an expiration on a weekend has the value of the Friday before it and one on the next
+          weekday is one GARCH step away.
+        - The prices are computed with the COS method of Fang and Oosterlee (2008), which agrees with the Fourier
+          integral within 1e-10 here and prices all strikes of an expiration at once.
+        - The prices are checked against a Monte Carlo simulation of the risk-neutral process and the Black-Scholes
+          price at α = β = 0.
 
         As an example:
 

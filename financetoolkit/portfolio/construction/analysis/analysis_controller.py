@@ -780,6 +780,13 @@ class AnalysisConstruction:
         Calculate how diversified a portfolio is, by the concentration of its weights and
         by how its risk spreads over independent sources.
 
+        Diversification spreads a portfolio over holdings that do not all fall at the same time. It can be measured in
+        two ways: by how concentrated the weights are, which counts the holdings, and by how the risk spreads over
+        independent sources, which also counts how much the holdings move together. A portfolio of many stocks that
+        all follow the market is spread by the first measure and concentrated by the second.
+
+        The four measures are the following:
+
         - Herfindahl-Hirschman Index: Σ w_i², from 1/N for equal weights to 1 for a single
           asset.
         - Effective Number of Assets: 1 / Σ w_i², the number of equally weighted assets
@@ -909,12 +916,14 @@ class AnalysisConstruction:
         Calculate the return and risk of a portfolio with given weights over the Toolkit's date
         range, next to the benchmark.
 
-        The portfolio's return in each period is the weighted return of its assets, r_p,t = Σ
-        w_i r_i,t, which holds the weights constant by rebalancing to them every period. The
+        The return and risk of a set of weights summarise what holding them would have meant over the date range: the
+        annualized return, the volatility, the risk-adjusted Sharpe and Sortino ratios, the deepest fall and the
+        losses in the worst periods, next to the benchmark. It is the quick check of a portfolio from an optimizer or
+        of a set of weights chosen by hand. The portfolio's return in each period is the weighted return of its
+        assets, r_p,t = Σ w_i r_i,t, which holds the weights constant by rebalancing to them every period, and the
         measures use the formulas of the Performance and Risk modules.
 
-        The formula is as follows, with r_t the portfolio return of each of the T periods, P the
-        periods per year, Excess_t = r_t - Risk Free Rate / P and Peak_0 = 1:
+        The formula for the return and risk metrics is as follows:
 
         - Annualized Return = prod(t=1..T, 1 + r_t)^(P / T) - 1
         - Annualized Volatility = std(r_t) * sqrt(P)
@@ -926,11 +935,10 @@ class AnalysisConstruction:
         - Value at Risk = Q_alpha(r_t)
         - Conditional Value at Risk = sum(t=1..T, I_t * r_t) / sum(t=1..T, I_t)
 
-        The standard deviations take ddof=1 (Sharpe, 1966; Sortino and Price, 1994) and the
-        Sortino ratio's downside deviation is that below zero. The Maximum Drawdown is the
-        largest fall of the compounded value from its peak, the minimum over every period.
-        Q_alpha is the historical alpha quantile of the returns per period, with linear
-        interpolation, and I_t is 1 when r_t <= Value at Risk and 0 otherwise.
+        Where r_t is the portfolio return of each of the T periods, P the periods per year, Excess_t = r_t - Risk Free
+        Rate / P and Peak_0 = 1. The Maximum Drawdown is the largest fall of the compounded value from its peak, the
+        minimum over every period. Q_alpha is the historical alpha quantile of the returns per period and I_t is 1
+        when r_t <= Value at Risk and 0 otherwise.
 
         Losses, drawdowns, the Value at Risk and the Conditional Value at Risk are
         negative returns, as in the Risk module.
@@ -973,6 +981,10 @@ class AnalysisConstruction:
             the Portfolio and, when there is one, the Benchmark over the same periods:
             those in which every asset held (a weight other than zero) has a return, so a
             loaded asset without weight does not shorten the sample.
+
+        Notes:
+        - The standard deviations take ddof=1 (Sharpe, 1966; Sortino and Price, 1994) and the Sortino ratio's
+          downside deviation is that below zero. Q_alpha uses linear interpolation.
 
         As an example:
 
@@ -1038,10 +1050,10 @@ class AnalysisConstruction:
         Calculate how many whole shares to buy of each asset to hold weights with a portfolio
         value, at the latest traded (split-adjusted) closing price.
 
-        Weights rarely come out in whole shares, so some cash is left over and the weights held
-        differ a little from the targets; the smaller the portfolio value compared to the share
-        prices, the larger the difference. With t_i = w_i V the target amount of asset i and p_i
-        its price:
+        Discrete allocation turns target weights into the number of whole shares to buy. Weights rarely come out in
+        whole shares, so some cash is left over and the weights held differ a little from the targets; the smaller the
+        portfolio value compared to the share prices, the larger the difference. With t_i = w_i V the target amount of
+        asset i and p_i its price, there are two ways to choose the shares:
 
         - The integer programme: the number of shares n_i that minimizes the absolute
           deviation from the target amounts with the leftover cash c counted as a
@@ -1189,13 +1201,13 @@ class AnalysisConstruction:
         Backtest the portfolio optimizers out of sample against equal weights (1/N) and the
         benchmark.
 
-        On every rebalancing date (the last trading day of each month, quarter or year) each
-        optimizer sets its weights from the daily returns of the `lookback` trading days up to
-        and including that date, and the portfolio holds them from the next day on, so no weight
-        is estimated with a return it is then measured on (walk-forward). Between rebalancing
-        dates the weights drift with the prices, as those of a portfolio that does not trade.
-        The 1/N portfolio is rebalanced to equal weights on the same dates and the benchmark is
-        bought and held.
+        An out-of-sample backtest shows how the weights of a portfolio optimizer would have done when they were set
+        with only the data known at the time. On every rebalancing date (the last trading day of each month, quarter
+        or year) each optimizer sets its weights from the daily returns of a lookback window up to and including that
+        date, and the portfolio holds them from the next day on, so no weight is estimated with a return it is then
+        measured on (walk-forward). Between rebalancing dates the weights drift with the prices, as those of a
+        portfolio that does not trade. The 1/N portfolio is rebalanced to equal weights on the same dates and the
+        benchmark is bought and held.
 
         Each rebalancing trades from the drifted weights to the new ones. Its turnover is
         Σ |w_i,new - w_i,drifted| and its cost the transaction cost times the turnover,
@@ -1335,6 +1347,7 @@ class AnalysisConstruction:
           return next to it, so the gap between the two is the estimation error that
           DeMiguel et al. describe. The in-sample return is arithmetic, the realised
           Annualized Return geometric, which is lower by about half the variance.
+        - The lookback window is the lookback trading days up to and including the rebalancing date.
 
         As an example:
 
@@ -1512,13 +1525,13 @@ class AnalysisConstruction:
         Estimate the annualized expected return of every asset with every estimator the
         optimizers take, side by side.
 
-        It shows how much the choice moves the input that mean-variance weights are most sensitive to. The expected
-        return of an asset can only be estimated from a short and noisy history: the precision of an average return
-        grows with the length of the history in years, not with the number of periods within them, so even decades of
-        data leave it imprecise. An optimizer that takes such estimates at face value bets most on the assets whose
-        averages happen to be highest in the sample. The estimators differ in how they deal with this: by weighting
-        recent periods, by deriving the returns from a model of risk, by shrinking the averages towards a common value
-        or by using only an ordering of the assets.
+        The expected return of an asset is the input that mean-variance weights are most sensitive to, and it can only
+        be estimated from a short and noisy history: the precision of an average return grows with the length of the
+        history in years, not with the number of periods within them, so even decades of data leave it imprecise. An
+        optimizer that takes such estimates at face value bets most on the assets whose averages happen to be highest
+        in the sample. The estimators differ in how they deal with this: by weighting recent periods, by deriving the
+        returns from a model of risk, by shrinking the averages towards a common value or by using only an ordering of
+        the assets. Setting them side by side shows how much the choice moves the weights' most sensitive input.
 
         The Historical Mean is the arithmetic average return per period, scaled to a year. It is the sample estimate
         of the expected return in the mean-variance analysis of Markowitz (1952), unbiased but noisy.
@@ -1860,14 +1873,13 @@ class AnalysisConstruction:
         Estimate the annualized covariance matrix of the assets, with one of the estimators the
         optimizers take.
 
-        Its parameters can be set, and it can be shown as a correlation matrix. The covariance matrix holds the
-        variance of every asset and the covariance of every pair, the risk input of the mean-variance analysis of
-        Markowitz (1952). With N assets it holds N (N + 1) / 2 numbers to estimate, and when N is not small compared
-        to the number of periods T, the sample estimate is noisy and ill-conditioned: its smallest eigenvalues come
-        out too small, and an optimizer that inverts it puts large weights on the combinations of assets that only
-        look safe in the sample. The estimators differ in how they deal with this: by shrinking towards a structured
-        target, by cleaning the eigenvalues, by weighting recent periods, by counting only large moves or by resisting
-        outliers. Every estimate is annualized with the number of periods in a year.
+        The covariance matrix holds the variance of every asset and the covariance of every pair, the risk input of
+        the mean-variance analysis of Markowitz (1952). With N assets it holds N (N + 1) / 2 numbers to estimate, and
+        when N is not small compared to the number of periods T, the sample estimate is noisy and ill-conditioned: its
+        smallest eigenvalues come out too small, and an optimizer that inverts it puts large weights on the
+        combinations of assets that only look safe in the sample. The estimators differ in how they deal with this: by
+        shrinking towards a structured target, by cleaning the eigenvalues, by weighting recent periods, by counting
+        only large moves or by resisting outliers. Every estimate is annualized with the number of periods in a year.
 
         The Sample Covariance is the textbook estimate: the average product of the deviations of two assets' returns
         from their means.
@@ -2598,6 +2610,7 @@ class AnalysisConstruction:
           in different local minima. Rocke's estimator suits ten or more assets; with fewer, γ =
           1 and its weights are low for many ordinary periods, so the MM-estimator is the more
           efficient there (Maronna et al., 2019).
+        - The parameters of every estimator can be set, and the estimate can be shown as a correlation matrix.
 
         As an example:
 
@@ -2680,23 +2693,23 @@ class AnalysisConstruction:
         Fit the Marčenko-Pastur distribution to the eigenvalues of the correlation matrix of the
         assets, to see how much of it random returns alone could produce.
 
-        The eigenvalues of the correlation matrix of T periods of N unrelated returns with
-        variance σ² fall between the edges λ- and λ+ of the Marčenko-Pastur distribution; an
-        eigenvalue above λ+ is signal (the market, sectors, styles), the ones below it are
-        indistinguishable from noise and are what the denoised covariance estimators average,
-        remove or shrink (López de Prado, 2020, chapter 2).
+        Random matrix theory tells how much structure a correlation matrix would show if the returns were unrelated.
+        The eigenvalues of the correlation matrix of T periods of N unrelated returns with variance σ² fall between
+        the edges λ- and λ+ of the Marčenko-Pastur distribution. An eigenvalue above λ+ is signal (the market,
+        sectors, styles), the ones below it are indistinguishable from noise and are what the denoised covariance
+        estimators average, remove or shrink (López de Prado, 2020, chapter 2).
 
-        The formula is as follows, with q = T / N, x_j the 1,000 points between lambda_minus and
-        lambda_plus and k a Gaussian kernel density of the eigenvalues (bandwidth 0.01):
+        The formula for the Marčenko-Pastur fit is as follows:
 
         - f(lambda) = q / (2 * pi * sigma^2 * lambda) * sqrt((lambda_plus - lambda) * (lambda - lambda_minus))
         - lambda_plus = sigma^2 * (1 + sqrt(1 / q))^2
         - lambda_minus = sigma^2 * (1 - sqrt(1 / q))^2
         - Fit Error = sum(j=1..1000, (f(x_j) - k(x_j))^2)
 
-        The density holds for λ between lambda_minus and lambda_plus. The noise variance σ² minimizes the
-        Fit Error, from σ² = 0.5 and between 0.00001 and 0.99999 (López de Prado, 2020, section
-        2.4), and the signal eigenvalues are those above lambda_plus.
+        Where q = T / N, x_j are the 1,000 points between lambda_minus and lambda_plus and k is a Gaussian kernel
+        density of the eigenvalues. The density holds for λ between lambda_minus and lambda_plus. The noise variance
+        σ² minimizes the Fit Error (López de Prado, 2020, section 2.4), and the signal eigenvalues are those above
+        lambda_plus.
 
         For more information, see the following sources:
 
@@ -2742,6 +2755,8 @@ class AnalysisConstruction:
           eigenvalues rather than the book's 1,000, which moves σ² by a few percent for 30
           assets. With few assets the eigenvalues are too few to pin the density down, so σ² is
           a rough guide there; the distribution describes many assets.
+        - The kernel density uses a bandwidth of 0.01, and the noise variance is searched from 0.5 between 0.00001
+          and 0.99999.
 
         As an example:
 
@@ -2838,12 +2853,11 @@ class AnalysisConstruction:
         """
         Calculate how much every pair of assets moves together.
 
-        It is the codependence that the hierarchical optimizers (HRP, HERC, NCO) and get_asset_clusters take, or the
-        distance they cluster on. Hierarchical portfolio construction groups the assets by how much they move together
-        and spreads the capital across the groups, so the codependence decides which assets end up together. The
-        Pearson correlation captures only linear co-movement on average; the other codependences capture co-movement
-        in ranks, in large moves only, in any form of dependence or in crashes. Each comes with a distance, zero for
-        assets that move as one, that the clustering works on (Mantegna, 1999).
+        Codependence measures how much two assets move together. Hierarchical portfolio construction (HRP, HERC, NCO)
+        groups the assets by their codependence and spreads the capital across the groups, so the codependence decides
+        which assets end up together. The Pearson correlation captures only linear co-movement on average; the other
+        codependences capture co-movement in ranks, in large moves only, in any form of dependence or in crashes. Each
+        comes with a distance, zero for assets that move as one, that the clustering works on (Mantegna, 1999).
 
         The Pearson Correlation is the linear correlation of two assets from the covariance estimate, so a shrinkage
         or denoised covariance estimator also shapes the clusters.
@@ -3143,6 +3157,8 @@ class AnalysisConstruction:
         - The absolute and squared angular distances take the whole of 1 - |ρ| and 1 - ρ²;
           half of them, as the correlation distance takes of 1 - ρ, gives a distance √2 times
           smaller with the same clusters.
+        - The codependence is the one the hierarchical optimizers and get_asset_clusters take, or the distance they
+          cluster on.
 
         As an example:
 
@@ -3219,10 +3235,9 @@ class AnalysisConstruction:
         Group the assets into clusters of assets that move together, the clusters that
         HERC and NCO allocate across.
 
-        Clustering groups the assets by how much they move together, on the distance of a codependence (see
-        get_codependence_matrix), so that a portfolio can spread its risk across groups rather than across individual
-        assets that partly duplicate each other. The methods differ in whether they need a number of clusters and in
-        the shape of the groups they find.
+        Clustering groups the assets by how much they move together, on the distance of a codependence, so that a
+        portfolio can spread its risk across groups rather than across individual assets that partly duplicate each
+        other. The methods differ in whether they need a number of clusters and in the shape of the groups they find.
 
         The Hierarchical Clustering builds a tree of the assets by merging, step by step, the two closest groups under
         the chosen linkage, and cuts it into a number of clusters, the clusters that HERC and NCO allocate across.
@@ -3369,6 +3384,7 @@ class AnalysisConstruction:
           all equal (one asset alone) has no quality and is left as it is. Across seeds the
           clusters of well-separated groups agree; where groups overlap, a k-means start can
           settle elsewhere, which the seed fixes.
+        - The codependence and its distance are those of get_codependence_matrix.
 
         As an example:
 
@@ -3453,12 +3469,12 @@ class AnalysisConstruction:
         Calculate the coskewness matrix M3 of the assets, the third co-moments of their returns:
         how the return of one asset moves with the joint variation of two others.
 
-        The skewness of a portfolio with weights w is w'M3(w ⊗ w) / σ_p³, so M3 is the input of
-        mean-variance-skewness optimizations and the modified (Cornish-Fisher) VaR of a
-        portfolio.
+        Coskewness extends skewness to several assets: it measures how the return of one asset moves with the joint
+        variation of two others, for example whether an asset tends to fall when the others swing widely. The skewness
+        of a portfolio with weights w is w'M3(w ⊗ w) / σ_p³, so M3 is the input of mean-variance-skewness
+        optimizations and the modified (Cornish-Fisher) VaR of a portfolio.
 
-        The formula is as follows, with r_{t,i} the return of asset i in each of the T periods,
-        mu_i its average return and w_t the weight of period t:
+        The formula for the coskewness matrix is as follows:
 
         - m_{i,j,k} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k))
         - Standardized m_{i,j,k} = m_{i,j,k} / (sigma_i * sigma_j * sigma_k)
@@ -3467,12 +3483,12 @@ class AnalysisConstruction:
         - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
         - where lambda = 1 - 2 / (`span` + 1)
 
-        The first weights are those of the sample, semi and CCC-GARCH estimators and the second
-        those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i, 0) in place of
-        every deviation (only returns below the average count). The CCC-GARCH estimator takes
-        the standardized residuals of the CCC-GARCH(1, 1) model at the next-period volatilities,
-        z_i,t σ_i,T+1 / s(z_i), as the returns (Bollerslev, 1990; see get_covariance_estimate),
-        the next-period coskewness of the model.
+        Where r_{t,i} is the return of asset i in each of the T periods, mu_i its average return, w_t the weight of
+        period t and span the span of the exponential weights. The first weights are those of the sample, semi and
+        CCC-GARCH estimators and the second those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i,
+        0) in place of every deviation (only returns below the average count). The CCC-GARCH estimator takes the
+        standardized residuals of the CCC-GARCH(1, 1) model at the next-period volatilities, z_i,t σ_i,T+1 / s(z_i),
+        as the returns (Bollerslev, 1990), the next-period coskewness of the model.
 
         For more information, see the following papers:
 
@@ -3520,6 +3536,7 @@ class AnalysisConstruction:
           follows the same formula as M3.ewma on the demeaned returns.
         - Unstandardized co-moments of daily returns are of the order of 1e-6, below the
           default rounding of 4 decimals; a higher rounding shows them.
+        - The CCC-GARCH residuals are those of the CCC-GARCH covariance estimator of get_covariance_estimate.
 
         As an example:
 
@@ -3568,11 +3585,12 @@ class AnalysisConstruction:
         Calculate the cokurtosis matrix M4 of the assets, the fourth co-moments of their
         returns: how often assets have extreme returns at the same time.
 
-        The kurtosis of a portfolio with weights w is w'M4(w ⊗ w ⊗ w) / σ_p⁴, the input of
-        kurtosis-aware optimizations and the modified (Cornish-Fisher) VaR of a portfolio.
+        Cokurtosis extends kurtosis to several assets: it measures how often assets have extreme returns at the same
+        time, the joint fat tails that a covariance matrix does not show. The kurtosis of a portfolio with weights w
+        is w'M4(w ⊗ w ⊗ w) / σ_p⁴, the input of kurtosis-aware optimizations and the modified (Cornish-Fisher) VaR of
+        a portfolio.
 
-        The formula is as follows, with r_{t,i} the return of asset i in each of the T periods,
-        mu_i its average return and w_t the weight of period t:
+        The formula for the cokurtosis matrix is as follows:
 
         - m_{i,j,k,l} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k) *
           (r_{t,l} - mu_l))
@@ -3582,11 +3600,12 @@ class AnalysisConstruction:
         - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
         - where lambda = 1 - 2 / (`span` + 1)
 
-        The first weights are those of the sample, semi and CCC-GARCH estimators and the second
-        those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i, 0) in place of
-        every deviation, the lower semi cokurtosis. The CCC-GARCH estimator takes the
-        standardized residuals of the CCC-GARCH(1, 1) model at the next-period volatilities as
-        the returns (see get_coskewness_matrix), the next-period cokurtosis of the model.
+        Where r_{t,i} is the return of asset i in each of the T periods, mu_i its average return, w_t the weight of
+        period t and span the span of the exponential weights. The first weights are those of the sample, semi and
+        CCC-GARCH estimators and the second those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i,
+        0) in place of every deviation, the lower semi cokurtosis. The CCC-GARCH estimator takes the standardized
+        residuals of the CCC-GARCH(1, 1) model at the next-period volatilities as the returns, the next-period
+        cokurtosis of the model.
 
         For more information, see the following papers:
 
@@ -3632,6 +3651,7 @@ class AnalysisConstruction:
           M4.MM; Riskfolio-Lib's cokurt_matrix holds the sample and semi cokurtosis as an
           N² × N² matrix. The exponential estimate follows the same formula as M4.ewma on the
           demeaned returns.
+        - The CCC-GARCH residuals are those of the coskewness matrix and the CCC-GARCH covariance estimator.
 
         As an example:
 
@@ -3682,10 +3702,13 @@ class AnalysisConstruction:
         Calculate how uncertain the estimates of the expected returns and the covariance matrix
         are.
 
-        Both are estimated again on many simulated histories of the same length, and the spread
-        of those estimates gives a confidence interval for every expected return and covariance
-        and a standard error for every expected return. These are the box uncertainty sets of
-        robust (worst-case) mean-variance optimization.
+        Expected returns and covariances are estimated from one short history, so they carry estimation error that an
+        optimizer does not see. Estimating them again on many simulated histories of the same length shows how large
+        that error is: the spread of those estimates gives a confidence interval for every expected return and
+        covariance and a standard error for every expected return. These are the box uncertainty sets of robust
+        (worst-case) mean-variance optimization.
+
+        The simulated histories come from one of the following:
 
         - The stationary bootstrap of Politis and Romano (1994), blocks of a random length with
           a geometric distribution of mean block_size, wrapping from the last period to the
@@ -3810,11 +3833,12 @@ class AnalysisConstruction:
         """
         Estimate the loadings of a time series factor model.
 
-        It is the regression of every asset's returns on factor returns, by default the five
-        factors of Fama and French (market, size, value, profitability and investment), r_i,t =
-        α_i + Σ_f β_i,f F_f,t + ε_i,t. The loadings are what the factor covariance, the factor
-        risk contributions, the factor attribution and the augmented and Bayesian
-        Black-Litterman models build on.
+        A time series factor model explains the returns of every asset by its exposure to a few common factors, by
+        default the five factors of Fama and French (market, size, value, profitability and investment): r_i,t = α_i +
+        Σ_f β_i,f F_f,t + ε_i,t. The loadings β are what the factor covariance, the factor risk contributions, the
+        factor attribution and the augmented and Bayesian Black-Litterman models build on.
+
+        The loadings can be estimated in the following ways:
 
         - Ordinary least squares on every factor.
         - Forward selection: starting without factors, add the factor with the lowest p-value as
@@ -3998,17 +4022,17 @@ class AnalysisConstruction:
         Calculate how much each factor, by default the five factors of Fama and French,
         contributes to the risk of a portfolio, rather than each asset.
 
-        The portfolio's exposure to the factors is y = B'w, with B the loadings of the assets on
-        the factors (see get_factor_loadings), and the marginal risk of the factors follows from
-        that of the assets m = ∂ρ/∂w (see get_risk_contributions) through the pseudo-inverse of
-        B': ∂ρ/∂y = pinv(B')'m. A factor contributes its exposure times its marginal risk, and
-        the part of the weights the factors cannot span forms an Other factor, so the
-        contributions add up to the risk measure (Meucci, 2009; Roncalli and Weisang, 2016).
-        With fewer assets than factors the factors span every portfolio and Other is zero.
+        Factor risk contributions split the risk of a portfolio among the factors it is exposed to rather than among
+        its assets, so they show whether the risk comes from the market, from a style such as value or size, or from
+        the assets themselves. The portfolio's exposure to the factors is y = B'w, with B the loadings of the assets
+        on the factors, and the marginal risk of the factors follows from that of the assets m = ∂ρ/∂w through the
+        pseudo-inverse of B': ∂ρ/∂y = pinv(B')'m. A factor contributes its exposure times its marginal risk, and the
+        part of the weights the factors cannot span forms an Other factor, so the contributions add up to the risk
+        measure (Meucci, 2009; Roncalli and Weisang, 2016). With fewer assets than factors the factors span every
+        portfolio and Other is zero.
 
-        The risk measure is any of get_risk_contributions: the volatility (annualized), the
-        expected shortfall, the drawdowns or the other measures of the Risk module (per
-        period).
+        The risk measure is any of the asset risk contributions: the volatility (annualized), the expected shortfall,
+        the drawdowns or the other measures of the Risk module (per period).
 
         For more information, see the following sources:
 
@@ -4070,6 +4094,8 @@ class AnalysisConstruction:
         - Riskfolio-Lib's Factors_Risk_Contribution uses the same inputs with OLS loadings: the
           volatility uses the sample covariance (ddof=1) of the asset returns, annualized,
           and the other measures their historical returns.
+        - The loadings come from get_factor_loadings and the marginal risk of the assets from
+          get_risk_contributions.
 
         As an example:
 
@@ -4154,13 +4180,13 @@ class AnalysisConstruction:
         Reweight the historical periods so that they agree with views on the assets, by Entropy
         Pooling (Meucci, 2008).
 
-        These are the probabilities of the periods closest to equal probabilities in relative
-        entropy, Σ p_t ln(p_t T), under which the views hold. The returns themselves stay as
-        they were, so the posterior keeps the fat tails and co-movements of the history; only
-        how much each period counts changes. The posterior expected returns and covariance
-        matrix follow from the probabilities.
+        Entropy Pooling turns views on the assets into a new set of probabilities for the historical periods. The
+        probabilities are those closest to equal probabilities in relative entropy, Σ p_t ln(p_t T), under which the
+        views hold. The returns themselves stay as they were, so the posterior keeps the fat tails and co-movements of
+        the history; only how much each period counts changes. The posterior expected returns and covariance matrix
+        follow from the probabilities.
 
-        Views are annualized, like those of get_black_litterman_weights:
+        Views are annualized, like those of the Black-Litterman model:
 
         - views: the expected return of an asset ({"AAPL": 0.10}, an arithmetic return a
           year) or the difference of two ({"AAPL-MSFT": 0.02}).
@@ -4171,12 +4197,9 @@ class AnalysisConstruction:
           E_p[r_(k+1)] ≤ E_p[r_(k)] for every pair of neighbours, imposed with the views on
           the expected returns. Only the order is stated, not by how much.
 
-        A view is an equality (a number) or an inequality, a pair (">=", 0.10) or
-        ("<=", 0.10). The views on volatilities hold the means found with the mean views,
-        and the views on correlations hold both the means and the volatilities, the
-        sequential treatment of Meucci, Ardia and Keel (2011), in the order skfolio's
-        EntropyPooling takes them. The problem is solved through its dual with SciPy's
-        L-BFGS-B.
+        A view is an equality (a number) or an inequality, a pair (">=", 0.10) or ("<=", 0.10). The views on
+        volatilities hold the means found with the mean views, and the views on correlations hold both the means and
+        the volatilities, the sequential treatment of Meucci, Ardia and Keel (2011).
 
         With opinions, a list of views of several experts, each a dictionary with the
         keys "views", "volatility_views", "correlation_views" and "ranking", every opinion gets its
@@ -4261,6 +4284,8 @@ class AnalysisConstruction:
           PortfolioAnalytics' meucci.ranking imposes, which takes the order from the lowest
           expected return to the highest. A ranking the history already follows leaves the
           probabilities equal.
+        - The views take the same form as those of get_black_litterman_weights. They are applied in the order
+          skfolio's EntropyPooling takes them, and the problem is solved through its dual with SciPy's L-BFGS-B.
 
         As an example:
 
@@ -4386,18 +4411,12 @@ class AnalysisConstruction:
         """
         Calculate how much each asset added to the portfolio's return in every period.
 
-        The periods are weeks, months, quarters or years, and the contributions of the assets
-        add up to the portfolio's return of that period. Every day an asset contributes its
-        weight at the start of the day times its return, c_i,t = w_i,t-1 r_i,t, which add up to
-        the portfolio's daily return R_t = Σ c_i,t. Over a longer period the daily contributions
-        are carried by the growth of the portfolio since the period began: C_i = Σ_t c_i,t
-        Π_(s<t) (1 + R_s), the contribution in money divided by the value at the start of the
-        period, so the contributions add up to the compounded return Π (1 + R_t) - 1 (Bacon,
-        2008).
-
-        The weights are the latest weights of the Portfolio the Toolkit came from, as they
-        moved from day to day, or, when weights are given (or there is no Portfolio), those
-        weights restored every day.
+        Return contribution splits the portfolio's return into the part each asset added, so it shows which holdings
+        drove the result of a week, month, quarter or year. Every day an asset contributes its weight at the start of
+        the day times its return, c_i,t = w_i,t-1 r_i,t, which add up to the portfolio's daily return R_t = Σ c_i,t.
+        Over a longer period the daily contributions are carried by the growth of the portfolio since the period
+        began: C_i = Σ_t c_i,t Π_(s<t) (1 + R_s), the contribution in money divided by the value at the start of the
+        period, so the contributions add up to the compounded return Π (1 + R_t) - 1 (Bacon, 2008).
 
         For more information, see the following sources:
 
@@ -4443,6 +4462,8 @@ class AnalysisConstruction:
           which every asset held has a return, so an asset that was not listed yet does not
           count as a return of 0, as in get_portfolio_risk_metrics. Within the sample a day
           on which an asset has no return (it did not trade) is a contribution of 0.
+        - The weights are the latest weights of the Portfolio the Toolkit came from, as they moved from day to day,
+          or, when weights are given (or there is no Portfolio), those weights restored every day.
 
         As an example:
 

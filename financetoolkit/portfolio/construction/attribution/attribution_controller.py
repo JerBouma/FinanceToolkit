@@ -72,14 +72,15 @@ class AttributionConstruction:
         """
         Calculate how a portfolio would have fared in historical market crises.
 
-        It shows the return of every asset and of the buy-and-hold portfolio from the start to
-        the end of each scenario, next to the benchmark. The default scenarios run from the peak
-        to the trough of the S&P 500: the Dot-com Crash, the Global Financial Crisis, the Euro
-        Area Debt Crisis, the 2015-2016 and 2018 Q4 sell-offs, the COVID-19 Crash and the 2022
-        Rate Shock.
+        A stress test asks how a portfolio would have fared in a market crisis of the past. It replays each historical
+        scenario on today's holdings: the return of every asset and of the buy-and-hold portfolio from the start to
+        the end of the scenario, next to the benchmark. That shows how deep the portfolio could fall in a crash like
+        those before, and which holdings would drive or cushion the loss, which a volatility figure from calm years
+        does not.
 
-        The prices are retrieved for each scenario, so the scenarios do not have to fall
-        within the Toolkit's date range.
+        The default scenarios run from the peak to the trough of the S&P 500: the Dot-com Crash, the Global Financial
+        Crisis, the Euro Area Debt Crisis, the 2015-2016 and 2018 Q4 sell-offs, the COVID-19 Crash and the 2022 Rate
+        Shock.
 
         Also known as: historical scenario analysis, crisis replay, what-if analysis.
 
@@ -124,6 +125,8 @@ class AttributionConstruction:
           positions of a long-short portfolio), they cannot be scaled up to the
           portfolio, so the Portfolio Return of that scenario is empty and a warning is
           logged, as it is when none of the assets has prices.
+        - The prices are retrieved for each scenario, so the scenarios do not have to fall within the Toolkit's date
+          range.
 
         As an example:
 
@@ -308,11 +311,11 @@ class AttributionConstruction:
         """
         Calculate a portfolio's exposure after looking through its funds.
 
-        An ETF's weight is spread over its own sectors, countries or holdings, a stock counts
-        fully towards its own sector, country or itself, and everything is summed. It shows, for
-        example, that a portfolio of a technology ETF and Apple holds far more Apple and
-        technology than either position suggests. The benchmark's exposure and the difference
-        (the active exposure) are shown next to it when the benchmark is a fund.
+        A look-through exposure shows what a portfolio really holds once its funds are opened up. An ETF's weight is
+        spread over its own sectors, countries or holdings, a stock counts fully towards its own sector, country or
+        itself, and everything is summed. It shows, for example, that a portfolio of a technology ETF and Apple holds
+        far more Apple and technology than either position suggests. The benchmark's exposure and the difference (the
+        active exposure) are shown next to it when the benchmark is a fund.
 
         Also known as: look-through analysis, underlying exposure, X-ray.
 
@@ -434,7 +437,8 @@ class AttributionConstruction:
         Calculate the Brinson-Fachler attribution of the portfolio's return over the benchmark,
         by sector, over the Toolkit's date range.
 
-        The excess return is split into three effects per sector:
+        Performance attribution explains why a portfolio beat or lagged its benchmark. The Brinson-Fachler method
+        splits the excess return into three effects per sector:
 
         - Allocation: the reward for overweighting sectors that beat the benchmark (and
           underweighting those that lagged).
@@ -442,27 +446,12 @@ class AttributionConstruction:
           sector.
         - Interaction: the combined effect of both decisions.
 
-        The portfolio's sector returns come from its holdings (buy and hold from the start
-        date). A stock counts towards its own sector and a fund is looked through to its
-        sector weightings, as in get_look_through_exposure, so that QQQ counts as mostly
-        Technology rather than as the sector of its issuer. The benchmark's sector weights
-        come from the benchmark fund and its sector returns from the Select Sector SPDR
-        funds (XLK, XLF, XLV, ...), which track the sectors of the S&P 500.
+        Over a longer range the effects of sub-periods (weeks, months, quarters or years) do not simply add up to the
+        compounded excess return. Every sub-period therefore gets its own attribution with the weights at its start,
+        and the effects are linked into effects over the whole range that add up to the compounded excess return, with
+        the linking of Cariño (1999) or Menchero (2000).
 
-        With a period, the range is split into sub-periods (weeks, months, quarters or
-        years). Every sub-period gets its own attribution with the weights at its start, and
-        the effects are linked into effects over the whole range that add up to the
-        compounded excess return. The holdings are bought at the start and held without
-        rebalancing, so the portfolio's weights drift with the returns of its assets; the
-        benchmark's sector weights drift with the returns of the sector funds in the same
-        way. The compounded returns of the sub-periods therefore equal the returns of the
-        attribution without a period, and only the effects differ: they reflect the
-        weights held in each sub-period rather than those at the start.
-
-        The formula is as follows, with w_{p,t} and w_{b,t} the portfolio and benchmark weights
-        of a segment in sub-period t, r_{p,t} and r_{b,t} its portfolio and benchmark returns,
-        R_t and B_t the portfolio and benchmark returns of the sub-period, and R and B those
-        compounded over all T sub-periods:
+        The formula for the Brinson-Fachler attribution is as follows:
 
         - Allocation_t = (w_{p,t} - w_{b,t}) * (r_{b,t} - B_t)
         - Selection_t = w_{b,t} * (r_{p,t} - r_{b,t})
@@ -477,13 +466,11 @@ class AttributionConstruction:
         - M = (1 + R)^((T - 1) / T) if R = B
         - alpha_t = (R - B - M * sum(s=1..T, R_s - B_s)) / sum(s=1..T, (R_s - B_s)^2) * (R_t - B_t)
 
-        The first Linked Effect, with k_t and K, is Cariño's linking and the second, with M and
-        alpha_t, Menchero's.
-
-        Here w_p,t and w_b,t are the sector weights at the start of sub-period t, r_p,t and
-        r_b,t the sector returns, R_t and B_t the portfolio and benchmark returns in the
-        sub-period, R and B those returns compounded over all T sub-periods. Without a
-        period the first three lines apply once to the whole range.
+        Where w_{p,t} and w_{b,t} are the portfolio and benchmark weights of a segment at the start of sub-period t,
+        r_{p,t} and r_{b,t} its portfolio and benchmark returns, R_t and B_t the portfolio and benchmark returns of
+        the sub-period and R and B those compounded over all T sub-periods. The first Linked Effect, with k_t and K,
+        is Cariño's linking and the second, with M and alpha_t, Menchero's. Without a period the first three lines
+        apply once to the whole range.
 
         For more information, see the following papers:
 
@@ -546,6 +533,16 @@ class AttributionConstruction:
           to the whole range; Menchero's keeps the scaling as close as possible to one
           factor for every sub-period. Both make the linked effects add up exactly to the
           compounded portfolio return minus the compounded benchmark return.
+        - The holdings are bought at the start and held without rebalancing, so the portfolio's weights drift with
+          the returns of its assets; the benchmark's sector weights drift with the returns of the sector funds in the
+          same way. The compounded returns of the sub-periods therefore equal the returns of the attribution without
+          a period, and only the effects differ: they reflect the weights held in each sub-period rather than those
+          at the start.
+        - The portfolio's sector returns come from its holdings (buy and hold from the start date). A stock counts
+          towards its own sector and a fund is looked through to its sector weightings, as in
+          get_look_through_exposure, so that QQQ counts as mostly Technology rather than as the sector of its issuer.
+          The benchmark's sector weights come from the benchmark fund and its sector returns from the Select Sector
+          SPDR funds (XLK, XLF, XLV, ...), which track the sectors of the S&P 500.
 
         As an example:
 
@@ -800,14 +797,12 @@ class AttributionConstruction:
         Attribute the return of a portfolio in every period to factors, by default the five
         factors of Fama and French (market, size, value, profitability and investment).
 
-        It shows the part of the return its exposure to each factor explains, and the specific
-        return that is left. The loadings of the assets on the factors come from a regression
-        over the whole period (see get_factor_loadings), and the portfolio's exposure to a
-        factor is the weighted sum of its assets' loadings.
+        Factor attribution explains a portfolio's return by the factors it is exposed to, such as the market, size and
+        value. It shows the part of the return each factor explains and the specific return that is left, which is the
+        part the factors cannot account for: the result of picking assets rather than of tilting towards factors. The
+        portfolio's exposure to a factor is the weighted sum of its assets' loadings on it.
 
-        The formula is as follows, with w_{i,t} the weight of each of the N assets in period t,
-        beta_{i,f} its loading on each of the K factors f and Average Exposure_f the average
-        exposure over the periods:
+        The formula for the factor attribution is as follows:
 
         - Exposure_{f,t} = sum(i=1..N, w_{i,t} * beta_{i,f})
         - Contribution_{f,t} = Exposure_{f,t} * Factor Return_{f,t}
@@ -816,14 +811,11 @@ class AttributionConstruction:
         - Tilt Return_t = sum(f=1..K, Average Exposure_f * Factor Return_{f,t})
         - Timing Return_t = Common Return_t - Tilt Return_t
 
-        The Specific Return holds the alphas of the assets (and the risk free rate, as the
-        Fama and French factors are excess returns) and their residual returns. The Tilt
-        Return is what the average exposure earned and the Timing Return what moving the
-        exposures around it added, which is zero for weights that stay the same.
-
-        The weights are those of the Portfolio the Toolkit came from at the end of the
-        period before, or, when weights are given (or there is no Portfolio), those weights
-        restored every period.
+        Where w_{i,t} is the weight of each of the N assets in period t, beta_{i,f} its loading on each of the K
+        factors f and Average Exposure_f the average exposure over the periods. The Specific Return holds the alphas
+        of the assets (and the risk free rate, as the Fama and French factors are excess returns) and their residual
+        returns. The Tilt Return is what the average exposure earned and the Timing Return what moving the exposures
+        around it added, which is zero for weights that stay the same.
 
         For more information, see the following sources:
 
@@ -878,6 +870,10 @@ class AttributionConstruction:
         - The loadings are estimated on the whole period, so the attribution of an early
           period uses information from later ones; it explains the past, it does not
           forecast.
+        - The loadings of the assets on the factors come from a regression over the whole period (see
+          get_factor_loadings).
+        - The weights are those of the Portfolio the Toolkit came from at the end of the period before, or, when
+          weights are given (or there is no Portfolio), those weights restored every period.
 
         As an example:
 

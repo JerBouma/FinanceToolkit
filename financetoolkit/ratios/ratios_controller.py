@@ -790,6 +790,14 @@ class Ratios:
         Collect all the efficiency, liquidity, profitability, solvency and valuation ratios of every ticker in one
         table.
 
+        Financial ratios relate the items of the financial statements to each other and to the share price, so
+        companies of different sizes can be compared with each other and with their own past. The efficiency
+        ratios show how well a company uses its assets, the liquidity ratios whether it can meet its short-term
+        obligations, the profitability ratios how much it earns, the solvency ratios whether it can carry its
+        debt and the valuation ratios what the market pays for it. Taken together they give a broad picture of a
+        company's financial health, a starting point for screening companies and for deciding which areas need
+        a closer look.
+
         For more information, see the following sources:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
@@ -963,9 +971,14 @@ class Ratios:
         """
         Calculate custom ratios: ratios of your own, defined as formulas on the financial statement items.
 
-        Note that any of the following characters are considered as operators:
-            +, -, *, /, **, %, //, <, >, ==, !=, >=, <=, (, )
-        using any of the above characters as part of the column naming will result into an error.
+        Custom ratios are ratios you define yourself, built from the line items of the financial statements.
+        Each one is a name with a formula, such as Quick Assets as the cash and short-term investments plus the
+        accounts receivable. A formula can use the custom ratios defined before it, so a measure can be built up
+        in steps, and a comparison such as revenue above a threshold gives 1 when it holds and 0 when it does not.
+        This makes it possible to calculate a measure the Toolkit does not offer, or a variant of one it does.
+
+        The following characters are read as operators: +, -, *, /, **, %, //, <, >, ==, !=, >=, <=, ( and ).
+        A name that contains any of them results in an error.
 
         Args:
             custom_ratios_dict (dict | None, optional): A dictionary containing the custom ratios to
@@ -1231,6 +1244,14 @@ class Ratios:
         """
         Collect all the efficiency ratios of every ticker in one table: how well each company turns its assets,
         inventory and receivables into revenue and cash.
+
+        Efficiency ratios, also called activity ratios, show how well a company manages its assets and working
+        capital. They cover the turnover ratios, which count how often the assets, inventory, receivables and
+        payables turn over in a period, and the same ideas expressed in days, such as the days of inventory and
+        sales outstanding and the cash conversion cycle. Next to them are measures of cost and investment
+        intensity, such as the expense lines and the capital expenditure relative to revenue. Analysts use them
+        to compare how lean companies run within an industry and to spot early changes in demand, credit or cost
+        control.
 
         For more information, see the following sources:
 
@@ -6512,6 +6533,13 @@ class Ratios:
         Collect all the liquidity ratios of every ticker in one table: whether each company can meet its short-term
         obligations.
 
+        Liquidity ratios show whether a company has enough cash, or assets it can quickly turn into cash, to pay
+        what falls due within a year. They range from the broad current ratio through the stricter quick and cash
+        ratios to the cash flow based ratios, which set the cash from operations against the short-term
+        obligations, and the working capital and defensive interval, which express liquidity as an amount or in
+        days. Lenders and suppliers use them to judge short-term credit risk, and a sustained fall often comes
+        before financial difficulty.
+
         For more information, see the following sources:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
@@ -8045,6 +8073,14 @@ class Ratios:
         """
         Collect all the profitability ratios of every ticker in one table: how much profit each company earns on its
         revenue, assets and capital.
+
+        Profitability ratios show how much profit a company makes, in two families. The margins set a level of
+        profit, from the gross profit down to the net income and the free cash flow, against the revenue. The
+        returns set the profit against the assets or capital that earn it, such as the return on assets, the
+        return on equity and the return on invested capital. With them come measures of earnings quality and
+        taxes, such as the income quality ratio and the effective tax rate. Analysts use them to judge the
+        quality of a business, compare it with its peers and its cost of capital, and follow how its earning
+        power changes over time.
 
         For more information, see the following sources:
 
@@ -12936,6 +12972,13 @@ class Ratios:
         Collect all the solvency ratios of every ticker in one table: whether each company can carry its debt and meet
         its long-term obligations.
 
+        Solvency ratios show whether a company can carry its debt over the long run. The leverage ratios, such as
+        debt to assets, debt to equity and net debt to EBITDA, measure how much of the business is financed with
+        borrowed money. The coverage ratios, such as the interest coverage and the cash flow coverage ratios,
+        measure whether the earnings and cash flow are enough to pay the interest and repay the debt. Lenders and
+        rating agencies use them to judge the risk of default, and equity investors to judge how much financial
+        risk sits behind the returns.
+
         For more information, see the following sources:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
@@ -17061,6 +17104,13 @@ class Ratios:
         """
         Collect all the valuation ratios of every ticker in one table: how the market values each company against its
         earnings, book value, cash flow and revenue.
+
+        Valuation ratios set the market price of a company against what it owns and earns. They come as multiples
+        of the share price, such as the price to earnings, price to book and price to cash flow ratios, as
+        multiples of the enterprise value, such as EV to EBITDA and EV to sales, and as yields, such as the
+        earnings, dividend and free cash flow yields. Next to them are the per share figures they build on.
+        Investors use them to compare how expensive companies are relative to their peers and their own history,
+        keeping in mind that a low multiple can reflect weak prospects as well as a bargain.
 
         For more information, see the following sources:
 

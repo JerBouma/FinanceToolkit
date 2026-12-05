@@ -441,9 +441,10 @@ class VolatilityTechnicals:
         Shares similar logic:
         - pandas-ta-classic, bbands: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
 
-        Also known as: Bollinger Bands, BB, Bollinger Bands indicator, volatility bands, price channels,
-        Price Bands, PBands, smoothed Bollinger Bands, Moving Average Envelope, moving average envelopes,
-        envelopes, envelope indicator, percentage bands.
+        Also known as:
+        - Bollinger Bands: BB, Bollinger Bands indicator, volatility bands, price channels
+        - Price Bands: PBands, smoothed Bollinger Bands
+        - Moving Average Envelope: moving average envelopes, envelopes, envelope indicator, percentage bands
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:

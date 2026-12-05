@@ -1152,9 +1152,18 @@ def _summarize_docstring(docstring: str) -> dict[str, str]:
     aliases = re.search(
         r"Also known as:\s*(.+?)\s*(?:\n\s*\n|\Z)", docstring, re.DOTALL
     )
+    # A function with several methods lists its aliases per method ("- Price Bands: PBands, ..."),
+    # which reads as one line with the methods separated by semicolons.
+    text = aliases.group(1) if aliases else ""
+    if text.startswith("- "):
+        text = "; ".join(
+            " ".join(item.split())
+            for item in re.split(r"(?:^|\n)\s*- ", text)
+            if item.strip()
+        )
     sentences = (
-        re.split(r"(?<=[\w)]{2})\.\s+(?=[A-Z`])", " ".join(aliases.group(1).split()))
-        if aliases
+        re.split(r"(?<=[\w)]{2})\.\s+(?=[A-Z`])", " ".join(text.split()))
+        if text
         else []
     )
 

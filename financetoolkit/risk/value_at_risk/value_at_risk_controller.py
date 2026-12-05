@@ -425,10 +425,16 @@ class ValueAtRiskRisk:
         - Expectile VaR: Bellini, F., Klar, B., Müller, A. and Rosazza Gianin, E. (2014). "Generalized Quantiles
         as Risk Measures." Insurance: Mathematics and Economics, 54, 41-48.
 
-        Also known as: VaR, value at risk, maximum expected loss, historical VaR, historical simulation VaR,
-        parametric VaR, variance-covariance VaR, delta-normal VaR, Gaussian VaR, modified VaR, Cornish-Fisher VaR,
-        Student-t VaR, EVT VaR, extreme value VaR, peaks over threshold, kernel VaR, GARCH VaR, conditional VaR
-        forecast, filtered historical simulation, FHS, expectile VaR, expectile.
+        Also known as:
+        - Historical VaR: VaR, value at risk, maximum expected loss, historical simulation VaR
+        - Gaussian VaR: parametric VaR, variance-covariance VaR, delta-normal VaR, normal VaR
+        - Cornish-Fisher VaR: modified VaR, CF VaR
+        - Student-T VaR: Student-t VaR, t VaR
+        - EVT VaR: extreme value VaR, peaks over threshold VaR, POT VaR, GPD VaR
+        - Kernel VaR: kernel density VaR, smoothed historical VaR
+        - GARCH VaR: GARCH-based VaR, volatility-adjusted VaR
+        - Filtered Historical VaR: filtered historical simulation, FHS
+        - Expectile VaR: expectile, expectile-based VaR
 
         Referenced against:
         - scipy, gaussian_kde (kernel): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html

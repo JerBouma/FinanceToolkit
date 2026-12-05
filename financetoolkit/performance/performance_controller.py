@@ -5918,12 +5918,14 @@ class Performance:
         - IR < 0: A negative Information Ratio suggests that the portfolio has underperformed
         the benchmark, potentially indicating that the portfolio manager has detracted value.
 
-        On annualized figures, as the literature quotes them, an IR of 0.5 is considered good.
+        On annualized figures, Grinold and Kahn (2000) call an Information Ratio of 0.5 good, 0.75 very good and
+        1.0 exceptional.
 
         Also known as: active return per risk.
 
-        For more information, see the following source:
+        For more information, see the following sources:
 
+        - Grinold, R.C. and Kahn, R.N. (2000). "Active Portfolio Management." 2nd edition, McGraw-Hill.
         - Wikipedia, Information ratio: https://en.wikipedia.org/wiki/Information_ratio
 
         Shares similar logic:

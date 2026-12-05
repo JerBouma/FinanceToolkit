@@ -3460,20 +3460,18 @@ class OptimizationConstruction:
             end_date="2025-12-31",
         )
 
-        toolkit.portfolio.get_mean_risk_weights(
-            risk_measure="gini_mean_difference", objective="maximum_ratio"
-        )[["Weight", "Expected Return", "Gini Mean Difference", "Gini Mean Difference Ratio"]]
+        toolkit.portfolio.get_mean_risk_weights(objective="maximum_ratio")[["Weight", "Expected Return", "MAD", "MAD Ratio"]]
         ```
 
         Which returns:
 
-        |           |   Weight |   Expected Return |   Gini Mean Difference |   Gini Mean Difference Ratio |
-        |:----------|---------:|------------------:|-----------------------:|-----------------------------:|
-        | AAPL      |   0.0562 |            0.1932 |                 0.0185 |                       0.0342 |
-        | MSFT      |   0.307  |            0.2017 |                 0.0174 |                       0.0384 |
-        | JNJ       |   0.1846 |            0.0987 |                 0.0112 |                       0.0231 |
-        | XOM       |   0.4521 |            0.2911 |                 0.0187 |                       0.0545 |
-        | Portfolio |   1      |            0.2226 |                 0.0113 |                       0.0662 |
+        |           |   Weight |   Expected Return |    MAD |   MAD Ratio |
+        |:----------|---------:|------------------:|-------:|------------:|
+        | AAPL      |   0.0292 |            0.1932 | 0.0125 |      0.0507 |
+        | MSFT      |   0.3378 |            0.2017 | 0.0118 |      0.0567 |
+        | JNJ       |   0.1751 |            0.0987 | 0.0076 |      0.0338 |
+        | XOM       |   0.4578 |            0.2911 | 0.0129 |      0.079  |
+        | Portfolio |   1      |            0.2244 | 0.0078 |      0.0967 |
         """
         validate_alpha(alpha)
         check_option(
@@ -5172,7 +5170,7 @@ class OptimizationConstruction:
         The Bayesian Black-Litterman Model of Kolm and Ritter (2017) puts the views on the factors of a factor model
         rather than on the assets: the prior is the factor model itself, with the historical average factor returns as
         the prior factor premiums, the views update those premiums, and the asset returns follow from the model. It
-        needs factor views and no market weights.
+        takes views on the factors only, never on the assets, and needs no market weights.
 
         The formula for the Bayesian Black-Litterman Model starts from the prior factor premiums mu_f, the historical
         average factor returns with uncertainty tau * Sigma_f, and the views on the factors as the rows of P with the
@@ -5220,7 +5218,8 @@ class OptimizationConstruction:
 
         Args:
             views (dict[str, float] | None, optional): The annualized views, absolute views
-                as total returns, as described above. Defaults to None, which returns the
+                as total returns, as described above, for the standard and augmented models (the
+                Bayesian model takes factor views only). Defaults to None, which returns the
                 market implied returns.
             view_confidences (dict[str, float] | None, optional): The confidence per view,
                 between 0 and 1. Defaults to None, which sets each view's uncertainty to the
@@ -5236,7 +5235,7 @@ class OptimizationConstruction:
                 covariance matrix. Defaults to 0.05.
             method (str, optional): The model. Options are: "standard" (Black-Litterman Model, views on assets),
                 "augmented" (Augmented Black-Litterman Model, views on assets and factors), "bayesian" (Bayesian
-                Black-Litterman Model, views on factors of the factor model). Defaults to "standard".
+                Black-Litterman Model, views on factors only, given as factor_views). Defaults to "standard".
             factor_views (dict[str, float] | None, optional): The annualized views on factors, a premium ({"HML":
                 0.03}) or the difference of two ({"SMB-HML": 0.01}), for the augmented and Bayesian models. Defaults
                 to None.

@@ -76,6 +76,14 @@ CONVERTED_FUNCTIONS = {
     "get_american_option",
     "get_asian_option",
     "get_volatility_surface",
+    "get_expected_returns_estimate",
+    "get_covariance_estimate",
+    "get_codependence_matrix",
+    "get_asset_clusters",
+    "get_black_litterman_weights",
+    "get_risk_contributions",
+    "get_mean_risk_weights",
+    "get_risk_parity_weights",
 }
 
 # Functions whose options are settings of one measure rather than measures of their own.

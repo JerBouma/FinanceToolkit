@@ -120,19 +120,20 @@ class JobsEconomics:
         Get the gross household savings rate of a variety of countries from the OECD's Household Dashboard: the share
         of household disposable income that is saved rather than spent.
 
-        It is a key input to consumption-smoothing and life-cycle/permanent-income theories
-        of household behaviour, and a closely watched signal of both near-term consumption
-        momentum (a falling savings rate can temporarily prop up spending even as income
-        growth slows) and a household sector's buffer against future income shocks. It
-        complements Total Consumption (see `get_total_consumption`) — the two together
-        show how much of household income is spent versus set aside.
+        The household savings rate is the share of household disposable income that is saved rather than spent. It is a
+        key input to consumption-smoothing and life-cycle or permanent-income theories of household behaviour. It is also
+        a closely watched signal of near-term consumption momentum (a falling savings rate can temporarily prop up
+        spending even as income growth slows) and of a household sector's buffer against future income shocks. Together
+        with total consumption (see get_total_consumption) it shows how much of household income is spent and how much is
+        set aside.
 
-        The rate is seasonally adjusted and returned as a decimal fraction of adjusted gross
-        disposable income (0.1177 for 11.77%). Because the denominator is adjusted for the
-        net change in pension entitlements and the numerator is gross rather than net saving,
-        this sits above the personal saving rate the BEA publishes for the United States.
+        The OECD publishes the gross savings rate in its Household Dashboard, seasonally adjusted, as a share of adjusted
+        gross disposable income: a decimal fraction (0.1177 for 11.77%). Because the denominator is adjusted for the net
+        change in pension entitlements and the numerator is gross rather than net saving, the rate sits above the
+        personal saving rate the BEA publishes for the United States.
 
-        See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
+        See definition:
+        https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
 
         Also known as: household savings ratio, personal savings rate.
 
@@ -239,18 +240,19 @@ class JobsEconomics:
         Get the household debt to disposable income ratio of a variety of countries from the OECD's Household
         Dashboard: how indebted households are against what they earn.
 
-        This expresses total household gross debt (loans and debt securities) as a share of household gross disposable
-        income, returned as a decimal ratio (1.0014 means debt equals 100.14% of income).
+        The household debt to income ratio shows how indebted households are against what they earn: their total gross
+        debt (loans and debt securities) as a share of their gross disposable income. The OECD publishes it in its
+        Household Dashboard as a decimal ratio (1.0014 means debt equals 100.14% of income).
 
-        It is a standard household-leverage indicator used in financial-stability analysis:
-        a high or rapidly rising ratio signals households are more exposed to income shocks
-        or interest rate increases (debt-servicing costs rise directly with rates on
-        variable-rate or refinanced debt), and has historically preceded credit-cycle
-        downturns (e.g. in the lead-up to the 2008 financial crisis). It is the household-
-        sector analogue to government debt (see `get_government_debt_to_gdp_ratio`) — the
-        two together give a fuller picture of an economy's overall leverage.
+        It is a standard indicator of household leverage in financial-stability analysis. A high or rapidly rising ratio
+        means households are more exposed to income shocks or interest rate increases, as debt-servicing costs rise
+        directly with the rates on variable-rate or refinanced debt, and it has historically preceded credit-cycle
+        downturns, such as in the lead-up to the 2008 financial crisis. It is the household counterpart of government
+        debt (see get_government_debt_to_gdp_ratio); the two together give a fuller picture of an economy's overall
+        leverage.
 
-        See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
+        See definition:
+        https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
 
         Also known as: household leverage ratio, debt-to-income ratio.
 
@@ -360,54 +362,33 @@ class JobsEconomics:
         Get the unemployment rate of a variety of countries: the share of the labour force that is without work but
         available for and looking for work.
 
-        The unemployed are people of working age who are without work, are available for work, and have taken specific
-        steps to find work. The uniform application of this definition results in estimates of unemployment rates that
-        are more internationally comparable than estimates based on national definitions of unemployment.
+        The unemployment rate is the share of the labour force that is without work but available for and looking for
+        work. The unemployed are people of working age who are without work, are available for work and have taken
+        specific steps to find work, and the labour force is the unemployed plus those in employment. Applying this
+        definition uniformly gives unemployment rates that are more internationally comparable than those based on
+        national definitions of unemployment. The data is based on labour force surveys (LFS) and seasonally adjusted,
+        and the rate is a decimal fraction of the labour force (0.036 for 3.6%).
 
-        This indicator is measured in numbers of unemployed people as a
-        percentage of the labour force and it is seasonally adjusted.
-        The labour force is defined as the total number of unemployed people
-        plus those in employment. Data are based on labour force surveys (LFS).
+        Monthly, every country comes from its most current publisher. Eurostat covers the euro area and the countries it
+        publishes for, estimating the monthly figures of European Union countries without a monthly labour force survey.
+        The Office for National Statistics covers the United Kingdom and the IBGE Brazil, both as the average of the
+        three months ending in each month, as their labour force surveys report it. Eurostat and the ONS publish weeks
+        before the OECD republishes their figures; every other country comes from the OECD. The United States is extended
+        with the months the Bureau of Labor Statistics has published since. The Global Macro Database (GMDB) is an
+        alternative, annual source with the same decimal fractions.
 
-        For European Union countries where monthly LFS information is not available,
-        the monthly unemployed figures are estimated by Eurostat.
+        The unemployment rate is a lagging indicator: it tends to rise only once a slowdown is under way, so its change
+        matters more than its level. The Sahm rule, for example, flags a US recession when the three-month average rises
+        0.5 percentage points above its low of the previous twelve months. Levels differ between countries for structural
+        reasons (labour market rules, participation), so compare a country with its own history or its estimated natural
+        rate rather than with other countries.
 
-        The unemployment rate is a lagging indicator: it tends to rise only once a slowdown
-        is under way, so its change matters more than its level. The Sahm rule, for example,
-        flags a US recession when the three-month average rises 0.5 percentage points above
-        its low of the previous twelve months. Levels differ between countries for structural
-        reasons (labour market rules, participation), so compare a country with its own
-        history or its estimated natural rate rather than with other countries.
-
-        See definition: https://data.oecd.org/unemp/unemployment-rate.htm
-
-        It is also possible to get the data from the Global Macro Database (GMDB) by choosing
-        it as the source.
-
-        Both sources return the rate as a decimal fraction of the labour force (0.036 for
-        3.6%), so the two are directly interchangeable. Only the OECD source supports
-        monthly and quarterly frequency; the GMDB is annual only, so a monthly or quarterly
-        request uses the OECD unless the GMDB is chosen as the source, in which case the period
-        has no effect.
-
-        With monthly data (unless the GMDB is chosen as the source) the euro area
-        and the countries Eurostat covers come from Eurostat and the United Kingdom from
-        the Office for National Statistics, which publish weeks before the OECD republishes
-        their figures, and Brazil from the IBGE (as the UK, the average of the three months
-        ending in each month); every other country comes from the OECD. The United States is
-        extended with the months the Bureau of Labor Statistics has published since, when
-        both agree on the months they share. The UK figure is the average of the three
-        months ending in each month, as the Labour Force Survey reports it.
-
-        Both sources return a decimal fraction (0.036 for 3.6%).
-
-        The unemployment gap is the unemployment rate minus its natural rate, the labour market slack that
-        Phillips curves and Taylor rules use: a negative gap means a labour market tighter than its sustainable
-        level. The natural rate is the Congressional Budget Office's noncyclical rate of unemployment (FRED series
-        NROU), the rate that arises from all sources except fluctuations in aggregate demand, which the CBO estimates
-        as part of its potential output (Shackleton, 2018). It is published quarterly for the United States, so each month takes the rate of its quarter and a year the average of its
-        quarters; it needs a FRED API key, and other countries, which have no such published estimate, are left out
-        with a warning (transform "hp_cycle" gives the deviation from a statistical trend for any country).
+        The unemployment gap is the unemployment rate minus its natural rate, the labour market slack that Phillips
+        curves and Taylor rules use: a negative gap means a labour market tighter than its sustainable level. The natural
+        rate is the Congressional Budget Office's noncyclical rate of unemployment (FRED series NROU), the rate that
+        arises from all sources except fluctuations in aggregate demand, which the CBO estimates as part of its potential
+        output (Shackleton, 2018). It is published quarterly for the United States only; for any country, the
+        Hodrick-Prescott cycle gives the deviation from a statistical trend instead.
 
         For more information, see the following papers:
 
@@ -419,6 +400,8 @@ class JobsEconomics:
         The formula for the unemployment gap is as follows:
 
         - Unemployment Gap = Unemployment Rate - Natural Rate of Unemployment
+
+        See definition: https://data.oecd.org/unemp/unemployment-rate.htm
 
         Also known as: jobless rate, labor market, unemployment level, unemployment gap, labour market slack, NAIRU
         gap.
@@ -477,6 +460,16 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Unemployment Rate.
+
+        Notes:
+        - Only the OECD source supports monthly and quarterly frequency; the GMDB is annual only, so a monthly or
+          quarterly request uses the OECD unless the GMDB is chosen as the source, in which case the period has no
+          effect. The monthly publishers are used unless the GMDB is chosen.
+        - The months of the Bureau of Labor Statistics extend the United States when both agree on the months they
+          share.
+        - For the unemployment gap each month takes the natural rate of its quarter and a year the average of its
+          quarters. It needs a FRED API key, and other countries, which have no such published estimate, are left out
+          with a warning (transform "hp_cycle" gives the deviation from a statistical trend).
 
         As an example:
 
@@ -630,10 +623,11 @@ class JobsEconomics:
         Get the Sahm rule recession indicator of a variety of countries: how far the three-month average unemployment
         rate has risen above its low of the previous twelve months, a recession signal at 0.5 percentage points.
 
-        Sahm (2019) found that every US recession since 1970 began within a few months of the three-month average
-        unemployment rate rising 0.5 percentage points above its low of the previous year, with no false signal
-        outside recessions over that period. The rule was calibrated on the United States; for other countries it is
-        a gauge of how fast unemployment rises, and a threshold that fits their labour markets may differ.
+        The Sahm rule is a recession indicator: how far the three-month average unemployment rate has risen above its low
+        of the previous twelve months. Sahm (2019) found that every US recession since 1970 began within a few months of
+        that average rising 0.5 percentage points above its low of the previous year, with no false signal outside
+        recessions over that period. The rule was calibrated on the United States; for other countries it is a gauge of
+        how fast unemployment rises, and a threshold that fits their labour markets may differ.
 
         For more information, see the following paper:
 
@@ -641,7 +635,7 @@ class JobsEconomics:
           Stabilize the American Economy, The Hamilton Project and the Washington Center for Equitable Growth.
 
         The Prior Low is the lowest Three Month Average of the twelve months before (t - 12 to t - 1), and the Recession
-        Signal is 1 when the Sahm Rule reaches `threshold` and 0 otherwise. The formula is as follows:
+        Signal is 1 when the Sahm Rule reaches the threshold and 0 otherwise. The formula is as follows:
 
         - Three Month Average = (Unemployment Rate + Unemployment Rate(t-1) + Unemployment Rate(t-2)) / 3
         - Prior Low = Min(Three Month Average(t-1), 12)
@@ -649,19 +643,14 @@ class JobsEconomics:
         - Recession Signal = 1 if Sahm Rule >= `threshold`
         - Recession Signal = 0 if Sahm Rule < `threshold`
 
-        Min(X, 12) is the lowest value of X over 12 months. The Three Month Average and Prior Low are the columns
-        Three-Month Average and Prior Twelve-Month Low.
+        Min(X, 12) is the lowest value of X over 12 months. The low leaves the current month out, so the indicator turns
+        negative when the average falls to a new low.
 
-        The unemployment rate is the monthly one of `get_unemployment_rate` (the OECD, Eurostat, the ONS, the IBGE
-        and the Bureau of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points. Countries
-        that publish their unemployment rate quarterly only, such as New Zealand, are not included. The low leaves
-        the current month out, so the indicator turns negative when the average falls to a new low. A month without
-        a figure (the US October 2025, not published during the government shutdown) is left out of the three-month
-        average, which then covers the other two months.
-
-        The figures use the unemployment rates as currently published, so they equal the Federal Reserve Bank of St.
-        Louis' SAHMCURRENT for the United States. Its real-time version (SAHMREALTIME) uses the rates as first
-        published each month, which differ from the revised ones by up to a few hundredths of a percentage point.
+        The unemployment rate is the monthly one of get_unemployment_rate (the OECD, Eurostat, the ONS, the IBGE and the
+        Bureau of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points. The figures use the
+        unemployment rates as published after revisions, so they equal the Federal Reserve Bank of St. Louis' SAHMCURRENT
+        for the United States. Its real-time version (SAHMREALTIME) uses the rates as first published each month, which
+        differ from the revised ones by up to a few hundredths of a percentage point.
 
         Also known as: Sahm recession indicator, real-time recession signal, unemployment trigger.
 
@@ -697,6 +686,12 @@ class JobsEconomics:
         Returns:
             pd.DataFrame: The Three-Month Average, Prior Twelve-Month Low, Sahm Rule and Recession Signal per country
             and month.
+
+        Notes:
+        - The Three Month Average and Prior Low are the columns Three-Month Average and Prior Twelve-Month Low.
+        - Countries that publish their unemployment rate quarterly only, such as New Zealand, are not included.
+        - A month without a figure (the US October 2025, not published during the government shutdown) is left out of
+          the three-month average, which then covers the other two months.
 
         As an example:
 
@@ -879,11 +874,11 @@ class JobsEconomics:
         Get the job vacancy rate of a variety of countries: the share of all posts employers are trying to fill, the
         unmet demand for labour.
 
-        The job vacancy rate is the share of all posts, occupied or not, that employers are actively trying to fill
-        from outside the company. It measures unmet labour demand, the counterpart of the unemployment rate: plotted
-        against each other, the two trace the Beveridge curve, where a movement along the curve reflects the business
-        cycle and a shift of the curve a change in how well job seekers and vacancies are matched. A high vacancy rate
-        next to low unemployment points to a tight labour market and, in time, wage pressure.
+        The job vacancy rate is the share of all posts, occupied or not, that employers are actively trying to fill from
+        outside the company. It measures unmet labour demand, the counterpart of the unemployment rate. Plotted against
+        each other, the two trace the Beveridge curve: a movement along the curve reflects the business cycle and a shift
+        of the curve a change in how well job seekers and vacancies are matched. A high vacancy rate next to low
+        unemployment points to a tight labour market and, in time, wage pressure.
 
         Each country comes from its official publisher, seasonally adjusted:
 
@@ -893,19 +888,14 @@ class JobsEconomics:
           area and starting between 2008 and 2017 for most countries (Denmark from 2026Q1).
         - The Bureau of Labor Statistics for the United States: the job openings rate of
           total nonfarm from the Job Openings and Labor Turnover Survey (JOLTS), monthly
-          from December 2000. The BLS API returns about the last three years; with a FRED
-          API key the full history comes from FRED (series JTSJOR), which republishes it.
+          from December 2000, with the full history through FRED (series JTSJOR), which republishes it.
 
-        Both define the rate the same way, as the vacancies (job openings) on a reference
-        day over the occupied posts (employment) plus the vacancies, and return it as a
-        decimal (0.045 for 4.5%). The quarterly US value is the average of its three
-        months, for complete quarters only.
+        Both define the rate the same way, as the vacancies (job openings) on a reference day over the occupied posts
+        (employment) plus the vacancies, a decimal (0.045 for 4.5%).
 
         The formula is as follows:
 
         - Job Vacancy Rate = Job Vacancies / (Occupied Posts + Job Vacancies)
-
-        The rate is the publishers' own figure, published in percent and divided by 100 here.
 
         See definitions: https://ec.europa.eu/eurostat/cache/metadata/en/jvs_esms.htm and
         https://www.bls.gov/jlt/
@@ -950,6 +940,11 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Job Vacancy Rate per country.
+
+        Notes:
+        - The BLS API returns about the last three years; with a FRED API key the full history comes from FRED.
+        - The rate is the publishers' own figure, published in percent and divided by 100 here.
+        - The quarterly US value is the average of its three months, for complete quarters only.
 
         As an example:
 
@@ -1057,12 +1052,13 @@ class JobsEconomics:
         Get Okun's law of a variety of countries: how many percentage points the unemployment rate moves for each
         percentage point of real GDP growth, and the growth at which it stays unchanged.
 
-        Okun (1962) found that US unemployment rose by about a third of a point for every point output grew less than
-        its potential. Ball, Leigh and Loungani (2017) estimate the difference version of the law, the change in the
-        unemployment rate on the growth of real GDP, for twenty advanced economies and find it holds in every one of
-        them, with coefficients from about -0.15 (Japan) to -0.85 (Spain) that differ with the labour market
-        institutions of each country. The growth at which the unemployment rate is unchanged is an estimate of the
-        potential growth of the economy.
+        Okun's law is the relation between output and unemployment: how many percentage points the unemployment rate
+        moves for each percentage point of real GDP growth. Okun (1962) found that US unemployment rose by about a third
+        of a point for every point output grew less than its potential. Ball, Leigh and Loungani (2017) estimate the
+        difference version of the law, the change in the unemployment rate on the growth of real GDP, for twenty advanced
+        economies and find it holds in every one of them, with coefficients from about -0.15 (Japan) to -0.85 (Spain)
+        that differ with the labour market institutions of each country. The growth at which the unemployment rate is
+        unchanged is an estimate of the potential growth of the economy.
 
         For more information, see the following papers:
 
@@ -1078,12 +1074,14 @@ class JobsEconomics:
         - Potential Growth = -Intercept / Okun Coefficient
         - R Squared = 1 - sum(t=1..T, Error_t^2) / sum(t=1..T, (Unemployment Change_t - bar(Unemployment Change))^2)
 
-        Both changes are over a year: on quarterly data the change of the unemployment rate and the growth of real
-        GDP on the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual changes measured
-        every quarter), on yearly data on the year before. The coefficients are the ordinary least squares estimates
-        on the periods both series have within the date range. Quarterly data comes from get_unemployment_rate (the
-        OECD) and get_gross_domestic_product_growth (year over year), yearly data from the Global Macro Database (the
-        unemployment rate and real GDP).
+        Both changes are over a year: on quarterly data the change of the unemployment rate and the growth of real GDP on
+        the same quarter a year earlier (overlapping, as Ball, Leigh and Loungani's annual changes measured every
+        quarter), on yearly data on the year before. The coefficients are the ordinary least squares estimates on the
+        periods both series have within the date range.
+
+        Quarterly data comes from the OECD's unemployment rate (see get_unemployment_rate) and the year-over-year growth
+        of real GDP (see get_gross_domestic_product_growth), yearly data from the Global Macro Database (the unemployment
+        rate and real GDP).
 
         Also known as: Okun's coefficient, Okun's law, unemployment-output relationship, growth-unemployment
         trade-off.
@@ -1234,11 +1232,12 @@ class JobsEconomics:
         Get the labour market tightness of a variety of countries: the number of job vacancies per unemployed person,
         above one when there are more open jobs than people looking for one.
 
-        The ratio of vacancies to unemployment (V/U) is the measure of tightness of search and matching models and the
-        one the Federal Reserve watches for wage pressure: it peaked at two vacancies per unemployed person in the
-        United States in 2022. Beveridge (1944) defined full employment as more vacant jobs than unemployed persons;
-        Barlevy, Faberman, Hobijn and Şahin (2024) show how the Beveridge curve, vacancies against unemployment,
-        shifted in the recovery from the pandemic.
+        Labour market tightness is the number of job vacancies per unemployed person, above one when there are more open
+        jobs than people looking for one. The ratio of vacancies to unemployment (V/U) is the measure of tightness of
+        search and matching models and the one the Federal Reserve watches for wage pressure: it peaked at two vacancies
+        per unemployed person in the United States in 2022. Beveridge (1944) defined full employment as more vacant jobs
+        than unemployed persons; Barlevy, Faberman, Hobijn and Şahin (2024) show how the Beveridge curve, vacancies
+        against unemployment, shifted in the recovery from the pandemic.
 
         For more information, see the following sources:
 
@@ -1252,14 +1251,13 @@ class JobsEconomics:
         - Employed per Unemployed = (1 - Unemployment Rate) / Unemployment Rate
         - Labour Market Tightness = Vacancies per Occupied Post * Employed per Unemployed
 
-        The job vacancy rate (get_job_vacancy_rate: Eurostat's job vacancy statistics and, for the United States,
-        the JOLTS job openings rate) is the vacancies over the occupied posts plus the vacancies, and the unemployment
-        rate (get_unemployment_rate) the unemployed over the employed plus the unemployed, so their product is the
+        The job vacancy rate (see get_job_vacancy_rate: Eurostat's job vacancy statistics and, for the United States, the
+        JOLTS job openings rate) is the vacancies over the occupied posts plus the vacancies, and the unemployment rate
+        (see get_unemployment_rate) the unemployed over the employed plus the unemployed. Their product is therefore the
         vacancies per unemployed person when the occupied posts equal the employed persons. The occupied posts of the
-        surveys leave out parts of the economy (agriculture, and for Eurostat in some countries the public sector),
-        so the ratio is somewhat lower than the vacancies over the unemployed counted directly; for the United States
-        the two differ by the gap between payroll and household survey employment, a few percent. The quarterly
-        unemployment rate is the average of its months, for complete quarters only.
+        surveys leave out parts of the economy (agriculture, and for Eurostat in some countries the public sector), so
+        the ratio is somewhat lower than the vacancies over the unemployed counted directly; for the United States the
+        two differ by the gap between payroll and household survey employment, a few percent.
 
         Also known as: V/U ratio, vacancies to unemployment, job openings per unemployed, Beveridge curve, labor
         market tightness.
@@ -1310,6 +1308,9 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: The job vacancies per unemployed person, a column per country.
+
+        Notes:
+        - The quarterly unemployment rate is the average of its months, for complete quarters only.
 
         As an example:
 
@@ -1404,18 +1405,17 @@ class JobsEconomics:
         Get the wage growth of a variety of countries: how fast pay rises on the same period a year earlier, before or
         after inflation.
 
-        Wage growth is what central banks watch for second-round effects of inflation: pay rising faster than
-        productivity growth plus the inflation target pushes up unit labour costs (get_unit_labour_costs) and, in
-        time, prices. Real wage growth, after consumer price inflation, shows whether households' purchasing power
-        rises.
+        Wage growth is how fast pay rises on the same period a year earlier. Central banks watch it for second-round
+        effects of inflation: pay rising faster than productivity growth plus the inflation target pushes up unit labour
+        costs (see get_unit_labour_costs) and, in time, prices. Real wage growth, after consumer price inflation, shows
+        whether households' purchasing power rises.
 
-        The measures:
+        Two measures cover the countries:
 
         - Average hourly earnings for the United States: the average hourly earnings of all employees on private
           nonfarm payrolls from the Bureau of Labor Statistics' Current Employment Statistics, monthly and seasonally
-          adjusted (series CES0500000003). The BLS API returns about the last three years; with a FRED API key the
-          history from March 2006 comes from FRED. As an average over all employees it moves with the mix of jobs:
-          it jumped in 2020 when lower-paid jobs were lost first.
+          adjusted (series CES0500000003), from March 2006 through FRED. As an average over all employees it moves
+          with the mix of jobs: it jumped in 2020 when lower-paid jobs were lost first.
         - The labour cost index for the euro area, the European Union and around 30 European countries: Eurostat's
           index of wages and salaries per hour worked in industry, construction and services (Regulation (EC) No
           450/2003), quarterly, seasonally and calendar adjusted, which keeps the mix of industries fixed.
@@ -1427,10 +1427,8 @@ class JobsEconomics:
         - Wage Growth = Wage / Wage(t-n) - 1
         - Real Wage Growth = (1 + Wage Growth) / (1 + Inflation Rate) - 1
 
-        The inflation rate is the change of the consumer price index of get_consumer_price_index over the same year
-        (the harmonised index for the countries of Eurostat), averaged to quarters and years from its months for
-        complete periods only. Quarterly and yearly wages are the average of their months (or quarters), for complete
-        periods only. The result is a decimal (0.04 for 4%).
+        The inflation rate is the change of the consumer price index of get_consumer_price_index over the same year (the
+        harmonised index for the countries of Eurostat). The result is a decimal (0.04 for 4%).
 
         Also known as: wage inflation, earnings growth, pay growth, real wages, average hourly earnings, labour cost
         index, compensation growth.
@@ -1482,6 +1480,12 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: The wage growth as a decimal, a column per country.
+
+        Notes:
+        - The BLS API returns about the last three years; with a FRED API key the history from March 2006 comes from
+          FRED.
+        - Quarterly and yearly wages are the average of their months (or quarters), and the inflation rate is
+          averaged to quarters and years from its months, for complete periods only.
 
         As an example:
 
@@ -1623,16 +1627,17 @@ class JobsEconomics:
         Get the labour force participation rate or the employment-to-population ratio of a variety of countries: the
         share of the working-age population that works or looks for work, or that works.
 
-        The unemployment rate only counts the people looking for work, so it falls when discouraged job seekers stop
-        looking. The participation rate and the employment-to-population ratio show the labour supply itself: an
-        ageing population lowers participation, and the employment-to-population ratio fell in the United States
-        after 2008 while the unemployment rate recovered.
+        The labour force participation rate is the share of the working-age population that works or looks for work, and
+        the employment-to-population ratio the share that works. The unemployment rate only counts the people looking for
+        work, so it falls when discouraged job seekers stop looking. These two ratios show the labour supply itself: an
+        ageing population lowers participation, and the employment-to-population ratio fell in the United States after
+        2008 while the unemployment rate recovered.
 
-        The data is the International Labour Organization's modelled estimates as the World Bank publishes them in
-        the World Development Indicators, yearly from 1991 for around 190 countries, for the population aged 15 and
-        over. The ILO harmonises national labour force surveys to its definitions and estimates the years and countries
-        without a survey, so the figures are comparable across countries; they differ from national figures with other
-        age limits, such as the US civilian participation rate of the population aged 16 and over.
+        The data is the International Labour Organization's modelled estimates as the World Bank publishes them in the
+        World Development Indicators, yearly from 1991 for around 190 countries, for the population aged 15 and over. The
+        ILO harmonises national labour force surveys to its definitions and estimates the years and countries without a
+        survey, so the figures are comparable across countries. They differ from national figures with other age limits,
+        such as the US civilian participation rate of the population aged 16 and over.
 
         The formula is as follows, with Population the population aged 15 and over:
 
@@ -1746,11 +1751,14 @@ class JobsEconomics:
         Get the labour income share of a variety of countries: the part of GDP that goes to labour as wages, salaries
         and the labour income of the self-employed, rather than to capital.
 
-        A falling labour share means profits and capital income take a larger part of what the economy produces; a
-        rising one squeezes profit margins, often late in a business cycle when the labour market is tight. Counting
-        the compensation of employees alone understates the labour share where many people are self-employed, so the
-        International Labour Organization adds the part of the self-employed's mixed income that pays for their work,
-        imputed from the earnings of employees with similar characteristics.
+        The labour income share is the part of GDP that goes to labour, as wages, salaries and the labour income of the
+        self-employed, rather than to capital. A falling labour share means profits and capital income take a larger part
+        of what the economy produces; a rising one squeezes profit margins, often late in a business cycle when the
+        labour market is tight.
+
+        Counting the compensation of employees alone understates the labour share where many people are self-employed, so
+        the International Labour Organization (ILO) adds the part of the self-employed's mixed income that pays for their
+        work, imputed from the earnings of employees with similar characteristics.
 
         For more information, see the following source:
 
@@ -1761,11 +1769,13 @@ class JobsEconomics:
 
         - Labour Income Share = (Compensation of Employees + Self Employed Labour Income) / GDP
 
-        The data is the ILO's modelled estimates (ILOSTAT, indicator LAP_2GDP_NOC_RT_A, yearly from 2004 for around
-        190 countries), GDP at basic prices less taxes on production; the latest years are estimates the ILO revises.
+        The data is the ILO's modelled estimates, yearly from 2004 for around 190 countries, with GDP at basic prices
+        less taxes on production. The latest years are estimates the ILO revises.
+
         Source: ILOSTAT, International Labour Organization, https://ilostat.ilo.org (CC BY 4.0).
 
-        See definition: https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-income-share-and-distribution/
+        See definition:
+        https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-income-share-and-distribution/
 
         Also known as: labour share, labor share of income, wage share, factor shares, labour income share.
 
@@ -1798,6 +1808,9 @@ class JobsEconomics:
         Returns:
             pd.DataFrame: The labour income share as a decimal (0.56 for 56% of GDP), indexed by year with a column per
             country.
+
+        Notes:
+        - The ILOSTAT indicator is LAP_2GDP_NOC_RT_A.
 
         As an example:
 
@@ -1859,20 +1872,17 @@ class JobsEconomics:
         Get the Misery Index of a variety of countries: the unemployment rate plus the inflation rate, a gauge of the
         economic discomfort households feel.
 
-        The unemployment rate is the annual one from the Global Macro Database (or the OECD as the source) and the
-        inflation rate the Global Macro Database's annual CPI inflation.
+        The Misery Index is the unemployment rate plus the inflation rate, a gauge of the economic discomfort households
+        feel. It was popularized by the economist Arthur Okun. A higher Misery Index indicates a more uncomfortable
+        economic climate for the average household, a lower value a more comfortable one.
 
         The formula is as follows:
 
         - Misery Index = Unemployment Rate + Inflation Rate
 
-        The Unemployment Rate and Inflation Rate are both retrieved as annual decimal fractions
-        (0.05 for 5%) whichever source is used, so they line up directly for the addition and
-        the result is itself a decimal fraction (0.0774 for a Misery Index of 7.74).
-
-        A higher Misery Index indicates a more uncomfortable economic climate for the average
-        household, while a lower value indicates a more comfortable one. It was originally
-        popularized by economist Arthur Okun.
+        The unemployment rate is the annual one of the Global Macro Database (or of the OECD as the source) and the
+        inflation rate the Global Macro Database's annual CPI inflation. Both are decimal fractions (0.05 for 5%)
+        whichever source is used, so the index is a decimal fraction as well (0.0774 for a Misery Index of 7.74).
 
         Also known as: economic discomfort index, Okun's misery index.
 
@@ -1987,29 +1997,20 @@ class JobsEconomics:
         """
         Get the labour productivity of a variety of countries: the GDP produced per hour worked.
 
-        GDP per hour worked is a measure of labour productivity. It measures how efficiently labour input is combined
-        with other factors of production and used in the production process. Labour input is defined as total hours
-        worked of all persons engaged in production. Labour productivity only partially reflects the productivity of
-        labour in terms of the personal capacities of workers or the intensity of their effort.
-
-        The ratio between the output measure and the labour input depends to a large
-        degree on the presence and/or use of other inputs (e.g. capital, intermediate
-        inputs, technical, organisational and efficiency change, economies of scale).
-
-        The level is reported in US dollars per hour worked at constant prices (currently
-        referenced to 2020), converted with Purchasing Power Parities (PPPs) so that it is
-        comparable across countries, for the total economy and on an annual basis. It is a
-        level rather than an index, so a value of 61.36 means 61.36 PPP-converted US dollars
-        of GDP produced per hour worked.
-
-        The level is the OECD's own figure (the source's calculation).
-
-        The real GDP is at constant prices in PPP-converted US dollars and the hours are the total hours worked by all
-        persons engaged in production.
+        Labour productivity is the GDP produced per hour worked. It measures how efficiently labour input is combined
+        with other factors of production and used in the production process, where labour input is the total hours worked
+        of all persons engaged in production. It only partially reflects the productivity of labour in terms of the
+        personal capacities of workers or the intensity of their effort: the ratio between output and labour input
+        depends to a large degree on the presence and use of other inputs, such as capital, intermediate inputs,
+        technical, organisational and efficiency change, and economies of scale.
 
         The formula is as follows:
 
         - Labour Productivity = Real GDP / Total Hours Worked
+
+        The OECD publishes it yearly for the total economy, as a level in US dollars per hour worked at constant prices
+        (referenced to 2020), converted with Purchasing Power Parities (PPPs) so that it is comparable across countries.
+        A value of 61.36 means 61.36 PPP-converted US dollars of GDP produced per hour worked.
 
         See definition: https://data.oecd.org/lprdty/gdp-per-hour-worked.htm
 
@@ -2044,6 +2045,9 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Labour Productivity.
+
+        Notes:
+        - The level is the OECD's own figure (the source's calculation).
 
         As an example:
 
@@ -2110,26 +2114,24 @@ class JobsEconomics:
         measure of cost pressure and competitiveness.
 
         Unit labour costs are the average cost of labour per unit of output: what an economy pays its employees for
-        producing one unit of real GDP. They link wages to productivity (see get_labour_productivity): pay rising
-        faster than output per worker raises unit labour costs, which firms either pass on in prices or absorb in
-        their margins. That makes them a measure of domestic cost pressure and, compared between countries, of cost
-        competitiveness; the European Union's macroeconomic imbalance procedure, for example, watches their growth
-        over three years.
+        producing one unit of real GDP. They link wages to productivity (see get_labour_productivity): pay rising faster
+        than output per worker raises unit labour costs, which firms either pass on in prices or absorb in their margins.
+        That makes them a measure of domestic cost pressure and, compared between countries, of cost competitiveness; the
+        European Union's macroeconomic imbalance procedure, for example, watches their growth over three years.
 
-        The OECD compiles them for the total economy, employment based, from the national
-        accounts: the compensation of employees per employee divided by real GDP per
-        person employed (OECD Compendium of Productivity Indicators). They are published
-        quarterly, seasonally adjusted, as an index with 2015 = 100 in national currency,
-        so compare their growth rather than their level between countries; the growth
-        over a lag of 4 gives the change on the same quarter a year earlier as a decimal.
-
-        The index is the OECD's own figure (the source's calculation).
+        The OECD compiles them for the total economy, employment based, from the national accounts: the compensation of
+        employees per employee divided by real GDP per person employed (OECD Compendium of Productivity Indicators).
 
         The formula is as follows:
 
         - Unit Labour Costs = (Compensation of Employees / Employees) / (Real GDP / Total Employment)
 
-        See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_PDB%40DF_PDB_ULC_Q&df[ag]=OECD.SDD.TPS
+        They are published quarterly, seasonally adjusted, as an index with 2015 = 100 in national currency, so compare
+        their growth rather than their level between countries. The growth over a lag of 4 gives the change on the same
+        quarter a year earlier as a decimal.
+
+        See definition:
+        https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_PDB%40DF_PDB_ULC_Q&df[ag]=OECD.SDD.TPS
 
         Also known as: unit labor costs, ULC, labour cost per unit of output.
 
@@ -2162,6 +2164,9 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Unit Labour Costs (index, 2015 = 100).
+
+        Notes:
+        - The index is the OECD's own figure (the source's calculation).
 
         As an example:
 
@@ -2229,19 +2234,14 @@ class JobsEconomics:
         Get the income inequality of a variety of countries: how unevenly household disposable income is spread across
         the population.
 
-        Income is defined as household disposable income in a particular year. It consists of earnings,
-        self-employment and capital income and public cash transfers; income taxes and social security contributions
-        paid by households are deducted. The income of the household is attributed to each of its members, with an
-        adjustment to reflect differences in needs for households of different sizes.
+        Income inequality describes how unevenly household disposable income is spread across the population. Income is
+        household disposable income in a particular year: earnings, self-employment and capital income and public cash
+        transfers, less the income taxes and social security contributions households pay. The income of a household is
+        attributed to each of its members, with an adjustment for the different needs of households of different sizes.
 
-        The Gini coefficient is based on the comparison of cumulative proportions of the population against
-        cumulative proportions of income they receive, and it ranges between 0 in the case of perfect equality
-        and 1 in the case of perfect inequality.
-
-        One Gini coefficient is returned per country, for the total population and on the
-        OECD's current income definition (in use since 2012). The other inequality measures
-        published alongside it in the same dataflow (the P90/P10, P90/P50 and P50/P10 decile
-        ratios, the Palma ratio and the S80/S20 quintile share) are not returned here.
+        The Gini coefficient compares the cumulative proportions of the population with the cumulative proportions of
+        income they receive. It ranges from 0 in the case of perfect equality to 1 in the case of perfect inequality. The
+        OECD publishes it per country for the total population, on its income definition in use since 2012.
 
         See definition: https://data.oecd.org/inequality/income-inequality.htm
 
@@ -2276,6 +2276,10 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Income Inequality.
+
+        Notes:
+        - The other inequality measures published alongside the Gini coefficient in the same dataflow (the P90/P10,
+          P90/P50 and P50/P10 decile ratios, the Palma ratio and the S80/S20 quintile share) are not returned.
 
         As an example:
 
@@ -2342,10 +2346,9 @@ class JobsEconomics:
         Get the population statistics of a variety of countries: the number of people who usually live in a country
         and how it grows.
 
-        Population is defined as all nationals present in, or temporarily absent from a country, and aliens
-        permanently settled in a country. This indicator shows the number of people that usually live in an area.
-        Growth rates are the annual changes in population resulting from births, deaths and net migration during the
-        year.
+        The population of a country is the number of people who usually live in it: all nationals present in, or
+        temporarily absent from, the country, and aliens permanently settled in it. Its growth is the annual change
+        resulting from births, deaths and net migration during the year.
 
         Total population includes the following:
 
@@ -2360,15 +2363,12 @@ class JobsEconomics:
             - foreign diplomatic personnel located in the country;
             - civilian aliens temporarily in the country.
 
-        Population projections are a common demographic tool. They provide a basis for other
-        statistical projections, helping governments in their decision making.
+        Population projections are a common demographic tool. They provide a basis for other statistical projections,
+        helping governments in their decision making.
 
-        By default the data comes from the Global Macro Database (GMDB), which returns a
-        single total population series per country, in millions of people. Choose the
-        OECD as the source for its series, which breaks the total down by gender,
-        giving a Population, Men and Women series for each country, and reports a plain
-        count of persons rather than millions. Both are annual, and the OECD source uses
-        the historical (observed) series rather than its projections.
+        The Global Macro Database (GMDB) publishes a single total population series per country, in millions of people.
+        The OECD breaks the total down by gender, with a Population, Men and Women series for each country, as a plain
+        count of persons. Both are annual.
 
         See definition: https://data.oecd.org/pop/population.htm
 
@@ -2411,6 +2411,10 @@ class JobsEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Population Statistics.
+
+        Notes:
+        - By default the data comes from the GMDB. The OECD source uses the historical (observed) series rather than
+          its projections.
 
         As an example:
 
@@ -2495,10 +2499,9 @@ class JobsEconomics:
         """
         Get the poverty rate of a variety of countries: the share of people whose income falls below the poverty line.
 
-        The poverty rate is the ratio of the number of people (in a given age group) whose income falls below the
-        poverty line; taken as half the median household income of the total population.
-
-        However, two countries with the same poverty rates may differ in terms of the relative income-level of the poor.
+        The poverty rate is the share of people (in a given age group) whose income falls below the poverty line, taken
+        as half the median household income of the total population. The OECD publishes it after taxes and transfers. Two
+        countries with the same poverty rate may still differ in the relative income level of the poor.
 
         See definition: https://data.oecd.org/inequality/poverty-rate.htm
 
@@ -2596,23 +2599,16 @@ class JobsEconomics:
         Get the total nonfarm payroll employment of the United States from the Bureau of Labor Statistics: the number
         of jobs outside farming, the headline jobs figure.
 
-        Nonfarm Payrolls is the headline monthly employment report and one of the most
-        closely watched real-activity indicators in macroeconomics: it counts the
-        number of paid US workers excluding farm employees, general government
-        employees, private household employees and nonprofit organization employees.
-        Sharp month-over-month changes are a core input to business-cycle dating (used
-        directly by the NBER's Business Cycle Dating Committee) and, through Okun's
-        Law, are closely tied to changes in the Unemployment Rate (see
-        `get_unemployment_rate`).
+        Nonfarm payrolls are the number of paid US workers outside farming, excluding farm employees, general government
+        employees, private household employees and nonprofit organization employees. The Bureau of Labor Statistics
+        publishes them in the headline monthly employment report, one of the most closely watched real-activity
+        indicators in macroeconomics, and FRED republishes them from 1939. Sharp month-over-month changes are a core
+        input to business-cycle dating, used directly by the NBER's Business Cycle Dating Committee, and, through Okun's
+        law, are closely tied to changes in the unemployment rate (see get_unemployment_rate).
 
-        The series is the monthly level of employment in thousands of persons, seasonally
-        adjusted, so 156857 means 156.857 million jobs -- not the monthly change that the
-        headline "jobs added" number refers to. Use the growth for that change.
-
-        Without a FRED API key the data comes from the Bureau of Labor Statistics' API,
-        which gives the same figures but only for about the last three years. The
-        full history, from 1939, comes from FRED when a FRED API key is set
-        on the Economics class.
+        The series is the monthly level of employment in thousands of persons, seasonally adjusted, so 156857 means
+        156.857 million jobs. It is not the monthly change the headline "jobs added" number refers to; the growth gives
+        that change.
 
         See definition: https://fred.stlouisfed.org/series/PAYEMS
 
@@ -2651,6 +2647,11 @@ class JobsEconomics:
         Returns:
             pd.DataFrame: A single-column ("United States") DataFrame of nonfarm payroll
             employment, in thousands of persons.
+
+        Notes:
+        - Without a FRED API key the data comes from the Bureau of Labor Statistics' API, which gives the same
+          figures but only for about the last three years. The full history, from 1939, comes from FRED when a FRED
+          API key is set on the Economics class.
 
         As an example:
 
@@ -2731,23 +2732,18 @@ class JobsEconomics:
         Get the levels of the US household survey from the Bureau of Labor Statistics: how many people are in the
         labour force, employed, unemployed and outside the labour force each month.
 
-        The household survey (Current Population Survey) asks about 60,000 households each
-        month about the work of everyone aged 16 and over. It is the source of the
-        unemployment rate, while nonfarm payrolls (see `get_nonfarm_payrolls`) come from a
-        separate survey of employers, so the two employment counts can move apart in a month.
-        The levels show what lies behind a change in the unemployment rate: a fall can come
-        from more people employed or from fewer people looking for work, who then count as
-        outside the labour force.
+        The household survey of the Bureau of Labor Statistics (the Current Population Survey) asks about 60,000
+        households each month about the work of everyone aged 16 and over. Its levels count how many people are in the
+        labour force, employed, unemployed and outside the labour force, from 1948. The labour force is the employed plus
+        the unemployed, and the unemployment rate is the unemployed divided by the labour force.
 
-        The levels are in thousands of persons, seasonally adjusted, so 170000 is 170
-        million people. The labour force is the employed plus the unemployed, and the
-        unemployment rate is the unemployed divided by the labour force. Use the growth or
-        transform="diff" for the change from month to month.
+        The survey is the source of the unemployment rate, while nonfarm payrolls (see get_nonfarm_payrolls) come from a
+        separate survey of employers, so the two employment counts can move apart in a month. The levels show what lies
+        behind a change in the unemployment rate: a fall can come from more people employed or from fewer people looking
+        for work, who then count as outside the labour force.
 
-        Without a FRED API key the data comes from the Bureau of Labor Statistics' API,
-        which gives the same figures but only for about the last three years. The
-        full history, from 1948, comes from FRED when a FRED API key is set
-        on the Economics class.
+        The levels are in thousands of persons, seasonally adjusted, so 170000 is 170 million people. The growth or the
+        difference gives the change from month to month.
 
         See definition: https://www.bls.gov/cps/definitions.htm
 
@@ -2792,6 +2788,12 @@ class JobsEconomics:
         Returns:
             pd.DataFrame: The levels in thousands of persons, a column per level ("Labour Force",
             "Employed", "Unemployed", "Not in Labour Force"), indexed by month.
+
+        Notes:
+        - Without a FRED API key the data comes from the Bureau of Labor Statistics' API, which gives the same
+          figures but only for about the last three years. The full history, from 1948, comes from FRED when a FRED
+          API key is set on the Economics class.
+        - The difference from month to month is transform="diff".
 
         As an example:
 
@@ -2949,17 +2951,15 @@ class JobsEconomics:
         Get the weekly initial claims for unemployment insurance of the United States from the Department of Labor:
         how many people newly file for unemployment benefits.
 
-        Initial Jobless Claims counts the number of individuals filing for
-        unemployment insurance for the first time in a given week. Because it is
-        reported weekly (versus Nonfarm Payrolls' monthly cadence, see
-        `get_nonfarm_payrolls`) and captures layoffs essentially in real time, it is
-        one of the most timely leading indicators of labor-market deterioration and a
-        core component of the Conference Board's Leading Economic Index. The
-        continued claims of the same report are in `get_continuing_jobless_claims`.
+        Initial jobless claims count the people filing for unemployment insurance in the United States for the first time
+        in a given week. The Department of Labor publishes them weekly, and FRED republishes them. Because they are
+        reported weekly, where nonfarm payrolls (see get_nonfarm_payrolls) are monthly, and capture layoffs essentially
+        in real time, they are one of the most timely leading indicators of labour-market deterioration and a core
+        component of the Conference Board's Leading Economic Index. The continued claims of the same report are in
+        get_continuing_jobless_claims.
 
-        Each week is dated by the Saturday it ends, the week the claims were filed. With a
-        monthly, quarterly or yearly period the weeks are combined into that period:
-        by default their average, as FRED converts its weekly series, or the
+        Each week is dated by the Saturday it ends, the week the claims were filed. On monthly, quarterly or yearly data
+        the weeks are combined into that period: by default their average, as FRED converts its weekly series, or the
         highest, lowest or last week of the period.
 
         The formula is as follows, with Claims_w the claims of week w of the N weeks ending in the month:
@@ -2968,20 +2968,6 @@ class JobsEconomics:
         - Highest Monthly Claims = max(Claims_w)
 
         The first line is the average (the default), the second the highest week.
-
-        A week belongs to the month, quarter or year its Saturday falls in, as FRED aggregates
-        the weekly series, so a month has four or five weeks. A period is only returned once
-        all of its weeks are published, so the month that is still running is left out rather
-        than shown as the average of its first weeks. The rolling, trailing, growth and lag
-        options work on the combined series, e.g. the growth over a lag of 12 on monthly data
-        gives the change on the same month a year earlier.
-
-        Without a FRED API key the data comes from the Department of Labor's weekly claims
-        report directly, which gives the same figures, although FRED adds the latest weeks
-        before the report includes them. When a FRED API key is set
-        on the Economics class, it comes from FRED.
-
-        See definition: https://fred.stlouisfed.org/series/ICSA
 
         Also known as: initial claims, new unemployment claims, jobless claims, monthly
         average of initial claims.
@@ -3027,6 +3013,16 @@ class JobsEconomics:
             pd.DataFrame: A single-column ("United States") DataFrame of initial jobless
             claims, seasonally adjusted: weekly, indexed by the Saturday each week ends, or
             per month, quarter or year.
+
+        Notes:
+        - A week belongs to the month, quarter or year its Saturday falls in, as FRED aggregates the weekly series, so
+          a month has four or five weeks. A period is only returned once all of its weeks are published, so the month
+          that is still running is left out rather than shown as the average of its first weeks.
+        - The rolling, trailing, growth and lag options work on the combined series, so the growth over a lag of 12 on
+          monthly data gives the change on the same month a year earlier.
+        - Without a FRED API key the data comes from the Department of Labor's weekly claims report directly, which
+          gives the same figures, although FRED adds the latest weeks before the report includes them. When a FRED API
+          key is set on the Economics class, it comes from FRED.
 
         As an example:
 
@@ -3084,19 +3080,17 @@ class JobsEconomics:
         Get the weekly continued claims (insured unemployment) of the United States from the Department of Labor: how
         many people keep receiving unemployment benefits.
 
-        Continued claims count the people who already receive unemployment insurance and
-        claim it for another week: the stock of insured unemployed, where initial claims
-        (see `get_initial_jobless_claims`) are the inflow. Rising continued claims with
-        steady initial claims mean that people who lose their job take longer to find a
-        new one, which is why both are read together.
+        Continued claims count the people in the United States who already receive unemployment insurance and claim it
+        for another week: the stock of insured unemployed, where initial claims (see get_initial_jobless_claims) are the
+        inflow. Rising continued claims with steady initial claims mean that people who lose their job take longer to
+        find a new one, which is why both are read together. The Department of Labor publishes them weekly, and FRED
+        republishes them.
 
-        Each week is dated by the Saturday ending the week of unemployment the claims count,
-        as FRED dates CCSA and the Department of Labor's weekly claims report does. That week
-        lies a week before the week the claims are filed, so the weekly news release
-        reports the continued claims a week behind the initial claims: a release with the
-        initial claims of the week ending November 14 gives the continued claims of the
-        week ending November 7. With a monthly, quarterly or yearly period the weeks are
-        combined into that period as in `get_initial_jobless_claims`: by default their
+        Each week is dated by the Saturday ending the week of unemployment the claims count, as FRED dates CCSA and the
+        Department of Labor's weekly claims report does. That week lies a week before the week the claims are filed, so
+        the weekly news release reports the continued claims a week behind the initial claims: a release with the initial
+        claims of the week ending November 14 gives the continued claims of the week ending November 7. On monthly,
+        quarterly or yearly data the weeks are combined into that period as for the initial claims: by default their
         average, or the highest, lowest or last week.
 
         The formula is as follows, with Claims_w the continued claims of week w of the N weeks ending in the month:
@@ -3105,17 +3099,6 @@ class JobsEconomics:
         - Highest Monthly Claims = max(Claims_w)
 
         The first line is the average (the default), the second the highest week.
-
-        A week belongs to the month, quarter or year its Saturday falls in, and a period is
-        only returned once all of its weeks are published. The rolling, trailing, growth and
-        lag options work on the combined series.
-
-        Without a FRED API key the data comes from the Department of Labor's weekly claims
-        report directly, which gives the same figures, although FRED adds the latest weeks
-        before the report includes them. When a FRED API key is set
-        on the Economics class, it comes from FRED.
-
-        See definition: https://fred.stlouisfed.org/series/CCSA
 
         Also known as: continuing claims, continued claims, insured unemployment, ongoing
         jobless claims.
@@ -3161,6 +3144,13 @@ class JobsEconomics:
             pd.DataFrame: A single-column ("United States") DataFrame of continued jobless
             claims, seasonally adjusted: weekly, indexed by the Saturday ending the week of
             unemployment, or per month, quarter or year.
+
+        Notes:
+        - A week belongs to the month, quarter or year its Saturday falls in, and a period is only returned once all
+          of its weeks are published. The rolling, trailing, growth and lag options work on the combined series.
+        - Without a FRED API key the data comes from the Department of Labor's weekly claims report directly, which
+          gives the same figures, although FRED adds the latest weeks before the report includes them. When a FRED API
+          key is set on the Economics class, it comes from FRED.
 
         As an example:
 
@@ -3218,33 +3208,22 @@ class JobsEconomics:
         Get the weekly insured unemployment rate of the United States from the Department of Labor: the continued
         claims as a share of the employment covered by unemployment insurance.
 
-        The insured unemployment rate is the continued claims (see
-        `get_continuing_jobless_claims`) as a share of the employment covered by
-        unemployment insurance. It is narrower than the unemployment rate (see
-        `get_unemployment_rate`), as it only counts the unemployed who receive state
-        unemployment insurance, but it is published weekly. It is the trigger of the
-        Extended Benefits program, which starts paying in a state once the state's insured
-        unemployment rate is high enough.
-
-        Each week is dated like the continued claims, by the Saturday ending the week of
-        unemployment, as FRED dates IURSA. With a monthly, quarterly or yearly period
-        the weeks are combined into that period as in `get_initial_jobless_claims`: by
-        default their average, or the highest, lowest or last week.
+        The insured unemployment rate is the continued claims (see get_continuing_jobless_claims) as a share of the
+        employment covered by unemployment insurance in the United States. It is narrower than the unemployment rate (see
+        get_unemployment_rate), as it only counts the unemployed who receive state unemployment insurance, but it is
+        published weekly. It is the trigger of the Extended Benefits program, which starts paying in a state once the
+        state's insured unemployment rate is high enough.
 
         The formula is as follows:
 
         - Insured Unemployment Rate = Continued Claims / Covered Employment
 
-        The Department of Labor publishes the rate in percent with one decimal, from 1971;
-        it is returned as a decimal (0.012 for 1.2%), so it moves in steps of 0.001. Covered
-        employment is updated once a quarter.
+        The Department of Labor publishes the rate weekly from 1971, in percent with one decimal, and FRED republishes
+        it. As a decimal (0.012 for 1.2%) it moves in steps of 0.001. Covered employment is updated once a quarter.
 
-        Without a FRED API key the data comes from the Department of Labor's weekly claims
-        report directly, which gives the same figures, although FRED adds the latest weeks
-        before the report includes them. When a FRED API key is set
-        on the Economics class, it comes from FRED.
-
-        See definition: https://fred.stlouisfed.org/series/IURSA
+        Each week is dated like the continued claims, by the Saturday ending the week of unemployment, as FRED dates
+        IURSA. On monthly, quarterly or yearly data the weeks are combined into that period as for the initial claims: by
+        default their average, or the highest, lowest or last week.
 
         Also known as: IUR, insured unemployment rate, covered unemployment rate.
 
@@ -3289,6 +3268,11 @@ class JobsEconomics:
             pd.DataFrame: A single-column ("United States") DataFrame of the insured
             unemployment rate as a decimal, seasonally adjusted: weekly, indexed by the
             Saturday ending the week of unemployment, or per month, quarter or year.
+
+        Notes:
+        - Without a FRED API key the data comes from the Department of Labor's weekly claims report directly, which
+          gives the same figures, although FRED adds the latest weeks before the report includes them. When a FRED API
+          key is set on the Economics class, it comes from FRED.
 
         As an example:
 
@@ -3344,18 +3328,18 @@ class JobsEconomics:
         Get the life tables Eurostat compiles yearly for the countries of the European Economic Area: the mortality of
         a population by single year of age from 0 to 95.
 
-        The last age group is 95 and over, and the tables start in 1960 for most countries. A life table describes the
-        mortality of a population: the basis of every pension, life insurance and annuity calculation, and of
-        mortality and longevity assumptions in scenario models.
+        A life table describes the mortality of a population by single year of age. It is the basis of every pension,
+        life insurance and annuity calculation, and of the mortality and longevity assumptions in scenario models.
+        Eurostat compiles life tables yearly for the countries of the European Economic Area, from age 0 to 95, where the
+        last age group is 95 and over, starting in 1960 for most countries.
 
         The measures are the probability of dying within the year (qx), the probability of surviving it (px), the
         age-specific death rate (mx), the number of survivors out of 100,000 births (lx), the number dying (dx), the
         person-years lived within the year (Lx) and above the age (Tx), and the life expectancy at the age (ex).
         Probabilities and rates are fractions; the others are counts or years.
 
-        For countries outside Europe the UN World Population Prospects
-        publish life tables for every country (bulk files at population.un.org/wpp), and the
-        Human Mortality Database long national histories (with free registration).
+        For countries outside Europe the UN World Population Prospects publish life tables for every country (bulk files
+        at population.un.org/wpp), and the Human Mortality Database long national histories (with free registration).
 
         Also known as: mortality table, qx table, survival table, actuarial table.
 

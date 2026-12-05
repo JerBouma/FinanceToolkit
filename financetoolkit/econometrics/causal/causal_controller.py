@@ -39,36 +39,38 @@ class CausalEconometrics:
         Fit an Instrumental Variables regression by Two-Stage Least Squares (2SLS): the effect of
         an endogenous ticker on the dependent ticker, isolated with instrument tickers.
 
-        The model is fitted with linearmodels' IV2SLS.
+        Instrumental variables regression estimates the effect of one variable on another where ordinary least squares
+        cannot. That happens when the regressor is endogenous: correlated with the error term, because the two
+        variables determine each other (reverse causality) or because an omitted confounder drives both. Plain OLS of
+        one on the other is then biased.
 
-        Also known as: IV, 2SLS, IV-2SLS.
+        An instrument solves this. It is a variable that moves the endogenous regressor but reaches the dependent
+        variable, if at all, only through that regressor. Two-Stage Least Squares (2SLS) uses it in two steps: the
+        first stage keeps only the part of the regressor that the instruments explain, and the second regresses the
+        dependent variable on that part, which is free of the feedback.
 
-        For more information about the method, and why plain OLS on an asset suspected of
-        reverse-causality/omitted-confounder bias against another asset is unreliable, see
-        `causal_inference_model.get_iv_2sls`.
-
-        A natural use case in a multi-asset return panel: suppose `endogenous_ticker`'s
-        return is suspected to be simultaneously determined together with
-        `dependent_ticker`'s return (e.g. two closely related assets that react to each
-        other intraday, or one asset's return partly reflects news about the other) --
-        plain OLS of one on the other is then biased. An `instrument_tickers` asset that
-        moves `endogenous_ticker` for reasons unrelated to `dependent_ticker`'s own error
-        term (e.g. a supplier/peer whose moves affect `endogenous_ticker` but only reach
-        `dependent_ticker`, if at all, THROUGH `endogenous_ticker`) allows recovering a
+        In a multi-asset return panel, two closely related assets may react to each other intraday, or one asset's
+        return may partly reflect news about the other, so their returns are determined together. A supplier or peer
+        whose moves affect the endogenous asset, but reach the dependent asset only through it, then recovers a
         cleaner estimate of the causal pass-through.
 
-        The formula is as follows:
+        The formula for the Two-Stage Least Squares estimator is as follows:
 
         - hat(X) = Z * (Z' * Z)^(-1) * Z' * X
         - hat(beta) = (hat(X)' * X)^(-1) * hat(X)' * y
         - cov(hat(beta)) = hat(sigma)^2 * (hat(X)' * hat(X))^(-1)
         - where hat(sigma)^2 = sum(t=1..n, (y_t - x_t' * hat(beta))^2) / (n - k)
 
-        Z holds a constant (when one is added), the exogenous tickers and the instruments, and X
-        the constant, the exogenous tickers and the endogenous tickers, all in `column` (Return by
-        default). The first stage fits each endogenous ticker on Z (hat(X)), the second regresses
-        y on the fitted values. The covariance is the unadjusted one with the small-sample
-        correction (linearmodels IV2SLS), with n observations and k coefficients.
+        Where Z holds a constant (when one is added), the exogenous variables and the instruments, and X the constant,
+        the exogenous variables and the endogenous variables. The first stage fits each endogenous variable on Z,
+        which gives hat(X), and the second regresses y on these fitted values. The covariance is the unadjusted one
+        with the small-sample correction, with n observations and k coefficients.
+
+        The coefficient on an endogenous variable is its estimated causal effect on the dependent variable. It is only
+        as good as the instruments: they need to move the endogenous regressor clearly and be unrelated to the error
+        term, and there must be at least as many instruments as endogenous regressors.
+
+        Also known as: IV, 2SLS, IV-2SLS.
 
         For more information, see the following book:
 
@@ -107,6 +109,10 @@ class CausalEconometrics:
 
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
+        - The model is fitted with linearmodels' IV2SLS on the column (Return by default) of every ticker.
+        - The model function causal_inference_model.get_iv_2sls explains the method in more depth, including why plain
+          OLS on an asset suspected of reverse causality or omitted-confounder bias against another asset is
+          unreliable.
 
         As an example:
 
@@ -189,40 +195,34 @@ class CausalEconometrics:
         Fit a Difference-in-Differences (DiD) regression: the effect of an event on the treated
         tickers, as their change in return beyond that of the control tickers.
 
-        Also known as: DiD, DD, difference-in-differences estimator.
+        Difference-in-Differences (DiD) estimates the effect of an event that hits one group, the treated, but not
+        another, the control, at a known date. It compares the change of the treated group from before to after the
+        event with the change of the control group over the same window. The first difference removes the normal gap
+        between the two groups and the second the move they share, such as a market-wide rally, so what remains is the
+        effect of the event.
 
-        For more information about the method, and why the `Treated x Post` interaction
-        coefficient IS the DiD treatment-effect estimate, see
-        `causal_inference_model.get_difference_in_differences`.
+        Typical events are an index-inclusion announcement, a regulatory change affecting only some companies or an
+        earnings surprise. The question is whether the treated tickers behaved differently after the event, beyond
+        both their normal average gap with the control tickers and the common market-wide move over the same before
+        and after window.
 
-        Builds a stacked (ticker, date) panel from every ticker in `treated_tickers` and
-        `control_tickers`: each observation's outcome is that ticker's return on that
-        date, `Treated` is 1 for every observation belonging to a `treated_tickers`
-        asset (regardless of date) and 0 for `control_tickers` assets, and `Post` is 1
-        for observations on or after `treatment_date` (regardless of asset). This
-        answers "did `treated_tickers` behave differently after `treatment_date`,
-        beyond both their normal average gap versus `control_tickers` and the common
-        market-wide move over that same before/after window?" -- e.g. isolating the
-        effect of an event (an index-inclusion announcement, a regulatory change
-        affecting only some tickers, an earnings surprise) that hits `treated_tickers`
-        but not `control_tickers`, at a known date.
-
-        With returns as the outcome, the `Treated x Post` coefficient is the change in the
-        average return per period after the event, not the price impact around it, which
-        is what `get_event_study` measures. The panel stacks tickers observed on the same
-        dates, whose returns are correlated, while the standard errors treat every
-        observation as independent, so the p-value tends to be too low for closely related
-        tickers. The estimate rests on parallel trends, so the first check is whether both
-        groups moved alike before the event.
-
-        The formula is as follows:
+        The formula for the Difference-in-Differences regression is as follows:
 
         - y_{i,t} = beta_0 + beta_1 * Treated_i + beta_2 * Post_t + delta * Treated_i * Post_t + epsilon_{i,t}
         - hat(delta) = (mean(y_{treated,post}) - mean(y_{treated,pre})) - (mean(y_{control,post}) - mean(y_{control,pre}))
 
-        The regression is fitted by OLS with classical standard errors on the stacked (ticker,
-        date) panel of `column` (Return by default). Treated_i is 1 for `treated_tickers` and 0
-        for the control tickers, and Post_t is 1 on or after `treatment_date` and 0 before it.
+        Where y_{i,t} is the return of ticker i on date t, Treated_i is 1 for the treated tickers and 0 for the
+        control tickers, and Post_t is 1 on or after the event date and 0 before it. The coefficient delta of the
+        Treated x Post interaction is the treatment effect, equal to the difference of the four group means in the
+        second line.
+
+        With returns as the outcome, delta is the change in the average return per period after the event, not the
+        price impact around it, which an event study measures. The estimate rests on parallel trends, so the first
+        check is whether both groups moved alike before the event. The panel stacks tickers observed on the same
+        dates, whose returns are correlated, while the standard errors treat every observation as independent, so the
+        p-value tends to be too low for closely related tickers.
+
+        Also known as: DiD, DD, difference-in-differences estimator.
 
         For more information, see the following sources:
 
@@ -260,6 +260,15 @@ class CausalEconometrics:
             pd.DataFrame: A coefficient table (Coefficient, Standard Error, t-Statistic, P-Value)
             with rows `Intercept`, `Treated`, `Post` and `Treated x Post` -- the last of
             which is the DiD treatment-effect estimate.
+
+        Notes:
+        - The regression is fitted by OLS with classical standard errors on a stacked (ticker, date) panel of the
+          column (Return by default) of every treated and control ticker. Treated is 1 for every observation of a
+          treated ticker regardless of the date, and Post is 1 for every observation on or after the treatment date
+          regardless of the ticker.
+        - Related measures: get_event_study.
+        - The model function causal_inference_model.get_difference_in_differences explains the method in more depth,
+          including why the Treated x Post coefficient is the treatment effect.
 
         As an example:
 
@@ -375,22 +384,18 @@ class CausalEconometrics:
         Estimate a Sharp Regression Discontinuity (RDD): the jump in the dependent ticker exactly
         where the running variable ticker crosses a cutoff.
 
-        Also known as: RDD, sharp RD.
+        A Regression Discontinuity Design (RDD) estimates the effect of a rule that switches on once a running
+        variable crosses a cutoff. Observations just above and just below the cutoff are alike in almost every other
+        respect, so a jump in the outcome exactly at the cutoff is attributed to crossing it. In a sharp design,
+        crossing the cutoff switches the treatment on for every observation.
 
-        For more information about the method, see
-        `causal_inference_model.get_regression_discontinuity`.
+        In markets, the running variable can be another asset or indicator whose threshold might trigger a discrete
+        change: a psychological round-number price level, an index-inclusion market-cap threshold or a policy-relevant
+        level of a macro indicator. The design fits a separate local linear regression of the dependent return on the
+        centred running variable on each side of the cutoff and reads the gap between the two fitted lines exactly at
+        the cutoff.
 
-        Treats `running_variable_ticker`'s value as the running variable that
-        (hypothetically) triggers some discrete change once it crosses `cutoff` -- e.g.
-        testing whether `dependent_ticker`'s return behaves discontinuously around a
-        round-number/threshold level of another asset or indicator (a psychological
-        price level, an index-inclusion market-cap threshold, a macro indicator's
-        policy-relevant threshold) fed in as `running_variable_ticker`. Fits separate
-        local linear regressions of `dependent_ticker`'s return on the (cutoff-centered)
-        `running_variable_ticker` value, one on each side of `cutoff`, and reports the
-        gap between the two fitted lines exactly at the cutoff.
-
-        The formula is as follows:
+        The formula for the Sharp Regression Discontinuity is as follows:
 
         - d_t = x_t - `cutoff`
         - y_t = a + b * d_t + e_t
@@ -399,12 +404,15 @@ class CausalEconometrics:
         - SE = sqrt(SE(a_right)^2 + SE(a_left)^2)
         - t = Discontinuity / SE
 
-        x_t is the running ticker's `column` (Return by default), and only the observations with
-        abs(d_t) < h are kept, with h = `bandwidth`, or half the range of x_t by default. The
-        local regression is fitted separately on each side (d_t < 0 and d_t >= 0), by
-        OLS for the uniform kernel (the default) or by WLS with the weights w_t for the triangular
-        kernel. The t-statistic follows a Student-t distribution with the two sides' residual
-        degrees of freedom combined.
+        Where x_t is the running variable, d_t its distance to the cutoff, h the bandwidth (only the observations with
+        abs(d_t) < h are kept), a and b the intercept and slope of the local regression on one side, a_right and
+        a_left the intercepts right and left of the cutoff, and w_t the weight of the triangular kernel. The
+        t-statistic follows a Student-t distribution with the two sides' residual degrees of freedom combined.
+
+        A significant discontinuity means the dependent return behaves differently once the running variable crosses
+        the cutoff, while a gap within its standard error shows no such jump.
+
+        Also known as: RDD, sharp RD.
 
         For more information, see the following papers:
 
@@ -444,6 +452,13 @@ class CausalEconometrics:
         Returns:
             pd.DataFrame: A one-column results table with the discontinuity estimate, its
             standard error/t-statistic/p-value, and the cutoff/bandwidth/sample sizes used.
+
+        Notes:
+        - x_t is the running ticker's column (Return by default), and the bandwidth h defaults to half the range of
+          x_t.
+        - Each side (d_t < 0 and d_t >= 0) is fitted by OLS for the uniform kernel (the default) or by WLS with the
+          weights w_t for the triangular kernel.
+        - The model function causal_inference_model.get_regression_discontinuity explains the method in more depth.
 
         As an example:
 
@@ -512,23 +527,19 @@ class CausalEconometrics:
         (PSM): how the dependent ticker's return differs in periods where the treatment ticker
         moves past a threshold, compared with similar periods where it does not.
 
-        The periods are matched on the covariate tickers.
+        Propensity Score Matching (PSM) estimates the effect of a treatment from observational data by comparing each
+        treated observation with an untreated one that looked alike beforehand. Rosenbaum and Rubin (1983) showed that
+        matching on a single number, the propensity score (the probability of being treated given the covariates),
+        balances those covariates just as matching on all of them would. The average gap between the matched pairs is
+        the Average Treatment effect on the Treated (ATT).
 
-        Also known as: PSM, nearest-neighbor propensity matching.
+        Here the treatment is a move of the treatment ticker past a threshold, by default a positive return, and the
+        outcome is the return of the dependent ticker. The question is whether the dependent ticker's return differs
+        in periods with such a move from what it would otherwise be, comparing only periods that look similar on the
+        covariate tickers. The periods are matched on these covariates because the treatment ticker may move in the
+        same periods or regimes that also independently affect the dependent ticker.
 
-        For more information about the method, see
-        `causal_inference_model.get_propensity_score_matching`.
-
-        Derives a binary "treatment" indicator the same way `get_binary_choice_regression`
-        derives its binary outcome: 1 if `treatment_ticker`'s return in a given period
-        exceeds the treatment threshold (0.0, i.e. a positive return, by default), else 0.
-        This lets PSM answer e.g. "on periods where `treatment_ticker` has an
-        outsized/positive move, is `dependent_ticker`'s return different than it would
-        otherwise be -- comparing only periods that LOOK similar on `covariate_tickers`
-        (to control for the possibility that `treatment_ticker` tends to move on the
-        same periods/regimes that also independently affect `dependent_ticker`)?"
-
-        The formula is as follows:
+        The formula for Propensity Score Matching is as follows:
 
         - D_t = 1 if Treatment_t > `treatment_threshold`
         - D_t = 0 if Treatment_t <= `treatment_threshold`
@@ -538,14 +549,17 @@ class CausalEconometrics:
         - ATT = sum(j=1..m, y_{treated,j} - y_{control,j}) / m
         - SE = std(y_treated - y_control) / sqrt(m)
 
-        Treatment_t is the treatment ticker's `column` (Return by default) and
-        `treatment_threshold` is 0 by default. The propensity score e(x_t) is a logit of D_t on
-        the covariate tickers plus a constant. Matching is on the logit ell_t: each treated
-        period, in order, takes the nearest unmatched control period (one-to-one, without
-        replacement) if abs(ell_treated - ell_control) <= caliper, with the default caliper
-        above (standard deviation with ddof=1). The m matched pairs give the ATT; its standard
-        error uses ddof=1 and the t-statistic a Student-t distribution with m - 1 degrees of
-        freedom.
+        Where D_t is the treatment indicator, Treatment_t the treatment ticker's return, x_t the covariates plus a
+        constant, e(x_t) the propensity score from a logit of D_t on them, ell_t the logit of that score, std(ell) its
+        standard deviation and m the number of matched pairs. Matching is on ell_t: each treated period, in order,
+        takes the nearest unmatched control period (one-to-one, without replacement) if abs(ell_treated - ell_control)
+        <= caliper.
+
+        A positive ATT means the dependent ticker returned more in treated periods than in comparable untreated ones.
+        Its t-statistic follows a Student-t distribution with m - 1 degrees of freedom. Matching only balances the
+        covariates it is given, so an influence the covariate tickers do not capture still biases the estimate.
+
+        Also known as: PSM, nearest-neighbor propensity matching.
 
         For more information, see the following papers:
 
@@ -588,6 +602,12 @@ class CausalEconometrics:
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+        - The treatment indicator is derived the same way get_binary_choice_regression derives its binary outcome: 1
+          when the treatment ticker's column (Return by default) exceeds the treatment threshold (0 by default) and 0
+          otherwise.
+        - The standard deviations of the default caliper and of the standard error use ddof=1.
+        - Related measures: get_binary_choice_regression.
+        - The model function causal_inference_model.get_propensity_score_matching explains the method in more depth.
 
         As an example:
 
@@ -663,14 +683,17 @@ class CausalEconometrics:
         of donor tickers that tracks the treated ticker before an event, with the effect of the
         event as the gap between the two after it.
 
-        When a single company or market experiences an event (an acquisition, a regulatory
-        change, an index inclusion) and there is no single obvious comparison, the synthetic
-        control builds one from the data: a weighted average of unaffected "donor" tickers,
-        with weights chosen so it tracks the treated ticker as closely as possible before the
-        event. If that pre-event fit is good, the synthetic control's path after the event
-        estimates what would have happened without it, and the gap is the estimated effect.
+        A synthetic control is a comparison unit built from the data. When a single company or market experiences an
+        event (an acquisition, a regulatory change, an index inclusion) and there is no single obvious comparison,
+        Abadie, Diamond and Hainmueller (2010) combine unaffected "donor" units into a weighted average, with weights
+        chosen so it tracks the treated unit as closely as possible before the event. If that pre-event fit is good,
+        the synthetic control's path after the event estimates what would have happened without it, and the gap
+        between the two is the estimated effect.
 
-        The formula is as follows:
+        Unlike difference-in-differences, this does not require the treated and comparison units to follow parallel
+        trends, as the synthetic control is built to match the treated unit's own pre-event path.
+
+        The formula for the Synthetic Control is as follows:
 
         - W = argmin(sum((Treated_pre - Donors_pre * W)^2))
         - Synthetic_t = Donors_t * W
@@ -678,18 +701,17 @@ class CausalEconometrics:
         - Average Treatment Effect = mean(Gap_post)
         - RMSPE Ratio = sqrt(mean(Gap_post^2)) / sqrt(mean(Gap_pre^2))
 
-        All series are the tickers' `column` (Return by default); "pre" are the dates before
-        `treatment_period` and "post" the dates from it on. The weights W are found with SLSQP,
-        subject to W >= 0 and sum(W) = 1. The p-value is the share of the treated ticker's and
-        every placebo donor's RMSPE ratios that are at least the treated ticker's ratio.
+        Where Treated is the treated series, Donors the donor series, W the donor weights, subject to W >= 0 and
+        sum(W) = 1, "pre" the dates before the event and "post" the dates from it on, and RMSPE the root mean squared
+        prediction error.
 
-        Unlike difference-in-differences, this does not require the treated and comparison
-        units to follow parallel trends, as the synthetic control is built to match the
-        treated ticker's own pre-event path. Because there is only one treated unit, the
-        p-value comes from placebo tests: the procedure is rerun with each donor as if it were
-        treated, and the treated ticker's post/pre fit ratio is compared with theirs. Matching
-        is done on the pre-event outcome path only, a common simplification of the original
-        method.
+        Because there is only one treated unit, the p-value comes from placebo tests: the procedure is rerun with each
+        donor as if it were treated, and the treated ticker's post/pre fit ratio is compared with theirs. The p-value
+        is the share of the treated ticker's and every placebo donor's RMSPE ratios that are at least the treated
+        ticker's ratio, so a low p-value means few donors show a break after the event as large as the treated
+        ticker's.
+
+        Also known as: SCM, synthetic control method.
 
         For more information about the method, see the following papers:
 
@@ -698,8 +720,6 @@ class CausalEconometrics:
         Program." Journal of the American Statistical Association, 105(490), 493-505.
         - Abadie, A. (2021). "Using Synthetic Controls: Feasibility, Data Requirements, and
         Methodological Aspects." Journal of Economic Literature, 59(2), 391-425.
-
-        Also known as: SCM, synthetic control method.
 
         Args:
             treated_ticker (str): The asset believed to be affected by an event/
@@ -734,6 +754,8 @@ class CausalEconometrics:
         construct the Toolkit with more tickers, since small donor pools give both a
         poorly-identified synthetic control and a very coarse placebo p-value (with
         `k` donors, the smallest achievable p-value is `1 / (k + 1)`).
+        - All series are the tickers' column (Return by default), and the weights W are found with SLSQP.
+        - Matching is done on the pre-event outcome path only, a common simplification of the original method.
 
         As an example:
 
@@ -810,30 +832,23 @@ class CausalEconometrics:
         Perform a market-model event study around a single event date: the return of a stock
         around an event beyond what its relation with the market explains (the abnormal return).
 
-        The method follows MacKinlay, A.C. (1997), "Event Studies in Economics and
-        Finance," Journal of Economic Literature, 35(1), 13-39 -- the canonical
-        reference and still the dominant approach used to measure the stock-price
-        impact of corporate events (earnings announcements, M&A deals, index
-        additions/deletions, dividend changes, regulatory actions, etc.).
+        An event study measures how a stock's price reacts to an event, such as an earnings announcement, a merger or
+        acquisition, an index addition or deletion, a dividend change or a regulatory action. MacKinlay (1997) is the
+        canonical reference, and the market model he describes is the dominant approach to measure the stock-price
+        impact of corporate events.
 
-        A market model (`Return_t = alpha + beta * Benchmark_Return_t + e_t`) is fit
-        via OLS over a clean "estimation window" ending `gap_days` before the event,
-        then the Abnormal Return on each day of the "event window" around the event
-        is the actual return minus the market-model-predicted expected return. These
-        are cumulated into the Cumulative Abnormal Return (CAR) -- the stock-price
-        impact attributable to the event, after stripping out what would have been
-        expected from general market movements alone -- along with a t-test of
-        whether CAR is significantly different from zero.
+        The market model describes a stock's normal return through its relation with the market. Fitted over a clean
+        estimation window that ends some time before the event, it predicts the expected return on each day of an
+        event window around the event. The abnormal return is the actual return minus that expected return, and its
+        sum over the event window, the Cumulative Abnormal Return (CAR), is the stock-price impact attributable to the
+        event after stripping out what general market movements alone would explain. A t-test shows whether the CAR
+        differs significantly from zero.
 
-        The `event_date` is the first trading day on which the news can be priced, so for
-        results released after the close it is the next trading day. The CAR runs from
-        `pre_event_days` before to `post_event_days` after it (21 trading days by default),
-        which also captures any leak ahead of the announcement. The t-test treats the
-        abnormal returns as independent and uses the residual Variance of the estimation
-        window, so a single event is weak evidence; studies average the CARs of many events
-        of the same kind.
+        The event date is the first trading day on which the news can be priced, so for results released after the
+        close it is the next trading day. The event window opens some days before it, which also captures any leak
+        ahead of the announcement.
 
-        The formula is as follows:
+        The formula for the market-model event study is as follows:
 
         - R_t = alpha + beta * R_{m,t} + epsilon_t
         - AR_t = R_t - (hat(alpha) + hat(beta) * R_{m,t})
@@ -842,15 +857,17 @@ class CausalEconometrics:
         - t = CAR / sqrt(L * hat(sigma)^2)
         - where hat(sigma)^2 = sum(hat(epsilon_t)^2) / (N - 2)
 
-        The market model is fitted by OLS on the daily `column` (Return by default) of the ticker
-        (R_t) and the Benchmark (R_{m,t}) over the `estimation_window` (250) trading days that end
-        `gap_days` (30) trading days before the event. The event window runs from
-        `pre_event_days` before to `post_event_days` after the event (10 and 10). N is the
-        number of estimation-window days and the t-statistic follows a Student-t distribution
-        with N - 2 degrees of freedom.
+        Where R_t is the stock's return, R_{m,t} the market return, alpha and beta the market model's coefficients,
+        AR_t the abnormal return on day t of the event window, L the number of days in the event window, hat(sigma)^2
+        the residual variance of the estimation window and N the number of days in the estimation window. The
+        t-statistic follows a Student-t distribution with N - 2 degrees of freedom.
 
-        Also known as: CAR analysis, abnormal returns analysis, market model event
-        study.
+        A positive CAR means the stock rose more around the event than its relation with the market explains, a
+        negative CAR that it fell more. The t-test treats the abnormal returns as independent and uses the residual
+        variance of the estimation window, so a single event is weak evidence; studies average the CARs of many events
+        of the same kind.
+
+        Also known as: CAR analysis, abnormal returns analysis, market model event study.
 
         For more information, see the following paper:
 
@@ -893,6 +910,9 @@ class CausalEconometrics:
           quarterly/yearly granularity would not be meaningful here.
         - The market/benchmark return series is the Toolkit instance's `"Benchmark"`
           column.
+        - The market model is fitted by OLS on the daily column (Return by default) of the ticker (R_t) and the
+          Benchmark (R_{m,t}) over the estimation window of 250 trading days that ends 30 trading days before the
+          event. The event window runs from 10 trading days before to 10 after the event (21 trading days) by default.
 
         As an example:
 

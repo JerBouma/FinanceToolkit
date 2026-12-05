@@ -471,8 +471,11 @@ instructions: >-
   'cf_cycle' (Christiano-Fitzgerald), chained as 'log,hp_cycle'. A table comes as {"columns": [...], "rows":
   [[...], ...]}, each row's values in the order of the columns. Read the _notes of an
   answer: they say what was left out, ignored or converted. The _sources of an answer name the publishers its data
-  comes from (such as FinancialModelingPrep or the Bank for International Settlements);
-  mention them when citing the figures. To find which tickers exist (by sector, country
+  comes from (such as FinancialModelingPrep or the Bank for International Settlements).
+  Ratios, models, technical indicators, performance, risk, econometrics, options and
+  portfolio figures are calculated by the Finance Toolkit itself from that data, which
+  _calculated_by says; cite them as calculated with the Finance Toolkit from the data of
+  the _sources, never as figures the data provider published. To find which tickers exist (by sector, country
   or exchange), use the Finance Database server. The server's prompts (company_analysis,
   financial_strength, portfolio_check, economy_check, week_ahead) list the calls of a full
   analysis in order. In any analysis: quarterly ratios take trailing=4 for a trailing
@@ -2209,7 +2212,8 @@ prompt_rules: >-
   decimals (0.041 is 4.1%). Say the period each figure covers (the fiscal quarter or year,
   the date range) and its currency; London prices are in pence (GBp). Use only figures
   the tools returned: when one is missing, say so rather than estimating it. Name the
-  publishers in _sources. Describe what the figures show and how they compare; do not
+  publishers in _sources as the source of the data and, where an answer has
+  _calculated_by, the Finance Toolkit as the one that calculated the figures. Describe what the figures show and how they compare; do not
   recommend buying or selling.
 
 prompts:

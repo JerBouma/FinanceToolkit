@@ -988,36 +988,196 @@ class Performance:
         Calculate the Beta: how strongly an asset's returns move with those of the benchmark, the
         systematic risk that diversification cannot remove.
 
-        Beta is a financial metric used to assess the systematic risk of a stock or investment in
-        relation to the overall market. It provides valuable insights into how a particular asset's
-        returns tend to move in response to fluctuations in the broader market. A stock's Beta is
-        calculated by analyzing its historical price movements and their correlation with the
-        movements of a market index, typically the benchmark index like the S&P 500.
+        Beta is the slope of an asset's returns on those of the market: the part of its risk that comes from moving
+        with the market as a whole. In the Capital Asset Pricing Model (CAPM) of Sharpe, Lintner and Mossin this is the
+        only risk that earns a premium, because the rest disappears in a diversified portfolio, so Beta sets the return
+        investors require and enters the cost of equity. The market is the benchmark, typically a broad index such as
+        the S&P 500.
 
-        The formula is as follows:
+        Beta is read against 1, the benchmark's own Beta: above 1 the asset tends to amplify market moves, below 1 to
+        dampen them, and a negative Beta means it tends to move against the market. A Beta close to zero can come from
+        a low correlation with the market rather than from low volatility, so it is worth checking both before calling a
+        stock defensive. Every estimate rests on a sample of returns and moves from one window to the next, which is
+        why the estimators differ in how they deal with estimation noise, late reactions to the market and asymmetry
+        between rising and falling markets.
 
-            - Beta = Covariance of Asset Returns and Benchmark Returns / Variance of Benchmark Returns
+        The Ordinary Least Squares Beta (OLS Beta) is the textbook Beta: the slope of the least squares regression of
+        the asset returns on the benchmark returns.
 
-        For a given period, for example monthly, this translates into the following:
+        The formula for the Ordinary Least Squares Beta is as follows:
 
-            - Beta = Monthly Covariance of Asset Returns and Benchmark Returns
-            / Monthly Variance of Benchmark Returns
+        - Beta = cov(R_a, R_m) / var(R_m)
 
-        Beta is read against 1, the benchmark's own beta: above 1 the asset tends to amplify market moves, below 1 to
-        dampen them. Each period's Beta comes from the daily returns within that period, so a yearly figure rests on
-        about 250 observations and can swing with a single turbulent month; a rolling window (for example monthly
-        returns over a rolling window of 36) gives a steadier estimate for cost of capital work. A Beta close to zero
-        can come from a low correlation with the market rather than from low volatility, so it is worth checking both
-        before calling a stock defensive.
+        Where R_a are the returns of the asset and R_m those of the benchmark over the same dates, for example the
+        daily returns within a year for a yearly Beta. Each period's Beta comes from the daily returns within that
+        period, so a yearly figure rests on about 250 observations and can swing with a single turbulent month; monthly
+        returns over a rolling window of 36 give a steadier estimate for cost of capital work. A stock that trades
+        thinly or reacts to the market a day late gets too low an Ordinary Least Squares Beta, as part of its reaction
+        falls on the next day.
+
+        The Blume Adjusted Beta pulls the Ordinary Least Squares Beta a third of the way towards 1. Blume (1971)
+        found that Betas estimated in one window drift towards 1 in the next, about a third of the way, as an extreme
+        estimate is partly noise. The adjustment forecasts that drift, and is the adjusted Beta that Bloomberg reports.
+
+        The formula for the Blume Adjusted Beta is as follows:
+
+        - Beta_Blume = 0.67 * Beta_OLS + 0.33
+
+        Where Beta_OLS is the Ordinary Least Squares Beta, the covariance of the asset and benchmark returns over the
+        variance of the benchmark returns. It suits a forecast of next year's Beta better than a description of last
+        year's, and leaves the ranking of the assets unchanged.
+
+        The Vasicek Beta shrinks the Ordinary Least Squares Beta towards the average Beta of the assets, by how
+        uncertain the estimate is. Vasicek (1973) treated the Beta of an asset as a draw from the Betas of all assets
+        (the prior) and combined it with the asset's own estimate in a Bayesian way, so a noisy estimate moves further
+        towards the average than a precise one, where the Blume Adjusted Beta moves every estimate by the same fraction.
+
+        The formula for the Vasicek Beta first takes the uncertainty of the Ordinary Least Squares Beta Beta_OLS, the
+        squared standard error SE^2 of the slope, from the residuals e_t of the regression of the asset returns R_a on
+        the benchmark returns R_m over the n dates:
+
+        - SE^2 = sum(t=1..n, e_t^2) / ((n - 2) * sum(t=1..n, (R_{m,t} - mean(R_m))^2))
+
+        It then weighs Beta_OLS against the prior mean Beta_prior by the precisions, with sigma_prior^2 the variance of
+        the prior:
+
+        - Beta_Vasicek = (sigma_prior^2 * Beta_OLS + SE^2 * Beta_prior) / (sigma_prior^2 + SE^2)
+
+        Where Beta_prior and sigma_prior^2 are the mean and the sample variance of the Ordinary Least Squares Betas of
+        the assets over the same period. A Beta estimated from few or noisy returns ends up close to the average of the
+        assets, one estimated precisely stays close to its own value.
+
+        The Dimson Beta adds the slopes on the benchmark returns of the periods before and after to the slope on the
+        same period. Dimson (1979) showed that shares that trade infrequently react to market news with a delay, so
+        their prices only catch up in later periods and the Ordinary Least Squares Beta understates their market risk;
+        summing the slopes collects the delayed part of the reaction.
+
+        The formula for the Dimson Beta starts from a multiple regression of the asset return R_{a,t} of every date t
+        on the benchmark returns R_{m,t+k} from L periods before (k = -L) to L periods after (k = L), with intercept a,
+        slopes b_k and residual e_t:
+
+        - R_{a,t} = a + sum(k=-L..L, b_k * R_{m,t+k}) + e_t
+
+        The Dimson Beta is the sum of those slopes:
+
+        - Beta_Dimson = sum(k=-L..L, b_k)
+
+        For a liquid stock the slopes on the neighbouring periods are close to zero and the Dimson Beta is close to the
+        Ordinary Least Squares Beta; a clearly higher Dimson Beta points to a delayed reaction to the market.
+
+        The Scholes-Williams Beta corrects for nonsynchronous trading as well, with three simple regressions instead of
+        one multiple regression. Scholes and Williams (1977) showed that the slopes on the previous, the same and the
+        next benchmark return, divided by one plus twice the autocorrelation of the benchmark, give a consistent Beta
+        when prices are recorded at different times than the market's.
+
+        The formula for the Scholes-Williams Beta starts from three simple slopes of the asset return R_{a,t} on the
+        benchmark return R_m of the previous, the same and the next period:
+
+        - Beta_lag = cov(R_{a,t}, R_{m,t-1}) / var(R_{m,t-1})
+        - Beta_0 = cov(R_{a,t}, R_{m,t}) / var(R_{m,t})
+        - Beta_lead = cov(R_{a,t}, R_{m,t+1}) / var(R_{m,t+1})
+
+        It adds them up and divides by one plus twice rho_m, the first-order autocorrelation of the benchmark returns:
+
+        - Beta_SW = (Beta_lag + Beta_0 + Beta_lead) / (1 + 2 * rho_m)
+
+        As with the Dimson Beta, a value clearly above the Ordinary Least Squares Beta points to a delayed reaction to
+        the market.
+
+        The Upside Beta is the Ordinary Least Squares Beta over the periods in which the benchmark rose only. Together
+        with the Downside Beta it shows whether an asset follows the market more closely in one direction than in the
+        other, which a single Beta averages away.
+
+        The formula for the Upside Beta is as follows:
+
+        - Beta_up = cov(R_a, R_m) / var(R_m)
+
+        Where R_a are the returns of the asset and R_m those of the benchmark, both taken over the periods in which the
+        benchmark return was positive only. An Upside Beta above the Downside Beta means the asset takes part in
+        rising markets more than in falling ones.
+
+        The Downside Beta is the Ordinary Least Squares Beta over the periods in which the benchmark fell only. Bawa and
+        Lindenberg (1977) built an asset pricing model on downside risk alone, and Ang, Chen and Xing (2006) found that
+        stocks that fall more with the market than they rise with it earn higher average returns, a premium for downside
+        risk that the ordinary Beta does not capture.
+
+        The formula for the Downside Beta is as follows:
+
+        - Beta_down = cov(R_a, R_m) / var(R_m)
+
+        Where R_a are the returns of the asset and R_m those of the benchmark, both taken over the periods in which the
+        benchmark return was negative only. A Downside Beta above the Upside Beta means the asset falls harder in down
+        markets than it rises in up markets. Each half holds fewer observations than the full sample, so both are
+        noisier than the Ordinary Least Squares Beta.
+
+        The Frazzini-Pedersen Beta is the Beta of the betting against beta factor of Frazzini and Pedersen (2014): a
+        correlation with the benchmark over five years times the ratio of the volatilities over one year, shrunk towards
+        1. Correlations move more slowly than volatilities, hence the longer window for the correlation, and three-day
+        returns allow for a late reaction to the market.
+
+        The formula for the Frazzini-Pedersen Beta starts from a time series Beta, the correlation rho of the
+        overlapping three-day log returns x_a and x_m of the asset and the benchmark over the last five years, times the
+        ratio of the standard deviations sigma_a and sigma_m of their daily log returns over the last year:
+
+        - Beta_TS = rho(x_a, x_m) * sigma_a / sigma_m
+
+        It then shrinks that Beta towards 1, the average Beta of all stocks, with a weight of 0.6 on the estimate:
+
+        - Beta_FP = 0.6 * Beta_TS + 0.4
+
+        Frazzini and Pedersen found that stocks with a low Beta earned more, and those with a high Beta less, than the
+        Capital Asset Pricing Model predicts, as investors who cannot borrow buy high-Beta stocks for leverage. The
+        Beta is an estimate at a date from the daily returns up to it, so it needs years of history before its first
+        value.
+
+        The Fama Beta is the Beta the asset would have if it moved perfectly with the benchmark: its total risk in units
+        of market risk. Fama (1972) used it to split a portfolio's return for selectivity into net selectivity and the
+        return the portfolio needs for being undiversified.
+
+        The formula for the Fama Beta is as follows:
+
+        - Beta_Fama = sigma_a / sigma_m
+
+        Where sigma_a and sigma_m are the standard deviations of the asset and benchmark returns over the same dates. It
+        equals the Ordinary Least Squares Beta divided by the correlation of the two, so it is never below the absolute
+        value of that Beta and is far above it for an asset with a low correlation to the market.
 
         See definition: https://en.wikipedia.org/wiki/Beta_(finance)
 
-        Also known as: market sensitivity, systematic risk, Fama beta, total risk beta.
+        For more information, see the following sources:
+
+        - Blume Adjusted Beta: Blume, M.E. (1971). "On the Assessment of Risk." Journal of Finance, 26(1), 1-10.
+        - Vasicek Beta, Frazzini-Pedersen Beta: Vasicek, O.A. (1973). "A Note on Using Cross-Sectional Information in
+        Bayesian Estimation of Security Betas." Journal of Finance, 28(5), 1233-1239.
+        - Dimson Beta: Dimson, E. (1979). "Risk Measurement When Shares Are Subject to Infrequent Trading." Journal of
+        Financial Economics, 7(2), 197-226.
+        - Scholes-Williams Beta: Scholes, M. and Williams, J. (1977). "Estimating Betas from Nonsynchronous Data."
+        Journal of Financial Economics, 5(3), 309-327.
+        - Downside Beta: Bawa, V.S. and Lindenberg, E.B. (1977). "Capital Market Equilibrium in a Mean-Lower Partial
+        Moment Framework." Journal of Financial Economics, 5(2), 189-200.
+        - Upside Beta, Downside Beta: Ang, A., Chen, J. and Xing, Y. (2006). "Downside Risk." Review of Financial
+        Studies, 19(4), 1191-1239.
+        - Frazzini-Pedersen Beta: Frazzini, A. and Pedersen, L.H. (2014). "Betting Against Beta." Journal of Financial
+        Economics, 111(1), 1-25.
+        - Fama Beta: Fama, E.F. (1972). "Components of Investment Performance." Journal of Finance, 27(3), 551-567.
+        - Fama Beta: Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition,
+        John Wiley & Sons.
+
+        Also known as:
+        - Ordinary Least Squares Beta: OLS Beta, Beta, market beta, CAPM beta, market sensitivity, systematic risk
+        - Blume Adjusted Beta: Blume Beta, adjusted Beta, Bloomberg adjusted Beta
+        - Vasicek Beta: Bayesian Beta, shrinkage Beta
+        - Dimson Beta: aggregated coefficients Beta, lead-lag Beta
+        - Scholes-Williams Beta: nonsynchronous trading Beta
+        - Upside Beta: up-market Beta, bull Beta
+        - Downside Beta: down-market Beta, bear Beta
+        - Frazzini-Pedersen Beta: betting against beta, BAB Beta
+        - Fama Beta: total risk Beta, Fama's beta
 
         Shares similar logic:
-        - empyrical, roll_alpha_beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1058
-        - PerformanceAnalytics (R), CAPM.beta: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.beta.R#L89
-        - empyrical, beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
+        - empyrical, roll_alpha_beta (Ordinary Least Squares Beta): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1058
+        - PerformanceAnalytics (R), CAPM.beta (Ordinary Least Squares Beta): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.beta.R#L89
+        - empyrical, beta (Ordinary Least Squares Beta): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
@@ -1025,21 +1185,14 @@ class Performance:
                 quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If you select
                 period = 'monthly' and set rolling to 12 you obtain the rolling 12-month Beta. At least 2. Defaults to None.
-            method (str, optional): The estimator of the Beta. Options are:
-                - "ols": the covariance over the benchmark variance (the formula above).
-                - "blume": the adjusted Beta of Bloomberg, 0.67 x OLS Beta + 0.33 (Blume, 1971, 1975).
-                - "vasicek": the OLS Beta shrunk towards the mean Beta of the tickers by the precision of
-                  each estimate (Vasicek, 1973).
-                - "dimson": the sum of the slopes on the lagged, same and leading benchmark returns
-                  (Dimson, 1979).
-                - "scholes_williams": the lagged, same and leading slopes over the benchmark's
-                  autocorrelation (Scholes and Williams, 1977).
-                - "upside" or "downside": the OLS Beta on the days the benchmark rose or fell.
-                - "fama": Fama's total risk beta, the standard deviation of the asset over that of the benchmark.
-                - "frazzini_pedersen": the correlation of overlapping three-day log returns over five years
-                  times the ratio of the daily volatilities over one year, shrunk 0.6 / 0.4 towards 1, at the
-                  end of each period (Frazzini and Pedersen, 2014).
-                Defaults to "ols".
+            method (str, optional): The estimator of the Beta. Options are: "ols" (Ordinary Least Squares Beta,
+                the covariance over the benchmark variance), "blume" (Blume Adjusted Beta, pulled a third of the
+                way towards 1), "vasicek" (Vasicek Beta, shrunk towards the mean Beta of the tickers),
+                "dimson" (Dimson Beta, the sum of the lagged, same and leading slopes), "scholes_williams"
+                (Scholes-Williams Beta, three slopes over the benchmark autocorrelation), "upside" (Upside Beta,
+                the periods the benchmark rose), "downside" (Downside Beta, the periods the benchmark fell),
+                "frazzini_pedersen" (Frazzini-Pedersen Beta, at the end of each period), "fama" (Fama Beta, the
+                ratio of the standard deviations). Defaults to "ols".
             lags (int, optional): The number of leads and lags of the Dimson Beta. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -1076,7 +1229,8 @@ class Performance:
         gets a prior mean of 1 (the market's Beta) with a variance of 0.25.
         - The upside and downside Betas show asymmetric market exposure: a stock with a downside Beta above
         its upside Beta falls harder in down markets than it rises in up markets. The benchmark's direction
-        picks the observations: upside uses the periods the benchmark rose, downside those it fell.
+        picks the observations: upside uses the periods the benchmark rose, downside those it fell. The split is
+        at a benchmark return of 0, where Ang, Chen and Xing (2006) split at the benchmark's mean return.
         - Every estimator needs at least three observations in a period (Dimson: more than the number of
         slopes plus one), otherwise the period is NaN.
         - The Frazzini-Pedersen Beta is the Beta of their betting against beta factor: Beta = 0.6 x ρ x σ_i / σ_m
@@ -2892,58 +3046,86 @@ class Performance:
         Beta explains. A positive Alpha means the investment outperformed the benchmark, a negative one
         that it underperformed.
 
-        The formula is as follows:
+        Alpha is the part of a return that the benchmark does not explain: what an investment earned above or below what
+        holding the benchmark would have given. Investors pay active managers for it, as anyone can hold the benchmark
+        cheaply, so it is the usual measure of whether stock selection or timing added value. The measures differ in what
+        they take as the return the investment should have earned: the benchmark's own return, or the return the
+        Capital Asset Pricing Model (CAPM) expects for the investment's market risk. A positive Alpha means the
+        investment outperformed on that measure, a negative one that it underperformed. One period of outperformance is
+        weak evidence of skill, as Alpha is noisy, so look at it over several periods or next to its risk (the Appraisal
+        Ratio and the Information Ratio scale it by that).
 
-        - Alpha = Asset Actual Return - Benchmark Actual Return
+        The Alpha is the plain difference between the return of an asset and that of its benchmark over the same period,
+        also called the active return. It makes no adjustment for risk: an asset with a Beta of 2 shows a large positive
+        Alpha in a rising market without any skill.
 
-        Where the actual returns are the daily returns within each period compounded, as `get_returns` gives
-        them, so the first period of the date range has a value as well.
+        The formula for the Alpha is as follows:
 
-        With the annualized method it is the Active Premium (or annualized active return) of Bacon
-        (2008) instead, one value per ticker over the whole date range. The formula for the Active
-        Premium is as follows:
+        - Alpha = R_a - R_m
 
-        - Active Premium = Asset Annualized Return - Benchmark Annualized Return
-        - Annualized Return = prod(i=1..N, 1 + Daily Return_i)^(Observations per Year / N) - 1
+        Where R_a is the return of the asset and R_m that of the benchmark over the period, each the daily returns within
+        the period compounded. Over a rolling window the Alpha is the average of that difference over the periods of the
+        window.
 
-        Where N is the number of daily returns and the observations per year are 252 (365 for a
-        ticker that trades on weekends, such as a cryptocurrency). The benchmark is annualized over
-        the dates from the first to the last return of each ticker, so a ticker listed later is
-        compared over its own history.
+        The Active Premium is the difference between the annualized return of an asset and that of its benchmark over the
+        whole date range, the annualized active return of Bacon (2008). Where the Alpha compares the returns of each
+        period, the Active Premium compares the growth rates over the full history in one number per asset, so it says by
+        how much a year the asset grew faster or slower than the benchmark.
 
-        With the Jensen method it is Jensen's Alpha (Jensen, 1968) instead, the return of each period
-        above the return the Capital Asset Pricing Model (CAPM) expects given the asset's Beta, which
-        assesses whether an investment outperformed or underperformed for its systematic risk. The
-        formula for Jensen's Alpha is as follows:
+        The formula for the Active Premium first annualizes the N daily returns R_i of each series, with q the number of
+        returns in a year:
 
-        - Jensen Alpha = Asset Actual Return - (Risk Free Rate + Beta * (Benchmark Return - Risk Free Rate))
+        - Annualized Return = prod(i=1..N, 1 + R_i)^(q / N) - 1
 
-        Where Beta is estimated from the daily returns within each period (see `get_beta`).
+        It then takes the difference of the annualized returns of the asset and the benchmark:
+
+        - Active Premium = Annualized Return_a - Annualized Return_m
+
+        Where q is 252 for a stock, or 365 for a ticker that trades on weekends such as a cryptocurrency. As it compounds
+        the returns, it is not the annualized average of the Alpha of each period: an asset can beat its benchmark in most
+        years and still show a negative Active Premium after one large loss.
+
+        The Jensen Alpha is the return of an asset above the return that the Capital Asset Pricing Model expects for its
+        Beta. Jensen (1968) introduced it to test whether mutual funds beat the market once their market risk is taken
+        into account, and found that on average they did not. Where the Alpha credits a manager for simply holding more
+        market risk in a rising market, the Jensen Alpha does not.
+
+        The formula for the Jensen Alpha is as follows:
+
+        - Jensen Alpha = R_a - (R_f + Beta * (R_m - R_f))
+
+        Where R_a is the return of the asset, R_m that of the benchmark and R_f the risk free rate over the period, and
+        Beta the slope of the asset returns on the benchmark returns from the daily returns within the period. The term in
+        parentheses is the CAPM expected return. A positive Jensen Alpha means the asset earned more than its market risk
+        alone justifies; it depends on the benchmark and on the Beta, so a poor proxy for the market or a noisy Beta
+        shifts it.
 
         See definition: https://en.wikipedia.org/wiki/Alpha_(finance) and
         https://en.wikipedia.org/wiki/Jensen%27s_alpha
 
         For more information, see the following sources:
 
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
+        - Alpha, Active Premium: Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons.
-        - Jensen, M.C. (1968). "The Performance of Mutual Funds in the Period 1945-1964." The Journal
+        - Jensen Alpha: Jensen, M.C. (1968). "The Performance of Mutual Funds in the Period 1945-1964." The Journal
         of Finance, 23(2), 389-416.
 
-        Also known as: excess return, outperformance, active return, active premium, Jensen's alpha,
-        Jensen alpha, jensens alpha, risk-adjusted excess return.
+        Also known as:
+        - Alpha: excess return, outperformance, active return, relative return
+        - Active Premium: annualized active return, annualized alpha, annualized excess return
+        - Jensen Alpha: Jensen's alpha, jensens alpha, CAPM alpha, risk-adjusted excess return
 
         Referenced against:
-        - PerformanceAnalytics (R), Return.annualized: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.annualized.R#L39
+        - PerformanceAnalytics (R), Return.annualized (Active Premium): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.annualized.R#L39
 
         Shares similar logic:
-        - PerformanceAnalytics (R), CAPM.jensenAlpha: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.jensenAlpha.R#L34
-        - empyrical, alpha: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1154
-        - empyrical, annual_return: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L408
-        - empyrical, roll_alpha_beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1058
-        - PerformanceAnalytics (R), CAPM.beta: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.beta.R#L89
-        - empyrical, beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
-        - PerformanceAnalytics (R), ActivePremium: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ActivePremium.R#L35
+        - PerformanceAnalytics (R), CAPM.jensenAlpha (Jensen Alpha): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.jensenAlpha.R#L34
+        - empyrical, alpha (Jensen Alpha): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1154
+        - empyrical, annual_return (Active Premium): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L408
+        - empyrical, roll_alpha_beta (Jensen Alpha): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1058
+        - PerformanceAnalytics (R), CAPM.beta (Jensen Alpha): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.beta.R#L89
+        - empyrical, beta (Jensen Alpha): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
+        - PerformanceAnalytics (R), ActivePremium (Active Premium): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ActivePremium.R#L35
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
@@ -2956,10 +3138,10 @@ class Performance:
             mean excess return over this many periods; with the Jensen method it is the window of the Beta,
             estimated from the period returns of the last `rolling` periods instead of from the daily
             returns within each period. Not used with the annualized method. At least 2. Defaults to None.
-            method (str, optional): The Alpha. Options are: "standard" (the difference of the returns of
-                each period), "annualized" (the Active Premium, the difference of the annualized returns
+            method (str, optional): The Alpha. Options are: "standard" (Alpha, the difference of the returns of
+                each period), "annualized" (Active Premium, the difference of the annualized returns
                 over the whole date range, one value per ticker; `period` and `rolling` are then not used),
-                "jensen" (Jensen's Alpha, the return of each period above the CAPM expected return).
+                "jensen" (Jensen Alpha, the return of each period above the CAPM expected return).
                 Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -3353,155 +3535,165 @@ class Performance:
         Calculate the Sharpe ratio: the excess return an asset earns per unit of volatility, the
         risk-adjusted return that makes assets with different risks comparable.
 
-        The Sharpe ratio is calculated as the difference between the expected return of the asset or portfolio
-        and the risk-free rate of return, divided by the standard deviation of the asset or portfolio's excess return.
-        It quantifies the amount of return generated for each unit of risk assumed, providing insights into the
-        investment's performance relative to the risk taken.
+        A risk-adjusted return puts the return of an investment next to the risk taken to earn it, so that a calm and a
+        volatile asset can be compared: a higher return is only worth more if it does not come with more than
+        proportionally more risk. Sharpe (1966) introduced the reward-to-variability ratio to rank mutual funds this way,
+        and it became the most widely quoted measure of risk-adjusted performance. It measures risk with the standard
+        deviation, which treats every return as drawn from the same normal distribution, independent of the one before.
+        Real returns are skewed, fat-tailed and often serially correlated, and a ratio estimated from a few years of data
+        is uncertain, so the variants correct the ratio for the shape of the returns, for their serial correlation or for
+        the uncertainty of the estimate.
 
-        The formula is as follows:
+        The Sharpe Ratio is the average excess return of an asset over the risk free rate divided by the standard
+        deviation of that excess return: the excess return per unit of total volatility.
 
-        - Sharpe Ratio = Excess Return / Excess Standard Deviation
+        The formula for the Sharpe Ratio is as follows:
 
-        By default one Sharpe ratio is reported per `period`, computed from the **daily**
-        excess returns falling inside that period. For a given period, for example monthly,
-        the formula is as follows:
+        - Sharpe Ratio = mean(R - R_f) / std(R - R_f)
 
-        - Sharpe Ratio = mean(Daily Excess Return) / std(Daily Excess Return)
+        Where R is the return of the asset and R_f the risk free rate over the same period, and the mean and the
+        standard deviation run over the returns of the sample, for example the daily returns within a year. A higher
+        Sharpe Ratio is a better risk-adjusted return; a negative one means the asset earned less than the risk free
+        rate. The ratio of daily returns is much smaller than the annualized figures usually quoted, by about the square
+        root of the number of returns in a year, so compare ratios on the same frequency. It penalizes upside and
+        downside volatility alike, and it can be raised by strategies that sell tail risk, whose rare large losses barely
+        show in the standard deviation of a short sample.
 
-        Where the mean and the standard deviation run over the daily excess returns within the month.
+        The Smart Sharpe Ratio of quantstats divides the Sharpe Ratio by an autocorrelation penalty, so that serially
+        correlated returns no longer flatter it. When returns are positively autocorrelated, as for the smoothed prices
+        of illiquid assets, the standard deviation of one return understates the risk of holding the asset over several
+        periods.
 
-        For a rolling period, `period` instead sets the frequency of the returns themselves
-        and the ratio is computed over a rolling window of `rolling` such returns. The formula for a
-        rolling period is as follows:
-
-        - Sharpe Ratio = mean(Excess Return) / std(Excess Return)
-
-        Where the mean and the standard deviation run over the excess returns of the window.
-
-        Note that the Risk Free Rate is already subtracted from these returns. The Toolkit's
-        risk free rate is the 10-year US Treasury yield by default, while Sharpe (1994) and the
-        Ken French factor files use a short-term Treasury bill. Initialise the Toolkit with
-        the 13-week Treasury bill as its risk free rate (the 5, 10 and 30 year yields are the other
-        choices) to use a short rate instead.
-
-        By default the result is **not annualized**: it is a per-observation Sharpe ratio, so a
-        value computed from daily returns is roughly SQRT(252) smaller than the annualized figure
-        usually quoted in the literature (SQRT(52), SQRT(12) and SQRT(4) for weekly, monthly
-        and quarterly returns respectively). Annualizing multiplies by that factor, to
-        compare against published annualized Sharpe ratios.
-
-        The plain Sharpe ratio only looks at the mean and standard deviation of returns, implicitly
-        assuming Gaussian, i.i.d. returns and ignoring how much uncertainty surrounds the estimate
-        itself. The `method` parameter selects one of five corrections for that, each keeping the
-        same excess returns and therefore the same underlying Sharpe ratio as its starting point.
-
-        The Smart Sharpe ratio of quantstats divides the Sharpe ratio by an
-        autocorrelation penalty so that serially correlated returns (whose standard deviation
-        understates the risk over several periods) no longer flatter it. The formula for the Smart
-        Sharpe ratio is as follows:
+        The formula for the Smart Sharpe Ratio is as follows:
 
         - Smart Sharpe Ratio = SR / sqrt(1 + 2 * sum(k=1..n-1, (n - k) / n * abs(rho)^k))
 
-        Where n is the number of excess returns and rho their first order autocorrelation (see
-        `performance_model.get_autocorrelation_penalty`). It is a simplification of the Sharpe ratio of Lo (2002),
-        which uses the autocorrelation at every lag rather than powers of the first one, and unlike
-        that one it is only annualized on request.
+        Where SR is the Sharpe Ratio, n the number of excess returns and rho their first-order autocorrelation, so the
+        autocorrelation at lag k is taken as rho to the power k. Without autocorrelation the penalty is 1 and the Smart
+        Sharpe Ratio equals the Sharpe Ratio; the stronger the autocorrelation, the lower it is. It simplifies the
+        correction of Lo (2002), which uses the autocorrelation at every lag rather than powers of the first one, and it
+        penalizes negative autocorrelation as well, which in fact lowers the risk over several periods.
 
-        The annualized Sharpe ratio of Lo (2002) corrects the annualization for
-        serially correlated returns. SQRT(q) * SR assumes independent returns; with
-        autocorrelated returns (smoothed prices of illiquid assets, hedge funds, momentum or
-        mean reversion) the variance of a yearly return is no longer q times the variance of
-        one return. The formula for the yearly Sharpe ratio is as follows:
+        The Lo Adjusted Sharpe Ratio is the annualized Sharpe Ratio of Lo (2002), with the annualization corrected for
+        serially correlated returns. Multiplying a Sharpe Ratio by the square root of the number of returns in a year
+        assumes independent returns; with autocorrelated returns (smoothed prices of illiquid assets and hedge funds,
+        momentum or mean reversion) the variance of a yearly return is no longer that many times the variance of one
+        return, and the usual annualization overstates or understates the ratio.
 
-        - SR(q) = eta(q) * SR
+        The formula for the Lo Adjusted Sharpe Ratio first sets the annualization factor eta(q), from the number q of
+        returns in a year and the sample autocorrelations rho_k of the excess returns at every lag k:
+
         - eta(q) = q / sqrt(q + 2 * sum(k=1..q-1, (q - k) * rho_k))
 
-        Where q is the number of observations in a year and rho_k the sample autocorrelation of
-        the excess returns at lag k. Positive autocorrelation lowers the annualized ratio below
-        SQRT(q) * SR, negative autocorrelation raises it. Sample autocorrelations at lags close
-        to the sample size rest on a handful of pairs, so the sum runs over `lags` lags and takes
-        the autocorrelations beyond them as 0. Each ρ_k is corrected for its small-sample bias
-        −(n − k) / (n · (n − 1)) (Moran, 1948), which the (q − k) weights would otherwise turn
-        into an overstated ratio on short samples, and fewer than 30 observations give NaN: a
-        week or a month of daily returns, or a rolling window below 30, so use quarterly or
-        yearly periods or a longer window. The result is always annualized.
+        It then scales the Sharpe Ratio SR of one return with that factor in place of the square root of q:
 
-        The Adjusted Sharpe Ratio (ASR, Pezier & White, 2006) penalizes (or
-        rewards) the Sharpe ratio for negative skewness and excess kurtosis using a
-        Cornish-Fisher-style expansion, so that two strategies with the same Sharpe ratio but
-        different tail shapes are no longer scored identically. The formula for the ASR is as follows:
+        - Lo Adjusted Sharpe Ratio = eta(q) * SR
 
-        - ASR = SR * (1 + S / 6 * SR - (K - 3) / 24 * SR^2)
+        Without autocorrelation eta(q) equals the square root of q. Positive autocorrelation lowers the ratio below the
+        usual annualized Sharpe Ratio and negative autocorrelation raises it. Lo found that for hedge funds with smoothed
+        returns the usual annualization overstates the Sharpe Ratio considerably. It needs a long sample, as the
+        autocorrelations at many lags are themselves estimated with error.
 
-        The Probabilistic Sharpe Ratio (PSR) is the probability that the true
-        (population) Sharpe ratio exceeds `benchmark_sharpe_ratio`, folding the skewness and
-        (non-excess) kurtosis of the underlying returns into the standard error of the Sharpe ratio
-        so that a short, lumpy sample no longer looks more convincing than it is. The formula for the
-        PSR is as follows:
+        The Adjusted Sharpe Ratio of Pezier and White (2008) corrects the Sharpe Ratio for the skewness and kurtosis of
+        the returns. An investor with an exponential utility does not only care about the mean and the variance: negative
+        skewness (large, infrequent losses) and fat tails reduce the utility of a return stream. The adjustment, a
+        Taylor expansion of that utility, lowers the ratio of a strategy with such a profile and raises that of one with
+        positive skewness, so two strategies with the same Sharpe Ratio but different tails are no longer scored alike.
+
+        The formula for the Adjusted Sharpe Ratio is as follows:
+
+        - Adjusted Sharpe Ratio = SR * (1 + S / 6 * SR - (K - 3) / 24 * SR^2)
+
+        Where SR is the Sharpe Ratio, S the skewness and K the kurtosis of the excess returns (3 for a normal
+        distribution). For normal returns it equals the Sharpe Ratio. The corrections grow with the Sharpe Ratio itself,
+        so they matter most for the high ratios of strategies that may hide tail risk, and hardly at all for a ratio of
+        daily returns.
+
+        The Probabilistic Sharpe Ratio (PSR) of Bailey and López de Prado (2012) is the probability that the true Sharpe
+        Ratio of an asset is above a benchmark Sharpe Ratio, given the length of the sample and the skewness and kurtosis
+        of the returns. A Sharpe Ratio is an estimate: a short, lumpy sample can show a high ratio by chance, and skewed,
+        fat-tailed returns make the estimate less precise than the normal distribution suggests. The PSR folds that
+        uncertainty into one number.
+
+        The formula for the Probabilistic Sharpe Ratio is as follows:
 
         - PSR(SR_star) = Phi((hat(SR) - SR_star) * sqrt(n - 1) / sqrt(1 - gamma_3 * hat(SR) + (gamma_4 - 1) / 4 *
           hat(SR)^2))
 
-        The Deflated Sharpe Ratio (DSR) is the Probabilistic Sharpe Ratio corrected
-        for the fact that a reported Sharpe ratio is often the best of many strategy variations,
-        parameter combinations, or lookback windows tried during a backtest (multiple testing /
-        selection bias / "backtest overfitting"). It estimates the Sharpe ratio one would expect to
-        observe purely by chance as the maximum of `n_trials` independent trials under the null
-        hypothesis of no skill, and uses that expected maximum as the benchmark SR_star in the
-        Probabilistic Sharpe Ratio formula instead of a naive benchmark such as 0. The formula for the
-        DSR is as follows:
+        Where hat(SR) is the observed Sharpe Ratio, SR_star the benchmark Sharpe Ratio (0 tests for any skill at all), n
+        the number of returns, gamma_3 the skewness and gamma_4 the kurtosis of the returns (3 for a normal
+        distribution), and Phi the standard normal distribution function. It is a probability between 0 and 1: close to
+        1 the Sharpe Ratio is very likely above the benchmark, near 0.5 the evidence is inconclusive and a low value
+        means the observed ratio could well be noise. It does not depend on the time scale, as long as the observed and
+        the benchmark Sharpe Ratio share it.
+
+        The Deflated Sharpe Ratio (DSR) of Bailey and López de Prado (2014) is the Probabilistic Sharpe Ratio against the
+        best Sharpe Ratio that luck alone would give among the strategies tried. A reported Sharpe Ratio is often the
+        best of many variations, parameter combinations or lookback windows tried in a backtest, and the more are tried,
+        the higher the best one is by chance even without skill (selection bias, or backtest overfitting).
+
+        The formula for the Deflated Sharpe Ratio first estimates the expected maximum Sharpe Ratio SR_star of N
+        independent trials without skill, from the variance of the Sharpe Ratios across the trials, with gamma the
+        Euler-Mascheroni constant (about 0.5772), e Euler's number and Phi_inv the inverse of the standard normal
+        distribution function:
 
         - SR_star = sqrt(Var(SR Trials)) * ((1 - gamma) * Phi_inv(1 - 1 / N) + gamma * Phi_inv(1 - 1 / (N * e)))
+
+        It then takes the Probabilistic Sharpe Ratio of the observed Sharpe Ratio against that benchmark, with the same
+        skewness, kurtosis and number of returns:
+
         - DSR = PSR(SR_star)
 
-        Where hat(SR) is the observed Sharpe ratio, S (gamma_3) is the skewness and K (gamma_4) the non-excess
-        (raw) kurtosis of the same returns, n is the number of return observations, N is `n_trials`,
-        Var(SR Trials) is the variance of the Sharpe ratios observed across those N trials,
-        gamma ≈ 0.5772 is the Euler-Mascheroni constant, Phi is the standard normal CDF and Phi_inv its
-        inverse. As the DSR is the PSR against SR_star, it is always less than or equal to the Probabilistic
-        Sharpe Ratio computed against a benchmark of 0.
-
-        This codebase does not track "N literal strategy trials" — there is no record of how many
-        parameter combinations were tried before arriving at the current Toolkit configuration. As a
-        documented approximation, `Var[SR_trials]` is estimated from the variance of an auxiliary
-        *rolling* Sharpe ratio series (see `get_sharpe_ratio` with a window) computed over a
-        `trials_window`-sized window across the full return history, and `n_trials` defaults to the
-        number of non-overlapping `trials_window`-sized windows in that return history (at least 1):
-        overlapping windows share most of their returns, so counting each of them as a trial would
-        overstate N (Bailey and Lopez de Prado, 2014). That series is built from the
-        same returns as the Sharpe ratio being deflated, so both are on the same scale: the daily
-        excess returns (the observations within each period) for the Sharpe ratio per period, and
-        the excess returns of `period` itself for a rolling Sharpe ratio. This treats each window
-        as if it were one "trial" — a reasonable proxy for how dispersed the Sharpe ratio
-        could plausibly have been under different choices, but not a substitute for passing the
-        actual number of variations tried (via `n_trials`) when that is known, since the quality of
-        the correction depends directly on it.
+        As SR_star grows with the number of trials, the DSR is never above the Probabilistic Sharpe Ratio against a
+        benchmark of 0, and the more trials, the more a backtest has to show before it is convincing. The correction is
+        only as good as the number of trials, which only the person who ran the backtest knows.
 
         See definition: https://en.wikipedia.org/wiki/Sharpe_ratio
 
-        Also known as: risk-adjusted return, reward-to-variability ratio. The variants are also
-        known as the Pezier and White Adjusted Sharpe Ratio (ASR), the Sharpe ratio significance
-        probability (PSR) and the backtest overfitting or selection-bias-adjusted Sharpe ratio (DSR).
+        For more information, see the following sources:
+
+        - Sharpe Ratio: Sharpe, W.F. (1966). "Mutual Fund Performance." Journal of Business, 39(1), 119-138.
+        - Sharpe Ratio: Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
+        - Smart Sharpe Ratio, Lo Adjusted Sharpe Ratio: Lo, A.W. (2002). "The Statistics of Sharpe Ratios." Financial
+        Analysts Journal, 58(4), 36-52.
+        - Lo Adjusted Sharpe Ratio: Moran, P.A.P. (1948). "Some Theorems on Time Series: II. The Significance of the
+        Serial Correlation Coefficient." Biometrika, 35(3/4), 255-260.
+        - Lo Adjusted Sharpe Ratio: Newey, W.K. and West, K.D. (1994). "Automatic Lag Selection in Covariance Matrix
+        Estimation." Review of Economic Studies, 61(4), 631-653.
+        - Adjusted Sharpe Ratio: Pezier, J. and White, A. (2008). "The Relative Merits of Alternative Investments in
+        Passive Portfolios." Journal of Alternative Investments, 10(4), 37-49.
+        - Probabilistic Sharpe Ratio: Bailey, D.H. and López de Prado, M. (2012). "The Sharpe Ratio Efficient
+        Frontier." Journal of Risk, 15(2), 3-44.
+        - Deflated Sharpe Ratio: Bailey, D.H. and López de Prado, M. (2014). "The Deflated Sharpe Ratio: Correcting for
+        Selection Bias, Backtest Overfitting, and Non-Normality." Journal of Portfolio Management, 40(5), 94-107.
+
+        Also known as:
+        - Sharpe Ratio: SR, reward-to-variability ratio, risk-adjusted return
+        - Smart Sharpe Ratio: smart Sharpe, autocorrelation-penalized Sharpe ratio
+        - Lo Adjusted Sharpe Ratio: Lo Sharpe ratio, Lo annualized Sharpe ratio, autocorrelation-adjusted Sharpe ratio
+        - Adjusted Sharpe Ratio: ASR, Pezier-White adjusted Sharpe ratio, skewness and kurtosis adjusted Sharpe ratio
+        - Probabilistic Sharpe Ratio: PSR, Sharpe ratio significance probability
+        - Deflated Sharpe Ratio: DSR, selection-bias-adjusted Sharpe ratio, backtest overfitting Sharpe ratio
 
         Referenced against:
-        - quantstats, smart_sharpe (with get_autocorrelation_penalty): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1000
-        - quantstats, autocorr_penalty: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L875
-        - quantstats, probabilistic_sortino_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1404
-        - quantstats, probabilistic_adjusted_sortino_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1434
+        - quantstats, smart_sharpe (Smart Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1000
+        - quantstats, autocorr_penalty (Smart Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L875
+        - quantstats, probabilistic_sortino_ratio (Probabilistic Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1404
+        - quantstats, probabilistic_adjusted_sortino_ratio (Probabilistic Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1434
 
         Shares similar logic:
-        - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
-        - quantstats, rolling_sharpe: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1030
-        - PerformanceAnalytics (R), SharpeRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/SharpeRatio.R#L80
-        - empyrical, sharpe_ratio: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L652
-        - quantstats, sharpe: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L938
-        - PerformanceAnalytics (R), AdjustedSharpeRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AdjustedSharpeRatio.R#L35
-        - quantstats, probabilistic_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1297
-        - quantstats, probabilistic_sharpe_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1369
-        - PerformanceAnalytics (R), ProbSharpeRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ProbSharpeRatio.R#L47
-        - RiskLabAI, probabilistic_sharpe_ratio: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/probabilistic_sharpe_ratio.py#L16
-        - ffn, calc_deflated_sharpe_ratio: https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L3077
-        - ffn, calc_expected_max_sharpe: https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L3048
+        - PerformanceAnalytics (R), Return.excess (Sharpe Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
+        - quantstats, rolling_sharpe (Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1030
+        - PerformanceAnalytics (R), SharpeRatio (Sharpe Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/SharpeRatio.R#L80
+        - empyrical, sharpe_ratio (Sharpe Ratio): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L652
+        - quantstats, sharpe (Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L938
+        - PerformanceAnalytics (R), AdjustedSharpeRatio (Adjusted Sharpe Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AdjustedSharpeRatio.R#L35
+        - quantstats, probabilistic_ratio (Probabilistic Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1297
+        - quantstats, probabilistic_sharpe_ratio (Probabilistic Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1369
+        - PerformanceAnalytics (R), ProbSharpeRatio (Probabilistic Sharpe Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ProbSharpeRatio.R#L47
+        - RiskLabAI, probabilistic_sharpe_ratio (Probabilistic Sharpe Ratio): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/probabilistic_sharpe_ratio.py#L16
+        - ffn, calc_deflated_sharpe_ratio (Deflated Sharpe Ratio): https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L3077
+        - ffn, calc_expected_max_sharpe (Deflated Sharpe Ratio): https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L3048
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
@@ -3511,15 +3703,16 @@ class Performance:
             period = 'monthly' and set rolling to 12 you obtain the rolling 12-month Sharpe Ratio.
             At least 2. Defaults to None, which calculates the Sharpe ratio within each period.
             method (str, optional): Which Sharpe ratio to calculate, as described above. Options are:
-                "standard" (the Sharpe ratio), "smart" (the Smart Sharpe ratio), "lo" (the annualized Sharpe
-                ratio of Lo), "adjusted" (the Adjusted Sharpe Ratio), "probabilistic" (the Probabilistic
-                Sharpe Ratio), "deflated" (the Deflated Sharpe Ratio). Defaults to "standard".
+                "standard" (Sharpe Ratio), "smart" (Smart Sharpe Ratio, with an autocorrelation penalty), "lo"
+                (Lo Adjusted Sharpe Ratio, always annualized), "adjusted" (Adjusted Sharpe Ratio, for skewness and
+                kurtosis), "probabilistic" (Probabilistic Sharpe Ratio, a probability), "deflated" (Deflated
+                Sharpe Ratio, a probability). Defaults to "standard".
             benchmark_sharpe_ratio (float, optional): The hypothesized or benchmark Sharpe ratio
             (SR*) to test the observed Sharpe ratio against. Only used when method="probabilistic".
             It is a per-observation Sharpe ratio, or an annualized one when annualize=True.
             Defaults to 0.0, i.e. testing whether the strategy has any skill at all above doing nothing.
             trials_window (int, optional): The window size of the auxiliary rolling Sharpe ratio
-            series that approximates `Var[SR_trials]` and the default `n_trials`, see above. Only
+            series that approximates `Var[SR_trials]` and the default `n_trials`, see the Notes. Only
             used when method="deflated". It counts observations of the returns the Sharpe ratio is
             computed from: daily (or intraday) observations for the Sharpe ratio per period, and
             observations of `period` when `rolling` is set. Defaults to None, which uses, per ticker,
@@ -3572,12 +3765,33 @@ class Performance:
             these are probabilities between 0 and 1 rather than ratios.
 
         Notes:
+        - By default one Sharpe ratio is reported per `period`, computed from the daily excess returns within that
+        period. With `rolling`, `period` sets the frequency of the returns themselves and the ratio is computed over
+        a rolling window of `rolling` such returns.
+        - The result is not annualized by default: it is a per-observation Sharpe ratio, so a value computed from
+        daily returns is roughly SQRT(252) smaller than the annualized figure usually quoted (SQRT(52), SQRT(12) and
+        SQRT(4) for weekly, monthly and quarterly returns). `annualize` multiplies by that factor.
+        - The Lo Adjusted Sharpe Ratio sums the autocorrelations over `lags` lags and takes those beyond them as 0,
+        as sample autocorrelations at lags close to the sample size rest on a handful of pairs. Each ρ_k is
+        corrected for its small-sample bias −(n − k) / (n · (n − 1)) (Moran, 1948), which the (q − k) weights
+        would otherwise turn into an overstated ratio on short samples. Fewer than 30 observations give NaN: a week or a
+        month of daily returns, or a rolling window below 30, so use quarterly or yearly periods or a longer
+        window. The result is always annualized.
+        - The Deflated Sharpe Ratio needs the variance of the Sharpe ratios of the trials and their number, which
+        the Toolkit has no record of. As an approximation, the variance is that of an auxiliary rolling Sharpe ratio
+        over a `trials_window`-sized window across the full return history, built from the same returns as the
+        Sharpe ratio being deflated (the daily excess returns for the Sharpe ratio per period, the excess returns of
+        `period` for a rolling one). `n_trials` defaults to the number of non-overlapping `trials_window`-sized
+        windows (at least 1), as overlapping windows share most of their returns and counting each as a trial would
+        overstate N (Bailey and López de Prado, 2014). Pass `n_trials` whenever the number of variations tried is
+        known, as the quality of the correction depends directly on it.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the daily risk free rate spread over the
         bars of a day. Without intraday data a single day holds one return, so the result is empty and logs why.
         - The method retrieves historical data and calculates the Sharpe ratio for each asset in the Toolkit instance.
-        - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default; initialise the
-        Toolkit with the 13-week Treasury bill as its risk free rate for the short-term rate Sharpe (1994) uses.
+        - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default, while Sharpe
+        (1994) and the Ken French factor files use a short-term Treasury bill; initialise the Toolkit with the 13-week
+        Treasury bill as its risk free rate (the 5, 10 and 30 year yields are the other choices) for a short rate.
         - The Adjusted, Probabilistic and Deflated Sharpe Ratios use the **non-excess (raw)** kurtosis
         convention, i.e. a Normal distribution has a kurtosis of 3, not 0, the non-excess kurtosis of
         `risk_model.get_kurtosis`.
@@ -3816,93 +4030,120 @@ class Performance:
         downside deviation, the standard deviation of the returns below the target, which suits
         investors who are primarily concerned with the downside of their investments.
 
-        The formula is as follows:
+        Investors do not mind returns that are higher than expected, yet the standard deviation in the Sharpe ratio
+        counts them as risk just as much as losses. Sortino and van der Meer (1991) argued that risk is the chance of
+        falling short of a target, the minimum acceptable return, and measured it with the downside deviation, which
+        only counts the returns below that target. Dividing the excess return by the downside deviation gives a
+        risk-adjusted return that rewards an asset whose volatility lies mostly on the upside. Here the target is the
+        risk free rate, so the returns below it are the negative excess returns. The variants correct the ratio for
+        serially correlated returns, scale it to compare with the Sharpe ratio, or turn it into the probability that it
+        is above zero.
 
-        - Sortino Ratio = Excess Return / Downside Deviation
-        - Downside Deviation = sqrt(sum(i=1..N, min(Excess Return_i, 0)^2) / N)
+        The Sortino Ratio is the average excess return of an asset over the risk free rate divided by the downside
+        deviation of that excess return: the excess return per unit of downside risk.
 
-        Where N is the *total* number of observations, not just the negative ones, following
-        Sortino & Price (1994). By default one Sortino ratio is reported per `period`,
-        computed from the **daily** excess returns falling inside that period. For a given
-        period, for example monthly, the formula is as follows:
+        The formula for the Sortino Ratio first takes the downside deviation, the root mean square of the excess returns
+        R - R_f below zero, where the returns above zero count as zero but still count towards the number of returns N:
 
-        - Sortino Ratio = mean(Daily Excess Return) / Downside Deviation
+        - Downside Deviation = sqrt(sum(i=1..N, min(R_i - R_f, 0)^2) / N)
 
-        Where the mean and the Downside Deviation run over the daily excess returns within the month.
+        It then divides the average excess return by it:
 
-        For a rolling period, `period` instead sets the frequency of the returns themselves
-        and the ratio is computed over a rolling window of `rolling` such returns. The formula for a
-        rolling period is as follows:
+        - Sortino Ratio = mean(R - R_f) / Downside Deviation
 
-        - Sortino Ratio = mean(Excess Return) / Downside Deviation
+        Where R is the return of the asset and R_f the risk free rate over the same period, for example the daily returns
+        within a year. A higher Sortino Ratio is a better return for the downside risk taken; for symmetric returns it is
+        about the square root of 2 times the Sharpe ratio, so a Sortino Ratio well above that points to returns skewed to
+        the upside. A sample with few returns below zero gives a small, imprecise downside deviation, and a sample
+        without any has no Sortino Ratio at all.
 
-        Where the mean and the Downside Deviation run over the excess returns of the window.
+        The Smart Sortino Ratio of quantstats divides the Sortino Ratio by the autocorrelation penalty that also gives
+        the Smart Sharpe Ratio, so that serially correlated returns no longer flatter it. Positively autocorrelated
+        returns, as for the smoothed prices of illiquid assets, make the risk of one return understate that of holding
+        the asset over several periods.
 
-        Note that the Risk Free Rate is already subtracted from these returns. It is the Toolkit's
-        risk free rate, the 10-year US Treasury yield by default; initialise the Toolkit with
-        the 13-week Treasury bill as its risk free rate for a short-term rate instead.
-
-        A period needs at least two observations for a Sortino ratio, with a single one the ratio
-        would only show its sign, so such periods are left out.
-
-        As with the Sharpe Ratio, the result is **not annualized** by default: it is a
-        per-observation ratio, roughly SQRT(252), SQRT(52), SQRT(12) or SQRT(4) smaller than the
-        annualized figure for daily, weekly, monthly or quarterly returns respectively. Annualizing
-        multiplies by that factor.
-
-        The `method` parameter selects a variant of the same ratio.
-
-        The Smart Sortino ratio of quantstats is the Sortino ratio divided by the
-        autocorrelation penalty that also gives the Smart Sharpe ratio, so that serially
-        correlated returns no longer flatter it (see `performance_model.get_autocorrelation_penalty`).
-        The formula for the Smart Sortino ratio is as follows:
+        The formula for the Smart Sortino Ratio is as follows:
 
         - Smart Sortino Ratio = Sortino Ratio / sqrt(1 + 2 * sum(k=1..n-1, (n - k) / n * abs(rho)^k))
 
-        Where n is the number of excess returns and rho their first order autocorrelation.
+        Where n is the number of excess returns and rho their first-order autocorrelation, so the autocorrelation at lag
+        k is taken as rho to the power k. Without autocorrelation the penalty is 1 and the Smart Sortino Ratio equals the
+        Sortino Ratio; the stronger the autocorrelation, the lower it is.
 
-        The adjusted Sortino ratio is the Sortino ratio divided by SQRT(2), as Jack Schwager proposed to make it
-        comparable with the Sharpe ratio: for symmetric returns the downside deviation is about
-        1 / SQRT(2) times the standard deviation, so the plain Sortino ratio is about SQRT(2)
-        times the Sharpe ratio.
+        The Adjusted Sortino Ratio is the Sortino Ratio divided by the square root of 2, as Jack Schwager proposed to make
+        it comparable with the Sharpe ratio: for symmetric returns the downside deviation is about 1 / SQRT(2) times the
+        standard deviation, so the Sortino Ratio is about SQRT(2) times the Sharpe ratio.
 
-        The probabilistic Sortino ratio and the probabilistic adjusted Sortino ratio are the probability that the
-        true Sortino (or adjusted Sortino) ratio is above 0, with the standard error of the Probabilistic Sharpe Ratio
-        of Bailey and López de Prado (2012) applied to it, as quantstats does. The formula for these is as follows:
+        The formula for the Adjusted Sortino Ratio is as follows:
 
-        - PSR = Phi(SoR * sqrt(n - 1) / sqrt(1 - gamma_3 * SoR + (gamma_4 - 1) / 4 * SoR^2))
+        - Adjusted Sortino Ratio = Sortino Ratio / sqrt(2)
 
-        Where SoR is the per-observation (adjusted) Sortino ratio, gamma_3 the skewness and gamma_4 the non-excess
-        kurtosis of the excess returns, n their number and Phi the standard normal distribution. That standard error was
-        derived for the Sharpe ratio; for the Sortino ratio it has no formal justification and is an approximation, so
-        read the probability as indicative.
+        Where the Sortino Ratio is the average excess return divided by the downside deviation. An Adjusted Sortino Ratio
+        above the Sharpe ratio of the same returns points to returns skewed to the upside, one below it to returns skewed
+        to the downside.
+
+        The Probabilistic Sortino Ratio is the probability that the true Sortino Ratio of an asset is above zero, with the
+        standard error of the Probabilistic Sharpe Ratio of Bailey and López de Prado (2012) applied to it, as quantstats
+        does. It weighs the observed ratio against the length of the sample and the skewness and kurtosis of the returns.
+
+        The formula for the Probabilistic Sortino Ratio is as follows:
+
+        - PSoR = Phi(SoR * sqrt(n - 1) / sqrt(1 - gamma_3 * SoR + (gamma_4 - 1) / 4 * SoR^2))
+
+        Where SoR is the Sortino Ratio of one return, n the number of excess returns, gamma_3 their skewness, gamma_4
+        their kurtosis (3 for a normal distribution) and Phi the standard normal distribution function. Close to 1 the
+        Sortino Ratio is very likely positive, near 0.5 the evidence is inconclusive. That standard error was derived for
+        the Sharpe ratio; for the Sortino ratio it has no formal justification, so read the probability as indicative.
+
+        The Probabilistic Adjusted Sortino Ratio is the same probability for the Adjusted Sortino Ratio, the Sortino
+        Ratio divided by the square root of 2, as quantstats defines it.
+
+        The formula for the Probabilistic Adjusted Sortino Ratio is as follows:
+
+        - PASoR = Phi(ASoR * sqrt(n - 1) / sqrt(1 - gamma_3 * ASoR + (gamma_4 - 1) / 4 * ASoR^2))
+
+        Where ASoR is the Adjusted Sortino Ratio of one return, n the number of excess returns, gamma_3 their skewness,
+        gamma_4 their kurtosis (3 for a normal distribution) and Phi the standard normal distribution function. The
+        smaller ratio gives a probability closer to 0.5 than the Probabilistic Sortino Ratio of the same returns, and like
+        it, it is an approximation to read as indicative.
 
         See definition: https://en.wikipedia.org/wiki/Sortino_ratio
 
         For more information, see the following sources:
 
-        - Sortino, F.A., & Price, L.N. (1994). "Performance Measurement in a Downside Risk
+        - Sortino Ratio: Sortino, F.A. and van der Meer, R. (1991). "Downside Risk." Journal of Portfolio Management,
+        17(4), 27-31.
+        - Sortino Ratio: Sortino, F.A., & Price, L.N. (1994). "Performance Measurement in a Downside Risk
         Framework." Journal of Investing, 3(3), 59-64.
-        - Bailey, D.H., & López de Prado, M. (2012). "The Sharpe Ratio Efficient Frontier."
-        Journal of Risk, 15(2), 3-44.
+        - Smart Sortino Ratio: Lo, A.W. (2002). "The Statistics of Sharpe Ratios." Financial Analysts Journal, 58(4),
+        36-52.
+        - Probabilistic Sortino Ratio, Probabilistic Adjusted Sortino Ratio: Bailey, D.H., & López de Prado, M. (2012).
+        "The Sharpe Ratio Efficient Frontier." Journal of Risk, 15(2), 3-44.
+
+        Also known as:
+        - Sortino Ratio: downside risk-adjusted return, downside Sharpe ratio
+        - Smart Sortino Ratio: smart Sortino, autocorrelation-penalized Sortino ratio
+        - Adjusted Sortino Ratio: Schwager adjusted Sortino ratio, Sortino over square root of 2
+        - Probabilistic Sortino Ratio: PSoR, Sortino ratio significance probability
+        - Probabilistic Adjusted Sortino Ratio: probabilistic adjusted Sortino
 
         Referenced against:
-        - quantstats, smart_sortino (with get_autocorrelation_penalty): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1158
-        - quantstats, adjusted_sortino: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1258
-        - quantstats, probabilistic_sortino_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1404
-        - quantstats, probabilistic_adjusted_sortino_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1434
-        - quantstats, autocorr_penalty: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L875
+        - quantstats, smart_sortino (Smart Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1158
+        - quantstats, adjusted_sortino (Adjusted Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1258
+        - quantstats, probabilistic_sortino_ratio (Probabilistic Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1404
+        - quantstats, probabilistic_adjusted_sortino_ratio (Probabilistic Adjusted Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1434
+        - quantstats, autocorr_penalty (Smart Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L875
 
         Shares similar logic:
-        - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
-        - quantstats, rolling_sortino: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1188
-        - PerformanceAnalytics (R), SortinoRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/SortinoRatio.R#L48
-        - empyrical, sortino_ratio: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L727
-        - quantstats, sortino: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1085
-        - quantstats, probabilistic_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1297
-        - quantstats, probabilistic_sharpe_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1369
-        - PerformanceAnalytics (R), ProbSharpeRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ProbSharpeRatio.R#L47
-        - RiskLabAI, probabilistic_sharpe_ratio: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/probabilistic_sharpe_ratio.py#L16
+        - PerformanceAnalytics (R), Return.excess (Sortino Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
+        - quantstats, rolling_sortino (Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1188
+        - PerformanceAnalytics (R), SortinoRatio (Sortino Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/SortinoRatio.R#L48
+        - empyrical, sortino_ratio (Sortino Ratio): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L727
+        - quantstats, sortino (Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1085
+        - quantstats, probabilistic_ratio (Probabilistic Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1297
+        - quantstats, probabilistic_sharpe_ratio (Probabilistic Sortino Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1369
+        - PerformanceAnalytics (R), ProbSharpeRatio (Probabilistic Sortino Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ProbSharpeRatio.R#L47
+        - RiskLabAI, probabilistic_sharpe_ratio (Probabilistic Sortino Ratio): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/probabilistic_sharpe_ratio.py#L16
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
@@ -3912,9 +4153,10 @@ class Performance:
             the Sortino ratio is calculated over a rolling window of this many periods across the
             full return history instead of per `period`. At least 2. Defaults to None.
             method (str, optional): Which Sortino ratio to calculate, as described above. Options are:
-                "standard" (the Sortino ratio), "smart" (the Smart Sortino ratio), "adjusted" (divided by
-                SQRT(2)), "probabilistic" (the probabilistic Sortino ratio), "probabilistic_adjusted" (the
-                probabilistic adjusted Sortino ratio). Defaults to "standard".
+                "standard" (Sortino Ratio), "smart" (Smart Sortino Ratio, with an autocorrelation penalty),
+                "adjusted" (Adjusted Sortino Ratio, divided by SQRT(2)), "probabilistic" (Probabilistic Sortino
+                Ratio, a probability), "probabilistic_adjusted" (Probabilistic Adjusted Sortino Ratio, a
+                probability). Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -3945,6 +4187,16 @@ class Performance:
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the daily risk free rate spread over the
         bars of a day. Without intraday data a single day holds one return, so the result is empty and logs why.
+        - By default one Sortino ratio is reported per `period`, computed from the daily excess returns within that
+        period. With `rolling`, `period` sets the frequency of the returns themselves and the ratio is computed over
+        a rolling window of `rolling` such returns. A period needs at least two observations for a Sortino ratio,
+        with a single one the ratio would only show its sign, so such periods are left out.
+        - The downside deviation divides by the total number of observations, not only the negative ones, following
+        Sortino and Price (1994): it is the root mean square distance below 0, not the standard deviation of the
+        negative excess returns around their own mean.
+        - As with the Sharpe ratio, the result is not annualized by default: it is a per-observation ratio, roughly
+        SQRT(252), SQRT(52), SQRT(12) or SQRT(4) smaller than the annualized figure for daily, weekly, monthly or
+        quarterly returns. `annualize` multiplies by that factor.
         - The method retrieves historical data and calculates the Sortino ratio for each asset in the Toolkit instance.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
@@ -9641,46 +9893,77 @@ class Performance:
         (residual, unsystematic) standard deviation left over from the CAPM regression
         that produced that Alpha.
 
-        Jensen's Alpha (see `get_alpha` with the Jensen method) measures how much return a manager
-        generated above what CAPM would predict given the asset's Beta. However, a large
-        Alpha achieved with wildly noisy, unpredictable residual returns is far less
-        attractive than the same Alpha achieved consistently. The Appraisal Ratio
-        normalizes Alpha by that noise (the "specific risk" not explained by market
-        exposure), giving a Sharpe-ratio-like measure of stock-picking or timing skill per
-        unit of idiosyncratic risk taken.
+        The Jensen Alpha measures how much an asset returned above what the Capital Asset Pricing Model (CAPM) expects for
+        its Beta, but not how much risk was taken to earn it: a large Alpha from wildly noisy bets is worth less than the
+        same Alpha earned consistently, and an Alpha from a high Beta position is less impressive than one from a low Beta
+        position. Scaling the Jensen Alpha by a measure of risk makes managers with different risks comparable. The
+        measures differ in the risk they divide by: the specific risk the market does not explain, the Beta, or the
+        systematic risk.
 
-        The formula is as follows:
+        The Appraisal Ratio of Treynor and Black (1973) is the Jensen Alpha divided by the specific risk, the standard
+        deviation of the residuals of the CAPM regression. Treynor and Black showed that the weight an investor should
+        give an actively managed position next to the market portfolio is proportional to its Alpha over its residual
+        variance, and that the squared Sharpe ratio of the resulting portfolio is that of the market plus the squared
+        Appraisal Ratio of the active position.
 
-        - Appraisal Ratio = Jensen Alpha / Residual Standard Deviation
-        - CAPM Residual = Asset Excess Return - Beta * Benchmark Excess Return
+        The formula for the Appraisal Ratio first takes the residuals of the CAPM regression, the excess returns of the
+        asset R_a - R_f that its Beta to the benchmark excess returns R_m - R_f does not explain:
 
-        Where the Residual Standard Deviation is the standard deviation of the pointwise
-        CAPM regression residuals, reusing the exact same CAPM regression formula as `get_alpha` with the
-        Jensen method.
+        - CAPM Residual = (R_a - R_f) - Beta * (R_m - R_f)
 
-        Bacon (2008) scales Jensen's Alpha by two other risk measures as well, which `method`
-        selects. The formula for these is as follows:
+        It then divides the Jensen Alpha by the standard deviation of those residuals:
+
+        - Appraisal Ratio = Jensen Alpha / std(CAPM Residual)
+
+        Where R_a is the return of the asset, R_m that of the benchmark, R_f the risk free rate, Beta the slope of the
+        asset returns on the benchmark returns and the Jensen Alpha the return of the asset above R_f + Beta * (R_m -
+        R_f). It is the information ratio of the CAPM regression: the Alpha per unit of the risk taken to earn it. A
+        higher Appraisal Ratio is a better use of specific risk; it depends on the benchmark, which sets both the Alpha
+        and the residuals.
+
+        The Modified Jensen Alpha is the Jensen Alpha per unit of Beta, one of the ways Bacon (2008) scales the Jensen
+        Alpha by risk. Where the Appraisal Ratio divides by the risk the market does not explain, the Modified Jensen
+        Alpha divides by the exposure to the market itself, so it compares the Alpha of managers who take different
+        amounts of market risk.
+
+        The formula for the Modified Jensen Alpha is as follows:
 
         - Modified Jensen Alpha = Jensen Alpha / Beta
-        - Alternative Jensen Alpha = Jensen Alpha / (Beta * Benchmark Volatility)
 
-        Where Beta * Benchmark Volatility is the systematic risk, with the benchmark volatility the
-        standard deviation of its daily returns within the period scaled to the period, or of its
-        returns over the rolling window.
+        Where the Jensen Alpha is the return of the asset above the CAPM expected return R_f + Beta * (R_m - R_f), with
+        R_f the risk free rate and R_m the return of the benchmark, and Beta the slope of the asset returns on the
+        benchmark returns. It is only meaningful for a clearly positive Beta: with a Beta close to zero it becomes very
+        large, and a negative Beta flips its sign.
+
+        The Alternative Jensen Alpha is the Jensen Alpha per unit of systematic risk, the Beta times the volatility of the
+        benchmark, the other way Bacon (2008) scales the Jensen Alpha by risk. It measures the market risk in the unit of
+        a return, the volatility the asset takes on through its Beta.
+
+        The formula for the Alternative Jensen Alpha is as follows:
+
+        - Alternative Jensen Alpha = Jensen Alpha / (Beta * sigma_m)
+
+        Where the Jensen Alpha is the return of the asset above the CAPM expected return R_f + Beta * (R_m - R_f), with
+        R_f the risk free rate and R_m the return of the benchmark, Beta the slope of the asset returns on the benchmark
+        returns and sigma_m the standard deviation of the benchmark returns. Like the Modified Jensen Alpha it is only
+        meaningful for a clearly positive Beta.
 
         See definition: https://en.wikipedia.org/wiki/Information_ratio
 
         For more information, see the following sources:
 
-        - Treynor, J.L., & Black, F. (1973). "How to Use Security Analysis to Improve Portfolio
+        - Appraisal Ratio: Treynor, J.L., & Black, F. (1973). "How to Use Security Analysis to Improve Portfolio
         Selection." Journal of Business, 46(1), 66-86.
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
-        2nd edition, John Wiley & Sons, p. 77.
+        - Modified Jensen Alpha, Alternative Jensen Alpha: Bacon, C.R. (2008). "Practical Portfolio Performance
+        Measurement and Attribution." 2nd edition, John Wiley & Sons, p. 77.
 
-        Also known as: Treynor-Black Appraisal Ratio.
+        Also known as:
+        - Appraisal Ratio: Treynor-Black Appraisal Ratio, Treynor-Black ratio, information ratio of the CAPM regression
+        - Modified Jensen Alpha: modified Jensen's alpha, modified appraisal ratio, Jensen's alpha per unit of Beta
+        - Alternative Jensen Alpha: alternative Jensen's alpha, alternative appraisal ratio
 
         Referenced against:
-        - PerformanceAnalytics (R), AppraisalRatio (modified, alternative): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AppraisalRatio.R#L45
+        - PerformanceAnalytics (R), AppraisalRatio (Modified Jensen Alpha, Alternative Jensen Alpha): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AppraisalRatio.R#L45
 
         Shares similar logic:
         - PerformanceAnalytics (R), CAPM.jensenAlpha: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.jensenAlpha.R#L34
@@ -9689,7 +9972,7 @@ class Performance:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
         - PerformanceAnalytics (R), CAPM.beta: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.beta.R#L89
         - empyrical, beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
-        - PerformanceAnalytics (R), AppraisalRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AppraisalRatio.R#L45
+        - PerformanceAnalytics (R), AppraisalRatio (Appraisal Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AppraisalRatio.R#L45
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
@@ -9700,9 +9983,9 @@ class Performance:
             across the full return history instead of per `period`, the residuals of each window from
             the regression over that window (see `performance_model.get_appraisal_ratio`).
             At least 3. Defaults to None.
-            method (str, optional): The ratio, as described above. Options are: "appraisal" (Jensen's Alpha
-                per unit of residual risk), "modified" (Jensen's Alpha per unit of Beta), "alternative"
-                (Jensen's Alpha per unit of systematic risk). Defaults to "appraisal".
+            method (str, optional): The ratio, as described above. Options are: "appraisal" (Appraisal Ratio,
+                the Jensen Alpha per unit of residual risk), "modified" (Modified Jensen Alpha, per unit of Beta),
+                "alternative" (Alternative Jensen Alpha, per unit of systematic risk). Defaults to "appraisal".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -10357,55 +10640,67 @@ class Performance:
         market before it rose and lowered it before it fell, with the Treynor-Mazuy or the
         Henriksson-Merton model.
 
-        Jensen's Alpha and Beta from a plain CAPM regression cannot distinguish
-        stock-picking skill (selectivity) from market-timing skill (shifting exposure
-        ahead of market moves). Both models add a timing term in the benchmark excess
-        return to the regression.
+        A manager can beat the market in two ways: by picking securities that do better than their market risk predicts
+        (selectivity), or by holding more market risk before the market rises and less before it falls (market timing).
+        A plain regression of the excess returns on those of the benchmark, which gives the Jensen Alpha and the Beta,
+        cannot tell the two apart: successful timing makes the Beta move with the market, which the single slope averages
+        away and partly shifts into the Alpha. A market timing model adds a term to that regression that picks up a Beta
+        that is higher in rising markets than in falling ones. Its Alpha then measures selectivity, and the timing term
+        measures timing ability.
 
-        The Treynor-Mazuy model adds a quadratic term: a manager
-        who successfully increases (decreases) market exposure ahead of up (down) markets
-        will show a return profile that curves upward as a function of the benchmark
-        return, captured by a positive quadratic coefficient (Gamma). The formula is as follows:
+        The Treynor-Mazuy Model of Treynor and Mazuy (1966) adds the square of the benchmark excess return to the
+        regression. A manager who raises the market exposure ahead of rising markets and lowers it ahead of falling ones
+        earns a return that curves upwards as a function of the market return, like a call option on the market, and the
+        quadratic term captures that curvature.
+
+        The formula for the Treynor-Mazuy Model is as follows:
 
         - Excess Return = Alpha + Beta * Benchmark Excess Return + Gamma * Benchmark Excess Return^2 + Residuals
 
-        Gamma > 0 indicates positive market-timing ability; Gamma <= 0 indicates no
-        timing ability.
+        Where the Excess Return is the return of the asset above the risk free rate, the Benchmark Excess Return that of
+        the benchmark, and Alpha, Beta and Gamma the coefficients of the least squares regression. A Gamma above 0 points
+        to market timing ability, the larger the more; a Gamma of 0 or below to none. Treynor and Mazuy found evidence of
+        timing in only one of the 57 mutual funds they studied. A fund that holds options or stocks with option-like
+        returns shows a positive Gamma without any timing, so read it next to the holdings.
 
-        The Henriksson-Merton model models timing as a piecewise
-        (rather than quadratic) change in Beta: a "down-market" Beta and an "up-market" Beta.
-        The formula is as follows:
+        The Henriksson-Merton Model of Henriksson and Merton (1981) models timing as a switch between two Betas, one for
+        falling and one for rising markets, rather than a Beta that moves continuously with the market. It suits a
+        manager who makes a call on the direction of the market and chooses between a high and a low exposure.
 
-        - Excess Return = Alpha + Beta * Benchmark Excess Return +
-          Up Market Beta * max(Benchmark Excess Return, 0) + Residuals
+        The formula for the Henriksson-Merton Model is as follows:
 
-        Beta is the "down-market" Beta (the portfolio's market exposure when the
-        benchmark excess return is negative), and Beta + Up Market Beta is the
-        "up-market" Beta. Up Market Beta > 0 indicates positive market-timing ability;
-        Up Market Beta <= 0 indicates no timing ability.
+        - Excess Return = Alpha + Beta * Benchmark Excess Return + Up Market Beta * max(Benchmark Excess Return, 0) +
+          Residuals
+
+        Where the Excess Return is the return of the asset above the risk free rate, the Benchmark Excess Return that of
+        the benchmark, and Alpha, Beta and Up Market Beta the coefficients of the least squares regression. Beta is the
+        exposure in falling markets and Beta + Up Market Beta the exposure in rising markets. An Up Market Beta above 0
+        points to market timing ability, as the exposure is higher when the market rises; one of 0 or below to none.
+        The timing term has the shape of an option payoff: a successful timer's return behaves like a position in the
+        benchmark with a put option on it.
 
         For more information, see the following sources:
 
-        - Treynor, J., & Mazuy, K. (1966). "Can Mutual Funds Outguess the Market?" Harvard
+        - Treynor-Mazuy Model: Treynor, J., & Mazuy, K. (1966). "Can Mutual Funds Outguess the Market?" Harvard
         Business Review, 44(4), 131-136.
-        - Henriksson, R.D., & Merton, R.C. (1981). "On Market Timing and Investment
-        Performance II: Statistical Procedures for Evaluating Forecasting Skills." Journal of
-        Business, 54(4), 513-533.
+        - Henriksson-Merton Model: Henriksson, R.D., & Merton, R.C. (1981). "On Market Timing and Investment
+        Performance II: Statistical Procedures for Evaluating Forecasting Skills." Journal of Business, 54(4), 513-533.
 
-        Also known as: Treynor-Mazuy quadratic timing model, TM model, Henriksson-Merton
-        piecewise timing model, HM model, market timing regression.
+        Also known as:
+        - Treynor-Mazuy Model: Treynor-Mazuy quadratic timing model, TM model, quadratic market timing regression
+        - Henriksson-Merton Model: Henriksson-Merton piecewise timing model, HM model, dual Beta market timing model
 
         Shares similar logic:
-        - PerformanceAnalytics (R), MarketTiming (TM): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MarketTiming.R#L52
-        - PerformanceAnalytics (R), MarketTiming (HM): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MarketTiming.R#L52
+        - PerformanceAnalytics (R), MarketTiming (Treynor-Mazuy Model): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MarketTiming.R#L52
+        - PerformanceAnalytics (R), MarketTiming (Henriksson-Merton Model): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MarketTiming.R#L52
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
                 quarterly=True, otherwise "yearly".
-            method (str, optional): The timing model. Options are: "treynor_mazuy" (the quadratic timing term,
-                Gamma), "henriksson_merton" (the piecewise timing term, Up Market Beta). Defaults to
-                "treynor_mazuy".
+            method (str, optional): The timing model. Options are: "treynor_mazuy" (Treynor-Mazuy Model, the
+                quadratic timing term Gamma), "henriksson_merton" (Henriksson-Merton Model, the piecewise timing
+                term Up Market Beta). Defaults to "treynor_mazuy".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -10896,56 +11191,84 @@ class Performance:
         Test whether the Sharpe ratio of each asset differs from that of the benchmark: is the difference in
         risk-adjusted return more than the estimation error of two Sharpe ratios measured on the same dates?
 
-        Two Sharpe ratios measured over a year of daily returns are both estimates, and because the two assets
-        move together their errors are correlated, which a comparison of two separate standard errors ignores.
-        Jobson and Korkie (1981) derived the standard error of the difference for jointly normal returns, which
-        Memmel (2003) corrected. Ledoit and Wolf (2008) showed that this test is unreliable when returns have fat
-        tails or are serially correlated, as daily returns usually are, and replaced its standard error with a
-        heteroskedasticity and autocorrelation consistent (HAC) one by the delta method.
+        Two Sharpe ratios measured over a year of daily returns are both estimates, and because two assets in the same
+        market move together, their estimation errors are correlated. Comparing the two separate standard errors ignores
+        that correlation, so a test of whether two Sharpe ratios differ needs the standard error of their difference,
+        measured on the same dates. The null hypothesis is that the two true Sharpe ratios are equal; a low p-value
+        rejects it, and the sign of the Sharpe Difference says which of the two is higher. With a year of daily returns
+        the standard error of a Sharpe ratio is large, so a difference has to be large to be significant.
 
-        The formulas are as follows, with n the number of dates both have an excess return:
+        The Jobson-Korkie-Memmel Test (JKM test) is the test of Jobson and Korkie (1981) with the correction of Memmel
+        (2003): the standard error of the difference of two Sharpe ratios for independent, jointly normal returns. Jobson
+        and Korkie derived that standard error by the delta method; Memmel found an error in their formula and gave the
+        corrected one, which is the one in use.
+
+        The formula for the Jobson-Korkie-Memmel Test is as follows:
 
         - z = (SR_a - SR_b) / sqrt((2 - 2 * rho + (SR_a^2 + SR_b^2 - 2 * SR_a * SR_b * rho^2) / 2) / n)
-        - z = Delta / sqrt(G' * Psi * G / n)
-        - Delta = mu_a / sqrt(gamma_a - mu_a^2) - mu_b / sqrt(gamma_b - mu_b^2)
-        - where c_a = (gamma_a - mu_a^2)^(3 / 2)
-        - where c_b = (gamma_b - mu_b^2)^(3 / 2)
-        - Psi = n / (n - 4) * (Gamma_0 + sum(j=1..L, (1 - j / (L + 1)) * (Gamma_j + Gamma_j')))
-        - Gamma_j = sum(t=j+1..n, y_t * y(t-j)') / n
         - P Value = 2 * (1 - Phi(abs(z)))
 
-        The first z line is the test of Memmel (2003), the second that of Ledoit and Wolf (2008). G is the
-        gradient of Delta = f(v) in the four moments, G = (gamma_a / c_a, −gamma_b / c_b, −mu_a / (2 * c_a),
-        mu_b / (2 * c_b)), and y_t = (r_a(t) − mu_a, r_b(t) − mu_b, r_a(t)² − gamma_a, r_b(t)² − gamma_b) the
-        moment conditions of date t.
+        Where SR_a and SR_b are the Sharpe ratios of one return of the asset and the benchmark (the mean excess return
+        over its standard deviation), rho the correlation of their excess returns, n the number of dates both have an
+        excess return and Phi the standard normal distribution function. The more the two move together, the smaller
+        the standard error and the easier a difference is to detect. It assumes independent normal returns, and Ledoit
+        and Wolf (2008) showed that it rejects too often when returns have fat tails or are serially correlated, as daily
+        returns usually are.
 
-        Where SR is the Sharpe ratio of one observation (mean over standard deviation with n - 1 in the denominator,
-        of the daily excess returns, as `get_sharpe_ratio` before annualizing), rho the correlation of the two excess
-        returns, mu and gamma the means of the excess returns and of their squares, Psi the Bartlett (Newey-West)
-        estimate of their long-run covariance with L lags and Phi the standard normal distribution. A low p-value
-        (e.g. below 0.05)
-        means the Sharpe ratios differ significantly; a positive Sharpe Difference that the asset's Sharpe ratio is
-        the higher one.
+        The Ledoit-Wolf Test of Ledoit and Wolf (2008) replaces that standard error with a heteroskedasticity and
+        autocorrelation consistent (HAC) one, so that it stays valid for fat-tailed and serially correlated returns. It
+        works from four moments of the two excess return series, their means and the means of their squares, and gets the
+        standard error of the difference by the delta method from the long-run covariance of those moments.
 
-        For more information about the method, see the following papers:
+        The formula for the Ledoit-Wolf Test starts from the difference Delta of the two Sharpe ratios, written in the
+        means mu_a and mu_b of the excess returns of the asset and the benchmark and the means gamma_a and gamma_b of
+        their squares:
 
-        - Jobson, J.D. and Korkie, B.M. (1981). "Performance Hypothesis Testing with the Sharpe and Treynor
-        Measures." Journal of Finance, 36(4), 889-908.
-        - Memmel, C. (2003). "Performance Hypothesis Testing with the Sharpe Ratio." Finance Letters, 1, 21-23.
-        - Ledoit, O. and Wolf, M. (2008). "Robust Performance Hypothesis Testing with the Sharpe Ratio." Journal
-        of Empirical Finance, 15(5), 850-859.
-        - Newey, W.K., & West, K.D. (1987). "A Simple, Positive Semi-Definite, Heteroskedasticity and
+        - Delta = mu_a / sqrt(gamma_a - mu_a^2) - mu_b / sqrt(gamma_b - mu_b^2)
+
+        The delta method needs the gradient G of Delta in those four moments, G = (gamma_a / c_a, -gamma_b / c_b, -mu_a /
+        (2 * c_a), mu_b / (2 * c_b)), with c_a and c_b the cubed standard deviations:
+
+        - c_a = (gamma_a - mu_a^2)^(3 / 2)
+        - c_b = (gamma_b - mu_b^2)^(3 / 2)
+
+        The moment conditions of date t, y_t = (r_a(t) - mu_a, r_b(t) - mu_b, r_a(t)^2 - gamma_a, r_b(t)^2 - gamma_b),
+        with r_a and r_b the excess returns, give the autocovariances Gamma_j at lag j over the n dates, and their
+        weighted sum over L lags the long-run covariance Psi (the Bartlett kernel of Newey and West, 1987):
+
+        - Gamma_j = sum(t=j+1..n, y_t * y(t-j)') / n
+        - Psi = n / (n - 4) * (Gamma_0 + sum(j=1..L, (1 - j / (L + 1)) * (Gamma_j + Gamma_j')))
+
+        The test statistic divides the difference by its standard error, and the p-value follows from the standard normal
+        distribution function Phi:
+
+        - z = Delta / sqrt(G' * Psi * G / n)
+        - P Value = 2 * (1 - Phi(abs(z)))
+
+        For independent, normal returns both tests estimate the same standard error as the sample grows; with fat tails
+        or serial correlation only the Ledoit-Wolf Test keeps the chance of a false rejection at the chosen level.
+
+        For more information, see the following sources:
+
+        - Jobson-Korkie-Memmel Test: Jobson, J.D. and Korkie, B.M. (1981). "Performance Hypothesis Testing with the
+        Sharpe and Treynor Measures." Journal of Finance, 36(4), 889-908.
+        - Jobson-Korkie-Memmel Test: Memmel, C. (2003). "Performance Hypothesis Testing with the Sharpe Ratio." Finance
+        Letters, 1, 21-23.
+        - Jobson-Korkie-Memmel Test, Ledoit-Wolf Test: Ledoit, O. and Wolf, M. (2008). "Robust Performance Hypothesis
+        Testing with the Sharpe Ratio." Journal of Empirical Finance, 15(5), 850-859.
+        - Ledoit-Wolf Test: Newey, W.K., & West, K.D. (1987). "A Simple, Positive Semi-Definite, Heteroskedasticity and
         Autocorrelation Consistent Covariance Matrix." Econometrica, 55(3), 703-708.
 
-        Also known as: Jobson-Korkie test, Memmel test, Ledoit-Wolf test, Sharpe ratio equality test, Sharpe ratio
-        significance test.
+        Also known as:
+        - Jobson-Korkie-Memmel Test: JKM test, Jobson-Korkie test, Memmel test, Sharpe ratio equality test
+        - Ledoit-Wolf Test: robust Sharpe ratio test, HAC Sharpe ratio test, Sharpe ratio significance test
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
                 "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
                 quarterly=True, otherwise "yearly".
-            method (str, optional): The test. Options are: "memmel" (the Jobson-Korkie test with Memmel's
-                correction), "ledoit_wolf" (the HAC test of Ledoit and Wolf). Defaults to "memmel".
+            method (str, optional): The test. Options are: "memmel" (Jobson-Korkie-Memmel Test, for independent
+                normal returns), "ledoit_wolf" (Ledoit-Wolf Test, with a HAC standard error). Defaults to "memmel".
             lags (int, optional): The number of lags L in the Newey-West covariance, only used when
                 method="ledoit_wolf". Defaults to None, which uses the Newey and West (1994) rule
                 floor(4 * (n / 100)^(2/9)), 4 for a year of daily returns.
@@ -10965,6 +11288,9 @@ class Performance:
         - The tests use the daily excess returns within each period, as `get_sharpe_ratio` does; the daily
         period needs intraday data (initialise the Toolkit with an intraday period). A period with fewer than five
         shared dates is NaN.
+        - The Jobson-Korkie-Memmel Test takes the Sharpe ratio of one observation, the mean over the standard
+        deviation with n - 1 in the denominator of the daily excess returns, as `get_sharpe_ratio` gives it before
+        annualizing.
         - The Ledoit-Wolf Sharpe Difference uses standard deviations with 1 / n, as the delta method of Ledoit
         and Wolf (2008) does, so it is a factor √((n − 1) / n) from the Memmel one.
         - Ledoit and Wolf (2008) use a prewhitened Quadratic Spectral kernel and also propose a studentized bootstrap;
@@ -12929,52 +13255,143 @@ class Performance:
         Calculate the price momentum and reversal signals of the asset pricing literature: each ticker's return over
         a window of past months, or its average return in the same calendar month of earlier years.
 
-        Stocks that rose most over the past year, leaving out the most recent month, kept outperforming over the
-        next months (momentum, Jegadeesh and Titman, 1993), while the winners of the last month (Jegadeesh, 1990)
-        and of the three to five years before the last (De Bondt and Thaler, 1985) underperformed (reversal).
-        Novy-Marx (2012) found that the return of months 12 to 7 drives most of the momentum, and Heston and Sadka
-        (2008) that a stock's return in a calendar month repeats in that month of later years (seasonality), while
-        its return in the other months reverses.
+        Past returns predict future returns across stocks in a pattern that depends on the horizon. Stocks that rose most
+        over the past year kept outperforming over the next months (momentum), while the winners of the last month and
+        of the years before the last one tended to underperform (reversal), and a stock's return in a calendar month
+        tends to repeat in that month of later years (seasonality). These patterns are among the most studied anomalies
+        of the asset pricing literature, as the Capital Asset Pricing Model does not explain them. Each signal is a
+        stock's return over a window of past months, counted back from month t, the month the signal predicts. They are
+        cross-sectional signals: they rank stocks against each other in the same month, so compare the tickers with each
+        other rather than a ticker with its own past, and read a signal as a tilt in expected returns, not a forecast for
+        one stock.
 
-        With month t the month the signal predicts, the month after the last one used, the formula is as follows:
+        The Twelve-Minus-One Momentum is the return over the past twelve months leaving out the most recent one, the
+        momentum signal of Jegadeesh and Titman (1993) and of the momentum factor of Carhart (1997). The last month is
+        left out because returns over a single month tend to reverse, which would work against the momentum of the year.
 
-        - Return(a, b) = prod(m=b..a, 1 + R_{t-m}) - 1
-        - Momentum_{12,2} = Return(12, 2)
-        - Momentum_{6,2} = Return(6, 2)
-        - Intermediate Momentum = Return(12, 7)
-        - Short Term Reversal = Return(1, 1)
-        - Medium Term Reversal = Return(18, 13)
-        - Long Term Reversal = Return(60, 13)
+        The formula for the Twelve-Minus-One Momentum is as follows:
+
+        - Momentum_{12,2} = prod(m=2..12, 1 + R_{t-m}) - 1
+
+        Where R_{t-m} is the return of the month m months before month t, so the signal compounds months t-12 to t-2.
+        Stocks with a high value tended to outperform those with a low value over the next three to twelve months
+        (Jegadeesh and Titman, 1993).
+
+        The Six-Minus-One Momentum is the return over the past six months leaving out the most recent one, the
+        six-month formation period that Jegadeesh and Titman (1993) studied next to the twelve-month one.
+
+        The formula for the Six-Minus-One Momentum is as follows:
+
+        - Momentum_{6,2} = prod(m=2..6, 1 + R_{t-m}) - 1
+
+        Where R_{t-m} is the return of the month m months before month t, so the signal compounds months t-6 to t-2. It
+        responds faster to a change in trend than the Twelve-Minus-One Momentum, at the cost of more noise.
+
+        The Intermediate Momentum is the return over months 12 to 7 before month t, the first half of the momentum year.
+        Novy-Marx (2012) found that this intermediate horizon, rather than the recent past, drives most of the
+        profitability of momentum strategies: stocks that rose six to twelve months ago kept outperforming more reliably
+        than those that rose in the last six months.
+
+        The formula for the Intermediate Momentum is as follows:
+
+        - Intermediate Momentum = prod(m=7..12, 1 + R_{t-m}) - 1
+
+        Where R_{t-m} is the return of the month m months before month t, so the signal compounds months t-12 to t-7.
+        Next to the Six-Minus-One Momentum it shows whether a stock's momentum comes from the earlier or the later part
+        of the year.
+
+        The Short-Term Reversal is the return of the most recent month. Jegadeesh (1990) found that monthly returns are
+        negatively correlated with the return of the month before: last month's losers tend to outperform last month's
+        winners in the next month.
+
+        The formula for the Short-Term Reversal is as follows:
+
+        - Short Term Reversal = R_{t-1}
+
+        Where R_{t-1} is the return of the month before month t. A high value predicts a lower return next month, so the
+        signal works in the opposite direction from momentum; trading it turns a portfolio over every month, so its
+        costs weigh heavily.
+
+        The Medium-Term Reversal is the return over months 18 to 13 before month t, the half year before the momentum
+        year, as defined in the open source asset pricing signals of Chen and Zimmermann (2022), which build it on the
+        overreaction of De Bondt and Thaler (1985).
+
+        The formula for the Medium-Term Reversal is as follows:
+
+        - Medium Term Reversal = prod(m=13..18, 1 + R_{t-m}) - 1
+
+        Where R_{t-m} is the return of the month m months before month t, so the signal compounds months t-18 to t-13. A
+        high value is expected to predict a lower return, as the gains from beyond the momentum year begin to reverse.
+
+        The Long-Term Reversal is the return over months 60 to 13 before month t, the four years before the momentum
+        year. De Bondt and Thaler (1985) found that the stocks that lost most over three to five years outperformed the
+        biggest winners over the following years, as investors overreact to a long series of good or bad news.
+
+        The formula for the Long-Term Reversal is as follows:
+
+        - Long Term Reversal = prod(m=13..60, 1 + R_{t-m}) - 1
+
+        Where R_{t-m} is the return of the month m months before month t, so the signal compounds months t-60 to t-13. A
+        high value predicts a lower return; De Bondt and Thaler found much of the effect in January, and the signal needs
+        five years of monthly returns before its first value.
+
+        The Return Seasonality is a stock's average return in the same calendar month of earlier years. Heston and Sadka
+        (2008) found that a stock that did well in a calendar month tends to do well in that month again, for as long as
+        twenty years, a pattern that is not driven by the size, industry or earnings announcements of the stock.
+
+        The formula for the Return Seasonality is as follows:
+
         - Seasonal = sum(k=K_1..K_2, R_{t-12k}) / (K_2 - K_1 + 1)
+
+        Where R_{t-12k} is the return of the month exactly k years before month t and K_1 and K_2 are the first and last
+        year back, years 2 to 5 in Heston and Sadka's main result. A high value predicts a higher return in month t.
+
+        The Off-Season Return is a stock's average return in the other months of the same years, all months of years
+        K_1 to K_2 back except the same calendar month. Heston and Sadka (2008) found that, unlike the same-month return,
+        these returns predict the opposite: a reversal.
+
+        The formula for the Off-Season Return is as follows:
+
         - Off Season = (sum(m=12 * K_1 - 11..12 * K_2, R_{t-m}) - Seasonal * (K_2 - K_1 + 1)) / (11 * (K_2 - K_1 + 1))
 
-        Where R_{t-m} is the monthly return of month t-m, so Return(a, b) compounds months t-a to t-b, and
-        (K_1, K_2) are the first and last year of `years`. The Seasonal signal averages the returns of the same
-        calendar month in those years and the Off Season signal the returns of the other months of those years.
-        The value of a month is the signal at its end, which predicts the next month's return.
+        Where R_{t-m} is the return of the month m months before month t, K_1 and K_2 the first and last year back, and
+        Seasonal the Return Seasonality over the same years, whose months are taken out of the sum. A high value predicts
+        a lower return in month t.
 
         For more information, see the following sources:
 
-        - Jegadeesh, N. and Titman, S. (1993). "Returns to Buying Winners and Selling Losers: Implications for Stock
-          Market Efficiency." The Journal of Finance, 48(1), 65-91.
-        - Jegadeesh, N. (1990). "Evidence of Predictable Behavior of Security Returns." The Journal of Finance,
-          45(3), 881-898.
-        - Novy-Marx, R. (2012). "Is Momentum Really Momentum?" Journal of Financial Economics, 103(3), 429-453.
-        - De Bondt, W.F.M. and Thaler, R. (1985). "Does the Stock Market Overreact?" The Journal of Finance, 40(3),
-          793-805.
-        - Heston, S.L. and Sadka, R. (2008). "Seasonality in the Cross-Section of Stock Returns." Journal of
-          Financial Economics, 87(2), 418-445.
-        - Chen, A.Y. and Zimmermann, T. (2022). "Open Source Cross-Sectional Asset Pricing." Critical Finance
-          Review, 11(2), 207-264.
+        - Twelve-Minus-One Momentum, Six-Minus-One Momentum: Jegadeesh, N. and Titman, S. (1993). "Returns to Buying
+        Winners and Selling Losers: Implications for Stock Market Efficiency." The Journal of Finance, 48(1), 65-91.
+        - Twelve-Minus-One Momentum: Carhart, M.M. (1997). "On Persistence in Mutual Fund Performance." The Journal of
+        Finance, 52(1), 57-82.
+        - Short-Term Reversal: Jegadeesh, N. (1990). "Evidence of Predictable Behavior of Security Returns." The Journal
+        of Finance, 45(3), 881-898.
+        - Intermediate Momentum: Novy-Marx, R. (2012). "Is Momentum Really Momentum?" Journal of Financial Economics,
+        103(3), 429-453.
+        - Medium-Term Reversal, Long-Term Reversal: De Bondt, W.F.M. and Thaler, R. (1985). "Does the Stock Market
+        Overreact?" The Journal of Finance, 40(3), 793-805.
+        - Return Seasonality, Off-Season Return: Heston, S.L. and Sadka, R. (2008). "Seasonality in the Cross-Section of
+        Stock Returns." Journal of Financial Economics, 87(2), 418-445.
+        - Medium-Term Reversal, Off-Season Return: Chen, A.Y. and Zimmermann, T. (2022). "Open Source Cross-Sectional
+        Asset Pricing." Critical Finance Review, 11(2), 207-264.
 
-        Also known as: momentum, 12-1 momentum, 2-12 momentum, price momentum, intermediate momentum, echo
-        momentum, short-term reversal, long-term reversal, return seasonality, Heston-Sadka seasonality.
+        Also known as:
+        - Twelve-Minus-One Momentum: momentum, 12-1 momentum, 2-12 momentum, price momentum, UMD, Mom12m
+        - Six-Minus-One Momentum: 6-1 momentum, 2-6 momentum, six-month momentum, Mom6m
+        - Intermediate Momentum: 12-7 momentum, echo momentum, intermediate-horizon momentum
+        - Short-Term Reversal: one-month reversal, STR, 1-1 reversal
+        - Medium-Term Reversal: medium-run reversal, 18-13 reversal
+        - Long-Term Reversal: long-run reversal, LTR, 60-13 reversal, overreaction
+        - Return Seasonality: seasonality, Heston-Sadka seasonality, same-month return
+        - Off-Season Return: off-season reversal, other-month return
 
         Args:
-            method (str, optional): The signal. Options are: "twelve_minus_one" (momentum 12-2), "six_minus_one"
-                (momentum 6-2), "intermediate" (12-7), "short_term_reversal" (1-1), "medium_term_reversal" (18-13),
-                "long_term_reversal" (60-13), "seasonal" (the same calendar month), "off_season" (the other months).
-                Defaults to "twelve_minus_one".
+            method (str, optional): The signal. Options are: "twelve_minus_one" (Twelve-Minus-One Momentum, months
+                12 to 2), "six_minus_one" (Six-Minus-One Momentum, months 6 to 2), "intermediate" (Intermediate
+                Momentum, months 12 to 7), "short_term_reversal" (Short-Term Reversal, month 1),
+                "medium_term_reversal" (Medium-Term Reversal, months 18 to 13), "long_term_reversal" (Long-Term
+                Reversal, months 60 to 13), "seasonal" (Return Seasonality, the same calendar month), "off_season"
+                (Off-Season Return, the other months). Defaults to "twelve_minus_one".
             years (tuple[int, int], optional): The first and last year back of the seasonal and off-season averages,
                 such as (1, 1) for the last year or (6, 10). Defaults to (2, 5), the years of Heston and Sadka's
                 main result.
@@ -13002,6 +13419,8 @@ class Performance:
         A month is NaN until every month of its window has a return, so the long-term reversal needs five years of
         data before its first value and the seasonal signal of years 2 to 5 as well: set start_date that far back.
         The first month of the data is a part month when start_date is not the first trading day of a month.
+        - The value of a month is the signal at its end, which predicts the next month's return. The years K_1 and
+        K_2 of the Return Seasonality and the Off-Season Return are the first and last year of `years`.
         - The windows follow the papers, which count back from the month the signal predicts, so the 12-2 momentum
         skips the last month of the data. Momentum and reversal are cross-sectional signals: compare the tickers
         with each other in the same month (standardize or rank them across tickers) rather than over time.

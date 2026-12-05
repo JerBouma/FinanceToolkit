@@ -802,77 +802,159 @@ class ForecastingEconometrics:
         its past values, with weights that fall off exponentially, extended with a trend and a
         season, and the prediction interval around it.
 
-        Exponential smoothing and the Theta method are robust baselines: in the M3 forecasting
-        competition (Makridakis and Hibon, 2000) the Theta method was the most accurate, and
-        damped trend smoothing is hard to beat on business and economic series. The smoothing
-        methods are fitted as ETS state space models with additive errors (Hyndman, Koehler, Ord
-        and Snyder, 2008) by Maximum Likelihood, which gives their prediction intervals in
-        closed form; the Theta method's interval is that of simple exponential smoothing with
-        drift.
+        Exponential smoothing forecasts a series with a weighted average of its past values whose weights fall off
+        exponentially with their age, so the latest values count most and old ones fade without ever being cut off. It
+        was developed in the 1950s for inventory and sales forecasting, where it needed little computation and adapted
+        to changes in the level of demand. The methods differ in the parts they track: a level, a trend, a trend that
+        fades and a seasonal pattern. Each is fitted here as a state space model with additive errors (Hyndman, Koehler,
+        Ord and Snyder, 2008) by maximum likelihood, which gives the smoothing parameters and a prediction interval
+        around the forecast that widens with the horizon. Exponential smoothing and the Theta Method serve as baselines
+        that a more elaborate model has to beat. For the price of a liquid asset, which is close to a random walk, the
+        forecasts say little beyond the last price: the prediction interval is the more informative part.
 
-        The formula for simple exponential smoothing is as follows:
+        The Simple Exponential Smoothing (SES) of Brown (1959) tracks only the level of a series: it suits a series
+        without a trend or season, whose mean wanders over time.
 
-        - hat(y_{t+h}) = ell_t
+        The formula for the Simple Exponential Smoothing updates the level ell_t, the smoothed value of the series y_t,
+        as a weighted average of the newest value and the previous level, with the smoothing parameter alpha between 0
+        and 1:
+
         - ell_t = alpha * y_t + (1 - alpha) * ell(t-1)
 
-        with y_t the `column` series (Adj Close by default).
+        The forecast for every horizon h is the last level:
 
-        The formula for Holt's linear trend is as follows:
+        - hat(y_{t+h}) = ell_t
 
-        - hat(y_{t+h}) = ell_t + h * b_t
+        An alpha close to 1 follows the latest value, so the forecast is close to the last observation; an alpha close
+        to 0 averages over a long history. The forecast is flat, so it lags behind a series with a trend.
+
+        The Holt Linear Trend Method of Holt (1957) adds a trend to the level, so that the forecast continues the recent
+        direction of the series instead of staying flat.
+
+        The formula for the Holt Linear Trend Method updates the level ell_t of the series y_t as a weighted average of
+        the newest value and the previous level moved on by the previous trend b, with alpha between 0 and 1:
+
         - ell_t = alpha * y_t + (1 - alpha) * (ell(t-1) + b(t-1))
+
+        The trend b_t is a weighted average of the latest change in the level and the previous trend, with beta between
+        0 and 1:
+
         - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * b(t-1)
 
-        The formula for the damped trend (Gardner and McKenzie, 1985) is as follows:
+        The forecast h periods ahead extends the last level along the last trend:
+
+        - hat(y_{t+h}) = ell_t + h * b_t
+
+        The forecast is a straight line, which suits a series with a steady trend. Trends rarely last indefinitely, so
+        at long horizons the forecast tends to overshoot.
+
+        The Damped Trend Method of Gardner and McKenzie (1985) adds a damping parameter phi to the trend of the Holt
+        Linear Trend Method, so that the trend fades with the horizon. It answers the tendency of a linear trend to
+        overshoot at long horizons.
+
+        The formula for the Damped Trend Method updates the level ell_t of the series y_t as a weighted average of the
+        newest value and the previous level moved on by the damped previous trend b, with alpha between 0 and 1 and phi
+        between 0 and 1:
+
+        - ell_t = alpha * y_t + (1 - alpha) * (ell(t-1) + phi * b(t-1))
+
+        The trend b_t is a weighted average of the latest change in the level and the damped previous trend, with beta
+        between 0 and 1:
+
+        - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * phi * b(t-1)
+
+        The forecast h periods ahead adds the trend damped by phi for every period ahead:
 
         - hat(y_{t+h}) = ell_t + sum(i=1..h, phi^i) * b_t
 
-        with the trend fading by phi (0 < phi < 1) per period.
+        The forecast follows the trend at short horizons and levels off at ell_t + phi / (1 - phi) * b_t at long ones. A
+        phi close to 1 gives the Holt Linear Trend Method, a phi close to 0 a flat forecast.
 
-        The formula for Holt-Winters (additive season) is as follows:
+        The Holt-Winters Method of Winters (1960) adds a seasonal pattern of m periods to the level and trend of Holt
+        (1957):
+        the season is additive, a fixed amount above or below the trend at each position in the season.
 
-        - hat(y_{t+h}) = ell_t + h * b_t + s(t+h-m)
+        The formula for the Holt-Winters Method updates the level ell_t as a weighted average of the newest value of the
+        series y_t without its seasonal part s and the previous level moved on by the previous trend b, with alpha
+        between 0 and 1:
+
+        - ell_t = alpha * (y_t - s(t-m)) + (1 - alpha) * (ell(t-1) + b(t-1))
+
+        The trend b_t is a weighted average of the latest change in the level and the previous trend, with beta between
+        0 and 1:
+
+        - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * b(t-1)
+
+        The seasonal part s_t is a weighted average of the newest deviation from the level and trend and the seasonal
+        part one season of m periods earlier, with gamma between 0 and 1:
+
         - s_t = gamma * (y_t - ell(t-1) - b(t-1)) + (1 - gamma) * s(t-m)
 
-        with m the periods in a season; the seasonal states start from a classical
-        decomposition of the first years (the heuristic of Hyndman et al., 2008).
+        The forecast h periods ahead, up to one season, extends the level along the trend and adds the seasonal part of
+        that position in the season:
 
-        The formula for the Theta method (Assimakopoulos and Nikolopoulos, 2000) is as follows:
+        - hat(y_{t+h}) = ell_t + h * b_t + s(t+h-m)
+
+        It suits a series with a stable seasonal pattern, such as monthly sales or energy demand; the prices of liquid
+        assets have little season. A season that grows with the level of the series fits better on its logarithm.
+
+        The Theta Method of Assimakopoulos and Nikolopoulos (2000) splits a series into lines of different curvature,
+        the theta lines, forecasts each and combines them. Hyndman and Billah (2003) showed that its standard form is
+        the Simple Exponential Smoothing with a drift of half the slope of a straight line fitted to the series. It was
+        the most accurate method of the M3 forecasting competition (Makridakis and Hibon, 2000).
+
+        The formula for the Theta Method smooths the series y_t with Simple Exponential Smoothing into the level ell_t,
+        with alpha between 0 and 1:
+
+        - ell_t = alpha * y_t + (1 - alpha) * ell(t-1)
+
+        The forecast h periods ahead adds half the slope b_0 of a straight line fitted to the series by least squares,
+        with a correction for the t values the smoothing started from:
 
         - hat(y_{t+h}) = ell_t + b_0 * (h - 1 + 1 / alpha - (1 - alpha)^t / alpha) / 2
 
-        the simple exponential smoothing forecast plus half the slope b_0 of a linear trend
-        fitted by least squares, simple exponential smoothing with drift (Hyndman and Billah,
-        2003); the series is deseasonalized first (by a classical decomposition, multiplicative
-        for positive data) when the autocorrelation at the season is significant at 10%, and
-        reseasonalized after.
-
-        The parameters α, β, γ and φ and the initial states are fitted by Maximum Likelihood
-        (statsmodels ETSModel and ThetaModel), and the Lower and Upper Bound are the
-        prediction interval at `confidence` (95% by default).
+        The forecast rises or falls with the average slope of the whole sample, so it continues a long trend but reacts
+        slowly when the trend turns. A seasonal series is deseasonalized before the fit and reseasonalized after.
 
         For more information, see the following sources:
 
-        - Hyndman, R.J., Koehler, A.B., Ord, J.K. and Snyder, R.D. (2008). "Forecasting with
-          Exponential Smoothing: The State Space Approach." Springer.
-        - Gardner, E.S. and McKenzie, E. (1985). "Forecasting Trends in Time Series."
-          Management Science, 31(10), 1237-1246.
-        - Assimakopoulos, V. and Nikolopoulos, K. (2000). "The theta model: a decomposition
-          approach to forecasting." International Journal of Forecasting, 16(4), 521-530.
-        - Hyndman, R.J. and Billah, B. (2003). "Unmasking the Theta method." International
-          Journal of Forecasting, 19(2), 287-290.
+        - Simple Exponential Smoothing: Brown, R.G. (1959). "Statistical Forecasting for Inventory Control."
+        McGraw-Hill.
+        - Holt Linear Trend Method, Holt-Winters Method: Holt, C.C. (1957). "Forecasting Seasonals and Trends by
+        Exponentially Weighted Moving Averages." ONR Memorandum 52, Carnegie Institute of Technology. Reprinted in the
+        International Journal of Forecasting, 20(1), 5-10 (2004).
+        - Holt-Winters Method: Winters, P.R. (1960). "Forecasting Sales by Exponentially Weighted Moving Averages."
+        Management Science, 6(3), 324-342.
+        - Damped Trend Method: Gardner, E.S. and McKenzie, E. (1985). "Forecasting Trends in Time Series." Management
+        Science, 31(10), 1237-1246.
+        - Simple Exponential Smoothing, Holt Linear Trend Method, Damped Trend Method, Holt-Winters Method: Hyndman,
+        R.J., Koehler, A.B., Ord, J.K. and Snyder, R.D. (2008). "Forecasting with Exponential Smoothing: The State Space
+        Approach." Springer.
+        - Theta Method: Assimakopoulos, V. and Nikolopoulos, K. (2000). "The theta model: a decomposition approach to
+        forecasting." International Journal of Forecasting, 16(4), 521-530.
+        - Theta Method: Hyndman, R.J. and Billah, B. (2003). "Unmasking the Theta method." International Journal of
+        Forecasting, 19(2), 287-290.
+        - Theta Method: Makridakis, S. and Hibon, M. (2000). "The M3-Competition: results, conclusions and
+        implications." International Journal of Forecasting, 16(4), 451-476.
 
-        Also known as: ETS, exponential smoothing, simple exponential smoothing, SES, Holt,
-        Holt-Winters, damped trend, Theta method, baseline forecast.
+        Also known as:
+        - Simple Exponential Smoothing: SES, exponential smoothing, ETS(A,N,N), exponentially weighted moving average
+        forecast, baseline forecast
+        - Holt Linear Trend Method: Holt's linear trend method, Holt's method, double exponential smoothing, ETS(A,A,N)
+        - Damped Trend Method: damped trend exponential smoothing, damped Holt method, ETS(A,Ad,N)
+        - Holt-Winters Method: Holt-Winters additive method, triple exponential smoothing, seasonal exponential
+        smoothing, ETS(A,A,A)
+        - Theta Method: Theta model, simple exponential smoothing with drift
 
         Shares similar logic:
-        - statsmodels, ETSModel: https://www.statsmodels.org/stable/generated/statsmodels.tsa.exponential_smoothing.ets.ETSModel.html
-        - statsmodels, ThetaModel: https://www.statsmodels.org/stable/generated/statsmodels.tsa.forecasting.theta.ThetaModel.html
+        - statsmodels, ETSModel (Simple Exponential Smoothing, Holt Linear Trend Method, Damped Trend Method, Holt-Winters Method): https://www.statsmodels.org/stable/generated/statsmodels.tsa.exponential_smoothing.ets.ETSModel.html
+        - statsmodels, ThetaModel (Theta Method): https://www.statsmodels.org/stable/generated/statsmodels.tsa.forecasting.theta.ThetaModel.html
 
         Args:
-            method (str, optional): The method. Options are: "simple" (simple exponential smoothing),
-                "holt" (Holt's linear trend), "damped" (damped trend), "holt_winters" (Holt-Winters additive
-                season), "theta" (Theta method). Defaults to "simple".
+            method (str, optional): The method. Options are: "simple" (Simple Exponential Smoothing, a
+                level), "holt" (Holt Linear Trend Method, a level and a trend), "damped" (Damped Trend Method,
+                a trend that fades), "holt_winters" (Holt-Winters Method, a level, a trend and an additive
+                season), "theta" (Theta Method, smoothing with drift). Defaults to "simple".
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
                 "daily".
             column (str, optional): The historical data column to forecast. Defaults to "Adj Close".
@@ -897,6 +979,15 @@ class ForecastingEconometrics:
         Notes:
         - Each asset is fitted on its own history; one without enough data (ten values, or two
           seasons for Holt-Winters) is logged and left out.
+        - The series y_t is `column` (Adj Close by default) and the season m is `seasonal_periods`. The
+          parameters alpha, beta, gamma and phi and the initial states are fitted by maximum likelihood
+          (statsmodels ETSModel and ThetaModel), and the Lower and Upper Bound are the prediction interval
+          at `confidence` (95% by default). The interval of the Theta Method is that of Simple Exponential
+          Smoothing with drift.
+        - The seasonal states of the Holt-Winters Method start from a classical decomposition of the first
+          years (the heuristic of Hyndman et al., 2008). The Theta Method deseasonalizes the series by a
+          classical decomposition (multiplicative for positive data) when its autocorrelation at the season is
+          significant at 10%.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
 
         As an example:
@@ -980,61 +1071,103 @@ class ForecastingEconometrics:
         the seasonally adjusted series: how much of a move is the usual pattern of the time of
         year (or week) and how much is news.
 
-        Seasonal patterns are strong in macroeconomic series published without seasonal
-        adjustment, such as retail sales, employment, energy demand and prices, and weak in
-        prices of liquid assets. The decomposition is additive, x = Trend + Seasonal +
-        Remainder, so a pattern that grows with the level fits better on the log of the series.
+        A seasonal decomposition splits a series into a trend, the slow movement of its level; a seasonal part, the
+        pattern that repeats every year, quarter or week; and a remainder, what neither explains. The series without its
+        seasonal part is the seasonally adjusted series, the form in which statistical offices publish most
+        macroeconomic data, as it shows whether a change is more than the usual pattern of the time of year. Seasonal
+        patterns are strong in series published without seasonal adjustment, such as retail sales, employment, energy
+        demand and consumer prices, and weak in the prices of liquid assets. The decompositions here are additive, the
+        parts add up to the series, so a pattern that grows with the level of the series fits better on its logarithm.
+        The trend and the season near the ends of the sample are the least certain and move as new data arrives.
 
-        The formula for STL (Cleveland, Cleveland, McRae and Terpenning, 1990) is as follows:
+        The Seasonal-Trend Decomposition Based on Loess (STL) of Cleveland, Cleveland, McRae and Terpenning (1990)
+        estimates the trend and the season with local regressions (Loess) in turn. Unlike the Classical Decomposition it
+        lets the seasonal pattern change slowly over the years, gives a trend up to the last date and, in its robust
+        form, keeps outliers from bending the season.
+
+        The formula for the Seasonal-Trend Decomposition Based on Loess splits the series x_t into the trend T_t, the
+        seasonal part S_t and the remainder R_t:
 
         - x_t = T_t + S_t + R_t
 
-        with x_t the `column` series (Adj Close by default). In the inner loop the series
-        without its trend is smoothed per position in the season by local regression (Loess)
-        into S_t, and the series without S_t by Loess into T_t. In the outer (robust) loop
-        observations with a large remainder are down-weighted (bisquare weights) and the inner
-        loop is repeated, so outliers do not bend the season; statsmodels' default spans.
+        In an inner loop, the series without its trend is smoothed by Loess separately for every position in the season,
+        which gives S_t, and the series without S_t is smoothed by Loess into T_t. In the outer, robust loop the
+        observations with a large remainder get lower (bisquare) weights and the inner loop runs again, so outliers end
+        up in the remainder rather than in the season. The seasonally adjusted series is x_t - S_t.
 
-        The formula for MSTL (Bandara, Hyndman and Bergmeir, 2021) is as follows:
+        The decomposition is descriptive: it shows how large the seasonal swings are and whether they change, and it
+        makes the seasonally adjusted series comparable from one month (or quarter) to the next. The spans of the Loess
+        smoothers set how fast the trend and the season may change, and a different choice gives a different split.
+
+        The Multiple Seasonal-Trend Decomposition Based on Loess (MSTL) of Bandara, Hyndman and Bergmeir (2021) extends
+        STL to a series with several seasonal patterns at once, such as daily data with a weekly and a yearly season.
+
+        The formula for the Multiple Seasonal-Trend Decomposition Based on Loess splits the series x_t into the trend
+        T_t, k seasonal parts S_{i,t} of m_1 < ... < m_k periods and the remainder R_t:
 
         - x_t = T_t + sum(i=1..k, S_{i,t}) + R_t
 
-        for seasons of m_1 < ... < m_k periods: STL for each season in turn, from the shortest,
-        on the series without the other seasonal parts, repeated twice.
+        It runs STL for each season in turn, from the shortest, on the series without the other seasonal parts, and
+        repeats the round twice so that the seasons settle. The seasonally adjusted series is x_t minus every seasonal
+        part.
 
-        The formula for the classical decomposition is as follows:
+        Each season has its own part, which shows how much of the variation each pattern explains. Seasons whose lengths
+        are multiples of each other, or a long season with few repetitions in the sample, are hard to separate.
+
+        The Classical Decomposition estimates the trend with a centred moving average over one season and the seasonal
+        part with the average deviation from that trend at each position in the season. It is the oldest form of
+        seasonal adjustment and the base of the methods that followed, such as X-11.
+
+        The formula for the Classical Decomposition starts from the trend T_t, the centred moving average of the series
+        x_t over a season of m periods; for an even m = 2 * k it is the 2 x m moving average, which gives the two ends
+        half weight:
+
+        - T_t = (x(t-k) / 2 + sum(j=1-k..k-1, x(t+j)) + x(t+k) / 2) / m
+
+        For an odd m = 2 * k + 1 it is the plain average of the m values around t:
+
+        - T_t = sum(j=-k..k, x(t+j)) / m
+
+        The seasonal part S_t is the average A_p of the detrended series x_t - T_t over the dates at the same position p
+        in the season as t, minus the average of those m averages, so the season sums to zero:
+
+        - S_t = A_p - sum(q=1..m, A_q) / m
+
+        The remainder is what the trend and the season leave:
 
         - R_t = x_t - T_t - S_t
 
-        with T_t the centred moving average over m periods (2 x m for an even m), missing for
-        the first and last floor(m / 2) dates, and S_t the average of x_t - T_t over the dates at
-        the same position in the season, minus the average of those m averages, so the season
-        sums to zero.
-
-        The Seasonally Adjusted series is xₜ minus every seasonal part.
+        The seasonal pattern is the same in every year and the trend is missing for the first and last k dates. The
+        moving average makes the trend smooth but bends it around outliers, which also end up in the season.
 
         For more information, see the following papers:
 
-        - Cleveland, R.B., Cleveland, W.S., McRae, J.E. and Terpenning, I. (1990). "STL: A
-          Seasonal-Trend Decomposition Procedure Based on Loess." Journal of Official
-          Statistics, 6(1), 3-73.
-        - Bandara, K., Hyndman, R.J. and Bergmeir, C. (2021). "MSTL: A Seasonal-Trend
-          Decomposition Algorithm for Time Series with Multiple Seasonal Patterns."
-          arXiv:2107.13462.
+        - Seasonal-Trend Decomposition Based on Loess: Cleveland, R.B., Cleveland, W.S., McRae, J.E. and Terpenning, I.
+        (1990). "STL: A Seasonal-Trend Decomposition Procedure Based on Loess." Journal of Official Statistics, 6(1),
+        3-73.
+        - Multiple Seasonal-Trend Decomposition Based on Loess: Bandara, K., Hyndman, R.J. and Bergmeir, C. (2021).
+        "MSTL: A Seasonal-Trend Decomposition Algorithm for Time Series with Multiple Seasonal Patterns."
+        arXiv:2107.13462.
+        - Classical Decomposition: Hyndman, R.J. and Athanasopoulos, G. (2021). "Forecasting: Principles and Practice."
+        3rd edition, OTexts, section 3.4.
 
-        Also known as: seasonal adjustment, deseasonalize, STL, MSTL, classical decomposition,
-        trend and seasonal component.
+        Also known as:
+        - Seasonal-Trend Decomposition Based on Loess: STL, STL decomposition, seasonal adjustment, deseasonalize, trend
+        and seasonal component
+        - Multiple Seasonal-Trend Decomposition Based on Loess: MSTL, multiple seasonal decomposition
+        - Classical Decomposition: classical seasonal decomposition, moving average decomposition, seasonal_decompose
 
         Shares similar logic:
-        - statsmodels, STL: https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html
-        - statsmodels, MSTL: https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.MSTL.html
+        - statsmodels, STL (Seasonal-Trend Decomposition Based on Loess): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html
+        - statsmodels, MSTL (Multiple Seasonal-Trend Decomposition Based on Loess): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.MSTL.html
 
         Referenced against:
-        - statsmodels, seasonal_decompose (classical): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.seasonal_decompose.html
+        - statsmodels, seasonal_decompose (Classical Decomposition): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.seasonal_decompose.html
 
         Args:
-            method (str, optional): The method. Options are: "stl" (STL), "mstl" (MSTL, several seasons),
-                "classical" (classical moving average decomposition). Defaults to "stl".
+            method (str, optional): The method. Options are: "stl" (Seasonal-Trend Decomposition Based on
+                Loess, STL), "mstl" (Multiple Seasonal-Trend Decomposition Based on Loess, several seasons),
+                "classical" (Classical Decomposition, moving averages). Defaults to "stl".
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
                 "daily".
             column (str, optional): The historical data column to decompose. Defaults to "Adj Close".
@@ -1058,6 +1191,8 @@ class ForecastingEconometrics:
 
         Notes:
         - A series needs two full seasons; one with fewer values is logged and left out.
+        - The series x_t is `column` (Adj Close by default) and the season m is `seasonal_periods`. STL and
+          MSTL use statsmodels' default spans, and `robust` switches their outer loop on or off.
         - The trend and season near the ends of the sample move as new data arrives.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
 
@@ -2123,46 +2258,47 @@ class ForecastingEconometrics:
         Calculate the forecast error between every pair of tickers: how far apart the two series
         are in a typical period, as the Root Mean Squared Error or the Mean Absolute Error.
 
-        This controller method compares two ASSETS' series directly, treating one as a naive
-        "forecast" proxy for the other -- a simple, tracking-error style measure of
-        how closely two series move together in absolute deviation terms (e.g. a
-        portfolio versus a benchmark, or one asset as a naive stand-in forecast for
-        a similar one). For evaluating an actual FORECASTING MODEL (ARIMA/VAR)
-        rather than one asset as a naive proxy for another, use
-        `get_out_of_sample_validation` instead.
+        A forecast error measure sums up how far a forecast lies from the values it forecasts in one number, in the
+        units of the series itself. Here it compares two tickers directly, one taken as the forecast of the other: a
+        simple, tracking-error style measure of how closely two series move together, such as a fund and its index or
+        two listings of the same asset. A lower value means the two series track each other more closely. Both measures
+        are per period, so a daily value is usually multiplied by the square root of 252 to annualize it.
 
-        The formula for the RMSE is as follows:
+        The Root Mean Squared Error (RMSE) is the square root of the average squared difference between the two series.
+        It is the forecast error measure that least squares minimizes and the one behind most model comparisons.
+
+        The formula for the Root Mean Squared Error is as follows:
 
         - RMSE = sqrt(sum(t=1..n, (a_t - b_t)^2) / n)
 
-        with a_t and b_t the two tickers' `column` (Return by default) on the n dates where both
-        have data.
+        Where a_t and b_t are the values of the two series on the n dates where both have one. Squaring the differences
+        makes the Root Mean Squared Error dominated by a few large gaps. For a fund against its index it comes close to
+        the tracking error but is not the same: the tracking error is the standard deviation of the return differences,
+        which leaves out their average, while the Root Mean Squared Error includes it.
 
-        The formula for the MAE is as follows:
+        The Mean Absolute Error (MAE) is the average absolute difference between the two series: every difference counts
+        in proportion to its size.
+
+        The formula for the Mean Absolute Error is as follows:
 
         - MAE = sum(t=1..n, abs(a_t - b_t)) / n
 
-        with a_t and b_t the two tickers' `column` (Return by default) on the n dates where both
-        have data.
+        Where a_t and b_t are the values of the two series on the n dates where both have one. As it does not square the
+        differences, the Mean Absolute Error is less sensitive to occasional outliers than the Root Mean Squared Error,
+        and it is never larger than it: the gap between the two shows how uneven the differences are.
 
-        Both are expressed in the units of the series itself (e.g. a return difference) and
-        answer "how far apart are the two series in a typical period"; a lower value means the
-        two tickers track each other more closely. The RMSE squares the differences and is
-        therefore dominated by a few large gaps, while in the MAE every difference counts in
-        proportion to its size, so the MAE is robust to occasional outliers.
+        For more information, see the following paper:
 
-        For a fund against its index the RMSE comes close to the tracking error but is not
-        the same: the tracking error (`Performance.get_tracking_error`) is the Standard
-        Deviation of the return differences, which leaves out their average, while the RMSE
-        includes it. Both are per period, so a daily RMSE is usually multiplied by the
-        square root of 252 to annualize it.
+        - Root Mean Squared Error, Mean Absolute Error: Hyndman, R.J. and Koehler, A.B. (2006). "Another Look at
+        Measures of Forecast Accuracy." International Journal of Forecasting, 22(4), 679-688.
 
-        Also known as: RMSE, RMSD (Root Mean Squared Deviation), MAE, MAD (Mean Absolute
-        Deviation), forecast accuracy.
+        Also known as:
+        - Root Mean Squared Error: RMSE, RMSD, root mean squared deviation, forecast accuracy
+        - Mean Absolute Error: MAE, MAD, mean absolute deviation
 
         Referenced against:
-        - statsmodels, rmse: https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.rmse.html
-        - statsmodels, meanabs: https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.meanabs.html
+        - statsmodels, rmse (Root Mean Squared Error): https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.rmse.html
+        - statsmodels, meanabs (Mean Absolute Error): https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.meanabs.html
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -2183,6 +2319,11 @@ class ForecastingEconometrics:
         Returns:
             pd.Series: The RMSE or the MAE (named "RMSE" or "MAE"), indexed by unordered
             `(Ticker A, Ticker B)` pair.
+
+        Notes:
+        - The series a_t and b_t are the two tickers' `column` (Return by default).
+        - The tracking error is `Performance.get_tracking_error`. To evaluate a forecasting model (ARIMA or
+          VAR) rather than one asset as a naive forecast of another, use `get_out_of_sample_validation`.
 
         As an example:
 
@@ -2832,55 +2973,111 @@ class ForecastingEconometrics:
         Calculate a directional accuracy test: whether a return forecast predicts the direction of the next
         return better than chance, with the Pesaran-Timmermann or the Anatolyev-Gerko test.
 
-        A forecast that is right about the sign more than half of the time is not necessarily useful: in a rising
-        market a forecast that is always positive is right on most days. The Pesaran-Timmermann test compares the
-        share of correct signs with the share expected if the forecast and the returns were independent. The
-        Anatolyev-Gerko test weighs each sign by the size of the return: it is the excess return of going long
-        when the forecast is positive and short when it is negative over that of the same share of long positions
-        held at random, so it asks whether the forecast would have made money.
+        A directional accuracy test asks whether a return forecast predicts the direction of the next return better than
+        chance: the null hypothesis is that the forecast and the return are independent, the one-sided alternative that
+        the forecast gets the direction right more often (or, weighted by size, earns more) than chance. A forecast that
+        is right about the sign more than half of the time is not necessarily useful: in a rising market a forecast that
+        is always positive is right on most days. These tests compare the forecast with what an uninformed forecast with
+        the same share of positive calls would achieve. The forecast is by default time-series momentum (Moskowitz, Ooi
+        and Pedersen, 2012), the average of the w returns before period t, a year of returns by default:
 
-        The formula is as follows (with the default momentum forecast and daily returns, for which the window is 252):
+        - Forecast_t = sum(i=1..w, Return(t-i)) / w
 
-        - Forecast_t = sum(i=1..252, Return(t-i)) / 252
+        Every forecast only uses the returns before it. A p-value below the chosen significance level (such as 0.05)
+        means the forecast predicts the direction better than chance; a higher p-value means no such skill is found.
+
+        The Pesaran-Timmermann Test (Pesaran and Timmermann, 1992) compares the share of correctly predicted signs with
+        the share expected if the forecasts and the returns were independent. It improves on a plain hit rate, which
+        rewards a forecast for agreeing with the trend of the market, and needs no assumption on the distribution of the
+        returns.
+
+        The formula for the Pesaran-Timmermann Test starts from whether each forecast Forecast_t has the sign of the
+        return Return_t that follows:
+
         - I_t = 1 if Forecast_t * Return_t > 0
         - I_t = 0 if Forecast_t * Return_t <= 0
+
+        The share of correct signs P over the n periods is compared with P_star, the share expected if forecasts and
+        returns were independent, with P_y and P_x the shares of positive returns and of positive forecasts:
+
         - P = sum(t=1..n, I_t) / n
         - P_star = P_y * P_x + (1 - P_y) * (1 - P_x)
-        - V(P) = P_star * (1 - P_star) / n
-        - V(P_star) = (2 * P_y - 1)^2 * P_x * (1 - P_x) / n + (2 * P_x - 1)^2 * P_y * (1 - P_y) / n + 4 * P_y * P_x * (1 - P_y) * (1 - P_x) / n^2
-        - Pesaran Timmermann Statistic = (P - P_star) / sqrt(V(P) - V(P_star))
-        - Anatolyev Gerko Statistic = (A - B) / sqrt(V)
-        - A = sum(t=1..n, sign(Forecast_t) * Return_t) / n
-        - B = mean(sign(Forecast)) * mean(Return)
-        - V = 4 * p * (1 - p) * sum(t=1..n, (Return_t - mean(Return))^2) / n^2
-        - p = (1 + mean(sign(Forecast))) / 2
-        - P Value = 1 - Phi(Statistic)
 
-        Where P_y and P_x are the shares of positive returns and forecasts and Phi is the
-        standard normal distribution function.
-        The autoregressive forecast predicts each return with a + b · Return_(t-1), the least-squares AR(1) over the
-        `window` pairs of returns before it. Both statistics are standard normal under the null hypothesis of
-        no directional predictability; the p-value is one-sided.
+        The variances of the two shares under independence are:
+
+        - V(P) = P_star * (1 - P_star) / n
+        - V(P_star) = (2 * P_y - 1)^2 * P_x * (1 - P_x) / n + (2 * P_x - 1)^2 * P_y * (1 - P_y) / n + 4 * P_y * P_x *
+          (1 - P_y) * (1 - P_x) / n^2
+
+        The statistic divides the excess share of correct signs by the standard deviation of the difference:
+
+        - Pesaran Timmermann Statistic = (P - P_star) / sqrt(V(P) - V(P_star))
+
+        It is standard normal under the null hypothesis, and the p-value is one-sided, with Phi the standard normal
+        distribution function:
+
+        - P Value = 1 - Phi(Pesaran Timmermann Statistic)
+
+        A positive statistic with a p-value below the significance level means the forecast calls the direction better
+        than chance. Every correct sign counts the same, so a forecast can pass the test by getting many small moves
+        right while missing the large ones that decide its profit.
+
+        The Anatolyev-Gerko Test (Anatolyev and Gerko, 2005) weighs every sign by the size of the return: it is the
+        excess return of going long when the forecast is positive and short when it is negative over that of the same
+        share of long positions held at random. It asks whether the forecast would have made money, which the
+        Pesaran-Timmermann Test does not.
+
+        The formula for the Anatolyev-Gerko Test starts from the average return A of a position that is long when the
+        forecast Forecast_t is positive and short when it is negative, over the n periods with returns Return_t:
+
+        - A = sum(t=1..n, sign(Forecast_t) * Return_t) / n
+
+        B is the return expected from the same share of long positions held at random, the average position times the
+        average return:
+
+        - B = mean(sign(Forecast)) * mean(Return)
+
+        The variance of the difference under the null hypothesis follows from the share of long positions p and the
+        variance of the returns:
+
+        - p = (1 + mean(sign(Forecast))) / 2
+        - V = 4 * p * (1 - p) * sum(t=1..n, (Return_t - mean(Return))^2) / n^2
+
+        The statistic is the excess return over its standard deviation:
+
+        - Anatolyev Gerko Statistic = (A - B) / sqrt(V)
+
+        It is standard normal under the null hypothesis, and the p-value is one-sided, with Phi the standard normal
+        distribution function:
+
+        - P Value = 1 - Phi(Anatolyev Gerko Statistic)
+
+        A positive statistic with a p-value below the significance level means the forecast's long and short positions
+        earned more than random positions would have. The excess return is before trading costs, and a few large returns
+        can decide it.
 
         For more information about the methods, see the following papers:
 
-        - Pesaran, M.H. and Timmermann, A. (1992). "A Simple Nonparametric Test of Predictive Performance."
-        Journal of Business & Economic Statistics, 10(4), 461-465.
-        - Anatolyev, S. and Gerko, A. (2005). "A Trading Approach to Testing for Predictability." Journal of
-        Business & Economic Statistics, 23(4), 455-461.
-        - Moskowitz, T.J., Ooi, Y.H. and Pedersen, L.H. (2012). "Time Series Momentum." Journal of Financial
-        Economics, 104(2), 228-250.
+        - Pesaran-Timmermann Test: Pesaran, M.H. and Timmermann, A. (1992). "A Simple Nonparametric Test of Predictive
+        Performance." Journal of Business & Economic Statistics, 10(4), 461-465.
+        - Anatolyev-Gerko Test: Anatolyev, S. and Gerko, A. (2005). "A Trading Approach to Testing for Predictability."
+        Journal of Business & Economic Statistics, 23(4), 455-461.
+        - Pesaran-Timmermann Test, Anatolyev-Gerko Test: Moskowitz, T.J., Ooi, Y.H. and Pedersen, L.H. (2012). "Time
+        Series Momentum." Journal of Financial Economics, 104(2), 228-250.
 
-        Also known as: directional accuracy test, market timing test, sign test, PT test, AG test, DAC test.
+        Also known as:
+        - Pesaran-Timmermann Test: PT test, directional accuracy test, market timing test, sign test, DAC test
+        - Anatolyev-Gerko Test: AG test, excess profitability test, trading test of predictability
 
         Referenced against:
-        - rugarch (R), DACTest: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L384
+        - rugarch (R), DACTest (Pesaran-Timmermann Test, Anatolyev-Gerko Test): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L384
 
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly or yearly).
             Defaults to "daily".
-            method (str, optional): The test. Options are: "pesaran_timmermann" (Pesaran-Timmermann),
-            "anatolyev_gerko" (Anatolyev-Gerko). Defaults to "pesaran_timmermann".
+            method (str, optional): The test. Options are: "pesaran_timmermann" (Pesaran-Timmermann Test,
+            the share of correct signs), "anatolyev_gerko" (Anatolyev-Gerko Test, the excess return of trading
+            the signs). Defaults to "pesaran_timmermann".
             forecast (str, optional): The return forecast. Options are: "momentum" (the mean of the previous
             `window` returns), "autoregressive" (the rolling AR(1)). Defaults to "momentum".
             window (int | None, optional): The number of returns of every forecast window, at least 2.
@@ -2901,6 +3098,9 @@ class ForecastingEconometrics:
         Notes:
         - Every forecast only uses the returns before it, and each asset uses its own return history.
         - A return or forecast of exactly zero counts as a wrong sign in P and as no position in A.
+        - The window w is `window` (a year of returns by default, 252 for daily returns). The
+          autoregressive forecast predicts each return with a + b * Return_(t-1), the least-squares AR(1)
+          over the `window` pairs of returns before it.
 
         As an example:
 
@@ -3213,83 +3413,148 @@ class ForecastingEconometrics:
         benchmark once the search for the best is taken into account, with White's Reality Check, Hansen's test for
         Superior Predictive Ability (SPA) or the stepwise test (StepM) of Romano and Wolf.
 
-        Picking the best of many strategies, funds or trading rules and testing it on its own overstates its
-        significance: among enough of them without any edge, one beats the benchmark by chance. These tests treat
-        the tickers as the strategies searched and judge the best one against the bootstrapped distribution of the
-        best of all of them. The null hypothesis is that no ticker beats the benchmark on average, so a small p-value
-        says that the best one still does after the search. The StepM test names every ticker that beats the
-        benchmark, holding the probability of naming one that does not at alpha.
+        A data-snooping test asks whether the best of many strategies, funds or trading rules beats a benchmark once the
+        search for the best is taken into account. Picking the best of many and testing it on its own overstates its
+        significance: among enough strategies without any edge, one beats the benchmark by chance. These tests treat the
+        tickers as the strategies searched and judge the best one against the bootstrapped distribution of the best of
+        all of them. The null hypothesis is that no ticker beats the benchmark on average, the alternative that at least
+        one does. The bootstrap draws B resamples of the periods with the stationary bootstrap of Politis and Romano
+        (1994), blocks of consecutive periods of a random length, which keeps the dependence of the returns over time. A
+        p-value below the chosen significance level (such as 0.05) means the best ticker still beats the benchmark after
+        the search; the result only covers the tickers tested, not the strategies tried and discarded before.
 
-        The formula is as follows (with the default SPA test):
+        The Superior Predictive Ability Test (SPA) of Hansen (2005) refines the Reality Check in two ways: it divides
+        every average excess return by its standard deviation, so a volatile ticker does not dominate the maximum, and
+        it leaves out the tickers that are clearly worse than the benchmark, which would otherwise widen the
+        distribution of the best one and make the test conservative.
+
+        The formula for the Superior Predictive Ability Test starts from the excess return d_{k,t} of every ticker k
+        over the benchmark in period t and its average over the n periods:
 
         - d_{k,t} = Return_{k,t} - Benchmark Return_t
         - bar(d_k) = sum(t=1..n, d_{k,t}) / n
+
+        The variance of sqrt(n) * bar(d_k) under the stationary bootstrap, hat(omega_k)^2, weighs the autocovariances
+        gamma_i of the excess returns at lag i with the weights kappa(n, i) the bootstrap gives them, with q one over
+        the average block length:
+
+        - hat(omega_k)^2 = gamma_0 + 2 * sum(i=1..n-1, kappa(n, i) * gamma_i)
+        - kappa(n, i) = (1 - i / n) * (1 - q)^i + (i / n) * (1 - q)^(n - i)
+
+        The statistic T is the largest studentized average excess return over the tickers k, and 0 when none is
+        positive:
+
         - T = max(max(sqrt(n) * bar(d_k) / hat(omega_k)), 0)
+
+        Each bootstrap resample b gives the average excess return bar(d_{k,b}) of every ticker, recentered by hat(mu_k)
+        to impose the null hypothesis:
+
         - T_b = max(max(sqrt(n) * (bar(d_{k,b}) - hat(mu_k)) / hat(omega_k)), 0)
+
+        The consistent p-value recenters a ticker at its average unless that lies clearly below zero, where it is
+        recentered at 0, which keeps a clearly worse ticker out of the maximum:
+
+        - hat(mu_k) = bar(d_k) if bar(d_k) >= -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+        - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
+
+        The lower and upper p-values bound it, with the recentering at max(bar(d_k), 0) for the lower and at bar(d_k)
+        for the upper:
+
+        - hat(mu_k) = max(bar(d_k), 0)
+        - hat(mu_k) = bar(d_k)
+
+        Each p-value is the share of the B resamples whose statistic exceeds T:
+
         - I_b = 1 if T_b > T
         - I_b = 0 if T_b <= T
         - P Value = sum(b=1..B, I_b) / B
-        - hat(mu_k) = max(bar(d_k), 0)
-        - hat(mu_k) = bar(d_k) if bar(d_k) >= -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
-        - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
-        - hat(mu_k) = bar(d_k)
 
-        with hat(omega_k)^2 the stationary bootstrap variance of sqrt(n) * bar(d_k), bar(d_{k,b})
-        the average of the b-th bootstrap resample and the inner maximum over the tickers k.
-        hat(mu_k) is max(bar(d_k), 0) for the Lower test, the two piecewise lines for the
-        Consistent test and bar(d_k) for the Upper test.
+        The consistent p-value is the one to read: below the significance level, the best ticker beats the benchmark
+        after the search. The test says whether one does, not which ones; the Stepwise Multiple Testing Procedure names
+        them.
 
-        The formula for the Reality Check is as follows:
+        The Reality Check of White (2000) was the first test of the best of many strategies that accounts for the
+        search: it compares the largest average excess return with its bootstrapped distribution when every strategy is
+        exactly as good as the benchmark.
+
+        The formula for the Reality Check starts from the excess return d_{k,t} of every ticker k over the benchmark in
+        period t and its average over the n periods:
+
+        - d_{k,t} = Return_{k,t} - Benchmark Return_t
+        - bar(d_k) = sum(t=1..n, d_{k,t}) / n
+
+        The statistic V is the largest scaled average excess return over the tickers k:
 
         - V = max(sqrt(n) * bar(d_k))
+
+        Each bootstrap resample b gives the average excess return bar(d_{k,b}) of every ticker, recentered at its own
+        average, as if every ticker were exactly as good as the benchmark:
+
         - V_b = max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)))
+
+        The p-value is the share of the B resamples whose statistic exceeds V:
+
+        - I_b = 1 if V_b > V
+        - I_b = 0 if V_b <= V
         - P Value = sum(b=1..B, I_b) / B
 
-        with I_b = 1 when V_b > V and 0 otherwise.
+        A p-value below the significance level means the best ticker beats the benchmark after the search. Recentering
+        every ticker at its average treats a ticker far worse than the benchmark as if it were as good, which widens the
+        distribution of the best one: the test is conservative, and a few poor tickers make it miss a good one. The
+        averages are not studentized, so the most volatile tickers dominate the maximum.
 
-        The formula for the StepM test is as follows:
+        The Stepwise Multiple Testing Procedure (StepM) of Romano and Wolf (2005) names every ticker that beats the
+        benchmark, not only whether the best one does, while holding the probability of naming any ticker that does not
+        (the familywise error rate) at alpha. Each step tests the tickers not yet found and removes the ones found,
+        which makes it more powerful than testing every ticker against the same critical value.
+
+        The formula for the Stepwise Multiple Testing Procedure starts from the excess return d_{k,t} of every ticker k
+        over the benchmark in period t and its average over the n periods:
+
+        - d_{k,t} = Return_{k,t} - Benchmark Return_t
+        - bar(d_k) = sum(t=1..n, d_{k,t}) / n
+
+        The statistic T_k of each ticker is its studentized average excess return, with hat(omega_k) the standard
+        deviation of sqrt(n) * bar(d_k) under the stationary bootstrap:
+
+        - T_k = sqrt(n) * bar(d_k) / hat(omega_k)
+
+        In every step the critical value c is the 1 - alpha quantile Q_{1-alpha}, over the B bootstrap resamples with
+        averages bar(d_{k,b}), of the largest recentered statistic among the tickers not yet found:
 
         - c = Q_{1-alpha}(max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)) / hat(omega_k)))
 
-        with Q_{1-alpha} the 1 - alpha quantile over the B resamples and the maximum over the
-        tickers not yet found. Every ticker not yet found with sqrt(n) * bar(d_k) / hat(omega_k)
-        above c outperforms the benchmark; the step is repeated until it finds no further
-        ticker.
-
-        The B resamples of the periods are drawn with the stationary bootstrap of Politis and Romano (1994), blocks
-        of a random length with an average of `block_size` periods, which keeps the dependence of the returns over
-        time. ω̂ₖ² = γ₀ + 2 Σᵢ κ(n, i)·γᵢ weighs the autocovariances γᵢ of dₖ as that bootstrap does (Hansen 2005),
-        with κ(n, i) = (1 - i / n)·(1 - q)^i + (i / n)·(1 - q)^(n - i) and q = 1 / `block_size` (see
-        `forecast_evaluation_model.get_stationary_bootstrap_variance`).
-
-        The Reality Check recenters every ticker at its average, as if each were as good as the benchmark, so one
-        far worse than the benchmark still widens the distribution of the best one and makes the test conservative.
-        The SPA test divides every average by its standard deviation, so a volatile ticker does not dominate the
-        maximum, and leaves out the tickers that are clearly worse: the consistent p-value is the one to use, and
-        the lower and upper p-values bound it.
+        Every ticker not yet found with T_k above c outperforms the benchmark; the step repeats on the remaining tickers
+        until it finds no further one. The tickers found are those that beat the benchmark at the familywise error rate
+        alpha, and the step at which each was found shows how clear its lead is. A ticker not found may still beat the
+        benchmark by too little to tell apart from chance.
 
         For more information, see the following papers:
 
-        - White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
-        - Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of Business & Economic
-        Statistics, 23(4), 365-380.
-        - Romano, J.P. and Wolf, M. (2005). "Stepwise Multiple Testing as Formalized Data Snooping."
-        Econometrica, 73(4), 1237-1282.
-        - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the American Statistical
-        Association, 89(428), 1303-1313.
+        - Reality Check: White, H. (2000). "A Reality Check for Data Snooping." Econometrica, 68(5), 1097-1126.
+        - Superior Predictive Ability Test: Hansen, P.R. (2005). "A Test for Superior Predictive Ability." Journal of
+        Business & Economic Statistics, 23(4), 365-380.
+        - Stepwise Multiple Testing Procedure: Romano, J.P. and Wolf, M. (2005). "Stepwise Multiple Testing as
+        Formalized Data Snooping." Econometrica, 73(4), 1237-1282.
+        - Superior Predictive Ability Test, Reality Check, Stepwise Multiple Testing Procedure: Politis, D.N. and
+        Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the American Statistical Association, 89(428),
+        1303-1313.
 
-        Also known as: data snooping, Reality Check, White's Reality Check, Superior Predictive Ability, SPA test,
-        Hansen's SPA, StepM, Romano-Wolf, multiple testing of strategies, best strategy test.
+        Also known as:
+        - Superior Predictive Ability Test: SPA test, Hansen's SPA, data snooping, best strategy test
+        - Reality Check: White's Reality Check, RC test, data snooping test
+        - Stepwise Multiple Testing Procedure: StepM, Romano-Wolf, multiple testing of strategies
 
         Referenced against:
-        - arch, SPA: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
-        - arch, StepM: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.StepM.html
+        - arch, SPA (Superior Predictive Ability Test): https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
+        - arch, StepM (Stepwise Multiple Testing Procedure): https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.StepM.html
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
             "quarterly", "yearly". Defaults to "daily".
-            method (str, optional): The test. Options are: "spa" (Hansen's Superior Predictive Ability),
-            "reality_check" (White's Reality Check), "stepm" (Romano and Wolf's StepM). Defaults to "spa".
+            method (str, optional): The test. Options are: "spa" (Superior Predictive Ability Test, Hansen),
+            "reality_check" (Reality Check, White), "stepm" (Stepwise Multiple Testing Procedure, Romano and
+            Wolf's StepM). Defaults to "spa".
             alpha (float, optional): The familywise error rate of the StepM test: the probability of naming a
             ticker that does not beat the benchmark. Defaults to 0.05.
             n_bootstrap (int, optional): The number of bootstrap resamples B. Defaults to 1000.
@@ -3316,6 +3581,9 @@ class ForecastingEconometrics:
         - The tickers are compared on the periods all of them and the benchmark have a return, so a ticker with
         a short history shortens the sample of every ticker; a ticker without any return in the range is left out.
         - The Average Excess Return is per period (per day with daily returns), not annualized.
+        - B is `n_bootstrap` and the average block length of the stationary bootstrap is `block_size`, so
+          q = 1 / `block_size`; hat(omega_k) comes from `forecast_evaluation_model.get_stationary_bootstrap_variance`.
+          With `studentize=False` the SPA and StepM tests do not divide by hat(omega_k).
         - The upper p-value of the unstudentized SPA test is the Reality Check. arch's SPA and StepM do not divide
         by ω̂ₖ, so they match `studentize=False`; arch's StepM also recenters the consistent way where Romano and
         Wolf recenter every ticker at its average, which gives the same tickers when no ticker is clearly worse

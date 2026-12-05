@@ -53,82 +53,156 @@ class RegressionEconometrics:
         independent tickers, such as a beta against an index, on the returns by default, or a
         robust (M-estimation) regression that outliers do not dominate.
 
-        OLS estimates the coefficients that minimise the sum of squared residuals, i.e. the
-        line (or plane) that best explains the dependent ticker from the independent tickers.
+        A linear regression explains one series, the dependent ticker, with a straight line (or plane) through one or
+        more other series, the independent tickers. Each coefficient is the expected change in the dependent ticker for
+        a one-unit change in that independent ticker, holding the others fixed, and the intercept is what remains when
+        all of them are zero. With returns this is the familiar way to estimate how strongly one asset moves with
+        others, such as a beta against an index. The estimators differ in how much a single observation may pull the
+        line: least squares squares every residual, the robust M-estimators weight an observation down once its residual
+        is large.
 
-        The formula is as follows:
+        The Ordinary Least Squares (OLS) regression, which goes back to Legendre and Gauss, chooses the coefficients
+        that minimize the sum of squared residuals. Under the classical assumptions (linearity, no perfect
+        multicollinearity, homoskedastic and uncorrelated errors) it is the best linear unbiased estimator (the
+        Gauss-Markov theorem).
+
+        The formula for the Ordinary Least Squares estimate solves the normal equations, with y the dependent series and
+        X the independent series plus a constant column:
 
         - hat(beta) = (X' * X)^(-1) * X' * y
+
+        The residuals e = y - X * hat(beta) give the residual variance with k coefficients over n observations, and with
+        it the classical covariance of the coefficients:
+
+        - hat(sigma)^2 = e' * e / (n - k)
         - cov(hat(beta)) = hat(sigma)^2 * (X' * X)^(-1)
-        - where hat(sigma)^2 = e' * e / (n - k)
+
+        The heteroskedasticity-robust (sandwich) covariances of White (1980) replace the constant variance by a weight
+        omega_t per observation, with x_t the regressors of observation t. HC0 to HC3 use the four weights below in that
+        order, the last two with the leverage h_t of the observation (MacKinnon and White, 1985):
+
         - cov(hat(beta)) = (X' * X)^(-1) * sum(t=1..n, omega_t * x_t * x_t') * (X' * X)^(-1)
         - omega_t = e_t^2
         - omega_t = e_t^2 * n / (n - k)
         - omega_t = e_t^2 / (1 - h_t)
         - omega_t = e_t^2 / (1 - h_t)^2
-        - where h_t = x_t' * (X' * X)^(-1) * x_t
-        - cov(hat(beta)) = (X' * X)^(-1) * (sum(t=1..n, g_t * g_t') + sum(j=1..L, (1 - j / (L + 1)) * sum(t=j+1..n, g_t * g(t-j)' + g(t-j) * g_t'))) * (X' * X)^(-1)
-        - where g_t = x_t * e_t
+        - h_t = x_t' * (X' * X)^(-1) * x_t
+
+        The HAC covariance of Newey and West (1987) also allows for autocorrelation up to L lags, from the products g_t
+        of the regressors and the residuals with weights that fall off linearly with the lag (Bartlett):
+
+        - g_t = x_t * e_t
+        - cov(hat(beta)) = (X' * X)^(-1) * (sum(t=1..n, g_t * g_t') + sum(j=1..L, (1 - j / (L + 1)) * sum(t=j+1..n, g_t
+          * g(t-j)' + g(t-j) * g_t'))) * (X' * X)^(-1)
+
+        The cluster-robust covariance sums g_t within each of G clusters and scales the sandwich by G / (G - 1) * (n -
+        1) / (n - k). Each coefficient's t-statistic divides it by its standard error, and the R^2 is the share of the
+        variance of y the regression explains:
+
         - t = hat(beta_j) / SE(hat(beta_j))
         - R^2 = 1 - e' * e / sum(t=1..n, (y_t - mean(y))^2)
 
-        with y the dependent ticker's `column` (Return by default) and X the independent
-        tickers' `column` plus a constant column (when a constant is added). The first
-        covariance is the non-robust one; the second is HC0 to HC3, with the four weights
-        omega_t in that order; the third is HAC, with L = `lags`. The cluster-robust covariance
-        sums g_t within each cluster and scales the sandwich by
-        G / (G - 1) * (n - 1) / (n - k), with G the number of clusters. The t-statistics have
-        p-values from a Student-t distribution with n - k degrees of freedom for the non-robust
-        covariance and from the standard normal distribution for the robust estimators (HC0
-        to HC3, cluster-robust and HAC), which are asymptotic results.
+        The p-values come from a Student-t distribution with n - k degrees of freedom for the classical covariance and
+        from the standard normal distribution for the robust ones, which are asymptotic results. A p-value below the
+        chosen significance level (such as 0.05) means the coefficient differs from zero. The coefficients stay unbiased
+        when the errors are heteroskedastic, but the classical standard errors do not: a robust covariance such as HC1
+        (or HC3 in small samples) fixes them, and HAC when the errors are also autocorrelated. Squaring the residuals
+        lets a few extreme returns, such as those of a crash, set the line.
 
-        The robust regressions weight each date down once its residual is large, so that a
-        few extreme returns (such as a crash) do not set the coefficients. Huber's weights fall
-        off gradually; Tukey's bisquare ignores residuals beyond about 4.7 standard deviations:
+        The Huber M-Estimator of Huber (1964) is a robust regression: it minimizes a loss that is quadratic for small
+        residuals, like least squares, and linear for large ones, so that a few extreme returns do not dominate the
+        coefficients.
 
-        - s = median(|eₜ|) / 0.6745, wₜ = ψ(eₜ / s) / (eₜ / s), β̂ = (X'WX)⁻¹X'Wy, iterated from the OLS fit
-          until Σρ(eₜ / s) changes by less than 10⁻⁸
-        - Huber: ψ(u) = u for |u| ≤ 1.345 and 1.345·sign(u) otherwise; Tukey bisquare:
-          ψ(u) = u·(1 - (u / 4.685)²)² for |u| ≤ 4.685 and 0 otherwise (both 95% efficient for normal errors)
-        - Cov(β̂) = K²·s²·(Σψ(uₜ)² / (n - k)) / (Σψ'(uₜ) / n)²·(X'X)⁻¹, with uₜ = eₜ / s and
-          K = 1 + (k / n)·Var(ψ'(u)) / mean(ψ'(u))², with p-values from the standard normal distribution
+        The formula for the Huber M-Estimator starts from the residuals e_t of the current fit and their robust scale s,
+        the median absolute residual scaled to a standard deviation for normal errors:
 
-        The HAC covariance is the Newey-West (Bartlett) estimator without a small-sample
-        degrees-of-freedom correction (statsmodels' default), so its standard errors are
-        slightly smaller than those of software that scales them by n / (n - k).
+        - s = Median(abs(e_t)) / 0.6745
 
-        Each coefficient is the expected change in `dependent_ticker` for a one-unit change in
-        that independent ticker, holding the others fixed, and the intercept is what remains
-        when all of them are zero. With returns this is the familiar way to estimate how
-        strongly one asset moves with others (e.g. a beta against an index).
+        Each observation gets a weight w_t from Huber's psi function of its scaled residual u_t, which leaves residuals
+        within 1.345 scales untouched and caps larger ones at that bound:
 
-        Under the classical assumptions (linearity, no perfect multicollinearity, homoskedastic
-        and uncorrelated errors) OLS is the Best Linear Unbiased Estimator (Gauss-Markov). The
-        coefficients stay unbiased when the errors are heteroskedastic, but the classical
-        standard errors do not: check with `get_heteroskedasticity_test` and,
-        if needed, refit with a robust covariance such as HC1 (or HC3 for small samples), or
-        HAC when the errors are also autocorrelated.
+        - u_t = e_t / s
+        - psi(u_t) = u_t if abs(u_t) <= 1.345
+        - psi(u_t) = 1.345 * sign(u_t) if abs(u_t) > 1.345
+        - w_t = psi(u_t) / u_t
 
-        For more information about the HAC covariance, see the following paper:
+        The coefficients are the weighted least squares fit with the weights in the diagonal matrix W, with y the
+        dependent series and X the independent series plus a constant column, repeated from the OLS fit until the sum of
+        the Huber losses of the scaled residuals stops changing:
 
-        - Newey, W.K. & West, K.D. (1987). "A Simple, Positive Semi-Definite,
-        Heteroskedasticity and Autocorrelation Consistent Covariance Matrix." Econometrica,
-        55(3), 703-708.
+        - hat(beta) = (X' * W * X)^(-1) * X' * W * y
 
-        For more information about the robust regressions, see the following papers:
+        The covariance is Huber's (1981) first covariance, with k coefficients, n observations and psi_d the derivative
+        of psi, and every coefficient's z-statistic divides it by its standard error:
 
-        - Huber, P.J. (1964). "Robust Estimation of a Location Parameter." Annals of
-        Mathematical Statistics, 35(1), 73-101.
-        - Beaton, A.E. and Tukey, J.W. (1974). "The Fitting of Power Series, Meaning
+        - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
+        - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' *
+          X)^(-1)
+        - z = hat(beta_j) / SE(hat(beta_j))
+
+        The z-statistics have p-values from the standard normal distribution. The bound of 1.345 keeps 95% of the
+        efficiency of least squares when the errors are normal. Huber's weights never reach zero, so an extreme outlier
+        keeps some pull, and like every M-estimator it does not protect against an extreme value of an independent
+        ticker (a leverage point).
+
+        The Tukey Bisquare M-Estimator of Beaton and Tukey (1974) is a robust regression whose weights fall smoothly to
+        zero:
+        an observation whose residual lies beyond about 4.7 standard deviations is ignored entirely.
+
+        The formula for the Tukey Bisquare M-Estimator starts from the residuals e_t of the current fit and their robust
+        scale s, the median absolute residual scaled to a standard deviation for normal errors:
+
+        - s = Median(abs(e_t)) / 0.6745
+
+        Each observation gets a weight w_t from Tukey's bisquare psi function of its scaled residual u_t, which shrinks
+        residuals more the larger they are and sets those beyond 4.685 scales to zero:
+
+        - u_t = e_t / s
+        - psi(u_t) = u_t * (1 - (u_t / 4.685)^2)^2 if abs(u_t) <= 4.685
+        - psi(u_t) = 0 if abs(u_t) > 4.685
+        - w_t = psi(u_t) / u_t
+
+        The coefficients are the weighted least squares fit with the weights in the diagonal matrix W, with y the
+        dependent series and X the independent series plus a constant column, repeated from the OLS fit until the sum of
+        the bisquare losses of the scaled residuals stops changing:
+
+        - hat(beta) = (X' * W * X)^(-1) * X' * W * y
+
+        The covariance is Huber's (1981) first covariance, with k coefficients, n observations and psi_d the derivative
+        of psi, and every coefficient's z-statistic divides it by its standard error:
+
+        - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
+        - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' *
+          X)^(-1)
+        - z = hat(beta_j) / SE(hat(beta_j))
+
+        The z-statistics have p-values from the standard normal distribution. The bound of 4.685 keeps 95% of the
+        efficiency of least squares when the errors are normal. Ignoring the largest residuals makes it the most
+        resistant to outliers of these estimators, but its loss is not convex, so the fit depends on its start and can
+        settle on another solution when the data are far from a straight line.
+
+        For more information about the methods, see the following papers:
+
+        - Ordinary Least Squares: White, H. (1980). "A Heteroskedasticity-Consistent Covariance Matrix Estimator and a
+        Direct Test for Heteroskedasticity." Econometrica, 48(4), 817-838.
+        - Ordinary Least Squares: MacKinnon, J.G. and White, H. (1985). "Some Heteroskedasticity-Consistent Covariance
+        Matrix Estimators with Improved Finite Sample Properties." Journal of Econometrics, 29(3), 305-325.
+        - Ordinary Least Squares: Newey, W.K. & West, K.D. (1987). "A Simple, Positive Semi-Definite, Heteroskedasticity
+        and Autocorrelation Consistent Covariance Matrix." Econometrica, 55(3), 703-708.
+        - Huber M-Estimator: Huber, P.J. (1964). "Robust Estimation of a Location Parameter." Annals of Mathematical
+        Statistics, 35(1), 73-101.
+        - Tukey Bisquare M-Estimator: Beaton, A.E. and Tukey, J.W. (1974). "The Fitting of Power Series, Meaning
         Polynomials, Illustrated on Band-Spectroscopic Data." Technometrics, 16(2), 147-185.
-        - Huber, P.J. (1981). "Robust Statistics." Wiley, section 7.6.
+        - Huber M-Estimator, Tukey Bisquare M-Estimator: Huber, P.J. (1981). "Robust Statistics." Wiley, section 7.6.
 
-        Also known as: linear regression, least squares regression, robust regression,
-        M-estimation, Huber regression, Tukey bisquare regression, robust beta.
+        Also known as:
+        - Ordinary Least Squares: OLS, linear regression, least squares regression, beta regression
+        - Huber M-Estimator: Huber regression, robust regression, M-estimation, robust beta
+        - Tukey Bisquare M-Estimator: Tukey bisquare regression, Tukey biweight, biweight regression, robust regression
 
         Referenced against:
-        - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
-        - statsmodels, RLM (robust regressions): https://www.statsmodels.org/stable/generated/statsmodels.robust.robust_linear_model.RLM.html
+        - statsmodels, OLS (Ordinary Least Squares): https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+        - statsmodels, RLM (Huber M-Estimator, Tukey Bisquare M-Estimator): https://www.statsmodels.org/stable/generated/statsmodels.robust.robust_linear_model.RLM.html
 
         Args:
             dependent_ticker (str | None, optional): The dependent (predicted) asset.
@@ -166,14 +240,25 @@ class RegressionEconometrics:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
-            method (str, optional): The estimator. Options are: "ols" (ordinary least squares),
-            "huber" (robust regression with Huber's weights), "bisquare" (robust regression with
-            Tukey's bisquare weights). The robust regressions take the default cov_type only.
-            Defaults to "ols".
+            method (str, optional): The estimator. Options are: "ols" (Ordinary Least Squares, the
+            least squares fit), "huber" (Huber M-Estimator, robust regression with Huber's weights),
+            "bisquare" (Tukey Bisquare M-Estimator, robust regression with Tukey's bisquare weights). The
+            robust regressions take the default cov_type only. Defaults to "ols".
 
         Returns:
             pd.DataFrame: A coefficient table (Coefficient, Standard Error, t-Statistic, P-Value),
             indexed by regressor name.
+
+        Notes:
+        - The dependent series y is the `column` (Return by default) of `dependent_ticker` and X the
+          `column` of `independent_tickers`, plus a constant column when `add_constant` is True.
+        - `cov_type` selects the covariance of the Ordinary Least Squares fit, and L is `lags` for HAC.
+          The HAC covariance has no small-sample degrees-of-freedom correction (statsmodels' default), so
+          its standard errors are slightly smaller than those of software that scales them by n / (n - k).
+        - The robust regressions iterate until the sum of the losses changes by less than 1e-8, and their
+          z-statistics are reported in the t-Statistic column.
+        - `get_heteroskedasticity_test` checks for heteroskedasticity and `get_ljung_box_test` for
+          autocorrelation of the residuals.
 
         As an example:
 
@@ -568,63 +653,82 @@ class RegressionEconometrics:
         Fit a binary choice regression: how the probability that the dependent ticker's return is
         positive depends on the independent tickers, with the Logistic or the Probit Regression.
 
-        The dependent variable is turned into a binary outcome (1 when the return is
-        positive, 0 otherwise) and the model estimates the probability of that outcome
-        through a link function that maps any value onto the 0 to 1 range: the logistic
-        (sigmoid) function for the Logit model and the standard normal cumulative
-        distribution function for the Probit model.
+        A binary choice regression explains an outcome that is either 1 or 0, here whether the dependent ticker's return
+        is positive, with one or more other series. A linear regression on such an outcome can predict probabilities
+        below 0 or above 1; a binary choice model passes the linear combination of the independent tickers through a
+        distribution function, which maps any value onto the range from 0 to 1. Both models are fitted by maximum
+        likelihood. They answer whether an asset tends to be up when the others move a certain way, rather than by how
+        much, which is what a linear regression estimates. The coefficients are per unit of the independent ticker's
+        return, and a unit is a return of 100%. With returns of the same period as regressors the model describes
+        co-movement and predicts nothing; a forecast needs regressors known in advance, such as the returns of the
+        previous period.
 
-        The formula for the Logistic Regression is as follows:
+        The Logit Model, introduced by Berkson (1944), uses the logistic function as its link: the log-odds of a
+        positive return are linear in the independent tickers.
+
+        The formula for the Logit Model first turns the dependent ticker's return r_t into the binary outcome y_t:
 
         - y_t = 1 if r_t > 0
         - y_t = 0 if r_t <= 0
+
+        The probability p_t that y_t is 1 is the logistic function of the independent tickers x_t (plus a constant)
+        times the coefficients beta:
+
         - p_t = 1 / (1 + exp(-x_t' * beta))
+
+        The coefficients maximize the log-likelihood of the observed outcomes:
+
         - hat(beta) = argmax(sum(y_t * ln(p_t) + (1 - y_t) * ln(1 - p_t)))
+
+        McFadden's Pseudo R^2 compares the log-likelihood of the fit, ln(L(hat(beta))), with that of a model with a
+        constant only, ln(L_0):
+
         - Pseudo R^2 = 1 - ln(L(hat(beta))) / ln(L_0)
 
-        with r_t the dependent ticker's `column` (Return by default), p_t the probability that
-        y_t = 1 and x_t the independent tickers' `column` plus a constant. hat(beta) is solved
-        by Newton-Raphson (statsmodels Logit). The Pseudo R^2 is McFadden's, with L_0 the
-        likelihood of a constant-only model.
+        The coefficients are changes in the log-odds: a one-unit increase in an independent ticker changes the log-odds
+        of a positive return by its coefficient, holding the others fixed, so a positive coefficient means a higher
+        probability of a positive return. A Logit coefficient of 90 on the benchmark means the log-odds of an up period
+        rise by about 0.9 for every 1% the benchmark moves. A p-value below the chosen significance level (such as 0.05)
+        means the coefficient differs from zero. The Pseudo R^2 is not on the scale of the R^2 of a linear regression
+        and tends to be much lower for the same fit.
 
-        The formula for the Probit Regression is as follows:
+        The Probit Model, introduced by Bliss (1934), uses the standard normal distribution function as its link: the
+        outcome is 1 when a latent normal variable, linear in the independent tickers, is positive.
+
+        The formula for the Probit Model first turns the dependent ticker's return r_t into the binary outcome y_t:
 
         - y_t = 1 if r_t > 0
         - y_t = 0 if r_t <= 0
+
+        The probability p_t that y_t is 1 is the standard normal distribution function Phi of the independent tickers
+        x_t (plus a constant) times the coefficients beta:
+
         - p_t = Phi(x_t' * beta)
+
+        The coefficients maximize the log-likelihood of the observed outcomes:
+
         - hat(beta) = argmax(sum(y_t * ln(p_t) + (1 - y_t) * ln(1 - p_t)))
+
+        McFadden's Pseudo R^2 compares the log-likelihood of the fit, ln(L(hat(beta))), with that of a model with a
+        constant only, ln(L_0):
+
         - Pseudo R^2 = 1 - ln(L(hat(beta))) / ln(L_0)
 
-        with r_t the dependent ticker's `column` (Return by default), p_t the probability that
-        y_t = 1, Phi the standard normal distribution function and x_t the independent tickers'
-        `column` plus a constant. hat(beta) is solved by Newton-Raphson (statsmodels Probit).
-        The Pseudo R^2 is McFadden's, with L_0 the likelihood of a constant-only model.
-
-        Where `Φ` is the standard normal CDF. Both models are fitted by Maximum Likelihood. Logit
-        coefficients are log-odds: a one-unit increase in an independent ticker changes the
-        log-odds of a positive return by that coefficient, holding the others fixed, so a positive
-        coefficient means a higher probability of a positive return. A positive Probit coefficient
-        also means a higher probability of a positive return, but its size is not a log-odds
-        ratio. In practice Probit and Logit give very similar fitted probabilities; Probit is the
-        convention in parts of the econometrics literature and underlies two-step estimators such
-        as the Heckman selection correction. Both answer "does this asset tend to be up when the
-        others move this way" rather than "by how much", which is what `get_ols` estimates.
-
-        The coefficients are per unit of the independent ticker's return, and a unit is a
-        return of 100%: a Logit coefficient of 90 on the benchmark means the log-odds of an up
-        period rise by about 0.9 for every 1% the benchmark moves. With returns of the same
-        period as regressors the model describes co-movement and predicts nothing; a
-        forecast needs regressors known in advance, such as the returns of the previous
-        period.
+        A positive coefficient means a higher probability of a positive return, but its size is a shift of the latent
+        normal variable, not a change in the log-odds. A p-value below the chosen significance level (such as 0.05)
+        means the coefficient differs from zero. The Probit and Logit Model give very similar fitted probabilities, and
+        their coefficients differ mainly in scale; the Probit Model is the convention in parts of the econometrics
+        literature and underlies two-step estimators such as the Heckman selection correction.
 
         For more information about the methods, see the following papers:
 
-        - Berkson, J. (1944). "Application of the Logistic Function to Bio-Assay." Journal of
-        the American Statistical Association, 39(227), 357-365.
-        - Bliss, C.I. (1934). "The Method of Probits." Science, 79(2037), 38-39.
+        - Logit Model: Berkson, J. (1944). "Application of the Logistic Function to Bio-Assay." Journal of the American
+        Statistical Association, 39(227), 357-365.
+        - Probit Model: Bliss, C.I. (1934). "The Method of Probits." Science, 79(2037), 38-39.
 
-        Also known as: logistic regression, logit model, logit regression, probit regression,
-        probit model, binary response model.
+        Also known as:
+        - Logit Model: logistic regression, logit regression, binary response model
+        - Probit Model: probit regression, binary response model
 
         Args:
             dependent_ticker (str | None, optional): The dependent asset (whose
@@ -641,8 +745,9 @@ class RegressionEconometrics:
             column (str, optional): The historical data column to derive returns from. Defaults to
             "Return".
             add_constant (bool, optional): Whether to include an intercept. Defaults to True.
-            method (str, optional): The link function. Options are: "logit" (Logistic
-            Regression), "probit" (Probit Regression). Defaults to "logit".
+            method (str, optional): The link function. Options are: "logit" (Logit Model, the logistic
+            function), "probit" (Probit Model, the standard normal distribution function). Defaults to
+            "logit".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to
             None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -658,6 +763,9 @@ class RegressionEconometrics:
         - The dependent variable is derived as `1` if the dependent ticker's return in the given
         period is positive, `0` otherwise -- this method predicts the *direction*, not the
         magnitude, of the dependent asset's return.
+        - The return r_t is the `column` (Return by default) of `dependent_ticker` and x_t the `column` of
+          `independent_tickers`, plus a constant when `add_constant` is True. The coefficients are solved by
+          Newton-Raphson (statsmodels Logit and Probit).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
 
         As an example:

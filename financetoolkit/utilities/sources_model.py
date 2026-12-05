@@ -197,6 +197,25 @@ def record_url(url: str) -> None:
 
 
 @contextmanager
+def without_sources() -> Generator[None]:
+    """
+    Runs the block without adding its sources to the ones collect_sources collects: for
+    lookups of details the answer does not show, such as the currency a ticker is listed in,
+    so an answer names only the sources of its own data. An instance that keeps the data of
+    the lookup still names its source when a later call shows that data (see track_sources).
+
+    Yields:
+        None: Nothing.
+    """
+    token = _SOURCES.set(set() if _SOURCES.get() is not None else None)
+
+    try:
+        yield
+    finally:
+        _SOURCES.reset(token)
+
+
+@contextmanager
 def collect_sources() -> Generator[set[str]]:
     """
     Collects the sources of the data used while the block runs, whether it is retrieved,
@@ -362,6 +381,7 @@ def _traced(function: Callable) -> Callable:
 
         # Copied rather than iterated, as worker threads can assign attributes meanwhile.
         before = {name: _state_of(value) for name, value in state.copy().items()}
+        traced_before = provenance.copy()
         token = _SOURCES.set(sources)
 
         try:
@@ -372,10 +392,13 @@ def _traced(function: Callable) -> Callable:
 
             if sources:
                 for name, value in state.copy().items():
+                    # An attribute a method called here assigned keeps the sources that method
+                    # recorded, as only its own data is in it.
                     if (
                         name != PROVENANCE_ATTRIBUTE
                         and before.get(name) != _state_of(value)
                         and not isinstance(value, SETTING_TYPES)
+                        and provenance.get(name) == traced_before.get(name)
                     ):
                         provenance[name] = provenance.get(name, frozenset()) | sources
 

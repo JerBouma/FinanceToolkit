@@ -16,6 +16,7 @@ from starlette.requests import Request
 from starlette.testclient import TestClient
 
 from financetoolkit.mcp_server.auth.auth_model import (
+    INSTALL_LINKS,
     MCPAuthMiddleware,
     allows_anonymous_access,
     get_api_key_from_request,
@@ -430,8 +431,17 @@ def test_a_browser_opening_the_mcp_url_gets_the_setup_page() -> None:
         "/mcp", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
     )
     assert page.status_code == 200  # noqa
-    assert "Add custom connector" in page.text
+    # The one place to set the server up: an install link per client, the URL, the commands
+    # of the command-line clients and the guides, on a page without scripts.
+    for link in INSTALL_LINKS.values():
+        assert f'href="{link}"' in page.text
+    assert "https://financetoolkit.jeroenbouma.com/mcp" in page.text
+    assert "claude mcp add --transport http" in page.text
+    assert "codex mcp add finance-toolkit" in page.text
     assert "https://www.jeroenbouma.com/projects/financetoolkit/mcp" in page.text
+    assert "https://www.jeroenbouma.com/projects/financetoolkit/docs" in page.text
+    assert "<script" not in page.text
+    assert "script-src" not in page.headers["Content-Security-Policy"]
 
     # An MCP client asking for an event stream, or posting JSON, is still challenged.
     stream = client.get("/mcp", headers={"Accept": "text/event-stream"})

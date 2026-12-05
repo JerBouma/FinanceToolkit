@@ -115,60 +115,156 @@ _FRED_QUERY_NAMES: tuple[str, ...] = (
     "fred_key",
 )
 
-# The page a browser gets at the server's address and at /mcp: how to connect, with a link to
-# the full documentation. MCP clients never see it; they ask for JSON or an event stream.
-ROOT_PAGE = """<!DOCTYPE html>
+# The page a browser gets at the server's address and at /mcp: the one place to set the server
+# up, with a one-click install per client where the client has one, the command or settings
+# for the others, and links to the setup guide and the documentation. MCP clients never see
+# it; they ask for JSON or an event stream. The icons are inline SVG and the links plain
+# anchors, so the page needs no script and no image from elsewhere.
+SERVER_URL = "https://financetoolkit.jeroenbouma.com/mcp"
+SETUP_GUIDE_URL = "https://www.jeroenbouma.com/projects/financetoolkit/mcp"
+INSTALL_LINKS = {
+    "claude": "https://claude.ai/directory/financetoolkit",
+    "vscode": (
+        "https://vscode.dev/redirect/mcp/install?name=finance-toolkit&config="
+        "%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Ffinancetoolkit.jeroenbouma.com%2Fmcp%22%7D"
+    ),
+    "cursor": (
+        "cursor://anysphere.cursor-deeplink/mcp/install?name=finance-toolkit&config="
+        "eyJ1cmwiOiJodHRwczovL2ZpbmFuY2V0b29sa2l0Lmplcm9lbmJvdW1hLmNvbS9tY3AifQ%3D%3D"
+    ),
+    "chatgpt": f"{SETUP_GUIDE_URL}#remote-chatgpt",
+}
+
+ROOT_PAGE = (
+    """<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Finance Toolkit MCP</title>
+    <meta name="description" content="Add the Finance Toolkit MCP server to Claude, ChatGPT, VS Code, Cursor and other AI assistants.">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="512x512" href="/oauth/icon">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <style>
-        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+        body { margin: 0; min-height: 100vh; display: flex; justify-content: center;
                background: linear-gradient(135deg, #0f172a 0%, #020617 100%); color: #f8fafc;
                font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
-        main { max-width: 40rem; padding: 2.5rem 1.5rem; }
+        main { width: 100%; max-width: 46rem; padding: 2.5rem 1rem 3rem; box-sizing: border-box; }
         .head { display: flex; align-items: center; gap: 1rem; }
         .head img { width: 3.5rem; height: 3.5rem; border-radius: 0.9rem; }
         h1 { font-size: 2rem; margin: 0; }
         h1 span { color: #38bdf8; }
+        h2 { font-size: 1.15rem; margin: 2rem 0 0.75rem; }
         p { color: #cbd5e1; line-height: 1.6; }
-        ol { color: #cbd5e1; line-height: 1.7; padding-left: 1.3rem; }
-        li { margin-bottom: 0.6rem; }
         strong { color: #f8fafc; }
-        .url { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; padding: 0.7rem 0.9rem; border-radius: 0.6rem;
-               background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(56, 189, 248, 0.45);
-               font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 0.95rem; color: #f8fafc; word-break: break-all; }
-        code { font-family: ui-monospace, "JetBrains Mono", monospace; color: #e2e8f0; }
-        .button { display: inline-block; margin-top: 0.8rem; padding: 0.75rem 1.4rem; border-radius: 0.6rem; font-weight: 600;
+        a { color: #7dd3fc; }
+        .url { margin: 0.5rem 0; padding: 0.7rem 0.9rem; border-radius: 0.6rem; background: rgba(15, 23, 42, 0.8);
+               border: 1px solid rgba(56, 189, 248, 0.45); font-family: ui-monospace, "JetBrains Mono", monospace;
+               font-size: 0.95rem; color: #f8fafc; word-break: break-all; user-select: all; }
+        code, pre { font-family: ui-monospace, "JetBrains Mono", monospace; color: #e2e8f0; }
+        pre { margin: 0.4rem 0 0; padding: 0.6rem 0.8rem; border-radius: 0.5rem; background: rgba(15, 23, 42, 0.8);
+              border: 1px solid rgba(148, 163, 184, 0.25); font-size: 0.85rem; white-space: pre-wrap; word-break: break-all;
+              user-select: all; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; }
+        .install { display: flex; align-items: center; gap: 0.7rem; padding: 0.85rem 1rem; border-radius: 0.7rem;
+                   color: #fff; text-decoration: none; font-weight: 600; background: rgba(30, 41, 59, 0.9);
+                   border: 1px solid rgba(56, 189, 248, 0.35); }
+        .install:hover { border-color: #38bdf8; background: rgba(30, 58, 95, 0.9); }
+        .install svg { width: 1.4rem; height: 1.4rem; flex: none; fill: none; stroke: #38bdf8; stroke-width: 2;
+                       stroke-linecap: round; stroke-linejoin: round; }
+        .install small { display: block; font-weight: 400; color: #94a3b8; font-size: 0.8rem; }
+        details { margin-bottom: 0.6rem; padding: 0.7rem 0.9rem; border-radius: 0.6rem; background: rgba(15, 23, 42, 0.6);
+                  border: 1px solid rgba(148, 163, 184, 0.2); }
+        summary { cursor: pointer; font-weight: 600; }
+        details p { margin: 0.5rem 0 0; font-size: 0.92rem; }
+        .links { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.5rem; }
+        .button { display: inline-block; padding: 0.75rem 1.4rem; border-radius: 0.6rem; font-weight: 600;
                   color: #fff; text-decoration: none; background: linear-gradient(135deg, #0284c7, #2563eb); }
+        .button.secondary { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(56, 189, 248, 0.35); }
         .muted { color: #94a3b8; font-size: 0.9rem; }
     </style>
 </head>
 <body>
 <main>
     <div class="head"><img src="/oauth/icon" alt=""><h1>Finance Toolkit <span>MCP</span></h1></div>
-    <p>This address is an MCP server: it gives AI assistants such as Claude, Copilot and Cursor the
-    Finance Toolkit's 1400+ transparent financial metrics. It is meant to be added to an MCP client
-    rather than opened in a browser.</p>
-    <ol>
-        <li><strong>Add the server</strong> to your MCP client as a remote (HTTP) server, with this URL:
-            <div class="url">https://financetoolkit.jeroenbouma.com/mcp</div>
-            In Claude: Settings &rarr; Connectors &rarr; Add custom connector.</li>
-        <li><strong>Sign in once.</strong> On first use, a page asks for a Financial Modeling Prep API key
-            (and optionally a FRED key); your client remembers it.</li>
-        <li><strong>Ask away,</strong> for example &ldquo;Compare Apple&rsquo;s and Microsoft&rsquo;s return on equity&rdquo;.</li>
-    </ol>
-    <p class="muted">Prefer to run it locally? <code>uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup</code>
-    sets up your client and API key.</p>
-    <a class="button" href="https://www.jeroenbouma.com/projects/financetoolkit/mcp">Setup guide and documentation</a>
+    <p>This address is an MCP server: it gives AI assistants such as Claude, ChatGPT, Copilot and Cursor the
+    Finance Toolkit's 1400+ transparent financial metrics. Add it to your assistant with one of the buttons
+    below, or as a remote (HTTP) server with this URL:</p>
+    <div class="url">"""
+    + SERVER_URL
+    + """</div>
+    <p class="muted">On first use a page asks for your Financial Modeling Prep API key (and optionally a FRED key);
+    your assistant remembers it.</p>
+
+    <h2>One-click install</h2>
+    <div class="grid">
+        <a class="install" href=\""""
+    + INSTALL_LINKS["claude"]
+    + """\"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>
+            <span>Claude<small>claude.ai, Desktop and mobile</small></span></a>
+        <a class="install" href=\""""
+    + INSTALL_LINKS["chatgpt"]
+    + """\"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+            <span>ChatGPT<small>As a custom plugin</small></span></a>
+        <a class="install" href=\""""
+    + INSTALL_LINKS["vscode"]
+    + """\"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>
+            <span>VS Code<small>GitHub Copilot</small></span></a>
+        <a class="install" href=\""""
+    + INSTALL_LINKS["cursor"]
+    + """\"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z"/></svg>
+            <span>Cursor<small>Opens Cursor</small></span></a>
+    </div>
+
+    <h2>Other clients</h2>
+    <details>
+        <summary>Claude Code</summary>
+        <pre>claude mcp add --transport http --scope user finance-toolkit """
+    + SERVER_URL
+    + """</pre>
+        <p>Then run <code>/mcp</code>, select <em>finance-toolkit</em> and choose <strong>Authenticate</strong>.</p>
+    </details>
+    <details>
+        <summary>Codex CLI</summary>
+        <pre>codex mcp add finance-toolkit --url """
+    + SERVER_URL
+    + """</pre>
+        <p>Then sign in with <code>codex mcp login finance-toolkit</code>.</p>
+    </details>
+    <details>
+        <summary>Gemini CLI</summary>
+        <pre>gemini mcp add --transport http finance-toolkit """
+    + SERVER_URL
+    + """</pre>
+        <p>Then run <code>/mcp auth finance-toolkit</code> inside <code>gemini</code>.</p>
+    </details>
+    <details>
+        <summary>Devin Desktop (Windsurf) and other clients</summary>
+        <p>Add a remote (HTTP) server with the URL above, for example in <code>mcp_config.json</code>:</p>
+        <pre>{ "mcpServers": { "finance-toolkit": { "url": \""""
+    + SERVER_URL
+    + """\" } } }</pre>
+    </details>
+    <details>
+        <summary>Run it locally</summary>
+        <pre>uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup</pre>
+        <p>Sets up your client and API key, and runs the server on your own machine.</p>
+    </details>
+
+    <h2>Guides and documentation</h2>
+    <div class="links">
+        <a class="button" href=\""""
+    + SETUP_GUIDE_URL
+    + """\">Setup guide per client</a>
+        <a class="button secondary" href="https://www.jeroenbouma.com/projects/financetoolkit/docs">Documentation</a>
+        <a class="button secondary" href="https://github.com/JerBouma/FinanceToolkit">GitHub</a>
+    </div>
 </main>
 </body>
 </html>
 """
+)
 
 HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en">

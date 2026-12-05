@@ -482,9 +482,9 @@ class VolatilityTechnicals:
                 Average). Defaults to "simple", Bollinger's own.
             short_window (int, optional): The number of periods of the fast moving average, with
                 method="price_bands" only. Defaults to 2.
-            method (str, optional): The variant of the bands. Options are: "standard" (the Bollinger Bands),
-                "price_bands" (the Price Bands, whose width comes from the fast moving average), "envelope" (the
-                Moving Average Envelope, a fixed percentage wide). Defaults to "standard".
+            method (str, optional): The variant of the bands. Options are: "standard" (Bollinger Bands), "price_bands"
+                (Price Bands, whose width comes from the fast moving average), "envelope" (Moving Average
+                Envelope, a fixed percentage wide). Defaults to "standard".
             percentage (float, optional): The distance of the bands of the Moving Average Envelope from the
                 average, as a decimal (0.025 is 2.5%). Only used when method="envelope". Defaults to 0.025, as on
                 StockCharts.
@@ -918,60 +918,84 @@ class VolatilityTechnicals:
         Calculate the Average True Range (ATR), normalised by the close (NATR) or as the Average Day Range (ADR):
         the average range of the periods, a measure of how much the price moves.
 
-        The Average True Range (ATR) is a technical indicator that measures the volatility
-        of an asset's price movements over a specified number of periods. It provides insights
-        into the potential price range of an asset, which can help traders and investors make
-        more informed decisions. The Normalized Average True Range is the
-        Average True Range divided by the close, so the average range is a share of the price:
-        unlike the ATR, which is in price units, it compares across stocks with different prices
-        and over periods in which the price changed a lot. The Average Day Range
-        is the simple average of the High — Low range: unlike the Average True
-        Range it leaves out the gaps between periods, so it measures how far the price moves within
-        a period, a basis for intraday targets and stops (for example a stop half an ADR away).
+        The Average True Range (ATR) measures volatility as the average size of the range of each period, including
+        any gap from the close of the period before. J. Welles Wilder introduced it in 1978 for commodity markets,
+        where prices often open far from the previous close or move by the daily limit: the high-low range of a single
+        period misses those moves, while the True Range, the largest of the range and the distances of the high and
+        the low from the previous close, captures them. The ATR measures how far the price moves, not in which
+        direction.
 
-        The Average True Range (ATR) is the Wilder Smoothed Moving Average (Wilder MA) of the True Range, the Normalized
-        Average True Range (NATR) divides it by the close (0.02 is an average range of 2% of the close) and the Average
-        Day Range (ADR) averages the plain high-low range.
-
-        The formula is as follows:
+        The formula for the Average True Range starts from the True Range of each period, the largest of its high-low range and the
+        distances of its high and its low from the previous close:
 
         - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
-        - ATR = Wilder MA(TR, `window`)
-        - NATR = ATR / Close
-        - ADR = SMA(High - Low, `window`)
 
-        The ATR is in price units, which makes it the common basis for stop distances (for example
-        two ATRs below the entry) and for sizing positions to equal risk. For the same reason it
-        cannot be compared across stocks or over long periods in which the price changed a lot;
-        divide it by the price for a percentage volatility. It measures how far price moves, not in
-        which direction.
+        The ATR is Wilder's moving average of the True Range over the last n periods, an exponential moving average
+        with a smoothing factor of 1 / n, which reacts more slowly than an exponential moving average of the same
+        length with its factor of 2 / (n + 1):
+
+        - ATR = Wilder MA(TR, n)
+
+        Wilder used n = 14. The ATR is in price units, which makes it the common basis for stop distances, such as two
+        ATRs below the entry, and for sizing positions to equal risk. A rising ATR means the price swings more, a
+        falling one that it calms down. For the same reason it is in price units, it cannot be compared across assets
+        or over long periods in which the price changed a lot.
+
+        The Normalized Average True Range (NATR) is the Average True Range as a share of the closing price. John
+        Forman proposed it to compare volatility across markets: an ATR of 2 means much more for a stock at 20 than
+        for one at 200, while the NATR gives both as a percentage of their price.
+
+        The formula for the Normalized Average True Range starts from the True Range of each period, the largest of its high-low range and the
+        distances of its high and its low from the previous close:
+
+        - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
+
+        The Average True Range is Wilder's moving average of the True Range over the last n periods, an exponential
+        moving average with a smoothing factor of 1 / n:
+
+        - ATR = Wilder MA(TR, n)
+
+        The NATR divides it by the close:
+
+        - NATR = ATR / Close
+
+        A NATR of 0.02 means the price moves on average 2% of its value per period. Unlike the ATR it can be compared
+        across assets with different prices and over periods in which the price changed a lot, which makes it suited
+        to ranking assets by volatility or to setting stops as a share of the price.
+
+        The Average Day Range (ADR) is the simple average of the high-low range of each period. Unlike the Average
+        True Range it leaves out the gaps between periods, so it measures how far the price moves within a period
+        rather than from one period to the next. Chester Keltner used it for the width of his original channel.
+
+        The formula for the Average Day Range is the simple moving average of the high-low range over the last n periods:
+
+        - ADR = SMA(High - Low, n)
+
+        The ADR is in price units and serves as a basis for intraday targets and stops, such as a stop half an ADR
+        away. For an asset that trades around the clock, such as a currency or a cryptocurrency, it is close to the
+        ATR; for a stock that gaps often it is lower.
 
         For more information, see the following sources:
 
-        - Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
-        - Forman, J. (2006). "Cross-Market Evaluations With Normalized Average True Range."
-          Technical Analysis of Stocks & Commodities, 24(5).
-        - Keltner, C.W. (1960). "How to Make Money in Commodities." The Keltner Statistical
-          Service, whose channel is the average day range around the typical price.
+        - Average True Range: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
+        - Normalized Average True Range: Forman, J. (2006). "Cross-Market Evaluations With Normalized Average True Range." Technical Analysis
+          of Stocks & Commodities, 24(5).
+        - Average Day Range: Keltner, C.W. (1960). "How to Make Money in Commodities." The Keltner Statistical Service, whose
+          channel is the average day range around the typical price.
 
         Referenced against:
-        - TA-Lib, ATR: https://ta-lib.org/functions/atr.html
-        - TA-Lib, NATR: https://ta-lib.org/functions/natr.html
-        - TA-Lib, ADR: https://ta-lib.org/functions/adr.html
+        - TA-Lib, ATR (ATR): https://ta-lib.org/functions/atr.html
+        - TA-Lib, NATR (NATR): https://ta-lib.org/functions/natr.html
+        - TA-Lib, ADR (ADR): https://ta-lib.org/functions/adr.html
 
         Shares similar logic:
-        - pandas-ta-classic, natr: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/natr.py#L20
-        - Tulip Indicators, natr: https://tulipindicators.org/natr
+        - pandas-ta-classic, natr (NATR): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/natr.py#L20
+        - Tulip Indicators, natr (NATR): https://tulipindicators.org/natr
 
-        Also known as: ATR, volatility indicator, NATR, normalized average true range, ATR percent,
-        ATRP, ADR, average day range, average daily range, average high-low range.
-
-        See `volatility_model.get_average_true_range` for the full formula; Wilder's smoothing
-        constant (1/window) is slower than a standard EMA's (2/(window+1)) of the same window.
-
-        The first period has no previous close, so its True Range is High — Low and the first ATR
-        is the average of the first `window` True Ranges (the StockCharts convention; TA-Lib starts
-        one period later).
+        Also known as:
+        - Average True Range: ATR, volatility indicator
+        - Normalized Average True Range: NATR, ATR percent, ATRP
+        - Average Day Range: ADR, average daily range, average high-low range
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -994,8 +1018,8 @@ class VolatilityTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): Options are: "standard" (the ATR), "normalized" (the NATR, a decimal of the
-                close), "day_range" (the Average Day Range). Defaults to "standard".
+            method (str, optional): Options are: "standard" (Average True Range), "normalized" (Normalized
+                Average True Range, a decimal of the close), "day_range" (Average Day Range). Defaults to "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -1013,6 +1037,9 @@ class VolatilityTechnicals:
         Notes:
         - ATR values are typically used to assess the volatility and potential price movement of an asset.
         - A higher ATR value indicates higher volatility, while a lower ATR value suggests lower volatility.
+        - The first period has no previous close, so its True Range is High - Low and the first ATR
+          is the average of the first `window` True Ranges (the StockCharts convention; TA-Lib starts
+          one period later).
         - Because the True Range starts on the first period, the ATR starts one period before
           TA-Lib's ATR and differs from it until the two converge (within 0.01% after about 80
           periods with the default window).
@@ -1259,80 +1286,127 @@ class VolatilityTechnicals:
         The stop is a multiple of the Average True Range away from the price (the median price for the Supertrend,
         the close for the ATR Trailing Stop), or for the Profit Maximizer from its moving average.
 
-        The Supertrend indicator plots a single trailing line that flips between sitting
-        below price (in an uptrend) and above price (in a downtrend). The line is built from
-        two bands offset from the median price ((High + Low) / 2) by a multiple of the
-        Average True Range, which are then "ratcheted" period over period — each band can
-        only move in the direction that tightens around price — so that the active band only
-        flips to the other side once the closing price actually crosses it. This makes
-        Supertrend both a trend filter (the flip direction signals a trend change) and a
-        trailing stop-loss level.
+        The Supertrend is a trailing stop that also marks the direction of the trend: a single line that sits below
+        the price in an uptrend and above it in a downtrend, and flips to the other side when the close crosses it. It
+        is built from two bands a multiple of the Average True Range above and below the median price, which are
+        ratcheted from period to period: each band can only move in the direction that tightens around the price, so
+        the active band never gives back ground while the trend lasts. That makes the Supertrend both a trend filter
+        and a stop-loss level that widens with volatility.
 
-        The Profit Maximizer applies the Supertrend's trailing logic to
-        a moving average instead of the price: two stops a multiple of the Average True Range below
-        and above an Exponential Moving Average of the median price, each of which only tightens
-        while the average stays on its side. The trend turns down when the average falls below the
-        long stop and up when it rises above the short stop, and PMax is the active stop. Because
-        the average is smoother than the price, PMax flips less often than the Supertrend.
+        The formula for the Supertrend starts from the basic bands, k Average True Ranges over the last n periods
+        above and below the median price, the midpoint of the high and the low. The Average True Range is Wilder's
+        moving average of the True Range, the largest of the period's range and the distances of its high and low from
+        the previous close:
 
-        The ATR Trailing Stop follows the close itself at a multiple of the Average True Range: it only rises while
-        the close stays above it and only falls while the close stays below it, and jumps to the other side of the
-        close when the close crosses it. It is Wilder's volatility stop on the close, as Vervoort formulated it.
+        - Basic Upper Band = (High + Low) / 2 + k * ATR(n)
+        - Basic Lower Band = (High + Low) / 2 - k * ATR(n)
 
-        The Final Upper Band takes the Basic Upper Band when that is below the Final Upper Band of the period before or
-        when the close of the period before was above it, and otherwise keeps its value; the Final Lower Band takes the
-        Basic Lower Band when that is above the Final Lower Band of the period before or when the close of the period
-        before was below it. In an uptrend (Trend = 1) the Supertrend follows the Final Lower Band until the close
-        crosses below it, when the trend flips to a downtrend (Trend = -1) and the Supertrend follows the Final Upper
-        Band, and vice versa.
+        The final bands ratchet the basic ones: the upper band can only fall and the lower band only rise while the
+        previous close stays on their side, and they restart at the basic band once the previous close has crossed
+        them:
 
-        The formula for the Supertrend is as follows:
+        - Final Upper Band = min(Basic Upper Band, Final Upper Band(t-1)) if Close(t-1) <= Final Upper Band(t-1)
+        - Final Upper Band = Basic Upper Band if Close(t-1) > Final Upper Band(t-1)
+        - Final Lower Band = max(Basic Lower Band, Final Lower Band(t-1)) if Close(t-1) >= Final Lower Band(t-1)
+        - Final Lower Band = Basic Lower Band if Close(t-1) < Final Lower Band(t-1)
 
-        - Basic Upper Band = (High + Low) / 2 + `multiplier` * ATR(`window`)
-        - Basic Lower Band = (High + Low) / 2 - `multiplier` * ATR(`window`)
+        The Trend is 1 in an uptrend and -1 in a downtrend. An uptrend turns into a downtrend when the close falls
+        below the final lower band, and a downtrend into an uptrend when the close rises above the final upper band.
+        The Supertrend is the band on the side of the trend:
+
         - Supertrend = Final Lower Band if Trend = 1
         - Supertrend = Final Upper Band if Trend = -1
 
-        The Long Stop is never lowered while the Average stays above the previous Long Stop, and the Short Stop never
-        raised while the Average stays below the previous Short Stop. The PMax is the Long Stop in an uptrend and the
-        Short Stop in a downtrend.
+        The default on most charting platforms is n = 10 and k = 3. A flip of the Supertrend from above to below the
+        price is read as a buy signal and the reverse as a sell signal, and in a trend the line serves as the stop of
+        the position. A larger multiple flips less often but gives back more of a move before it does. In a market
+        without a trend the Supertrend flips back and forth, and each flip comes only after the price has moved
+        against the trend by about k Average True Ranges.
 
-        The formula for the Profit Maximizer is as follows:
+        The Profit Maximizer (PMax) by Kivanc Ozbilgic applies the trailing logic of the Supertrend to a moving
+        average instead of the price. Its two stops lie a multiple of the Average True Range below and above an
+        exponential moving average of the median price, and the trend turns when the average, not the price, crosses a
+        stop. Because the average is smoother than the price, PMax flips less often than the Supertrend and holds a
+        position through short pullbacks.
 
-        - Average = EMA((High + Low) / 2, `window`)
-        - Basic Long Stop = Average - `multiplier` * ATR(`atr_window`)
-        - Basic Short Stop = Average + `multiplier` * ATR(`atr_window`)
+        The formula for the Profit Maximizer starts from the average, the exponential moving average of the median
+        price over the last n periods:
+
+        - Average = EMA((High + Low) / 2, n)
+
+        The basic stops lie k Average True Ranges over the last a periods below and above that average, the Average
+        True Range being Wilder's moving average of the True Range, the largest of the period's range and the
+        distances of its high and low from the previous close:
+
+        - Basic Long Stop = Average - k * ATR(a)
+        - Basic Short Stop = Average + k * ATR(a)
+
+        The long stop is never lowered while the average stays above the previous long stop, and the short stop never
+        raised while the average stays below the previous short stop; once the average crosses a stop, that stop
+        restarts at its basic level:
+
         - Long Stop = max(Basic Long Stop, Long Stop(t-1)) if Average > Long Stop(t-1)
         - Long Stop = Basic Long Stop if Average <= Long Stop(t-1)
         - Short Stop = min(Basic Short Stop, Short Stop(t-1)) if Average < Short Stop(t-1)
         - Short Stop = Basic Short Stop if Average >= Short Stop(t-1)
 
-        The Stop trails the close: it rises with the close while the close and the close before are both above
-        Stop(t-1), falls with it while both are below, and otherwise restarts at Close - Loss when the close is above
-        Stop(t-1) (crossing above) or at Close + Loss when it is not (crossing below).
+        The trend turns down when the average falls below the previous long stop and up when it rises above the
+        previous short stop. PMax is the active stop, the long stop in an uptrend and the short stop in a downtrend:
 
-        The formula for the ATR Trailing Stop is as follows:
+        - PMax = Long Stop if Trend = 1
+        - PMax = Short Stop if Trend = -1
 
-        - Loss = `multiplier` * ATR(`window`)
-        - Rising Stop = max(Stop(t-1), Close - Loss)
-        - Falling Stop = min(Stop(t-1), Close + Loss)
+        A cross of the average above PMax is read as a buy signal and below it as a sell signal. Since the average
+        lags the price, the flips come later than those of the Supertrend, and the stop sits further from the price
+        after a fast move.
+
+        The ATR Trailing Stop follows the close itself at a multiple of the Average True Range. It goes back to the
+        Volatility System of J. Welles Wilder, who placed his stop a multiple of the Average True Range away from the
+        extreme close of the trend, and Sylvain Vervoort formulated it as a trailing stop: it only rises while the
+        close stays above it, only falls while the close stays below it, and jumps to the other side of the close when
+        the close crosses it.
+
+        The formula for the ATR Trailing Stop starts from the loss, the distance of the stop from the close: k Average
+        True Ranges over the last n periods, the Average True Range being Wilder's moving average of the True Range,
+        the largest of the period's range and the distances of its high and low from the previous close:
+
+        - Loss = k * ATR(n)
+
+        While the close and the close before are both above the previous stop, the stop rises with the close and never
+        falls; while both are below, it falls with the close and never rises:
+
+        - Stop = max(Stop(t-1), Close - Loss) if min(Close, Close(t-1)) > Stop(t-1)
+        - Stop = min(Stop(t-1), Close + Loss) if max(Close, Close(t-1)) < Stop(t-1)
+
+        When the close crosses the previous stop, the stop restarts on the other side of the close:
+
+        - Stop = Close - Loss if Close > Stop(t-1)
+        - Stop = Close + Loss if Close <= Stop(t-1)
+
+        Vervoort uses a 5-period Average True Range and a multiple of 3.5. A stop below the close marks an uptrend and
+        protects a long position, a stop above it a downtrend and a short position, and a close through the stop ends
+        the position. Because it follows the close rather than the median price or an average, it reacts faster than
+        the Supertrend and the Profit Maximizer and flips more often.
 
         For more information, see the following sources:
 
-        - Ozbilgic, K. (2020). "Profit Maximizer - PMax." TradingView script.
-        - Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research (the Volatility
-          System).
-        - Vervoort, S. (2009). "Average True Range Trailing Stops." Technical Analysis of Stocks & Commodities,
-          27(6), 34-40.
+        - Profit Maximizer: Ozbilgic, K. (2020). "Profit Maximizer - PMax." TradingView script.
+        - ATR Trailing Stop: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research (the
+          Volatility System).
+        - ATR Trailing Stop: Vervoort, S. (2009). "Average True Range Trailing Stops." Technical Analysis of Stocks &
+          Commodities, 27(6), 34-40.
 
         Referenced against:
-        - TA-Lib, SUPERTREND: https://ta-lib.org/functions/supertrend.html
+        - TA-Lib, SUPERTREND (Supertrend): https://ta-lib.org/functions/supertrend.html
 
         Shares similar logic:
         - pandas-ta-classic, pmax (Profit Maximizer): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/pmax.py#L51
         - pandas-ta, atrts (ATR Trailing Stop): https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/volatility/atrts.py#L49
 
-        Also known as: Supertrend, SuperTrend, PMax, Profit Maximizer, ATR Trailing Stop, ATRTS, volatility stop.
+        Also known as:
+        - Supertrend: SuperTrend, Super Trend indicator
+        - Profit Maximizer: PMax
+        - ATR Trailing Stop: ATRTS, volatility stop, ATR stop
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1357,8 +1431,8 @@ class VolatilityTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): Options are: "standard" (the Supertrend), "profit_maximizer" (the Profit
-                Maximizer, PMax), "atr_trailing_stop" (the ATR Trailing Stop). Defaults to "standard".
+            method (str, optional): Options are: "standard" (Supertrend), "profit_maximizer" (Profit Maximizer, PMax),
+                "atr_trailing_stop" (ATR Trailing Stop). Defaults to "standard".
             atr_window (int, optional): The number of periods of the Average True Range of the
                 Profit Maximizer. Only used when method="profit_maximizer". Defaults to 10, as
                 defined by Ozbilgic.
@@ -1381,6 +1455,8 @@ class VolatilityTechnicals:
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
           the Supertrend for each asset in the Toolkit instance.
+        - n is `window` and k `multiplier`; a, the Average True Range of the Profit Maximizer, is
+          `atr_window`. The Average True Range is that of `get_average_true_range`.
         - There is no academic journal citation for Supertrend. Like the Parabolic SAR, it is
           a practitioner-developed trailing-stop/trend indicator rather than one derived from
           a published financial paper.
@@ -1491,50 +1567,81 @@ class VolatilityTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Chandelier Exit or Elder's SafeZone stop: a stop below the highest high or the previous low
+        Calculate the Chandelier Exit or Elder's SafeZone Stop: a stop below the highest high or the previous low
         (or above the lowest low or the previous high) by a multiple of the volatility, which keeps a trade open
         while the trend lasts.
 
-        The Chandelier Exit, developed by Chuck Le Beau, is a trailing stop set a multiple of the
-        Average True Range away from the most extreme price of the last `window` periods: the long
-        exit "hangs" below the highest high like a chandelier from a ceiling, and the short exit sits
-        above the lowest low.
+        The Chandelier Exit is a trailing stop set a multiple of the Average True Range away from the most extreme
+        price of the recent periods. Chuck Le Beau developed it to let a winning trade run while the trend lasts and
+        to close it once the price falls back by more than its usual volatility: the long exit hangs below the highest
+        high like a chandelier from a ceiling, and the short exit sits above the lowest low. Because the distance is
+        measured in Average True Ranges, the stop is wider in volatile markets and tighter in quiet ones.
 
-        The formula is as follows:
+        The formula for the Chandelier Exit starts from the Average True Range over the last n periods, Wilder's
+        moving average of the True Range, the largest of each period's high-low range and the distances of its high
+        and low from the previous close:
 
-        - Long Exit = Highest High(`window`) - `multiplier` * ATR(`window`)
-        - Short Exit = Lowest Low(`window`) + `multiplier` * ATR(`window`)
+        - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
+        - ATR = Wilder MA(TR, n)
 
-        A long position is closed when the price closes below the long exit, and a short position
-        when it closes above the short exit. Because the distance is in ATRs, the stop is wider in
-        volatile markets and tighter in quiet ones. The stop moves with both the highest high and
-        the ATR, so it can fall while the high holds when volatility rises. The exits are in price
-        units, so they are compared with the stock's own price rather than across stocks.
+        The long exit lies k Average True Ranges below the highest high of the last n periods, and the short exit k
+        Average True Ranges above the lowest low:
 
-        Elder's SafeZone stop (2002) places the stop outside the market noise instead. In an uptrend the noise is
-        the part of a period's low below the previous low, the downside penetration: the long stop lies below the
-        previous low by a multiple of the average downside penetration over the window, counting only the periods
-        with a penetration, and the short stop above the previous high by a multiple of the average upside
-        penetration. A Downside Count or Upside Count is 1 on a period with that penetration and 0 elsewhere.
+        - Long Exit = Highest High(n) - k * ATR
+        - Short Exit = Lowest Low(n) + k * ATR
 
-        The formula for the SafeZone stop is as follows:
+        Le Beau uses n = 22, about a month of trading days, and k = 3. A long position is closed when the price closes
+        below the long exit, and a short position when it closes above the short exit. The exit moves with both the
+        highest high and the Average True Range, so it can fall while the high holds when volatility rises. The exits
+        are in price units, so they are compared with the asset's own price rather than across assets.
 
-        - Downside Penetration = Low(t-1) - Low if Low < Low(t-1)
-        - Upside Penetration = High - High(t-1) if High > High(t-1)
-        - Average Downside Penetration = Sum(Downside Penetration, `window`) / Sum(Downside Count, `window`)
-        - Average Upside Penetration = Sum(Upside Penetration, `window`) / Sum(Upside Count, `window`)
-        - Long Exit = Low(t-1) - `multiplier` * Average Downside Penetration
-        - Short Exit = High(t-1) + `multiplier` * Average Upside Penetration
+        The SafeZone Stop of Alexander Elder places the stop outside the noise of the market instead of a fixed number
+        of Average True Ranges away. In an uptrend, Elder regards the part of a period's low below the previous low,
+        the downside penetration, as noise: the long stop lies below the previous low by a multiple of the average of
+        those penetrations, so that ordinary dips do not reach it. The short stop lies above the previous high by a
+        multiple of the average upside penetration.
+
+        The formula for the SafeZone Stop starts from the penetrations of each period, the part of the low below the
+        previous low and the part of the high above the previous high, zero when there is none:
+
+        - Downside Penetration = max(Low(t-1) - Low, 0)
+        - Upside Penetration = max(High - High(t-1), 0)
+
+        A count marks the periods with a penetration:
+
+        - Downside Count = 1 if Downside Penetration > 0
+        - Downside Count = 0 if Downside Penetration = 0
+        - Upside Count = 1 if Upside Penetration > 0
+        - Upside Count = 0 if Upside Penetration = 0
+
+        The average penetration over the last n periods counts only the periods that had one:
+
+        - Average Downside Penetration = Sum(Downside Penetration, n) / Sum(Downside Count, n)
+        - Average Upside Penetration = Sum(Upside Penetration, n) / Sum(Upside Count, n)
+
+        The long exit lies k average downside penetrations below the previous low, and the short exit k average upside
+        penetrations above the previous high:
+
+        - Long Exit = Low(t-1) - k * Average Downside Penetration
+        - Short Exit = High(t-1) + k * Average Upside Penetration
+
+        Elder never lowers the stop of a long position, or raises that of a short one, once a trade is open. A close
+        beyond the stop ends the trade. Because the stop follows the previous low or high rather than the extreme of
+        the trend, it sits closer to the price than the Chandelier Exit and closes trades sooner.
 
         For more information, see the following sources:
 
-        - Le Beau, C. & Lucas, D.W. (1992). "Technical Traders Guide to Computer Analysis of the Futures
-          Market." Business One Irwin.
-        - Elder, A. (2002). "Come Into My Trading Room." John Wiley & Sons, which popularised the exit and
-          defines the SafeZone stop (chapter 9).
+        - Chandelier Exit: Le Beau, C. & Lucas, D.W. (1992). "Technical Traders Guide to Computer Analysis of the
+          Futures Market." Business One Irwin.
+        - Chandelier Exit, SafeZone Stop: Elder, A. (2002). "Come Into My Trading Room." John Wiley & Sons, which
+          popularised the exit and defines the SafeZone Stop (chapter 9).
 
         Shares similar logic:
-        - TA-Lib, CE: https://ta-lib.org/functions/ce.html
+        - TA-Lib, CE (Chandelier Exit): https://ta-lib.org/functions/ce.html
+
+        Also known as:
+        - Chandelier Exit: CE, chandelier stop
+        - SafeZone Stop: SafeZone, Elder's SafeZone Stop, Elder SafeZone
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1545,15 +1652,15 @@ class VolatilityTechnicals:
                 Defaults to "Adj Close", in which case the open, high and low prices are adjusted
                 for dividends in the same way.
             window (int | None, optional): The number of periods of the highest high, the lowest low and the
-                Average True Range, or of the average penetration of the SafeZone stop. Defaults to None, which
-                uses 22, about a month of trading days, as defined by Le Beau, and 10 for the SafeZone stop, as
+                Average True Range, or of the average penetration of the SafeZone Stop. Defaults to None, which
+                uses 22, about a month of trading days, as defined by Le Beau, and 10 for the SafeZone Stop, as
                 Elder uses.
             multiplier (float | None, optional): The number of Average True Ranges the exits sit from the
                 highest high and the lowest low, or of average penetrations from the previous low and high.
-                Defaults to None, which uses 3.0, as defined by Le Beau, and 2.0 for the SafeZone stop, as Elder
+                Defaults to None, which uses 3.0, as defined by Le Beau, and 2.0 for the SafeZone Stop, as Elder
                 uses.
-            method (str, optional): The stop. Options are: "standard" (the Chandelier Exit), "safezone" (Elder's
-                SafeZone stop). Defaults to "standard".
+            method (str, optional): The stop. Options are: "standard" (Chandelier Exit), "safezone" (SafeZone Stop).
+                Defaults to "standard".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Long Exit and Short Exit.
@@ -1577,6 +1684,7 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame: The Long Exit and Short Exit, in price units.
 
         Notes:
+        - n is `window` and k `multiplier`; method="safezone" gives the SafeZone Stop.
         - SafeZone: Elder never lowers the stop of a long position (or raises that of a short one) once a trade is
           open. The exits here are the levels per period; a trade carries the best one forward from its entry. A
           window without any penetration has no average (NaN).
@@ -1686,47 +1794,91 @@ class VolatilityTechnicals:
         Calculate the Keltner Channels or the Aberration bands: bands a multiple of the Average True Range above and
         below an average of the price, which show breakouts and overbought and oversold levels.
 
-        The Keltner Channels consist of three lines: a middle line, the Exponential Moving Average
-        (EMA) of the closing prices, and an upper and a lower line a multiple of the Average True
-        Range (ATR) above and below it.
+        The Keltner Channels are an envelope around a moving average of the price whose width follows the volatility,
+        measured by the Average True Range. Chester Keltner introduced the first version in 1960 as a trading rule for
+        commodities; the version used on most charting platforms, with an exponential moving average of the close and
+        Average True Range bands, came later and is the one StockCharts describes. Unlike the Bollinger Bands, whose
+        width follows the standard deviation of the close, the Keltner Channels follow the range of each period,
+        including its gaps, so a single large close moves them less.
 
-        The ATR uses Wilder smoothing.
+        The formula for the Keltner Channels starts from the middle line, the exponential moving average of the
+        closing price over the last n periods:
 
-        The formula is as follows:
+        - Middle Line = EMA(Close, n)
 
-        - Middle Line = EMA(Close, `window`)
-        - Upper Line = Middle Line + `multiplier` * ATR(`atr_window`)
-        - Lower Line = Middle Line - `multiplier` * ATR(`atr_window`)
+        The upper and lower lines sit k Average True Ranges over the last a periods above and below the middle line,
+        the Average True Range being Wilder's moving average of the True Range, the largest of each period's high-low
+        range and the distances of its high and low from the previous close:
 
-        Keltner's original channel is a simple average of the typical price
-        with the average High — Low range on either side.
+        - Upper Line = Middle Line + k * ATR(a)
+        - Lower Line = Middle Line - k * ATR(a)
 
-        - Middle Line = SMA((High + Low + Close) / 3, window)
-        - Upper Line = Middle Line + multiplier * SMA(High — Low, window)
-        - Lower Line = Middle Line — multiplier * SMA(High — Low, window)
+        StockCharts uses n = 20, a = 10 and k = 2. The direction of the channel shows the trend. In a trend, a close
+        above the upper line confirms the strength of an uptrend and a close below the lower line that of a downtrend;
+        in a market without a trend, the lines mark overbought and oversold levels, from which the price tends to
+        return to the middle line. Since the width follows the range rather than the close, the channels are smoother
+        than the Bollinger Bands, which some traders combine with them: Bollinger Bands inside the Keltner Channels
+        show a squeeze of volatility.
 
-        The Aberration bands place one Average True
-        Range above and below a short simple average of the typical price. They come from Keith
-        Fitschen's Aberration breakout system, which buys a close above the upper band and sells a
-        close below the lower band.
+        The Original Keltner Channels are the channels as Chester Keltner defined them: a simple moving average of the
+        typical price, the average of the high, the low and the close, with the average high-low range of the periods
+        on either side. Keltner built them as the ten-day moving average rule, which buys when the price rises above
+        the upper line and sells when it falls below the lower one.
 
-        - Middle Band = SMA((High + Low + Close) / 3, window)
-        - Upper Band = Middle Band + ATR(atr_window)
-        - Lower Band = Middle Band — ATR(atr_window)
+        The formula for the Original Keltner Channels starts from the middle line, the simple moving average of the
+        typical price over the last n periods:
+
+        - Middle Line = SMA((High + Low + Close) / 3, n)
+
+        The upper and lower lines sit k average day ranges above and below it, the average day range being the simple
+        moving average of the high-low range over the same n periods:
+
+        - Upper Line = Middle Line + k * SMA(High - Low, n)
+        - Lower Line = Middle Line - k * SMA(High - Low, n)
+
+        Keltner used n = 10 and k = 1. With such a short average and narrow channel the price leaves it often, so the
+        rule trades often and follows every trend from its start, at the cost of many false breakouts in a market
+        without a trend. The average high-low range leaves out the gaps between periods, so the channel is narrower
+        than one built on the Average True Range for an asset that gaps often.
+
+        The Aberration Bands place one Average True Range above and below a short simple moving average of the typical
+        price. They come from Keith Fitschen's Aberration breakout system, a trend-following system for futures that
+        buys a close above the upper band and sells a close below the lower band.
+
+        The formula for the Aberration Bands starts from the middle band, the simple moving average of the typical
+        price, the average of the high, the low and the close, over the last n periods:
+
+        - Middle Band = SMA((High + Low + Close) / 3, n)
+
+        The upper and lower bands sit one Average True Range over the last a periods above and below the middle band,
+        the Average True Range being Wilder's moving average of the True Range, the largest of each period's high-low
+        range and the distances of its high and low from the previous close:
+
+        - Upper Band = Middle Band + ATR(a)
+        - Lower Band = Middle Band - ATR(a)
+
+        A close outside the bands marks a breakout in that direction. With a short average the bands follow the price
+        closely, so they catch trends early and, like every breakout system, give false signals in a market that moves
+        sideways.
 
         For more information, see the following sources:
 
-        - Keltner, C.W. (1960). "How to Make Money in Commodities." The Keltner Statistical Service.
-        - Fitschen, K. (2013). "Building Reliable Trading Systems." John Wiley & Sons, on the
-          Aberration system (1993), to which the Aberration bands are attributed; no definitive
-          source of the formula exists.
+        - Keltner Channels, Original Keltner Channels: Keltner, C.W. (1960). "How to Make Money in Commodities." The
+          Keltner Statistical Service.
+        - Keltner Channels: StockCharts ChartSchool, "Keltner Channels".
+        - Aberration Bands: Fitschen, K. (2013). "Building Reliable Trading Systems." John Wiley & Sons, on the
+          Aberration system (1993), to which the Aberration bands are attributed; no definitive source of the formula
+          exists.
 
         Referenced against:
-        - TA-Lib, KC: https://ta-lib.org/functions/kc.html
-        - ta, KeltnerChannel: https://github.com/bukosabino/ta/blob/0.11.0/ta/volatility.py#L183
-        - pandas-ta-classic, aberration (Aberration): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/aberration.py#L14
+        - TA-Lib, KC (Keltner Channels): https://ta-lib.org/functions/kc.html
+        - ta, KeltnerChannel (Original Keltner Channels): https://github.com/bukosabino/ta/blob/0.11.0/ta/volatility.py#L183
+        - pandas-ta-classic, aberration (Aberration Bands): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/aberration.py#L14
 
-        Also known as: Keltner Channels, KC, ATR-based bands, volatility channels, ABER, Aberration, Aberration bands.
+        Also known as:
+        - Keltner Channels: KC, Keltner Channel, ATR-based bands, volatility channels
+        - Original Keltner Channels: Keltner's original channel, ten-day moving average rule
+        - Aberration Bands: ABER, Aberration, Aberration bands
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1746,9 +1898,9 @@ class VolatilityTechnicals:
             multiplier (float, optional): Multiplier for ATR (or, for the original channel, the
                 average range) to determine channel width. Defaults to 2; Keltner's original channel
                 uses 1. Not used by "aberration", whose bands sit one ATR away.
-            method (str, optional): The channels. Options are: "exponential" (the EMA of the close with ATR
-                bands, as StockCharts), "original" (Keltner's simple average of the typical price with average
-                range bands), "aberration" (the Aberration bands). Defaults to "exponential".
+            method (str, optional): The channels. Options are: "exponential" (Keltner Channels, the EMA of the close with ATR
+                bands, as StockCharts), "original" (Original Keltner Channels, the simple average of the typical price with
+                average range bands), "aberration" (Aberration Bands). Defaults to "exponential".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the channels.
@@ -1776,6 +1928,9 @@ class VolatilityTechnicals:
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates Keltner Channels
           for each asset in the Toolkit instance.
+        - n is `window`, a `atr_window` and k `multiplier`; method="original" gives the Original Keltner
+          Channels and method="aberration" the Aberration Bands. The Average True Range is that of
+          `get_average_true_range`.
         - The middle line is the EMA of the close, as on StockCharts. TA-Lib's KC takes the EMA of
           the typical price ((High + Low + Close) / 3) and starts its ATR one period later, so the
           channels differ throughout (by about 0.3% on daily data).
@@ -2333,32 +2488,42 @@ class VolatilityTechnicals:
         Calculate Dorsey's Relative Volatility Index (RVI): the standard deviation of the up periods against that of
         the down periods, from 0 to 100, which shows the direction of volatility.
 
-        The Relative Volatility Index is built like the Relative Strength Index, but measures the
-        direction of volatility instead of the size of price changes: on a period that closes
-        higher, the standard deviation of the last `std_window` closes counts as upward volatility,
-        and on one that closes lower as downward volatility. Dorsey designed it to confirm other
-        signals: buy signals when the RVI is above 50 and sell signals when it is below 50. The
-        refined RVI averages the RVI of the highs and of the lows.
+        The Relative Volatility Index (RVI) measures the direction of volatility: whether the price swings more on the
+        way up or on the way down. Donald Dorsey introduced it in 1993 as a companion to the Relative Strength Index,
+        built the same way but with the standard deviation of the price in place of the size of each change. He
+        designed it to confirm the signals of other indicators rather than to trade on its own: momentum indicators
+        and the RVI measure different things, so a signal both agree on is more reliable than one alone.
 
-        Wilder is Wilder's smoothing. The Refined RVI averages the RVI of the highs and of the lows.
+        The formula for the Relative Volatility Index starts from the volatility of each period, the standard
+        deviation of the closing price over the last s periods, which counts as upward volatility when the close rose
+        and as downward volatility when it fell:
 
-        The formula is as follows:
-
-        - Up = StdDev(Close, `std_window`) if Close > Close(t-1)
+        - Up = StdDev(Close, s) if Close > Close(t-1)
         - Up = 0 if Close <= Close(t-1)
-        - Down = StdDev(Close, `std_window`) if Close < Close(t-1)
+        - Down = StdDev(Close, s) if Close < Close(t-1)
         - Down = 0 if Close >= Close(t-1)
-        - RVI = 100 * Wilder(Up, `window`) / (Wilder(Up, `window`) + Wilder(Down, `window`))
+
+        As the Relative Strength Index does with gains and losses, the RVI compares Wilder's moving averages of the
+        upward and downward volatility over the last n periods, exponential moving averages with a smoothing factor of
+        1 / n, on a scale of 0 to 100:
+
+        - RVI = 100 * Wilder MA(Up, n) / (Wilder MA(Up, n) + Wilder MA(Down, n))
+
+        In 1995 Dorsey refined the index to use the whole range of each period: the refined RVI is the average of the
+        RVI of the highs and that of the lows, each built as above with the high or the low in place of the close:
+
         - Refined RVI = (RVI(High) + RVI(Low)) / 2
 
-        Wilder is Wilder's smoothing, seeded with a simple average. The RVI runs from 0 to 100.
+        Dorsey uses a 10-period standard deviation and a 14-period smoothing. He takes buy signals of other indicators
+        only when the RVI is above 50 and sell signals only when it is below 50. An RVI above 50 means the volatility
+        comes mostly with rising prices, below 50 with falling prices. Since it ignores the size of each change, it
+        can stay high in a quiet uptrend and is not a measure of how volatile the price is.
 
         For more information, see the following sources:
 
-        - Dorsey, D. (1993). "The Relative Volatility Index." Technical Analysis of Stocks &
-          Commodities, 11(6).
-        - Dorsey, D. (1995). "Refining the Relative Volatility Index." Technical Analysis of
-          Stocks & Commodities, 13(9).
+        - Dorsey, D. (1993). "The Relative Volatility Index." Technical Analysis of Stocks & Commodities, 11(6).
+        - Dorsey, D. (1995). "Refining the Relative Volatility Index." Technical Analysis of Stocks & Commodities,
+          13(9).
 
         Referenced against:
         - TA-Lib, RVI: https://ta-lib.org/functions/rvi.html
@@ -2367,8 +2532,7 @@ class VolatilityTechnicals:
         Shares similar logic:
         - pandas-ta-classic, rvi: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/rvi.py#L61
 
-        Also known as: RVI, RVIR, Relative Volatility Index. Not to be confused with the Relative
-        Vigor Index (`get_relative_vigor_index`).
+        Also known as: RVI, RVIR, Relative Volatility Index, refined RVI.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -2408,6 +2572,9 @@ class VolatilityTechnicals:
                 True).
 
         Notes:
+        - n is `window` and s `std_window`. Wilder's moving average is seeded with the simple average of
+          its first `window` values. Not to be confused with the Relative Vigor Index
+          (`get_relative_vigor_index`).
         - Equals TA-Lib's RVI (method "original") and RVIR (method "refined").
           pandas-ta-classic's rvi smooths with an EMA instead of Wilder's smoothing by default,
           which gives different values.

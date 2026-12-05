@@ -1135,42 +1135,72 @@ class BreadthTechnicals:
         Calculate the Chaikin Money Flow (CMF) or Colin Twiggs' Money Flow (TMF): the share of volume over a window
         that came with closes near the highs rather than the lows, a measure of buying versus selling pressure.
 
-        The Chaikin Money Flow sums the same Money Flow Volume used by the Accumulation/
-        Distribution Line over a rolling window and normalizes it by the window's total
-        volume, turning the running (unbounded) Accumulation/Distribution Line into a
-        bounded oscillator. Sustained readings above zero indicate buying pressure
-        (accumulation) is dominating over the window, while sustained readings below zero
-        indicate selling pressure (distribution).
+        The Chaikin Money Flow (CMF) measures buying and selling pressure as the share of the volume over a window
+        that came with closes near the high of the period rather than near the low. Marc Chaikin built it from the
+        money flow volume of his Accumulation/Distribution Line: where that line adds the money flow volume up from
+        the start of the data, so its level has no meaning of its own, the Chaikin Money Flow sums it over a fixed
+        window and divides by the volume of that window, which turns it into a bounded oscillator between -1 and 1.
 
-        Twiggs Money Flow refines the Chaikin Money Flow. It places the close
-        within the true range (which includes a gap from the previous close) instead of the
-        high-low range, so a gap does not show up as a close at the top or bottom of a narrow
-        range, and it smooths the money flow volume and the volume with Wilder's moving average
-        instead of summing them over a window, so a large volume does not distort the result when
-        it leaves the window. Twiggs used crossings of zero and divergences from price as signals.
-
-        The Chaikin Money Flow (CMF) and the Twiggs Money Flow (TMF) each have their own Money Flow Volume; the TMF uses
-        Wilder's moving average (Wilder MA).
-
-        The formula is as follows:
+        The formula for the Chaikin Money Flow starts from the money flow multiplier, where the close lies within the
+        high-low range of the period, from 1 at the high to -1 at the low:
 
         - Money Flow Multiplier = ((Close - Low) - (High - Close)) / (High - Low)
+
+        The money flow volume weights the volume of the period with that multiplier, so a close near the high counts
+        the volume as buying and a close near the low as selling:
+
         - Money Flow Volume = Money Flow Multiplier * Volume
-        - CMF = Sum(Money Flow Volume, `window`) / Sum(Volume, `window`)
+
+        The CMF is the sum of the money flow volume over the last n periods as a share of the volume over the same
+        periods:
+
+        - CMF = Sum(Money Flow Volume, n) / Sum(Volume, n)
+
+        The common setting is n = 20 or 21 periods. Sustained readings above zero show buying pressure, accumulation,
+        dominating over the window, and sustained readings below zero selling pressure, distribution. Crossings of
+        zero and divergences from the price are the common signals. The multiplier only looks at the range of each
+        period, so a gap between the previous close and the open does not count: a stock that gaps up and closes near
+        its low counts as selling.
+
+        The Twiggs Money Flow (TMF) is a refinement of the Chaikin Money Flow by Colin Twiggs. It places the close
+        within the true range, which includes a gap from the previous close, instead of within the high-low range, so
+        a gap does not show up as a close at the top or bottom of a narrow range. And it smooths the money flow volume
+        and the volume with Wilder's moving average instead of summing them over a window, so a period of large volume
+        does not make the indicator jump when it leaves the window.
+
+        The formula for the Twiggs Money Flow starts from the true high and the true low, the high and the low of the
+        period extended to the previous close when the price gapped:
+
         - True High = max(High, Close(t-1))
         - True Low = min(Low, Close(t-1))
+
+        The money flow volume weights the volume with the position of the close within that true range, from 1 at the
+        true high to -1 at the true low:
+
         - Twiggs Money Flow Volume = Volume * ((Close - True Low) - (True High - Close)) / (True High - True Low)
-        - TMF = Wilder MA(Twiggs Money Flow Volume, `window`) / Wilder MA(Volume, `window`)
+
+        The TMF divides Wilder's moving average of that money flow volume over the last n periods by that of the
+        volume, Wilder's moving average being an exponential moving average with a smoothing factor of 1 / n:
+
+        - TMF = Wilder MA(Twiggs Money Flow Volume, n) / Wilder MA(Volume, n)
+
+        Twiggs uses n = 21. Like the Chaikin Money Flow, it runs between -1 and 1, above zero when buying pressure
+        dominates and below zero when selling pressure does. Twiggs used crossings of zero and divergences from the
+        price as signals.
 
         For more information, see the following sources:
 
-        - Twiggs, C. (2003). "Twiggs Money Flow." Incredible Charts
+        - Chaikin Money Flow: Murphy, J.J. (1999). "Technical Analysis of the Financial Markets." New York Institute
+          of Finance.
+        - Twiggs Money Flow: Twiggs, C. (2003). "Twiggs Money Flow." Incredible Charts
           (https://www.incrediblecharts.com/indicators/twiggs_money_flow.php).
 
         Referenced against:
-        - TA-Lib, CMF: https://ta-lib.org/functions/cmf.html
+        - TA-Lib, CMF (Chaikin Money Flow): https://ta-lib.org/functions/cmf.html
 
-        Also known as: CMF, Chaikin Money Flow, TMF, Twiggs Money Flow.
+        Also known as:
+        - Chaikin Money Flow: CMF
+        - Twiggs Money Flow: TMF, Colin Twiggs' Money Flow
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1192,8 +1222,8 @@ class BreadthTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The variant. Options are: "standard" (the Chaikin Money Flow),
-                "twiggs" (Twiggs Money Flow). Defaults to "standard".
+            method (str, optional): The variant. Options are: "standard" (Chaikin Money Flow), "twiggs" (Twiggs Money
+                Flow). Defaults to "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -1211,6 +1241,7 @@ class BreadthTechnicals:
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
           the Chaikin Money Flow for each asset in the Toolkit instance.
+        - n is `window`; method="twiggs" gives the Twiggs Money Flow.
         - There is no formal journal citation for the Chaikin Money Flow; the standard
           textbook treatment is Murphy, J.J. (1999). "Technical Analysis of the Financial
           Markets." New York Institute of Finance.
@@ -1452,38 +1483,53 @@ class BreadthTechnicals:
 
         It is a running total of the price changes on the periods volume falls (NVI) or rises (PVI).
 
-        The Negative Volume Index is a cumulative index that only updates on days where
-        volume decreases from the prior period, compounding that day's percentage price
-        change onto the running index; on days where volume increases (or stays flat), the
-        index is carried forward unchanged. The premise, per Fosback, is that "smart money"
-        tends to be active on low-volume (quiet) days, so tracking price behaviour
-        specifically on those days isolates informed trading from the noise of high-volume,
-        crowd-driven days. The Positive Volume Index mirrors it: it only updates
-        on days where volume increases from the prior period, and is carried forward unchanged on
-        days where volume decreases (or stays flat). Per Fosback, it isolates price behaviour on
-        high-volume (crowd-driven) days, which is traditionally read as tracking less-informed,
-        sentiment-driven trading.
+        The Negative Volume Index (NVI) is a running index of the price that only moves on periods when the volume
+        falls. It rests on the premise that informed investors, the smart money, trade on quiet days while the crowd
+        trades on busy ones, so the price changes on days of lower volume show what informed investors do. Paul Dysart
+        first tracked the market on days of falling volume, and Norman Fosback developed the index into its common
+        form, which compounds the price change of each quiet period onto the index and keeps the index unchanged on
+        all other periods.
 
-        The Negative Volume Index (NVI) moves with the close only on periods of lower volume and the Positive Volume
-        Index (PVI) only on periods of higher volume; otherwise each keeps its value of the period before.
-
-        The formula is as follows:
+        The formula for the Negative Volume Index compounds the return of the close onto the index of the period
+        before when the volume fell, and keeps the index unchanged when the volume rose or stayed the same:
 
         - NVI = NVI(t-1) * (1 + (Close / Close(t-1) - 1)) if Volume < Volume(t-1)
         - NVI = NVI(t-1) if Volume >= Volume(t-1)
+
+        The index starts at a base value, commonly 1,000, so only its direction and its level against its own history
+        carry meaning. Fosback compared the NVI with its one-year moving average: an NVI above that average marks a
+        bull market with high probability, which makes it a slow trend indicator for the broad market rather than a
+        trading signal for a single stock.
+
+        The Positive Volume Index (PVI) mirrors the Negative Volume Index: a running index of the price that only
+        moves on periods when the volume rises. On the same premise, that informed investors trade on quiet days and
+        the crowd on busy ones, it follows the price changes on the busy days, when trading is driven by the crowd and
+        its sentiment. Like the Negative Volume Index, it goes back to Paul Dysart and was developed into its common
+        form by Norman Fosback.
+
+        The formula for the Positive Volume Index compounds the return of the close onto the index of the period
+        before when the volume rose, and keeps the index unchanged when the volume fell or stayed the same:
+
         - PVI = PVI(t-1) * (1 + (Close / Close(t-1) - 1)) if Volume > Volume(t-1)
         - PVI = PVI(t-1) if Volume <= Volume(t-1)
 
+        The index starts at a base value, commonly 1,000, so only its direction and its level against its own history
+        carry meaning. A PVI that rises shows that prices rise when the crowd is active; compared with the Negative
+        Volume Index, it shows whether the moves of the market come from the busy days or the quiet ones. Like the
+        NVI, it is read against its own long moving average.
+
         For more information, see the following sources:
 
-        - Fosback, N.G. (1976). "Stock Market Logic: A Sophisticated Approach to Profits on Wall
-          Street." The Institute for Econometric Research.
+        - Negative Volume Index, Positive Volume Index: Fosback, N.G. (1976). "Stock Market Logic: A Sophisticated
+          Approach to Profits on Wall Street." The Institute for Econometric Research.
 
         Referenced against:
-        - TA-Lib, NVI: https://ta-lib.org/functions/nvi.html
-        - TA-Lib, PVI: https://ta-lib.org/functions/pvi.html
+        - TA-Lib, NVI (NVI): https://ta-lib.org/functions/nvi.html
+        - TA-Lib, PVI (PVI): https://ta-lib.org/functions/pvi.html
 
-        Also known as: NVI, Negative Volume Index, PVI, Positive Volume Index, volume index.
+        Also known as:
+        - Negative Volume Index: NVI, volume index
+        - Positive Volume Index: PVI
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1503,8 +1549,8 @@ class BreadthTechnicals:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The index. Options are: "negative" (the Negative Volume Index),
-                "positive" (the Positive Volume Index). Defaults to "negative".
+            method (str, optional): The index. Options are: "negative" (Negative Volume Index), "positive" (Positive
+                Volume Index). Defaults to "negative".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -1521,6 +1567,7 @@ class BreadthTechnicals:
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates
           the volume index for each asset in the Toolkit instance.
+        - The base value is `start_value`; method="positive" gives the Positive Volume Index.
         - With the default `start_value` of 1,000, the Negative Volume Index agrees with TA-Lib's NVI
           and the Positive Volume Index with TA-Lib's PVI.
         - When growth is requested, the method calculates the growth of the volume index over
@@ -2400,28 +2447,32 @@ class BreadthTechnicals:
         Calculate the Relative Volume (RVOL) or the volume z-score: the volume of a period against its average over
         a window, as a ratio or in standard deviations, which shows how unusually busy the period is.
 
-        Relative Volume compares a period's volume with the average volume of the periods before it. A
-        value of 2 means twice the usual volume: a breakout or a gap on high relative volume carries more
-        conviction than one on thin trading, and traders use it to screen for stocks "in play".
+        The Relative Volume (RVOL) compares the volume of a period with the average volume of the periods before it.
+        Volume on its own says little, since a busy day for one stock is a quiet day for another; as a ratio to its
+        own average it shows whether a period is unusually busy for that stock. A breakout or a gap on high relative
+        volume carries more conviction than one on thin trading, because many traders took part in it, and traders use
+        it to screen for stocks in play.
 
-        The average covers the `window` periods before the current one.
+        The formula for the Relative Volume divides the volume of the period by the simple moving average of the
+        volume over the n periods before it, so a spike does not raise its own benchmark:
 
-        The formula is as follows:
+        - RVOL = Volume / SMA(Volume(t-1), n)
 
-        - RVOL = Volume / SMA(Volume(t-1), `window`)
-
-        The average covers the `window` periods before the current one, so a spike does not raise its own
-        benchmark. As a ratio it can be compared across tickers whatever the number of shares they trade.
+        A value of 1 means a period of usual volume and a value of 2 twice the usual volume. As a ratio it can be
+        compared across assets whatever the number of shares they trade.
 
         The volume z-score measures the same in units of the volume's own variability: how many standard deviations
-        the volume lies above or below the average of the periods before it. Charting platforms colour it into a
-        heat map (the Volume Heat Map): below -0.5 extremely cold, up to 1 cold, up to 2.5 medium, up to 4 hot and
-        above 4 extremely hot. Its average and standard deviation also cover the `window` periods before the current
-        one.
+        the volume lies above or below the average of the n periods before it. A ratio of 2 is a large spike for a
+        stock whose volume barely changes and an ordinary day for one whose volume swings widely, and the z-score
+        takes that into account.
 
-        The formula for the volume z-score is as follows:
+        The formula for the volume z-score divides the gap between the volume and the average of the n periods before
+        it by the standard deviation of the volume over those periods:
 
-        - Z = (Volume - SMA(Volume(t-1), `window`)) / StdDev(Volume(t-1), `window`)
+        - Z = (Volume - SMA(Volume(t-1), n)) / StdDev(Volume(t-1), n)
+
+        Charting platforms colour the z-score into a heat map, the Volume Heat Map: below -0.5 extremely cold, up to 1
+        cold, up to 2.5 medium, up to 4 hot and above 4 extremely hot.
 
         For more information, see the following sources:
 
@@ -2469,6 +2520,7 @@ class BreadthTechnicals:
         Notes:
         - The method retrieves the volumes of the specified `period` and calculates the Relative Volume for
           each asset in the Toolkit instance.
+        - n is `window`; method="z_score" gives the volume z-score.
         - It agrees with TA-Lib's RVOL. A ticker without volume, such as an index or a currency pair, has no
           Relative Volume (NaN).
         - The volume z-score takes the sample standard deviation (ddof=1) of the same earlier periods as the

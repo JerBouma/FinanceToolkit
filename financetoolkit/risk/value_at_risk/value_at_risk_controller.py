@@ -484,16 +484,17 @@ class ValueAtRiskRisk:
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
             method (str, optional): The estimator of the VaR, a distribution or a model. Options are: "historic"
-            (the empirical quantile), "gaussian" (normal distribution), "cornish-fisher" (Cornish-Fisher
-            expansion), "studentt" (Student-T distribution), "evt" (Extreme Value Theory), "kernel" (Gaussian
-            kernel density), "garch" (GARCH-family model), "filtered_historic" (filtered historical simulation),
-            "expectile" (the alpha expectile). Defaults to "historic". The parametric distributions use
-            the sample standard deviation; "cornish-fisher" adjusts the gaussian quantile for the skewness and
-            excess kurtosis of the returns (see `var_model.get_var_cornish_fisher`), "studentt" uses the
-            quantile of a Student-T distribution fitted by maximum likelihood and "kernel" the quantile of a
-            Gaussian kernel density of the returns. "garch" fits a GARCH-family model per ticker (and per period with
-            `within_period`), which takes one to five seconds per fit and needs at least 100 returns; a ticker
-            or period with fewer is NaN. "filtered_historic" fits the same model.
+            (Historical VaR, the empirical quantile), "gaussian" (Gaussian VaR, a normal distribution),
+            "cornish-fisher" (Cornish-Fisher VaR, the Cornish-Fisher expansion), "studentt" (Student-T VaR, a
+            Student-T distribution), "evt" (EVT VaR, Extreme Value Theory), "kernel" (Kernel VaR, a Gaussian kernel
+            density), "garch" (GARCH VaR, a GARCH-family model), "filtered_historic" (Filtered Historical VaR,
+            filtered historical simulation), "expectile" (Expectile VaR, the alpha expectile). Defaults to "historic".
+            The parametric distributions use the sample standard deviation; "cornish-fisher" adjusts the gaussian
+            quantile for the skewness and excess kurtosis of the returns (see `var_model.get_var_cornish_fisher`),
+            "studentt" uses the quantile of a Student-T distribution fitted by maximum likelihood and "kernel" the
+            quantile of a Gaussian kernel density of the returns. "garch" fits a GARCH-family model per ticker (and
+            per period with `within_period`), which takes one to five seconds per fit and needs at least 100 returns;
+            a ticker or period with fewer is NaN. "filtered_historic" fits the same model.
             threshold_percentile (float, optional): Only used with the "evt" method. The percentile
             of losses above which the Generalized Pareto Distribution is fitted; `alpha` can be at most
             1 - `threshold_percentile`, and a larger `alpha` gives an empty result (with a logged error).

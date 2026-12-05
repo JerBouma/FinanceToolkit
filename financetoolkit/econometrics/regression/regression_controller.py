@@ -355,35 +355,31 @@ class RegressionEconometrics:
         Fit a Weighted Least Squares (WLS) regression: OLS of the dependent ticker on the
         independent tickers that gives noisier periods less weight.
 
-        When the error variance differs across observations (heteroskedasticity) with a known
-        or estimable structure, `Var(e_i) = sigma^2 / w_i`, OLS remains unbiased but is no
-        longer the most efficient estimator. WLS restores efficiency by minimising the
-        weighted sum of squared residuals, so noisier observations (low weight) count less
-        than precise ones (high weight).
+        Weighted Least Squares (WLS) is a regression that gives every observation its own weight. When the error
+        variance differs across observations (heteroskedasticity) with a known or estimable structure, Var(e_i) =
+        sigma^2 / w_i, ordinary least squares remains unbiased but is no longer the most efficient estimator. WLS
+        restores efficiency by minimising the weighted sum of squared residuals, so noisier observations (low weight)
+        count less than precise ones (high weight).
 
-        The formula is as follows:
+        A typical use is down-weighting periods of high volatility, so that a few turbulent periods do not dominate
+        the estimated relationship. By default the weights are estimated from the regression itself with the feasible
+        GLS procedure of Wooldridge (2016): the logarithm of the squared OLS residuals is regressed on the independent
+        tickers, and each period's weight is 1 / exp(fitted value), the inverse of its estimated error variance.
+
+        The formula for the Weighted Least Squares regression is as follows:
 
         - hat(beta) = (X' * W * X)^(-1) * X' * W * y
         - cov(hat(beta)) = hat(sigma)^2 * (X' * W * X)^(-1)
         - where hat(sigma)^2 = sum(t=1..n, w_t * e_t^2) / (n - k)
         - t = hat(beta_j) / SE(hat(beta_j))
 
-        with W the diagonal matrix of the `weights` w_t, the same as OLS of sqrt(w_t) * y_t on
-        sqrt(w_t) * x_t. y is the dependent ticker's `column` (Return by default) and X the
-        independent tickers' `column` plus a constant, on the dates where the returns and
-        `weights` all have data. The covariance is the non-robust one; the t-statistics have
-        p-values from a Student-t distribution with n - k degrees of freedom for it and from
-        the standard normal distribution for the robust estimators; HAC is the Newey-West
-        estimator without a small-sample correction.
+        Where y is the dependent series, X the independent series plus a constant, W the diagonal matrix of the
+        weights w_t, e_t the residuals, n the number of observations and k the number of coefficients. This is the
+        same as OLS of sqrt(w_t) * y_t on sqrt(w_t) * x_t. With the non-robust covariance, the t-statistics have
+        p-values from a Student-t distribution with n - k degrees of freedom.
 
-        With equal weights WLS reduces to OLS. A typical use is down-weighting periods of
-        high volatility, so that a few turbulent periods do not dominate the estimated
-        relationship. By default the weights are estimated from the
-        regression itself with the feasible GLS procedure of Wooldridge (2016): the
-        logarithm of the squared OLS residuals is regressed on the independent tickers, and
-        each period's weight is 1 / exp(fitted value), the inverse of its estimated error
-        variance. Use `get_heteroskedasticity_test` to establish whether
-        heteroskedasticity is present before choosing WLS over OLS.
+        With equal weights WLS reduces to OLS. A heteroskedasticity test shows whether heteroskedasticity is present
+        before choosing WLS over OLS.
 
         For more information about the feasible weights, see the following book:
 
@@ -430,6 +426,13 @@ class RegressionEconometrics:
         Returns:
             pd.DataFrame: A coefficient table (Coefficient, Standard Error, t-Statistic, P-Value),
             indexed by regressor name.
+
+        Notes:
+        - y is the dependent ticker's column (Return by default) and X the independent tickers' column plus a
+          constant, on the dates where the returns and the weights all have data.
+        - The covariance is the non-robust one by default. The robust estimators have p-values from the standard
+          normal distribution, and HAC is the Newey-West estimator without a small-sample correction.
+        - Related measures: get_heteroskedasticity_test, get_ols, get_gls.
 
         As an example:
 
@@ -519,26 +522,27 @@ class RegressionEconometrics:
         Fit a Generalized Least Squares (GLS) regression: least squares of the dependent ticker
         on the independent tickers that accounts for errors that are correlated over time.
 
-        GLS generalises WLS to an arbitrary error covariance matrix `Var(e) = sigma^2 * Omega`.
-        Where WLS only corrects for heteroskedasticity (a diagonal `Omega`), GLS also
-        corrects for correlation between the errors of different observations, such as the
-        autocorrelation that is common in financial time series (a non-diagonal `Omega`).
+        Generalized Least Squares (GLS) is a regression that accounts for errors that are correlated with each other.
+        It generalises weighted least squares to an arbitrary error covariance matrix, Var(e) = sigma^2 * Omega. Where
+        weighted least squares only corrects for heteroskedasticity (a diagonal Omega), GLS also corrects for
+        correlation between the errors of different observations, such as the autocorrelation that is common in
+        financial time series (a non-diagonal Omega). Aitken (1935) showed that under a correctly specified Omega it
+        is the most efficient linear unbiased estimator.
 
-        The formula is as follows:
+        By default Omega is estimated from the regression itself as an AR(1) error structure, eₜ = ρ·eₜ₋₁ + uₜ: ρ is
+        the slope of the OLS residuals on their own lag and Ωᵢⱼ = ρ^|i - j|, which makes this the Prais-Winsten
+        estimator. Any other structure can be supplied.
+
+        The formula for the Generalized Least Squares regression is as follows:
 
         - hat(beta) = (X' * Omega^(-1) * X)^(-1) * X' * Omega^(-1) * y
         - cov(hat(beta)) = hat(sigma)^2 * (X' * Omega^(-1) * X)^(-1)
         - where hat(sigma)^2 = e' * Omega^(-1) * e / (n - k)
 
-        with y the dependent ticker's `column` (Return by default) and X the independent
-        tickers' `column` plus a constant (when a constant is added).
+        Where y is the dependent series, X the independent series plus a constant (when a constant is added), e the
+        residuals, n the number of observations and k the number of coefficients.
 
-        Under a correctly specified `Omega` this is the most efficient linear unbiased
-        estimator. By default `Omega` is estimated from the regression itself
-        as an AR(1) error structure, eₜ = ρ·eₜ₋₁ + uₜ: ρ is the slope of the OLS residuals on
-        their own lag and Ωᵢⱼ = ρ^|i - j|, which makes this the Prais-Winsten estimator. Any
-        other structure can be supplied as `omega`. `get_durbin_watson_test` helps establish
-        whether the residuals are autocorrelated in the first place.
+        A Durbin-Watson test helps establish whether the residuals are autocorrelated in the first place.
 
         For more information about the method, see the following paper:
 
@@ -579,6 +583,11 @@ class RegressionEconometrics:
         Returns:
             pd.DataFrame: A coefficient table (Coefficient, Standard Error, t-Statistic, P-Value),
             indexed by regressor name.
+
+        Notes:
+        - y is the dependent ticker's column (Return by default) and X the independent tickers' column, plus a
+          constant when one is added. A covariance structure other than the AR(1) is passed as omega.
+        - Related measures: get_durbin_watson_test, get_wls, get_ols.
 
         As an example:
 
@@ -837,32 +846,27 @@ class RegressionEconometrics:
         Fit a Quantile Regression: how a quantile of the dependent ticker, such as its worst 5% of
         returns, depends on the independent tickers.
 
-        Where OLS estimates how the average (conditional mean) of the dependent ticker depends
-        on the independent tickers, Quantile Regression estimates how a chosen quantile of it
-        does. It minimises an asymmetric ("pinball") loss that is smallest at the conditional
-        `tau`-quantile.
+        Quantile Regression (Koenker and Bassett, 1978) estimates how a chosen quantile of the dependent series, such
+        as its worst 5% of returns, depends on the independent series, where ordinary least squares estimates how its
+        average (conditional mean) does. It minimises an asymmetric ("pinball") loss that is smallest at the
+        conditional tau-quantile.
 
-        The formula is as follows:
+        At the median (a quantile of 0.5) this is the median regression, which is far less sensitive to outliers than
+        OLS. Fitting at several quantiles (for example 0.05, 0.5 and 0.95) shows how the whole distribution of returns
+        responds to the independent tickers, for example whether an asset's sensitivity to the market is larger in
+        sell-offs (low quantiles) than in normal periods, which is directly relevant for downside risk.
+
+        The formula for the Quantile Regression is as follows:
 
         - hat(beta_tau) = argmin(sum(t=1..n, tau * max(u_t, 0) + (1 - tau) * max(-u_t, 0)))
         - where u_t = y_t - x_t' * beta
 
-        with tau = `tau` (0.5 by default), y the dependent ticker's `column` (Return by default)
-        and X the independent tickers' `column` plus a constant (when a constant is added). The
-        standard errors come from statsmodels' kernel sandwich estimator (Epanechnikov kernel,
-        Hall-Sheather bandwidth), or, with bootstrap replicates, are the standard deviation
-        (ddof=1) of hat(beta_tau) over the B resampled-pairs fits.
+        Where tau is the quantile, y_t the dependent series, x_t the independent series plus a constant (when a
+        constant is added), beta the coefficients and u_t the residuals over n observations.
 
-        At the median (a quantile of 0.5) this is the median regression, which is far less sensitive to
-        outliers than OLS. Fitting at several quantiles (e.g. 0.05, 0.5 and 0.95) shows how
-        the whole distribution of returns responds to the independent tickers, for example
-        whether an asset's sensitivity to the market is larger in sell-offs (low quantiles)
-        than in normal periods, which is directly relevant for downside risk.
-
-        Comparing the coefficients at a low quantile with those at the median, or with the
-        betas from `get_ols`, shows whether the sensitivity to the market rises in
-        sell-offs. The table has no p-values: a coefficient more than about two standard
-        errors from zero is significant at the 5% level.
+        Comparing the coefficients at a low quantile with those at the median, or with the OLS betas, shows whether
+        the sensitivity to the market rises in sell-offs. The table has no p-values: a coefficient more than about two
+        standard errors from zero is significant at the 5% level.
 
         For more information about the method, see the following paper:
 
@@ -900,6 +904,12 @@ class RegressionEconometrics:
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+        - tau is 0.5 by default, y is the dependent ticker's column (Return by default) and X the independent tickers'
+          column.
+        - The standard errors come from statsmodels' kernel sandwich estimator (Epanechnikov kernel, Hall-Sheather
+          bandwidth), or, with bootstrap replicates, are the standard deviation (ddof=1) of hat(beta_tau) over the B
+          resampled-pairs fits.
+        - Related measures: get_ols.
 
         As an example:
 
@@ -964,17 +974,17 @@ class RegressionEconometrics:
         Fit a Fama-MacBeth (1973) two-pass cross-sectional regression: the risk premium of every
         factor ticker, and whether it is priced across the asset tickers.
 
-        The asset tickers are the cross-section of test assets and the factor tickers the risk
-        factors whose risk premia are estimated.
+        The Fama-MacBeth (1973) regression estimates the risk premium of a factor: how much investors are paid per
+        unit of exposure to it, and whether it is priced across a cross-section of test assets. It runs in two passes.
+        The time-series pass regresses each asset's returns on the factors to estimate its factor loadings (betas).
+        The cross-sectional pass then regresses every period's returns of all assets on those betas, which gives one
+        estimate of each factor's risk premium per period.
 
-        The method runs in two passes:
+        The risk premium is the average of the per-period estimates, and its standard error comes from how much those
+        estimates vary over time. That is the method's key contribution: it accounts for correlation between the
+        assets' residuals without having to model it.
 
-        1. Time-series pass (per asset): regress each asset's returns on the factor(s) to
-        estimate its factor loadings (betas).
-        2. Cross-sectional pass (per period): regress that period's returns of all assets on
-        those betas, which gives one estimate of each factor's risk premium per period.
-
-        The formula is as follows:
+        The formula for the Fama-MacBeth regression is as follows:
 
         - R_{i,t} = alpha_i + beta_i' * F_t + e_{i,t}
         - R_{i,t} = gamma_{0,t} + gamma_t' * beta_i + u_{i,t}
@@ -982,23 +992,15 @@ class RegressionEconometrics:
         - SE(hat(gamma)) = std(gamma_t) / sqrt(T)
         - t = hat(gamma) / SE(hat(gamma))
 
-        with R the asset tickers' `column` (Return by default) and F the factor tickers' `column`
-        (the Benchmark by default). The first pass runs for each asset i over the full sample,
-        the second for each period t (gamma_{0,t} only when a constant is added). The risk
-        premium hat(gamma) and its standard error (ddof=1) are taken over the T periods, with
-        p-values from a Student-t distribution with T - 1 degrees of freedom.
+        Where R_{i,t} is the return of asset i in period t and F_t the factors. The first pass runs for each asset i
+        over the full sample, the second for each period t (gamma_{0,t} only when a constant is added). The risk
+        premium hat(gamma) and its standard error (ddof=1) are taken over the T periods, with p-values from a
+        Student-t distribution with T - 1 degrees of freedom.
 
-        The risk premium is the average of the per-period estimates, and its standard error
-        comes from how much those estimates vary over time. That is the method's key
-        contribution: it accounts for correlation between the assets' residuals without
-        having to model it. A significant positive premium means investors are compensated
-        for exposure to the factor. This uses a single full-sample set of betas (the
-        textbook variant), not the original rolling-window betas.
-
-        The first-pass betas are estimates, which makes the second-pass standard errors too
-        small; the Shanken (1992) correction, not applied here, widens them. The returns are
-        not in excess of the risk-free rate, so the intercept is the return of a zero-beta
-        asset, which should be close to the risk-free rate if the factors price the assets.
+        A significant positive premium means investors are compensated for exposure to the factor. The returns are not
+        in excess of the risk-free rate, so the intercept is the return of a zero-beta asset, which should be close to
+        the risk-free rate if the factors price the assets. The first-pass betas are estimates, which makes the
+        second-pass standard errors too small; the Shanken (1992) correction, not applied here, widens them.
 
         For more information about the method, see the following papers:
 
@@ -1040,6 +1042,10 @@ class RegressionEconometrics:
         construct the Toolkit with many tickers, since Fama-MacBeth is fundamentally a
         many-asset cross-sectional technique (dozens of assets is typical in practice),
         not a limitation of this method's implementation.
+        - The asset tickers are the cross-section of test assets and the factor tickers the risk factors, with R the
+          asset tickers' column (Return by default) and F the factor tickers' column (the Benchmark by default).
+        - The first pass uses a single full-sample set of betas (the textbook variant), not the original
+          rolling-window betas.
 
         As an example:
 
@@ -1282,30 +1288,17 @@ class RegressionEconometrics:
         Fit a Fixed Effects ("within") estimator: how a panel of dependent tickers moves with a
         regressor within every ticker, after removing what is specific to each ticker or date.
 
-        Also known as: within estimator, FE, least squares dummy variable (LSDV)
-        estimator.
+        The Fixed Effects ("within") estimator fits a regression on a panel: many entities, such as every stock in the
+        Toolkit, observed over time. It removes any purely entity-specific, time-invariant characteristic, such as a
+        stock's typical risk premium, by demeaning every variable by its entity's mean before estimating the
+        coefficients. What remains is how each entity moves with the regressor within its own history. Two-way fixed
+        effects also remove what is specific to each date.
 
-        Unlike this module's other regression methods (`get_ols`, `get_wls`, ...),
-        which each compare a handful of individual ticker return series on equal
-        footing, this treats `dependent_tickers` as a genuine panel of entities --
-        e.g. every stock in the `Toolkit` instance -- observed over time. The
-        regressor `x` is built in exactly one of two ways (provide exactly one of
-        the two arguments below):
+        The regressor is either a common factor applied identically to every entity at each date, such as a market
+        benchmark, mirroring a Fama-French-style factor regression, or a regressor per entity: each entity's own value
+        of a different historical data column, such as whether the volume explains the return across the panel.
 
-        - `independent_tickers`: a COMMON factor (or factors) applied identically
-        to every entity at each date (e.g. a market benchmark, mirroring a
-        Fama-French-style factor regression).
-        - `independent_column`: a PER-ENTITY regressor -- each entity's own value
-        of a *different* historical data column (e.g. does the volume explain the
-        return, across the panel).
-
-        Fixed Effects removes any purely entity-specific, time-invariant
-        characteristic (e.g. a stock's typical risk premium) before estimating the
-        regressor's coefficient(s), by demeaning every variable by its entity's
-        mean. See `panel_data_model.get_fixed_effects` for the full formula and
-        references.
-
-        The formula is as follows:
+        The formula for the Fixed Effects estimator is as follows:
 
         - Y_{i,t} = y_{i,t} - bar(y_i)
         - X_{i,t} = x_{i,t} - bar(x_i)
@@ -1313,11 +1306,12 @@ class RegressionEconometrics:
         - alpha_i = bar(y_i) - bar(x_i)' * hat(beta_FE)
         - lambda_t = mean(y_{i,t} - x_{i,t}' * hat(beta_FE))
 
-        with y_{i,t} each dependent ticker's `column` (Return by default) and bar(y_i) and
-        bar(x_i) the means of entity i over its dates (entity effects, the default); time
-        effects also remove each date's mean (two-way fixed effects). The estimate has no
-        separate constant (linearmodels PanelOLS, unadjusted covariance). alpha_i is the Entity
-        Effect and lambda_t the Time Effect, the mean over the entities of date t.
+        Where y_{i,t} and x_{i,t} are the dependent series and the regressor of entity i on date t, and bar(y_i) and
+        bar(x_i) their means over the dates of entity i (entity effects); time effects also remove each date's mean.
+        The estimate has no separate constant. alpha_i is the Entity Effect and lambda_t the Time Effect, the mean
+        over the entities of date t.
+
+        Also known as: within estimator, FE, least squares dummy variable (LSDV) estimator.
 
         For more information, see the following book:
 
@@ -1371,6 +1365,12 @@ class RegressionEconometrics:
 
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
+        - y_{i,t} is each dependent ticker's column (Return by default). The common factor is given with
+          independent_tickers and the per-entity regressor with independent_column; exactly one of the two is
+          provided. Entity effects are on and time effects off by default.
+        - The model is fitted with linearmodels' PanelOLS with the unadjusted covariance. The model function
+          panel_data_model.get_fixed_effects explains the formula and its references in more depth.
+        - Related measures: get_random_effects, get_hausman_test.
 
         As an example:
 
@@ -1449,18 +1449,14 @@ class RegressionEconometrics:
         when every ticker's own effect is random and unrelated to it, by Swamy-Arora feasible
         Generalized Least Squares.
 
-        Also known as: RE, GLS panel estimator, Swamy-Arora estimator.
+        The Random Effects estimator fits a regression on a panel of entities observed over time, treating every
+        entity's own effect as random and unrelated to the regressor. Unlike Fixed Effects, it keeps and estimates a
+        single, population-average intercept rather than one intercept per entity. It is more efficient than Fixed
+        Effects if the entity effects are indeed uncorrelated with the regressors. The Swamy-Arora feasible
+        Generalized Least Squares estimator only partly demeans every variable, by a share theta_i that grows with the
+        variance of the entity effects.
 
-        See `get_fixed_effects` for how `dependent_tickers`/`independent_tickers`/
-        `independent_column` are shaped into a panel, and
-        `panel_data_model.get_random_effects` for the full estimator formula,
-        references, and how it compares to Fixed Effects. Unlike Fixed Effects,
-        Random Effects retains and estimates a single, population-average
-        intercept rather than one intercept per entity -- more efficient than
-        Fixed Effects if entity effects are indeed uncorrelated with the
-        regressor(s) (see `get_hausman_test` to check that assumption).
-
-        The formula is as follows:
+        The formula for the Random Effects estimator is as follows:
 
         - theta_i = 1 - sqrt(sigma_epsilon^2 / (sigma_epsilon^2 + T_i * sigma_u^2))
         - Y_{i,t} = y_{i,t} - theta_i * bar(y_i)
@@ -1468,11 +1464,16 @@ class RegressionEconometrics:
         - Constant_i = 1 - theta_i
         - hat(beta_RE) = (X' * X)^(-1) * X' * Y
 
-        with the Swamy-Arora estimates of the idiosyncratic (sigma_epsilon^2) and entity
-        (sigma_u^2) variance components, bar(y_i) and bar(x_i) the means of entity i over its
-        T_i dates and y_{i,t} each dependent ticker's `column` (Return by default). The constant
-        column becomes Constant_i and hat(beta_RE) is the OLS fit on the quasi-demeaned data
-        (linearmodels RandomEffects).
+        Where sigma_epsilon^2 and sigma_u^2 are the Swamy-Arora estimates of the idiosyncratic and the entity variance
+        components, y_{i,t} and x_{i,t} the dependent series and the regressor of entity i on date t, and bar(y_i) and
+        bar(x_i) their means over its T_i dates. The constant column becomes Constant_i, and hat(beta_RE) is the OLS
+        fit on the quasi-demeaned data.
+
+        With theta_i close to 0 the estimate approaches pooled OLS, with theta_i close to 1 the Fixed Effects
+        estimate. The Hausman test checks whether the entity effects are unrelated to the regressors, the assumption
+        Random Effects rests on.
+
+        Also known as: RE, GLS panel estimator, Swamy-Arora estimator.
 
         For more information, see the following sources:
 
@@ -1525,6 +1526,11 @@ class RegressionEconometrics:
 
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
+        - y_{i,t} is each dependent ticker's column (Return by default), and the panel is shaped from the dependent
+          tickers and independent_tickers or independent_column as in get_fixed_effects.
+        - The model is fitted with linearmodels' RandomEffects. The model function panel_data_model.get_random_effects
+          explains the formula, its references and how it compares to Fixed Effects in more depth.
+        - Related measures: get_fixed_effects, get_hausman_test.
 
         As an example:
 
@@ -1582,33 +1588,31 @@ class RegressionEconometrics:
         fits of a panel of dependent tickers differ by more than chance, so that Random Effects is
         inconsistent.
 
-        Also known as: Hausman specification test, fixed versus random effects test.
+        The Hausman specification test asks whether the Fixed Effects and Random Effects fits of a panel differ by
+        more than chance: the null hypothesis is that the entity effects are uncorrelated with the regressors, so both
+        estimators are consistent and Random Effects is the efficient one, the alternative that they are correlated,
+        so Random Effects is inconsistent while Fixed Effects remains consistent. It decides which of the two
+        estimators to use.
 
-        Random Effects is more efficient than Fixed Effects but relies on entity
-        effects being uncorrelated with the regressor(s) -- if that assumption is
-        violated, Random Effects is inconsistent while Fixed Effects remains
-        consistent regardless. See `panel_data_model.get_hausman_test` for the full
-        formula and references, and `get_fixed_effects`/`get_random_effects` for
-        how the two models being compared are estimated (including how
-        `independent_tickers`/`independent_column` shape the panel, and why
-        `independent_column` is generally the more reliable choice here).
-
-        The formula is as follows:
+        The formula for the Hausman test is as follows:
 
         - H = D' * (var(hat(beta_FE)) - var(hat(beta_RE)))^(-1) * D
         - where D = hat(beta_FE) - hat(beta_RE)
         - V_{FE,efficient} = var(hat(beta_FE)) * s_RE^2 / s_FE^2
         - V_{RE,consistent} = var(hat(beta_RE)) * s_FE^2 / s_RE^2
 
-        over the k slope coefficients the two models share (a pseudo-inverse when the difference
-        is singular). With the efficient variance, var(hat(beta_FE)) is replaced by
-        V_{FE,efficient}, and with the consistent variance var(hat(beta_RE)) by
-        V_{RE,consistent}, so both rest on one disturbance variance (Stata's sigmamore and
-        sigmaless). H is chi-squared with k degrees of freedom; Random Effects is rejected when
-        the p-value is below 0.05. A negative H means that the difference of the variances is
-        not positive definite in the sample: the P-Value and the preference are then NaN, and
-        the efficient or consistent variance gives a statistic. hat(beta_FE) comes from
-        `get_fixed_effects` with entity effects only and hat(beta_RE) from `get_random_effects`.
+        Where hat(beta_FE) and hat(beta_RE) are the Fixed Effects (with entity effects only) and Random Effects
+        estimates of the k slope coefficients the two models share, var their covariances and s_FE^2 and s_RE^2 their
+        disturbance variances (a pseudo-inverse is used when the difference is singular). With the efficient variance,
+        var(hat(beta_FE)) is replaced by V_{FE,efficient}, and with the consistent variance var(hat(beta_RE)) by
+        V_{RE,consistent}, so both rest on one disturbance variance (Stata's sigmamore and sigmaless). H is
+        chi-squared with k degrees of freedom.
+
+        Random Effects is rejected when the p-value is below 0.05. A negative H means that the difference of the
+        variances is not positive definite in the sample: the P-Value and the preference are then NaN, and the
+        efficient or consistent variance gives a statistic.
+
+        Also known as: Hausman specification test, fixed versus random effects test.
 
         For more information, see the following paper:
 
@@ -1659,6 +1663,10 @@ class RegressionEconometrics:
 
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
+        - hat(beta_FE) comes from get_fixed_effects with entity effects only and hat(beta_RE) from get_random_effects,
+          with the panel shaped by independent_tickers or independent_column as there; independent_column is generally
+          the more reliable choice for this test.
+        - The model function panel_data_model.get_hausman_test explains the formula and its references in more depth.
 
         As an example:
 

@@ -711,10 +711,10 @@ def _indicator_count(arguments: dict[str, Any]) -> int:
     return count if 1 <= count <= MAX_INDICATORS else 1
 
 
-# The modules whose every indicator the Finance Toolkit calculates itself. In the other
-# modules (economics, fixed income, ETFs, discovery and the Toolkit's own data) an indicator
-# counts as calculated when its docstring gives the formula; the rest serve the data as its
-# publisher released it.
+# The modules whose every indicator the Finance Toolkit calculates itself, so the Finance Toolkit is
+# the source of its answer. In the other modules (economics, fixed income, ETFs, discovery and the
+# Toolkit's own data) an indicator counts as calculated when its docstring gives the formula; the
+# rest serve the data as its publisher released it, and name that publisher as the source.
 CALCULATED_MODULES = frozenset(
     {
         "ratios",
@@ -756,7 +756,7 @@ PUBLISHED_METHODS = frozenset(
         "get_unemployment_rate",
     }
 )
-CALCULATED_BY = "Finance Toolkit, from the data of the _sources"
+TOOLKIT_SOURCE = "Finance Toolkit"
 FORMULA_PATTERN = re.compile(r"formula|^\s*- [^\n=]+ = ", re.IGNORECASE | re.MULTILINE)
 
 
@@ -779,22 +779,32 @@ def _documented_formulas() -> frozenset[str]:
     return frozenset(names)
 
 
-def _calculated_by(module_name: str, method_name: str) -> str | None:
+def _answer_sources(
+    module_name: str, method_name: str, call_sources: set[str]
+) -> list[str]:
     """
-    Whether the Finance Toolkit calculated an indicator's figures, as said in an answer.
+    The sources an answer names: the Finance Toolkit for figures it calculated, else the
+    publishers of the data. An answer without retrieved data names none.
 
     Args:
         module_name (str): The module the indicator belongs to.
         method_name (str): The indicator.
+        call_sources (set[str]): The sources the call retrieved data from.
 
     Returns:
-        str | None: The statement for "_calculated_by", or None for data as published.
+        list[str]: The names for "_sources".
     """
-    if module_name in CALCULATED_MODULES or method_name in CALCULATED_METHODS:
-        return CALCULATED_BY
-    if method_name in _documented_formulas() and method_name not in PUBLISHED_METHODS:
-        return CALCULATED_BY
-    return None
+    calculated = (
+        module_name in CALCULATED_MODULES
+        or method_name in CALCULATED_METHODS
+        or (
+            method_name in _documented_formulas()
+            and method_name not in PUBLISHED_METHODS
+        )
+    )
+    if not call_sources:
+        return []
+    return [TOOLKIT_SOURCE] if calculated else readable_sources(call_sources)
 
 
 def _combine_answers(answers: dict[str, str]) -> str:
@@ -826,12 +836,6 @@ def _combine_answers(answers: dict[str, str]) -> str:
         combined[name] = answer if isinstance(answer, dict) else {"data": answer}
 
     entries = list(combined.values())
-    # The same statement on every indicator is given once.
-    statements = [answer.get("_calculated_by") for answer in entries]
-    if statements[0] and all(statement == statements[0] for statement in statements):
-        for answer in entries:
-            answer.pop("_calculated_by")
-        combined["_calculated_by"] = statements[0]
     for key in ("_notes", "_sources"):
         lists = [answer.get(key) or [] for answer in entries]
         shared = [
@@ -4692,8 +4696,7 @@ class ToolRegistry:
                 formatted = format_result(
                     result,
                     notes=notes or None,
-                    sources=readable_sources(call_sources),
-                    calculated_by=_calculated_by(dispatch_module, method_name),
+                    sources=_answer_sources(dispatch_module, method_name, call_sources),
                     reason=reason
                     or _short_window_reason(dispatch_category, start_date, end_date),
                     max_characters=None if full_text else answer_size,

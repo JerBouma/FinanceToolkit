@@ -12,6 +12,7 @@ from financetoolkit.utilities.sources_model import (
     record_source,
     record_url,
     track_sources,
+    without_sources,
 )
 from tests.mcp_server.answers import read_answer
 
@@ -96,6 +97,54 @@ def test_data_kept_on_an_instance_still_names_its_source_when_reused():
     assert through_method == {"FinancialModelingPrep"}
     assert through_attribute == {"FinancialModelingPrep"}
     assert through_property == {"FinancialModelingPrep"}
+
+
+@track_sources
+class _Statements:
+    """Looks up the listing currency of its tickers before serving its statements."""
+
+    def __init__(self):
+        self._statistics = pd.DataFrame()
+        self._statement = pd.DataFrame()
+
+    def get_statistics(self):
+        if self._statistics.empty:
+            record_source("YahooFinance")
+            self._statistics = pd.DataFrame({"AAPL": ["USD"]}, index=["Currency"])
+        return self._statistics
+
+    def get_statement(self):
+        record_source("FinancialModelingPrep")
+        with without_sources():
+            currency = self.get_statistics().loc["Currency", "AAPL"]
+        self._statement = pd.DataFrame({"AAPL": [1.0]}, index=[f"Revenue ({currency})"])
+        return self._statement
+
+
+def test_a_lookup_without_sources_leaves_only_the_source_of_the_answer():
+    statements = _Statements()
+
+    with collect_sources() as statement_sources:
+        statements.get_statement()
+    assert statement_sources == {"FinancialModelingPrep"}
+
+    # Shown later from the same instance, the looked up data names its own source only.
+    with collect_sources() as statistics_sources:
+        statements.get_statistics()
+    assert statistics_sources == {"YahooFinance"}
+
+    with collect_sources() as again:
+        statements.get_statement()
+    assert again == {"FinancialModelingPrep"}
+
+
+def test_without_sources_records_nothing_outside_a_collection():
+    with without_sources():
+        record_source("FRED")
+
+    with collect_sources() as sources, without_sources():
+        record_source("FRED")
+    assert sources == set()
 
 
 def test_a_tracked_method_runs_unchanged_outside_a_collection():

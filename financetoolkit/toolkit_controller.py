@@ -85,7 +85,7 @@ from financetoolkit.normalization_model import (
 from financetoolkit.utilities import logger_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import check_period, validate_window
-from financetoolkit.utilities.sources_model import track_sources
+from financetoolkit.utilities.sources_model import track_sources, without_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     calculate_growth,
@@ -586,9 +586,11 @@ class Toolkit:
         if api_key:
             # Determines the plan, which drives the sleep timer, what is requested per call
             # and the currency conversion default. sleep_timer only decides on sleeping.
-            self._fmp_plan, invalid_api_key = _determine_subscription_plan(
-                api_key=api_key
-            )
+            # The check is no data of an answer, so it names no source.
+            with without_sources():
+                self._fmp_plan, invalid_api_key = _determine_subscription_plan(
+                    api_key=api_key
+                )
 
             if invalid_api_key:
                 self._enforce_source = "YahooFinance"
@@ -1842,7 +1844,10 @@ class Toolkit:
         Returns:
             pd.Series: The currency per ticker, empty when it is unknown.
         """
-        statistics = self.get_historical_statistics()
+        # The currency is a detail of the lookup, not data of the answer, so the answer
+        # names only the source of its own data.
+        with without_sources():
+            statistics = self.get_historical_statistics()
         if isinstance(statistics, pd.Series):
             currencies = pd.Series({self._tickers[0]: statistics.get("Currency")})
         elif statistics.empty or "Currency" not in statistics.index:
@@ -6857,8 +6862,6 @@ class Toolkit:
         | 2025-12 | 1.1594 | 1.1808 | 1.1589 |  1.1746 |        1.17 | 2.67505e+06 |   0.0086 |              0.9669 |
         """
         if not self._currencies or overwrite:
-            if self._historical_statistics.empty:
-                self.get_historical_statistics()
             if self._statistics_statement.empty:
                 self.get_statistics_statement()
 
@@ -6875,7 +6878,7 @@ class Toolkit:
                     historical_currencies=(
                         pd.Series(self._currency, index=reported_currencies.index)
                         if self._currency
-                        else self._historical_statistics.loc["Currency"]
+                        else self._get_listing_currencies(as_listed=True)
                     ),
                 )
 

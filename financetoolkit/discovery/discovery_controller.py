@@ -21,7 +21,7 @@ from financetoolkit.utilities.error_model import (
     check_option,
     handle_errors,
 )
-from financetoolkit.utilities.sources_model import track_sources
+from financetoolkit.utilities.sources_model import track_sources, without_sources
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
@@ -281,7 +281,9 @@ class Discovery:
             cache_controller.set_active_cache(self._cache)
 
         # Determines the plan, which drives the sleep timer and other components.
-        self._fmp_plan, _ = fmp_model.determine_subscription_plan(api_key=api_key)
+        # The plan check is no data of an answer, so it names no source.
+        with without_sources():
+            self._fmp_plan, _ = fmp_model.determine_subscription_plan(api_key=api_key)
 
     @handle_errors
     def search_instruments(

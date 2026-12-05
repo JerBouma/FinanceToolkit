@@ -146,18 +146,16 @@ class ConstraintsModels:
         Calculates the Kaplan-Zingales (KZ) index of financial constraints: how hard it is for a
         firm to fund its investments with external finance.
 
-        It is the index as constructed by Lamont, Polk and Saa-Requejo (2001). Kaplan and
-        Zingales (1997) read the annual reports of the 49 low-dividend manufacturing firms of
-        Fazzari, Hubbard and Petersen (1988), classified every firm-year from not to undoubtedly
-        financially constrained and related the classes to accounting ratios with an ordered
-        logit. Lamont, Polk and Saa-Requejo use Steven Kaplan's re-estimation of that logit on
-        the five ratios available in Compustat as an index.
+        The Kaplan-Zingales (KZ) index scores how financially constrained a firm is from five accounting
+        ratios. It goes back to Kaplan and Zingales (1997), who read the annual reports of the 49 low-dividend
+        manufacturing firms of Fazzari, Hubbard and Petersen (1988), classified every firm-year from not to
+        undoubtedly financially constrained and related the classes to accounting ratios with an ordered logit.
 
-        Lagged Net PPE is the net property, plant and equipment at the start of the window the
-        flows cover. The dividends count by their size, as cash flow statements report the
-        dividends paid as a negative amount.
+        The index in common use is that of Lamont, Polk and Saa-Requejo (2001), who turned Steven Kaplan's
+        re-estimation of that logit on the five ratios available in Compustat into an index. That is the
+        version given here.
 
-        The formula is as follows:
+        The formula for the Kaplan-Zingales index is as follows:
 
             - Cash Flow to Capital = (Income Before Extraordinary Items + Depreciation and
               Amortization) / Lagged Net PPE
@@ -171,7 +169,8 @@ class ConstraintsModels:
               3.139193 * Debt to Total Capital - 39.3678 * Dividends to Capital -
               1.314759 * Cash to Capital
 
-        The variables follow the appendix of Lamont, Polk and Saa-Requejo (Compustat items):
+        Where Lagged Net PPE is the net property, plant and equipment at the start of the window the flows
+        cover. The variables follow the appendix of Lamont, Polk and Saa-Requejo (Compustat items):
 
             - Income Before Extraordinary Items (item 18): the net income from continuing
               operations, or the net income where it is not reported.
@@ -227,6 +226,8 @@ class ConstraintsModels:
             pd.DataFrame: The Kaplan-Zingales index and its five ratios per ticker and period.
 
         Notes:
+            - The dividends count by their size, as cash flow statements report the dividends paid
+              as a negative amount.
             - The first period is NaN because the capital is that of the period before.
             - Kaplan and Zingales (1997) estimated the logit on low-dividend manufacturing firms
               with growing sales; Lamont, Polk and Saa-Requejo apply it to all manufacturing
@@ -363,20 +364,16 @@ class ConstraintsModels:
         Calculates the Whited-Wu (WW) index of financial constraints: how hard it is for a firm
         to fund its investments with external finance.
 
-        It is the shadow value of external funds that Whited and Wu (2006) estimate from the
-        Euler equation of a firm's investment on quarterly Compustat data for 1975-2001. Where
-        the Kaplan-Zingales index comes from a classification of a few firms, this index is the
-        cost of external finance implied by how firms invest, and leaves out Tobin's Q, which
-        measures investment opportunities with much error. Sales growth and the industry's sales
-        growth take its place: a constrained firm is one with good investment opportunities (a
-        growing industry) it cannot fund (it grows less).
+        The Whited-Wu (WW) index is the shadow value of external funds that Whited and Wu (2006) estimate
+        from the Euler equation of a firm's investment on quarterly Compustat data for 1975-2001. Where the
+        Kaplan-Zingales index comes from a classification of a few firms, this index is the cost of external
+        finance implied by how firms invest.
 
-        DIVPOS is 1 when the firm paid cash dividends (common or preferred) in the period and 0
-        when it paid none. Previous Revenue is that of the period before on yearly data and of
-        the same quarter a year earlier on quarterly data. ISG is the average SG of the N
-        tickers in the firm's industry, SG_j the sales growth of ticker j.
+        It also leaves out Tobin's Q, which measures investment opportunities with much error. Sales growth
+        and the industry's sales growth take its place: a constrained firm is one with good investment
+        opportunities (a growing industry) that it cannot fund (it grows less).
 
-        The formula is as follows:
+        The formula for the Whited-Wu index is as follows:
 
             - CF = (Income Before Extraordinary Items + Depreciation and Amortization) /
               Total Assets
@@ -389,6 +386,11 @@ class ConstraintsModels:
             - WW = -0.091 * CF - 0.062 * DIVPOS + 0.021 * TLTD - 0.044 * LNTA +
               0.102 * ISG - 0.035 * SG
 
+        Where DIVPOS is 1 when the firm paid cash dividends (common or preferred) in the period and 0 when it
+        paid none, Previous Revenue is that of the period before on yearly data and of the same quarter a year
+        earlier on quarterly data, ISG is the average SG of the N tickers in the firm's industry and SG_j the
+        sales growth of ticker j.
+
         The coefficients are those of equation 13 (column 4 of Table 1) of Whited and Wu (2006).
         The variables are those of Hennessy and Whited (2007) and Farre-Mensa and Ljungqvist (2016):
 
@@ -398,12 +400,6 @@ class ConstraintsModels:
             - Total Assets and Long-Term Debt: at the end of the period.
             - The sales growth compares with the period before on yearly data and with the same
               quarter a year earlier on quarterly data, which leaves out the seasons.
-
-        The industry sales growth is the average sales growth (equally weighted, the firm itself
-        included) of the tickers in the Toolkit that share the firm's industry in their company
-        profile (FinancialModelingPrep's industry, close to the three-digit SIC industries of
-        Whited and Wu). A firm without industry peers in the Toolkit, or without a profile, uses
-        its own sales growth: add companies of its industry to the tickers for an industry figure.
 
         The Whited-Wu index can be interpreted as follows:
 
@@ -442,6 +438,12 @@ class ConstraintsModels:
             pd.DataFrame: The Whited-Wu index and its six components per ticker and period.
 
         Notes:
+            - The industry sales growth is the average sales growth (equally weighted, the firm
+              itself included) of the tickers in the Toolkit that share the firm's industry in their
+              company profile (FinancialModelingPrep's industry, close to the three-digit SIC
+              industries of Whited and Wu). A firm without industry peers in the Toolkit, or without
+              a profile, uses its own sales growth: add companies of its industry to the tickers for
+              an industry figure.
             - The first period (the first four on quarterly data) is NaN because the sales growth
               needs a period to compare with.
             - On yearly statements the cash flow is a year's, four times a quarter's, so the CF
@@ -556,22 +558,22 @@ class ConstraintsModels:
         Calculates the size-age (SA) index of financial constraints of Hadlock and Pierce
         (2010).
 
-        They coded the financial constraints of a random sample of firms from the text of their
-        10-K filings (1995-2004) and found that, of the usual measures, only size and age
-        predict the constraints well: the Kaplan-Zingales ratios do not, once size and age are
-        known. The index is their ordered logit on size and age alone, so it needs no market
-        data and has few of the accounting choices that move the other indices.
+        The size-age (SA) index measures how financially constrained a firm is from its size and age alone.
+        Hadlock and Pierce (2010) coded the financial constraints of a random sample of firms from the text of
+        their 10-K filings (1995-2004) and found that, of the usual measures, only size and age predict the
+        constraints well: the Kaplan-Zingales ratios do not, once size and age are known.
 
-        Real Total Assets is the total assets in millions of 2004 dollars, so the cap of 4500
-        is $4.5 billion.
+        The index is their ordered logit on size and age, so it needs no market data and has few of the
+        accounting choices that move the other indices.
 
-        The formula is as follows:
+        The formula for the size-age index is as follows:
 
             - Size = ln(min(Real Total Assets, 4500))
             - Age = min(Years Listed, 37)
             - SA = -0.737 * Size + 0.043 * Size^2 - 0.040 * Age
 
-        The variables are as follows:
+        Where Real Total Assets is the total assets in millions of 2004 dollars, so the cap of 4500 is $4.5
+        billion. The variables are as follows:
 
             - Real Total Assets: the total assets at the end of the fiscal period
               divided by the US consumer price index (CPI-U, all items, from the Bank for

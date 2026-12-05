@@ -123,13 +123,15 @@ class DistressModels:
         Calculates the Altman Z-Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        Edward Altman introduced the Z-Score in 1968 to predict bankruptcy from several accounting ratios at once
-        rather than from one ratio at a time. With multiple discriminant analysis he weighed the ratios of 66 US
-        manufacturers, half of which had filed for bankruptcy, into one score that best separates the companies that
-        failed from those that did not. Every version of the score combines the liquidity, the accumulated and the
-        current profitability and the leverage of a company, each scaled by its total assets or liabilities, and
-        reads the result against two cut-offs: below the lower one companies resembled those that failed (the
-        distress zone), above the upper one those that survived (the safe zone), and in between lies a grey zone.
+        The Altman Z-Score predicts bankruptcy from several accounting ratios at once rather than from one ratio at
+        a time. Edward Altman introduced it in 1968: with multiple discriminant analysis he weighed the ratios of 66
+        US manufacturers, half of which had filed for bankruptcy, into one score that best separates the companies
+        that failed from those that did not.
+
+        Every version of the score combines the liquidity, the accumulated and the current profitability and the
+        leverage of a company, each scaled by its total assets or liabilities, and reads the result against two
+        cut-offs: below the lower one companies resembled those that failed (the distress zone), above the upper
+        one those that survived (the safe zone), and in between lies a grey zone.
 
         Share buybacks charged to retained earnings and accumulated losses both lower the retained earnings term, so
         a company that returns most of its earnings scores lower without being closer to distress, which is why the
@@ -517,19 +519,15 @@ class DistressModels:
         Calculates the Ohlson O-Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        Unlike the Altman Z-Score, which is built with multiple discriminant analysis, the
-        O-Score's coefficients come from a fitted logistic regression (logit) model. This is why
-        the two models are usually reported side by side rather than one being treated as a
-        replacement for the other: the Z-Score is only meaningful compared against Altman's
-        empirically derived threshold bands, while the O-Score is directly interpretable as a
-        probability of bankruptcy once passed through the logistic transform.
+        The Ohlson O-Score predicts how likely a company is to go bankrupt from nine accounting variables
+        covering its size, leverage, liquidity and profitability. Unlike the Altman Z-Score, which is built with
+        multiple discriminant analysis, its coefficients come from a fitted logistic regression (logit) model.
 
-        OENEG is 1 when the total liabilities exceed the total assets and 0 otherwise. INTWO is 1 when
-        the net income was negative in both of the last two years and 0 otherwise. Net Income(t-1) is
-        the net income of the year before, on quarterly data that of the same quarter a year earlier.
-        O Score is the O-Score.
+        The two models are therefore usually reported side by side rather than one replacing the other. The
+        Z-Score is only meaningful against Altman's empirically derived threshold bands, while the O-Score is
+        directly interpretable as a probability of bankruptcy once passed through the logistic transform.
 
-        The formula is as follows:
+        The formula for the Ohlson O-Score is as follows:
 
             - SIZE = ln(Total Assets / GNP Price Level Index)
             - TLTA = Total Liabilities / Total Assets
@@ -545,6 +543,11 @@ class DistressModels:
             - O Score = -1.32 - 0.407 * SIZE + 6.03 * TLTA - 1.43 * WCTA + 0.0757 * CLCA -
               1.72 * OENEG - 2.37 * NITA - 1.83 * FUTL + 0.285 * INTWO - 0.521 * CHIN
             - Bankruptcy Probability = 1 / (1 + exp(-O Score))
+
+        Where OENEG is 1 when the total liabilities exceed the total assets and 0 otherwise, INTWO is 1 when the
+        net income was negative in both of the last two years and 0 otherwise, Net Income(t-1) is the net income
+        of the year before (on quarterly data that of the same quarter a year earlier) and O Score is the
+        O-Score.
 
         The Ohlson O-Score can be interpreted as follows:
 
@@ -774,12 +777,13 @@ class DistressModels:
         Calculates the Zmijewski Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        It is a simpler, three-variable model compared to both the Altman Z-Score and the Ohlson
-        O-Score, and is commonly used as a robustness check when those two models disagree,
-        since it is estimated on a different sample and with a different statistical technique
-        (a probit model rather than discriminant analysis or logistic regression).
+        The Zmijewski Score predicts how likely a company is to go bankrupt from three ratios: its return on
+        assets, its leverage and its liquidity. It is simpler than both the Altman Z-Score and the Ohlson
+        O-Score, and is commonly used as a robustness check when those two models disagree, since it was
+        estimated on a different sample and with a different statistical technique (a probit model rather than
+        discriminant analysis or logistic regression).
 
-        The formula is as follows:
+        The formula for the Zmijewski Score is as follows:
 
             - Net Income to Total Assets = Net Income / Total Assets
             - Total Liabilities to Total Assets = Total Liabilities / Total Assets
@@ -788,7 +792,7 @@ class DistressModels:
               0.004 * Current Assets to Current Liabilities
             - Bankruptcy Probability = Phi(X)
 
-        Phi is the standard normal cumulative distribution function.
+        Where Phi is the standard normal cumulative distribution function.
 
         The Zmijewski Score can be interpreted as follows:
 
@@ -948,11 +952,11 @@ class DistressModels:
         Calculates the Springate Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        It follows the same multiple discriminant analysis methodology as the Altman Z-Score,
-        but was calibrated on a smaller, Canadian-firm sample using four financial ratios
-        instead of five.
+        The Springate Score is a bankruptcy prediction model that follows the same multiple discriminant
+        analysis methodology as the Altman Z-Score. It was calibrated on a smaller sample of Canadian firms and
+        uses four financial ratios instead of five.
 
-        The formula is as follows:
+        The formula for the Springate Score is as follows:
 
             - Working Capital to Total Assets = Working Capital / Total Assets
             - EBIT to Total Assets = EBIT / Total Assets
@@ -1121,11 +1125,11 @@ class DistressModels:
         Calculates the Grover Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        It was developed by re-estimating the coefficients of a reduced-form Altman Z-Score and
-        adding a Return on Assets term, using a sample that paired each of Altman's original
-        bankrupt firms with a matched non-bankrupt firm from the same industry and year.
+        The Grover Score is a bankruptcy prediction model built by re-estimating the coefficients of a
+        reduced-form Altman Z-Score and adding a return on assets term. Its sample paired each of Altman's
+        original bankrupt firms with a matched non-bankrupt firm from the same industry and year.
 
-        The formula is as follows:
+        The formula for the Grover Score is as follows:
 
             - Working Capital to Total Assets = Working Capital / Total Assets
             - EBIT to Total Assets = EBIT / Total Assets
@@ -1273,14 +1277,12 @@ class DistressModels:
         Calculates the Fulmer H-Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        Unlike the Altman Z-Score, which was built on relatively large, listed manufacturing
-        companies, the Fulmer H-Score was calibrated on a matched-pair sample of small, failed
-        and non-failed U.S. companies, using nine financial ratios selected via step-wise
-        multiple discriminant analysis.
+        The Fulmer H-Score is a bankruptcy prediction model for small companies. Unlike the Altman Z-Score,
+        which was built on relatively large, listed manufacturing companies, it was calibrated on a matched-pair
+        sample of small, failed and non-failed U.S. companies, using nine financial ratios selected via
+        step-wise multiple discriminant analysis.
 
-        Income Before Tax is the EBT, EBIT the reported Operating Income and H Score the H-Score.
-
-        The formula is as follows:
+        The formula for the Fulmer H-Score is as follows:
 
         - V_1 = Retained Earnings / Total Assets
         - V_2 = Revenue / Total Assets
@@ -1294,8 +1296,7 @@ class DistressModels:
         - H Score = 5.528 * V_1 + 0.212 * V_2 + 0.073 * V_3 + 1.270 * V_4 - 0.120 * V_5 + 2.335 * V_6 +
           0.575 * V_7 + 1.083 * V_8 + 0.894 * V_9 - 6.075
 
-        With `trailing`, the flows are summed over the trailing periods and the balance sheet items are those at
-        the end of the period, the statement-date balances the score was estimated on.
+        Where Income Before Tax is the EBT, EBIT the reported Operating Income and H Score the H-Score.
 
         The Fulmer H-Score can be interpreted as follows:
 
@@ -1330,6 +1331,8 @@ class DistressModels:
             pd.DataFrame: DataFrame containing the Fulmer H-Score and its components.
 
         Notes:
+        - With trailing, the flows are summed over the trailing periods and the balance sheet items
+          are those at the end of the period, the statement-date balances the score was estimated on.
         - Because V7 and V9 involve a natural logarithm, periods where Tangible Total Assets
         is zero or negative, where EBIT and Interest Expense do not share the same sign, or
         where the company reports no Interest Expense at all, will produce NaN and therefore
@@ -1520,15 +1523,11 @@ class DistressModels:
         Calculates the Taffler z-score, a discriminant model of financial distress estimated on
         UK listed industrial companies (Taffler, 1983).
 
-        It combines profitability, working capital, financial risk and liquidity, and Agarwal
-        and Taffler (2007) showed that it kept its predictive ability over 25 years of UK data.
-        A negative score places a company in the at-risk region.
+        The Taffler z-score is a discriminant model of financial distress that Taffler (1983) estimated on UK
+        listed industrial companies. It combines profitability, working capital, financial risk and liquidity,
+        and Agarwal and Taffler (2007) showed that it kept its predictive ability over 25 years of UK data.
 
-        X_1 is the Profit Before Tax to Current Liabilities, X_2 the Current Assets to Total
-        Liabilities, X_3 the Current Liabilities to Total Assets and X_4 the No-Credit Interval in days.
-        Taffler Z is the Taffler z-score.
-
-        The formula is as follows:
+        The formula for the Taffler z-score is as follows:
 
             - X_1 = Income Before Tax / Total Current Liabilities
             - X_2 = Total Current Assets / Total Liabilities
@@ -1537,6 +1536,10 @@ class DistressModels:
             - X_4 = (Total Current Assets - Inventory - Total Current Liabilities) /
               Daily Operating Expenses
             - Taffler Z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
+
+        Where X_1 is the Profit Before Tax to Current Liabilities, X_2 the Current Assets to Total Liabilities,
+        X_3 the Current Liabilities to Total Assets, X_4 the No-Credit Interval in days and Taffler Z the
+        Taffler z-score.
 
         The Taffler z-score can be interpreted as follows:
 
@@ -1717,15 +1720,17 @@ class DistressModels:
         Calculate the distance to default and probability of default with the Merton (1974)
         structural credit model.
 
-        Merton (1974) saw the equity of a company as a call option on its assets with the face value of its debt as
-        strike price: at the horizon the shareholders receive what the assets are worth beyond the debt, and the
-        company defaults when the assets are worth less than the debt. The market value and the volatility of the
-        assets cannot be observed, but they can be solved from those of the shares, which react to news every day,
-        long before a rating changes. The distance to default is the number of standard deviations by which the asset
-        value is expected to lie above the default point at the horizon, and the probability of default the chance
-        that it ends below it. The default point is the short-term debt plus half of the long-term debt, the
-        convention of Moody's KMV (Crosbie and Bohn, 2003), as debt that is not yet due gives a company room to
-        continue for a while with assets below its total liabilities.
+        The Merton model is a structural credit model: it sees the equity of a company as a call option on its
+        assets with the face value of its debt as strike price (Merton, 1974). At the horizon the shareholders
+        receive what the assets are worth beyond the debt, and the company defaults when the assets are worth less
+        than the debt. The market value and the volatility of the assets cannot be observed, but they can be solved
+        from those of the shares, which react to news every day, long before a rating changes.
+
+        The distance to default is the number of standard deviations by which the asset value is expected to lie
+        above the default point at the horizon, and the probability of default the chance that it ends below it.
+        The default point is the short-term debt plus half of the long-term debt, the convention of Moody's KMV
+        (Crosbie and Bohn, 2003), as debt that is not yet due gives a company room to continue for a while with
+        assets below its total liabilities.
 
         The Merton Distance to Default solves the two equations of the model on the last day of the period for the
         asset value and the asset volatility, and gives the distance to default, the risk-neutral probability of
@@ -2243,23 +2248,15 @@ class DistressModels:
         Calculate the probability of failure of Campbell, Hilscher and Szilagyi (2008), a logit
         model that combines accounting figures with market data to predict failure.
 
-        Failure is a bankruptcy filing, a delisting or a D (default) rating. It measures
-        profitability and leverage against the market value of the assets rather than the book
-        value, and adds the excess return of the shares, their volatility, the company's size,
-        its cash, its market-to-book ratio and its share price. In the paper it predicts failure
-        better than Shumway's (2001) model and than the Merton distance to default.
+        The failure model of Campbell, Hilscher and Szilagyi (2008) predicts whether a company will fail, which
+        means a bankruptcy filing, a delisting or a D (default) rating. It measures profitability and leverage
+        against the market value of the assets rather than the book value, and adds the excess return of the
+        shares, their volatility, the company's size, its cash, its market-to-book ratio and its share price. In
+        the paper it predicts failure better than Shumway's (2001) model and than the Merton distance to default.
 
-        The model is the 12-month-ahead logit of Table IV, column (3), of the paper. MTA is the
-        market value of total assets. NIMTAAVG is the average of NIMTA over four quarters
-        (NIMTA(t-k) is that of k quarters before) and EXRETAVG the average of the monthly EXRET
-        over twelve months (EXRET(t-k) is that of k months before), with weights that halve every
-        quarter. Index Return is the return of the S&P 500 and Index Market Value the total market
-        value of the S&P 500. The Adjusted Book Equity follows Cohen, Polk and Vuolteenaho (2003),
-        and a value that is still not positive becomes 1. SIGMA is the annualized volatility around
-        zero of the N daily returns r_i of the three months before, NaN with fewer than five
-        non-zero returns.
+        The model is the 12-month-ahead logit of Table IV, column (3), of the paper.
 
-        The formula is as follows:
+        The formula for the Campbell-Hilscher-Szilagyi model is as follows:
 
             - LPFD = -9.164 - 20.264 * NIMTAAVG + 1.416 * TLMTA - 7.129 * EXRETAVG + 1.411 * SIGMA -
               0.045 * RSIZE - 2.132 * CASHMTA + 0.075 * MB - 0.058 * PRICE
@@ -2279,13 +2276,16 @@ class DistressModels:
             - RSIZE = ln(Market Value of Equity / Index Market Value)
             - PRICE = ln(min(Share Price, 15))
 
-        Book Equity is Total Shareholder Equity plus Deferred Tax Liabilities minus Preferred
-        Stock (Davis, Fama and French, 2000), the latter two counted as zero when not
-        reported. The market value of equity is the closing price times the diluted
-        weighted average shares, the returns are total returns (Adj Close) against the S&P
-        500 total return index (^SP500TR), and every market variable is measured on the day
-        each period's figures apply from (the fiscal period end, or the filing day with
-        point_in_time): no market data after that day is used.
+        Where MTA is the market value of total assets. NIMTAAVG is the average of NIMTA over four quarters
+        (NIMTA(t-k) is that of k quarters before) and EXRETAVG the average of the monthly EXRET over twelve
+        months (EXRET(t-k) is that of k months before), with weights that halve every quarter. Index Return is
+        the return of the S&P 500 and Index Market Value the total market value of the S&P 500. SIGMA is the
+        annualized volatility around zero of the N daily returns r_i of the three months before, NaN with fewer
+        than five non-zero returns.
+
+        The Adjusted Book Equity follows Cohen, Polk and Vuolteenaho (2003), and a value that is still not
+        positive becomes 1. Book Equity is Total Shareholder Equity plus Deferred Tax Liabilities minus
+        Preferred Stock (Davis, Fama and French, 2000), the latter two counted as zero when not reported.
 
         The probability is that of failing in the month 12 months ahead, given that the
         company survives until then. It is a monthly probability, not the probability of
@@ -2312,6 +2312,11 @@ class DistressModels:
             the CHS Score (LPFD) and the Failure Probability (a decimal).
 
         Notes:
+            - The market value of equity is the closing price times the diluted weighted average
+              shares, the returns are total returns (Adj Close) against the S&P 500 total return
+              index (^SP500TR), and every market variable is measured on the day each period's
+              figures apply from (the fiscal period end, or the filing day with point_in_time): no
+              market data after that day is used.
             - Winsorization: the paper winsorizes every variable at the 5th and 95th
               percentiles of the monthly cross-section of all US companies, which a
               calculation per company cannot repeat. Each variable (NIMTA per quarter, EXRET
@@ -2528,22 +2533,17 @@ class DistressModels:
         Calculate the bankruptcy probability of Shumway's (2001) hazard model, which combines
         two accounting ratios of Zmijewski's model with three market variables.
 
-        The market variables are the company's size relative to the market, its excess return
-        over the past year and the volatility of its returns that the market does not explain.
-        Shumway estimated it as a discrete-time hazard model (a logit on every firm year), which
-        uses every year a company is observed rather than one per company, and found that the
-        market variables predict bankruptcy better than most accounting ratios.
+        Shumway's (2001) hazard model predicts how likely a company is to file for bankruptcy from two
+        accounting ratios of Zmijewski's model and three market variables: the company's size relative to the
+        market, its excess return over the past year and the volatility of its returns that the market does not
+        explain. Shumway estimated it as a discrete-time hazard model (a logit on every firm year), which uses
+        every year a company is observed rather than one per company, and found that the market variables
+        predict bankruptcy better than most accounting ratios.
 
-        The model is Table 6 of the paper: Combined H is panel B (the combined model) and Market H
-        panel A (the market model), and H in the probability is the score of the chosen model. NITA
-        is the NI/TA and TLTA the TL/TA. EXRET is the return of the shares over the past twelve
-        months, cumulated from the monthly returns Return_m, minus that of the S&P 500 total return
-        index (Index Return_m), and Index Market Value is the total market value of the S&P 500.
-        SIGMA is the standard deviation of the residuals e_m of a regression of the twelve monthly
-        returns of the shares on those of the S&P 500 (the standard error of the regression), a
-        monthly figure.
+        The model is Table 6 of the paper: Combined H is panel B (the combined model) and Market H panel A (the
+        market model), and H in the probability is the score of the chosen model.
 
-        The formula is as follows:
+        The formula for the Shumway hazard model is as follows:
 
             - Combined H = -13.303 - 1.982 * NITA + 3.593 * TLTA - 0.467 * RELSIZE - 1.809 * EXRET +
               5.791 * SIGMA
@@ -2555,6 +2555,12 @@ class DistressModels:
             - EXRET = prod(m=1..12, 1 + Return_m) - prod(m=1..12, 1 + Index Return_m)
             - Return_m = a + b * Index Return_m + e_m
             - SIGMA = sqrt(sum(m=1..12, e_m^2) / (12 - 2))
+
+        Where NITA is the NI/TA and TLTA the TL/TA. EXRET is the return of the shares over the past twelve
+        months, cumulated from the monthly returns Return_m, minus that of the S&P 500 total return index (Index
+        Return_m), and Index Market Value is the total market value of the S&P 500. SIGMA is the standard
+        deviation of the residuals e_m of a regression of the twelve monthly returns of the shares on those of
+        the S&P 500 (the standard error of the regression), a monthly figure.
 
         The probability is that of a bankruptcy filing in the year after the period, the
         statements and market data being known at its end. For comparison, 300 of the 39,745 firm
@@ -2750,19 +2756,21 @@ class DistressModels:
         Calculate a synthetic credit rating and the cost of debt that comes with it, from the
         interest coverage ratio (EBIT divided by interest expense), following Aswath Damodaran.
 
-        Most companies have no traded bonds or rating of their own; the coverage ratio is the
-        measure that explains ratings best, so it is mapped to the rating that companies with a
-        similar ratio have, and to that rating's default spread over the risk free rate. The Rating
-        and Default Spread come from Damodaran's synthetic rating table, and Pre Tax Cost of Debt is
-        the Pre-tax Cost of Debt.
+        A synthetic credit rating is the rating a company would get on the strength of its interest coverage
+        ratio (EBIT divided by interest expense), following Aswath Damodaran. Most companies have no traded
+        bonds or rating of their own, and the coverage ratio is the measure that explains ratings best. It is
+        therefore mapped to the rating that companies with a similar ratio have, and to that rating's default
+        spread over the risk free rate.
 
-        The formula is as follows:
+        The formula for the synthetic credit rating is as follows:
 
             - Interest Coverage Ratio = EBIT / Interest Expense
             - Pre Tax Cost of Debt = Risk Free Rate + Default Spread
 
-        The table, with this year's default spreads, is read from Damodaran's website. Large
-        and small companies use different coverage ranges, as smaller companies need a
+        Where the Rating and Default Spread come from Damodaran's synthetic rating table, and Pre Tax Cost of
+        Debt is the Pre-tax Cost of Debt.
+
+        Large and small companies use different coverage ranges, as smaller companies need a
         higher coverage for the same rating.
 
         For more information, see the following book and data:
@@ -2794,6 +2802,7 @@ class DistressModels:
             Spread, Risk Free Rate and Pre-tax Cost of Debt.
 
         Notes:
+        - The table, with this year's default spreads, is read from Damodaran's website.
         - A period without interest expense (reported as zero or not reported) and with a
           positive EBIT has an infinite coverage ratio, which Damodaran's tables map to the
           highest rating (Aaa/AAA): there is no interest the operating income has to cover.

@@ -418,6 +418,10 @@ class ValueAtRiskRisk:
         - Historical VaR, Gaussian VaR: Jorion, P. (2006). "Value at Risk: The New Benchmark for Managing
         Financial Risk." 3rd edition, McGraw-Hill.
         - Gaussian VaR: J.P. Morgan and Reuters (1996). "RiskMetrics Technical Document." 4th edition.
+        - Cornish-Fisher VaR: Cornish, E.A. and Fisher, R.A. (1938). "Moments and Cumulants in the Specification of
+        Distributions." Revue de l'Institut International de Statistique, 5(4), 307-320.
+        - Cornish-Fisher VaR: Favre, L. and Galeano, J.A. (2002). "Mean-Modified Value-at-Risk Optimization with
+        Hedge Funds." Journal of Alternative Investments, 5(2), 21-25.
         - Kernel VaR: Gourieroux, C., Laurent, J.P. and Scaillet, O. (2000). "Sensitivity Analysis of Values at
         Risk." Journal of Empirical Finance, 7(3-4), 225-245.
         - Kernel VaR: Silverman, B.W. (1986). "Density Estimation for Statistics and Data Analysis." Chapman and
@@ -446,17 +450,17 @@ class ValueAtRiskRisk:
         - Expectile VaR: expectile, expectile-based VaR
 
         Referenced against:
-        - scipy, gaussian_kde (kernel): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
-        - arch, GARCH (GARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
+        - scipy, gaussian_kde (Kernel VaR): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
+        - arch, GARCH (GARCH VaR): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
 
         Shares similar logic:
-        - PerformanceAnalytics (R), VaR (historic, gaussian, Cornish-Fisher): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/VaR.R#L329
-        - empyrical, value_at_risk (historic): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L2095
-        - quantstats, value_at_risk (gaussian): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L2014
-        - Riskfolio-Lib, VaR_Hist (historic): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.VaR_Hist
-        - skfolio, value_at_risk (historic): https://skfolio.org/generated/skfolio.measures.value_at_risk.html
-        - empyrical, gpd_risk_estimates (EVT): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1675
-        - rugarch (R), ugarchroll (rolling GARCH): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L1141
+        - PerformanceAnalytics (R), VaR (Historical VaR, Gaussian VaR, Cornish-Fisher VaR): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/VaR.R#L329
+        - empyrical, value_at_risk (Historical VaR): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L2095
+        - quantstats, value_at_risk (Gaussian VaR): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L2014
+        - Riskfolio-Lib, VaR_Hist (Historical VaR): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.VaR_Hist
+        - skfolio, value_at_risk (Historical VaR): https://skfolio.org/generated/skfolio.measures.value_at_risk.html
+        - empyrical, gpd_risk_estimates (EVT VaR): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1675
+        - rugarch (R), ugarchroll (GARCH VaR): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L1141
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",

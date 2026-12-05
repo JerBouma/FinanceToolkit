@@ -443,16 +443,16 @@ class VolatilityTechnicals:
         For more information, see the following sources:
 
         - Bollinger Bands: Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
-        - Price Bands: defined by Brian G. Peterson in TTR's PBands, after the bands of Bollinger (2001).
+        - Price Bands: Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
         - Moving Average Envelope: StockCharts ChartSchool, "Moving Average Envelopes"; Murphy, J.J. (1999).
           "Technical Analysis of the Financial Markets." New York Institute of Finance.
 
         Referenced against:
-        - TA-Lib, BBANDS: https://ta-lib.org/functions/bbands.html
+        - TA-Lib, BBANDS (Bollinger Bands): https://ta-lib.org/functions/bbands.html
         - TTR (R), PBands (Price Bands): https://github.com/joshuaulrich/TTR/blob/v0.24.4/R/priceBands.R#L68
 
         Shares similar logic:
-        - pandas-ta-classic, bbands: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
+        - pandas-ta-classic, bbands (Bollinger Bands): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
 
         Also known as:
         - Bollinger Bands: BB, Bollinger Bands indicator, volatility bands, price channels

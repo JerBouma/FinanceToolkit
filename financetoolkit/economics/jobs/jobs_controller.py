@@ -2599,7 +2599,7 @@ class JobsEconomics:
         Get the total nonfarm payroll employment of the United States from the Bureau of Labor Statistics: the number
         of jobs outside farming, the headline jobs figure.
 
-        Nonfarm payrolls are the number of paid US workers outside farming, excluding farm employees, general government
+        Nonfarm payrolls are the number of paid US workers excluding farm employees, general government
         employees, private household employees and nonprofit organization employees. The Bureau of Labor Statistics
         publishes them in the headline monthly employment report, one of the most closely watched real-activity
         indicators in macroeconomics, and FRED republishes them from 1939. Sharp month-over-month changes are a core

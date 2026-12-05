@@ -2982,7 +2982,7 @@ class RatesEconomics:
         which nominal and inflation-linked government bonds earn the same.
 
         Breakeven inflation is the inflation at which nominal and inflation-linked government bonds of the same maturity
-        earn the same. It is the bond market's, market-implied (Q-measure), expectation of inflation, including an
+        earn the same. It is the inflation the bond market implies (under the Q-measure), including an
         inflation risk premium; see get_inflation_expectations for the expectations of professional forecasters instead.
 
         Every curve comes from the official source:

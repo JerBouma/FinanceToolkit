@@ -1993,9 +1993,13 @@ class GovernmentEconomics:
         Get the government debt dynamics of a variety of countries: the interest-growth differential (r - g) and the
         primary balance that keeps the debt-to-GDP ratio stable, next to the primary balance the government ran.
 
-        Government debt dynamics describe how the debt-to-GDP ratio moves from year to year. The ratio d follows d(t) =
-        d(t - 1) x (1 + r) / (1 + g) - pb(t), with r the effective interest rate on the debt, g the growth of nominal GDP
-        and pb the primary balance (the budget balance before interest). The interest-growth differential (r - g)
+        Government debt dynamics describe how the debt-to-GDP ratio moves from year to year. Each year the ratio of the
+        year before grows with the interest on the debt, shrinks with the growth of nominal GDP and falls by the primary
+        balance (the budget balance before interest):
+
+        - Debt to GDP(t) = Debt to GDP(t-1) * (1 + Effective Interest Rate) / (1 + Nominal GDP Growth) - Primary Balance(t)
+
+        The interest-growth differential (r - g), the effective interest rate minus the growth of nominal GDP,
         therefore decides how much primary balance keeps the ratio stable. When r is below g, as Blanchard (2019)
         documents for most of US history, debt shrinks relative to GDP without a primary surplus and a primary deficit
         can still keep the ratio stable; when r exceeds g, a primary surplus is needed.

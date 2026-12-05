@@ -507,224 +507,571 @@ class OverlapTechnicals:
         Calculate the Simple Moving Average (SMA): the average price over a window, which smooths the prices to show
         their trend.
 
-        A Moving Average smooths out price data by averaging the price over a specified
-        number of periods. The variants differ in how they weight the prices within the
-        window: equally (simple), with exponentially decaying weights (exponential, double and
-        triple exponential, zero lag exponential and Wilder), with weights that peak in the
-        middle of the window (triangular, sine and Pascal's weighted), with linearly increasing
-        weights (weighted), with weights that grow with the Fibonacci numbers (Fibonacci
-        weighted), with a Gaussian curve (Arnaud Legoux), with a combination of weighted
-        averages that reduces the lag (Hull) or with the volume traded (volume weighted,
-        elastic volume weighted and volume adjusted). The adaptive averages change their speed
-        with the market: with the efficiency of the price move (Kaufman), the strength of the
-        trend (variable index dynamic), the fractal dimension of the prices (fractal adaptive),
-        the distance of the price from the average (McGinley Dynamic) or the velocity and
-        acceleration of the price (Holt-Winters). Tillson's T3 applies a generalized DEMA three
-        times for a smooth average with little lag, Ehlers' SuperSmoother is a low-pass filter
-        that removes the cycles shorter than the window, and his instantaneous trendline
-        averages the price over its dominant cycle, measured with the Hilbert transform.
+        A moving average smooths the price by averaging it over the last n periods, so that the trend shows through
+        the noise of single periods. It is the oldest and most widely used trend indicator: the direction of the
+        average shows the direction of the trend, the price above (below) it an uptrend (downtrend), and other
+        indicators, from the MACD to the Bollinger Bands, are built on it. Every moving average trades smoothness
+        against lag: the more periods it averages, the smoother it is and the later it turns after the price. The
+        averages differ in how they weight the prices within the window and whether they adapt their speed to the
+        market, each a different answer to that trade-off.
 
-        Each method has its own lines, named after its average. The EMA, the Wilder Smoothed Moving Average (RMA) and
-        the McGinley Dynamic (MD) start from SMA(Close, `window`) on the `window`-th period. The Lag of the ZLEMA is
-        rounded down. The Triangular Moving Average (TMA) runs two SMAs of Length_1 and Length_2: both (`window` + 1)
-        / 2 for an odd `window`, and `window` / 2 and `window` / 2 + 1 for an even `window` (TA-Lib's TRIMA
-        convention). The weighted averages index the prices of the `window` with i, from i = 1 for the oldest to i =
-        `window` for the latest (i = 0 to `window` - 1 for the Arnaud Legoux and Pascal's weights); the Fibonacci
-        weights are the Fibonacci numbers 1, 1, 2, 3, 5, ... and Pascal's weights the binomial coefficients of row
-        `window` - 1 of Pascal's triangle. E_1 to E_6 of the T3 are six EMAs applied in turn, with a the
-        `volume_factor`. The absolute CMO of VIDYA is 0 when the prices did not move. The FRAMA works on the median
-        price, with N_1 and N_2 the ranges of the latest `window` / 2 periods and of the `window` / 2 periods before,
-        N_3 that of the whole `window`, and Alpha limited to between 0.01 and 1. The Holt-Winters F starts at the
-        first close and V and A at 0. The SuperSmoother has its own lines for two and three `poles`, and the Hilbert
-        Transform Instantaneous Trendline runs on the Dominant Cycle Period (angles in degrees), with N that period
-        rounded to the nearest whole period.
+        The Simple Moving Average (SMA) is the plain average of the closing price over the last n periods: every price
+        in the window weighs the same.
 
-        The formula is as follows:
+        The formula for the Simple Moving Average is as follows:
 
-        - SMA = Sum(Close, `window`) / `window`
-        - EMA = (Close - EMA(t-1)) * (2 / (1 + `window`)) + EMA(t-1)
-        - DEMA = 2 * EMA(Close, `window`) - EMA(EMA(Close, `window`), `window`)
-        - EMA_1 = EMA(Close, `window`)
-        - EMA_2 = EMA(EMA_1, `window`)
-        - EMA_3 = EMA(EMA_2, `window`)
+        - SMA = sum(i=0..n-1, Close(t-i)) / n
+
+        Where Close(t-i) is the closing price i periods ago and n the number of periods. A close above the SMA reads as
+        an uptrend and a close below it as a downtrend, and the crossing of a shorter SMA above a longer one as a buy
+        signal (Murphy, 1999). Because every price weighs the same, the SMA lags the price by about half its window
+        and moves twice for one price: when it enters the window and when it drops out of it.
+
+        The Exponential Moving Average (EMA) weights the prices with exponentially decaying weights, so the latest
+        price weighs the most and older prices fade without ever dropping out abruptly.
+
+        The formula for the Exponential Moving Average first sets the smoothing factor alpha from the number of
+        periods n:
+
+        - alpha = 2 / (n + 1)
+
+        Each EMA then moves the EMA of the period before a fraction alpha of the way to the latest close:
+
+        - EMA = alpha * Close + (1 - alpha) * EMA(t-1)
+
+        Where EMA(t-1) is the EMA of the period before. The EMA follows the price more closely than an SMA of the same
+        length and turns earlier, at the cost of more false turns in a sideways market. It is read like the SMA: the
+        direction of the average and the price above or below it give the trend.
+
+        The Double Exponential Moving Average (DEMA) of Patrick Mulloy (1994) reduces the lag of the EMA by
+        subtracting the EMA of the EMA, which lags twice as much, from twice the EMA.
+
+        The formula for the Double Exponential Moving Average starts from the EMA of the closing price over n periods
+        and the EMA of that EMA over the same n periods:
+
+        - EMA_1 = EMA(Close, n)
+        - EMA_2 = EMA(EMA_1, n)
+
+        Twice the first EMA minus the second removes most of the lag of the first:
+
+        - DEMA = 2 * EMA_1 - EMA_2
+
+        Where EMA(x, n) is the exponential moving average of x over n periods, with alpha = 2 / (n + 1). The DEMA is
+        not a double smoothing: it stays close to the price and turns earlier than the EMA, but it overshoots the price
+        after a sharp move.
+
+        The Triple Exponential Moving Average (TEMA) of Patrick Mulloy (1994) takes the lag reduction of the DEMA one
+        step further with a third EMA.
+
+        The formula for the Triple Exponential Moving Average applies the EMA over n periods three times in turn:
+
+        - EMA_1 = EMA(Close, n)
+        - EMA_2 = EMA(EMA_1, n)
+        - EMA_3 = EMA(EMA_2, n)
+
+        These combine so that the lag of the first EMA cancels out:
+
         - TEMA = 3 * EMA_1 - 3 * EMA_2 + EMA_3
-        - Lag = floor((`window` - 1) / 2)
-        - ZLEMA = EMA(2 * Close - Close(t-Lag), `window`)
-        - RMA = RMA(t-1) + (Close - RMA(t-1)) / `window`
-        - TMA = SMA(SMA(Close, Length_1), Length_2)
-        - WMA = sum(i=1..`window`, i * Price_i) / sum(i=1..`window`, i)
-        - HMA = WMA(2 * WMA(Close, `window` / 2) - WMA(Close, `window`), sqrt(`window`))
-        - SINWMA = sum(i=1..`window`, sin(i * pi / (`window` + 1)) * Price_i) / sum(i=1..`window`, sin(i * pi /
-          (`window` + 1)))
-        - FWMA = sum(i=1..`window`, Fibonacci_i * Price_i) / sum(i=1..`window`, Fibonacci_i)
-        - PWMA = sum(i=0..`window`-1, Binomial_i * Price_i) / sum(i=0..`window`-1, Binomial_i)
-        - Change = abs(Close - Close(t-`window`))
-        - Volatility = Sum(abs(Close - Close(t-1)), `window`)
+
+        Where EMA(x, n) is the exponential moving average of x over n periods, with alpha = 2 / (n + 1). The TEMA
+        follows the price even more closely than the DEMA and overshoots it further after a sharp move; it suits
+        short-term signals rather than smoothing.
+
+        The Zero Lag Exponential Moving Average (ZLEMA) of John Ehlers and Ric Way (2010) removes the lag of the EMA by
+        feeding it the price extrapolated by the lag the EMA would otherwise have.
+
+        The formula for the Zero Lag Exponential Moving Average first sets that lag from the number of periods n,
+        rounded down to a whole period:
+
+        - Lag = floor((n - 1) / 2)
+
+        The EMA over n periods then runs on the close plus its change over that lag, which cancels the lag:
+
+        - ZLEMA = EMA(2 * Close - Close(t-Lag), n)
+
+        Where Close(t-Lag) is the close Lag periods ago and EMA(x, n) the exponential moving average of x over n
+        periods, with alpha = 2 / (n + 1). The ZLEMA turns with the price, almost without lag, but the extrapolation
+        makes it noisier than the EMA.
+
+        Wilder's Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
+        average J. Welles Wilder (1978) built his Relative Strength Index, Average True Range and Average Directional
+        Index on: an EMA with a smoothing factor of 1 / n instead of 2 / (n + 1).
+
+        The formula for the Wilder's Moving Average is as follows:
+
+        - RMA = RMA(t-1) + (Close - RMA(t-1)) / n
+
+        Where RMA(t-1) is the average of the period before and n the number of periods. Each period moves the
+        average 1 / n of the way to the close, so it reacts more slowly than an EMA of the same n: a Wilder's average
+        of n periods equals an EMA of 2 * n - 1 periods. Wilder used 14 periods.
+
+        The Triangular Moving Average (TMA) is a simple moving average of a simple moving average, which gives the
+        prices in the middle of the window the largest weight and the oldest and latest prices the smallest.
+
+        The formula for the Triangular Moving Average is as follows:
+
+        - TMA = SMA(SMA(Close, n_1), n_2)
+
+        Where SMA(x, k) is the simple moving average of x over k periods and n_1 and n_2 split the n periods of the
+        window: both (n + 1) / 2 for an odd n, n / 2 and n / 2 + 1 for an even n. The weights rise and fall linearly,
+        1, 2, ..., 2, 1, so the TMA is also called the symmetric weighted moving average. It is smoother than an SMA of
+        the same length, at the cost of more lag.
+
+        The Weighted Moving Average (WMA), also called the linearly weighted moving average, gives each price a weight
+        that rises linearly from the oldest to the latest price of the window.
+
+        The formula for the Weighted Moving Average is as follows:
+
+        - WMA = sum(i=1..n, i * Close_i) / sum(i=1..n, i)
+
+        Where Close_i is the i-th closing price of the window of n periods, from i = 1 for the oldest to i = n for the
+        latest. The latest price weighs n times as much as the oldest, so the WMA follows the price more closely than
+        the SMA of the same length, and unlike the EMA it forgets a price completely once it leaves the window.
+
+        The Hull Moving Average (HMA) of Alan Hull (2005) combines weighted moving averages of different lengths to
+        remove almost all lag while staying smooth.
+
+        The formula for the Hull Moving Average first takes twice the WMA over half the window minus the WMA over the
+        whole window of n periods, which extrapolates the price as the DEMA does:
+
+        - Raw HMA = 2 * WMA(Close, floor(n / 2)) - WMA(Close, n)
+
+        A WMA over the square root of n periods then smooths that line:
+
+        - HMA = WMA(Raw HMA, floor(sqrt(n)))
+
+        Where WMA(x, k) is the weighted moving average of x over k periods. Hull reads the direction of the HMA as the
+        trend: a rising HMA an uptrend, a falling HMA a downtrend, with a turn of the HMA as the signal. Like the DEMA
+        it overshoots the price after a sharp move.
+
+        The Sine Weighted Moving Average (SINWMA) weights the prices of the window with the first half of a sine wave,
+        so the prices in the middle of the window weigh the most.
+
+        The formula for the Sine Weighted Moving Average first sets the weight w_i of the i-th price of the window of n
+        periods, from i = 1 for the oldest to i = n for the latest, on the sine wave:
+
+        - w_i = sin(i * pi / (n + 1))
+
+        The average weights each closing price Close_i with its own weight:
+
+        - SINWMA = sum(i=1..n, w_i * Close_i) / sum(i=1..n, w_i)
+
+        Its weights rise and fall smoothly instead of linearly, so it is a smoother version of the Triangular Moving
+        Average, with a similar lag of about half the window.
+
+        The Fibonacci Weighted Moving Average (FWMA) weights the prices of the window with the Fibonacci numbers, which
+        grow by about 1.618 a period, so the latest prices weigh by far the most.
+
+        The formula for the Fibonacci Weighted Moving Average is as follows:
+
+        - FWMA = sum(i=1..n, F_i * Close_i) / sum(i=1..n, F_i)
+
+        Where Close_i is the i-th closing price of the window of n periods, from i = 1 for the oldest to i = n for the
+        latest, and F_i the i-th Fibonacci number: 1, 1, 2, 3, 5, 8, and so on. Since the weights grow geometrically,
+        it behaves much like an EMA, with the latest few prices making up most of the average.
+
+        The Pascal Weighted Moving Average (PWMA) weights the prices of the window with a row of Pascal's triangle,
+        the binomial coefficients, which form a bell curve that peaks in the middle of the window.
+
+        The formula for the Pascal Weighted Moving Average is as follows:
+
+        - PWMA = sum(i=0..n-1, B_i * Close_i) / sum(i=0..n-1, B_i)
+
+        Where Close_i is the i-th closing price of the window of n periods, from i = 0 for the oldest to i = n - 1 for
+        the latest, and B_i the binomial coefficient "n - 1 choose i", the i-th number of row n - 1 of Pascal's
+        triangle. The bell-shaped weights make it the smoothest of the symmetric averages, with the lag of half the
+        window, and close to a Gaussian smoothing for a long window.
+
+        The Kaufman Adaptive Moving Average (KAMA) of Perry Kaufman changes its speed with the efficiency of the price
+        move: it follows the price closely in a clean trend and barely moves in a choppy, sideways market.
+
+        The formula for the Kaufman Adaptive Moving Average starts from the Efficiency Ratio ER: the net change of the
+        close over the last n periods divided by the sum of the absolute changes from period to period over those
+        periods, the path the price took:
+
+        - Change = abs(Close - Close(t-n))
+        - Volatility = sum(i=0..n-1, abs(Close_{t-i} - Close_{t-i-1}))
         - ER = Change / Volatility
-        - Fastest SC = 2 / (`short_window` + 1)
-        - Slowest SC = 2 / (`long_window` + 1)
-        - SC = (ER * (Fastest SC - Slowest SC) + Slowest SC)^2
+
+        The ER sets the smoothing constant SC between that of a fast EMA of f periods and that of a slow EMA of s
+        periods, squared to slow it down further in a choppy market:
+
+        - Fast SC = 2 / (f + 1)
+        - Slow SC = 2 / (s + 1)
+        - SC = (ER * (Fast SC - Slow SC) + Slow SC)^2
+
+        Each KAMA then moves the KAMA of the period before the fraction SC of the way to the latest close:
+
         - KAMA = KAMA(t-1) + SC * (Close - KAMA(t-1))
+
+        Where Close_{t-i} is the close i periods ago. The ER runs from 0, a price that went nowhere, to 1, a price that
+        moved in a straight line. Kaufman's settings are n = 10, f = 2 and s = 30. A KAMA that turns signals a trend;
+        one that flattens, a market without direction.
+
+        The Tillson T3 Moving Average (T3) of Tim Tillson (1998) applies a generalized DEMA three times, for an average
+        that is both smooth and quick.
+
+        The formula for the Tillson T3 Moving Average applies the EMA over n periods six times in turn, E_1 to E_6,
+        each to the one before, starting from the close:
+
+        - E_1 = EMA(Close, n)
+        - E_k = EMA(E_{k-1}, n)
+
+        The volume factor a, between 0 and 1, sets how much of the lag reduction of the DEMA each step takes, and
+        gives the weights of the last four EMAs:
+
         - c_1 = -a^3
         - c_2 = 3 * a^2 + 3 * a^3
         - c_3 = -6 * a^2 - 3 * a - 3 * a^3
         - c_4 = 1 + 3 * a + a^3 + 3 * a^2
+
+        The T3 is the weighted sum of those EMAs:
+
         - T_3 = c_1 * E_6 + c_2 * E_5 + c_3 * E_4 + c_4 * E_3
-        - m = floor(`offset` * (`window` - 1))
-        - s = `window` / `sigma`
-        - ALMA = sum(i=0..`window`-1, exp(-(i - m)^2 / (2 * s^2)) * Price_i) / sum(i=0..`window`-1, exp(-(i - m)^2 /
-          (2 * s^2)))
-        - VWMA = Sum(Close * Volume, `window`) / Sum(Volume, `window`)
-        - MD = MD(t-1) + (Close - MD(t-1)) / (`constant` * `window` * (Close / MD(t-1))^4)
-        - Gains = Sum(max(Close - Close(t-1), 0), `cmo_window`)
-        - Losses = Sum(max(Close(t-1) - Close, 0), `cmo_window`)
+
+        Where EMA(x, n) is the exponential moving average of x over n periods, with alpha = 2 / (n + 1), and k runs
+        from 2 to 6. A volume factor of 0 makes it the EMA applied three times, 1 the DEMA applied three times; Tillson
+        uses 0.7. The T3 is
+        smoother than the DEMA and TEMA and overshoots the price less after a sharp move.
+
+        The Arnaud Legoux Moving Average (ALMA) of Arnaud Legoux and Dimitris Kouzis-Loukas (2009) weights the prices of
+        the window with a Gaussian curve whose peak can be moved towards the latest price, which balances smoothness
+        against lag.
+
+        The formula for the Arnaud Legoux Moving Average first places the peak m of the curve at a fraction o of the
+        window of n periods, rounded down to a whole period, and sets the width s of the curve so that sigma widths
+        fit in the window:
+
+        - m = floor(o * (n - 1))
+        - s = n / sigma
+
+        Each price of the window gets the weight w_i of the Gaussian curve at its position, and the average weights
+        each closing price Close_i with it:
+
+        - w_i = exp(-(i - m)^2 / (2 * s^2))
+        - ALMA = sum(i=0..n-1, w_i * Close_i) / sum(i=0..n-1, w_i)
+
+        Where i runs from 0 for the oldest to n - 1 for the latest price. An offset o close to 1 puts the weight on
+        the latest prices and makes the ALMA quick; close to 0, it puts it on the oldest and makes the ALMA smooth. A
+        larger sigma narrows the curve. The authors' settings are n = 9, o = 0.85 and sigma = 6.
+
+        The Volume Weighted Moving Average (VWMA) weights each close with the volume traded in its period, so the
+        prices at which most shares changed hands count the most.
+
+        The formula for the Volume Weighted Moving Average is as follows:
+
+        - VWMA = sum(i=0..n-1, Close(t-i) * Volume(t-i)) / sum(i=0..n-1, Volume(t-i))
+
+        Where Close(t-i) and Volume(t-i) are the close and the volume i periods ago and n the number of periods. It is
+        read like the SMA, and the gap between the two says where the volume was: a VWMA above the SMA of the same
+        length shows that the higher closes of the window came with the heavier volume, below it the lower closes.
+
+        The McGinley Dynamic (MD) of John McGinley (1997) is a moving average that adjusts its speed to the market: it
+        speeds up when the price falls away below it and slows down when the price rises above it, so it hugs the
+        price without the whipsaws of a fast average.
+
+        The formula for the McGinley Dynamic is as follows:
+
+        - MD = MD(t-1) + (Close - MD(t-1)) / (k * n * (Close / MD(t-1))^4)
+
+        Where MD(t-1) is the Dynamic of the period before, n the number of periods and k a constant that scales the
+        speed. The fourth power of the ratio of the close to the Dynamic makes it move faster as the price moves
+        away from it, more so downwards than upwards. McGinley suggested k = 0.6 to follow the price more closely.
+
+        The Variable Index Dynamic Average (VIDYA) of Tushar Chande (1992) is an EMA whose smoothing factor grows with
+        the strength of the price move, measured by the absolute Chande Momentum Oscillator.
+
+        The formula for the Variable Index Dynamic Average starts from the sums of the gains and of the losses of the
+        close from period to period over the last m periods, which give the absolute Chande Momentum Oscillator CMO,
+        between 0 and 1:
+
+        - Gains = sum(i=0..m-1, max(Close_{t-i} - Close_{t-i-1}, 0))
+        - Losses = sum(i=0..m-1, max(Close_{t-i-1} - Close_{t-i}, 0))
         - Absolute CMO = abs(Gains - Losses) / (Gains + Losses)
-        - VIDYA Alpha = 2 / (`window` + 1)
-        - VIDYA = VIDYA Alpha * Absolute CMO * Close + (1 - VIDYA Alpha * Absolute CMO) * VIDYA(t-1)
+
+        The VIDYA is an EMA of n periods whose smoothing factor alpha is scaled by that oscillator:
+
+        - alpha = 2 / (n + 1)
+        - VIDYA = alpha * Absolute CMO * Close + (1 - alpha * Absolute CMO) * VIDYA(t-1)
+
+        Where Close_{t-i} is the close i periods ago and VIDYA(t-1) the average of the period before. In a strong
+        trend, where the price moves mostly one way, the CMO is close to 1 and the VIDYA follows the price like an EMA;
+        in a sideways market the CMO is close to 0 and the VIDYA barely moves.
+
+        The Fractal Adaptive Moving Average (FRAMA) of John Ehlers (2005) adapts its speed to the fractal dimension of
+        the price: quick when the price trends, slow when it moves back and forth.
+
+        The formula for the Fractal Adaptive Moving Average works on the median price, the middle of each period's
+        high and low:
+
         - Median Price = (High + Low) / 2
-        - N_1 = (Max(High, `window` / 2) - Min(Low, `window` / 2)) / (`window` / 2)
-        - N_2 = N_1(t-`window`/2)
-        - N_3 = (Max(High, `window`) - Min(Low, `window`)) / `window`
+
+        It measures the range of the price over the latest half of the window of n periods (N_1), the half before
+        (N_2) and the whole window (N_3), each per period, with Max(x, k) and Min(x, k) the highest and lowest value of
+        x over the last k periods and h = n / 2:
+
+        - N_1 = (Max(High, h) - Min(Low, h)) / h
+        - N_2 = N_1(t-h)
+        - N_3 = (Max(High, n) - Min(Low, n)) / n
+
+        Comparing the ranges of the halves with that of the whole window gives the fractal dimension D, which sets the
+        smoothing factor alpha:
+
         - D = (log(N_1 + N_2) - log(N_3)) / log(2)
-        - FRAMA Alpha = exp(-4.6 * (D - 1))
-        - FRAMA = FRAMA Alpha * Median Price + (1 - FRAMA Alpha) * FRAMA(t-1)
-        - F = (1 - `level_smoothing`) * (F(t-1) + V(t-1) + 0.5 * A(t-1)) + `level_smoothing` * Close
-        - V = (1 - `velocity_smoothing`) * (V(t-1) + A(t-1)) + `velocity_smoothing` * (F - F(t-1))
-        - A = (1 - `acceleration_smoothing`) * A(t-1) + `acceleration_smoothing` * (V - V(t-1))
+        - alpha = exp(-4.6 * (D - 1))
+
+        The FRAMA is an EMA of the median price with that smoothing factor:
+
+        - FRAMA = alpha * Median Price + (1 - alpha) * FRAMA(t-1)
+
+        Where FRAMA(t-1) is the average of the period before. The dimension runs from 1, a price that moves in a
+        straight line, to 2, a price that fills the plane as it moves back and forth, and alpha from 1 to 0.01 with it
+        (Ehlers, 2005): the FRAMA follows a trend closely and flattens in a sideways market.
+
+        The Holt-Winters Moving Average (HWMA) applies the exponential smoothing of Holt (1957) and Winters (1960),
+        which smooths the level and the trend of a series separately, to the price, with the acceleration of the price
+        as a third part, and adds the three up into a forecast of the next price.
+
+        The formula for the Holt-Winters Moving Average smooths the level F towards the close, with the smoothing
+        factor alpha, starting from the level the velocity V and acceleration A of the period before project:
+
+        - F = (1 - alpha) * (F(t-1) + V(t-1) + 0.5 * A(t-1)) + alpha * Close
+
+        It smooths the velocity V towards the change of the level, with the smoothing factor beta, and the
+        acceleration A towards the change of the velocity, with the smoothing factor gamma:
+
+        - V = (1 - beta) * (V(t-1) + A(t-1)) + beta * (F - F(t-1))
+        - A = (1 - gamma) * A(t-1) + gamma * (V - V(t-1))
+
+        The average is the level projected one step ahead:
+
         - HWMA = F + V + 0.5 * A
-        - Volume Sum = Sum(Volume, `window`)
+
+        Where alpha, beta and gamma lie between 0 and 1; larger values make each part follow the price more closely.
+        Because it projects the trend forward, the HWMA has little lag in a steady trend, but it overshoots the price
+        when the trend turns.
+
+        The Elastic Volume Weighted Moving Average (EVWMA) of Christian Fries (2001) moves the average towards each
+        close by the share of the volume that traded in that period, so a period of heavy trading moves it much more
+        than a quiet one.
+
+        The formula for the Elastic Volume Weighted Moving Average first sums the volume over the last n periods:
+
+        - Volume Sum = sum(i=0..n-1, Volume(t-i))
+
+        Each period then moves the average of the period before towards the close by that period's share of the
+        volume sum:
+
         - EVWMA = ((Volume Sum - Volume) * EVWMA(t-1) + Volume * Close) / Volume Sum
-        - VAMA Weight = Close * Volume / SMA(Volume, `window`)
-        - VAMA = Sum(VAMA Weight * Close, `window`) / Sum(VAMA Weight, `window`)
-        - a_2 = exp(-sqrt(2) * pi / `window`)
-        - b_2 = 2 * a_2 * cos(sqrt(2) * 180 / `window`)
-        - Two Pole Filter = (1 - b_2 + a_2^2) * (Price + Price(t-1)) / 2 + b_2 * Two Pole Filter(t-1) - a_2^2 * Two Pole
-          Filter(t-2)
-        - a_3 = exp(-pi / `window`)
-        - b_3 = 2 * a_3 * cos(sqrt(3) * 180 / `window`)
+
+        Where Volume(t-i) is the volume i periods ago and EVWMA(t-1) the average of the period before. Fries divides
+        by the number of shares outstanding instead, which makes the average an estimate of the price the holders of
+        those shares paid on average; the volume over n periods stands in for it. The EVWMA does not move in a period
+        without volume, however far the price moves.
+
+        The Volume Adjusted Moving Average (VAMA) weights each close with its traded value relative to the average
+        volume, so the closes of the busiest periods count the most.
+
+        The formula for the Volume Adjusted Moving Average first gives each period a weight: its close times its volume
+        relative to the simple moving average of the volume over n periods:
+
+        - Weight = Close * Volume / SMA(Volume, n)
+
+        The average weights each close of the last n periods with its weight:
+
+        - VAMA = sum(i=0..n-1, Weight(t-i) * Close(t-i)) / sum(i=0..n-1, Weight(t-i))
+
+        Where Close(t-i) and Weight(t-i) are the close and the weight i periods ago. Like the VWMA, it leans towards
+        the prices at which most trading took place, and since the weight includes the close, also somewhat towards
+        the higher prices of the window.
+
+        The SuperSmoother of John Ehlers is a low-pass filter that removes the cycles shorter than its critical period
+        n with far less lag than a moving average of the same length. Angles are in degrees.
+
+        The formula for the two-pole SuperSmoother (Ehlers, 2013) first sets its coefficients a_2 and b_2 from the
+        critical period n:
+
+        - a_2 = exp(-sqrt(2) * pi / n)
+        - b_2 = 2 * a_2 * cos(sqrt(2) * 180 / n)
+
+        The filter then averages the last two prices and adds its own last two values:
+
+        - Two Pole Filter = (1 - b_2 + a_2^2) * (Price + Price(t-1)) / 2 + b_2 * Two Pole Filter(t-1) - a_2^2 * Two
+          Pole Filter(t-2)
+
+        The formula for the three-pole SuperSmoother (Ehlers, 2004) sets its coefficients a_3 and b_3 from the same
+        critical period n:
+
+        - a_3 = exp(-pi / n)
+        - b_3 = 2 * a_3 * cos(sqrt(3) * 180 / n)
+
+        The filter then adds its own last three values to the price:
+
         - Three Pole Filter = (1 - b_3 + b_3 * a_3^2 - a_3^4) * Price + (b_3 + a_3^2) * Three Pole Filter(t-1) -
           (a_3^2 + b_3 * a_3^2) * Three Pole Filter(t-2) + a_3^4 * Three Pole Filter(t-3)
+
+        Where Price is the close and Price(t-1) the close of the period before. Averaging the last two prices removes
+        the two-period cycle completely; the three-pole filter is smoother at the cost of more lag. The SuperSmoother
+        shows the trend and the longer cycles, and Ehlers uses it as the smoothing step of most of his later
+        indicators.
+
+        The Hilbert Transform Instantaneous Trendline of John Ehlers (2001) averages the price over its dominant cycle,
+        measured with the Hilbert transform, so that the average removes exactly that cycle and leaves the trend.
+        Angles are in degrees.
+
+        The formula for the Hilbert Transform Instantaneous Trendline first smooths the price with a four-period
+        weighted moving average:
+
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
+
+        It splits the smoothed price into an in-phase component I_1 and a quadrature component Q_1, a quarter cycle
+        apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
+
         - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
         - Q_1 = H(Detrender)
         - I_1 = Detrender(t-3)
+
+        It advances both by a quarter cycle and smooths them against noise:
+
         - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
         - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+
+        The homodyne discriminator multiplies each by the value of the period before, which measures how far the
+        phase turned in one period:
+
         - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
         - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+
+        A full cycle of 360 degrees divided by that turn is the period, which is limited to between 0.67 and 1.5 times
+        the period before and to between 6 and 50 periods, then smoothed twice into the Dominant Cycle Period:
+
         - Raw Period = 360 / arctan(Im / Re)
-        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Limited Period = max(min(Raw Period, 1.5 * Period(t-1)), 0.67 * Period(t-1))
         - Bounded Period = min(max(Limited Period, 6), 50)
         - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
+
+        The trendline is the simple average of the price over that cycle, rounded to the nearest whole number of
+        periods N, smoothed with the same four-period weighted moving average:
+
         - N = floor(Dominant Cycle Period + 0.5)
         - Average = sum(i=0..N-1, Price(t-i)) / N
         - Trendline = (4 * Average + 3 * Average(t-1) + 2 * Average(t-2) + Average(t-3)) / 10
 
-        Seeding the EMA with a simple average, as TA-Lib and StockCharts do, leaves the first
-        Window - 1 periods of the price history empty. The DEMA, TRIX, MACD, Percentage Price
-        Oscillator, Force Index, Elder Ray Index, Keltner Channels and Chaikin and McClellan
-        Oscillators use the same EMA and start once their own EMAs are seeded; TEMA starts at
-        period 3 * (Window - 1) and ZLEMA at period Lag + Window - 1. Wilder's average is the
-        smoothing of the RSI, ATR and ADX, an EMA with a smoothing factor of 1 / Window instead
-        of 2 / (Window + 1). The triangular moving average is also the symmetric weighted moving
-        average, with weights 1, 2, ..., 2, 1. The MESA Adaptive Moving Average, which returns
-        MAMA and FAMA, is `get_mesa_adaptive_moving_average`.
+        Where Price is the close and x(t-k) the value of x k periods ago. Because it averages over exactly one cycle,
+        the trendline follows the trend without the swings of the cycle. Ehlers compares it with the smoothed price to
+        tell a trend from a cycle: the further the price stays from the trendline, the more the market trends.
 
         For more information, see the following sources:
 
-        - Mulloy, P.G. (1994). "Smoothing Data with Faster Moving Averages." Technical Analysis
-          of Stocks & Commodities, 12(1).
-        - Mulloy, P.G. (1994). "Smoothing Data with Less Lag." Technical Analysis of Stocks &
-          Commodities, 12(2).
-        - Ehlers, J.F. & Way, R. (2010). "Zero Lag (Well, Almost)." Technical Analysis of Stocks &
-          Commodities, November 2010.
-        - Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.
-        - Hull, A. (2005). "Hull Moving Average."
-        - Everget (2018). "Sine Weighted Moving Average." TradingView script.
-        - Kaufman, P.J. (1998). "Trading Systems and Methods." 3rd ed. Wiley.
-        - Tillson, T. (1998). "Smoothing Techniques for More Accurate Signals." Technical Analysis
-          of Stocks & Commodities, 16(1).
-        - Legoux, A. & Kouzis-Loukas, D. (2009). "ALMA: Arnaud Legoux Moving Average."
-          arnaudlegoux.com.
-        - Dormeier, B.P. (2011). "Investing with Volume Analysis." FT Press.
-        - McGinley, J.R. (1997). "The McGinley Dynamic." Journal of Technical Analysis (Market
-          Technicians Association).
-        - Chande, T.S. (1992). "Adapting Moving Averages to Market Volatility." Technical Analysis
-          of Stocks & Commodities, 10(3).
-        - Chande, T.S. & Kroll, S. (1994). "The New Technical Trader." Wiley.
-        - Ehlers, J.F. (2005). "Fractal Adaptive Moving Averages." Technical Analysis of Stocks &
-          Commodities, 23(10), 81-82.
-        - Holt, C.C. (1957). "Forecasting Seasonals and Trends by Exponentially Weighted Moving
-          Averages." ONR Memorandum 52, Carnegie Institute of Technology (reprinted in the
-          International Journal of Forecasting, 20(1), 2004).
-        - Winters, P.R. (1960). "Forecasting Sales by Exponentially Weighted Moving Averages."
-          Management Science, 6(3), 324-342.
-        - MQL5 Code Base: HWMA (https://www.mql5.com/en/code/20856).
-        - Fries, C.P. (2001). "Elastic Moving Averages." Technical Analysis of Stocks & Commodities,
-          19(6), 52-56 (https://www.christian-fries.de/evwma/).
-        - Arms, R.W. Jr. (1983). "Volume Cycles in the Stock Market: Market Timing Through
-          Equivolume Charting." Dow Jones-Irwin, on adjusting prices for the volume traded.
-        - Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
-          Applications." John Wiley & Sons.
-        - Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons.
-        - Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading
-          Concepts." John Wiley & Sons.
-        - Ehlers, J.F. (2014). "Predictive And Successful Indicators." Technical Analysis of
-          Stocks & Commodities, 32(1), 16-25.
+        - Simple Moving Average, Exponential Moving Average, Weighted Moving Average: Murphy, J.J. (1999). "Technical
+        Analysis of the Financial Markets." New York Institute of Finance.
+        - Simple Moving Average, Exponential Moving Average, Triangular Moving Average, Weighted Moving Average:
+        Achelis, S.B. (2000). "Technical Analysis from A to Z." 2nd edition, McGraw-Hill.
+        - Double Exponential Moving Average: Mulloy, P.G. (1994). "Smoothing Data with Faster Moving Averages."
+        Technical Analysis of Stocks & Commodities, 12(1).
+        - Triple Exponential Moving Average: Mulloy, P.G. (1994). "Smoothing Data with Less Lag." Technical Analysis
+        of Stocks & Commodities, 12(2).
+        - Zero Lag Exponential Moving Average: Ehlers, J.F. & Way, R. (2010). "Zero Lag (Well, Almost)." Technical
+        Analysis of Stocks & Commodities, November 2010.
+        - Wilder's Moving Average: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend
+        Research.
+        - Hull Moving Average: Hull, A. (2005). "Hull Moving Average."
+        - Sine Weighted Moving Average: Everget (2018). "Sine Weighted Moving Average." TradingView script.
+        - Kaufman Adaptive Moving Average: Kaufman, P.J. (1998). "Trading Systems and Methods." 3rd ed. Wiley.
+        - Tillson T3 Moving Average: Tillson, T. (1998). "Smoothing Techniques for More Accurate Signals." Technical
+        Analysis of Stocks & Commodities, 16(1).
+        - Arnaud Legoux Moving Average: Legoux, A. & Kouzis-Loukas, D. (2009). "ALMA: Arnaud Legoux Moving Average."
+        arnaudlegoux.com.
+        - Volume Weighted Moving Average: Dormeier, B.P. (2011). "Investing with Volume Analysis." FT Press.
+        - McGinley Dynamic: McGinley, J.R. (1997). "The McGinley Dynamic." Journal of Technical Analysis (Market
+        Technicians Association).
+        - Variable Index Dynamic Average: Chande, T.S. (1992). "Adapting Moving Averages to Market Volatility."
+        Technical Analysis of Stocks & Commodities, 10(3).
+        - Variable Index Dynamic Average: Chande, T.S. & Kroll, S. (1994). "The New Technical Trader." Wiley.
+        - Fractal Adaptive Moving Average: Ehlers, J.F. (2005). "Fractal Adaptive Moving Averages." Technical Analysis
+        of Stocks & Commodities, 23(10), 81-82.
+        - Holt-Winters Moving Average: Holt, C.C. (1957). "Forecasting Seasonals and Trends by Exponentially Weighted
+        Moving Averages." ONR Memorandum 52, Carnegie Institute of Technology (reprinted in the International Journal
+        of Forecasting, 20(1), 2004).
+        - Holt-Winters Moving Average: Winters, P.R. (1960). "Forecasting Sales by Exponentially Weighted Moving
+        Averages." Management Science, 6(3), 324-342.
+        - Holt-Winters Moving Average: MQL5 Code Base: HWMA (https://www.mql5.com/en/code/20856).
+        - Elastic Volume Weighted Moving Average: Fries, C.P. (2001). "Elastic Moving Averages." Technical Analysis of
+        Stocks & Commodities, 19(6), 52-56 (https://www.christian-fries.de/evwma/).
+        - Volume Adjusted Moving Average: Arms, R.W. Jr. (1983). "Volume Cycles in the Stock Market: Market Timing
+        Through Equivolume Charting." Dow Jones-Irwin, on adjusting prices for the volume traded.
+        - Hilbert Transform Instantaneous Trendline: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal
+        Processing Applications." John Wiley & Sons.
+        - SuperSmoother: Ehlers, J.F. (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons.
+        - SuperSmoother: Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading Concepts." John
+        Wiley & Sons.
+        - SuperSmoother: Ehlers, J.F. (2014). "Predictive And Successful Indicators." Technical Analysis of Stocks &
+        Commodities, 32(1), 16-25.
 
         Referenced against:
-        - TA-Lib, SMA: https://ta-lib.org/functions/sma.html
-        - TA-Lib, EMA: https://ta-lib.org/functions/ema.html
-        - TA-Lib, DEMA: https://ta-lib.org/functions/dema.html
-        - TA-Lib, TEMA: https://ta-lib.org/functions/tema.html
-        - TA-Lib, ZLEMA: https://ta-lib.org/functions/zlema.html
-        - TA-Lib, TRIMA: https://ta-lib.org/functions/trima.html
-        - pandas-ta-classic, swma: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/swma.py#L18
-        - TA-Lib, WMA: https://ta-lib.org/functions/wma.html
-        - TA-Lib, HMA: https://ta-lib.org/functions/hma.html
-        - TA-Lib, KAMA: https://ta-lib.org/functions/kama.html
-        - TA-Lib, T3: https://ta-lib.org/functions/t3.html
-        - pandas-ta-classic, t3: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/t3.py#L14
-        - TA-Lib, ALMA: https://ta-lib.org/functions/alma.html
-        - pandas-ta-classic, alma: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/alma.py#L12
-        - TA-Lib, VWMA: https://ta-lib.org/functions/vwma.html
-        - pandas-ta-classic, vwma: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/vwma.py#L13
-        - TA-Lib, MCGD: https://ta-lib.org/functions/mcgd.html
-        - pandas-ta-classic, mcgd: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/mcgd.py#L28
-        - TA-Lib, VIDYA: https://ta-lib.org/functions/vidya.html
-        - pandas-ta-classic, vidya: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/vidya.py#L27
-        - TA-Lib, FRAMA: https://ta-lib.org/functions/frama.html
-        - finta, FRAMA: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L463
-        - pandas-ta-classic, sinwma: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/sinwma.py#L12
-        - pandas-ta-classic, fwma: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/fwma.py#L17
-        - pandas-ta-classic, pwma: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/pwma.py#L17
-        - pandas-ta-classic, hwma: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/hwma.py#L31
-        - finta, EVWMA: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L381
-        - finta, VAMA: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L226
+        - TA-Lib, SMA (Simple Moving Average): https://ta-lib.org/functions/sma.html
+        - TA-Lib, EMA (Exponential Moving Average): https://ta-lib.org/functions/ema.html
+        - TA-Lib, DEMA (Double Exponential Moving Average): https://ta-lib.org/functions/dema.html
+        - TA-Lib, TEMA (Triple Exponential Moving Average): https://ta-lib.org/functions/tema.html
+        - TA-Lib, ZLEMA (Zero Lag Exponential Moving Average): https://ta-lib.org/functions/zlema.html
+        - TA-Lib, TRIMA (Triangular Moving Average): https://ta-lib.org/functions/trima.html
+        - pandas-ta-classic, swma (Triangular Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/swma.py#L18
+        - TA-Lib, WMA (Weighted Moving Average): https://ta-lib.org/functions/wma.html
+        - TA-Lib, HMA (Hull Moving Average): https://ta-lib.org/functions/hma.html
+        - TA-Lib, KAMA (Kaufman Adaptive Moving Average): https://ta-lib.org/functions/kama.html
+        - TA-Lib, T3 (Tillson T3 Moving Average): https://ta-lib.org/functions/t3.html
+        - pandas-ta-classic, t3 (Tillson T3 Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/t3.py#L14
+        - TA-Lib, ALMA (Arnaud Legoux Moving Average): https://ta-lib.org/functions/alma.html
+        - pandas-ta-classic, alma (Arnaud Legoux Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/alma.py#L12
+        - TA-Lib, VWMA (Volume Weighted Moving Average): https://ta-lib.org/functions/vwma.html
+        - pandas-ta-classic, vwma (Volume Weighted Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/vwma.py#L13
+        - TA-Lib, MCGD (McGinley Dynamic): https://ta-lib.org/functions/mcgd.html
+        - pandas-ta-classic, mcgd (McGinley Dynamic): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/mcgd.py#L28
+        - TA-Lib, VIDYA (Variable Index Dynamic Average): https://ta-lib.org/functions/vidya.html
+        - pandas-ta-classic, vidya (Variable Index Dynamic Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/vidya.py#L27
+        - TA-Lib, FRAMA (Fractal Adaptive Moving Average): https://ta-lib.org/functions/frama.html
+        - finta, FRAMA (Fractal Adaptive Moving Average): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L463
+        - pandas-ta-classic, sinwma (Sine Weighted Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/sinwma.py#L12
+        - pandas-ta-classic, fwma (Fibonacci Weighted Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/fwma.py#L17
+        - pandas-ta-classic, pwma (Pascal Weighted Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/pwma.py#L17
+        - pandas-ta-classic, hwma (Holt-Winters Moving Average): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/hwma.py#L31
+        - finta, EVWMA (Elastic Volume Weighted Moving Average): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L381
+        - finta, VAMA (Volume Adjusted Moving Average): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L226
         - pandas-ta-classic, ssf (SuperSmoother): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ssf.py#L28
         - TA-Lib, HT_TRENDLINE (Hilbert Transform Instantaneous Trendline): https://ta-lib.org/functions/ht_trendline.html
         - pandas-ta-classic, ht_trendline (Hilbert Transform Instantaneous Trendline): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ht_trendline.py#L14
 
         Shares similar logic:
-        - TA-Lib, RMA: https://ta-lib.org/functions/rma.html
-        - Tulip Indicators, vwma: https://tulipindicators.org/vwma
+        - TA-Lib, RMA (Wilder's Moving Average): https://ta-lib.org/functions/rma.html
+        - Tulip Indicators, vwma (Volume Weighted Moving Average): https://tulipindicators.org/vwma
 
-        Also known as: MA, SMA, simple moving average, EMA, exponential moving average, DEMA, double
-        exponential moving average, TEMA, triple exponential moving average, ZLEMA, ZLMA, zero lag
-        moving average, RMA, SMMA, Wilder's smoothing, smoothed moving average, TRIMA, TMA,
-        triangular moving average, SWMA, symmetric weighted moving average, WMA, weighted moving
-        average, linear weighted moving average, HMA, Hull moving average, SINWMA, sine weighted
-        moving average, FWMA, Fibonacci weighted moving average, PWMA, Pascal's weighted moving
-        average, KAMA, Kaufman Adaptive Moving Average, Kaufman's Adaptive Moving Average, T3,
-        Tillson T3, T3 moving average, ALMA, Arnaud Legoux moving average, VWMA, volume weighted
-        moving average, MCGD, McGinley Dynamic, McGinley Dynamic Indicator, VIDYA, variable index
-        dynamic average, Chande's dynamic average, FRAMA, fractal adaptive moving average, HWMA,
-        Holt-Winters moving average, Holt-Winter moving average, eVWMA, EVWMA, elastic volume
-        weighted moving average, VAMA, volume adjusted moving average, SSF, SuperSmoother, super
-        smoother filter, Ehlers' SuperSmoother, HT_TRENDLINE, Hilbert transform instantaneous
-        trendline, instantaneous trendline.
+        Also known as:
+        - Simple Moving Average: SMA, MA, moving average, arithmetic moving average
+        - Exponential Moving Average: EMA, exponentially weighted moving average, EWMA
+        - Double Exponential Moving Average: DEMA
+        - Triple Exponential Moving Average: TEMA
+        - Zero Lag Exponential Moving Average: ZLEMA, ZLMA, zero lag moving average
+        - Wilder's Moving Average: RMA, SMMA, Wilder's smoothing, smoothed moving average, running moving average
+        - Triangular Moving Average: TRIMA, TMA, SWMA, symmetric weighted moving average
+        - Weighted Moving Average: WMA, linear weighted moving average, linearly weighted moving average
+        - Hull Moving Average: HMA, Hull MA
+        - Sine Weighted Moving Average: SINWMA, sine weighted MA
+        - Fibonacci Weighted Moving Average: FWMA
+        - Pascal Weighted Moving Average: PWMA, Pascal's weighted moving average
+        - Kaufman Adaptive Moving Average: KAMA, Kaufman's Adaptive Moving Average, adaptive moving average, AMA
+        - Tillson T3 Moving Average: T3, Tillson T3, T3 moving average
+        - Arnaud Legoux Moving Average: ALMA
+        - Volume Weighted Moving Average: VWMA
+        - McGinley Dynamic: MCGD, McGinley Dynamic Indicator
+        - Variable Index Dynamic Average: VIDYA, Chande's dynamic average, variable moving average
+        - Fractal Adaptive Moving Average: FRAMA
+        - Holt-Winters Moving Average: HWMA, Holt-Winter moving average
+        - Elastic Volume Weighted Moving Average: EVWMA, eVWMA
+        - Volume Adjusted Moving Average: VAMA
+        - SuperSmoother: SSF, super smoother filter, Ehlers' SuperSmoother
+        - Hilbert Transform Instantaneous Trendline: HT_TRENDLINE, instantaneous trendline, Hilbert trendline
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -815,6 +1162,20 @@ class OverlapTechnicals:
           Wilder, triangular, weighted and Hull moving averages agree with TA-Lib's SMA, EMA, DEMA, TEMA,
           ZLEMA, RMA, TRIMA, WMA and HMA, and the triangular, sine, Fibonacci and Pascal's weighted
           averages agree with pandas-ta-classic's swma, sinwma, fwma and pwma.
+        - The EMA, the Wilder's Moving Average and the McGinley Dynamic are seeded with SMA(Close, `window`) on the
+          `window`-th period, as TA-Lib and StockCharts do, which leaves the first `window` - 1 periods of the price
+          history empty. The DEMA, TRIX, MACD, Percentage Price Oscillator, Force Index, Elder Ray Index, Keltner
+          Channels and Chaikin and McClellan Oscillators use the same EMA and start once their own EMAs are seeded;
+          the TEMA starts at period 3 * (`window` - 1) and the ZLEMA at period Lag + `window` - 1.
+        - The Triangular Moving Average splits an even `window` into `window` / 2 and `window` / 2 + 1, TA-Lib's
+          TRIMA convention.
+        - The Kaufman Adaptive Moving Average takes an Efficiency Ratio of 1 when the sum of the changes is not
+          larger than the net change, and the absolute CMO of the Variable Index Dynamic Average is 0 when the prices
+          did not move. The Alpha of the Fractal Adaptive Moving Average is limited to between 0.01 and 1, and its
+          `window` must be even.
+        - The Hilbert Transform Instantaneous Trendline keeps the Raw Period of the period before while Im or Re is
+          zero.
+        - The MESA Adaptive Moving Average, which returns MAMA and FAMA, is `get_mesa_adaptive_moving_average`.
         - finta's TEMA, SMMA and SSMA start their exponential averages on the first price (with
           pandas' ewm) instead of seeding them with a simple average over the window, so they
           differ during the warm-up and converge afterwards.
@@ -1200,45 +1561,82 @@ class OverlapTechnicals:
         """
         Calculate a Price Transform: the average, median, typical or weighted close price of each period.
 
-        A price transform condenses the open, high, low and close of a period into one price.
-        Indicators that should reflect the whole bar rather than only the close are built on
-        them: the Commodity Channel Index, Money Flow Index and VWAP on the typical price, the
-        Awesome Oscillator and FRAMA on the median price. The weighted close counts the close
-        twice, as the price the period settled at.
+        A price transform condenses the open, high, low and close of a period into one price. The close alone says
+        where a period ended, not where it traded; averaging it with the high and low, or the open, gives a price that
+        reflects the whole range of the period. Indicators that should reflect the whole bar rather than only the
+        close are built on these prices, and a moving average or oscillator of one of them reacts less to a close at
+        the edge of the range than one of the close.
 
-        Each method gives one of the prices below.
+        The Typical Price is the average of the high, low and close of a period. Donald Lambert (1980) built the
+        Commodity Channel Index on it, and the Money Flow Index and the volume weighted average price use it too.
 
-        The formula is as follows:
+        The formula for the Typical Price is as follows:
+
+        - Typical Price = (High + Low + Close) / 3
+
+        Where High, Low and Close are the highest, lowest and closing price of the period. It counts the close as one
+        of three prices, so it lies between the middle of the range and the close.
+
+        The Average Price is the average of the open, high, low and close of a period: the four prices of a bar
+        weighted equally.
+
+        The formula for the Average Price is as follows:
 
         - Average Price = (Open + High + Low + Close) / 4
+
+        Where Open, High, Low and Close are the opening, highest, lowest and closing price of the period. It is the
+        only one of the four transforms that includes the open, so it also reflects a gap between the close of the
+        period before and the open.
+
+        The Median Price is the middle of the high and the low of a period, the centre of its range. The Awesome
+        Oscillator and the Fractal Adaptive Moving Average are built on it.
+
+        The formula for the Median Price is as follows:
+
         - Median Price = (High + Low) / 2
-        - Typical Price = (High + Low + Close) / 3
+
+        Where High and Low are the highest and lowest price of the period. It ignores where the period opened and
+        closed, so it shows where the price traded rather than where it settled.
+
+        The Weighted Close Price is the average of the high, low and close of a period with the close counted twice,
+        as the price the period settled at.
+
+        The formula for the Weighted Close Price is as follows:
+
         - Weighted Close Price = (High + Low + 2 * Close) / 4
+
+        Where High, Low and Close are the highest, lowest and closing price of the period. It weights the close more
+        than the Typical Price does, so it lies closer to the close while still reflecting the range.
 
         For more information, see the following sources:
 
-        - Lambert, D.R. (1980). "Commodity Channel Index: Tool for Trading Cyclic Trends."
-          Commodities, October 1980, the typical price of the CCI.
+        - Typical Price: Lambert, D.R. (1980). "Commodity Channel Index: Tool for Trading Cyclic Trends."
+        Commodities, October 1980.
+        - Typical Price, Median Price, Weighted Close Price: Achelis, S.B. (2000). "Technical Analysis from A to Z."
+        2nd edition, McGraw-Hill.
 
         Referenced against:
-        - TA-Lib, AVGPRICE: https://ta-lib.org/functions/avgprice.html
-        - TA-Lib, MEDPRICE: https://ta-lib.org/functions/medprice.html
-        - TA-Lib, TYPPRICE: https://ta-lib.org/functions/typprice.html
-        - TA-Lib, WCLPRICE: https://ta-lib.org/functions/wclprice.html
+        - TA-Lib, AVGPRICE (Average Price): https://ta-lib.org/functions/avgprice.html
+        - TA-Lib, MEDPRICE (Median Price): https://ta-lib.org/functions/medprice.html
+        - TA-Lib, TYPPRICE (Typical Price): https://ta-lib.org/functions/typprice.html
+        - TA-Lib, WCLPRICE (Weighted Close Price): https://ta-lib.org/functions/wclprice.html
 
         Shares similar logic:
-        - pandas-ta-classic, ohlc4: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ohlc4.py#L12
-        - pandas-ta-classic, hl2: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/hl2.py#L12
-        - pandas-ta-classic, hlc3: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/hlc3.py#L12
-        - pandas-ta-classic, wcp: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/wcp.py#L12
-        - finta, TP: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L1405
-        - Tulip Indicators, avgprice: https://tulipindicators.org/avgprice
-        - Tulip Indicators, medprice: https://tulipindicators.org/medprice
-        - Tulip Indicators, typprice: https://tulipindicators.org/typprice
-        - Tulip Indicators, wcprice: https://tulipindicators.org/wcprice
+        - pandas-ta-classic, ohlc4 (Average Price): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ohlc4.py#L12
+        - pandas-ta-classic, hl2 (Median Price): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/hl2.py#L12
+        - pandas-ta-classic, hlc3 (Typical Price): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/hlc3.py#L12
+        - pandas-ta-classic, wcp (Weighted Close Price): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/wcp.py#L12
+        - finta, TP (Typical Price): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L1405
+        - Tulip Indicators, avgprice (Average Price): https://tulipindicators.org/avgprice
+        - Tulip Indicators, medprice (Median Price): https://tulipindicators.org/medprice
+        - Tulip Indicators, typprice (Typical Price): https://tulipindicators.org/typprice
+        - Tulip Indicators, wcprice (Weighted Close Price): https://tulipindicators.org/wcprice
 
-        Also known as: AVGPRICE, average price, OHLC4, MEDPRICE, median price, HL2, TYPPRICE, typical price,
-        HLC3, pivot price, WCLPRICE, weighted close price, HLCC4.
+        Also known as:
+        - Typical Price: TYPPRICE, HLC3, pivot price
+        - Average Price: AVGPRICE, OHLC4
+        - Median Price: MEDPRICE, HL2
+        - Weighted Close Price: WCLPRICE, weighted close, HLCC4
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1361,31 +1759,49 @@ class OverlapTechnicals:
         """
         Calculate the Midpoint: the middle of the highest and lowest price over a window.
 
-        The midpoint is the centre of the range the price covered over the window, a moving
-        average that only looks at the extremes. With the closes it is the midpoint of the
-        highest and lowest close; with the highs and lows it is the midpoint price, the middle
-        line of a Donchian Channel that includes the current period.
+        The midpoint is the centre of the range the price covered over the last n periods: a moving average that only
+        looks at the extremes. Where a moving average weighs every price of the window, the midpoint moves only when
+        the window sets a new high or low or an old one drops out, so it stays flat while the price moves inside its
+        range and steps when it breaks out.
 
-        The Midpoint is the midpoint of the closes and the Midpoint Price that of the highs and lows.
+        The Midpoint is the middle of the highest and the lowest close over the last n periods, including the current
+        one.
 
-        The formula is as follows:
+        The formula for the Midpoint is as follows:
 
-        - Midpoint = (Max(Close, `window`) + Min(Close, `window`)) / 2
-        - Midpoint Price = (Max(High, `window`) + Min(Low, `window`)) / 2
+        - Midpoint = (Max(Close, n) + Min(Close, n)) / 2
+
+        Where Max(Close, n) and Min(Close, n) are the highest and lowest close of the last n periods. A close above the
+        Midpoint lies in the upper half of the recent range and a close below it in the lower half; a rising Midpoint
+        shows that the range moves up.
+
+        The Midpoint Price is the middle of the highest high and the lowest low over the last n periods, including the
+        current one: the middle line of a Donchian Channel.
+
+        The formula for the Midpoint Price is as follows:
+
+        - Midpoint Price = (Max(High, n) + Min(Low, n)) / 2
+
+        Where Max(High, n) is the highest high and Min(Low, n) the lowest low of the last n periods. Since it takes
+        the highs and lows rather than the closes, it covers the full range the price traded in, intraday spikes
+        included. It is read like the Midpoint.
 
         For more information, see the following sources:
 
-        - Donchian, R.D. (1960). "Commodities: High Finance in Copper." Financial Analysts Journal, 16(6), 133-142.
+        - Midpoint Price: Donchian, R.D. (1960). "Commodities: High Finance in Copper." Financial Analysts Journal,
+        16(6), 133-142.
 
         Referenced against:
-        - TA-Lib, MIDPOINT: https://ta-lib.org/functions/midpoint.html
-        - TA-Lib, MIDPRICE: https://ta-lib.org/functions/midprice.html
+        - TA-Lib, MIDPOINT (Midpoint): https://ta-lib.org/functions/midpoint.html
+        - TA-Lib, MIDPRICE (Midpoint Price): https://ta-lib.org/functions/midprice.html
 
         Shares similar logic:
-        - pandas-ta-classic, midpoint: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/midpoint.py#L12
-        - pandas-ta-classic, midprice: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/midprice.py#L12
+        - pandas-ta-classic, midpoint (Midpoint): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/midpoint.py#L12
+        - pandas-ta-classic, midprice (Midpoint Price): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/midprice.py#L12
 
-        Also known as: MIDPOINT, midpoint over period, MIDPRICE, midpoint price, Donchian middle line.
+        Also known as:
+        - Midpoint: MIDPOINT, midpoint over period
+        - Midpoint Price: MIDPRICE, midprice, Donchian middle line
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -2325,59 +2741,143 @@ class OverlapTechnicals:
         Calculate the Pivot Points: the levels of support and resistance derived from the previous period's high,
         low and close.
 
-        Pivot Points are calculated from the previous period's high, low and close
-        prices and are used to identify potential support and resistance levels for
-        the current period. The classic (floor trader) pivots are the default; the Fibonacci,
-        Camarilla, Woodie and DeMark pivots place the levels differently, and the central pivot
-        range adds a zone around the pivot point whose width reflects the previous period's range.
+        Pivot points are price levels that floor traders worked out before the open from the high, low and close of
+        the period before: a pivot point, the balance of the previous period, and levels of resistance above and
+        support below it where the price is likely to stall or turn. Because everyone can calculate them the same way,
+        many traders watch the same levels. The methods differ in which prices make up the
+        pivot and how far apart they place the levels.
 
-        H, L, C and O are the previous period's high, low, close and open, and each method has its own lines. Fibonacci
-        Ratio_n is 0.382, 0.618 and 1.0 and Camarilla Divisor_n is 12, 6, 4 and 2 for n = 1, 2, 3 (and 4). DeMark X
-        takes the first case for a close below the open, the second for a close above it and the third otherwise.
+        The central pivot range adds a zone around the pivot point P of each method, from the middle of the previous
+        period's high H and low L to its mirror image on the other side of P:
 
-        The formula is as follows:
+        - Bottom Central Pivot = (H + L) / 2
+        - Top Central Pivot = 2 * P - Bottom Central Pivot
+
+        A narrow range, after a quiet period, tends to come before a trending period and a wide one before a sideways
+        period, and the price above (below) the range reads as bullish (bearish) (Ochoa, 2010).
+
+        The Classic Pivot Points, also called the floor trader pivots, take the average of the previous period's high,
+        low and close as the pivot and place three levels of resistance and support around it.
+
+        The formula for the Classic Pivot Points starts from the pivot point P, the average of the previous period's
+        high H, low L and close C:
 
         - P = (H + L + C) / 3
+
+        The first levels mirror the previous low and high in the pivot:
+
         - R_1 = 2 * P - L
         - S_1 = 2 * P - H
+
+        The second levels lie the previous period's range H - L away from the pivot:
+
         - R_2 = P + (H - L)
         - S_2 = P - (H - L)
+
+        The third levels lie twice the distance from the pivot to the previous low (high) beyond the previous high
+        (low):
+
         - R_3 = H + 2 * (P - L)
         - S_3 = L - 2 * (H - P)
+
+        A price above the pivot point reads as bullish for the period and below it as bearish; the resistance and
+        support levels serve as targets and as places where a move may stall, and a break through one points to a
+        move to the next (Person, 2004).
+
+        The Fibonacci Pivot Points take the same pivot point as the Classic Pivot Points and place the levels at the
+        Fibonacci ratios of the previous period's range from it.
+
+        The formula for the Fibonacci Pivot Points starts from the pivot point P, the average of the previous period's
+        high H, low L and close C:
+
+        - P = (H + L + C) / 3
+
+        The levels lie the fraction Ratio_n of the previous period's range H - L above and below it, with Ratio_n
+        0.382, 0.618 and 1.0 for n = 1, 2 and 3:
+
         - Fibonacci R_n = P + Ratio_n * (H - L)
         - Fibonacci S_n = P - Ratio_n * (H - L)
+
+        They are read like the Classic Pivot Points, by traders who expect the price to turn at the Fibonacci ratios
+        of a move.
+
+        The Camarilla Pivot Points place four levels of resistance and support around the previous period's close
+        rather than the pivot, at fixed fractions of the previous period's range, so they lie closer together than the
+        Classic Pivot Points.
+
+        The formula for the Camarilla Pivot Points takes the pivot point P, the average of the previous period's high
+        H, low L and close C:
+
+        - P = (H + L + C) / 3
+
+        The levels lie 1.1 times the previous period's range H - L, divided by Divisor_n, above and below the previous
+        close C, with Divisor_n 12, 6, 4 and 2 for n = 1, 2, 3 and 4:
+
         - Camarilla R_n = C + (H - L) * 1.1 / Divisor_n
         - Camarilla S_n = C - (H - L) * 1.1 / Divisor_n
+
+        Ochoa (2010) reads the third levels as the levels where the price tends to reverse and the fourth as breakout
+        levels: a price that moves beyond them is likely to keep going.
+
+        The Woodie Pivot Points weight the previous close twice in the pivot, since the close is the price the period
+        settled at, and place two levels of resistance and support around it.
+
+        The formula for the Woodie Pivot Points starts from the pivot point, the average of the previous period's high
+        H, low L and twice its close C:
+
         - Woodie P = (H + L + 2 * C) / 4
+
+        The levels are those of the Classic Pivot Points around that pivot:
+
         - Woodie R_1 = 2 * Woodie P - L
         - Woodie S_1 = 2 * Woodie P - H
         - Woodie R_2 = Woodie P + (H - L)
         - Woodie S_2 = Woodie P - (H - L)
+
+        They are read like the Classic Pivot Points; the pivot lies closer to the previous close.
+
+        The DeMark Pivot Points of Tom DeMark (1994) weight the previous high, low or close twice depending on how the
+        previous period closed relative to its open, and give a single level of resistance and support: the
+        projected high and low of the period.
+
+        The formula for the DeMark Pivot Points starts from the sum X of the previous period's high H, low L and close
+        C, with the low counted twice after a close below the open O, the high twice after a close above it and the
+        close twice otherwise:
+
         - DeMark X = H + 2 * L + C if C < O
         - DeMark X = 2 * H + L + C if C > O
         - DeMark X = H + L + 2 * C if C = O
+
+        The pivot point is a quarter of X, and the levels mirror the previous low and high in half of X:
+
         - DeMark P = DeMark X / 4
         - DeMark R_1 = DeMark X / 2 - L
         - DeMark S_1 = DeMark X / 2 - H
-        - Bottom Central Pivot = (H + L) / 2
-        - Top Central Pivot = 2 * P - Bottom Central Pivot
+
+        DeMark reads R_1 and S_1 as the projected high and low of the period: a period that moves beyond them breaks
+        out of the range its predecessor implied.
 
         For more information, see the following sources:
 
-        - Person, J.L. (2004). "A Complete Guide to Technical Trading Tactics." Wiley.
-        - DeMark, T.R. (1994). "The New Science of Technical Analysis." Wiley.
-        - Ochoa, F. (2010). "Secrets of a Pivot Boss: Revealing Proven Methods for Profiting in the Market."
-          311 Publishing.
+        - Classic Pivot Points: Person, J.L. (2004). "A Complete Guide to Technical Trading Tactics." Wiley.
+        - DeMark Pivot Points: DeMark, T.R. (1994). "The New Science of Technical Analysis." Wiley.
+        - Classic Pivot Points, Camarilla Pivot Points: Ochoa, F. (2010). "Secrets of a Pivot Boss: Revealing Proven
+        Methods for Profiting in the Market." 311 Publishing.
 
         Referenced against:
-        - pandas-ta-classic, cpr: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/cpr.py#L76
+        - pandas-ta-classic, cpr (Classic Pivot Points, Fibonacci Pivot Points, Camarilla Pivot Points, Woodie Pivot Points): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/cpr.py#L76
 
         Shares similar logic:
-        - finta, PIVOT: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L1123
-        - finta, PIVOT_FIB: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L1162
+        - finta, PIVOT (Classic Pivot Points): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L1123
+        - finta, PIVOT_FIB (Fibonacci Pivot Points): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L1162
 
-        Also known as: pivot points, floor trader pivots, Fibonacci pivots, Camarilla pivots, Woodie pivots,
-        DeMark pivots, central pivot range, CPR.
+        Also known as:
+        - Classic Pivot Points: pivot points, floor pivots, floor trader pivots, standard pivot points, central pivot
+          range, CPR
+        - Fibonacci Pivot Points: Fibonacci pivots
+        - Camarilla Pivot Points: Camarilla pivots, Camarilla equation
+        - Woodie Pivot Points: Woodie pivots, Woodie's pivot points
+        - DeMark Pivot Points: DeMark pivots, Tom DeMark pivot points
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:

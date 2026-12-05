@@ -717,70 +717,122 @@ class CycleTechnicals:
         Calculate the Hilbert Transform SineWave (HT_SINE), or the MESA Sine Wave over a fixed window: the sine of
         the phase of the prices' main cycle and its lead, whose crossings mark the turning points of the cycle.
 
-        The sine wave is the sine of the dominant cycle phase and the lead sine the sine of the phase
-        advanced by 45 degrees. While the price cycles, the two lines cross shortly before the turning
-        points of the cycle: the sine crossing above the lead sine marks a low, crossing below a high.
-        While the price trends, the phase barely moves and the two lines run apart without crossing.
-        The MESA Sine Wave is Ehlers' sinewave indicator over a fixed window: the
-        phase of the price within a cycle of that window, measured with a discrete Fourier transform,
-        where the Hilbert Transform SineWave measures the window as the dominant cycle.
+        A sine wave indicator measures where the price stands within its cycle, its phase, and plots the sine of that
+        phase together with a lead sine, the sine of the phase advanced by 45 degrees. John Ehlers developed it to time
+        the turns of a cycle without the lag of an oscillator: while the price cycles, the two lines cross shortly
+        before the turning points of the cycle, the sine crossing above the lead sine at a low and below it at a high.
+        While the price trends, the phase barely moves and the two lines run apart without crossing, which tells a
+        cycle from a trend.
 
-        Angles are in degrees. For the Hilbert Transform SineWave, the Raw Period keeps the value of the period before
-        while Im or Re is zero, N is the Dominant Cycle Period rounded to the nearest whole period, and when Imag is
-        zero the Angle is the Angle of the period before plus 90 * sign(Real); the Dominant Cycle Phase is reduced by
-        360 when it is above 315.
+        The Hilbert Transform SineWave (HT_SINE) of John Ehlers (2001) measures the phase over the dominant cycle
+        period, which it measures from the price itself with the Hilbert transform, so the window follows the cycle
+        as it lengthens or shortens. Angles are in degrees.
 
-        The formula for the Hilbert Transform SineWave is as follows:
+        The formula for the Hilbert Transform SineWave first smooths the price with a four-period weighted moving
+        average:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
+
+        It splits the smoothed price into an in-phase component I_1 and a quadrature component Q_1, a quarter cycle
+        apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
+
         - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
         - Q_1 = H(Detrender)
         - I_1 = Detrender(t-3)
+
+        It advances both by a quarter cycle and smooths them against noise:
+
         - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
         - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
+
+        The homodyne discriminator multiplies each by the value of the period before, which measures how far the
+        phase turned in one period:
+
         - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
         - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
+
+        A full cycle of 360 degrees divided by that turn is the period, which is limited to between 0.67 and 1.5 times
+        the period before and to between 6 and 50 periods, then smoothed twice into the Dominant Cycle Period:
+
         - Raw Period = 360 / arctan(Im / Re)
-        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
+        - Limited Period = max(min(Raw Period, 1.5 * Period(t-1)), 0.67 * Period(t-1))
         - Bounded Period = min(max(Limited Period, 6), 50)
         - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
+
+        Over that period, rounded to the nearest whole number of periods N, a discrete Fourier transform of the
+        smoothed price gives a real and an imaginary part, whose angle is the phase within the cycle:
+
         - N = floor(Dominant Cycle Period + 0.5)
         - Real = sum(i=0..N-1, sin(360 * i / N) * Smooth(t-i))
         - Imag = sum(i=0..N-1, cos(360 * i / N) * Smooth(t-i))
         - Angle = arctan(Real / Imag)
+
+        The Dominant Cycle Phase turns that angle a quarter cycle, corrects it for the lag of the smoothing and places
+        it in the right half of the circle:
+
         - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
         - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
+
+        The sine and the lead sine are the sines of that phase and of the phase 45 degrees ahead:
+
         - Sine = sin(Dominant Cycle Phase)
         - Lead Sine = sin(Dominant Cycle Phase + 45)
 
-        The formula for the MESA Sine Wave is as follows:
+        Where Price is the close and x(t-k) the value of x k periods ago. Both lines run between
+        -1 and 1. The sine crossing above the lead sine marks a cycle low and crossing below it a cycle high, a little
+        before the turn; when the lines run apart without crossing, the market trends and the crossings give no signal
+        (Ehlers, 2001).
 
-        - Real = sum(i=0..`window`-1, sin(360 * i / `window`) * Price(t-i))
-        - Imaginary = sum(i=0..`window`-1, cos(360 * i / `window`) * Price(t-i))
+        The MESA Sine Wave (MSW), from Ehlers' MESA work (1992), measures the phase over a fixed window of n periods
+        instead of the measured dominant cycle, without smoothing the price: it suits a market whose cycle length is
+        known. Angles are in degrees.
+
+        The formula for the MESA Sine Wave first takes a discrete Fourier transform of the price over the last n
+        periods, which gives a real and an imaginary part:
+
+        - Real = sum(i=0..n-1, sin(360 * i / n) * Price(t-i))
+        - Imaginary = sum(i=0..n-1, cos(360 * i / n) * Price(t-i))
+
+        Their angle is the phase within the cycle, a quarter cycle in the direction of the real part when the
+        imaginary part is almost zero:
+
         - Angle = arctan(Real / Imaginary) if abs(Imaginary) > 0.001
         - Angle = 90 * sign(Real) if abs(Imaginary) <= 0.001
+
+        The Phase turns that angle a quarter cycle and places it in the right half of the circle:
+
         - Phase = Angle + 90 if Imaginary >= 0
         - Phase = Angle + 270 if Imaginary < 0
+
+        The sine and the lead sine are the sines of that phase and of the phase 45 degrees ahead:
+
         - Sine = sin(Phase)
         - Lead Sine = sin(Phase + 45)
 
+        Where Price(t-i) is the median price or the close i periods ago. It is read like the Hilbert Transform
+        SineWave: the sine crossing above the lead sine marks a cycle low and crossing below it a cycle high. With a
+        window that does not match the cycle of the market, the crossings come early or late, and in a trend they give
+        false signals.
+
         For more information, see the following sources:
 
-        - Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing Applications."
-          John Wiley & Sons.
-        - Ehlers, J.F. (1992). "MESA and Trading Market Cycles." John Wiley & Sons.
+        - Hilbert Transform SineWave: Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing
+        Applications." John Wiley & Sons.
+        - MESA Sine Wave: Ehlers, J.F. (1992). "MESA and Trading Market Cycles." John Wiley & Sons.
 
         Referenced against:
-        - TA-Lib, HT_SINE: https://ta-lib.org/functions/ht_sine.html
+        - TA-Lib, HT_SINE (Hilbert Transform SineWave): https://ta-lib.org/functions/ht_sine.html
         - Tulip Indicators, msw (MESA Sine Wave): https://tulipindicators.org/msw
         - pandas-ta-classic, msw (MESA Sine Wave): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/msw.py#L14
 
         Shares similar logic:
-        - pandas-ta-classic, ht_sine: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_sine.py#L14
+        - pandas-ta-classic, ht_sine (Hilbert Transform SineWave): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_sine.py#L14
 
-        Also known as: HT_SINE, Hilbert Transform SineWave, sine wave, lead sine, MSW, MESA Sine Wave, MESA sinewave.
+        Also known as:
+        - Hilbert Transform SineWave: HT_SINE, sine wave, sinewave indicator, lead sine
+        - MESA Sine Wave: MSW, MESA sinewave
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -825,6 +877,10 @@ class CycleTechnicals:
         - Equals TA-Lib's HT_SINE and pandas-ta-classic's ht_sine.
         - The recursion starts from zero on the 37th period of each ticker's own history, as in TA-Lib,
           and the first 63 periods (TA-Lib's lookback) are NaN.
+        - The Raw Period keeps the value of the period before while Im or Re is zero; when Imag is zero the Angle is
+          the Angle of the period before plus 90 * sign(Real), and the Dominant Cycle Phase is reduced by 360 when it
+          is above 315. The Hilbert Transform SineWave filters the close of `close_column`; `median_price` and
+          `window` only serve the MESA Sine Wave.
         - MESA Sine Wave: equals pandas-ta-classic's msw on the close (not the median price), and Tulip
           Indicators' msw to 1e-4, as Tulip takes 3.1415926 for π. Both start one period later, on the
           period after the first full window. Without an imaginary part the phase is 90 degrees times
@@ -1229,64 +1285,168 @@ class CycleTechnicals:
         Calculate Ehlers' Swiss Army Knife filter, decycler or roofing filter: filters that remove the trend
         (high-pass), the noise (low-pass, decycler) or both (band-pass, roofing filter) from the prices.
 
-        The Swiss Army Knife indicator of Ehlers (2006) is one second-order recursive filter whose coefficients
-        select its response. The high-pass filters remove the trend and keep the cycles shorter than the window,
-        the two-pole one with a steeper cut than the one-pole one. The band-pass filter keeps only the cycles around
-        the window, which shows how strongly that cycle is present and where it turns. The Butterworth and Gaussian
-        filters are low-pass filters that smooth away the cycles shorter than the window with little lag.
+        A filter in the sense of digital signal processing separates the movements of the price by their length: a
+        high-pass filter keeps the short cycles and removes the trend, a low-pass filter keeps the trend and removes the
+        short cycles (the noise), and a band-pass filter keeps only the cycles around one length. John Ehlers' Swiss
+        Army Knife indicator (2006) writes them all as one second-order recursive filter, a weighted sum of the latest
+        prices and the filter's own last two values, whose coefficients select its response; his decycler and roofing
+        filter (2013) combine such filters. Each takes a cutoff period n: the cycle length that separates what the
+        filter keeps from what it removes. Unlike a moving average, these filters remove what they are designed to
+        remove with little lag, which is why Ehlers builds his cycle indicators on them.
 
-        Ehlers' decycler (2013) is the price minus the one-pole high-pass filter: the trend that is left when the
-        cycles shorter than the window are taken out, with almost no lag. His roofing filter (2013) is a two-pole
-        high-pass filter followed by a SuperSmoother, which keeps only the cycles between `smooth_window` and
-        `window` and is the input of most of his later cycle indicators.
+        The Band-Pass Filter keeps only the cycles around a centre period n and removes both the trend and the shorter
+        cycles, so it shows how strongly that cycle is present and where it turns. Angles are in degrees.
 
-        Angles are in degrees. The filter starts with b_0 = 1 and every other coefficient 0, and each Type of filter
-        sets the coefficients below: the one-pole high-pass filter (High Pass) with Alpha_1, the two-pole high-pass
-        filter (Two Pole High Pass), the Butterworth and the Gaussian low-pass filters with Alpha_2. The decycler is
-        the price minus the one-pole high-pass filter. The roofing filter is the two-pole high-pass filter with
-        Alpha_R in place of Alpha_2, smoothed by the two-pole SuperSmoother of Smoothing Window.
+        The formula for the Band-Pass Filter first sets its coefficients from the centre period n and the half
+        bandwidth delta, the fraction of the centre frequency on either side that the filter passes:
 
-        The formula is as follows:
+        - beta = cos(360 / n)
+        - gamma = 1 / cos(720 * delta / n)
+        - alpha = gamma - sqrt(gamma^2 - 1)
 
-        - Filter = c_0 * (b_0 * Price + b_1 * Price(t-1) + b_2 * Price(t-2)) + a_1 * Filter(t-1) + a_2 * Filter(t-2)
-        - Alpha_1 = (cos(360 / Window) + sin(360 / Window) - 1) / cos(360 / Window)
-        - Beta_2 = 2.415 * (1 - cos(360 / Window))
-        - Alpha_2 = -Beta_2 + sqrt(Beta_2^2 + 2 * Beta_2)
-        - Alpha_R = (cos(0.707 * 360 / Window) + sin(0.707 * 360 / Window) - 1) / cos(0.707 * 360 / Window)
-        - c_0 = 1 - Alpha_1 / 2 if Type = High Pass
-        - b_1 = -1 if Type = High Pass
-        - a_1 = 1 - Alpha_1 if Type = High Pass
-        - c_0 = (1 - Alpha_2 / 2)^2 if Type = Two Pole High Pass
-        - b_1 = -2 if Type = Two Pole High Pass
-        - b_2 = 1 if Type = Two Pole High Pass
-        - c_0 = Alpha_2^2 / 4 if Type = Butterworth
-        - b_1 = 2 if Type = Butterworth
-        - b_2 = 1 if Type = Butterworth
-        - c_0 = Alpha_2^2 if Type = Gaussian
-        - a_1 = 2 * (1 - Alpha_2) if Type != High Pass
-        - a_2 = -(1 - Alpha_2)^2 if Type != High Pass
-        - Beta = cos(360 / Window)
-        - Gamma = 1 / cos(720 * Delta / Window)
-        - Alpha_B = Gamma - sqrt(Gamma^2 - 1)
-        - c_0 = (1 - Alpha_B) / 2 if Type = Band Pass
-        - b_2 = -1 if Type = Band Pass
-        - a_1 = Beta * (1 + Alpha_B) if Type = Band Pass
-        - a_2 = -Alpha_B if Type = Band Pass
+        The filter then takes the change of the price over two periods and adds its own last two values:
+
+        - Band Pass = (1 - alpha) / 2 * (Price - Price(t-2)) + beta * (1 + alpha) * Band Pass(t-1) - alpha * Band
+          Pass(t-2)
+
+        Where Price is the median price or the close and Price(t-2) the price two periods ago. The Band-Pass Filter
+        swings around zero like a sine wave while the cycle of n periods is present: its peaks and troughs mark the
+        turns of that cycle and its amplitude its strength. A narrower band (a smaller delta) isolates the cycle more
+        sharply but takes longer to respond.
+
+        The High-Pass Filter, the one-pole high-pass filter, removes the trend and keeps the cycles shorter than the
+        cutoff period n. Angles are in degrees.
+
+        The formula for the High-Pass Filter first sets its coefficient alpha from the cutoff period n:
+
+        - alpha = (cos(360 / n) + sin(360 / n) - 1) / cos(360 / n)
+
+        The filter then takes the change of the price over one period and adds its own last value:
+
+        - High Pass = (1 - alpha / 2) * (Price - Price(t-1)) + (1 - alpha) * High Pass(t-1)
+
+        Where Price is the median price or the close and Price(t-1) the price of the period before. It swings around
+        zero: positive while the price rises faster than its trend and negative while it falls behind it. With one
+        pole it removes the trend gradually, so some of the longer cycles stay in.
+
+        The Two-Pole High-Pass Filter removes the trend and keeps the cycles shorter than the cutoff period n, with a
+        steeper cut than the one-pole High-Pass Filter. Angles are in degrees.
+
+        The formula for the Two-Pole High-Pass Filter first sets its coefficient alpha from the cutoff period n:
+
+        - beta = 2.415 * (1 - cos(360 / n))
+        - alpha = -beta + sqrt(beta^2 + 2 * beta)
+
+        The filter then takes the second difference of the price and adds its own last two values:
+
+        - Two Pole High Pass = (1 - alpha / 2)^2 * (Price - 2 * Price(t-1) + Price(t-2)) + 2 * (1 - alpha) * Two Pole
+          High Pass(t-1) - (1 - alpha)^2 * Two Pole High Pass(t-2)
+
+        Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
+        It swings around zero like the High-Pass Filter; the second difference removes a straight-line trend
+        completely, so it leaves the cycles without the drift of the trend.
+
+        The Butterworth Filter, the two-pole Butterworth low-pass filter, smooths away the cycles shorter than the
+        cutoff period n and keeps the trend, with a flat response below the cutoff. Angles are in degrees.
+
+        The formula for the Butterworth Filter first sets its coefficient alpha from the cutoff period n:
+
+        - beta = 2.415 * (1 - cos(360 / n))
+        - alpha = -beta + sqrt(beta^2 + 2 * beta)
+
+        The filter then averages the last three prices with weights 1, 2 and 1 and adds its own last two values:
+
+        - Butterworth = alpha^2 / 4 * (Price + 2 * Price(t-1) + Price(t-2)) + 2 * (1 - alpha) * Butterworth(t-1) - (1 -
+          alpha)^2 * Butterworth(t-2)
+
+        Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
+        It follows the price like a moving average; averaging the last three prices removes the two-period cycle
+        completely.
+
+        The Gaussian Filter, the two-pole Gaussian low-pass filter, smooths away the cycles shorter than the cutoff
+        period n and keeps the trend, with the least overshoot of the low-pass filters. Angles are in degrees.
+
+        The formula for the Gaussian Filter first sets its coefficient alpha from the cutoff period n:
+
+        - beta = 2.415 * (1 - cos(360 / n))
+        - alpha = -beta + sqrt(beta^2 + 2 * beta)
+
+        The filter then takes the latest price and adds its own last two values:
+
+        - Gaussian = alpha^2 * Price + 2 * (1 - alpha) * Gaussian(t-1) - (1 - alpha)^2 * Gaussian(t-2)
+
+        Where Price is the median price or the close. It equals two exponential moving averages with smoothing factor
+        alpha applied in turn, and follows the price like a moving average.
+
+        The Decycler of John Ehlers (2013) is the price minus its one-pole High-Pass Filter: what is left when the
+        cycles shorter than the cutoff period n are taken out, the trend, with almost no lag. Angles are in degrees.
+
+        The formula for the Decycler first sets the coefficient alpha of the High-Pass Filter from the cutoff period n:
+
+        - alpha = (cos(360 / n) + sin(360 / n) - 1) / cos(360 / n)
+
+        The High-Pass Filter takes the change of the price over one period and adds its own last value:
+
+        - High Pass = (1 - alpha / 2) * (Price - Price(t-1)) + (1 - alpha) * High Pass(t-1)
+
+        The Decycler is the price without those cycles:
+
         - Decycler = Price - High Pass
+
+        Where Price is the median price or the close and Price(t-1) the price of the period before. It follows the
+        price like a moving average with almost no lag: a rising Decycler shows an uptrend and a falling one a
+        downtrend.
+
+        The Roofing Filter of John Ehlers (2013) is a two-pole high-pass filter followed by a SuperSmoother, which
+        keeps only the cycles between the shortest period m and the longest period n: it removes both the trend and
+        the noise. Ehlers uses it as the input of most of his later cycle indicators. Angles are in degrees.
+
+        The formula for the Roofing Filter first sets the coefficient alpha of its two-pole high-pass filter from the
+        longest period n, with the 0.707 of a Butterworth filter in the angle:
+
+        - alpha = (cos(0.707 * 360 / n) + sin(0.707 * 360 / n) - 1) / cos(0.707 * 360 / n)
+
+        The high-pass filter takes the second difference of the price and adds its own last two values, which removes
+        the cycles longer than n:
+
+        - High Pass = (1 - alpha / 2)^2 * (Price - 2 * Price(t-1) + Price(t-2)) + 2 * (1 - alpha) * High Pass(t-1) -
+          (1 - alpha)^2 * High Pass(t-2)
+
+        A two-pole SuperSmoother with critical period m then removes the cycles shorter than m, with its coefficients
+        a and b set from m:
+
+        - a = exp(-sqrt(2) * pi / m)
+        - b = 2 * a * cos(sqrt(2) * 180 / m)
+        - Roofing Filter = (1 - b + a^2) * (High Pass + High Pass(t-1)) / 2 + b * Roofing Filter(t-1) - a^2 * Roofing
+          Filter(t-2)
+
+        Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
+        The Roofing Filter swings around zero with the cycles between m and n periods: its peaks and troughs mark the
+        turns of those cycles, without the trend that would push an oscillator to one side or the noise that would
+        make it jitter.
 
         For more information, see the following sources:
 
-        - Ehlers, J.F. (2006). "Swiss Army Knife Indicator." Technical Analysis of Stocks & Commodities, 24(1),
-          28-31, 50-53.
-        - Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading Concepts." John Wiley &
-          Sons, chapters 4 (the decycler) and 7 (the roofing filter).
+        - Band-Pass Filter, High-Pass Filter, Two-Pole High-Pass Filter, Butterworth Filter, Gaussian Filter: Ehlers,
+        J.F. (2006). "Swiss Army Knife Indicator." Technical Analysis of Stocks & Commodities, 24(1), 28-31, 50-53.
+        - Decycler, Roofing Filter: Ehlers, J.F. (2013). "Cycle Analytics for Traders: Advanced Technical Trading
+        Concepts." John Wiley & Sons, chapters 4 (the decycler) and 7 (the roofing filter).
 
         Referenced against:
-        - TA-Lib, SWAK_HP: https://ta-lib.org/functions/swak_hp.html
-        - TA-Lib, SWAK_2PHP: https://ta-lib.org/functions/swak_2php.html
-        - TA-Lib, SWAK_BP: https://ta-lib.org/functions/swak_bp.html
-        - TA-Lib, SWAK_BUTTER: https://ta-lib.org/functions/swak_butter.html
-        - TA-Lib, SWAK_GAUSS: https://ta-lib.org/functions/swak_gauss.html
+        - TA-Lib, SWAK_HP (High-Pass Filter): https://ta-lib.org/functions/swak_hp.html
+        - TA-Lib, SWAK_2PHP (Two-Pole High-Pass Filter): https://ta-lib.org/functions/swak_2php.html
+        - TA-Lib, SWAK_BP (Band-Pass Filter): https://ta-lib.org/functions/swak_bp.html
+        - TA-Lib, SWAK_BUTTER (Butterworth Filter): https://ta-lib.org/functions/swak_butter.html
+        - TA-Lib, SWAK_GAUSS (Gaussian Filter): https://ta-lib.org/functions/swak_gauss.html
+
+        Also known as:
+        - Band-Pass Filter: SWAK_BP, Swiss Army Knife band-pass filter, bandpass filter
+        - High-Pass Filter: SWAK_HP, one-pole high-pass filter, highpass filter
+        - Two-Pole High-Pass Filter: SWAK_2PHP, two-pole highpass filter
+        - Butterworth Filter: SWAK_BUTTER, two-pole Butterworth filter, Butterworth low-pass filter
+        - Gaussian Filter: SWAK_GAUSS, Gaussian low-pass filter
+        - Decycler: Ehlers decycler, simple decycler
+        - Roofing Filter: Ehlers roofing filter
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1859,37 +2019,69 @@ class CycleTechnicals:
         Calculate Ehlers' Reflex or Trendflex: zero-lag oscillators that show the cycle (Reflex) or the trend
         (Trendflex) of the prices in units of their own recent size.
 
-        Both of Ehlers' (2020) oscillators smooth the prices with a SuperSmoother over half the window and sum the
-        differences between the latest smoothed price and each smoothed price over the window. Trendflex keeps those
-        differences as they are, so it measures how far the price has moved away from its recent path: the trend.
-        Reflex first takes out the straight line from the smoothed price a window ago to the latest one, which leaves
-        only the curvature of the path: the cycle, without the lag of a moving average. Each sum is divided by the
-        root of its exponentially weighted mean square, so both swing around zero in standard units; a turn of the
-        Reflex marks a turn of the cycle and a Trendflex above (below) zero an uptrend (downtrend).
+        John Ehlers (2020) designed the Reflex and Trendflex as oscillators without the lag of a moving average: both
+        smooth the price with a SuperSmoother, compare the latest smoothed price with each smoothed price of the last n
+        periods, and divide the result by its own recent size, so that they swing around zero in standard units
+        whatever the price level or volatility. The Reflex shows the cycle of the price and the Trendflex its trend.
 
-        The Oscillator is the Reflex, with the Reflex Sum as Sum, or the Trendflex, with the Trendflex Sum as Sum.
+        The Reflex takes out the straight line from the smoothed price n periods ago to the latest one, which leaves
+        only the curvature of the path the price took: the cycle, without the lag of a moving average.
 
-        The formula is as follows:
+        The formula for the Reflex first smooths the price with a two-pole SuperSmoother whose critical period is half
+        the window of n periods, and takes the slope of the straight line from the smoothed price n periods ago to the
+        latest one:
 
-        - Filter = SuperSmoother(Price, Window / 2)
-        - Slope = (Filter(t-Window) - Filter) / Window
-        - Reflex Sum = sum(k=1..Window, Filter + k * Slope - Filter(t-k)) / Window
-        - Trendflex Sum = sum(k=1..Window, Filter - Filter(t-k)) / Window
-        - Mean Square = 0.04 * Sum^2 + 0.96 * Mean Square(t-1)
-        - Oscillator = Sum / sqrt(Mean Square)
+        - Filter = SuperSmoother(Price, n / 2)
+        - Slope = (Filter(t-n) - Filter) / n
+
+        It sums how far each smoothed price of the window lies from that line:
+
+        - Reflex Sum = sum(k=1..n, Filter + k * Slope - Filter(t-k)) / n
+
+        It divides that sum by the root of its exponentially weighted mean square, its recent size:
+
+        - Mean Square = 0.04 * Reflex Sum^2 + 0.96 * Mean Square(t-1)
+        - Reflex = Reflex Sum / sqrt(Mean Square)
+
+        Where Price is the close, Filter(t-k) the smoothed price k periods ago and SuperSmoother(x, k) Ehlers' two-pole
+        low-pass filter that removes the cycles shorter than k periods. The Reflex swings around zero with the cycle:
+        its peaks and troughs mark the turns of the cycle, at about the time they happen rather than after them.
+
+        The Trendflex keeps the differences between the latest smoothed price and each smoothed price of the window as
+        they are, so it measures how far the price has moved away from its recent path: the trend.
+
+        The formula for the Trendflex first smooths the price with a two-pole SuperSmoother whose critical period is
+        half the window of n periods:
+
+        - Filter = SuperSmoother(Price, n / 2)
+
+        It sums how far the latest smoothed price lies from each smoothed price of the window:
+
+        - Trendflex Sum = sum(k=1..n, Filter - Filter(t-k)) / n
+
+        It divides that sum by the root of its exponentially weighted mean square, its recent size:
+
+        - Mean Square = 0.04 * Trendflex Sum^2 + 0.96 * Mean Square(t-1)
+        - Trendflex = Trendflex Sum / sqrt(Mean Square)
+
+        Where Price is the close, Filter(t-k) the smoothed price k periods ago and SuperSmoother(x, k) Ehlers' two-pole
+        low-pass filter that removes the cycles shorter than k periods. A Trendflex above zero shows an uptrend and
+        below zero a downtrend, and the further from zero, the stronger the trend relative to the recent moves.
 
         For more information, see the following sources:
 
-        - Ehlers, J.F. (2020). "Reflex: A New Zero-Lag Indicator." Technical Analysis of Stocks & Commodities,
-          38(2), 12-17.
+        - Reflex, Trendflex: Ehlers, J.F. (2020). "Reflex: A New Zero-Lag Indicator." Technical Analysis of Stocks &
+        Commodities, 38(2), 12-17.
 
         Referenced against:
-        - pandas-ta, reflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/cycle/reflex.py#L13
+        - pandas-ta, reflex (Reflex): https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/cycle/reflex.py#L13
 
         Shares similar logic:
-        - pandas-ta, trendflex: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/trendflex.py#L13
+        - pandas-ta, trendflex (Trendflex): https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/trend/trendflex.py#L13
 
-        Also known as: Reflex, Trendflex, Ehlers Reflex, Ehlers Trendflex, zero-lag indicator.
+        Also known as:
+        - Reflex: Ehlers Reflex, Reflex indicator, zero-lag indicator
+        - Trendflex: Ehlers Trendflex, Trendflex indicator
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:

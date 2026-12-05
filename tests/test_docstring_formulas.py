@@ -14,12 +14,22 @@ SECTION = re.compile(r"[A-Z][a-z]+( [a-z]+)?:")
 EXEMPTIONS_FILE = pathlib.Path(__file__).parent / "formula_exemptions.txt"
 
 
-def get_formula_lines(docstring: str) -> list[str]:
+# The controllers whose docstrings explain a formula in steps (the documentation renders controller
+# docstrings): there a paragraph that ends with a colon and is followed by an equation introduces
+# formula lines without naming a formula ("What sets them apart is the deviation: ...:"). Other
+# packages join as their docstrings are written this way.
+STEP_MODULES = (
+    "financetoolkit/technicals/",
+    "financetoolkit/risk/value_at_risk/value_at_risk_controller",
+)
+
+
+def get_formula_lines(docstring: str, steps: bool = False) -> list[str]:
     """
-    The formula lines of a docstring: the bullets after a paragraph that mentions a formula and
-    ends with a colon ("The formula is as follows:", "The formula for the X is as follows,
-    with ...:" over several lines), with their continuation lines joined, so that every item is
-    one formula line.
+    The formula lines of a docstring: the bullets after a paragraph that ends with a colon and
+    mentions a formula ("The formula is as follows:", "The formula for the X is as follows, with
+    ...:" over several lines) or, with `steps`, is followed by an equation, with their
+    continuation lines joined, so that every item is one formula line.
     """
     lines = docstring.splitlines()
     formulas: list[str] = []
@@ -35,10 +45,16 @@ def get_formula_lines(docstring: str) -> list[str]:
         introduction = " ".join([*paragraph, stripped]).lower()
         # A section such as Args: or Returns: is not an introduction, even when it mentions a formula.
         in_section = bool(paragraph) and SECTION.fullmatch(paragraph[0]) is not None
+        following = next(
+            (line.strip() for line in lines[index + 1 :] if line.strip()), ""
+        )
+        introduces = FORMULA_INTRODUCTION in introduction or (
+            steps and following.startswith("- ") and " = " in following
+        )
         if (
             not stripped.startswith("- ")
             and stripped.endswith(":")
-            and FORMULA_INTRODUCTION in introduction
+            and introduces
             and not in_section
         ):
             index += 1
@@ -73,12 +89,16 @@ def get_formula_failures() -> dict[str, list[str]]:
     for path in sorted(PACKAGE.rglob("*.py")):
         if "mcp_server" in path.parts:
             continue
+        relative = path.relative_to(PACKAGE.parent).as_posix()
+        steps = relative.startswith(STEP_MODULES) and relative.endswith(
+            "_controller.py"
+        )
         for node in ast.walk(ast.parse(path.read_text())):
             if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 continue
             problems = [
                 f"{line} -> {'; '.join(reasons)}"
-                for line in get_formula_lines(ast.get_docstring(node) or "")
+                for line in get_formula_lines(ast.get_docstring(node) or "", steps)
                 if (reasons := check_formula_line(line))
             ]
             if problems:

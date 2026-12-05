@@ -51,16 +51,14 @@ class SeasonalityTechnicals:
         Calculate the seasonality of every ticker's returns: the average return per calendar month or per day of the
         week.
 
-        Monthly returns give the months and daily returns the days of the week, each with the median, the hit rate
-        (the share of positive returns), the t-statistic of the average and the number of observations. Well-known
-        examples are the January effect and the "sell in May" pattern. A pattern needs many years and a t-statistic
-        well above 2 before it says much, and even then it can fade once it is widely traded on.
+        Seasonality is the tendency of returns to differ with the time of year or the day of the week. Well-known
+        examples are the January effect and the "sell in May" pattern. Averaging the returns of a ticker per
+        calendar month or per weekday shows whether such a pattern exists, and the median, the hit rate (the share
+        of positive returns), the t-statistic of the average and the number of observations show how much it can be
+        trusted.
 
-        A monthly return runs from one month's last close to the next, so a final month that is
-        not complete yet (an end date before that month's last business day, as with the
-        default end date of today) is left out rather than averaged as a full month. The
-        Benchmark is included as a ticker, so its seasonality is there to compare with; a
-        Portfolio is left out.
+        A pattern needs many years and a t-statistic well above 2 before it says much, and even then it can fade
+        once it is widely traded on.
 
         For more information, see the following paper:
 
@@ -85,6 +83,14 @@ class SeasonalityTechnicals:
         Returns:
             pd.DataFrame: The Average Return, Median Return, Hit Rate, t-Statistic and
             Observations per month or weekday, with a column per statistic and ticker.
+
+        Notes:
+        - Monthly returns give the months and daily returns the days of the week.
+        - A monthly return runs from one month's last close to the next, so a final month that is
+          not complete yet (an end date before that month's last business day, as with the
+          default end date of today) is left out rather than averaged as a full month.
+        - The Benchmark is included as a ticker, so its seasonality is there to compare with; a
+          Portfolio is left out.
 
         As an example:
 
@@ -161,8 +167,10 @@ class SeasonalityTechnicals:
         the turn of the month or before holidays, tested with standard errors that allow for volatility clustering
         and autocorrelation.
 
-        Each effect is a regression of the daily returns on calendar dummies, with Newey-West (1987) standard
-        errors, as the plain t-statistics of `get_seasonality` assume independent returns of equal variance.
+        Calendar effects are differences in the average return that depend only on the date: the weekday, the
+        position within the month or the nearness of a holiday. Each effect is measured as a regression of the
+        daily returns on calendar dummies, with Newey-West (1987) standard errors, as plain t-statistics assume
+        independent returns of equal variance while daily returns cluster in volatility and are autocorrelated.
 
         - Day-of-week effect: the average return per weekday from a regression on a dummy per weekday, and the
           joint test of whether all weekdays share one average (French, 1980; Gibbons and Hess, 1981). The
@@ -174,17 +182,14 @@ class SeasonalityTechnicals:
           days (Lakonishok and Smidt, 1988; Ariel, 1990). The holidays are read from each ticker's own dates: a
           day of the week it regularly trades on without trading counts as a holiday.
 
-        D_{d,t} is 1 on weekday d (Monday to Friday) and 0 otherwise, so b_d is the Average Return of weekday d. W is
-        the Wald statistic of b_Monday = ... = b_Friday under the Newey-West covariance and q the number of
-        restrictions, and Equal Means is tested against the F(q, n - k) distribution.
-
         The formula for the day-of-week effect is as follows:
 
         - Return_t = sum(d=1..5, b_d * D_{d,t}) + e_t
         - Equal Means = W / q
 
-        D_t is 1 on the turn-of-the-month (or pre-holiday) days and 0 on the others, and the Marked Days row is the
-        Turn of Month (or Pre-Holiday) row.
+        Where D_{d,t} is 1 on weekday d (Monday to Friday) and 0 otherwise, so b_d is the Average Return of weekday
+        d. W is the Wald statistic of b_Monday = ... = b_Friday under the Newey-West covariance and q the number of
+        restrictions, and Equal Means is tested against the F(q, n - k) distribution.
 
         The formula for the turn-of-the-month and the pre-holiday effect is as follows:
 
@@ -193,10 +198,14 @@ class SeasonalityTechnicals:
         - Marked Days = a + b
         - Difference = b
 
+        Where D_t is 1 on the turn-of-the-month (or pre-holiday) days and 0 on the others, and the Marked Days row
+        is the Turn of Month (or Pre-Holiday) row.
+
         Every Test Statistic is the estimate over its Newey-West standard error with a two-sided p-value from the
         standard normal, apart from the F-statistic of the Equal Means row. The Newey-West covariance uses
-        Bartlett weights over `lags` lags, by default floor(4 * (n / 100)^(2/9)) for n returns (Newey and West,
-        1994).
+        Bartlett weights over L lags, by default floor(4 * (n / 100)^(2/9)) for n returns (Newey and West, 1994).
+        A significant Difference means the marked days return more (or less) than the other days, and a
+        significant Equal Means test that the weekdays do not share one average.
 
         For more information, see the following papers:
 
@@ -249,6 +258,7 @@ class SeasonalityTechnicals:
         - The pre-holiday effect takes every missing regular trading day as a holiday, so a gap in a ticker's
           data counts as one too. A ticker that trades on weekends, such as a cryptocurrency, has no holidays
           and no pre-holiday effect.
+        - Related measures: get_seasonality, whose plain t-statistics assume independent returns of equal variance.
         - Calendar effects are found by searching many calendars in the same data, so a p-value just below 0.05
           says little; an effect should hold in other periods and markets too.
 
@@ -341,13 +351,14 @@ class SeasonalityTechnicals:
         Calculate the relative strength of every ticker against the Benchmark and against the other tickers: which
         tickers outperform and by how much.
 
+        Relative strength compares the price performance of a ticker with that of a benchmark or of other tickers.
         Relative strength investing buys what has been outperforming, the momentum effect that has held across
-        markets and decades.
+        markets and decades. It is measured in three common ways:
 
         - Relative Strength: the price divided by the Benchmark's, set to 1 on the first date.
           It rises while the ticker outperforms the Benchmark.
         - Mansfield Relative Strength: the relative strength against its own moving average
-          (of `window` periods, a year by default) minus 1. Above zero the ticker is gaining on
+          (of a year by default) minus 1. Above zero the ticker is gaining on
           the Benchmark.
         - Relative Strength Rating: the ticker's performance over the last year, the last quarter
           weighing most (the 3, 6, 9 and 12-month returns weighted 0.4, 0.2, 0.2 and
@@ -356,9 +367,7 @@ class SeasonalityTechnicals:
           formula; this weighting is its common public approximation. Tickers with the same
           score share the highest rank among them, so the rating reads as the share of the
           other tickers outperformed or matched and tied leaders both rate 99. It needs many
-          tickers to be meaningful, such as the constituents of an index (see
-          `Discovery.get_index_constituents`, whose date argument gives the members on a past date;
-          today's members leave out the companies removed from the index since).
+          tickers to be meaningful, such as the constituents of an index.
 
         For more information, see the following papers and books:
 
@@ -396,6 +405,12 @@ class SeasonalityTechnicals:
         Returns:
             pd.DataFrame: The Relative Strength, Mansfield Relative Strength and Relative Strength
             Rating per date, with a column per measure and ticker.
+
+        Notes:
+        - The moving average of the Mansfield Relative Strength covers window periods, a year by default.
+        - Related measures: Discovery.get_index_constituents gives the constituents of an index, and its date
+          argument the members on a past date; today's members leave out the companies removed from the index
+          since.
 
         As an example:
 

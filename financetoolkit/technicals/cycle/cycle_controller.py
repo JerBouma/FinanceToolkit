@@ -61,6 +61,12 @@ class CycleTechnicals:
         Collect the cycle indicators of every ticker in one table: the length, phase and turning points of the
         cycles in the prices.
 
+        Cycle indicators treat the price as a mix of a trend and of waves that repeat over a number of periods. Most
+        of them come from John Ehlers, who applied digital signal processing to markets: they measure the length of
+        the dominant cycle, where the price stands within it, whether the market trends or cycles, and filter the
+        price so that only the cycles of interest remain. Because they adapt to the cycle actually present, they
+        mark turning points with less lag than an oscillator with a fixed window.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -266,9 +272,7 @@ class CycleTechnicals:
         is the period of the cycle. A short period means the price swings quickly, a long one that it
         moves in slow waves or trends.
 
-        Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero.
-
-        The formula is as follows:
+        The formula for the Hilbert Transform Dominant Cycle Period is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
         - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
@@ -285,6 +289,10 @@ class CycleTechnicals:
         - Bounded Period = min(max(Limited Period, 6), 50)
         - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
+
+        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth
+        follows the Period of the period before. Angles are in degrees. The Raw Period keeps the value of the period
+        before while Im or Re is zero.
 
         For more information, see the following sources:
 
@@ -418,11 +426,7 @@ class CycleTechnicals:
         divided by the period each period while the price cycles, and barely moves (or moves backwards)
         while it trends. It runs from -45 to 315 degrees and wraps around once per cycle.
 
-        Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero, N is the
-        Dominant Cycle Period rounded to the nearest whole period, and when Imag is zero the Angle is the Angle of the
-        period before plus 90 * sign(Real). The Dominant Cycle Phase is reduced by 360 when it is above 315.
-
-        The formula is as follows:
+        The formula for the Hilbert Transform Dominant Cycle Phase is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
         - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
@@ -445,6 +449,12 @@ class CycleTechnicals:
         - Angle = arctan(Real / Imag)
         - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
         - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
+
+        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth
+        follows the Period of the period before. Angles are in degrees. The Raw Period keeps the value of the period
+        before while Im or Re is zero, N is the Dominant Cycle Period rounded to the nearest whole period, and when
+        Imag is zero the Angle is the Angle of the period before plus 90 * sign(Real). The Dominant Cycle Phase is
+        reduced by 360 when it is above 315.
 
         For more information, see the following sources:
 
@@ -578,10 +588,7 @@ class CycleTechnicals:
         degrees. Together they form the analytic signal (the phasor) of the price cycle, whose angle is
         the phase of the cycle and whose length is its amplitude, in price units.
 
-        The Period is the period of the homodyne discriminator before its last smoothing (see the Dominant Cycle
-        Period).
-
-        The formula is as follows:
+        The formula for the Hilbert Transform Phasor Components is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
         - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
@@ -589,6 +596,10 @@ class CycleTechnicals:
         - Detrender = H(Smooth)
         - In Phase = Detrender(t-3)
         - Quadrature = H(Detrender)
+
+        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth
+        follows the Period of the period before: the period of the homodyne discriminator before its last smoothing
+        (see the Dominant Cycle Period).
 
         For more information, see the following sources:
 
@@ -977,23 +988,23 @@ class CycleTechnicals:
         Calculate the Hilbert Transform Trend vs Cycle Mode (HT_TRENDMODE): whether the prices are trending (1) or
         moving in a cycle (0).
 
-        The trend mode tells whether the price trends (1) or moves in a cycle (0). Ehlers' rules: a
-        crossing of the sine and the lead sine starts a cycle, which lasts at least half a dominant
-        cycle period; a phase that advances at the rate of the dominant cycle is a cycle; and a smoothed
-        price 1.5% or more away from the instantaneous trendline is always a trend. Cycle indicators
-        (oscillators) fit the cycle mode, trend-following indicators the trend mode.
+        The trend mode is John Ehlers' classification of the market into a trend or a cycle. It matters for the
+        choice of indicator: cycle indicators (oscillators) fit the cycle mode, trend-following indicators the trend
+        mode. Ehlers' rules are that a crossing of the sine and the lead sine starts a cycle, which lasts at least
+        half a dominant cycle period; that a phase that advances at the rate of the dominant cycle is a cycle; and
+        that a smoothed price 1.5% or more away from the instantaneous trendline is always a trend.
 
-        The Trend is 0 (a cycle) on a bar where the Sine and the Lead Sine cross (see the Hilbert Transform SineWave),
-        while the Days in Trend, the periods since that crossing, are fewer than half the Dominant Cycle Period, or when
-        the Phase Change is between 0.67 and 1.5 times the Cycle Rate. Otherwise it is 1 (a trend), and it is always 1
-        when the smoothed price is at least 1.5% away from the Instantaneous Trendline.
-
-        The formula is as follows:
+        The formula for the Hilbert Transform Trend vs Cycle Mode is as follows:
 
         - Cycle Rate = 360 / Dominant Cycle Period
         - Phase Change = Dominant Cycle Phase - Dominant Cycle Phase(t-1)
         - Distance = abs(Smooth - Trendline) / Trendline
         - Trend = 1 if Distance >= 0.015
+
+        Where the Trend is 0 (a cycle) on a bar where the Sine and the Lead Sine cross (see the Hilbert Transform
+        SineWave), while the Days in Trend, the periods since that crossing, are fewer than half the Dominant Cycle
+        Period, or when the Phase Change is between 0.67 and 1.5 times the Cycle Rate. Otherwise it is 1 (a trend),
+        and it is always 1 when the smoothed price is at least 1.5% away from the Instantaneous Trendline.
 
         For more information, see the following sources:
 
@@ -1128,10 +1139,7 @@ class CycleTechnicals:
         half the smoothing factor to MAMA, so that it follows MAMA, and Ehlers reads the crossings of the
         two lines as changes of direction.
 
-        Angles are in degrees. I_1 and Q_1 are the In Phase and Quadrature components (see the Hilbert Transform Phasor
-        Components).
-
-        The formula is as follows:
+        The formula for the MESA Adaptive Moving Average is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
         - Phase = arctan(Q_1 / I_1)
@@ -1139,6 +1147,9 @@ class CycleTechnicals:
         - Alpha = max(Fast Limit / Delta Phase, Slow Limit)
         - MAMA = Alpha * Price + (1 - Alpha) * MAMA(t-1)
         - FAMA = 0.5 * Alpha * MAMA + (1 - 0.5 * Alpha) * FAMA(t-1)
+
+        Where I_1 and Q_1 are the In Phase and Quadrature components (see the Hilbert Transform Phasor Components),
+        and the Fast Limit and Slow Limit bound the smoothing factor Alpha. Angles are in degrees.
 
         For more information, see the following sources:
 
@@ -1597,9 +1608,7 @@ class CycleTechnicals:
         cycles and stays near 1 (or -1) while it trends up (or down), so it tells a cycle from a trend and marks
         the turns of the cycle.
 
-        Angles are in degrees.
-
-        The formula is as follows:
+        The formula for the Even Better Sinewave is as follows:
 
         - alpha = (1 - sin(360 / Window)) / cos(360 / Window)
         - HP = 0.5 * (1 + alpha) * (Price - Price(t-1)) + alpha * HP(t-1)
@@ -1612,6 +1621,9 @@ class CycleTechnicals:
         - Wave = (Filter + Filter(t-1) + Filter(t-2)) / 3
         - Power = (Filter^2 + Filter(t-1)^2 + Filter(t-2)^2) / 3
         - Even Better Sinewave = Wave / sqrt(Power)
+
+        Where Window is the cutoff period of the high-pass filter, the longest cycle kept, Smoothing Window the
+        critical period of the SuperSmoother and Price(t-1) the price of the period before. Angles are in degrees.
 
         For more information, see the following sources:
 
@@ -1746,9 +1758,11 @@ class CycleTechnicals:
         wave in phase with the dominant cycle of the price: above zero in the rising half of the cycle and below
         zero in the falling half.
 
-        The formula is as follows:
+        The formula for the Detrended Synthetic Price is as follows:
 
         - Detrended Synthetic Price = EMA(Price, Window / 4) - EMA(Price, Window / 2)
+
+        Where Window is the period of the dominant cycle.
 
         For more information, see the following sources:
 
@@ -1881,10 +1895,12 @@ class CycleTechnicals:
         lag. The trigger is the previous value, and a crossing of the two marks a turn. Ehlers sets the window to
         half the dominant cycle.
 
-        The formula is as follows:
+        The formula for the Center of Gravity Oscillator is as follows:
 
         - Center of Gravity = -sum(i=0..Window-1, (i + 1) * Price(t-i)) / sum(i=0..Window-1, Price(t-i))
         - Trigger = Center of Gravity(t-1)
+
+        Where Window is the number of periods and Price(t-i) the price i periods ago.
 
         For more information, see the following sources:
 
@@ -2213,15 +2229,16 @@ class CycleTechnicals:
         is the cycle component, centred on zero, which turns with little lag. The trigger is the cycle one period
         before: the cycle crossing above its trigger is a turn up, crossing below a turn down.
 
-        The first seven periods (t counted from 1) use the second difference of the price itself.
-
-        The formula is as follows:
+        The formula for the Cyber Cycle is as follows:
 
         - Smooth = (Price + 2 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 6
         - Cycle = (1 - Alpha / 2)^2 * (Smooth - 2 * Smooth(t-1) + Smooth(t-2)) + 2 * (1 - Alpha) * Cycle(t-1) -
           (1 - Alpha)^2 * Cycle(t-2)
         - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 if t <= 7
         - Trigger = Cycle(t-1)
+
+        Where Alpha is the smoothing factor of the high-pass filter and Price the median price or the close. The first
+        seven periods (t counted from 1) use the second difference of the price itself.
 
         For more information, see the following sources:
 

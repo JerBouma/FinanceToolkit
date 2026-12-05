@@ -58,6 +58,11 @@ class MomentumTechnicals:
         Collect the momentum indicators of every ticker in one table: how fast and how strongly the prices move, and
         whether they are overbought or oversold.
 
+        Momentum indicators measure the speed and strength of the moves of the price. Most are oscillators that swing
+        between fixed bounds or around zero, such as the Relative Strength Index, the Stochastic Oscillator and the
+        MACD, and are read for overbought and oversold levels, crossings of a signal line and divergences from the
+        price. Others, such as the Average Directional Index, measure how strong a trend is whatever its direction.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -587,16 +592,18 @@ class MomentumTechnicals:
         Calculate the Money Flow Index (MFI): how strongly money flows into or out of a security, using price and
         volume.
 
-        The Money Flow Index is a momentum indicator that measures the strength and
-        direction of money flowing in and out of a security by considering both price
-        and volume.
+        The Money Flow Index of Gene Quong and Avrum Soudack (1989) is a momentum indicator that measures the
+        strength and direction of money flowing in and out of a security by considering both price and volume. It is
+        built like the Relative Strength Index, with the money flow of each period in place of the price change, and
+        is also called the volume-weighted RSI.
 
-        The Positive Money Flow and Negative Money Flow are the sums of the money flow (Typical Price * Volume) over the
-        `window` on the periods the Typical Price rose and fell.
-
-        The formula is as follows:
+        The formula for the Money Flow Index is as follows:
 
         - MFI = 100 - (100 / (1 + Positive Money Flow / Negative Money Flow))
+
+        Where the Positive Money Flow and Negative Money Flow are the sums of the money flow (Typical Price * Volume)
+        over the last n periods on the periods the Typical Price rose and fell. The MFI runs from 0 to 100: high
+        readings show money flowing in, which can mark an overbought market, low readings money flowing out.
 
         For more information, see the following sources:
 
@@ -724,12 +731,15 @@ class MomentumTechnicals:
         Calculate the Williams Percent R (Williams %R): where the close lies within the high-low range of a window,
         from 0 (at the high) to -100 (at the low), to show overbought and oversold levels.
 
-        The Williams %R is a momentum indicator that measures the level of the close price
+        The Williams %R of Larry Williams (1973) is a momentum indicator that measures the level of the close price
         relative to the high-low range over a certain number of periods.
 
-        The formula is as follows:
+        The formula for the Williams %R is as follows:
 
         - Williams R = (Highest High - Close) / (Highest High - Lowest Low) * -100
+
+        Where the Highest High and Lowest Low cover the last n periods. A reading of 0 is a close at the high of the
+        range and -100 a close at the low; readings near 0 show an overbought market and near -100 an oversold one.
 
         For more information, see the following sources:
 
@@ -856,17 +866,18 @@ class MomentumTechnicals:
         Calculate the Aroon Indicator: how many periods ago the highest high and the lowest low of a window were,
         which shows whether a trend is starting and how strong it is.
 
-        The Aroon Indicator is an oscillator that measures the strength of a trend and the
-        likelihood of its continuation or reversal.
+        The Aroon Indicator of Tushar Chande (1995) is an oscillator that measures the strength of a trend and the
+        likelihood of its continuation or reversal. It looks at time rather than price: in an uptrend new highs come
+        often, so the latest high is recent, and in a downtrend the latest low is.
 
-        The Periods Since High and Periods Since Low count back from the current period to the highest high and the
-        lowest low over the current period and the previous `window` periods.
-
-        The formula is as follows:
+        The formula for the Aroon Indicator is as follows:
 
         - Aroon Up = (`window` - Periods Since High) / `window` * 100
         - Aroon Down = (`window` - Periods Since Low) / `window` * 100
         - Aroon Oscillator = Aroon Up - Aroon Down
+
+        Where the Periods Since High and Periods Since Low count back from the current period to the highest high and
+        the lowest low over the current period and the previous n periods.
 
         The Aroon Oscillator runs from -100 to 100: above zero the latest high is more recent than
         the latest low, which reads as an uptrend, and a reading near 100 or -100 as a strong trend.
@@ -996,12 +1007,18 @@ class MomentumTechnicals:
         Calculate the Commodity Channel Index (CCI): how far the typical price lies from its average, in units of
         its mean deviation, to show cyclical turns and overbought and oversold levels.
 
-        The Commodity Channel Index is an oscillator that measures the current price level
-        relative to an average price level over a specified period.
+        The Commodity Channel Index of Donald Lambert (1980) is an oscillator that measures the current price level
+        relative to an average price level over a specified period. Lambert designed it to find the cyclical turns
+        of commodities.
 
-        The formula is as follows:
+        The formula for the Commodity Channel Index is as follows:
 
         - CCI = (Typical Price - SMA(Typical Price)) / (`constant` * Mean Deviation)
+
+        Where the Typical Price is (High + Low + Close) / 3, the Mean Deviation is the mean absolute deviation of the
+        typical price from its average over the window, and the constant is Lambert's 0.015, chosen so that most
+        values fall between -100 and 100. Readings above 100 show an unusually high price, an overbought market or
+        the start of an uptrend, and readings below -100 the reverse.
 
         For more information, see the following sources:
 
@@ -1133,14 +1150,11 @@ class MomentumTechnicals:
         Calculate the Relative Vigor Index (RVI): how strongly the close ends above the open relative to the range,
         which shows the conviction behind a move.
 
-        The Relative Vigor Index measures the conviction behind a move by comparing where each
-        period closes relative to its open with the period's full high-low range: in an uptrend
-        prices tend to close above their open, in a downtrend below it.
+        The Relative Vigor Index of John Ehlers (2002) measures the conviction behind a move by comparing where each
+        period closes relative to its open with the period's full high-low range: in an uptrend prices tend to close
+        above their open, in a downtrend below it.
 
-        The Numerator and the Denominator smooth the body and the range with the symmetric weights 1, 2, 2, 1 over the
-        current and three prior periods, and the Signal Line smooths the RVI the same way.
-
-        The formula is as follows:
+        The formula for the Relative Vigor Index is as follows:
 
         - Numerator = ((Close - Open) + 2 * (Close(t-1) - Open(t-1)) + 2 * (Close(t-2) - Open(t-2)) + (Close(t-3) -
           Open(t-3))) / 6
@@ -1149,10 +1163,12 @@ class MomentumTechnicals:
         - RVI = SMA(Numerator, `window`) / SMA(Denominator, `window`)
         - Signal Line = (RVI + 2 * RVI(t-1) + 2 * RVI(t-2) + RVI(t-3)) / 6
 
+        Where the Numerator and the Denominator smooth the body and the range with the symmetric weights 1, 2, 2, 1
+        over the current and three prior periods, and the Signal Line smooths the RVI the same way.
+
         The RVI usually lies between -1 and 1 and is positive when closes sit above opens.
         Crossovers of the RVI and its signal line are the usual trigger, and a divergence from
-        price warns that a move lacks conviction. See `momentum_model.get_relative_vigor_index`
-        for the full formula.
+        price warns that a move lacks conviction.
 
         For more information, see the following sources:
 
@@ -1467,16 +1483,19 @@ class MomentumTechnicals:
         Calculate the Ultimate Oscillator: the buying pressure over three windows combined into one value from 0 to
         100, to show overbought and oversold levels with fewer false signals.
 
-        The Ultimate Oscillator is a momentum oscillator that combines short-term, mid-term,
-        and long-term price momentum into a single value.
+        The Ultimate Oscillator of Larry Williams (1985) is a momentum oscillator that combines short-term, mid-term,
+        and long-term price momentum into a single value. Single-window oscillators give false divergences when the
+        window does not fit the market; weighting three windows reduces them.
 
-        The three windows are `window_1`, `window_2` and `window_3`.
-
-        The formula is as follows:
+        The formula for the Ultimate Oscillator is as follows:
 
         - Buying Pressure = Close - min(Low, Close(t-1))
         - Average_i = Sum(Buying Pressure, `window_i`) / Sum(True Range, `window_i`)
         - Ultimate Oscillator = 100 * (4 * Average_1 + 2 * Average_2 + Average_3) / 7
+
+        Where the Buying Pressure is the distance of the close above the lower of the low and the previous close, the
+        True Range the largest of the period's range and its distances from the previous close, and i runs over the
+        short, medium and long window. The oscillator runs from 0 to 100, with the shortest window weighted most.
 
         For more information, see the following sources:
 
@@ -1485,9 +1504,7 @@ class MomentumTechnicals:
         Referenced against:
         - TA-Lib, ULTOSC: https://ta-lib.org/functions/ultosc.html
 
-        Also known as: UO, ultimate momentum oscillator. See
-        `momentum_model.get_ultimate_oscillator` for the Buying Pressure and True Range
-        definitions.
+        Also known as: UO, ultimate momentum oscillator.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1624,15 +1641,14 @@ class MomentumTechnicals:
         difference between a short-term and a long-term EMA of volume as a share of the long-term
         EMA, with a signal line and a histogram as for the MACD.
 
-        The formula is as follows:
+        The formula for the Percentage Volume Oscillator is as follows:
 
         - PVO = (MA(Volume, `short_window`) - MA(Volume, `long_window`)) / MA(Volume, `long_window`)
         - Signal Line = EMA(PVO, `signal_window`)
         - Histogram = PVO - Signal Line
 
-        with MA the Exponential Moving Average by default. With the Simple Moving Average
-        it is the Volume Oscillator (VOSC) of StockCharts,
-        pandas-ta-classic and Tulip Indicators, often used with 14 and 28 periods.
+        Where MA is the Exponential Moving Average. With the Simple Moving Average it is the Volume Oscillator (VOSC)
+        of StockCharts, pandas-ta-classic and Tulip Indicators, often used with 14 and 28 periods.
 
         A positive PVO means recent volume runs above its longer-term average, which gives weight to
         a breakout or a trend in price; a PVO below zero in a rising market says the move happens on
@@ -1650,8 +1666,7 @@ class MomentumTechnicals:
         - pandas-ta-classic, vosc: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volume/vosc.py#L12
         - Tulip Indicators, vosc: https://tulipindicators.org/vosc
 
-        Also known as: PVO, volume oscillator, VOSC. See `momentum_model.get_percentage_volume_oscillator`
-        for the references.
+        Also known as: PVO, volume oscillator, VOSC.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1788,12 +1803,17 @@ class MomentumTechnicals:
         removes the trend to show the cycles.
 
         The Detrended Price Oscillator (DPO) is an indicator that helps identify short-term cycles
-        by removing longer-term trends from prices.
+        by removing longer-term trends from prices. It compares a past close with a moving average centred on it, so
+        the trend drops out and the swings around it remain.
 
-        The formula is as follows:
+        The formula for the Detrended Price Oscillator is as follows:
 
         - Displacement = floor(`window` / 2) + 1
         - DPO = Close(t-Displacement) - SMA(Close, `window`)
+
+        Where the moving average itself is not shifted: only the close used for the comparison is looked up further
+        back in time. Peaks and troughs of the DPO mark the cycle's highs and lows, and the distance between them
+        its length.
 
         For more information, see the following sources:
 
@@ -1802,9 +1822,7 @@ class MomentumTechnicals:
         Referenced against:
         - TA-Lib, DPO: https://ta-lib.org/functions/dpo.html
 
-        Also known as: DPO, detrended price oscillator. Note the moving average itself is not
-        shifted — only the close price used for the comparison is looked up further back in
-        time; see `momentum_model.get_detrended_price_oscillator` for the full explanation.
+        Also known as: DPO, detrended price oscillator.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -2132,10 +2150,7 @@ class MomentumTechnicals:
         recent range that moved up (+DI) and down (-DI). The DX is their difference as a share of their
         sum, high in a trend in either direction and low in a range; its Wilder average is the ADX.
 
-        Plus DM and Minus DM are Wilder's running sums of the one-period movements over the `window`, Sum(t) =
-        Sum(t-1) - Sum(t-1) / `window` + Value, and the True Range Sum is the same running sum of the True Range.
-
-        The formula is as follows:
+        The formula for the Directional Movement System is as follows:
 
         - Up Move = High - High(t-1)
         - Down Move = Low(t-1) - Low
@@ -2149,9 +2164,12 @@ class MomentumTechnicals:
         - Minus DI = 100 * Minus DM / True Range Sum
         - DX = 100 * abs(Plus DI - Minus DI) / (Plus DI + Minus DI)
 
+        Where Plus DM and Minus DM are Wilder's running sums of the one-period movements over the window of n
+        periods, Sum(t) = Sum(t-1) - Sum(t-1) / n + Value, and the True Range Sum is the same running sum of the True
+        Range.
+
         +DI crossing above -DI is Wilder's buy signal and crossing below it his sell signal, which he only
-        took when the ADX showed a trend. The DX itself is jumpy; the ADX (`get_average_directional_index`)
-        and the ADXR (the rating of `get_average_directional_index`) smooth it.
+        took when the ADX showed a trend. The DX itself is jumpy; the ADX and the ADXR smooth it.
 
         For more information, see the following sources:
 
@@ -2200,6 +2218,7 @@ class MomentumTechnicals:
             (between 0 and 100).
 
         Notes:
+        - Related measures: get_average_directional_index for the ADX and the ADXR.
         - The method retrieves historical data based on the specified `period` and calculates
           the Directional Movement Index for each asset in the Toolkit instance.
         - The columns are the inputs of `get_average_directional_index`, whose ADX is Wilder's
@@ -2294,23 +2313,22 @@ class MomentumTechnicals:
         Calculate the Chande Momentum Oscillator (CMO): the gains minus the losses over a window as a share of their
         sum, from -100 to 100, to show momentum and overbought and oversold levels.
 
-        The Chande Momentum Oscillator is an indicator that measures the momentum of a price
-        series and identifies overbought and oversold conditions.
+        The Chande Momentum Oscillator of Tushar Chande and Stanley Kroll (1994) is an indicator that measures the
+        momentum of a price series and identifies overbought and oversold conditions. It sets the gains of the close
+        against its losses over a window, bounded between -100 and 100.
 
-        The CMO is bounded between -100 and 100; the Smoothed CMO uses Wilder's moving average (Wilder MA) of the
-        changes instead of their sums.
-
-        The formula is as follows:
+        The formula for the Chande Momentum Oscillator is as follows:
 
         - CMO = 100 * (Sum(Upward Change, `window`) - Sum(Downward Change, `window`)) / (Sum(Upward Change, `window`) +
           Sum(Downward Change, `window`))
         - Smoothed CMO = 100 * (Wilder MA(Upward Change, `window`) - Wilder MA(Downward Change, `window`)) / (Wilder
           MA(Upward Change, `window`) + Wilder MA(Downward Change, `window`))
 
+        Where the Upward Change and Downward Change are the gains and losses of the close from period to period.
         Chande sums the changes over the window, so every change in the window counts equally and the
-        CMO jumps when a large change leaves the window. The smoothed CMO averages the changes
-        with Wilder's smoothing, as in the RSI, which gives TA-Lib's CMO: a smoother line that equals
-        2 * RSI — 100.
+        CMO jumps when a large change leaves the window. The Smoothed CMO averages the changes
+        with Wilder's moving average (Wilder MA), as in the RSI, which gives TA-Lib's CMO: a smoother line that
+        equals 2 * RSI - 100. Chande reads readings above 50 as overbought and below -50 as oversold.
 
         For more information, see the following sources:
 
@@ -2445,25 +2463,23 @@ class MomentumTechnicals:
         Calculate the Ichimoku Cloud: the midpoints of the highs and lows over three windows, which show the trend,
         the momentum and the support and resistance of the prices at a glance.
 
-        The Ichimoku Cloud, also known as the Ichimoku Kinko Hyo, is a versatile indicator that
-        defines support and resistance, identifies trend direction, gauges momentum, and provides
-        trading signals.
+        The Ichimoku Cloud, also known as the Ichimoku Kinko Hyo, of Goichi Hosoda (1969) is a versatile indicator
+        that defines support and resistance, identifies trend direction, gauges momentum, and provides trading
+        signals.
 
-        Both Leading Spans are shifted forward `base_window` periods.
-
-        The formula is as follows:
+        The formula for the Ichimoku Cloud is as follows:
 
         - Conversion Line = (Max(High, `conversion_window`) + Min(Low, `conversion_window`)) / 2
         - Base Line = (Max(High, `base_window`) + Min(Low, `base_window`)) / 2
         - Leading Span A = (Conversion Line + Base Line) / 2
         - Leading Span B = (Max(High, `lead_span_b_window`) + Min(Low, `lead_span_b_window`)) / 2
 
+        Where Max and Min are the highest high and lowest low over each window, by default Hosoda's original 9, 26
+        and 52 periods. Both Leading Spans are shifted forward by the base (Kijun-sen) window, so the cloud value
+        shown on a date was calculated that many periods (26 by default) earlier from the data then available.
+
         Price above the cloud is read as an uptrend and below it as a downtrend, with the cloud itself
-        as support or resistance; a thick cloud is stronger support than a thin one. The leading spans
-        are shifted forward by the base window, so the cloud value shown on a date was calculated
-        base_window periods (26 by default) earlier from the data then available. The method returns the
-        Conversion and Base Lines and the two Leading Spans but not the Lagging Span (the close shifted
-        back), which would report a future close on each date.
+        as support or resistance; a thick cloud is stronger support than a thin one.
 
         For more information, see the following sources:
 
@@ -2473,9 +2489,7 @@ class MomentumTechnicals:
         Referenced against:
         - TA-Lib, ICHIMOKU: https://ta-lib.org/functions/ichimoku.html
 
-        Also known as: Ichimoku Kinko Hyo, cloud indicator. The default windows (9, 26, 52)
-        are Goichi Hosoda's original values, both leading spans are conventionally displaced
-        forward by the base (Kijun-sen) period.
+        Also known as: Ichimoku Kinko Hyo, cloud indicator.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -2515,6 +2529,8 @@ class MomentumTechnicals:
             Conversion Line, Base Line, Lead Span A, and Lead Span B values.
 
         Notes:
+        - The Conversion and Base Lines and the two Leading Spans are returned, but not the Lagging Span (the
+          close shifted back), which would report a future close on each date.
         - The method retrieves historical data based on the specified `period` and calculates
           the Ichimoku Cloud values for each asset in the Toolkit instance.
         - The Conversion Line and Base Line agree with TA-Lib's ICHIMOKU, and so do the leading spans
@@ -2615,9 +2631,6 @@ class MomentumTechnicals:
         """
         Calculate the Stochastic Oscillator or the Stochastic RSI, from 0 to 100, which show momentum and overbought
         and oversold levels.
-
-        It is where the close, or for the Stochastic RSI the Relative Strength Index, lies within its range over a
-        window.
 
         The Stochastic Oscillator is a momentum indicator that shows where the close lies within the range between the
         highest high and the lowest low of the last periods. George Lane developed it in the late 1950s on the
@@ -2863,9 +2876,6 @@ class MomentumTechnicals:
         """
         Calculate the Moving Average Convergence Divergence (MACD) or the Percentage Price Oscillator, which show
         the direction and momentum of a trend.
-
-        It is the difference between a fast and a slow moving average, in price units or, for the Percentage Price
-        Oscillator, as a percentage of the slow average, with its signal line.
 
         The Moving Average Convergence Divergence (MACD) is a trend-following momentum indicator that tracks the gap
         between a fast and a slow moving average of the price. Gerald Appel developed it in the late 1970s to turn the
@@ -3582,8 +3592,6 @@ class MomentumTechnicals:
         Calculate the True Strength Index (TSI) or the SMI Ergodic Indicator and Oscillator, which show the
         direction and strength of momentum.
 
-        Both are the double-smoothed price change as a share of the double-smoothed absolute price change.
-
         The True Strength Index (TSI) is a momentum oscillator that shows the direction and strength of momentum on a
         scale of -100 to 100. William Blau designed it to reduce the noise of momentum without the lag of a single
         long moving average: smoothing the price change twice with exponential moving averages filters out noise while
@@ -3804,12 +3812,15 @@ class MomentumTechnicals:
         Calculate the Balance of Power (BOP): how far the close lies from the open as a share of the range, which
         shows whether buyers or sellers control the period.
 
-        The Balance of Power (BOP) indicator measures the strength of buyers versus sellers
-        in the market. It relates the price change to the change in the asset's trading range.
+        The Balance of Power (BOP) indicator of Igor Livshin measures the strength of buyers versus sellers in the
+        market. It relates the price change to the change in the asset's trading range.
 
-        The formula is as follows:
+        The formula for the Balance of Power is as follows:
 
         - BOP = (Close - Open) / (High - Low)
+
+        The BOP runs from -1, a period that opened on its high and closed on its low, to 1, the reverse: positive
+        values show the buyers in control and negative values the sellers.
 
         For more information, see the following sources:
 
@@ -3939,7 +3950,7 @@ class MomentumTechnicals:
         a close near the low of the day (an IBS below about 0.2) has tended to be followed by higher
         returns the next day, and a close near the high (above about 0.8) by lower returns.
 
-        The formula is as follows:
+        The formula for the Internal Bar Strength is as follows:
 
         - IBS = (Close - Low) / (High - Low)
 
@@ -4066,12 +4077,13 @@ class MomentumTechnicals:
         Calculate the Qstick: the average of the close minus the open over a window, which shows whether candles
         have been mostly rising or falling.
 
-        Qstick is the moving average of the candlestick bodies, Close — Open, over the window. It turns
+        Qstick, developed by Tushar Chande, is the moving average of the candlestick bodies, Close - Open, over the
+        window. It turns
         the colour of the recent candles into a number: above zero the periods closed above their open on
         average (white candles, buying pressure), below zero below their open (black candles, selling
         pressure). A cross of zero is read as a change of the pressure.
 
-        The formula is as follows:
+        The formula for the Qstick is as follows:
 
         - Qstick = SMA(Close - Open, `window`)
 
@@ -4201,8 +4213,6 @@ class MomentumTechnicals:
         """
         Calculate the Awesome Oscillator (AO) or the Accelerator/Decelerator Oscillator (AC), which show the
         momentum of the market (AO) and whether it speeds up or slows down (AC).
-
-        The AO is the difference between a fast and a slow average of the median price.
 
         The Awesome Oscillator (AO) measures the momentum of the market as the gap between a fast and a slow simple
         moving average of the median price, the midpoint of each period's high and low. Bill Williams introduced it in
@@ -4411,18 +4421,21 @@ class MomentumTechnicals:
         Calculate the Vortex Indicator: the upward and downward movement of the prices relative to their true range,
         whose crossings mark the start of a new trend.
 
-        The Vortex Indicator quantifies the presence and strength of a directional trend by
-        comparing each period's price movement away from the prior period's range to the
-        period's overall volatility (True Range). It consists of two lines, VI+ and VI-, whose
-        crossovers signal potential trend changes: VI+ above VI- suggests an uptrend is in
-        control, VI- above VI+ suggests a downtrend is in control.
+        The Vortex Indicator of Etienne Botes and Douglas Siepman (2010) quantifies the presence and strength of a
+        directional trend by comparing each period's price movement away from the prior period's range to the period's
+        overall volatility (True Range). It consists of two lines, VI+ and VI-, whose crossovers signal potential
+        trend changes: VI+ above VI- suggests an uptrend is in control, VI- above VI+ suggests a downtrend is in
+        control.
 
-        The formula is as follows:
+        The formula for the Vortex Indicator is as follows:
 
         - VM Plus = abs(High - Low(t-1))
         - VM Minus = abs(Low - High(t-1))
         - VI Plus = Sum(VM Plus, `window`) / Sum(True Range, `window`)
         - VI Minus = Sum(VM Minus, `window`) / Sum(True Range, `window`)
+
+        Where VM Plus and VM Minus are the upward and downward vortex movements and Sum(x, n) the sum of x over the
+        last n periods.
 
         Also known as: VI, Vortex Indicator +/-, trend direction indicator.
 
@@ -4548,15 +4561,18 @@ class MomentumTechnicals:
         Calculate the Elder Ray Index: how far the high (Bull Power) and the low (Bear Power) lie from an
         exponential moving average, which shows the strength of the buyers and the sellers.
 
-        The Elder Ray Index measures buying and selling pressure in the market relative to a
+        The Elder Ray Index of Alexander Elder measures buying and selling pressure in the market relative to a
         trend baseline (an Exponential Moving Average of the closing price). Bull Power captures
         how far the high extends above the EMA (buying pressure), while Bear Power captures how
         far the low extends below the EMA (selling pressure).
 
-        The formula is as follows:
+        The formula for the Elder Ray Index is as follows:
 
         - Bull Power = High - EMA(Close, `window`)
         - Bear Power = Low - EMA(Close, `window`)
+
+        Where EMA(x, n) is the exponential moving average of x over n periods. Positive Bull Power shows buyers able
+        to push the price above the average, negative Bear Power sellers able to push it below.
 
         Also known as: Elder Ray, Bull Power, Bear Power.
 
@@ -4858,7 +4874,7 @@ class MomentumTechnicals:
         Calculate the Choppiness Index (CHOP): how much of the range of a window the price travelled, from trending
         (near 0) to choppy and sideways (near 100).
 
-        The Choppiness Index quantifies whether the market is trending or moving sideways
+        The Choppiness Index of E.W. Dreiss quantifies whether the market is trending or moving sideways
         ("choppy") by comparing the sum of True Range over the window (a measure of the
         total price path travelled) to the net range the price actually covered over that
         same window (the distance between the highest high and the lowest low). When price
@@ -4867,15 +4883,15 @@ class MomentumTechnicals:
         efficiently in one direction, the index is low (near 0), signalling a trending
         market.
 
-        The logarithms have base 10 in the source, which cancels out in the ratio.
-
-        The formula is as follows:
+        The formula for the Choppiness Index is as follows:
 
         - CHOP = 100 * log(Sum(True Range, `window`) / (Max(High, `window`) - Min(Low, `window`))) / log(`window`)
 
-        With the true range as the box, the net range is that of the true highs and lows,
-        Max(High, Previous Close) and Min(Low, Previous Close), the range the summed True Ranges span,
-        so a gap between periods counts in both the path and the net range (TA-Lib's CHOPTR).
+        Where Sum(x, n), Max(x, n) and Min(x, n) are the sum, highest and lowest value of x over the last n periods.
+        The logarithms have base 10 in the source, which cancels out in the ratio. With the true range as the box,
+        the net range is that of the true highs and lows, Max(High, Previous Close) and Min(Low, Previous Close), the
+        range the summed True Ranges span, so a gap between periods counts in both the path and the net range
+        (TA-Lib's CHOPTR).
 
         For more information, see the following sources:
 
@@ -5215,13 +5231,12 @@ class MomentumTechnicals:
         Calculate the Vertical Horizontal Filter (VHF): the range of a window as a share of the path travelled,
         which shows whether prices trend or move sideways.
 
-        The Vertical Horizontal Filter tells a trending market from a congested one by dividing the range
-        of the closes over the window (the vertical move) by the sum of the absolute changes from period
-        to period (the path, horizontal in a range). A high or rising VHF says the price moves in one
-        direction, which suits trend-following indicators; a low or falling VHF says it moves back and
-        forth, which suits oscillators.
+        The Vertical Horizontal Filter of Adam White (1991) tells a trending market from a congested one by dividing
+        the range of the closes over the window (the vertical move) by the sum of the absolute changes from period to
+        period (the path, horizontal in a range). A high or rising VHF says the price moves in one direction, which
+        suits trend-following indicators; a low or falling VHF says it moves back and forth, which suits oscillators.
 
-        The formula is as follows:
+        The formula for the Vertical Horizontal Filter is as follows:
 
         - VHF = (Max(Close, `window`) - Min(Close, `window`)) / Sum(abs(Close(i) - Close(i - 1)), `window`)
 
@@ -5364,17 +5379,15 @@ class MomentumTechnicals:
         is used to spot crossovers, in the same way the MACD line is compared to its signal
         line.
 
-        ROC Window_i, SMA Window_i and Weight_i are the i-th values of `roc_windows`, `sma_windows` and `weights`.
-
-        The formula is as follows:
+        The formula for the Know Sure Thing is as follows:
 
         - RCMA_i = SMA(ROC(Close, ROC Window_i), SMA Window_i)
         - KST = sum(i=1..4, RCMA_i * Weight_i)
         - Signal Line = SMA(KST, `signal_window`)
 
-        Pring smooths with Simple Moving Averages; `moving_average` and `signal_moving_average` smooth
-        the Rates of Change and the signal line with another moving average instead, as TA-Lib's KSTEXT
-        does.
+        Where ROC Window_i, SMA Window_i and Weight_i are the i-th rate of change window, smoothing window and weight,
+        and ROC(x, n) is the rate of change of x over n periods. Pring smooths with Simple Moving Averages; another
+        moving average can smooth the Rates of Change and the signal line instead, as TA-Lib's KSTEXT does.
 
         For more information, see the following sources:
 
@@ -5438,6 +5451,8 @@ class MomentumTechnicals:
             KST and Signal Line values, weighted sums of Rates of Change as decimals.
 
         Notes:
+        - The windows and weights are roc_windows, sma_windows and weights; moving_average and
+          signal_moving_average choose the moving averages.
         - The method retrieves historical data based on the specified `period` and calculates
           the Know Sure Thing values for each asset in the Toolkit instance.
         - The KST and Signal Line are decimals and agree with TA-Lib's KST divided by 100, since TA-Lib's
@@ -5539,17 +5554,13 @@ class MomentumTechnicals:
         Barron's). He took the 11 and 14 months from the time an Episcopal bishop told him
         mourning takes, as the time investors need to get over a loss.
 
-        The formula is as follows:
+        The formula for the Coppock Curve is as follows:
 
         - Coppock Curve = WMA(ROC(Close, `long_roc_window`) + ROC(Close, `short_roc_window`), `wma_window`)
         - ROC(Close, n) = Close(t) / Close(t-n) - 1
 
-        with WMA the linearly Weighted Moving Average, so the defaults give WMA10(ROC14 + ROC11).
-        The windows count periods of the chosen `period`: the curve as Coppock defined it is
-        monthly, the default of daily periods applies the same windows to days, as the other
-        technical indicators do. The classic signal is the curve turning up while below zero;
-        Coppock did not use it for sell signals. The Rates of Change are decimals, so the curve
-        is a weighted sum of decimal returns (0.30 where charting platforms show 30).
+        Where WMA is the linearly Weighted Moving Average, so Coppock's windows give WMA10(ROC14 + ROC11). The classic
+        signal is the curve turning up while below zero; Coppock did not use it for sell signals.
 
         Also known as: Coppock Indicator, Coppock Guide.
 
@@ -5593,6 +5604,10 @@ class MomentumTechnicals:
             decimals.
 
         Notes:
+        - The windows count periods of the chosen period: the curve as Coppock defined it is monthly, the default
+          of daily periods applies the same windows to days, as the other technical indicators do.
+        - The Rates of Change are decimals, so the curve is a weighted sum of decimal returns (0.30 where charting
+          platforms show 30).
         - The method retrieves historical data based on the specified `period` and calculates
           the Coppock Curve for each asset in the Toolkit instance.
         - The curve starts max(`long_roc_window`, `short_roc_window`) + `wma_window` - 1
@@ -5695,9 +5710,7 @@ class MomentumTechnicals:
         turns after them, become sharp and rare. The trigger is the previous value of the
         transform, and the transform crossing its trigger marks a turn.
 
-        The Position is 0.5 when the Highest and Lowest are equal.
-
-        The formula is as follows:
+        The formula for the Fisher Transform is as follows:
 
         - Median Price = (High + Low) / 2
         - Lowest = Min(Median Price, `window`)
@@ -5709,8 +5722,9 @@ class MomentumTechnicals:
         - Fisher Transform = 0.5 * ln((1 + Value) / (1 - Value)) + 0.5 * Fisher Transform(t-1)
         - Trigger = Fisher Transform(t-1)
 
-        Value and Fisher Transform start from 0, as in Ehlers' published formula. The transform is centred on
-        zero and bounded by ln(1999), about -7.6 and 7.6.
+        Where Lowest and Highest cover the last n periods, and the Position is 0.5 when they are equal. Value and
+        Fisher Transform start from 0, as in Ehlers' published formula. The transform is centred on zero and bounded
+        by ln(1999), about -7.6 and 7.6.
 
         For more information, see the following sources:
 
@@ -5856,15 +5870,14 @@ class MomentumTechnicals:
         that switches quickly between overbought and oversold. Ehlers buys when it crosses above
         -0.5 and sells when it crosses below 0.5.
 
-        The IFT RSI equals the hyperbolic tangent of Value_2.
-
-        The formula is as follows:
+        The formula for the Inverse Fisher Transform of the RSI is as follows:
 
         - Value_1 = 0.1 * (RSI(Close, `rsi_window`) - 50)
         - Value_2 = WMA(Value_1, `wma_window`)
         - IFT RSI = (exp(2 * Value_2) - 1) / (exp(2 * Value_2) + 1)
 
-        Ehlers uses a 5-period RSI and a 9-period weighted moving average.
+        Where WMA is the weighted moving average, so the IFT RSI equals the hyperbolic tangent of Value_2. Ehlers uses
+        a 5-period RSI and a 9-period weighted moving average.
 
         For more information, see the following sources:
 
@@ -6008,16 +6021,16 @@ class MomentumTechnicals:
         oversold) before K and D get there, and K crossing D is the trade signal, as with the
         stochastic.
 
-        The formula is as follows:
+        The formula for the KDJ indicator is as follows:
 
         - RSV = 100 * (Close - Lowest Low(`window`)) / (Highest High(`window`) - Lowest Low(`window`))
         - K = Wilder MA(RSV, `k_window`)
         - D = Wilder MA(K, `d_window`)
         - J = 3 * K - 2 * D
 
-        Wilder's moving average is the recursion K(t) = K(t - 1) + (RSV(t) — K(t - 1)) / k_window,
-        written SMA(RSV, 3, 1) in the formula language of Asian charting platforms. The KDJ has
-        no single primary source; it extends Lane's stochastic (see `get_stochastic_oscillator`).
+        Where RSV is the raw stochastic value and Wilder's moving average the recursion
+        K(t) = K(t - 1) + (RSV(t) - K(t - 1)) / k, with k its window, written SMA(RSV, 3, 1) in the formula
+        language of Asian charting platforms. The KDJ has no single primary source; it extends Lane's stochastic.
 
         For more information, see the following sources:
 
@@ -6068,6 +6081,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: K, D and J values; K and D between 0 and 100, J unbounded.
 
         Notes:
+        - Related measures: get_stochastic_oscillator.
         - The method retrieves historical data based on the specified `period` and calculates
           the K, D and J for each asset in the Toolkit instance.
         - K, D and J agree with TA-Lib's KDJ (with its default RMA averages) and pandas-ta-classic's kdj. Every
@@ -6168,16 +6182,15 @@ class MomentumTechnicals:
         stochastic and the transform keeps the oscillator near its extremes most of the time,
         so a reading that crosses back through 0.9 or -0.9 (or 0.2 and -0.2) stands out.
 
-        K is the %K line.
-
-        The formula is as follows:
+        The formula for the Premier Stochastic Oscillator is as follows:
 
         - K = 100 * (Close - Lowest Low(`window`)) / (Highest High(`window`) - Lowest Low(`window`))
         - Normalized Stochastic = 0.1 * (K - 50)
         - Smoothed Stochastic = EMA(EMA(Normalized Stochastic, `smooth_window`), `smooth_window`)
         - PSO = (exp(Smoothed Stochastic) - 1) / (exp(Smoothed Stochastic) + 1)
 
-        Leibfarth uses an 8-period stochastic and a smoothing of 5 periods (the square root of 25).
+        Where K is the %K line. Leibfarth uses an 8-period stochastic and a smoothing of 5 periods (the square root
+        of 25).
 
         For more information, see the following sources:
 
@@ -6323,7 +6336,7 @@ class MomentumTechnicals:
         zero, is less erratic than the stochastic, and is read with its signal line and the
         levels -40 and 40.
 
-        The formula is as follows:
+        The formula for the Stochastic Momentum Index is as follows:
 
         - Distance = Close - (Highest High(`window`) + Lowest Low(`window`)) / 2
         - Range = Highest High(`window`) - Lowest Low(`window`)
@@ -6489,7 +6502,7 @@ class MomentumTechnicals:
         the MACD, as it follows the MACD's cycle rather than its level. A turn up from below 25
         is read as bullish and a turn down from above 75 as bearish.
 
-        The formula is as follows:
+        The formula for the Schaff Trend Cycle is as follows:
 
         - MACD = EMA(Close, `short_window`) - EMA(Close, `long_window`)
         - Fraction_1 = 100 * (MACD - Min(MACD, `cycle_window`)) / (Max(MACD, `cycle_window`) - Min(MACD,
@@ -6498,9 +6511,9 @@ class MomentumTechnicals:
         - Fraction_2 = 100 * (PF - Min(PF, `cycle_window`)) / (Max(PF, `cycle_window`) - Min(PF, `cycle_window`))
         - STC = STC(t-1) + `factor` * (Fraction_2 - STC(t-1))
 
-        A fraction over a window without a range keeps its previous value and each smoothing
-        starts on its first input, as in Schaff (2008). Schaff uses 23, 50 and 10 with a factor
-        of 0.5.
+        Where PF is the smoothed first fraction and the factor the smoothing factor. A fraction over a window without
+        a range keeps its previous value and each smoothing starts on its first input, as in Schaff (2008). Schaff
+        uses 23, 50 and 10 with a factor of 0.5.
 
         With Fries' Elastic Volume Weighted Moving Average in place of the EMAs, the MACD is the Elastic Volume
         Weighted MACD and the result the Elastic Volume Weighted Schaff Trend Cycle (EVSTC): the averages move
@@ -6684,7 +6697,7 @@ class MomentumTechnicals:
         is a short simple average. Readings beyond 53 or 60 (or -53 and -60) are read as
         overbought (or oversold), and the oscillator crossing its signal line there as a turn.
 
-        The formula is as follows:
+        The formula for the WaveTrend Oscillator is as follows:
 
         - Typical Price = (High + Low + Close) / 3
         - ESA = EMA(Typical Price, `channel_window`)
@@ -6693,7 +6706,8 @@ class MomentumTechnicals:
         - WaveTrend = EMA(CI, `average_window`)
         - Signal Line = SMA(WaveTrend, `signal_window`)
 
-        LazyBear's parameters are 10, 21 and 4.
+        Where ESA is the exponential average of the typical price, D the average distance from it and CI the channel
+        index. LazyBear's parameters are 10, 21 and 4.
 
         For more information, see the following sources:
 
@@ -6849,7 +6863,7 @@ class MomentumTechnicals:
         smoothed RSI: a crossing of zero marks a turn of the RSI, and the distance from zero how
         far the smoothed RSI has moved from its mean.
 
-        The formula is as follows:
+        The formula for the Derivative Oscillator is as follows:
 
         - Double Smoothed RSI = EMA(EMA(RSI(Close, `window`), `first_window`), `second_window`)
         - Derivative Oscillator = Double Smoothed RSI - SMA(Double Smoothed RSI, `signal_window`)
@@ -7004,10 +7018,7 @@ class MomentumTechnicals:
         confirm: a breakout of the ASI through a previous high or low swing point confirms a
         breakout of the price.
 
-        R takes the first of its three cases that holds. The Accumulative Swing Index is the running sum of the Swing
-        Index since the first period.
-
-        The formula is as follows:
+        The formula for the Swing Index is as follows:
 
         - A = abs(High - Close(t-1))
         - B = abs(Low - Close(t-1))
@@ -7021,10 +7032,10 @@ class MomentumTechnicals:
         - Swing Index = 50 * (N / R) * (K / `limit_move`)
         - Accumulative Swing Index = Accumulative Swing Index(t-1) + Swing Index
 
-        The limit move is the largest move a futures contract may make in one period. A stock has
-        none, so `limit_move` is a scale in price units: the Swing Index stays within -100 and
-        100 only for moves within it, and only the shape of the ASI, not its level, carries
-        meaning.
+        Where R takes the first of its three cases that holds, and the Accumulative Swing Index is the running sum of
+        the Swing Index since the first period. The limit move is the largest move a futures contract may make in
+        one period. A stock has none, so the limit move is a scale in price units: the Swing Index stays within -100
+        and 100 only for moves within it, and only the shape of the ASI, not its level, carries meaning.
 
         For more information, see the following sources:
 
@@ -7168,11 +7179,7 @@ class MomentumTechnicals:
         the QQE line marks a change of trend. The QQE is a community indicator of the MetaTrader
         platform without a published primary source.
 
-        QQE is a trailing line: it is the Long Line while the RSI Moving Average stays above QQE and the Short Line
-        while it stays below. On the period the RSI Moving Average crosses QQE, QQE restarts at RSI Moving Average -
-        Distance (crossing upwards) or RSI Moving Average + Distance (crossing downwards).
-
-        The formula is as follows:
+        The formula for the Quantitative Qualitative Estimation is as follows:
 
         - RSI Moving Average = EMA(RSI(Close, `window`), `smooth_window`)
         - Average Move = EMA(EMA(abs(RSI Moving Average - RSI Moving Average(t-1)), 2 * `window` - 1), 2 * `window` - 1)
@@ -7180,8 +7187,11 @@ class MomentumTechnicals:
         - Long Line = max(QQE(t-1), RSI Moving Average - Distance)
         - Short Line = min(QQE(t-1), RSI Moving Average + Distance)
 
-        The EMA over 2 * window - 1 periods has the smoothing constant 1 / window of Wilder's
-        average. The common parameters are 14, 5 and 4.236.
+        Where QQE is a trailing line: it is the Long Line while the RSI Moving Average stays above QQE and the Short
+        Line while it stays below. On the period the RSI Moving Average crosses QQE, QQE restarts at RSI Moving
+        Average - Distance (crossing upwards) or RSI Moving Average + Distance (crossing downwards). The EMA over
+        2 * window - 1 periods has the smoothing constant 1 / window of Wilder's average. The common parameters are
+        14, 5 and 4.236.
 
         Also known as: QQE, QQE fast and slow line.
 
@@ -7324,12 +7334,12 @@ class MomentumTechnicals:
         overbought and below -40 oversold in a trendless market, while in a trend Khalil and
         Steckler use the crossings of zero, 15 and -5.
 
-        The formula is as follows:
+        The formula for the Price Zone Oscillator is as follows:
 
         - Signed Close = sign(Close(t) - Close(t-1)) * Close(t)
         - PZO = 100 * EMA(Signed Close, `window`) / EMA(Close, `window`)
 
-        Both EMAs run over the periods with a change, so they start on the same period.
+        Where both EMAs run over the periods with a change, so they start on the same period.
 
         For more information, see the following sources:
 
@@ -7650,11 +7660,11 @@ class MomentumTechnicals:
         counts as far depends on the security and the window, so it is usually compared with the
         Bias's own history.
 
-        The formula is as follows:
+        The formula for the Bias is as follows:
 
         - Bias = Close / MA(Close, `window`) - 1
 
-        with MA the Simple Moving Average by default.
+        Where MA is the Simple Moving Average by default.
 
         Also known as: BIAS, deviation rate, BIAS ratio, distance to the moving average.
 
@@ -7783,16 +7793,14 @@ class MomentumTechnicals:
         Calculate the AR and BR sentiment indicators (BRAR), which show how popular a security is and how willing
         the market is to buy it.
 
-        They set how far the prices rose against how far they fell, measured from the open (AR) and from the
-        previous close (BR).
-
-        AR (popularity) compares how far the price rose above the open with how far it fell below it
+        The AR and BR are sentiment indicators that set how far the prices rose against how far they fell. AR
+        (popularity) compares how far the price rose above the open with how far it fell below it
         over the window, and BR (willingness) does the same against the previous close, which also
         counts the gaps between periods. Both are 100 when the upward and downward moves balance. AR
         from 150 and BR from 300 are read as overheated and AR below 50 and BR below 40 as depressed;
         BR crossing AR from below is a buy signal.
 
-        The formula is as follows:
+        The formula for the AR and BR is as follows:
 
         - AR = 100 * Sum(High - Open, `window`) / Sum(Open - Low, `window`)
         - BR = 100 * Sum(Max(High - Close(t-1), 0), `window`) / Sum(Max(Close(t-1) - Low, 0), `window`)
@@ -7925,11 +7933,11 @@ class MomentumTechnicals:
         ranges above its average is a long entry, more than 3 below a short entry, and the trade is
         closed when the oscillator returns to zero.
 
-        The formula is as follows:
+        The formula for the Pretty Good Oscillator is as follows:
 
         - PGO = (Close - SMA(Close, `window`)) / EMA(ATR(`window`), `window`)
 
-        with ATR Wilder's Average True Range and the EMA seeded with a simple average.
+        Where ATR is Wilder's Average True Range and the EMA is seeded with a simple average.
 
         For more information, see the following sources:
 
@@ -8211,16 +8219,16 @@ class MomentumTechnicals:
         Calculate the Volatility-Based Momentum (VBM): the change of the price over a window in units of the Average
         True Range, which compares momentum across tickers of different volatility.
 
-        Volatility-Based Momentum is the change in the close over `window` periods in units of the
+        Volatility-Based Momentum is the change in the close over a number of periods in units of the
         Average True Range, instead of as a share of the earlier close as in the Rate of Change. A move
         of 3 average ranges is then large for any security, whatever its price or volatility, which
         makes the momentum comparable across securities and over time.
 
-        The formula is as follows:
+        The formula for the Volatility-Based Momentum is as follows:
 
         - VBM = (Close(t) - Close(t-`window`)) / ATR(`atr_window`)
 
-        with ATR Wilder's Average True Range.
+        Where ATR is Wilder's Average True Range over its own window.
 
         For more information, see the following sources:
 
@@ -8356,23 +8364,22 @@ class MomentumTechnicals:
         Calculate Archer's Moving Averages Trends (AMAT): whether a fast and a slow moving average both rise (a long
         run) or both fall (a short run), which shows the direction of a trend.
 
-        AMAT flags a long run when the short moving average rose over the last `lookback` periods while
-        the long one moved (a rising long average confirms the up trend, a falling one marks a potential
-        bottom), and a short run when the short average fell while the long one moved (a potential top
-        when the long one still rose). Both flags are 0 when the short average is flat or the long one
-        did not move.
+        Archer's Moving Averages Trends (AMAT) reads the trend from the direction of a fast and a slow moving
+        average. It flags a long run when the short moving average rose over the last few periods while the long one
+        moved (a rising long average confirms the up trend, a falling one marks a potential bottom), and a short run
+        when the short average fell while the long one moved (a potential top when the long one still rose). Both
+        flags are 0 when the short average is flat or the long one did not move.
 
-        The Long Run is 1 when the Short Change is positive and the Long Change is not zero, else 0. The Short Run is 1
-        when the Short Change is negative and the Long Change is not zero, else 0.
-
-        The formula is as follows:
+        The formula for the Archer's Moving Averages Trends is as follows:
 
         - Short MA = MA(Close, `short_window`)
         - Long MA = MA(Close, `long_window`)
         - Short Change = Short MA - Short MA(t-`lookback`)
         - Long Change = Long MA - Long MA(t-`lookback`)
 
-        with MA the exponential moving average by default.
+        Where MA is the exponential moving average by default. The Long Run is 1 when the Short Change is positive
+        and the Long Change is not zero, else 0. The Short Run is 1 when the Short Change is negative and the Long
+        Change is not zero, else 0.
 
         For more information, see the following sources:
 
@@ -8520,13 +8527,13 @@ class MomentumTechnicals:
         not. Carter uses it to stay in a trade while the bars keep their colour and to avoid trading
         against it; two bars of the opposite colour in a row signal that the trend has turned.
 
-        The Average Midpoint covers the `window` periods before the current one.
-
-        The formula is as follows:
+        The formula for the TTM Trend is as follows:
 
         - Average Midpoint = sum(i=1..`window`, (High(t-i) + Low(t-i)) / 2) / `window`
         - TTM Trend = 1 if Close > Average Midpoint
         - TTM Trend = -1 if Close <= Average Midpoint
+
+        Where the Average Midpoint covers the periods before the current one.
 
         For more information, see the following sources:
 
@@ -8652,18 +8659,18 @@ class MomentumTechnicals:
         Calculate the Correlation Trend Indicator (CTI) of a price series: the Pearson correlation of the prices
         over the window with a straight line rising over time.
 
-        Ehlers (2020) measures the trend by how closely the prices follow an upward-sloping
-        line: +1 when they rise in a straight line, -1 when they fall in one, and around 0 when
-        they move sideways or in a cycle. Ehlers reads values above 0 as an uptrend and below 0
+        The Correlation Trend Indicator of John Ehlers (2020) measures the trend by how closely the prices follow an
+        upward-sloping line: +1 when they rise in a straight line, -1 when they fall in one, and around 0 when they
+        move sideways or in a cycle. Ehlers reads values above 0 as an uptrend and below 0
         as a downtrend, with the indicator crossing zero as the switch between them. Unlike the
         slope it is bounded and does not depend on the price level, so it compares across
         securities.
 
-        The correlation runs over the last `window` periods, i from `window` - 1 (the oldest price) to 0 (the latest).
-
-        The formula is as follows:
+        The formula for the Correlation Trend Indicator is as follows:
 
         - CTI = corr(Close(t-i), `window` - 1 - i)
+
+        Where the correlation runs over the last n periods, i from n - 1 (the oldest price) to 0 (the latest).
 
         For more information, see the following sources:
 
@@ -8792,19 +8799,19 @@ class MomentumTechnicals:
         Calculate the Forecast Oscillator of a price series: how far the price lies from the Time Series Forecast
         made for it one period earlier, as a share of the price.
 
-        Chande's Forecast Oscillator measures the error of the linear regression forecast: it
+        The Forecast Oscillator of Tushar Chande measures the error of the linear regression forecast: it
         is positive when the price comes in above the forecast of the previous period and
         negative when below it. A forecast that keeps being too low points to a trend that
         accelerates, and the oscillator crossing zero to a change in the direction of the
         error.
 
-        b_0 and b_1 are the intercept and slope of the least-squares line over the `window` periods up to t - 1 (x
-        from 0 to `window` - 1), so the Time Series Forecast extends that line to t.
-
-        The formula is as follows:
+        The formula for the Forecast Oscillator is as follows:
 
         - Time Series Forecast = b_0 + b_1 * `window`
         - Forecast Oscillator = (Close - Time Series Forecast) / Close
+
+        Where b_0 and b_1 are the intercept and slope of the least-squares line over the n periods up to t - 1 (x
+        from 0 to n - 1), so the Time Series Forecast extends that line to t.
 
         For more information, see the following sources:
 
@@ -8939,22 +8946,23 @@ class MomentumTechnicals:
         Calculate the Projection Oscillator of a price series: where the close lies within Widner's Projection
         Bands, 0 on the lower band and 1 on the upper band.
 
-        Widner (1995) projects every high and low of the window forward to the latest period
-        along the least-squares slope of the highs and of the lows over the window. The upper
+        The Projection Oscillator of Mel Widner (1995) builds on his Projection Bands. Widner projects every high and
+        low of the window forward to the latest period along the least-squares slope of the highs and of the lows
+        over the window. The upper
         Projection Band is the highest of the projected highs and the lower band the lowest of
         the projected lows, so the bands follow the trend of the window rather than lying flat
         like the highest high and lowest low of the Stochastic Oscillator. The Projection
         Oscillator is the stochastic within those bands: high readings mean the close is near
         the top of its trend channel, and Widner reads turns from extreme readings as signals.
 
-        Slope High and Slope Low are the least-squares slopes of the highs and of the lows over the `window`, and the
-        max and min run over i from 0 to `window` - 1.
-
-        The formula is as follows:
+        The formula for the Projection Oscillator is as follows:
 
         - Upper Band = max(High(t-i) + i * Slope High)
         - Lower Band = min(Low(t-i) + i * Slope Low)
         - Projection Oscillator = (Close - Lower Band) / (Upper Band - Lower Band)
+
+        Where Slope High and Slope Low are the least-squares slopes of the highs and of the lows over the window of n
+        periods, and the max and min run over i from 0 to n - 1.
 
         For more information, see the following sources:
 
@@ -9087,23 +9095,23 @@ class MomentumTechnicals:
         Calculate M.H. Pee's Trend Detection Index (TDI) and its Direction Indicator: how strongly the momentum
         keeps one sign over a window, which shows whether the prices trend and in which direction.
 
-        The Trend Detection Index tells a trending market from a consolidating one. It compares
+        The Trend Detection Index of M.H. Pee (2001) tells a trending market from a consolidating one. It compares
         the net momentum over the window with how much the momentum moved over a longer window:
         when the momentum keeps one sign, its sum outweighs the absolute momentum of the earlier
         periods and the TDI is positive (a trend); when it changes sign, the sum cancels out and
         the TDI is negative (a consolidation). The Direction Indicator, the sum of the momentum,
         says which way the trend goes.
 
-        The formula is as follows:
+        The formula for the Trend Detection Index is as follows:
 
         - Momentum = Close(t) - Close(t-`window`)
         - Direction Indicator = Sum(Momentum, `window`)
         - TDI = abs(Direction Indicator) - (Sum(abs(Momentum), `multiple` * `window`) - Sum(abs(Momentum), `window`))
 
-        Pee buys when both the TDI and the Direction Indicator are positive, and sells when the
-        TDI is positive and the Direction Indicator negative. A negative TDI says to stay out, or
-        to trade the range. Both are in price units, so they compare over time but not across
-        stocks with different prices.
+        Where the longer window is a multiple of the window. Pee buys when both the TDI and the Direction Indicator
+        are positive, and sells when the TDI is positive and the Direction Indicator negative. A negative TDI says to
+        stay out, or to trade the range. Both are in price units, so they compare over time but not across stocks with
+        different prices.
 
         For more information, see the following sources:
 
@@ -9238,16 +9246,13 @@ class MomentumTechnicals:
         Calculate David Varadi's DV Intermediate Oscillator (DVI), from 0 to 1, which shows how stretched the price
         is.
 
-        It blends rankings of how far the price stands from its short average and of the balance of up and down
-        days.
-
-        The DVI is a smooth oscillator between 0 and 1 that combines two rankings over the last
-        `window` periods. The magnitude ranks how far the price stands above or below its
+        The DVI is a smooth oscillator between 0 and 1 that combines two rankings over a window,
+        a year of daily prices by default. The magnitude ranks how far the price stands above or below its
         3-period average, smoothed over a short and a long window; the stretch ranks the number
         of up days against down days over a short and a long window. Varadi weights the magnitude
         0.8 and the stretch 0.2.
 
-        The formula is as follows:
+        The formula for the DV Intermediate Oscillator is as follows:
 
         - Return = Close / SMA(Close, 3) - 1
         - Magnitude = SMA((SMA(Return, 5) + SMA(Return, 100) / 10) / 2, 5)
@@ -9258,8 +9263,8 @@ class MomentumTechnicals:
         - DVI Stretch = Percent Rank(Stretch, `window`)
         - DVI = `magnitude_weight` * DVI Magnitude + (1 - `magnitude_weight`) * DVI Stretch
 
-        The Percent Rank is the share of the previous `window` values that are lower than the
-        latest one, as in `get_percent_rank`. A DVI above 0.5 marks a price stretched upwards
+        Where the Percent Rank is the share of the previous values in the window that are lower than the latest one.
+        A DVI above 0.5 marks a price stretched upwards
         relative to the past year and one below 0.5 a price stretched downwards. Varadi uses it
         for short-term mean reversion: buy below 0.5 and sell above it, preferably in the
         direction of the longer trend.
@@ -9309,6 +9314,7 @@ class MomentumTechnicals:
             between 0 and 1.
 
         Notes:
+        - Related measures: get_percent_rank, which uses the same Percent Rank.
         - The method retrieves historical data based on the specified `period` and calculates the
           DVI for each asset in the Toolkit instance. The first DVI needs `window` + 106 periods,
           so with the default window a Toolkit needs about a year and a half of daily data before
@@ -9400,19 +9406,20 @@ class MomentumTechnicals:
         Calculate Poulos' Random Walk Index (RWI): how much larger the move up (or down) is than a random walk would
         make over the same number of periods, so above 1 a trend.
 
-        A random walk moves on average by its average range times the square root of the number of periods. The
-        Random Walk Index of Poulos (1991) divides the move from a low (high) k periods ago to the current high (low)
-        by that expected move and takes the largest ratio over the lookbacks from 2 to the window. An RWI High above 1
-        means the prices rose further than chance would carry them, an uptrend; an RWI Low above 1 a downtrend.
-        When both are below 1 the market moves at random.
+        The Random Walk Index of E.M. Poulos (1991) compares a move with the one a random walk would make. A random
+        walk moves on average by its average range times the square root of the number of periods. The index divides
+        the move from a low (high) k periods ago to the current high (low) by that expected move and takes the largest
+        ratio over the lookbacks from 2 to the window. An RWI High above 1 means the prices rose further than chance
+        would carry them, an uptrend; an RWI Low above 1 a downtrend. When both are below 1 the market moves at
+        random.
 
-        ATR_k is the average True Range over the last k periods, and the max runs over k from 2 to `window`.
-
-        The formula is as follows:
+        The formula for the Random Walk Index is as follows:
 
         - ATR_k = SMA(True Range, k)
         - RWI High = max((High - Low(t-k)) / (ATR_k * sqrt(k)))
         - RWI Low = max((High(t-k) - Low) / (ATR_k * sqrt(k)))
+
+        Where ATR_k is the average True Range over the last k periods, and the max runs over k from 2 to the window.
 
         For more information, see the following sources:
 
@@ -9552,15 +9559,15 @@ class MomentumTechnicals:
         up and Elder does not sell short; when both fall it is down and he does not buy; otherwise either side is
         allowed. It is a censorship system: it says which trades not to take rather than when to take one.
 
-        The Impulse is 1 when both the EMA Change and the Histogram Change are positive, -1 when both are negative and 0
-        otherwise.
-
-        The formula is as follows:
+        The formula for the Impulse System is as follows:
 
         - EMA = EMA(Close, `window`)
         - Histogram = MACD Histogram(Close, `short_window`, `long_window`, `signal_window`)
         - EMA Change = EMA - EMA(t-1)
         - Histogram Change = Histogram - Histogram(t-1)
+
+        Where the Impulse is 1 when both the EMA Change and the Histogram Change are positive, -1 when both are
+        negative and 0 otherwise.
 
         For more information, see the following sources:
 
@@ -9699,11 +9706,11 @@ class MomentumTechnicals:
         that were above it, from 0 to 100, which shows how strong a trend is.
 
         The Trend Intensity Index of Pee (2002) looks at the distance of each close to a long simple moving average
-        over the last `deviation_window` periods and divides the sum of the distances above the average by the sum
+        over a number of periods and divides the sum of the distances above the average by the sum
         of all distances. Above 80 the prices hold well above their average, a strong uptrend; below 20 a strong
         downtrend; around 50 there is no trend. The signal line is an exponential moving average of the index.
 
-        The formula is as follows:
+        The formula for the Trend Intensity Index is as follows:
 
         - Deviation = Close - SMA(Close, `window`)
         - Positive Sum = Sum(max(Deviation, 0), `deviation_window`)

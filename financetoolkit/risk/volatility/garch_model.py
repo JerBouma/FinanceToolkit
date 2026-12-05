@@ -529,7 +529,6 @@ def get_garch(
     variance before the first observation: sigma2[0] = omega + (alpha + beta) * backcast.
 
     More information can be found in:
-    - https://en.wikipedia.org/wiki/Autoregressive_conditional_heteroskedasticity#GARCH
     - Generalized Autoregressive Conditional Heteroskedasticity, by Tim Bollerslev
     - Finance Compact Plus Band 1, by Yvonne Seler Zimmerman and Heinz Zimmerman; ISBN: 978-3-907291-31-1
     - Options, Futures & other Derivates, by John C. Hull; ISBN: 0-13-022444-8

@@ -55,16 +55,12 @@ class StatisticsEconometrics:
         least-squares line over the window, its slope, intercept and angle, and the Time Series
         Forecast one period ahead.
 
-        Over every window, a straight line is fitted through the prices by ordinary least
-        squares. Its end point is a moving average that lags less than a simple average, as it
-        follows the trend of the window rather than its middle (Chande and Kroll call it the
-        linear regression indicator), the slope is the trend in price per period, and the Time
-        Series Forecast extends the line by one period. A price above a rising regression line
-        is read as a confirmed uptrend, and the slope turning negative as the trend of the
-        window turning down.
+        A rolling linear regression fits a straight line through the prices of every window by ordinary least squares.
+        Its end point is a moving average that lags less than a simple average, as it follows the trend of the window
+        rather than its middle; Chande and Kroll call it the linear regression indicator. The slope of the line is the
+        trend in price per period, and the Time Series Forecast extends the line by one period.
 
-        The formula is as follows, with time x = 0, ..., window - 1 from the oldest price of the
-        window to the latest:
+        The formula for the Linear Regression is as follows:
 
         - b_1 = sum((x - mean(x)) * (Close - mean(Close))) / sum((x - mean(x))^2)
         - b_0 = mean(Close) - b_1 * mean(x)
@@ -72,9 +68,12 @@ class StatisticsEconometrics:
         - Time Series Forecast = b_0 + b_1 * `window`
         - Angle = arctan(b_1) * 180 / pi
 
-        with the Slope b_1 and the Intercept b_0, the line at the oldest period of the window.
-        The Linear Regression is the line at the latest period, the Time Series Forecast the
-        line one period ahead and the Angle is in degrees.
+        Where x is the time, 0, ..., n - 1 from the oldest price of a window of n prices to the latest, b_1 the Slope
+        and b_0 the Intercept, the line at the oldest period of the window. The Linear Regression is the line at the
+        latest period, the Time Series Forecast the line one period ahead and the Angle is in degrees.
+
+        A price above a rising regression line lies above the trend of the window, and a negative slope means the
+        trend of the window points down.
 
         For more information, see the following sources:
 
@@ -121,6 +120,7 @@ class StatisticsEconometrics:
         - The slope is in price per period and the angle depends on the scale of the prices, so neither compares
           across securities with different share prices; the Correlation Trend Indicator
           (`toolkit.technicals.get_correlation_trend_indicator`) does.
+        - The window is 14 periods by default.
 
         As an example:
 
@@ -181,16 +181,19 @@ class StatisticsEconometrics:
         Calculate the Slope of a price series: the average change in price per period over a
         window.
 
-        The slope is the rise over the run between the price a window ago and the latest price.
+        The slope of a price series is the rise over the run between the price a window ago and the latest price: the
+        average change in price per period over the window. The slope over one period is the change from the previous
+        close.
 
-        The formula is as follows:
+        The formula for the Slope is as follows:
 
         - Slope = (Close - Close(t-window)) / `window`
         - Angle = arctan(Slope) * 180 / pi
 
-        The slope over one period is the change from the previous close. Only the two ends of
-        the window count: the least-squares slope, which uses every price of the window, is the
-        Slope of `get_linear_regression`.
+        Where Close is the latest price, Close(t-window) the price a window ago and the Angle is in degrees.
+
+        Only the two ends of the window count, so a single unusual price at either end moves the slope; the
+        least-squares slope of a linear regression uses every price of the window.
 
         Referenced against:
         - pandas-ta-classic, slope: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/slope.py#L12
@@ -231,6 +234,8 @@ class StatisticsEconometrics:
           gives radians unless asked for degrees).
         - The slope is in price per period, so it does not compare across securities with different share
           prices.
+        - The window is 1 period by default.
+        - Related measures: get_linear_regression.
 
         As an example:
 
@@ -291,25 +296,28 @@ class StatisticsEconometrics:
         together, with the benchmark, another ticker of the Toolkit (or series of the data) or
         another price column of the same ticker, such as the high against the low as in TA-Lib.
 
-        The correlation is +1 when the two series move up and down together in a straight-line
-        relation, -1 when they move in opposite directions and around 0 when they are unrelated.
-        By default it correlates the returns, so it shows whether the moves of two assets go
-        together. On price levels (the adjusted close), two series that both trend have a high
-        correlation even when their daily moves are unrelated, so it then shows whether two
-        prices follow the same course rather than whether their returns are related.
+        The Pearson correlation measures how closely two series move together in a straight-line relation. It is +1
+        when the two series move up and down together, -1 when they move in opposite directions and around 0 when they
+        are unrelated. A series can be correlated with the benchmark, another ticker or another price column of the
+        same ticker, such as the high against the low.
 
-        The formula is as follows:
+        The formula for the Correlation is as follows:
 
         - Correlation = Covariance(X, Y) / (StdDev(X) * StdDev(Y))
 
-        with X the `column` series of each asset and Y that of `against`, over the whole sample
-        or over every rolling window.
+        Where X is the series of each asset and Y the series it is compared with, over the whole sample or over every
+        rolling window.
 
-        With `lags`, it is the cross-correlation, the correlation with `against` shifted
-        forward or back, which shows which of the two leads:
+        The cross-correlation is the correlation with the other series shifted forward or back, which shows which of
+        the two leads:
 
         - ρ(k) = Corr(Xₜ, Yₜ₊ₖ) for k = -`lags`..`lags`, over the dates where both exist; a large ρ(k)
           at a positive k means the asset moves first and `against` follows k periods later
+
+        By default the correlation is that of the returns, so it shows whether the moves of two assets go together. On
+        price levels (the adjusted close), two series that both trend have a high correlation even when their daily
+        moves are unrelated, so it then shows whether two prices follow the same course rather than whether their
+        returns are related.
 
         For more information, see the following sources:
 
@@ -368,6 +376,8 @@ class StatisticsEconometrics:
           series as given; TA-Lib's default compares the high with the low.
         - A window in which either series is flat has no correlation and is missing, where TA-Lib and pandas-ta-
           classic give 0.
+        - X is the column series (Return by default) of each asset and Y that of against; the cross-correlation
+          applies with lags.
 
         As an example:
 
@@ -487,11 +497,11 @@ class StatisticsEconometrics:
         Calculate the Percentile of a series: the value below which a given share of the
         observations lies, by default the median (0.5), such as the upper quartile (0.75).
 
-        The rolling median is a moving average that a single outlier, such as one day with a
-        spike, does not pull along, as it depends only on the order of the prices.
+        A percentile of a series is the value below which a given share of its observations lies: the 0.5 percentile
+        is the median and the 0.75 percentile the upper quartile. The rolling median is a moving average that a single
+        outlier, such as one day with a spike, does not pull along, as it depends only on the order of the prices.
 
-        The formula is as follows, per method, with n the number of observations of the whole
-        sample or of the rolling window:
+        The formula for the Percentile is as follows:
 
         - Position = `percentile` * (n - 1)
         - Linear = y_j + (Position - j) * (y_{j+1} - y_j)
@@ -499,10 +509,10 @@ class StatisticsEconometrics:
         - Nearest Rank = y_{k-1}
         - where k = ceil(`percentile` * n)
 
-        with y_0 <= ... <= y_(n - 1) the sorted values, positions counted from 0. Linear
-        interpolates between the two values around the position (Hyndman and Fan's definition
-        7); the 0.5 percentile is the median, the middle value or the mean of the two middle
-        values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
+        Where n is the number of observations of the whole sample or of the rolling window and y_0 <= ... <= y_(n - 1)
+        are the sorted values, positions counted from 0. Linear interpolates between the two values around the
+        position (Hyndman and Fan's definition 7); the 0.5 percentile is then the median, the middle value or the mean
+        of the two middle values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
 
         For more information, see the following sources:
 
@@ -517,8 +527,8 @@ class StatisticsEconometrics:
         - pandas-ta-classic, median: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/median.py#L12
         - finta, SMM: https://github.com/peerchemist/finta/blob/v0.25/finta/finta.py#L13
 
-        Also known as: PERCENTILE, MEDIAN, quantile, rolling quantile, moving percentile, moving median, simple
-        moving median, SMM.
+        Also known as: PERCENTILE, MEDIAN, quantile, rolling quantile, moving percentile, moving median, simple moving
+        median, SMM.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -559,6 +569,7 @@ class StatisticsEconometrics:
           quantile. The linear 0.5 percentile, the median, agrees with TA-Lib's MEDIAN, pandas-ta-classic's median
           and finta's SMM (whose default window is 9).
         - The percentile is a decimal (0.5 is the median) where TA-Lib takes a percentage.
+        - The percentile is 0.5 and the method the linear interpolation by default.
 
         As an example:
 
@@ -618,17 +629,18 @@ class StatisticsEconometrics:
         Calculate the Percent Rank of a price series: the share of the earlier prices that are
         lower than the latest price, over the full history or a rolling window.
 
-        A Percent Rank of 1 means the price is above every earlier price, a new high for the
-        window, and 0 that it is at or below all of them. It ranks the price within its history,
-        and Connors uses it in ConnorsRSI to rank the latest return.
+        The Percent Rank of a price is the share of the earlier prices that are lower than it, which ranks the price
+        within its history. A Percent Rank of 1 means the price is above every earlier price, a new high for the
+        window, and 0 that it is at or below all of them. Connors uses it in ConnorsRSI to rank the latest return.
 
-        The formula is as follows:
+        The formula for the Percent Rank is as follows:
 
         - Percent Rank = sum(i=1..`window`, I_i) / `window`
         - I_i = 1 if Close(t - i) < Close(t)
         - I_i = 0 if Close(t - i) >= Close(t)
 
-        with `window` = n - 1, every earlier observation, over the full history.
+        Where Close(t) is the latest price and the window holds the earlier prices it is compared with: every earlier
+        observation (n - 1 of them) over the full history, or the prices of the rolling window.
 
         For more information, see the following sources:
 
@@ -734,16 +746,18 @@ class StatisticsEconometrics:
         Calculate the Z-Score of a price series: the number of standard deviations the latest
         price lies above or below its average, over the full history or a rolling window.
 
-        A rolling Z-Score of 2 puts the price two standard deviations above its average of the
-        window, on the upper Bollinger Band of the same window measured with the sample standard
-        deviation. Mean-reversion strategies read large absolute values as stretched prices.
+        The Z-Score of a price is the number of standard deviations it lies above or below its average. A rolling
+        Z-Score of 2 puts the price two standard deviations above its average of the window, on the upper Bollinger
+        Band of the same window measured with the sample standard deviation.
 
-        The formula is as follows:
+        The formula for the Z-Score is as follows:
 
         - Z-Score = (Close - Mean(Close)) / StdDev(Close)
 
-        with the mean and the sample standard deviation (ddof=1) of the full history or of every
-        rolling window.
+        Where Mean(Close) and StdDev(Close) are the mean and the sample standard deviation (ddof=1) of the full
+        history or of every rolling window.
+
+        A large absolute value marks a price far from its average.
 
         Referenced against:
         - pandas-ta-classic, zscore: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/zscore.py#L12
@@ -843,16 +857,16 @@ class StatisticsEconometrics:
         Calculate the Mean Absolute Deviation of a price series: the average distance of the
         prices from their mean, over the full history or a rolling window.
 
-        It measures the dispersion of the prices like the standard deviation, but without
-        squaring the deviations, so a single large deviation weighs less. Lambert's Commodity
-        Channel Index divides by it.
+        The Mean Absolute Deviation of a price series is the average distance of the prices from their mean. It
+        measures the dispersion of the prices like the standard deviation, but without squaring the deviations, so a
+        single large deviation weighs less. Lambert's Commodity Channel Index divides by it.
 
-        The formula is as follows:
+        The formula for the Mean Absolute Deviation is as follows:
 
         - Mean Absolute Deviation = sum(i=0..n-1, abs(Close(t - i) - mean(Close))) / n
 
-        with n the number of observations of the full history or of the rolling window, and
-        the average of those same observations.
+        Where n is the number of observations of the full history or of the rolling window, and mean(Close) the
+        average of those same observations.
 
         For more information, see the following sources:
 
@@ -962,19 +976,19 @@ class StatisticsEconometrics:
         Calculate the Standard Error of the mean of a price series: how uncertain the average
         price is as an estimate of the mean, over the full history or a rolling window.
 
-        The standard error is the standard deviation divided by the square root of the number
-        of observations.
+        The standard error of the mean measures how uncertain the average of a series is as an estimate of its true
+        mean. It is the standard deviation divided by the square root of the number of observations, so it shrinks as
+        more observations are averaged.
 
-        For a rolling window it is the uncertainty of the moving average as an estimate of the
-        mean price of the window: the moving average plus and minus two standard errors spans
-        roughly where that mean lies.
-
-        The formula is as follows:
+        The formula for the Standard Error is as follows:
 
         - Standard Error = StdDev(Close) / sqrt(n)
 
-        with the sample standard deviation (ddof=1) and n the number of observations of the
-        full history or of the rolling window.
+        Where StdDev(Close) is the sample standard deviation (ddof=1) and n the number of observations of the full
+        history or of the rolling window.
+
+        For a rolling window it is the uncertainty of the moving average as an estimate of the mean price of the
+        window: the moving average plus and minus two standard errors spans roughly where that mean lies.
 
         Referenced against:
         - pandas-ta-classic, stderr: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/stderr.py#L12
@@ -1102,8 +1116,8 @@ class StatisticsEconometrics:
         information theory (Shannon, 1948) and from the study of physiological signals such as heart rate and EEG, where
         they tell regular rhythms from irregular ones; López de Prado (2018) applies them to financial series as
         features of how much structure the returns hold. They differ in what they count: matching stretches of values,
-        the order of values, the spread of the power spectrum, or the symbols of encoded returns. On daily returns,
-        which are close to noise, most entropies sit near their maximum, so they are of most use to compare assets or
+        the order of values, the spread of the power spectrum, or the symbols of encoded returns. On returns that are
+        close to noise, the entropies sit near their maximum, so they are of most use to compare assets or
         periods with each other, such as a rolling value over time, rather than as an absolute level.
 
         The Sample Entropy (SampEn) of Richman and Moorman (2000) is the negative logarithm of the conditional
@@ -1131,8 +1145,8 @@ class StatisticsEconometrics:
         no two templates match, as in a very short series, it is undefined.
 
         The Approximate Entropy (ApEn) of Pincus (1991) is the average logarithmic likelihood that stretches of m values
-        that are alike stay alike at the next value. It was the first regularity statistic built for the short and noisy
-        series of clinical data, where the entropies of dynamical systems theory need far more observations.
+        that are alike stay alike at the next value. It was built for the short and noisy series of clinical data, where
+        the entropies of dynamical systems theory need far more observations.
 
         The formula for the Approximate Entropy first sets the tolerance r, a multiple c of the sample standard
         deviation of the series x (c is 0.2 by default):
@@ -1552,20 +1566,22 @@ class StatisticsEconometrics:
         returns: the number of new patterns needed to write the series down, over the full
         history or a rolling window.
 
-        The returns are encoded into symbols (by default 1 for a rise and 0 for a fall) and
-        parsed from the start into phrases, each the longest stretch that can be copied from
-        earlier in the series plus one new symbol. A series that repeats itself needs few
-        phrases, a random one many. Normalized, the complexity approaches 1 for independent,
-        equally likely symbols and falls towards 0 for a regular series, so on daily returns it
-        is mostly close to 1 and of use to compare assets or periods with each other.
+        The Lempel-Ziv Complexity of a series counts the number of new patterns needed to write it down. The series,
+        by default the direction of the returns, is encoded into symbols (1 for a rise and 0 for a fall) and parsed
+        from the start into phrases, each the longest stretch that can be copied from earlier in the series plus one
+        new symbol. A series that repeats itself needs few phrases, a random one many.
 
-        The formula is as follows:
+        The formula for the normalized Lempel-Ziv Complexity is as follows:
 
         - Normalized c(N) = c(N) * log_k(N) / N
 
-        with c(N) the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols and
-        k the number of possible symbols: 2 for the binary encoding, the number of bins for
-        the quantile encoding and the number of distinct symbols for the sigma encoding.
+        Where c(N) is the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols and k the number of
+        possible symbols: 2 for the binary encoding, the number of bins for the quantile encoding and the number of
+        distinct symbols for the sigma encoding.
+
+        Normalized, the complexity approaches 1 for independent, equally likely symbols and falls towards 0 for a
+        regular series, so on returns that are close to noise it is close to 1 and of use to compare assets or periods
+        with each other.
 
         For more information, see the following sources:
 
@@ -1617,7 +1633,7 @@ class StatisticsEconometrics:
         - Each asset is measured over the dates it has a value. With `rolling`, the first value
           needs a full window of data from the start date.
         - It equals antropy's lziv_complexity of the same symbols; antropy leaves the encoding to
-          the user (often above or below the median, which for returns is close to the sign).
+          the user (such as above or below the median, which for returns is close to the sign).
 
         As an example:
 
@@ -1683,22 +1699,23 @@ class StatisticsEconometrics:
         Mobility and Complexity, and the number of times it crosses zero, over the full history
         or a rolling window.
 
-        The Activity is the variance. The Mobility, the standard deviation of the changes
-        relative to that of the series, is a mean frequency: it is about Sqrt(2) = 1.41 for
-        independent returns, lower when returns persist and higher when they alternate. The
-        Complexity compares the Mobility of the changes with that of the series and grows as
-        the series looks less like a single smooth wave. The Zero Crossings count how often the
-        returns change sign.
+        The Hjorth parameters describe a series, by default the returns, with three numbers that Hjorth (1970)
+        introduced for EEG signals: its Activity, Mobility and Complexity. The Activity is the variance. The Mobility,
+        the standard deviation of the changes relative to that of the series, is a mean frequency. The Complexity
+        compares the Mobility of the changes with that of the series and grows as the series looks less like a single
+        smooth wave. The Zero Crossings count how often the series changes sign.
 
-        The formula is as follows:
+        The formula for the Hjorth parameters is as follows:
 
         - Activity = var(x)
         - Mobility = sqrt(var(D_1) / var(x))
         - Complexity = sqrt(var(D_2) / var(D_1)) / Mobility
 
-        with D_1 the first and D_2 the second differences of x and var the sample variance
-        (ddof=1). The Zero Crossings are the number of sign changes of x, values of exactly 0
-        skipped.
+        Where x is the series, D_1 its first and D_2 its second differences and var the sample variance (ddof=1). The
+        Zero Crossings are the number of sign changes of x, values of exactly 0 skipped.
+
+        The Mobility is about Sqrt(2) = 1.41 for independent returns, lower when returns persist and higher when they
+        alternate.
 
         For more information, see the following sources:
 
@@ -1798,7 +1815,8 @@ class StatisticsEconometrics:
 
         The spectral density splits the variance of a series over frequencies, from slow cycles (a frequency near 0) to
         the fastest one that can be seen, a cycle of two periods (0.5). A frequency f is a cycle of 1 / f periods: 0.25
-        on quarterly data is a yearly season, and 0.02 to 0.17 on quarterly data the business cycle of 1.5 to 12 years.
+        on quarterly data is a yearly season, and 0.03 to 0.17 on quarterly data the business cycle of 1.5 to 8 years
+        (6 to 32 quarters, Baxter and King, 1999).
         Returns without memory have a flat density, as white noise has the same power at every frequency; a peak at a
         frequency shows a cycle, and a density that rises towards 0 shows persistence. Where the autocorrelation
         function shows the dependence of a series lag by lag, the spectral density shows it cycle by cycle.
@@ -1847,6 +1865,8 @@ class StatisticsEconometrics:
         - Periodogram, Welch Method: Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
         - Periodogram: Schuster, A. (1898). "On the investigation of hidden periodicities with application to a supposed
         26 day period of meteorological phenomena." Terrestrial Magnetism, 3(1), 13-41.
+        - Periodogram, Welch Method: Baxter, M. and King, R.G. (1999). "Measuring Business Cycles: Approximate
+        Band-Pass Filters for Economic Time Series." The Review of Economics and Statistics, 81(4), 575-593.
         - Welch Method: Welch, P.D. (1967). "The use of fast Fourier transform for the estimation of power spectra: A
         method based on time averaging over short, modified periodograms." IEEE Transactions on Audio and
         Electroacoustics, 15(2), 70-73.
@@ -1954,36 +1974,38 @@ class StatisticsEconometrics:
         Calculate the coherence and phase of every series with another: how strongly the two move
         together at each cycle length, a correlation per frequency, and which one leads.
 
-        Two series can be unrelated from day to day and still share their slow cycles, or the
-        other way around; the coherence separates the two. It is near 1 at the frequencies where
-        one series is a linear filter of the other (the same cycle, possibly shifted) and near 0
-        where they are unrelated. The phase is the shift of the shared cycle: a negative phase at
-        frequency f means the other series lags by -Phase / (2πf) periods.
+        The coherence of two series is a correlation per frequency: how strongly they move together at each cycle
+        length. Two series can be unrelated from day to day and still share their slow cycles, or the other way
+        around; the coherence separates the two. The phase is the shift of the shared cycle, which shows which of the
+        two leads.
 
-        The formula is as follows:
+        The formula for the Coherence is as follows:
 
         - S_xy(f_k) = 2 / (S * sum(w_t^2)) * sum(s=1..S, Conj(X_s(f_k)) * Y_s(f_k))
         - Coherence(f) = abs(S_xy(f))^2 / (S_xx(f) * S_yy(f))
         - Phase(f) = Arg(S_xy(f))
 
-        with S_xx, S_yy and S_xy Welch's (1967) estimates of the spectral densities of x (the
-        series, `column`, Return by default) and y (the series it is compared with) and of
-        their cross-spectrum, over the S segments of L values (`segment_length`) that overlap
-        by half, each with its mean removed and tapered by a Hann window w_t; Conj is the
-        complex conjugate. The coherence lies between 0 and 1 and the phase, the angle Arg of
-        the cross-spectrum, is in radians between -pi and pi.
+        Where S_xx, S_yy and S_xy are Welch's (1967) estimates of the spectral densities of x (the series) and y (the
+        series it is compared with) and of their cross-spectrum, over the S segments of L values that overlap by half,
+        each with its mean removed and tapered by a Hann window w_t. X_s and Y_s are the Fourier transforms of segment
+        s and Conj is the complex conjugate.
 
-        A single segment always gives a coherence of 1, so the default segment is 256 values or,
-        for a shorter sample, half of it (three segments).
+        The coherence lies between 0 and 1: near 1 at the frequencies where one series is a linear filter of the other
+        (the same cycle, possibly shifted) and near 0 where they are unrelated. The phase, the angle Arg of the
+        cross-spectrum, is in radians between -pi and pi, and a negative phase at frequency f means the other series
+        lags by -Phase / (2πf) periods.
 
         For more information, see the following sources:
 
         - Granger, C.W.J. and Hatanaka, M. (1964). "Spectral Analysis of Economic Time Series."
           Princeton University Press.
         - Priestley, M.B. (1981). "Spectral Analysis and Time Series." Academic Press.
+        - Welch, P.D. (1967). "The use of fast Fourier transform for the estimation of power spectra: A method based
+          on time averaging over short, modified periodograms." IEEE Transactions on Audio and Electroacoustics,
+          15(2), 70-73.
 
-        Also known as: spectral coherence, coherency, squared coherence, cross-spectrum,
-        cross-spectral analysis, phase spectrum, lead-lag by frequency.
+        Also known as: spectral coherence, coherency, squared coherence, cross-spectrum, cross-spectral analysis,
+        phase spectrum, lead-lag by frequency.
 
         Referenced against:
         - scipy, signal.coherence: https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.coherence.html
@@ -2010,6 +2032,11 @@ class StatisticsEconometrics:
         Returns:
             pd.DataFrame: Per asset the Coherence and Phase with the series it is compared with,
             per frequency (cycles per period, from 0 to 0.5), over the dates both have.
+
+        Notes:
+        - x is the column series (Return by default) and L is segment_length. A single segment always gives a
+          coherence of 1, so the default segment is 256 values or, for a shorter sample, half of it (three segments).
+        - Related measures: get_spectral_density.
 
         As an example:
 

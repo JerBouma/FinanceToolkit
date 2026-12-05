@@ -133,41 +133,28 @@ class CommoditiesEconomics:
         Get the futures curve of a commodity from Yahoo Finance: the daily closing (settlement) price of each of its
         nearest dated contracts, the price the market sets for delivery in each month.
 
-        The contracts run from the current month on, such as Crude Oil's December 2026 and January 2027 contracts,
-        rather than a single continuous or spot price.
+        A futures curve shows the prices the market sets today for delivery of a commodity in each of the coming months.
+        Each point is the daily closing (settlement) price of one dated contract, such as crude oil's December 2026 and
+        January 2027 contracts, rather than a single continuous or spot price. The prices come from Yahoo Finance.
 
-        This is what a Schwartz-Smith (2000) two-factor commodity price model needs
-        to back out the convenience-yield term structure under the risk-neutral (Q)
-        measure -- the curve's shape (contango or backwardation) at each point in
-        time is exactly what a single spot price series cannot reveal.
+        The shape of the curve, contango or backwardation, is what a single spot price series cannot reveal. It is what a
+        Schwartz-Smith (2000) two-factor commodity price model needs to back out the term structure of the convenience
+        yield under the risk-neutral (Q) measure.
 
-        Not every commodity has a listed contract for every calendar month (grains
-        in particular only trade specific delivery months), and the contracts of the
-        first months may already have expired (for crude oil the current month's
-        contract and, late in the month, the next month's). Those months are skipped and
-        later months are tried instead, until the requested number of contracts is found.
+        For more information, see the following paper:
 
-        By default the columns are the contracts listed today, so a past date shows how
-        those contracts traded then, not the curve as it stood that day. With the
-        generic curve the columns are the positions on each day's curve instead:
-        the front (the nearest contract that has not expired on that day), +1, +2 and so on,
-        rolling to the next contract the day after the front's last trading day (the
-        generic or nearby series, CL1, CL2, ... in Bloomberg notation). A position is a
-        rank on the curve, not a constant maturity: the front's time to expiry shortens
-        each day and jumps at the roll, as no price is interpolated. The last trading days
-        follow the CME Group contract specifications on the US exchange calendar.
+        - Schwartz, E. and Smith, J. E. (2000). "Short-Term Variations and Long-Term Dynamics in Commodity Prices."
+          Management Science, 46(7), 893-911.
 
-        Yahoo Finance only publishes the contracts that still trade: a contract's history
-        disappears once it expires, and no free source publishes it (FinancialModelingPrep
-        has the continuous front contract only). On a past date the positions of the
-        contracts that have expired since are therefore NaN rather than filled with
-        another contract: for crude oil on 2026-09-15 the front (October 2026) and +1
-        (November 2026) are NaN and +2 is the December 2026 contract. The further back the
-        date, the more positions are NaN, until none is left about as many months back as there are contracts.
+        The curve can be read in two ways. By default each column is a contract listed today, so a past date shows how
+        those contracts traded then, not the curve as it stood that day. The generic curve instead takes the positions on
+        each day's curve: the front (the nearest contract that has not expired on that day), +1, +2 and so on, rolling to
+        the next contract the day after the front's last trading day. These are the generic or nearby series, CL1, CL2
+        and so on in Bloomberg notation. A position is a rank on the curve, not a constant maturity: the front's time to
+        expiry shortens each day and jumps at the roll, as no price is interpolated.
 
-        With growth the change is that of each column over the lag in trading days: of a
-        contract, or with the generic curve of a position, which compares two contracts
-        across a roll.
+        The growth is the change of each column over the lag in trading days: that of a contract or, on the generic
+        curve, that of a position, which compares two contracts across a roll.
 
         Also known as: futures term structure, forward curve, generic futures, nearby
         futures.
@@ -208,6 +195,19 @@ class CommoditiesEconomics:
             generic one column per position ("Front", "+1", ...). Columns are NaN
             outside the date range the contract actually traded in. With a list of
             commodities (or none given), the columns are the commodity and the contract.
+
+        Notes:
+        - Not every commodity has a listed contract for every calendar month (grains in particular only trade
+          specific delivery months), and the contracts of the first months may already have expired (for crude oil
+          the current month's contract and, late in the month, the next month's). Those months are skipped and later
+          months are tried instead, until the requested number of contracts is found.
+        - The last trading days follow the CME Group contract specifications on the US exchange calendar.
+        - Yahoo Finance only publishes the contracts that still trade: a contract's history disappears once it
+          expires, and no free source publishes it (FinancialModelingPrep has the continuous front contract only). On
+          a past date the positions of the contracts that have expired since are therefore NaN rather than filled with
+          another contract: for crude oil on 2026-09-15 the front (October 2026) and +1 (November 2026) are NaN and +2
+          is the December 2026 contract. The further back the date, the more positions are NaN, until none is left
+          about as many months back as there are contracts.
 
         As an example:
 
@@ -281,13 +281,15 @@ class CommoditiesEconomics:
         or flat, with the 12-month calendar spread, the annualised roll yield and the return of rolling the front into
         the next contract.
 
-        Next to the front contract, the calendar spread compares it with the last contract of the 12-month strip that
-        starts with it, in price and in percent.
+        The term structure of a commodity futures curve is the way its prices change with the delivery date. A curve is
+        in backwardation when the nearer contracts are more expensive than the later ones, in contango when they are
+        cheaper, and flat in between. The shape tells what a long position earns from rolling its contracts, apart from
+        any change in the price itself.
 
-        The far contract is the furthest one delivering less than 12 months after the
-        front: for a December 2026 front of a monthly listed commodity (crude oil, natural
-        gas, the metals) the November 2027 contract, 11 months later, and for corn's
-        December 2026 front the September 2027 contract, 9 months later.
+        The front contract is compared with the far contract, the furthest one delivering less than 12 months after the
+        front: the last contract of the 12-month strip that starts with it. For a December 2026 front of a monthly listed
+        commodity (crude oil, natural gas, the metals) that is the November 2027 contract, 11 months later, and for
+        corn's December 2026 front the September 2027 contract, 9 months later.
 
         The formula is as follows, with Months the months between the front and the far contract:
 
@@ -296,19 +298,18 @@ class CommoditiesEconomics:
         - Roll Yield = ln(Front / Far) * 12 / Months
         - Roll Return = Front / Next - 1
 
-        The spread follows the exchange quote of a calendar spread, nearby minus deferred,
-        so it is positive in backwardation, and its widest backwardation is its maximum.
-        The slope is the percentage the far contract lies above the front (negative in
-        backwardation). The roll yield is the annualised log basis of Fama and French
-        (1987) and Szymanowska, De Roon, Nijman and Van den Goorbergh (2014): the
-        continuously compounded yearly return a long position earns from the shape of the
-        curve alone, positive in backwardation and negative in contango, with Months the
-        months between both delivery months. The roll return is the simple return of one
-        roll, not annualised (Erb and Harvey, 2006): what a long position earns by selling
-        the front and buying the next contract when the curve keeps its shape until the next
-        contract becomes the front, positive in backwardation and negative in contango. It
-        covers the months between the front and the next contract (one for crude oil, two or
-        three for corn and the other grains).
+        The spread follows the exchange quote of a calendar spread, nearby minus deferred, so it is positive in
+        backwardation and its widest backwardation is its maximum. The slope is the percentage the far contract lies
+        above the front, negative in backwardation.
+
+        The roll yield is the annualised log basis of Fama and French (1987) and Szymanowska, De Roon, Nijman and Van den
+        Goorbergh (2014): the continuously compounded yearly return a long position earns from the shape of the curve
+        alone, positive in backwardation and negative in contango.
+
+        The roll return is the simple return of one roll, not annualised (Erb and Harvey, 2006): what a long position
+        earns by selling the front and buying the next contract when the curve keeps its shape until the next contract
+        becomes the front. It is positive in backwardation and negative in contango, and covers the months between the
+        front and the next contract (one for crude oil, two or three for corn and the other grains).
 
         For more information, see the following papers:
 
@@ -319,14 +320,10 @@ class CommoditiesEconomics:
         - Szymanowska, M., De Roon, F., Nijman, T., and Van den Goorbergh, R. (2014). "An
           Anatomy of Commodity Futures Risk Premia." Journal of Finance, 69(1), 453-482.
 
-        By default the front of each day is the nearest contract that had not expired on
-        that day (see the generic curve of get_commodity_forward_curve), so the
-        spread is a time series of the curve as it stood each day. Yahoo Finance drops a
-        contract once it expires, so on the days whose front has expired since, Front, the
-        Spread, Slope, Roll Yield and Roll Return are NaN while Front Contract names the contract.
-        Without the generic curve, today's front and far contract are taken on every day
-        (e.g. December 2026 against November 2027 for crude oil): a fixed calendar spread
-        with its full history.
+        By default the front of each day is the nearest contract that had not expired on that day (see the generic curve
+        of get_commodity_forward_curve), so the spread is a time series of the curve as it stood each day. Without the
+        generic curve, today's front and far contract are taken on every day (December 2026 against November 2027 for
+        crude oil): a fixed calendar spread with its full history.
 
         Also known as: calendar spread, roll yield, roll return, carry, basis, backwardation, contango.
 
@@ -353,6 +350,10 @@ class CommoditiesEconomics:
             and far contract, the Spread, Slope, Roll Yield and Roll Return (decimals) and the Structure ("Backwardation", "Contango" or "Flat" when
             the front and far contract trade at the same price). With a list
             of commodities (or none given), the columns are the commodity and the field.
+
+        Notes:
+        - Yahoo Finance drops a contract once it expires, so on the days whose front has expired since, Front, the
+          Spread, Slope, Roll Yield and Roll Return are NaN while Front Contract names the contract.
 
         As an example:
 

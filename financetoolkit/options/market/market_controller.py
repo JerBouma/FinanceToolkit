@@ -321,12 +321,16 @@ class MarketOptions:
     ) -> pd.DataFrame:
         """
         Calculate the put-call ratio of every expiry, by volume and by open interest:
-        how many puts are traded or held per call, which is usually read as hedging
-        demand or bearish sentiment when above one.
+        how many puts are traded or held per call, above one when more puts than calls
+        are traded or held.
 
-        The ratio is the number of puts divided by the number of calls, and an unusually
-        low ratio is read as complacency. The volume ratio reflects today's trading; the
-        open interest ratio the positions that remain.
+        The put-call ratio compares the number of put options on an underlying with the number of call options.
+        Puts gain when the price falls and calls when it rises, so the ratio shows how investors position around a
+        stock: a ratio above one means more puts than calls, so more positions that gain from or protect against a
+        fall, and a ratio below one the other way round.
+
+        The ratio is the number of puts divided by the number of calls. By volume it reflects today's trading, by
+        open interest the positions that remain.
 
         Also known as: PCR, put/call ratio, options sentiment.
 
@@ -412,10 +416,15 @@ class MarketOptions:
         Calculate the max pain strike of every expiry: the expiry price at which the
         options outstanding would pay their holders the least, the sum over every call of
         open interest times max(price - strike, 0) and over every put of open interest
-        times max(strike - price, 0) being smallest. Option writers, often market makers,
-        profit most there, and some traders expect the price to drift towards it as the
-        expiry nears; the evidence for that is mixed, so it is best read as a description
-        of where open interest is concentrated.
+        times max(strike - price, 0) being smallest.
+
+        Max pain is the price at which the options on a stock would expire with the least value to their holders.
+        At expiration a call pays the amount by which the price exceeds its strike and a put the amount by which it
+        falls short of it. Weighted by the open interest, these payouts add up to what all option holders receive
+        at a given expiry price, and the max pain strike is the price where that sum is smallest.
+
+        Option writers pay out the least there, and some traders expect the price to drift towards it as the expiry
+        nears. It is best read as a description of where open interest is concentrated.
 
         Also known as: max pain theory, option pain, maximum pain.
 
@@ -480,11 +489,23 @@ class MarketOptions:
         """
         Calculate the dealer gamma exposure (GEX): the dollar value of shares market makers
         would have to buy or sell for every 1% move in the underlying to keep their option
-        books delta-neutral. Following the common convention, dealers are assumed long the
-        calls and short the puts that investors trade. The exposure is positive for calls and negative for puts,
-        summed over strikes and expiries, with 100 shares per contract and a 1% move. The formula is as follows:
+        books delta-neutral.
+
+        Gamma exposure (GEX) estimates how much stock the market makers who take the other side of option trades
+        must buy or sell to stay hedged. A market maker hedges the options it holds with shares, and as the price
+        moves the delta of each option changes by its gamma, so the hedge has to be adjusted. Summed over strikes
+        and expiries and weighted by the open interest, this gives the dollar value of shares the dealers would
+        trade for a 1% move in the underlying.
+
+        Following SqueezeMetrics (2017), dealers are assumed long the calls and short the puts that investors
+        trade, so the exposure is positive for calls and negative for puts.
+
+        The formula for the gamma exposure is as follows:
 
             - Gamma Exposure = Gamma * Open Interest * 100 * Price^2 * 0.01
+
+        Where Gamma is the gamma of each option, 100 the number of shares per contract, Price the price of the
+        underlying and 0.01 the 1% move.
 
         With positive exposure dealers buy dips and sell rallies, which dampens volatility;
         with negative exposure they trade in the direction of the move and amplify it. The
@@ -493,8 +514,6 @@ class MarketOptions:
         For more information, see the following sources:
 
         - SqueezeMetrics (2017). "Gamma Exposure (GEX)." White paper.
-        - Perfiliev, S. (2021). "How to Calculate Gamma Exposure (GEX) and Zero Gamma
-          Level." https://perfiliev.com/blog/how-to-calculate-gamma-exposure-and-zero-gamma-level/
 
         Also known as: GEX, dealer gamma, gamma positioning, net gamma.
 
@@ -624,9 +643,16 @@ class MarketOptions:
         """
         Calculate the term structure of implied volatility: the at-the-money implied
         volatility of every expiry, interpolated at the current price and averaged over
-        calls and puts. Normally longer expiries carry a higher volatility (contango); an
-        inverted curve, with short-dated options dearer than long-dated ones, shows that
-        the market expects turbulence soon, as around earnings or in a sell-off.
+        calls and puts.
+
+        The term structure of implied volatility shows how the volatility the options market prices in changes with
+        the time to expiration. Taking the at-the-money volatility of each expiry, averaged over calls and puts,
+        leaves out the effect of the strike, so the curve shows how much movement the market expects over each
+        horizon.
+
+        A curve in which longer expiries carry a higher volatility is in contango. An inverted curve, with
+        short-dated options dearer than long-dated ones, shows that the market expects more movement soon than
+        later.
 
         Also known as: volatility term structure, IV curve, volatility curve.
 
@@ -712,34 +738,28 @@ class MarketOptions:
         """
         Calculate the volatility skew of every expiry: how much more the market pays for
         downside than for upside protection (the risk reversal) and how much both tails cost
-        relative to the centre (the butterfly), from the 25-delta and 10-delta options, the
-        standard way to compare skew across underlyings and dates.
+        relative to the centre (the butterfly), from the 25-delta and 10-delta options, so
+        skew compares across underlyings and dates.
 
-        The formula for each delta Δ (25 for 0.25) is as follows, with IV_Call(Δ) and IV_Put(Δ) the implied
-        volatility of the Δ-delta call and put and ATM IV the at-the-money volatility:
+        The volatility skew describes how implied volatility differs across the strikes of one expiry. Measuring it
+        at a fixed delta rather than at a fixed strike makes it comparable across underlyings and dates. Two
+        measures summarise it: the risk reversal, how much more the market pays for downside than for upside
+        protection, and the butterfly, how much both tails cost relative to the centre.
+
+        The formula for the risk reversal and the butterfly at each delta is as follows:
 
         - Risk Reversal(Delta) = IV_Call(Delta) - IV_Put(Delta)
         - Butterfly(Delta) = (IV_Call(Delta) + IV_Put(Delta)) / 2 - ATM IV
 
-        Risk Reversal(Δ) and Butterfly(Δ) are the Δ-Delta Risk Reversal and Butterfly columns.
+        Where Delta is the delta of the options (25 for 0.25), IV_Call(Delta) and IV_Put(Delta) the implied
+        volatility of the call and the put with that delta and ATM IV the at-the-money volatility.
 
         For equities the risk reversal is usually negative: out-of-the-money puts are
-        dearer than calls because investors pay for crash protection. A more negative risk
+        dearer than calls. A more negative risk
         reversal means more fear of a fall; the butterfly measures how much both tails cost
         relative to the centre. The 10-delta options lie further in the tails, so their risk
         reversal and butterfly show the price of crash and tail protection that the
         25-delta options only partly reflect.
-
-        The implied volatility of each option is solved from its mid price with the
-        Black-Scholes formula, the continuously compounded risk free rate and dividend yield,
-        as get_implied_volatility does, so the skew agrees with get_implied_volatility of the
-        same chain. Where the price admits no solution (no quote, or a price outside the
-        no-arbitrage bounds) the implied volatility Yahoo Finance quotes is used. The delta of
-        each option is its Black-Scholes spot delta, e^(-qT) N(d1) for a call and -e^(-qT)
-        N(-d1) for a put, from that implied volatility, and the volatility at exactly the
-        delta is interpolated linearly in delta between the quoted strikes around it (not
-        from a fitted smile). The at-the-money volatility is that of calls and puts
-        interpolated at the stock price and averaged.
 
         For more information, see the following books:
 
@@ -778,6 +798,15 @@ class MarketOptions:
           today: a warning is logged when the history ends more than 5 days before today.
         - A delta that the quoted strikes of an expiry do not reach (often 10 delta on the
           nearest expiries, which list few far out-of-the-money strikes) is NaN.
+        - Risk Reversal(Delta) and Butterfly(Delta) are the Delta-Delta Risk Reversal and Butterfly columns.
+        - The implied volatility of each option is solved from its mid price with the Black-Scholes formula, the
+          continuously compounded risk free rate and dividend yield, as get_implied_volatility does, so the skew
+          agrees with get_implied_volatility of the same chain. Where the price admits no solution (no quote, or a
+          price outside the no-arbitrage bounds) the implied volatility Yahoo Finance quotes is used. The delta of
+          each option is its Black-Scholes spot delta, e^(-qT) N(d1) for a call and -e^(-qT) N(-d1) for a put, from
+          that implied volatility, and the volatility at exactly the delta is interpolated linearly in delta between
+          the quoted strikes around it (not from a fitted smile). The at-the-money volatility is that of calls and
+          puts interpolated at the stock price and averaged.
 
         As an example:
 
@@ -823,20 +852,26 @@ class MarketOptions:
         Calculate the move the options market expects up to every expiry: the size of
         the move, in either direction, that the price of the at-the-money straddle
         (buying the call and the put at the strike closest to the current price) prices
-        in. The formula is as follows:
+        in.
+
+        The implied move is the size of the price move, in either direction, that the options market expects up to
+        an expiry. It is read from the at-the-money straddle, buying the call and the put at the strike closest to
+        the current price. The straddle pays the absolute move, so its price is the market's expected size of the
+        move, regardless of direction.
+
+        The formula for the implied move is as follows:
 
             - Implied Move = (Call Price + Put Price) / Stock Price
             - Upper Range = Stock Price + Straddle Price
             - Lower Range = Stock Price - Straddle Price
             - Bid Ask Spread = (Call Ask - Call Bid + Put Ask - Put Bid) / Straddle Price
 
-        The Upper and Lower Range are the Expected Range and the Bid Ask Spread is the Bid-Ask Spread column.
+        Where the Straddle Price is the Call Price plus the Put Price. The Upper and Lower Range give the range the
+        market expects the price to end in, and the Bid Ask Spread shows how firmly the straddle is quoted.
 
-        The straddle pays the absolute move, so its price is the market's expected size of
-        the move, regardless of direction. Around earnings the first expiry after the next
-        earnings date is used, which gives the move the market prices for the
-        earnings announcement (an expiry on the announcement day itself settles at that
-        day's close, before the usual after-the-close announcement).
+        Around earnings the first expiry after the next earnings date gives the move the market prices for the
+        earnings announcement (an expiry on the announcement day itself settles at that day's close, before an
+        announcement made after the close).
 
         Also known as: expected move, straddle move, earnings move, implied earnings move.
 
@@ -885,6 +920,7 @@ class MarketOptions:
           risk free rate and dividend yield come from the historical data as well, so
           leave end_date at today: a warning is logged when the history ends more than 5
           days before today.
+        - The Upper and Lower Range are the Expected Range and the Bid Ask Spread is the Bid-Ask Spread column.
 
         As an example:
 
@@ -1050,18 +1086,24 @@ class MarketOptions:
         any ticker with listed options: the volatility the options market expects over
         the coming days, without a pricing model.
 
-        Rather than inverting a pricing model, it reads the expected variance directly
-        from the prices of out-of-the-money options across all strikes, weighted by
-        1/K², for the two expiries around the target maturity, and interpolates their
-        variances to a constant maturity. The formula is as follows:
+        Model-free implied volatility is the volatility the options market expects over a coming period, read from
+        option prices without a pricing model. Rather than inverting a model such as Black-Scholes for one option,
+        it reads the expected variance directly from the prices of out-of-the-money options across all strikes,
+        weighted by 1/K², for the two expiries around the target maturity, and interpolates their variances to a
+        constant maturity. This is the methodology of the Cboe Volatility Index (VIX).
+
+        The formula for the model-free implied volatility is as follows:
 
             - sigma^2 = 2 / T * sum(i=1..n, Delta K_i / K_i^2 * exp(R * T) * Q(K_i)) - 1 / T * (F / K_0 - 1)^2
             - Volatility = sqrt(Variance(`days`))
 
-        Where Variance(`days`) is the variance interpolated between the two expiries at `days`.
+        Where T is the time to expiration in years, K_i the strike of the i-th out-of-the-money option, Delta K_i
+        the interval between the strikes around it, Q(K_i) the midpoint of its bid and ask, R the continuously
+        compounded risk free rate, F the forward price and K_0 the first strike at or below the forward price. The
+        variance of the two expiries is interpolated at the target number of days.
 
         Applied to the S&P 500 index options ("^SPX") over 30 days it approximates the VIX,
-        within about a tenth of a volatility point: the Cboe counts the time to expiry in
+        which differs in that the Cboe counts the time to expiry in
         minutes, uses Treasury rates for each expiry and the Friday expiries between 23 and
         37 days away. For a single stock it gives the equivalent volatility index.
 
@@ -1101,6 +1143,8 @@ class MarketOptions:
           the variance of a term and its weight in the interpolation use that same time.
         - The risk free rate comes from the historical data, so leave end_date at today: a
           warning is logged when the history ends more than 5 days before today.
+        - Variance(days) in the formula is the variance interpolated between the two expiries at the days
+          argument.
 
         As an example:
 
@@ -1152,22 +1196,26 @@ class MarketOptions:
     ) -> pd.DataFrame:
         """
         Calculate the volatility risk premium: the model-free implied volatility over the
-        coming `days` minus the volatility the stock actually realized over the same span
-        in the past, and the same in variance units. Implied volatility usually exceeds realized volatility, because
-        investors pay a premium for protection, which is the return option sellers earn. A
-        premium that turns negative means the market prices less movement than it has just
-        seen, often after a shock.
+        coming days minus the volatility the stock actually realized over the same span
+        in the past, and the same in variance units.
 
-        The realized volatility is the standard deviation of the daily returns over the last `days` calendar
-        days, annualized with the square root of 252. The formula is as follows:
+        The volatility risk premium is the gap between the volatility the options market prices in and the
+        volatility the stock actually delivers. Implied volatility usually exceeds realized volatility (Carr and
+        Wu, 2009), a premium investors pay for protection and option sellers earn. A premium that turns negative
+        means the market prices less movement than it has just seen.
+
+        The formula for the volatility risk premium is as follows:
 
             - Realized Volatility = std(Return) * sqrt(252)
             - Volatility Risk Premium = Implied Volatility - Realized Volatility
             - Variance Risk Premium = Implied Volatility^2 - Realized Volatility^2
 
+        Where Implied Volatility is the model-free implied volatility and std(Return) the standard deviation of
+        the daily returns over the same number of calendar days in the past.
+
         Both compare the implied figure with the realized one of the past, which is known
         today, as Bollerslev, Tauchen and Zhou (2009) do. Carr and Wu (2009) measure the
-        premium after the fact instead: the variance realized over the coming `days` minus
+        premium after the fact instead: the variance realized over the coming days minus
         the variance swap rate, which is negative on average.
 
         For more information, see the following papers:
@@ -1201,6 +1249,8 @@ class MarketOptions:
           history ends more than 5 days before today.
         - A `days` beyond the longest usable expiry raises a ValueError, see
           get_model_free_implied_volatility.
+        - The realized volatility is the standard deviation of the daily returns over the last days calendar days,
+          annualized with the square root of 252.
 
         As an example:
 
@@ -1273,15 +1323,13 @@ class MarketOptions:
         the log return up to every expiry: the shape of the return distribution that the
         option prices imply, with the method of Bakshi, Kapadia and Madan (2003).
 
-        Any payoff can be built from a position in the underlying and a strip of
-        out-of-the-money options (Carr and Madan, 2001), so the prices of the quadratic,
-        cubic and quartic contracts on the log return follow from the option prices, and
-        with them the moments the market prices in, without a pricing model. A negative
-        skewness means the options price a larger chance of a fall than of a rise of the
-        same size; a kurtosis above 3 means fatter tails than a normal distribution.
+        The risk-neutral moments describe the shape of the return distribution that option prices imply. Any
+        payoff can be built from a position in the underlying and a strip of out-of-the-money options (Carr and
+        Madan, 2001), so the prices of the quadratic, cubic and quartic contracts on the log return follow from the
+        option prices, and with them the volatility, skewness and kurtosis the market prices in, without a pricing
+        model.
 
-        The formula is as follows, with R = ln(S_T / K_0), y_i = ln(K_i / K_0) and the
-        strikes K_i, prices Q(K_i) and intervals ΔK_i of the VIX methodology:
+        The formula for the risk-neutral moments is as follows:
 
             - V = sum(i=1..n, 2 * (1 - y_i) * Q(K_i) * Delta K_i / K_i^2)
             - W = sum(i=1..n, (6 * y_i - 3 * y_i^2) * Q(K_i) * Delta K_i / K_i^2)
@@ -1293,18 +1341,13 @@ class MarketOptions:
             - Volatility = sqrt((exp(r * T) * V - mu^2) / T)
             - Expected Log Return = mu - ln(F / K_0)
 
-        The Expected Log Return is E[ln(S_T / F)].
+        Where R = ln(S_T / K_0) is the log return, y_i = ln(K_i / K_0), K_i, Q(K_i) and Delta K_i the strikes,
+        prices and intervals of the VIX methodology, F the forward price, K_0 the first strike at or below it, r
+        the continuously compounded risk free rate and T the time to expiration in years. V, W and X are the prices
+        of the quadratic, cubic and quartic contracts and the Expected Log Return is E[ln(S_T / F)].
 
-        The integrals of the paper are discretised as in the Cboe VIX methodology: the
-        forward price F follows from put-call parity at the strike where call and put
-        prices are closest, K_0 is the first strike at or below it, Q(K_i) is the put price
-        below K_0, the call price above and their average at K_0, and ΔK_i is half the
-        distance between the neighbouring strikes (the distance to the one neighbour at the
-        ends). Puts and calls are added away from K_0 while they have a bid, up to two
-        consecutive strikes without one. The paper expands around the spot price without
-        dividends (F / S = e^(rT)); the expansion around K_0 keeps the replication exact and
-        takes in dividends through the forward price, and leaves the skewness and kurtosis
-        unchanged. r is the continuously compounded risk free rate.
+        A negative skewness means the options price a larger chance of a fall than of a rise of the same size; a
+        kurtosis above 3 means fatter tails than a normal distribution.
 
         For more information, see the following papers:
 
@@ -1351,6 +1394,14 @@ class MarketOptions:
           expiration date, in minutes over the 525,600 minutes of a year. The risk free rate
           comes from the historical data, so leave end_date at today: a warning is logged
           when the history ends more than 5 days before today.
+        - The integrals of the paper are discretised as in the Cboe VIX methodology: the forward price F follows
+          from put-call parity at the strike where call and put prices are closest, K_0 is the first strike at or
+          below it, Q(K_i) is the put price below K_0, the call price above and their average at K_0, and Delta K_i
+          is half the distance between the neighbouring strikes (the distance to the one neighbour at the ends).
+          Puts and calls are added away from K_0 while they have a bid, up to two consecutive strikes without one.
+        - The paper expands around the spot price without dividends (F / S = e^(rT)); the expansion around K_0
+          keeps the replication exact and takes in dividends through the forward price, and leaves the skewness and
+          kurtosis unchanged.
 
         As an example:
 
@@ -1435,13 +1486,14 @@ class MarketOptions:
         """
         Calculate a SKEW index with the Cboe SKEW Index methodology, for any ticker with
         listed options: the risk-neutral skewness S of the log return over the coming
-        `days`, read from the prices of out-of-the-money options and expressed as
-        100 - 10 S. A SKEW of 100 means the options price a symmetric distribution; the
-        higher the index, the more the options price a large fall (tail risk). The Cboe
-        SKEW of the S&P 500 has mostly ranged between 110 and 150.
+        days, read from the prices of out-of-the-money options and expressed as
+        100 - 10 S.
 
-        The formula is as follows, per expiry with R = ln(S_T / F_0), y_i = ln(K_i / F_0)
-        and the strikes K_i, prices Q(K_i) and intervals ΔK_i of the VIX methodology:
+        The SKEW index measures the tail risk the options market prices in: the risk-neutral skewness of the log
+        return, read from the prices of out-of-the-money options and expressed on a scale on which 100 is a
+        symmetric distribution. The higher the index, the more the options price a large fall.
+
+        The formula for the skewness of each expiry is as follows:
 
             - P_1 = -exp(r * T) * sum(i=1..n, Q(K_i) * Delta K_i / K_i^2) + epsilon_1
             - P_2 = exp(r * T) * sum(i=1..n, 2 * (1 - y_i) * Q(K_i) * Delta K_i / K_i^2) + epsilon_2
@@ -1451,23 +1503,22 @@ class MarketOptions:
             - epsilon_3 = 3 * ln(K_0 / F_0)^2 * (ln(K_0 / F_0) / 3 - 1 + F_0 / K_0)
             - S = (P_3 - 3 * P_1 * P_2 + 2 * P_1^3) / (P_2 - P_1^2)^(3 / 2)
 
-        The formula over the near and next term around `days` is as follows:
+        Where R = ln(S_T / F_0) is the log return, y_i = ln(K_i / F_0), K_i, Q(K_i) and Delta K_i the strikes,
+        prices and intervals of the VIX methodology, P_1, P_2 and P_3 the prices of R, R^2 and R^3, F_0 the forward
+        price, K_0 the first strike at or below it, r the continuously compounded risk free rate and T the time to
+        expiration in years. The epsilon terms correct for the expansion around the forward price F_0 while the
+        puts and calls are split at K_0.
+
+        The formula over the near and next term around the target number of days is as follows:
 
             - w = (T_next - T_days) / (T_next - T_near)
             - Skewness = w * S_near + (1 - w) * S_next
             - SKEW Index = 100 - 10 * Skewness
 
-        P_1, P_2 and P_3 are the prices of R, R² and R³, the ε terms correct for the
-        expansion around the forward price F_0 while the puts and calls are split at K_0,
-        the first strike at or below it, and r is the continuously compounded risk free
-        rate. The terms, the forward price, K_0 and the strikes used are those of the VIX
-        methodology (see get_model_free_implied_volatility), as the white paper prescribes.
-        ε_2 holds the full ln(K_0 / F_0)² of the expansion of R² around K_0, where the white
-        paper prints half of it (see market_metrics_model.get_cboe_skewness); for index
-        options the difference is negligible.
-        Unlike the variance of the VIX, the skewness is interpolated linearly in time.
-        Applied to the S&P 500 index options ("^SPX") over 30 days it approximates the Cboe
-        SKEW Index, which uses the Cboe's own quotes and Treasury bill rates per expiry.
+        Where T_near and T_next are the times to the near and next expiry and T_days the target time. Unlike the
+        variance of the VIX, the skewness is interpolated linearly in time. Applied to the S&P 500 index options
+        ("^SPX") over 30 days it approximates the Cboe SKEW Index, which uses the Cboe's own quotes and Treasury
+        bill rates per expiry.
 
         For more information, see the following papers:
 
@@ -1509,6 +1560,10 @@ class MarketOptions:
           expiration date, in minutes over the 525,600 minutes of a year. The risk free rate
           comes from the historical data, so leave end_date at today: a warning is logged
           when the history ends more than 5 days before today.
+        - The terms, the forward price, K_0 and the strikes used are those of the VIX methodology (see
+          get_model_free_implied_volatility), as the white paper prescribes. epsilon_2 holds the full
+          ln(K_0 / F_0)^2 of the expansion of R^2 around K_0, where the white paper prints half of it (see
+          market_metrics_model.get_cboe_skewness); for index options the difference is negligible.
 
         As an example:
 
@@ -1567,12 +1622,13 @@ class MarketOptions:
         Kamal and Zou (1999), and with a strike the value of a swap, also of one traded
         in the past.
 
-        A variance swap pays the variance the stock realizes up to maturity minus the
-        strike; the fair strike is the price of a portfolio of out-of-the-money options
-        that replicates the log contract, whose payoff grows with the realized variance
-        whatever the path. The weight w(K_i) of each strike is the change in the slope of f at K_i, with f linear
-        between the strikes, and the realized variance is taken over the m returns since `trade_date`. The
-        formula is as follows:
+        A variance swap pays the variance the stock realizes up to maturity minus the strike agreed at the start.
+        Its fair strike is the variance at which the swap is worth nothing today: the price of a portfolio of
+        out-of-the-money options that replicates the log contract, whose payoff grows with the realized variance
+        whatever the path. Once traded, the swap's value follows from the variance realized so far and the fair
+        variance of the time that remains.
+
+        The formula for the variance swap is as follows:
 
             - f(S) = 2 / T * ((S - S_star) / S_star - ln(S / S_star))
             - w(K_0) = (f(K_1) - f(K_0)) / abs(K_1 - K_0)
@@ -1583,13 +1639,11 @@ class MarketOptions:
             - Realized Variance = 252 / m * sum(i=1..m, ln(S_i / S_{i-1})^2)
             - Value = exp(-r * (T - t)) * (t / T * Realized Variance + (T - t) / T * Fair Variance - `strike`^2)
 
-        with the forward price F and the boundary strike S_star = K_0, the highest strike at or
-        below it, from put-call parity as in the Cboe VIX methodology, the n_p puts P(K_p) below S_star and the n_c
-        calls C(K_c) above it, and r the continuously compounded risk free rate. The Cboe Variance column is the VIX
-        methodology's variance of the same
-        expiry (see get_model_free_implied_volatility): it discretises the same integral with
-        the midpoint rule, so the two agree when the strikes are close together and the Fair
-        Variance replicates the payoff at the quoted strikes exactly when they are not.
+        Where the weight w(K_i) of each strike is the change in the slope of f at K_i, with f linear between the
+        strikes, F the forward price and S_star = K_0 the boundary strike, the highest strike at or below it, both
+        from put-call parity as in the Cboe VIX methodology, P(K_p) the n_p puts below S_star and C(K_c) the n_c
+        calls above it, r the continuously compounded risk free rate, T the time to expiration in years, t the
+        time since the trade date, m the number of returns since the trade date and strike the swap's strike.
 
         For more information, see the following papers:
 
@@ -1647,6 +1701,10 @@ class MarketOptions:
           expiry, and the value discounts over the time to expiration with the risk free rate
           of the historical data (continuously compounded). Leave end_date at today: a warning
           is logged when the history ends more than 5 days before today.
+        - The Cboe Variance column is the VIX methodology's variance of the same expiry (see
+          get_model_free_implied_volatility): it discretises the same integral with the midpoint rule, so the two
+          agree when the strikes are close together and the Fair Variance replicates the payoff at the quoted
+          strikes exactly when they are not.
 
         As an example:
 
@@ -1732,24 +1790,30 @@ class MarketOptions:
     ) -> pd.DataFrame:
         """
         Calculate the realized profit and loss of selling a European option on each
-        ticker and delta hedging it on the ticker's own prices until it expires `days`
-        trading days later: how much the hedged seller gained or lost when the
+        ticker and delta hedging it on the ticker's own prices until it expires a chosen
+        number of trading days later: how much the hedged seller gained or lost when the
         volatility the stock realized differed from the one the option was sold at
         (Hull, 2022, chapter 19).
 
-        The option is sold at its Black-Scholes value V_0 at the volatility σ on the sale date, the hedge holds its
-        delta Δ_i in shares, pays a proportional cost k on every trade, receives the dividends D_i on the
-        shares held and keeps the rest in cash at the risk free rate. The formula is as follows:
+        Delta hedging is how an option seller removes the exposure to the direction of the stock: it holds the
+        option's delta in shares and adjusts that holding as the price moves. What remains is a position on
+        volatility, and its profit and loss shows what the volatility the option was sold at earned against the
+        volatility the stock then realized.
+
+        The formula for the hedged profit and loss is as follows:
 
             - Cash_0 = V_0 - Delta_0 * S_0 - k * abs(Delta_0) * S_0
             - Cash_{i+1} = Cash_i * exp(r * Delta t) + Delta_i * D_{i+1} - (Delta_{i+1} - Delta_i) * S_{i+1} -
               k * abs(Delta_{i+1} - Delta_i) * S_{i+1}
             - Profit and Loss = exp(-r * T) * (Cash_T + Delta_T * S_T - Payoff(S_T))
 
-        The profit and loss shows what the volatility the option was sold at earned against
-        the volatility the stock then realized: the seller gains about ½ Γ S² (σ² - σ²_realized)
-        per unit of time (Wilmott, 2006), so a positive result means the stock moved less than
-        the option priced, less the costs of hedging (Leland, 1985).
+        Where V_0 is the Black-Scholes value of the option at the volatility sigma on the sale date, Delta_i the
+        delta held in shares, S_i the stock price, k the proportional cost paid on every trade, D_i the dividends
+        received on the shares held, Cash_i the rest kept in cash at the continuously compounded risk free rate r,
+        Delta t the time step, T the time to expiration and Payoff(S_T) what the option pays at expiration.
+
+        The seller gains about ½ Γ S² (σ² - σ²_realized) per unit of time (Wilmott, 2006), so a positive result
+        means the stock moved less than the option priced, less the costs of hedging (Leland, 1985).
 
         For more information, see the following sources:
 
@@ -1958,24 +2022,28 @@ class MarketOptions:
         delta hedging it: how much the hedged seller can gain or lose across simulated
         Geometric Brownian Motion paths of the stock from its price on the start date.
 
-        Each path is hedged as in get_delta_hedging_backtest: the option is sold at its
-        Black-Scholes value at the implied volatility, the hedge holds its delta,
-        rebalanced every `rebalancing_days` trading days at a proportional cost, while
-        the stock moves with the volatility, with Δt = 1 / 252 and Z a standard normal draw. The formula is as
-        follows:
+        A delta hedge that is rebalanced only at discrete times does not remove all risk: between the rebalances
+        the hedge drifts away from the option, which leaves a hedging error. Simulating many paths of the stock
+        shows the distribution of that error. Each path is hedged as in the delta hedging backtest: the option is
+        sold at its Black-Scholes value at the implied volatility and the hedge holds its delta, rebalanced at a
+        fixed number of trading days at a proportional cost, while the stock moves with its own volatility.
+
+        The formula for the simulation is as follows:
 
             - S(t+Delta t) = S(t) * exp((r - q - sigma^2 / 2) * Delta t + sigma * sqrt(Delta t) * Z)
             - Profit and Loss = exp(-r * T) * (Cash_T + Delta_T * S_T - Payoff(S_T))
             - Approximate Standard Deviation = sqrt(pi / 4) * Vega * sigma / sqrt(N)
 
-        The profit and loss is that of each path.
+        Where S(t) is the stock price, r the continuously compounded risk free rate, q the continuously compounded
+        dividend yield, sigma the volatility, Delta t = 1 / 252 the time step, Z a standard normal draw, Cash_T and
+        Delta_T the cash and shares of the hedge at expiration, Payoff(S_T) what the option pays, Vega the option's
+        vega and N the number of rebalances. The profit and loss is that of each path.
 
-        Hedging at discrete times leaves an error whose mean is near zero and whose standard
-        deviation falls with the square root of the number of rebalances N, as Boyle and
-        Emanuel (1980) and Derman and Kamal (1999) derive for an at-the-money option; the last
-        column gives their approximation. An implied volatility above the volatility gives the
-        seller a profit on average, transaction costs a loss that grows as the hedge is
-        rebalanced more often (Leland, 1985).
+        Hedging at discrete times leaves an error whose mean is near zero and whose standard deviation falls with
+        the square root of the number of rebalances N, as Boyle and Emanuel (1980) and Derman and Kamal (1999)
+        derive for an at-the-money option; the Approximate Standard Deviation is their approximation. An implied
+        volatility above the volatility gives the seller a profit on average, transaction costs a loss that grows
+        as the hedge is rebalanced more often (Leland, 1985).
 
         For more information, see the following papers:
 
@@ -1985,9 +2053,6 @@ class MarketOptions:
           Corrections of Black-Scholes." Risk, 12(1), 82-85.
         - Leland, H. E. (1985). "Option Pricing and Replication with Transactions Costs." The
           Journal of Finance, 40(5), 1283-1301.
-
-        FinancePy's simulate_hedge_paths reports the profit and loss at expiration rather
-        than discounted and closes the hedge in cash at expiration.
 
         Also known as: hedging error distribution, discrete hedging simulation, delta hedging
         Monte Carlo.
@@ -2043,6 +2108,9 @@ class MarketOptions:
           compounded, paid on the shares held; the risk free rate is continuously compounded.
         - The approximate standard deviation holds near the money without costs; the
           simulated one also covers other strikes and costs.
+        - FinancePy's simulate_hedge_paths reports the profit and loss at expiration rather than discounted and
+          closes the hedge in cash at expiration.
+        - Related measures: get_delta_hedging_backtest.
 
         As an example:
 

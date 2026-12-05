@@ -50,14 +50,19 @@ class DiagnosticsEconometrics:
         Calculate Engle's ARCH-LM test: whether the volatility of every asset's returns clusters,
         with large squared returns following large ones, or the weighted portmanteau ARCH test of it.
 
-        The Lagrange Multiplier (LM) test of Engle (1982) regresses squared, mean-demeaned
-        returns on `lags` of themselves and tests whether the resulting R-squared is
-        significantly different from zero. A significant result (low p-value) indicates that the
-        return series exhibits volatility clustering, and a GARCH-family model is an appropriate
-        choice for it. A high p-value suggests fitting GARCH would not be meaningful, since
-        there is no detectable time-varying volatility to model.
+        The ARCH-LM test asks whether the volatility of a return series clusters, with large squared returns following
+        large ones: the null hypothesis is that there is no autoregressive conditional heteroskedasticity (ARCH), so
+        the squared returns are not autocorrelated, and the alternative is that they are. Engle (1982) introduced it
+        with the ARCH model, and it shows whether a model of time-varying volatility, such as one of the GARCH family,
+        is needed at all.
 
-        The formula is as follows:
+        The Lagrange Multiplier (LM) test regresses the squared, demeaned returns on q lags of themselves and tests
+        whether the R-squared of that regression is significantly different from zero. The weighted test of Fisher and
+        Gallagher (2012) works from the autocorrelations of the squared returns instead and gives the first lags the
+        most weight, so a test over many lags is not diluted by the later ones and keeps its power. It is the ARCH
+        test R's rugarch reports for a fitted GARCH model.
+
+        The formula for the ARCH-LM test is as follows:
 
         - epsilon_t = r_t - mean(r)
         - epsilon_t^2 = a_0 + sum(i=1..q, a_i * epsilon(t-i)^2) + u_t
@@ -66,15 +71,15 @@ class DiagnosticsEconometrics:
         - where Shape = 3 * (q + 1)^2 * q / (4 * (2 * q^2 + 3 * q + 1))
         - where Scale = 2 * (2 * q^2 + 3 * q + 1) / (3 * q * (q + 1))
 
-        with r_t the returns of `period`, demeaned by their sample mean, q = `lags` (5 by
-        default) and T - q the number of observations in the auxiliary regression. ARCH-LM is
-        chi-squared with q degrees of freedom. Q_W is the weighted test, with rho_k the
-        autocorrelation of epsilon_t^2 at lag k; its p-value comes from the Gamma distribution
-        with the Shape and Scale above, which has the mean and variance of Q_W.
+        Where r_t are the returns, epsilon_t the returns demeaned by their sample mean, q the number of lags, T - q
+        the number of observations in the auxiliary regression and R^2 its R-squared. ARCH-LM is chi-squared with q
+        degrees of freedom. Q_W is the weighted test, with rho_k the autocorrelation of epsilon_t^2 at lag k; its
+        p-value comes from the Gamma distribution with the Shape and Scale above, which has the mean and variance of
+        Q_W.
 
-        The weighted test of Fisher and Gallagher (2012) gives the first lags the most
-        weight, so a test over many lags is not diluted by the later ones and keeps its power;
-        it is the ARCH test R's rugarch reports for a fitted GARCH model.
+        A significant result (low p-value) indicates that the returns exhibit volatility clustering, and a
+        GARCH-family model is an appropriate choice for them. A high p-value suggests fitting a GARCH model would not
+        be meaningful, since there is no detectable time-varying volatility to model.
 
         For more information about the method, see the following papers:
 
@@ -115,6 +120,7 @@ class DiagnosticsEconometrics:
         Notes:
         - The method retrieves historical return data based on the specified `period` and runs the ARCH-LM
         test for each asset in the Toolkit instance.
+        - q is the number of lags (5 by default).
 
         As an example:
 
@@ -178,22 +184,25 @@ class DiagnosticsEconometrics:
         Calculate the Jarque-Bera test: whether every asset's returns are normally distributed,
         judged by their skewness and kurtosis.
 
-        The test combines sample skewness and excess kurtosis into a single statistic
-        that is chi-squared distributed with 2 degrees of freedom under the null
-        hypothesis that returns are normally distributed. A significant result (low
-        p-value) indicates that returns are not normally distributed, which is
-        relevant when choosing between e.g. gaussian and Student-T based Value at Risk
-        models.
+        The Jarque-Bera test asks whether returns are normally distributed: the null hypothesis is that they are, the
+        alternative that they are not. It judges this by two moments only, as a normal distribution has a skewness of
+        0 and a kurtosis of 3. Whether returns are normal matters when choosing between, for example, a Gaussian and a
+        Student-t based Value at Risk model.
 
-        The formula is as follows:
+        The test combines the sample skewness and the excess kurtosis into a single statistic.
+
+        The formula for the Jarque-Bera test is as follows:
 
         - JB = (n / 6) * (S^2 + (K - 3)^2 / 4)
         - S = m_3 / m_2^(3 / 2)
         - K = m_4 / m_2^2
         - where m_k = sum(t=1..n, (r_t - mean(r))^k) / n
 
-        with m_k the (biased) central moments of the returns of `period`. JB is chi-squared with
-        2 degrees of freedom.
+        Where n is the number of returns r_t, S their skewness, K their kurtosis and m_k their (biased) central
+        moments. Under the null hypothesis JB is chi-squared with 2 degrees of freedom.
+
+        A significant result (low p-value) indicates that the returns are not normally distributed. The skewness and
+        the kurtosis show which of the two departures drives it.
 
         For more information about the method, see the following paper:
 
@@ -226,6 +235,7 @@ class DiagnosticsEconometrics:
         Notes:
         - The method retrieves historical return data based on the specified `period` and runs the
         Jarque-Bera test for each asset in the Toolkit instance.
+        - Related measures: get_normality_test.
 
         As an example:
 
@@ -293,7 +303,7 @@ class DiagnosticsEconometrics:
         A normality test asks whether a sample could come from a normal distribution: the null hypothesis is that it
         does, the alternative that it comes from any other distribution. The question matters because the Gaussian Value
         at Risk, the Black-Scholes model and many statistical tests assume normally distributed returns, while returns
-        tend to be skewed and fat-tailed. The tests differ in the departure from normality they are most sensitive to.
+        can be skewed and fat-tailed. The tests differ in the departure from normality they are most sensitive to.
         Every one of them reads the same way: a p-value below the chosen significance level (such as 0.05) rejects
         normality, while a higher p-value only means the sample gives no evidence against it, not that the returns are
         normal. In a long sample a test rejects even a departure too small to matter, and in a short one it misses a
@@ -301,9 +311,7 @@ class DiagnosticsEconometrics:
 
         The Shapiro-Wilk Test (Shapiro and Wilk, 1965) compares the sorted returns with the values a normal sample of
         the same size is expected to have at each rank: it is the share of the variance of the returns that a straight
-        line through the normal quantile plot explains. It was the first test built for normality with an unknown mean
-        and variance, and in most comparisons it is the most powerful normality test against skewed and fat-tailed
-        alternatives.
+        line through the normal quantile plot explains. It is built for normality with an unknown mean and variance.
 
         The formula for the Shapiro-Wilk Test starts from the returns sorted from small to large, y_1 to y_n, and
         weights a_i that Royston (1992) approximates from the normal quantiles at (i - 3/8) / (n + 1/4). The statistic W
@@ -325,7 +333,7 @@ class DiagnosticsEconometrics:
         The Anderson-Darling Test (Anderson and Darling, 1952 and 1954) measures the distance between the empirical
         distribution of the standardized returns and the normal distribution, with weights that grow towards the tails.
         It improves on the Kolmogorov-Smirnov test, which only looks at the largest gap between the two distributions
-        and is least sensitive in the tails, where returns depart from normality most.
+        and is least sensitive in the tails.
 
         The formula for the Anderson-Darling Test first standardizes the sorted returns y_1 to y_n with the mean of the
         returns r and their sample standard deviation s (with n - 1 in the denominator):
@@ -348,7 +356,7 @@ class DiagnosticsEconometrics:
         - P Value = exp(1.2937 - 5.709 * A_adj + 0.0186 * A_adj^2) if A_adj >= 0.6
 
         A large statistic, with a p-value below the significance level, rejects normality. Its weight on the tails makes
-        it the test that reacts most to fat tails, so a few extreme returns can decide it.
+        it react to fat tails, so a few extreme returns can decide it.
 
         The Lilliefors Test (Lilliefors, 1967) is the Kolmogorov-Smirnov test for normality when the mean and the
         variance are estimated from the sample. The Kolmogorov-Smirnov test assumes a fully specified distribution; with
@@ -369,7 +377,7 @@ class DiagnosticsEconometrics:
         A large D, with a p-value below the significance level, rejects normality. The p-value comes from the
         approximation of Dallal and Wilkinson (1986) where that is at most 0.10 and from simulated normal samples
         otherwise. The largest gap tends to lie in the middle of the distribution, so the test gives fat tails no extra
-        weight and detects them later than the Anderson-Darling Test.
+        weight.
 
         The D'Agostino-Pearson Test (D'Agostino and Pearson, 1973) combines the skewness and the kurtosis of the returns
         into one omnibus statistic. Like the Jarque-Bera test it asks whether the returns are as symmetric and as
@@ -398,6 +406,8 @@ class DiagnosticsEconometrics:
         Samples)." Biometrika, 52(3/4), 591-611.
         - Shapiro-Wilk Test: Royston, P. (1992). "Approximating the Shapiro-Wilk W-test for non-normality." Statistics
         and Computing, 2(3), 117-119.
+        - Shapiro-Wilk Test: Royston, P. (1995). "Remark AS R94: A Remark on Algorithm AS 181: The W-test for
+        Normality." Journal of the Royal Statistical Society, Series C (Applied Statistics), 44(4), 547-551.
         - Anderson-Darling Test: Anderson, T.W. and Darling, D.A. (1952). "Asymptotic Theory of Certain 'Goodness of
         Fit' Criteria Based on Stochastic Processes." Annals of Mathematical Statistics, 23(2), 193-212.
         - Anderson-Darling Test: Anderson, T.W. and Darling, D.A. (1954). "A Test of Goodness of Fit." Journal of the
@@ -410,6 +420,8 @@ class DiagnosticsEconometrics:
         Lilliefors's Test Statistic for Normality." The American Statistician, 40(4), 294-296.
         - D'Agostino-Pearson Test: D'Agostino, R.B. and Pearson, E.S. (1973). "Tests for Departure from Normality.
         Empirical Results for the Distributions of b₂ and √b₁." Biometrika, 60(3), 613-622.
+        - D'Agostino-Pearson Test: D'Agostino, R.B. (1970). "Transformation to Normality of the Null Distribution of
+        g1." Biometrika, 57(3), 679-681.
         - D'Agostino-Pearson Test: Anscombe, F.J. and Glynn, W.J. (1983). "Distribution of the Kurtosis Statistic b₂ for
         Normal Samples." Biometrika, 70(1), 227-234.
 
@@ -516,12 +528,15 @@ class DiagnosticsEconometrics:
         Calculate the Wald-Wolfowitz runs test of every asset's returns: whether returns above
         and below their mean (or median, or zero) follow each other at random.
 
-        A run is a stretch of consecutive returns on the same side of the cutoff. Fewer runs
-        than expected mean that returns stay on one side for a while (momentum, trends), more
-        runs that they alternate (mean reversion). Unlike the Ljung-Box test it only looks at
-        the side of each return, not its size, so a few large returns do not drive it.
+        The runs test of Wald and Wolfowitz asks whether returns above and below a cutoff, such as their mean, their
+        median or zero, follow each other at random: the null hypothesis is that their order is random, the
+        alternative that it is not. A run is a stretch of consecutive returns on the same side of the cutoff. Unlike
+        the Ljung-Box test, the runs test only looks at the side of each return, not its size, so a few large returns
+        do not drive it.
 
-        The formula is as follows:
+        The test compares the number of runs with the number a random order of the same returns is expected to give.
+
+        The formula for the runs test is as follows:
 
         - n = n_1 + n_2
         - E(R) = 2 * n_1 * n_2 / n + 1
@@ -529,9 +544,12 @@ class DiagnosticsEconometrics:
         - Z = (R - E(R)) / sqrt(var(R))
         - P Value = 2 * (1 - Phi(abs(Z)))
 
-        with n_1 and n_2 the returns of `period` above and below the cutoff (returns equal to it
-        are left out) and R the number of runs. Z is standard normal, with Phi its distribution
-        function.
+        Where n_1 and n_2 are the numbers of returns above and below the cutoff (returns equal to it are left out) and
+        R is the number of runs. Z is standard normal under the null hypothesis, with Phi its distribution function.
+
+        Fewer runs than expected (a negative Z) mean that returns stay on one side for a while (momentum, trends),
+        more runs (a positive Z) that they alternate (mean reversion). A p-value below the chosen significance level
+        rejects a random order.
 
         For more information about the method, see the following paper:
 
@@ -635,13 +653,15 @@ class DiagnosticsEconometrics:
         Calculate the BDS test of every asset's returns: whether they are independent and
         identically distributed, against any kind of dependence, linear or nonlinear.
 
-        The test counts how often two stretches of `dimension` consecutive returns are close to
-        each other and compares that with what independent returns would give. Returns with no
-        autocorrelation can still fail it through volatility clustering, which makes calm and
-        turbulent stretches resemble each other. Applied to the standardized residuals of a
-        GARCH model, a pass means the model captured the dependence.
+        The BDS test of Brock, Dechert, Scheinkman and LeBaron asks whether returns are independent and identically
+        distributed: the null hypothesis is that they are, the alternative is any kind of dependence, linear or
+        nonlinear. Tests of autocorrelation only see linear dependence, and returns with no autocorrelation can still
+        fail this test through volatility clustering, which makes calm and turbulent stretches resemble each other.
 
-        The formula is as follows:
+        The test counts how often two stretches of m consecutive returns are close to each other and compares that
+        with what independent returns would give.
+
+        The formula for the BDS test is as follows:
 
         - I_{s,t} = 1 if abs(r_s - r_t) < epsilon
         - I_{s,t} = 0 if abs(r_s - r_t) >= epsilon
@@ -654,11 +674,14 @@ class DiagnosticsEconometrics:
         - W = sqrt(n_m) * (C_m - C_{1,m}^m) / sigma_m
         - P Value = 2 * (1 - Phi(abs(W)))
 
-        with r the returns of `period`, epsilon 1.5 times their standard deviation (ddof = 1), the
-        middle of the 0.5 to 2 BDS recommend, and m = `dimension` (2 by default). The sum of C_m
-        runs over all pairs s < t, the sum of c_t over every s other than t. C_{1,m} is C_m for
-        single returns (m = 1) over the last n_m returns and C is C_1 over all n returns. W is
-        standard normal under independence, with Phi its distribution function.
+        Where r are the n returns, I_{s,t} marks two returns closer than the distance epsilon, which is 1.5 times
+        their standard deviation (ddof = 1), the middle of the 0.5 to 2 BDS recommend, and m is the embedding
+        dimension. The sum of C_m runs over all pairs s < t, the sum of c_t over every s other than t. C_{1,m} is C_m
+        for single returns (m = 1) over the last n_m returns and C is C_1 over all n returns. W is standard normal
+        under independence, with Phi its distribution function.
+
+        A large W (low p-value) rejects independence. Applied to the standardized residuals of a GARCH model, a pass
+        means the model captured the dependence.
 
         For more information about the method, see the following papers:
 
@@ -699,6 +722,7 @@ class DiagnosticsEconometrics:
         - `independence_model.get_bds_test` takes another distance ε.
         - The normal approximation needs a few hundred observations; with fewer, the test rejects
         too often.
+        - m is the dimension (2 by default).
 
         As an example:
 
@@ -775,9 +799,9 @@ class DiagnosticsEconometrics:
         residuals should no longer be autocorrelated. A p-value below the chosen significance level (such as 0.05)
         rejects the absence of autocorrelation; a higher p-value means no autocorrelation is found up to that lag.
 
-        The Ljung-Box Test (Ljung and Box, 1978) is the portmanteau test in general use. It refines the Box-Pierce Test,
+        The Ljung-Box Test (Ljung and Box, 1978) is a portmanteau test. It refines the Box-Pierce Test,
         whose statistic is too small in short samples, so that it rejects too rarely: scaling each lag brings the
-        distribution of the statistic close to its chi-squared limit in samples of the size of most return series.
+        distribution of the statistic close to its chi-squared limit in moderate samples.
 
         The formula for the Ljung-Box Test starts from the sample autocorrelation rho_k of the n returns r_t at lag k,
         the covariance of each return with the one k periods earlier divided by the variance:
@@ -1004,7 +1028,7 @@ class DiagnosticsEconometrics:
         - P Value = 2 * (1 - Phi(abs(z)))
 
         A ratio above 1 with a p-value below the significance level points to momentum, a ratio below 1 to mean
-        reversion. Daily returns cluster in volatility, and then z(q) rejects the random walk too often; the robust
+        reversion. When returns cluster in volatility, z(q) rejects the random walk too often; the robust
         z*(q) is the safer reading for returns. The answer depends on q: returns can be close to a random walk at one
         horizon and not at another.
 
@@ -1500,14 +1524,15 @@ class DiagnosticsEconometrics:
         of every asset by more than its GARCH-family model expects (sign bias), and whether large
         falls or large rises do (negative and positive size bias).
 
-        A symmetric GARCH(1, 1) lets a fall and a rise of the same size raise the volatility
-        equally. In equity returns falls tend to raise it by more (the leverage effect), so
-        after a fall the squared standardized residuals stay larger than the model expects.
-        The test regresses them on the sign and the size of the shock before them; a
-        significant sign or negative size bias says the model misses that asymmetry and an
-        asymmetric model, such as GJR-GARCH or APARCH, fits better.
+        The sign bias test of Engle and Ng (1993) asks whether a fitted volatility model responds correctly to falls
+        and rises: the null hypothesis is that the squared standardized residuals do not depend on the sign or the
+        size of the shock before them, the alternative that they do. A symmetric GARCH(1, 1) lets a fall and a rise of
+        the same size raise the volatility equally. In equity returns falls tend to raise it by more (the leverage
+        effect), so after a fall the squared standardized residuals stay larger than the model expects.
 
-        The formula is as follows:
+        The test regresses the squared standardized residuals on the sign and the size of the shock before them.
+
+        The formula for the sign bias test is as follows:
 
         - z_t = e_t / sigma_t
         - z_t^2 = c_0 + c_1 * S_neg(t-1) + c_2 * S_neg(t-1) * e(t-1) + c_3 * S_pos(t-1) * e(t-1) + u_t
@@ -1516,20 +1541,22 @@ class DiagnosticsEconometrics:
         - S_pos(t-1) = 1 - S_neg(t-1)
         - Joint Statistic = n * R^2
 
-        with e_t the residuals of the `mean` model and z_t the standardized residuals of the
-        GARCH-family `method` (GARCH(1, 1) by default) fitted to the returns of `period` (see
-        `toolkit.risk.get_garch`). The regression is fitted by OLS. The Sign Bias, Negative Size
-        Bias and Positive Size Bias are the t-statistics of c_1, c_2 and c_3, with two-sided
-        p-values from the t-distribution with n - 4 degrees of freedom. The Joint Statistic is
-        chi-squared with 3 degrees of freedom, with n the observations of the regression.
+        Where e_t are the residuals of the mean model, sigma_t the volatility of the GARCH-family model, z_t the
+        standardized residuals, S_neg and S_pos mark a negative and a non-negative shock, and n is the number of
+        observations of the regression, which is fitted by OLS. The Sign Bias, Negative Size Bias and Positive Size
+        Bias are the t-statistics of c_1, c_2 and c_3, with two-sided p-values from the t-distribution with n - 4
+        degrees of freedom. The Joint Statistic is chi-squared with 3 degrees of freedom.
+
+        A significant sign or negative size bias says the model misses the asymmetry, and an asymmetric model, such as
+        GJR-GARCH or APARCH, fits better.
 
         For more information about the method, see the following paper:
 
         - Engle, R.F. and Ng, V.K. (1993). "Measuring and Testing the Impact of News on
         Volatility." The Journal of Finance, 48(5), 1749-1778.
 
-        Also known as: sign bias test, Engle-Ng test, size bias test, leverage effect test,
-        asymmetric volatility test, GARCH residual diagnostics.
+        Also known as: sign bias test, Engle-Ng test, size bias test, leverage effect test, asymmetric volatility
+        test, GARCH residual diagnostics.
 
         Referenced against:
         - rugarch (R), signbias: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L195
@@ -1570,6 +1597,9 @@ class DiagnosticsEconometrics:
           test, the signed t-statistics show the direction (a negative size bias is negative when
           larger falls raise the volatility by more) and the joint statistic is the n·R² of
           Engle and Ng (1993).
+        - The model is the chosen GARCH-family model (GARCH(1, 1) by default) with the chosen mean model, fitted to
+          the returns of the period.
+        - Related measures: toolkit.risk.get_garch.
 
         As an example:
 
@@ -1632,25 +1662,28 @@ class DiagnosticsEconometrics:
         (1993): whether the standardized residuals of every asset's GARCH-family model follow the
         innovation distribution the model assumes.
 
-        Each standardized residual is turned into the probability of a value at most as
-        large under the fitted distribution, which is uniform between 0 and 1 when the
-        distribution fits. The probabilities are counted in equally wide bins and the counts
-        compared with the equal number every bin should hold. Daily returns have fatter tails
-        than a GARCH model with normal innovations allows, so the test usually rejects the
-        normal distribution; a Student-t or skewed Student-t fits better
-        when its p-value is larger.
+        The adjusted Pearson goodness of fit test of Palm (1996) and Vlaar and Palm (1993) asks whether the
+        standardized residuals of a GARCH-family model follow the innovation distribution the model assumes: the null
+        hypothesis is that they do, the alternative that they do not. A model can capture the clustering of volatility
+        and still assume the wrong distribution for the shocks, and with it the wrong probability of large moves.
 
-        The formula is as follows:
+        Each standardized residual is turned into the probability of a value at most as large under the fitted
+        distribution, which is uniform between 0 and 1 when the distribution fits. The probabilities are counted in
+        equally wide bins and the counts compared with the equal number every bin should hold.
+
+        The formula for the adjusted Pearson goodness of fit test is as follows:
 
         - u_t = F(z_t)
         - Pearson Statistic = sum(i=1..g, (n_i - n / g)^2 / (n / g))
 
-        with z_t the standardized residuals of the GARCH-family `method` (GARCH(1, 1) by default)
-        with the `distribution` and `mean` model fitted to the returns of `period` (see
-        `toolkit.risk.get_garch`), F the distribution function of the fitted standardized
-        innovation distribution (with its fitted Shape and Skew), n_i the number of u_t in the
-        bin from (i - 1) / g (included) to i / g (excluded) and g = `bins` (20 by default). The
-        statistic is chi-squared with g - 1 degrees of freedom.
+        Where z_t are the standardized residuals, F the distribution function of the fitted standardized innovation
+        distribution (with its fitted Shape and Skew), n the number of residuals, n_i the number of u_t in the bin
+        from (i - 1) / g (included) to i / g (excluded) and g the number of bins. The statistic is chi-squared with g
+        - 1 degrees of freedom.
+
+        A large statistic (low p-value) rejects the assumed distribution. When returns have fatter tails than a GARCH
+        model with normal innovations allows, the test rejects the normal distribution; a Student-t or
+        skewed Student-t fits better when its p-value is larger.
 
         For more information about the method, see the following papers:
 
@@ -1660,9 +1693,8 @@ class DiagnosticsEconometrics:
         European Monetary System: Mean Reversion, Conditional Heteroscedasticity, and
         Jumps." Journal of Business & Economic Statistics, 11(3), 351-360.
 
-        Also known as: adjusted Pearson goodness of fit test, chi-squared goodness of fit test,
-        probability integral transform test, GARCH distribution test, GARCH residual
-        diagnostics.
+        Also known as: adjusted Pearson goodness of fit test, chi-squared goodness of fit test, probability integral
+        transform test, GARCH distribution test, GARCH residual diagnostics.
 
         Referenced against:
         - rugarch (R), gof: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L223
@@ -1704,6 +1736,9 @@ class DiagnosticsEconometrics:
         - rugarch reports the test for 20, 30, 40 and 50 bins.
         - Unlike rugarch, which leaves the empty bins above the highest occupied bin out of the
           sum, every empty bin counts here.
+        - The model is the chosen GARCH-family model (GARCH(1, 1) by default) with the chosen distribution and mean
+          model, fitted to the returns of the period, and g is the number of bins (20 by default).
+        - Related measures: toolkit.risk.get_garch.
 
         As an example:
 
@@ -1766,33 +1801,33 @@ class DiagnosticsEconometrics:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate the parameter stability test of Nyblom (1989) and Hansen (1992): whether the
-        parameters of every asset's GARCH-family model stayed the same over the sample, or the
-        volatility process changed (a calmer or more turbulent regime, a
-        change in how quickly shocks fade)? With method="ols" it is Hansen's test of a linear
-        model: whether every asset's Alpha, Beta against the benchmark and residual variance
-        stayed the same.
+        Calculate the parameter stability test of Nyblom (1989) and Hansen (1992): whether the parameters of every
+        asset's GARCH-family model stayed the same over the sample or the volatility process changed (a calmer or more
+        turbulent regime, a change in how quickly shocks fade), or for a linear model whether every asset's Alpha,
+        Beta against the benchmark and residual variance stayed the same.
 
-        At the maximum of the likelihood the scores of every parameter (the derivatives of
-        the log-likelihood of each return) sum to zero over the whole sample. When a parameter
-        changes during the sample, their running sum wanders far from zero in between. The
-        test measures that wandering for every parameter on its own and for all of them
-        together, relative to the variance of the scores.
+        The parameter stability test of Nyblom (1989) and Hansen (1992) asks whether the parameters of a model stayed
+        the same over the sample: the null hypothesis is that they are constant, the alternative that they changed at
+        some point that is not known in advance. In a GARCH-family model such a change means the volatility process
+        changed, with a calmer or more turbulent regime or a change in how quickly shocks fade. In Hansen's linear
+        model of the returns on the benchmark it is a change in the Alpha, the Beta or the residual variance.
 
-        The formula is as follows:
+        At the maximum of the likelihood the scores of every parameter (the derivatives of the log-likelihood of each
+        return) sum to zero over the whole sample. When a parameter changes during the sample, their running sum
+        wanders far from zero in between. The test measures that wandering for every parameter on its own and for all
+        of them together, relative to the variance of the scores.
+
+        The formula for the parameter stability test is as follows:
 
         - S_t = sum(i=1..t, s_i)
         - V = sum(t=1..T, s_t * s_t')
         - Individual Statistic_j = sum(t=1..T, S_{t,j}^2) / (T * V_{j,j})
         - Joint Statistic = sum(t=1..T, S_t' * V^(-1) * S_t) / T
 
-        with s_t the scores of return t: the derivatives of its log-likelihood with respect to
-        the parameters of the GARCH-family `method` (GARCH(1, 1) by default) with the
-        `distribution` and `mean` model fitted to the returns of `period` (see
-        `toolkit.risk.get_garch_parameters`), and T the number of returns in the likelihood.
-        The p-values come from the limiting distribution, the sum of the integrals of B_j(r)^2
-        over k independent Brownian bridges, with k = 1 for an individual statistic and the
-        number of parameters for the joint statistic, by Imhof's (1961) integral.
+        Where s_t are the scores of return t, the derivatives of its log-likelihood with respect to the parameters of
+        the model, S_t their running sum and T the number of returns in the likelihood. The p-values come from the
+        limiting distribution, the sum of the integrals of B_j(r)^2 over k independent Brownian bridges, with k = 1
+        for an individual statistic and the number of parameters for the joint statistic, by Imhof's (1961) integral.
 
         The formula for the linear model is as follows:
 
@@ -1801,11 +1836,11 @@ class DiagnosticsEconometrics:
         - Score_{Beta,t} = b_t * e_t
         - Score_{Variance,t} = e_t^2 - sum(e_t^2) / T
 
-        fitted by OLS, with b_t the benchmark returns.
+        Where r_t are the returns of the asset, b_t the benchmark returns and e_t the residuals of the fit by OLS.
 
-        Large statistics (small p-values) say the parameter is not stable. A parameter that the
-        fit leaves on a bound of its search (such as an Omega or Alpha of 0) has scores that do
-        not sum to zero, which inflates its statistic and the joint statistic.
+        Large statistics (small p-values) say the parameter is not stable. A parameter that the fit leaves on a bound
+        of its search (such as an Omega or Alpha of 0) has scores that do not sum to zero, which inflates its
+        statistic and the joint statistic.
 
         For more information about the method, see the following papers:
 
@@ -1813,10 +1848,11 @@ class DiagnosticsEconometrics:
         the American Statistical Association, 84(405), 223-230.
         - Hansen, B.E. (1992). "Testing for Parameter Instability in Linear Models." Journal
         of Policy Modeling, 14(4), 517-533.
+        - Imhof, J.P. (1961). "Computing the Distribution of Quadratic Forms in Normal Variables."
+        Biometrika, 48(3/4), 419-426.
 
-        Also known as: Nyblom test, Hansen stability test, parameter constancy test, parameter
-        instability test, GARCH stability test, structural change in GARCH, Hansen OLS stability
-        test, beta stability test.
+        Also known as: Nyblom test, Hansen stability test, parameter constancy test, parameter instability test, GARCH
+        stability test, structural change in GARCH, Hansen OLS stability test, beta stability test.
 
         Referenced against:
         - statsmodels, breaks_hansen (linear model): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_hansen.html
@@ -1868,6 +1904,9 @@ class DiagnosticsEconometrics:
           parameter change of moderate size can go unnoticed.
         - The realized GARCH needs a realized measure the test does not take, so it is not among
           the models.
+        - The GARCH-family model is the chosen one (GARCH(1, 1) by default) with the chosen distribution and mean
+          model, fitted to the returns of the period (see toolkit.risk.get_garch_parameters). With method="ols" the
+          test is Hansen's test of the linear model.
 
         As an example:
 
@@ -1966,13 +2005,16 @@ class DiagnosticsEconometrics:
         innovation distribution the model assumes, with squares, cubes and fourth powers free of
         autocorrelation.
 
-        A correctly specified model leaves standardized residuals that are independent draws
-        from its innovation distribution, so a set of moments has a known value. Each moment is
-        tested on its own with a t-statistic; the autocorrelations of the squares (Q2: volatility
-        clustering the model misses), cubes (Q3) and fourth powers (Q4) and all conditions
-        together are tested with Wald statistics.
+        The GMM orthogonality test of Hansen (1982) asks whether the standardized residuals of a GARCH-family model
+        behave as the model assumes: the null hypothesis is that they have the mean, variance, skewness and kurtosis
+        of the innovation distribution and that their squares, cubes and fourth powers are free of autocorrelation,
+        the alternative that at least one of these conditions fails. A correctly specified model leaves standardized
+        residuals that are independent draws from its innovation distribution, so a set of moments has a known value.
 
-        The formula is as follows:
+        Each moment is tested on its own with a t-statistic. The autocorrelations of the squares (Q2), cubes (Q3) and
+        fourth powers (Q4), and all conditions together, are tested with Wald statistics.
+
+        The formula for the GMM orthogonality test is as follows:
 
         - g_{Mean,t} = z_t
         - g_{Variance,t} = z_t^2 - 1
@@ -1987,27 +2029,25 @@ class DiagnosticsEconometrics:
         - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
         - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
 
-        with z_t the standardized residuals of the GARCH-family `method` (GARCH(1, 1) by default)
-        with the `distribution` and `mean` model fitted to the returns of `period` (see
-        `toolkit.risk.get_garch`), and s and kappa the skewness and kurtosis (not excess) of the
-        fitted innovation distribution. Each condition has expectation 0 under the null, with
-        j = 1, ..., `lags`. g_t holds the conditions of return t over the T returns after the
-        first `lags`. S is their covariance under the null of independent innovations: S_{a,b}
-        between the Mean, Variance, Skewness and Kurtosis conditions (powers a and b), with m_k
-        the moments of the fitted innovation distribution, E(a_t * c_t)^2 between the products
-        of the centred powers a and c at the same lag, and 0 between different lags and between
-        the moments and the products. The t Statistic has two-sided p-values from the normal
-        distribution. The Q2, Q3 and Q4 Statistics take their `lags` conditions and are
-        chi-squared with `lags` degrees of freedom; the Joint Statistic takes all
-        4 + 3 * `lags` conditions and is chi-squared with 4 + 3 * `lags` degrees of freedom.
+        Where z_t are the standardized residuals, and s and kappa the skewness and kurtosis (not excess) of the fitted
+        innovation distribution. Each condition has expectation 0 under the null, with j = 1, ..., L for L lags. g_t
+        holds the conditions of return t over the T returns after the first L. S is their covariance under the null of
+        independent innovations: S_{a,b} between the Mean, Variance, Skewness and Kurtosis conditions (powers a and
+        b), with m_k the moments of the fitted innovation distribution, E(a_t * c_t)^2 between the products of the
+        centred powers a and c at the same lag, and 0 between different lags and between the moments and the products.
+
+        The t Statistic has two-sided p-values from the normal distribution. The Q2, Q3 and Q4 Statistics take their L
+        conditions and are chi-squared with L degrees of freedom; the Joint Statistic takes all 4 + 3 * L conditions
+        and is chi-squared with 4 + 3 * L degrees of freedom. A significant moment shows where the residuals depart
+        from the assumed distribution, and a significant Q2 shows volatility clustering the model misses.
 
         For more information about the method, see the following paper:
 
         - Hansen, L.P. (1982). "Large Sample Properties of Generalized Method of Moments
         Estimators." Econometrica, 50(4), 1029-1054.
 
-        Also known as: GMM orthogonality test, moment test, Hansen J test of standardized
-        residuals, GARCH residual diagnostics, conditional moment test.
+        Also known as: GMM orthogonality test, moment test, Hansen J test of standardized residuals, GARCH residual
+        diagnostics, conditional moment test.
 
         Shares similar logic:
         - rugarch (R), GMMTest: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L534
@@ -2049,8 +2089,8 @@ class DiagnosticsEconometrics:
         - The parameters are estimated, which the covariance of the conditions leaves out (as in
           rugarch), so read the p-values as a guide.
         - The conditions are correlated (zₜ with zₜ³, zₜ² with zₜ⁴, Q2 with Q4), so the joint test can reject
-          while none of the individual tests does: a negative skewness without the fatter tails that usually
-          come with it is such a combination.
+          while none of the individual tests does: a negative skewness without fatter tails is such a
+          combination.
         - The covariance of the conditions is the one the null implies, where rugarch takes the sample covariance
           of all conditions. That sample covariance rests on 8th and 16th moments of the residuals: on simulated
           normal innovations its joint test at 5% rejects about 20% of the time at 2,500 observations, against
@@ -2064,6 +2104,9 @@ class DiagnosticsEconometrics:
           test that moves with it, hardly ever reject.
         - A Student-t with a Shape of 4 or less has no kurtosis (3 or less: no skewness); its Kurtosis
           and Q4 (Skewness and Q3) conditions are then NaN and left out of the joint statistic.
+        - The model is the chosen GARCH-family model (GARCH(1, 1) by default) with the chosen distribution and mean
+          model, fitted to the returns of the period (see toolkit.risk.get_garch), and L is the number of lags (1 by
+          default).
 
         As an example:
 

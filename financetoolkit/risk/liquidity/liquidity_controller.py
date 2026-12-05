@@ -92,39 +92,30 @@ class LiquidityRisk:
         Calculate the Amihud (2002) Illiquidity ratio per asset: how much the price moves per dollar traded,
         high for an illiquid asset.
 
-        The Amihud ratio measures the average price impact of trading -- how much the
-        price moves per dollar of trading volume. A high value means that even a small
-        amount of trading moves the price a lot (the asset is illiquid), while a low
-        value means the asset can absorb a large amount of trading with little price
+        The Amihud (2002) Illiquidity ratio measures the average price impact of trading: how much the price moves per
+        dollar of trading volume. A high value means that even a small amount of trading moves the price a lot (the
+        asset is illiquid), while a low value means the asset can absorb a large amount of trading with little price
         impact (the asset is liquid).
 
-        The Amihud ratio is mainly a cross-sectional measure: it ranks stocks by how much a
-        given dollar volume moves the price and is used as a liquidity factor in asset
-        pricing. Its level depends on the scale, the frequency and the price level of the
-        market, so compare stocks within the same market and period, and expect the ratio
-        of large caps to be several orders of magnitude below that of small caps.
-
-        For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
-        computed over a rolling window of `rolling` such returns: the average over the window of each return's
-        size per dollar traded.
-
-        For more information about the method, see the following paper:
-
-        - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and
-        Time-Series Effects." Journal of Financial Markets, 5(1), 31-56.
-
-        The formula is as follows (with the default scale of 1,000,000):
+        The formula for the Amihud Illiquidity ratio is as follows:
 
         - Amihud Illiquidity = mean(abs(Return_t) / (Close_t * Volume_t)) * `scale`
 
-        Where the mean runs over the periods of the chosen frequency (within each period with `within_period`),
-        and periods without dollar volume are skipped.
+        Where Return_t, Close_t and Volume_t are the return, closing price and volume of period t, the mean runs over
+        the periods of the chosen frequency and scale is a constant that makes the small ratios readable.
 
-        Brennan, Huh and Subrahmanyam (2013) split the ratio into the days the price rose and those it fell,
-        and find that only the illiquidity of the down days is priced: investors pay for the ability to
-        sell without moving the price. The up and down ratios take the mean over the returns above and
-        below zero only.
+        Brennan, Huh and Subrahmanyam (2013) split the ratio into the days the price rose and those it fell, and find
+        that only the illiquidity of the down days is priced: investors pay for the ability to sell without moving the
+        price. The up and down ratios take the mean over the returns above and below zero only.
 
+        The Amihud ratio is mainly a cross-sectional measure: it ranks stocks by how much a given dollar volume moves
+        the price and is used as a liquidity factor in asset pricing. Its level depends on the scale, the frequency and
+        the price level of the market, so compare stocks within the same market and period.
+
+        For more information about the method, see the following papers:
+
+        - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and
+        Time-Series Effects." Journal of Financial Markets, 5(1), 31-56.
         - Brennan, M. J., Huh, S.-W. and Subrahmanyam, A. (2013). "An Analysis of the Amihud Illiquidity
         Premium." The Review of Asset Pricing Studies, 3(1), 133-176.
 
@@ -171,6 +162,10 @@ class LiquidityRisk:
         `period` and calculates the Amihud Illiquidity ratio for each asset in the Toolkit instance.
         - With growth, the method calculates the growth of the Amihud Illiquidity values
         using the specified `lag`.
+        - With within_period, the mean runs over the days within each period, and periods without dollar volume are
+        skipped. The formula shows the default scale of 1,000,000.
+        - With rolling, period sets the frequency of the returns themselves and the ratio is computed over a rolling
+        window of that many such returns: the average over the window of each return's size per dollar traded.
 
         A `scale` of one billion is used in the example below: liquid stocks trade so much dollar volume
         relative to their typical daily price move that the default `scale` of 1,000,000 (as in Amihud's
@@ -296,8 +291,8 @@ class LiquidityRisk:
         days within a period.
 
         The measures are mostly used to compare assets and periods: a rising price impact is a market that has become
-        thinner. Their level depends on the size of the asset (a large cap trades billions of dollars a day), so
-        compare assets of a similar size or look at the changes over time.
+        thinner. Their level depends on the size of the asset and the amount it trades, so compare assets of a similar
+        size or look at the changes over time.
 
         The Kyle Lambda is the price impact of the model of Kyle (1985), in which market makers cannot tell informed
         from uninformed orders and move the price by lambda per share of net order flow, so lambda measures the depth
@@ -737,33 +732,30 @@ class LiquidityRisk:
         Calculate the Roll (1984) implied bid-ask spread per asset: the cost of a round trip implied by the
         bounce of the price between the bid and the ask.
 
-        Roll's model shows that, under a stylized microstructure model in which the
-        true (efficient) price follows a random walk and observed trade prices
-        randomly bounce between the bid and the ask, the effective spread can be
-        backed out purely from the serial covariance of consecutive price changes,
-        without needing any actual quote data. If the estimated covariance is zero or
-        positive, no valid estimate can be backed out and NaN is returned instead.
+        The Roll (1984) implied bid-ask spread is the cost of a round trip implied by the bounce of the price between
+        the bid and the ask. Roll's model shows that, under a stylized microstructure in which the true (efficient)
+        price follows a random walk and observed trade prices randomly bounce between the bid and the ask, the
+        effective spread can be backed out purely from the serial covariance of consecutive price changes, without
+        needing any quote data.
 
-        The Roll measure is used when no quote data is available, typically for less liquid
-        stocks or historical studies. On daily closes of liquid large caps it mostly picks
-        up price noise rather than the bid-ask bounce, and in trending periods the
-        autocovariance is positive and no estimate exists, so treat it as a rough, relative
-        measure.
-
-        For more information about the method, see the following paper:
-
-        - Roll, R. (1984). "A Simple Implicit Measure of the Effective Bid-Ask Spread
-        in an Efficient Market." The Journal of Finance, 39(4), 1127-1139.
-
-        The formula is as follows:
+        The formula for the Roll Spread is as follows:
 
         - Roll Spread = 2 * sqrt(-cov(Delta P_t, Delta P(t-1)))
         - Relative Roll Spread = Roll Spread / mean(P)
         - Delta P_t = P_t - P(t-1)
 
-        Where P is the Close price, ΔP_t = P_t - P_(t-1) and Cov the sample autocovariance (with n - 1 in the
-        denominator) of
-        consecutive price changes; a covariance of zero or above gives NaN.
+        Where P is the Close price and cov the sample autocovariance (with n - 1 in the denominator) of consecutive
+        price changes. The Relative Roll Spread expresses the spread as a share of the mean price.
+
+        The Roll measure needs no quote data, so it suits markets and periods without quotes. Where the spread is
+        small relative to the daily price changes, it picks up price noise more than the bid-ask bounce, and in
+        trending periods the autocovariance is positive and no estimate exists, so treat it as a rough,
+        relative measure.
+
+        For more information about the method, see the following paper:
+
+        - Roll, R. (1984). "A Simple Implicit Measure of the Effective Bid-Ask Spread
+        in an Efficient Market." The Journal of Finance, 39(4), 1127-1139.
 
         Also known as: Roll's implied spread, Roll measure.
 
@@ -788,6 +780,7 @@ class LiquidityRisk:
         Notes:
         - The method retrieves historical Close price data based on the specified `period` and calculates
         the Roll Spread for each asset in the Toolkit instance.
+        - If the estimated covariance is zero or positive, no valid estimate can be backed out and the result is NaN.
 
         As an example:
 
@@ -862,9 +855,9 @@ class LiquidityRisk:
         are trades at either. The range of a day and the distance of the Open and Close to it therefore hold both the
         volatility and the spread, and each estimator separates the two in its own way.
 
-        The estimators are mostly used where no quotes are available (historical studies, smaller markets) and rank
-        assets well by their spread. For liquid large caps the spread is a few basis points, close to the estimation
-        error and dominated by the volatility within the day, so read it as a relative measure there.
+        The estimators are meant for where no quotes are available (historical studies, smaller markets). Where the
+        spread is only a few basis points, it is close to the estimation error and dominated by the volatility within
+        the day, so read it as a relative measure there.
 
         The Efficient Discrete Generalized Estimator (EDGE) of Ardia, Guidotti and Kroencke (2024) uses all four
         prices of the day. It takes the mid-range, the average of the High and the Low, as a proxy for the efficient
@@ -964,8 +957,8 @@ class LiquidityRisk:
 
         - FHT Spread = 2 * sigma * Phi_inv((1 + z) / 2)
 
-        A period without a day unchanged has a spread of 0, so the estimator separates mostly smaller and less traded
-        stocks, where unchanged days are common. A spread of 0.005 is a round-trip cost of 0.5% of the price.
+        A period without a day unchanged has a spread of 0, so the estimator separates only the assets with unchanged
+        days. A spread of 0.005 is a round-trip cost of 0.5% of the price.
 
         For more information, see the following sources:
 
@@ -1137,24 +1130,18 @@ class LiquidityRisk:
         Calculate the Bekker-Parkinson Volatility per asset and period: the volatility in the daily High/Low
         range once the bid-ask spread of Corwin and Schultz (2012) is taken out.
 
-        The daily High is almost always a trade at the ask and the daily Low one at the bid, so the range of a
-        day holds both the volatility and the spread, and a range-based volatility such as Parkinson's
-        overstates the volatility of an asset with a wide spread. Corwin and Schultz write the expected squared
-        range of one day and of two days in terms of the spread and the volatility; the spread part does not
-        grow with the length of the window while the volatility part does. Solving the two equations for the
-        spread gives the Corwin-Schultz spread (`get_bid_ask_spread`), and solving
-        them for the volatility gives this estimate, as López de Prado (2018, section 19.3.4 and snippet 19.2)
-        does; RiskLabAI names it the Bekker-Parkinson volatility.
+        The Bekker-Parkinson Volatility is the volatility in the daily High/Low range once the bid-ask spread is taken
+        out. The daily High is almost always a trade at the ask and the daily Low one at the bid, so the range of a day
+        holds both the volatility and the spread, and a range-based volatility such as Parkinson's overstates the
+        volatility of an asset with a wide spread.
 
-        For more information about the method, see the following sources:
+        Corwin and Schultz (2012) write the expected squared range of one day and of two days in terms of the spread
+        and the volatility; the spread part does not grow with the length of the window while the volatility part does.
+        Solving the two equations for the spread gives the Corwin-Schultz spread, and solving them for the volatility
+        gives this estimate, as López de Prado (2018, section 19.3.4 and snippet 19.2) does; RiskLabAI names it the
+        Bekker-Parkinson volatility.
 
-        - Corwin, S. A., & Schultz, P. (2012). "A Simple Way to Estimate Bid-Ask Spreads from Daily High and Low
-        Prices." The Journal of Finance, 67(2), 719-760.
-        - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section 19.3.4.
-        - Parkinson, M. (1980). "The Extreme Value Method for Estimating the Variance of the Rate of Return."
-        Journal of Business, 53(1), 61-65.
-
-        The formula is as follows:
+        The formula for the Bekker-Parkinson Volatility is as follows:
 
         - beta = ln(H_t / L_t)^2 + ln(H(t+1) / L(t+1))^2
         - gamma = ln(max(H_t, H(t+1)) / min(L_t, L(t+1)))^2
@@ -1164,10 +1151,17 @@ class LiquidityRisk:
         - Bekker Parkinson Volatility = mean(sigma_t) * sqrt(Trading Days per Period)
 
         Where H and L are the daily High and Low of two consecutive trading days t and t+1 of the asset, with the
-        overnight adjustment of day t+1 of the Corwin-Schultz spread. σ_t is the volatility of the log price
-        (continuously compounded) over one day; the mean, over the days within the period, is scaled to the period as
-        the Parkinson Volatility of `get_volatility` is, by the square root of the trading days per period (252 / 12 for
-        monthly, or 365 / 12 for a ticker that trades on weekends).
+        overnight adjustment of day t+1 of the Corwin-Schultz spread, and σ_t is the volatility of the log price
+        (continuously compounded) over one day. The mean over the days within the period is scaled to the period by the
+        square root of the trading days per period, as the Parkinson Volatility is.
+
+        For more information about the method, see the following sources:
+
+        - Corwin, S. A., & Schultz, P. (2012). "A Simple Way to Estimate Bid-Ask Spreads from Daily High and Low
+        Prices." The Journal of Finance, 67(2), 719-760.
+        - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section 19.3.4.
+        - Parkinson, M. (1980). "The Extreme Value Method for Estimating the Variance of the Rate of Return."
+        Journal of Business, 53(1), 61-65.
 
         Also known as: Corwin-Schultz volatility, spread-adjusted high-low volatility.
 
@@ -1208,6 +1202,8 @@ class LiquidityRisk:
         - RiskLabAI's `bekker_parkinson_volatility_estimates` averages β over a rolling window of days but takes
         γ of the last pair only, and does not adjust for the overnight return. Here σ is taken per pair and
         averaged per period, as the Corwin-Schultz spread is; per pair the two use the same formula.
+        - The trading days per period are 252 / 12 for monthly, or 365 / 12 for a ticker that trades on weekends.
+        - Related measures: get_bid_ask_spread, get_volatility.
 
         As an example:
 
@@ -1285,40 +1281,35 @@ class LiquidityRisk:
         Calculate the Share Turnover per asset and period: the number of shares traded relative to the
         number of shares outstanding, high for a liquid asset.
 
-        Datar, Naik and Radcliffe (1998) use the turnover as a liquidity proxy: a share that
-        changes hands often can be traded at a lower cost. They find that stocks with a lower
-        turnover earn higher returns, also after controlling for size, the book-to-market
-        ratio and the market beta. The turnover of a period is the share of the outstanding
-        shares that was traded in it, the sum of the daily turnover within the period.
+        Share Turnover is the number of shares traded in a period relative to the number of shares outstanding. Datar,
+        Naik and Radcliffe (1998) use it as a liquidity proxy: a share that changes hands often can be traded at a lower
+        cost. They find that stocks with a lower turnover earn higher returns, also after controlling for size, the
+        book-to-market ratio and the market beta.
 
-        The paper measures the turnover per month and averages it over the three months before
-        the month of the returns, which a rolling window of 3 gives with the default monthly period.
-        A turnover of 0.1 means that 10% of the shares outstanding changed hands; a value
-        above 1 means more shares were traded than there are outstanding.
-
-        For more information about the method, see the following paper:
-
-        - Datar, V. T., Naik, N. Y., & Radcliffe, R. (1998). "Liquidity and Stock Returns: An
-        Alternative Test." Journal of Financial Markets, 1(2), 203-219.
-
-        The formula is as follows:
+        The formula for the Share Turnover is as follows:
 
         - Daily Turnover_t = Volume_t / Weighted Average Shares_t
         - Share Turnover = sum(t=1..n, Daily Turnover_t)
 
-        Where the sum runs over the n days within the period, Volume is the number of shares traded on day t and
-        Weighted Average Shares the number of shares of the last fiscal period that ended on or before day t. With
-        `rolling`, the result is the mean of the Share Turnover of the last `rolling` periods.
+        Where the sum runs over the n days within the period, Volume_t is the number of shares traded on day t and
+        Weighted Average Shares_t the number of shares of the last fiscal period that ended on or before day t.
 
-        Chordia, Subrahmanyam and Anshuman (2001) find that stocks whose trading activity varies
-        more earn lower returns. The formula for the variability of the turnover is as follows:
+        A turnover of 0.1 means that 10% of the shares outstanding changed hands; a value above 1 means more shares
+        were traded than there are outstanding.
+
+        Chordia, Subrahmanyam and Anshuman (2001) find that stocks whose trading activity varies more earn lower
+        returns. The formula for the variability of the turnover is as follows:
 
         - Turnover Volatility = StdDev(Share Turnover, `window`)
         - Turnover Coefficient of Variation = Turnover Volatility / SMA(Share Turnover, `window`)
 
-        Where StdDev and SMA are the sample standard deviation (ddof = 1) and the average over the last `window`
+        Where StdDev and SMA are the sample standard deviation (ddof = 1) and the average over the last window
         periods.
 
+        For more information about the method, see the following papers:
+
+        - Datar, V. T., Naik, N. Y., & Radcliffe, R. (1998). "Liquidity and Stock Returns: An
+        Alternative Test." Journal of Financial Markets, 1(2), 203-219.
         - Chordia, T., Subrahmanyam, A. and Anshuman, V.R. (2001). "Trading Activity and Expected
         Stock Returns." Journal of Financial Economics, 59(1), 3-32.
 
@@ -1368,6 +1359,9 @@ class LiquidityRisk:
         financial statements are NaN.
         - The share count is not adjusted within a fiscal period, so a stock split during a period changes the
         turnover until the statements of the period after the split apply.
+        - The paper measures the turnover per month and averages it over the three months before the month of the
+        returns, which a rolling window of 3 gives with the default monthly period. With rolling, the result is the
+        mean of the Share Turnover of the last rolling periods.
 
         As an example:
 
@@ -1505,26 +1499,18 @@ class LiquidityRisk:
         Calculate the Idiosyncratic Volatility per asset and period: the volatility of the part of the
         returns the factors do not explain.
 
-        Ang, Hodrick, Xing and Zhang (2006) regress the daily excess returns of every stock on
-        the Fama and French three factors within each month and take the standard deviation
-        of the residuals. Stocks with a high idiosyncratic volatility earn strikingly low
-        returns in the following month, the idiosyncratic volatility puzzle: a diversified
-        investor is not exposed to this risk, so it should not be priced at all, let alone
-        negatively. With the CAPM the regression is the market model on the excess return
-        of the benchmark instead, and with the q-factor model of Hou, Xue and Zhang (2015) it
-        runs on the market, size, investment and return on equity factors (the q5 model of Hou,
-        Mo, Xue and Zhang (2021) adds expected growth), the variant of their anomaly replications.
+        Idiosyncratic Volatility is the volatility of the part of the returns that the factors do not explain. Ang,
+        Hodrick, Xing and Zhang (2006) regress the daily excess returns of every stock on the Fama and French three
+        factors within each month and take the standard deviation of the residuals. Stocks with a high idiosyncratic
+        volatility earn strikingly low returns in the following month, the idiosyncratic volatility puzzle: a
+        diversified investor is not exposed to this risk, so it should not be priced at all, let alone negatively.
 
-        For more information about the method, see the following paper:
+        The factors can also be those of the CAPM, in which the regression is the market model on the excess return of
+        the benchmark, or those of the q-factor model of Hou, Xue and Zhang (2015), the market, size, investment and
+        return on equity factors (the q5 model of Hou, Mo, Xue and Zhang (2021) adds expected growth), the variant of
+        their anomaly replications.
 
-        - Ang, A., Hodrick, R. J., Xing, Y., & Zhang, X. (2006). "The Cross-Section of
-        Volatility and Expected Returns." The Journal of Finance, 61(1), 259-299.
-        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
-        Review of Financial Studies, 28(3), 650-705.
-        - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with
-        Expected Growth." Review of Finance, 25(1), 1-41.
-
-        The formula is as follows (with the default Fama and French three factors):
+        The formula for the Idiosyncratic Volatility with the Fama and French three factors is as follows:
 
         - Excess Return_t = alpha + beta_1 * Mkt RF_t + beta_2 * SMB_t + beta_3 * HML_t + epsilon_t
         - Idiosyncratic Volatility = std(epsilon_t) * sqrt(Trading Days per Period)
@@ -1537,10 +1523,19 @@ class LiquidityRisk:
 
         - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * ME_t + beta_3 * IA_t + beta_4 * ROE_t + epsilon_t
 
-        Where Mkt RF is the market factor Mkt-RF, the regression runs on the daily returns within the period, std is the
-        sample standard deviation (with n - 1 in the denominator) of the residuals and the trading days per period are
-        252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly), the scaling of the Volatility of the Risk module;
-        annualized it is √252 for every period. A period with fewer than 15 daily returns (the paper's minimum) is NaN.
+        Where Mkt RF is the market factor Mkt-RF, SMB and HML the size and value factors, MKT, ME, IA and ROE the
+        market, size, investment and return on equity factors of the q-factor model and epsilon_t the residual of day
+        t. The regression runs on the daily returns within the period, and std is the sample standard deviation (with
+        n - 1 in the denominator) of the residuals, scaled to the period by the trading days per period.
+
+        For more information about the method, see the following papers:
+
+        - Ang, A., Hodrick, R. J., Xing, Y., & Zhang, X. (2006). "The Cross-Section of
+        Volatility and Expected Returns." The Journal of Finance, 61(1), 259-299.
+        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
+        Review of Financial Studies, 28(3), 650-705.
+        - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with
+        Expected Growth." Review of Finance, 25(1), 1-41.
 
         Also known as: IVOL, idiosyncratic risk, residual volatility, specific risk.
 
@@ -1583,6 +1578,9 @@ class LiquidityRisk:
             columns.
 
         Notes:
+        - The trading days per period are 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly), the scaling of the
+        Volatility of the Risk module; annualized it is √252 for every period.
+        - A period with fewer than 15 daily returns (the paper's minimum) is NaN.
         - The returns are the daily returns of the Adjusted Close on the asset's own trading days.
         - With the Fama and French factors, the excess return is the return minus the risk-free rate (RF) of the
         Fama and French dataset, the one-month Treasury bill the factors are built with, as in the paper.
@@ -1668,24 +1666,17 @@ class LiquidityRisk:
         Calculate the Idiosyncratic Skewness per asset and period: the skewness of the part of the
         returns the factors do not explain, positive for a stock with lottery-like jumps up.
 
-        Bali, Engle and Murray (2016) regress the daily excess returns of every stock on the Fama
-        and French three factors (or the market alone) within each month and take the skewness of
-        the residuals. Stocks with a high idiosyncratic skewness earn lower returns the next month
-        in equal-weighted portfolios: investors who like lottery-like payoffs overpay for them, as
-        Boyer, Mitton and Vorkink (2010) find for expected idiosyncratic skewness. Total skewness
-        mixes in the skewness of the market and the co-skewness with it; the residuals leave only
-        the asymmetry that belongs to the stock itself.
+        Idiosyncratic Skewness is the skewness of the part of the returns that the factors do not explain, positive for
+        a stock with lottery-like jumps up. Total skewness mixes in the skewness of the market and the co-skewness with
+        it; the residuals leave only the asymmetry that belongs to the stock itself.
 
-        For more information about the method, see the following sources:
+        Bali, Engle and Murray (2016) regress the daily excess returns of every stock on the Fama and French three
+        factors (or the market alone) within each month and take the skewness of the residuals. Stocks with a high
+        idiosyncratic skewness earn lower returns the next month in equal-weighted portfolios: investors who like
+        lottery-like payoffs overpay for them, as Boyer, Mitton and Vorkink (2010) find for expected idiosyncratic
+        skewness.
 
-        - Bali, T. G., Engle, R. F. and Murray, S. (2016). "Empirical Asset Pricing: The Cross
-        Section of Stock Returns." Wiley, Chapter 13 (Skewness).
-        - Boyer, B., Mitton, T. and Vorkink, K. (2010). "Expected Idiosyncratic Skewness." The
-        Review of Financial Studies, 23(1), 169-202.
-        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
-        Review of Financial Studies, 28(3), 650-705.
-
-        The formula is as follows (with the default Fama and French three factors):
+        The formula for the Idiosyncratic Skewness with the Fama and French three factors is as follows:
 
         - Excess Return_t = alpha + beta_1 * Mkt RF_t + beta_2 * SMB_t + beta_3 * HML_t + epsilon_t
         - Idiosyncratic Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, (epsilon_t / std(epsilon))^3)
@@ -1695,10 +1686,20 @@ class LiquidityRisk:
         - Excess Return_t = alpha + beta * Benchmark Excess Return_t + epsilon_t
         - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * ME_t + beta_3 * IA_t + beta_4 * ROE_t + epsilon_t
 
-        Where Mkt RF is the market factor Mkt-RF, the regression runs on the daily returns within the period, n is
-        the number of days and std the sample standard deviation (with n - 1 in the denominator) of the residuals: the
-        bias-adjusted sample skewness (G1) of the Skewness. A period with fewer than 15 daily
-        returns is NaN.
+        Where Mkt RF is the market factor Mkt-RF, SMB and HML the size and value factors, MKT, ME, IA and ROE the
+        market, size, investment and return on equity factors of the q-factor model and epsilon_t the residual of day
+        t. The regression runs on the daily returns within the period, n is the number of days and std the sample
+        standard deviation (with n - 1 in the denominator) of the residuals: the bias-adjusted sample skewness (G1) of
+        the Skewness.
+
+        For more information about the method, see the following sources:
+
+        - Bali, T. G., Engle, R. F. and Murray, S. (2016). "Empirical Asset Pricing: The Cross
+        Section of Stock Returns." Wiley, Chapter 13 (Skewness).
+        - Boyer, B., Mitton, T. and Vorkink, K. (2010). "Expected Idiosyncratic Skewness." The
+        Review of Financial Studies, 23(1), 169-202.
+        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach."
+        Review of Financial Studies, 28(3), 650-705.
 
         Also known as: ISKEW, idiosyncratic skewness, residual skewness, IdioSkew.
 
@@ -1742,6 +1743,7 @@ class LiquidityRisk:
             columns.
 
         Notes:
+        - A period with fewer than 15 daily returns is NaN.
         - The returns are the daily returns of the Adjusted Close on the asset's own trading days.
         - With the Fama and French factors, the excess return is the return minus the risk-free rate (RF) of the
         Fama and French dataset. The dataset is published with a delay of a month or more, so the most recent
@@ -1825,20 +1827,34 @@ class LiquidityRisk:
         Calculate the Volume-Synchronized Probability of Informed Trading (VPIN) of Easley, López de Prado and
         O'Hara (2012) per asset and day, from daily bars: how one-sided, and thus toxic, the order flow is.
 
-        VPIN measures the toxicity of the order flow, the share of the volume that is one-sided: informed traders
-        buy (or sell) persistently, while uninformed trading roughly balances. The volume is cut into buckets of
-        the same size (a volume clock rather than a time clock), the volume of each bucket is split into buys and
-        sells with the Bulk Volume Classification (a large rise is mostly buying, a day without a change half
-        buying and half selling) and VPIN is the mean order imbalance over the last 50 buckets. A high VPIN
-        means a one-sided market in which market makers lose to informed traders and may withdraw; the paper
-        finds that VPIN was at its highest in the hours before the flash crash of 6 May 2010.
+        The Volume-Synchronized Probability of Informed Trading (VPIN) measures the toxicity of the order flow, the
+        share of the volume that is one-sided: informed traders buy (or sell) persistently, while uninformed trading
+        roughly balances. A high VPIN means a one-sided market in which market makers lose to informed traders and may
+        withdraw; Easley, López de Prado and O'Hara (2012) find that VPIN was at its highest in the hours before the
+        flash crash of 6 May 2010.
 
-        This is a coarse approximation of a measure designed for intraday data. The paper fills 50 buckets a day
-        from one-minute bars, so its VPIN measures the toxicity within a day. On daily bars the finest
-        classification is a whole day, which nets the buying and selling within it, and a bucket holds about a
-        day of volume, so VPIN here is a slow-moving estimate of the one-sidedness of the volume over about 50
-        trading days. Use it to compare assets and periods, not as the published intraday VPIN or as a warning
-        of an intraday liquidity crash.
+        The volume is cut into buckets of the same size (a volume clock rather than a time clock), the volume of each
+        bucket is split into buys and sells with the Bulk Volume Classification (a large rise is mostly buying, a day
+        without a change half buying and half selling) and VPIN is the mean order imbalance over the last 50 buckets.
+
+        The formula for the VPIN is as follows:
+
+        - Delta P_t = P_t - P(t-1)
+        - V_{B,t} = V_t * Z(Delta P_t / sigma_P)
+        - V_{S,tau} = V - V_{B,tau}
+        - VPIN = sum(tau=1..n, abs(V_{S,tau} - V_{B,tau})) / (n * V)
+
+        Where P is the Adjusted Close and V_t the Volume of day t, Z the cumulative distribution function of the
+        standard normal distribution (or of the Student-t distribution), sigma_P the sample standard deviation (with
+        n - 1 in the denominator) of the price changes over a trailing window of days, V_{B,tau} the buy volume of the
+        volume in bucket tau, V the volume of a bucket and n the number of buckets the sum runs over.
+
+        On daily bars VPIN is a coarse approximation of a measure designed for intraday data. The paper fills 50
+        buckets a day from one-minute bars, so its VPIN measures the toxicity within a day. On daily bars the finest
+        classification is a whole day, which nets the buying and selling within it, and a bucket holds about a day of
+        volume, so VPIN here is a slow-moving estimate of the one-sidedness of the volume over about 50 trading days.
+        Use it to compare assets and periods, not as the published intraday VPIN or as a warning of an intraday
+        liquidity crash.
 
         For more information about the method, see the following sources:
 
@@ -1847,19 +1863,6 @@ class LiquidityRisk:
         - Easley, D., López de Prado, M., & O'Hara, M. (2016). "Discerning Information from Trade Data." Journal
         of Financial Economics, 120(2), 269-285.
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section 19.5.2.
-
-        The formula is as follows:
-
-        - Delta P_t = P_t - P(t-1)
-        - V_{B,t} = V_t * Z(Delta P_t / sigma_P)
-        - V_{S,tau} = V - V_{B,tau}
-        - VPIN = sum(tau=1..n, abs(V_{S,tau} - V_{B,tau})) / (n * V)
-
-        Where V_{B,tau} is the buy volume of the volume in bucket tau, the sum runs over the last n buckets, P is
-        the Adjusted Close and V_t the Volume of day t, Z the cumulative distribution function of the
-        standard normal distribution (or of the Student-t distribution with `degrees_of_freedom`), sigma_P the
-        sample standard deviation (with n - 1 in the denominator) of the price changes of the last `window` days, V the volume of a
-        bucket and n the number of `buckets`.
 
         Also known as: volume-synchronized probability of informed trading, flow toxicity, order flow toxicity,
         bulk volume classification, BVC.
@@ -1902,6 +1905,8 @@ class LiquidityRisk:
         a year before the first date of interest.
         - The days are those the asset traded on; the Adjusted Close keeps a dividend from counting as selling.
         - Every bucket holds the same volume V, so the mean imbalance of the buckets is divided by that volume.
+        - The Student-t distribution is used with degrees_of_freedom, sigma_P is taken over the last window days and
+        n is the number of buckets.
 
         As an example:
 
@@ -1960,12 +1965,12 @@ class LiquidityRisk:
         Calculate how often an asset does not trade or its price does not move, per period: the share of
         trading days with a return of zero or without volume, or Liu's (2006) turnover-adjusted measure.
 
-        Trading discontinuity is one of the oldest signs of illiquidity: an asset that often does not trade, or whose
+        Trading discontinuity is a sign of illiquidity: an asset that often does not trade, or whose
         price does not move while the market does, is costly to trade. A price only moves once the change of its value
         exceeds the cost of trading on it, so the more often the price stands still, the higher that cost. The
-        measures need nothing but daily prices and volume, which makes them some of the best liquidity proxies for
-        markets and periods without quote data. Large caps rarely have a day without a price change or without volume,
-        so the measures separate mostly small and less traded stocks.
+        measures need nothing but daily prices and volume, which makes them of use for markets and periods without
+        quote data. An asset that trades and moves every day scores 0, so the measures separate only the assets with
+        days without a price change or without volume.
 
         The Zero Return Days measure is the share of the trading days of a period on which the price does not change.
         Lesmond, Ogden and Trzcinka (1999) estimate the transaction costs of a stock from it: informed traders only
@@ -1988,8 +1993,8 @@ class LiquidityRisk:
 
         - Zero Volume Days = N_V / N
 
-        A higher share is a less liquid asset, which can go days without a trade. For most listed stocks the share is
-        0, so the measure separates only the least traded assets.
+        A higher share is a less liquid asset, which can go days without a trade. For an asset that trades every day
+        the share is 0, so the measure separates only the assets that go days without a trade.
 
         The Liu Liquidity Measure (LM) of Liu (2006) is the number of zero-volume days, standardised to a month of 21
         trading days and adjusted by the turnover to break ties between stocks with the same count: of two stocks that
@@ -2141,18 +2146,13 @@ class LiquidityRisk:
         news the price takes up only in the weeks after, a measure of the frictions that slow the spread of
         information.
 
-        The weekly returns of the asset are regressed on the benchmark's returns of the same week and of the
-        four weeks before. A price that reacts at once has all of its market sensitivity in the same week;
-        a delayed one has part of it in the lagged returns. Hou and Moskowitz find that the most delayed
-        firms are small, followed by few analysts and institutions, and earn a large premium that the size,
-        value and liquidity premia do not explain.
+        The price delay of Hou and Moskowitz (2005) measures how much of the market's news the price of an asset takes
+        up only in the weeks after, a measure of the frictions that slow the spread of information. The weekly returns
+        of the asset are regressed on the benchmark's returns of the same week and of the four weeks before. A price
+        that reacts at once has all of its market sensitivity in the same week; a delayed one has part of it in the
+        lagged returns.
 
-        For more information about the method, see the following paper:
-
-        - Hou, K. and Moskowitz, T. J. (2005). "Market Frictions, Price Delay, and the Cross-Section of
-        Expected Returns." The Review of Financial Studies, 18(3), 981-1020.
-
-        The formula is as follows:
+        The formula for the price delay is as follows:
 
         - r_t = alpha + beta * r_{m,t} + sum(n=1..4, delta_n * r_{m,t-n}) + epsilon_t
         - r_t = alpha + beta * r_{m,t} + epsilon_t
@@ -2161,10 +2161,18 @@ class LiquidityRisk:
         - D_3 = sum(n=1..4, n * delta_n / SE(delta_n)) / (beta / SE(beta) + sum(n=1..4, delta_n / SE(delta_n)))
 
         Where the first line is the unrestricted and the second the restricted regression, R_U^2 and R_R^2 their
-        R-squared, D_1, D_2 and D_3 the D1, D2 and D3 of the result, r_t the weekly return of the asset, r_{m,t} that of
-        the benchmark and SE the standard error of a coefficient. D1 is the share of the explained variation that only
-        the lags explain, from 0 (no delay) to 1; D2 weighs the lagged coefficients by how late they are, and D3 does so
-        with the coefficients scaled by their precision.
+        R-squared, r_t the weekly return of the asset, r_{m,t} that of the benchmark, delta_n the coefficient of the
+        benchmark return n weeks before and SE the standard error of a coefficient.
+
+        D_1 is the share of the explained variation that only the lags explain, from 0 (no delay) to 1; D_2 weighs the
+        lagged coefficients by how late they are, and D_3 does so with the coefficients scaled by their precision. Hou
+        and Moskowitz find that the most delayed firms are small, followed by few analysts and institutions, and earn a
+        large premium that the size, value and liquidity premia do not explain.
+
+        For more information about the method, see the following paper:
+
+        - Hou, K. and Moskowitz, T. J. (2005). "Market Frictions, Price Delay, and the Cross-Section of
+        Expected Returns." The Review of Financial Studies, 18(3), 981-1020.
 
         Also known as: price delay, Hou-Moskowitz delay, information diffusion, D1 delay, PriceDelayRsq,
         PriceDelaySlope, PriceDelayTstat.
@@ -2202,6 +2210,7 @@ class LiquidityRisk:
         the individual estimates are noisy; a single stock's D2 and D3 can be far outside [0, 1] when its
         coefficients nearly cancel.
         - The benchmark has no delay against itself.
+        - D_1, D_2 and D_3 are the D1, D2 and D3 of the result.
 
         As an example:
 

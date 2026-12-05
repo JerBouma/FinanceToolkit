@@ -37,7 +37,6 @@ def get_evar_gaussian(
 
     - Ahmadi-Javid, A. (2012). "Entropic Value-at-Risk: A New Coherent Risk Measure."
     Journal of Optimization Theory and Applications, 155(3), 1105-1123.
-    - https://en.wikipedia.org/wiki/Entropic_value_at_risk
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.

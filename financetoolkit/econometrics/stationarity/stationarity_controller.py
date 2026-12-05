@@ -111,19 +111,19 @@ class StationarityEconometrics:
 
         A unit root test asks whether a series wanders like a random walk, where every shock moves its level for good,
         or is stationary and returns to its mean or trend after a shock. The tests share the same null hypothesis, a unit
-        root (a random walk, not mean-reverting), against the alternative that the series is stationary. Testing for it is
-        a standard first step before modelling a price, spread or rate with mean-reverting methods, which assume
+        root (a random walk, not mean-reverting), against the alternative that the series is stationary. Testing for it
+        matters before modelling a price, spread or rate with mean-reverting methods, which assume
         stationarity, and before regressing one trending series on another, where a unit root in both makes the
         regression spurious. The tests differ in how they handle autocorrelated errors, structural breaks and the
         constant and trend, and in their power against a series that reverts only slowly. Not rejecting the unit root
         does not prove it: on a short sample a slowly reverting series and a random walk are hard to tell apart. The
-        KPSS test swaps the null and the alternative and is the usual complement.
+        KPSS test swaps the null and the alternative and so complements them.
 
-        The Augmented Dickey-Fuller Test (ADF) is the standard unit root test. Dickey and Fuller (1979) derived the
+        The Augmented Dickey-Fuller Test (ADF) builds on Dickey and Fuller (1979), who derived the
         distribution of the t-statistic of the lagged level in a regression of the change of a series on its level,
         which under a unit root is not the Student-t distribution but lies further to the left. Said and Dickey (1984)
-        augmented that regression with lagged changes, so that the test stays valid when the errors are autocorrelated,
-        as they are for most economic series.
+        augmented that regression with lagged changes, so that the test stays valid when the errors are
+        autocorrelated.
 
         The formula for the Augmented Dickey-Fuller Test starts from a regression, fitted by OLS, of the change of the
         series on its lagged level, a constant and p lagged changes:
@@ -327,7 +327,7 @@ class StationarityEconometrics:
         with a trend) and Z_alpha and Y_alpha their quasi-differences and those of the series, b_j the coefficients and
         hat(sigma_k)^2 the residual variance of the autoregression with k lags. All four statistics reject the unit root
         when they lie below the asymptotic critical values of Ng and Perron (2001), Table 1, and only critical values
-        are published, so there are no p-values. The four usually agree; MZ_t is the counterpart of the ADF statistic.
+        are published, so there are no p-values. MZ_t is the counterpart of the ADF statistic.
 
         For more information about the methods, see the following papers:
 
@@ -341,6 +341,8 @@ class StationarityEconometrics:
         Statistics, 12(2), 167-176.
         - Augmented Dickey-Fuller Test, Phillips-Perron Test: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte
         Carlo Investigation." Journal of Business & Economic Statistics, 7(2), 147-159.
+        - Phillips-Perron Test: MacKinnon, J.G. (2010). "Critical Values for Cointegration Tests." Queen's Economics
+        Department Working Paper No. 1227.
         - Phillips-Perron Test: Phillips, P.C.B., & Perron, P. (1988). "Testing for a Unit Root in Time Series
         Regression." Biometrika, 75(2), 335-346.
         - Phillips-Perron Test: Newey, W.K. and West, K.D. (1987). "A Simple, Positive Semi-Definite,
@@ -554,14 +556,16 @@ class StationarityEconometrics:
         Calculate the Kwiatkowski-Phillips-Schmidt-Shin (KPSS) test per asset: whether the prices
         are stationary, around a constant or a trend, rather than having a unit root.
 
-        KPSS is the natural complement to the Augmented Dickey-Fuller test (`get_unit_root_test`):
-        where the ADF null hypothesis is that the series HAS a unit root, the KPSS null hypothesis
-        is that the series IS stationary, with a unit root as the alternative. Running both together is
-        standard practice to triangulate a confident conclusion -- ADF rejecting a unit root
-        and KPSS failing to reject stationarity together give a confident stationarity
-        conclusion, while the two tests disagreeing flags an ambiguous case.
+        The Kwiatkowski-Phillips-Schmidt-Shin (KPSS) test asks whether a series is stationary, around a constant or a
+        trend: the null hypothesis is that it is, the alternative that it has a unit root. It reverses the hypotheses
+        of the Augmented Dickey-Fuller test, whose null hypothesis is the unit root, and Kwiatkowski et al. (1992)
+        propose using the two together: the ADF test rejecting a unit root and the KPSS test failing to reject
+        stationarity together point to stationarity, while the two tests disagreeing flags an ambiguous case.
 
-        The formula is as follows:
+        The test regresses the series on a constant, or a constant and a trend, and asks whether the cumulative sums
+        of the residuals wander further than a stationary series allows.
+
+        The formula for the KPSS test is as follows:
 
         - Y_t = alpha + e_t
         - Y_t = alpha + beta * t + e_t
@@ -569,21 +573,22 @@ class StationarityEconometrics:
         - KPSS = sum(t=1..n, S_t^2) / (n^2 * lambda^2)
         - lambda^2 = sum(t=1..n, hat(e_t)^2) / n + (2 / n) * sum(s=1..l, (1 - s / (l + 1)) * sum(t=s+1..n, hat(e_t) * hat(e(t-s))))
 
-        with Y_t the `column` level (Adj Close by default), fitted by OLS with a constant (the
-        default, the first line) or with a constant and a trend (the second line). l = `lags`
-        or, by default, the Hobijn, Franses and Ooms (2004) automatic bandwidth. The p-value is
-        interpolated from the KPSS (1992) critical value table, so it is bounded between 0.01
-        and 0.10.
+        Where Y_t is the level of the series, fitted by OLS with a constant (the default, the first line) or with a
+        constant and a trend (the second line), hat(e_t) are the residuals, S_t their cumulative sum over n
+        observations and lambda^2 the long-run variance with l lags.
 
-        For more information about the method, see the following paper:
+        A large statistic rejects stationarity. The p-value is interpolated from the KPSS (1992) critical value table,
+        so it is bounded between 0.01 and 0.10.
+
+        For more information about the method, see the following papers:
 
         - Kwiatkowski, D., Phillips, P.C.B., Schmidt, P., & Shin, Y. (1992). "Testing the Null
         Hypothesis of Stationarity against the Alternative of a Unit Root." Journal of
         Econometrics, 54(1-3), 159-178.
+        - Hobijn, B., Franses, P.H. and Ooms, M. (2004). "Generalizations of the KPSS-test for
+        Stationarity." Statistica Neerlandica, 58(4), 483-502.
 
         Also known as: KPSS test, stationarity test.
-
-        The test runs statsmodels' kpss.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -612,6 +617,10 @@ class StationarityEconometrics:
         - The method retrieves historical price data based on the specified `period` and runs the
         KPSS test for each asset in the Toolkit instance.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+        - Y_t is the column level (Adj Close by default). l is the number of lags given or, by default, the Hobijn,
+          Franses and Ooms (2004) automatic bandwidth.
+        - The test runs statsmodels' kpss.
+        - Related measures: get_unit_root_test.
 
         As an example:
 
@@ -683,20 +692,19 @@ class StationarityEconometrics:
 
         Two individually non-stationary series, such as two stock prices that each follow a random walk, are
         cointegrated if some linear combination of them is stationary: they share a long-run equilibrium even though each
-        wanders on its own in the short run. This is the statistical foundation of pairs trading. If two assets are
+        wanders on its own in the short run. If two assets are
         cointegrated, the spread between them reverts to its equilibrium level, so the spread itself can be traded, with
         the slope of the regression of one price on the other as the hedge ratio. A residual-based test of cointegration
         asks whether the residual of that regression, the spread, has a unit root (no cointegration, the null
         hypothesis) or is stationary (cointegration, the alternative). The result depends on which ticker is the
         dependent one, so the two orderings of a pair can disagree; the Johansen test treats the pair without that
-        choice. Cointegration found in one window often breaks down in the next, so a relation is usually tested again on
-        a later sample before it is relied on.
+        choice. Cointegration found in one window can break down in the next; testing again on a later sample shows
+        whether the relation holds.
 
         The Engle-Granger Test (EG) is the two-step test of Engle and Granger (1987): estimate the long-run relation by
-        OLS, then run an Augmented Dickey-Fuller test on its residuals. It is the simplest and most widely used test of
-        cointegration between two series. Because the residuals come from a fitted regression, which makes them look as
-        stationary as possible, the statistic needs its own, more negative, critical values instead of those of the
-        ordinary unit root test.
+        OLS, then run an Augmented Dickey-Fuller test on its residuals. Because the residuals come from a fitted
+        regression, which makes them look as stationary as possible, the statistic needs its own, more negative,
+        critical values instead of those of the ordinary unit root test.
 
         The formula for the Engle-Granger Test starts with the OLS regression of the dependent price on the independent
         one, whose residual u_t is the spread:
@@ -792,6 +800,10 @@ class StationarityEconometrics:
         Representation, Estimation, and Testing." Econometrica, 55(2), 251-276.
         - Engle-Granger Test, Phillips-Ouliaris Test: MacKinnon, J.G. (1994). "Approximate Asymptotic Distribution
         Functions for Unit-Root and Cointegration Tests." Journal of Business & Economic Statistics, 12(2), 167-176.
+        - Engle-Granger Test, Phillips-Ouliaris Test: MacKinnon, J.G. (2010). "Critical Values for Cointegration
+        Tests." Queen's Economics Department Working Paper No. 1227.
+        - Engle-Granger Test: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte Carlo Investigation." Journal of
+        Business & Economic Statistics, 7(2), 147-159.
         - Phillips-Ouliaris Test: Phillips, P.C.B. and Ouliaris, S. (1990). "Asymptotic Properties of Residual Based
         Tests for Cointegration." Econometrica, 58(1), 165-193.
         - Gregory-Hansen Test: Gregory, A.W. and Hansen, B.E. (1996). "Residual-Based Tests for Cointegration in
@@ -947,29 +959,29 @@ class StationarityEconometrics:
         Calculate the Johansen test across every ticker: how many long-run equilibrium
         relationships (cointegrating relations) hold the prices together.
 
-        The Engle-Granger test only handles two assets and imposes an arbitrary
-        normalization (which asset is "dependent"). Johansen's test generalizes this to
-        `N >= 2` assets at once by testing the rank of the long-run coefficient matrix in a
-        Vector Error Correction Model (VECM) fit to all assets jointly. The estimated rank
-        equals the number of independent cointegrating (long-run equilibrium) relationships
-        among the assets: rank 0 means none of them are cointegrated, rank `N` means the
-        whole system is already stationary in levels, and a rank in between means that many
-        independent stationary combinations exist among the `N` individually non-stationary
-        price series.
+        The Johansen test finds how many long-run equilibrium relationships, cointegrating relations, hold a group of
+        prices together. The Engle-Granger test only handles two assets and imposes an arbitrary normalization (which
+        asset is "dependent"). Johansen's test generalizes this to N >= 2 assets at once by testing the rank of the
+        long-run coefficient matrix in a Vector Error Correction Model (VECM) fitted to all assets jointly. The null
+        hypothesis of each step is that the rank is at most r, the alternative that it is larger.
 
-        The formula is as follows:
+        The formula for the Johansen test is as follows:
 
         - Delta Y_t = Pi * Y(t-1) + sum(i=1..k, Gamma_i * Delta Y(t-i)) + mu + epsilon_t
         - Trace(r) = -T * sum(i=r+1..N, ln(1 - lambda_i))
         - Max Eigenvalue(r) = -T * ln(1 - lambda_{r+1})
 
-        with Y_t the vector of `column` levels (Adj Close by default), k = `lags` (1 by default)
-        and the deterministic term mu: none (Johansen's case 1), an unrestricted constant (the
-        default, case 3) or a linear trend (the levels are linearly detrended before the test,
-        evaluated against the case 5 critical values). lambda_1 >= ... >= lambda_N are the
-        eigenvalues of the reduced-rank regression of Delta Y_t on Y(t-1), both corrected for
-        the lagged differences and mu. Each statistic rejects "rank <= r" at the 5% level when
-        it exceeds its 95% critical value.
+        Where Y_t is the vector of price levels of the N assets, Pi the long-run coefficient matrix, Gamma_i the
+        short-run coefficients of k lags, T the number of observations and mu the deterministic term: none (Johansen's
+        case 1), an unrestricted constant (the default, case 3) or a linear trend (the levels are linearly detrended
+        before the test, evaluated against the case 5 critical values). lambda_1 >= ... >= lambda_N are the
+        eigenvalues of the reduced-rank regression of Delta Y_t on Y(t-1), both corrected for the lagged differences
+        and mu.
+
+        Each statistic rejects "rank <= r" at the 5% level when it exceeds its 95% critical value. The estimated rank
+        equals the number of independent cointegrating relationships among the assets: rank 0 means none of them are
+        cointegrated, rank N means the whole system is already stationary in levels, and a rank in between means that
+        many independent stationary combinations exist among the N individually non-stationary price series.
 
         For more information about the method, see the following papers:
 
@@ -982,8 +994,6 @@ class StationarityEconometrics:
         Econometrics, 14(5), 563-577.
 
         Also known as: Johansen test, Johansen procedure, VECM rank test.
-
-        The test runs statsmodels' coint_johansen.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -1016,6 +1026,9 @@ class StationarityEconometrics:
         - The method retrieves historical price data based on the specified `period` for every ticker
         in the Toolkit instance and runs the Johansen test jointly across all of them.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+        - Y_t holds the column levels (Adj Close by default), with k = 1 lag by default.
+        - The test runs statsmodels' coint_johansen.
+        - Related measures: get_engle_granger_cointegration, get_johansen_restriction_test, get_vecm_forecast.
 
         As an example:
 
@@ -1191,6 +1204,8 @@ class StationarityEconometrics:
         Variables Regression with I(1) Processes." Review of Economic Studies, 57(1), 99-125.
         - Canonical Cointegrating Regression: Park, J.Y. (1992). "Canonical Cointegrating Regressions." Econometrica,
         60(1), 119-143.
+        - Dynamic OLS: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte Carlo Investigation." Journal of Business
+        & Economic Statistics, 7(2), 147-159.
 
         Also known as:
         - Dynamic OLS: DOLS, dynamic ordinary least squares, Stock-Watson estimator, long-run hedge ratio,
@@ -1322,33 +1337,33 @@ class StationarityEconometrics:
         relation runs from the second ticker to the first, without first having to decide
         whether each series has a unit root.
 
-        The Engle-Granger and Johansen tests need both series to be integrated of order one.
-        The bounds test of Pesaran, Shin and Smith (2001) works whether the regressor is
-        stationary, integrated or a mix: it tests the lagged levels in an error correction
-        regression and compares the F-statistic with two bounds, one for a stationary and one
-        for an integrated regressor. Above the upper bound a long-run relation exists either
-        way, below the lower bound it does not, and in between the answer depends on the
-        regressor's order of integration. This makes it a common test for macroeconomic series
-        and rates, where unit root tests are often inconclusive.
+        The ARDL bounds test of Pesaran, Shin and Smith (2001) asks whether a long-run relation runs from one series
+        to another: the null hypothesis is that there is no such level relationship, the alternative that there is.
+        The Engle-Granger and Johansen tests need both series to be integrated of order one. The bounds test works
+        whether the regressor is stationary, integrated or a mix, so the order of integration of each series does not
+        have to be decided first. This helps where unit root tests are inconclusive.
 
-        The formula is as follows:
+        The test fits an autoregressive distributed lag (ARDL) model in its error correction form, tests the lagged
+        levels with an F-statistic and compares it with two bounds, one for a stationary and one for an integrated
+        regressor.
+
+        The formula for the ARDL bounds test is as follows:
 
         - Delta y_t = c_0 + c_1 * t + pi_y * y(t-1) + pi_x * x(t-1) + sum(i=1..p-1, phi_i * Delta y(t-i)) + sum(j=0..q-1, psi_j * Delta x(t-j)) + u_t
         - F = ((SSR_restricted - SSR) / 2) / (SSR / (n - k))
         - t = hat(pi_y) / SE(hat(pi_y))
         - theta = -hat(pi_x) / hat(pi_y)
 
-        The first line is the conditional error correction form of an ARDL(p, q), fitted by OLS,
-        with the trend c_1 * t only when one is included, y the dependent and x the independent
-        ticker's `column` level (Adj Close by default). p = `lags` and q = `exogenous_lags`, or
-        the pair from 1 to `max_lag` (4 by default) that minimises the AIC on a shared sample.
-        F is the Wald F-statistic of pi_y = 0 and pi_x = 0, and t guards against a degenerate
-        relation with pi_y = 0. theta is the long-run coefficient and hat(pi_y) the speed of
-        adjustment. The pair is cointegrated when F is above its upper bound and t below its
-        upper bound, not cointegrated when F is below its lower bound or t above its lower
-        bound, and inconclusive otherwise, at 5% with the asymptotic bounds of Pesaran, Shin
-        and Smith (2001) for one regressor (case III with a constant, case V with a constant
-        and trend).
+        Where y is the dependent and x the independent series. The first line is the conditional error correction form
+        of an ARDL(p, q), fitted by OLS, with the trend c_1 * t only when one is included. F is the Wald F-statistic
+        of pi_y = 0 and pi_x = 0 over n observations and k coefficients, and t guards against a degenerate relation
+        with pi_y = 0. theta is the long-run coefficient and hat(pi_y) the speed of adjustment.
+
+        Above the upper bound a long-run relation exists either way, below the lower bound it does not, and in between
+        the answer depends on the regressor's order of integration. The pair is cointegrated when F is above its upper
+        bound and t below its upper bound, not cointegrated when F is below its lower bound or t above its lower
+        bound, and inconclusive otherwise, at 5% with the asymptotic bounds of Pesaran, Shin and Smith (2001) for one
+        regressor (case III with a constant, case V with a constant and trend).
 
         For more information about the method, see the following papers:
 
@@ -1358,8 +1373,8 @@ class StationarityEconometrics:
         Approach to Cointegration Analysis." In Strøm, S. (ed.), Econometrics and Economic
         Theory in the 20th Century, Cambridge University Press.
 
-        Also known as: ARDL bounds test, PSS bounds test, ARDL cointegration, UECM, conditional
-        error correction model, autoregressive distributed lag.
+        Also known as: ARDL bounds test, PSS bounds test, ARDL cointegration, UECM, conditional error correction
+        model, autoregressive distributed lag.
 
         Referenced against:
         - statsmodels, UECMResults.bounds_test: https://www.statsmodels.org/stable/generated/statsmodels.tsa.ardl.UECMResults.bounds_test.html
@@ -1397,6 +1412,9 @@ class StationarityEconometrics:
         p-values for the same F-statistic.
         - The orders start at 1, so the regression always holds the current change of x
         (statsmodels' order search also tries q = 0).
+        - y and x are the dependent and the independent ticker's column level (Adj Close by default). p and q are lags
+          and exogenous_lags, or by default the pair from 1 to max_lag (4 by default) that minimises the AIC on a
+          shared sample.
 
         As an example:
 
@@ -1464,30 +1482,31 @@ class StationarityEconometrics:
         long-run relations of the group (exclusion) and whether it adjusts to them or leads
         (weak exogeneity).
 
-        Once `get_johansen_cointegration` finds r long-run relations among the prices, the
-        VECM ΔYₜ = α·β'·Yₜ₋₁ + Σ(i=1..k) Γᵢ·ΔYₜ₋ᵢ + μ + εₜ splits them into β, the relations
-        themselves, and α, the speed at which each price corrects a deviation. A ticker whose
-        row of β is zero does not belong in any relation and can be dropped. A ticker whose row
-        of α is zero does not correct: the others move towards it, so it leads price discovery
-        and in a pairs trade it is the leg that does not revert.
+        The Johansen restriction tests ask what role each price plays in the long-run relations of a cointegrated
+        group. Once the Johansen test finds r long-run relations among the prices, the VECM ΔYₜ = α·β'·Yₜ₋₁ +
+        Σ(i=1..k) Γᵢ·ΔYₜ₋ᵢ + μ + εₜ splits them into β, the relations themselves, and α, the speed at which each price
+        corrects a deviation. The exclusion test has as its null hypothesis that a ticker's row of β is zero, so it
+        does not belong in any relation and can be dropped. The weak exogeneity test has as its null hypothesis that a
+        ticker's row of α is zero, so it does not correct: the others move towards it, it leads price discovery and in
+        a pairs trade it is the leg that does not revert.
 
-        The formula is as follows:
+        The formula for the Johansen restriction tests is as follows:
 
         - S_{i,j} = sum(t=1..T, R_{i,t} * R_{j,t}') / T
         - Det(lambda_U * S_{1,1} - S_{1,0} * S_{0,0}^(-1) * S_{0,1}) = 0
         - Det(lambda_R * H' * S_{1,1} * H - H' * S_{1,0} * S_{0,0}^(-1) * S_{0,1} * H) = 0
         - LR = T * sum(j=1..r, ln((1 - lambda_{R,j}) / (1 - lambda_{U,j})))
 
-        with R_{0,t} and R_{1,t} the residuals of Delta Y_t and Y(t-1) on Delta Y(t-1), ...,
-        Delta Y(t-k) and the deterministic terms, Y the `column` levels (Adj Close by default),
-        k = `lags` and Det the determinant. The unrestricted eigenvalues lambda_{U,1} >= ... >=
-        lambda_{U,N} solve the first problem; the third line is the exclusion of ticker i
-        (beta = H * phi, H the identity without column i). For the weak exogeneity of ticker i
-        (alpha = A * psi, A the identity without column i), the restricted eigenvalues lambda_R
-        solve the same problem with S_{0,0}, S_{0,1} and S_{1,1} corrected for R_{0,t} of ticker
-        i, and S_{0,0} and S_{0,1} reduced to the other tickers. LR is chi-squared with r
-        degrees of freedom under the restriction, with r = `rank`, or the rank of the Johansen
-        trace test at 5% by default.
+        Where R_{0,t} and R_{1,t} are the residuals of Delta Y_t and Y(t-1) on Delta Y(t-1), ..., Delta Y(t-k) and the
+        deterministic terms, Y the price levels, k the number of lags and Det the determinant. The unrestricted
+        eigenvalues lambda_{U,1} >= ... >= lambda_{U,N} solve the first problem; the third line is the exclusion of
+        ticker i (beta = H * phi, H the identity without column i). For the weak exogeneity of ticker i (alpha = A *
+        psi, A the identity without column i), the restricted eigenvalues lambda_R solve the same problem with
+        S_{0,0}, S_{0,1} and S_{1,1} corrected for R_{0,t} of ticker i, and S_{0,0} and S_{0,1} reduced to the other
+        tickers.
+
+        LR is chi-squared with r degrees of freedom under the restriction, so a low p-value rejects it: the ticker
+        belongs in the relations, or it does adjust to them.
 
         For more information about the method, see the following papers:
 
@@ -1497,8 +1516,8 @@ class StationarityEconometrics:
         - Johansen, S. (1991). "Estimation and Hypothesis Testing of Cointegration Vectors in
         Gaussian Vector Autoregressive Models." Econometrica, 59(6), 1551-1580.
 
-        Also known as: weak exogeneity test, exclusion test, alpha restriction, beta restriction,
-        Johansen restriction test, long-run exclusion, price leadership.
+        Also known as: weak exogeneity test, exclusion test, alpha restriction, beta restriction, Johansen restriction
+        test, long-run exclusion, price leadership.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -1531,6 +1550,9 @@ class StationarityEconometrics:
         VECM likelihood. With det_order 1 the trend enters the short-run regression
         (unrestricted), whereas `get_johansen_cointegration` detrends the levels first, so the
         default rank can come from a slightly different model.
+        - Y holds the column levels (Adj Close by default), with k = 1 lag by default. r is the rank given, or by
+          default the rank of the Johansen trace test at 5%.
+        - Related measures: get_johansen_cointegration.
 
         As an example:
 
@@ -1582,27 +1604,27 @@ class StationarityEconometrics:
         Calculate the Granger causality test for every ordered pair of tickers: whether the past
         returns of the second help predict the first beyond its own past.
 
-        "Granger causality" is a statement about predictive power, not true causation:
-        one asset is said to Granger-cause another if past values of the first,
-        combined with past values of the second itself, predict the second
-        significantly better than past values of the second alone.
+        Granger causality is a statement about predictive power, not true causation: one asset is said to
+        Granger-cause another if past values of the first, combined with past values of the second itself, predict the
+        second significantly better than past values of the second alone. The Granger causality test of Granger (1969)
+        has as its null hypothesis that the past values of the first add nothing, the alternative that they help
+        predict the second.
 
-        On daily data a significant result can reflect trading hours rather than
-        information: of two markets that close at different times, the one that closes
-        later already contains news the other only prices the next day, so it appears to
-        predict it. The result also depends on `max_lag`, so it is usually checked at a few
-        lag lengths, and across many pairs some significant results arise by chance alone.
-
-        The formula is as follows:
+        The formula for the Granger causality test is as follows:
 
         - A_t = c + sum(i=1..p, a_i * A(t-i)) + e_t
         - A_t = c + sum(i=1..p, a_i * A(t-i)) + sum(i=1..p, b_i * B(t-i)) + u_t
         - F = ((RSS_r - RSS_u) / p) / (RSS_u / (T - 2 * p - 1))
 
-        with the restricted regression first and the unrestricted second, A the dependent and B
-        the independent ticker's `column` (Return by default), p = `max_lag` (5 by default) and T
-        the number of observations after the lags. F is F-distributed with p and T - 2p - 1
-        degrees of freedom.
+        Where the restricted regression comes first and the unrestricted second, A is the dependent and B the
+        independent series, p the number of lags, RSS_r and RSS_u the residual sums of squares of the two regressions
+        and T the number of observations after the lags. F is F-distributed with p and T - 2p - 1 degrees of freedom.
+
+        A low p-value means the past of B helps predict A. On daily data a significant result can reflect trading
+        hours rather than information: of two markets that close at different times, the one that closes later already
+        contains news the other only prices the next day, so it appears to predict it. The result also depends on the
+        number of lags, so checking a few lag lengths shows how robust it is, and across many pairs some significant
+        results arise by chance alone.
 
         For more information about the method, see the following paper:
 
@@ -1640,6 +1662,8 @@ class StationarityEconometrics:
         Notes:
         - The method retrieves historical return data based on the specified `period` for every
         ticker in the Toolkit instance and runs the Granger causality test on every ordered pair.
+        - A and B are the dependent and the independent ticker's column (Return by default), and p is max_lag (5 by
+          default).
 
         As an example:
 
@@ -1705,14 +1729,14 @@ class StationarityEconometrics:
         Calculate the fractional difference of the log prices per asset: a stationary series that
         keeps most of the memory of the prices, (1 - L)^d with a d between 0 and 1.
 
-        A price series has a unit root, so models that need a stationary input usually take
-        returns, the first difference (d = 1), which throws away the memory of the series: the
-        return of today says nothing about where the price stands. López de Prado (2018) shows
-        that a fractional d, often between 0.2 and 0.6 for prices, already gives a stationary
-        series that keeps most of that memory (a correlation with the prices well above that of
-        the returns). Find the smallest such d with `get_minimum_fractional_difference`.
+        The fractional difference of a series is a difference of a non-integer order d between 0 and 1: (1 - L)^d with
+        L the lag operator. A price series has a unit root, so models that need a stationary input usually take
+        returns, the first difference (d = 1), which throws away the memory of the series: the return of today says
+        nothing about where the price stands. López de Prado (2018) shows that a fractional d well below 1 already
+        gives a stationary series that keeps most of that memory, with a correlation with the
+        prices well above that of the returns.
 
-        The formula is as follows, with Xₜ the log of the `column` (Adj Close by default):
+        The formula for the fractional difference is as follows:
 
         - omega_0 = 1
         - omega_k = -omega_{k-1} * (d - k + 1) / k
@@ -1720,13 +1744,14 @@ class StationarityEconometrics:
         - Expanding_t = sum(k=0..t, omega_k * X(t-k))
         - Weight Loss_t = sum(j=t+1..n-1, abs(omega_j)) / sum(j=0..n-1, abs(omega_j))
 
-        with omega_k the binomial weights of (1 - L)^d (Hosking, 1981). The fixed-width window
-        (FFD) sums up to L, the last lag whose weight is at least the threshold (1e-5 by
-        default) in absolute value, so every date has the same weights. The expanding window
-        sums over the whole history up to t and is kept from the first date at which the
-        Weight Loss, the share of the weight that falls before the start of the series, is at
-        most the threshold (0.01 by default). d = 0 returns the log prices, d = 1 the log
-        returns.
+        Where Xₜ is the log price and omega_k are the binomial weights of (1 - L)^d (Hosking, 1981). The fixed-width
+        window (FFD) sums up to L, the last lag whose weight is at least the threshold in absolute value, so every
+        date has the same weights. The expanding window sums over the whole history up to t and is kept from the first
+        date at which the Weight Loss, the share of the weight that falls before the start of the series over its n
+        observations, is at most the threshold.
+
+        d = 0 returns the log prices and d = 1 the log returns; in between, the smaller d, the more memory the series
+        keeps.
 
         For more information, see the following sources:
 
@@ -1734,8 +1759,8 @@ class StationarityEconometrics:
         (Snippets 5.1 to 5.3).
         - Hosking, J.R.M. (1981). "Fractional Differencing." Biometrika, 68(1), 165-176.
 
-        Also known as: fractional differentiation, fractionally differenced prices, FFD, fixed-width
-        window fracdiff, memory-preserving stationarity transform.
+        Also known as: fractional differentiation, fractionally differenced prices, FFD, fixed-width window fracdiff,
+        memory-preserving stationarity transform.
 
         Referenced against:
         - RiskLabAI, fractional_difference_std: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/data/differentiation/differentiation.py#L85
@@ -1778,6 +1803,9 @@ class StationarityEconometrics:
           for d = 0.8, so a small d needs a long history: on a shorter one the result is NaN throughout. A
           larger threshold shortens the window (1e-4: about 500, 280 and 64; 0.01: about 10).
         - The weights, the skipped values and the series agree with RiskLabAI to 1e-14.
+        - Xₜ is the log of the column (Adj Close by default). The threshold is 1e-5 for the fixed-width window and
+          0.01 for the expanding window by default.
+        - Related measures: get_minimum_fractional_difference.
 
         As an example:
 
@@ -1870,17 +1898,24 @@ class StationarityEconometrics:
         passes the Augmented Dickey-Fuller test, the stationary series that keeps the most memory
         of the prices (López de Prado, 2018, section 5.6).
 
-        The formula is as follows, with Xₜ the log of the `column` (Adj Close by default):
+        The minimum order of fractional differentiation is the smallest d at which the fractionally differenced log
+        prices are stationary. It gives the stationary series that keeps the most memory of the prices (López de
+        Prado, 2018, section 5.6): every d is tried in steps from 0 to 1, the fixed-width fractional difference is
+        tested with the Augmented Dickey-Fuller test, and the smallest d that passes is kept, together with the
+        correlation of its series with the log prices, the memory kept.
+
+        The formula for the minimum fractional difference is as follows:
 
         - X_d = FFD(X, d)
         - Correlation = corr(X_d, X)
 
-        for d = 0, 0.1, ..., 1 (`step`), with FFD of `get_fractional_difference` with the
-        weight threshold (0.01 by default), and the ADF test on X_d with `get_unit_root_test`
-        (constant, lags by AIC up to `max_lag`, 1 by default), as in López de Prado's Snippet
-        5.4. The minimum d is the smallest d whose ADF p-value is below 1 - `confidence` (0.05
-        by default), refined in steps of `step` / 10 between the last d that fails and the first
-        that passes. The Correlation is taken over the dates of X_d: the memory kept.
+        Where X is the log price and FFD the fixed-width fractional difference of order d. The ADF test on X_d uses a
+        constant and lags chosen by the AIC, as in López de Prado's Snippet 5.4. The minimum d is the smallest d whose
+        ADF p-value is below one minus the confidence level, refined in steps of a tenth of the step between the last
+        d that fails and the first that passes. The Correlation is taken over the dates of X_d.
+
+        A small minimum d means the prices are close to stationary and keep most of their memory once differenced; a d
+        close to 1 means little memory survives, as with returns.
 
         For more information, see the following sources:
 
@@ -1890,8 +1925,7 @@ class StationarityEconometrics:
         Time Series with a Unit Root." Journal of the American Statistical Association, 74(366a),
         427-431.
 
-        Also known as: minimum d, optimal fractional differentiation, minimum FFD, memory-preserving
-        stationarity.
+        Also known as: minimum d, optimal fractional differentiation, minimum FFD, memory-preserving stationarity.
 
         Referenced against:
         - RiskLabAI, find_optimal_ffd_simple: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/data/differentiation/differentiation.py#L273
@@ -1935,6 +1969,10 @@ class StationarityEconometrics:
           threshold of 0.01, the defaults here.
         - A d whose window is longer than the history leaves fewer than 10 values to test and
           shows NaN; pass a larger threshold or a longer history.
+        - X is the log of the column (Adj Close by default). d runs over 0, 0.1, ..., 1 by default (step), the
+          fixed-width window uses the weight threshold (0.01 by default) of get_fractional_difference, and the ADF
+          test of get_unit_root_test uses lags up to max_lag (1 by default) and a confidence level of 0.95 by default.
+        - Related measures: get_fractional_difference, get_unit_root_test.
 
         As an example:
 
@@ -2028,17 +2066,16 @@ class StationarityEconometrics:
         Calculate the GSADF test of Phillips, Shi and Yu (2015) or the SADF test of Phillips, Wu
         and Yu (2011) for explosive behaviour, a bubble, in the log prices, per asset.
 
-        The ADF test looks for mean reversion (a left tail); these tests look at the right tail:
-        a price that grows faster than a random walk, as in a bubble, gives a large positive ADF
-        statistic over the window of the bubble. The SADF test runs the ADF regression on every
-        window from the first observation that is at least the minimum window long and takes the
-        largest statistic; the GSADF test also moves the start of the window, so it finds a
-        bubble that came after an earlier one collapsed. A statistic above its critical value
-        rejects the random walk in favour of explosive behaviour somewhere in the sample; which
-        dates are explosive follows from `get_bubble_episodes`.
+        A bubble test asks whether a price grows explosively, faster than a random walk, at some point in the sample:
+        the null hypothesis is a random walk, the alternative explosive behaviour somewhere in the sample. The ADF
+        test looks for mean reversion (a left tail); these tests look at the right tail: a price that grows faster
+        than a random walk, as in a bubble, gives a large positive ADF statistic over the window of the bubble.
 
-        The formula is as follows, with yₜ the log of the `column` (Adj Close by default) and T
-        observations:
+        The SADF test of Phillips, Wu and Yu (2011) runs the ADF regression on every window from the first observation
+        that is at least the minimum window long and takes the largest statistic. The GSADF test of Phillips, Shi and
+        Yu (2015) also moves the start of the window, so it finds a bubble that came after an earlier one collapsed.
+
+        The formula for the bubble test is as follows:
 
         - Delta y_t = alpha + beta * y(t-1) + sum(i=1..k, gamma_i * Delta y(t-i)) + epsilon_t
         - ADF(r_1, r_2) = hat(beta) / SE(hat(beta))
@@ -2047,12 +2084,14 @@ class StationarityEconometrics:
         - GSADF = max(BSADF(r_2))
         - BSADF(r_2) = max(ADF(r_1, r_2))
 
-        with the regression on the observations r_1 to r_2, k = `lag_order` and w the minimum
-        window of PSY (2015). SADF takes the maximum over r_2 >= w - 1, GSADF over r_2 and BSADF
-        over r_1 <= r_2 - w + 1. The critical values and the p-value come from `simulations`
-        random walks y_t = y(t-1) + 1 / T + epsilon_t, with standard normal epsilon_t and the
-        same T, w and k: the 90%, 95% and 99% quantiles of the simulated statistic and the share
-        of simulated statistics at least as large.
+        Where yₜ is the log price over T observations, the regression runs on the observations r_1 to r_2 with k
+        lagged differences, and w is the minimum window of PSY (2015). SADF takes the maximum over r_2 >= w - 1, GSADF
+        over r_2 and BSADF over r_1 <= r_2 - w + 1. The critical values and the p-value come from random walks y_t =
+        y(t-1) + 1 / T + epsilon_t, with standard normal epsilon_t and the same T, w and k: the 90%, 95% and 99%
+        quantiles of the simulated statistic and the share of simulated statistics at least as large.
+
+        A statistic above its critical value rejects the random walk in favour of explosive behaviour somewhere in the
+        sample; which dates are explosive follows from the date-stamping of the bubble episodes.
 
         For more information, see the following papers:
 
@@ -2064,8 +2103,8 @@ class StationarityEconometrics:
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section
         17.4.2 (Snippets 17.1 to 17.4).
 
-        Also known as: GSADF test, SADF test, sup ADF, generalized sup ADF, PSY test, PWY test,
-        explosive root test, right-tailed unit root test, bubble detection.
+        Also known as: GSADF test, SADF test, sup ADF, generalized sup ADF, PSY test, PWY test, explosive root test,
+        right-tailed unit root test, bubble detection.
 
         Referenced against:
         - RiskLabAI, get_gsadf_statistic: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/structural_breaks/structural_breaks.py#L486
@@ -2115,6 +2154,9 @@ class StationarityEconometrics:
         - Each asset is tested over the dates it has a value.
         - Every window statistic agrees with statsmodels' adfuller to 1e-10, and the simulated
           critical values with those of PSY (2015, Table 1).
+        - yₜ is the log of the column (Adj Close by default), k is lag_order (0 by default) and the critical values
+          come from 2,000 simulated random walks by default.
+        - Related measures: get_bubble_episodes, get_chow_dickey_fuller_test.
 
         As an example:
 
@@ -2191,25 +2233,27 @@ class StationarityEconometrics:
         backward SADF (BSADF) sequence of Phillips, Shi and Yu (2015) or the forward ADF sequence
         of Phillips, Wu and Yu (2011).
 
-        For every date, the BSADF statistic is the largest ADF statistic of the windows that end
-        on that date, so it only uses data up to the date: it rises once the prices start to grow
-        explosively and falls back when the bubble collapses. A bubble starts on the first date
-        its statistic crosses above the critical value of that date and ends on the last date
-        before it falls back. PSY (2015) show that the backward windows date-stamp a bubble that
-        follows an earlier one, which the forward sequence of PWY (2011) misses.
+        Bubble episodes are the stretches of dates on which a price behaved explosively. The backward SADF (BSADF)
+        sequence of Phillips, Shi and Yu (2015) date-stamps them: for every date, the BSADF statistic is the largest
+        ADF statistic of the windows that end on that date, so it only uses data up to the date. It rises once the
+        prices start to grow explosively and falls back when the bubble collapses. A bubble starts on the first date
+        its statistic crosses above the critical value of that date and ends on the last date before it falls back.
+        PSY (2015) show that the backward windows date-stamp a bubble that follows an earlier one, which the forward
+        ADF sequence of Phillips, Wu and Yu (2011) misses.
 
-        The formula is as follows, with yₜ the log of the `column` (Adj Close by default) and the
-        ADF(r₁, r₂) statistics and minimum window w of `get_bubble_test`:
+        The formula for the bubble episodes is as follows:
 
         - BSADF(r_2) = max(ADF(r_1, r_2))
         - Bubble(r_2) = 1 if BSADF(r_2) > CV(r_2)
         - Minimum Duration = max(1, Round(ln(T)))
 
-        with the maximum over r_1 <= r_2 - w + 1 (the backward sequence); the forward sequence
-        takes ADF(0, r_2) instead. CV(r_2) is the `confidence` quantile (95% by default) of the
-        same statistic at r_2 over `simulations` random walks y_t = y(t-1) + 1 / T + epsilon_t.
-        An episode is a run of bubble dates of at least `minimum_duration` observations, by
-        default the rounded ln(T) (delta * log(T) with delta = 1 in PSY, 2015).
+        Where yₜ is the log price over T observations, ADF(r₁, r₂) is the ADF statistic of the regression on the
+        observations r_1 to r_2 and w the minimum window, as in the bubble test. The maximum runs over r_1 <= r_2 - w
+        + 1 (the backward sequence); the forward sequence takes ADF(0, r_2) instead. CV(r_2) is the quantile at the
+        confidence level of the same statistic at r_2 over simulated random walks y_t = y(t-1) + 1 / T + epsilon_t.
+
+        An episode is a run of bubble dates of at least the minimum duration, by default the rounded ln(T) (delta *
+        log(T) with delta = 1 in PSY, 2015).
 
         For more information, see the following papers:
 
@@ -2219,8 +2263,8 @@ class StationarityEconometrics:
         - Phillips, P.C.B., Wu, Y. and Yu, J. (2011). "Explosive Behavior in the 1990s Nasdaq: When
         Did Exuberance Escalate Asset Values?" International Economic Review, 52(1), 201-226.
 
-        Also known as: BSADF, backward sup ADF, PSY date-stamping, bubble dating, explosive episodes,
-        exuberance periods.
+        Also known as: BSADF, backward sup ADF, PSY date-stamping, bubble dating, explosive episodes, exuberance
+        periods.
 
         Referenced against:
         - RiskLabAI, get_bsadf_sequence: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/structural_breaks/structural_breaks.py#L434
@@ -2273,6 +2317,9 @@ class StationarityEconometrics:
           the dating as a monitoring device and the GSADF test as the verdict on the sample.
         - An asset without an episode in the range, such as KO below, has no rows; a warning names
           it, so the empty answer is not read as missing data.
+        - yₜ is the log of the column (Adj Close by default), the confidence level 95% and the simulations 2,000 by
+          default.
+        - Related measures: get_bubble_test.
 
         As an example:
 
@@ -2372,16 +2419,17 @@ class StationarityEconometrics:
         behaviour at an unknown date, per asset (López de Prado, 2018, section 17.3.3; Homm and
         Breitung, 2012).
 
-        The regression lets the log prices follow a random walk up to a break date and an
-        explosive process after it, and the statistic is the t-statistic of the explosive
-        coefficient. Every date in the middle of the sample is tried as the break; the largest
-        statistic (SDFC) is compared with critical values simulated under a random walk, and its
-        date is the most likely start of the explosive regime. Unlike the Chow test of
-        `get_chow_test`, which tests a known break in the coefficients of a regression, the break
-        date is unknown and the alternative is a bubble.
+        The Chow-type Dickey-Fuller test asks whether a price switched from a random walk to explosive behaviour at a
+        date that is not known in advance (Homm and Breitung, 2012; López de Prado, 2018, section 17.3.3): the null
+        hypothesis is a random walk throughout, the alternative a bubble from some date on. Unlike the Chow test,
+        which tests a known break in the coefficients of a regression, the break date is unknown and the alternative
+        is a bubble.
 
-        The formula is as follows, with yₜ the log of the `column` (Adj Close by default) minus its
-        first value, so the test does not depend on the level of the prices:
+        The regression lets the log prices follow a random walk up to a break date and an explosive process after it,
+        and the statistic is the t-statistic of the explosive coefficient. Every date in the middle of the sample is
+        tried as the break.
+
+        The formula for the Chow-type Dickey-Fuller test is as follows:
 
         - Delta y_t = delta * y(t-1) * D_t(tau) + epsilon_t
         - D_t(tau) = 1 if t > tau
@@ -2389,10 +2437,13 @@ class StationarityEconometrics:
         - DFC(tau) = hat(delta) / SE(hat(delta))
         - SDFC = max(DFC(tau))
 
-        with tau the break date and SE from the residuals of all T - 1 changes. SDFC is the
-        supremum over the break dates (Andrews, 1993), over tau from floor(`trim` * T) to
-        T - 1 - floor(`trim` * T). The critical values and the p-value come from `simulations`
-        Gaussian random walks of the same length started at zero.
+        Where yₜ is the log price minus its first value, so the test does not depend on the level of the prices, tau
+        is the break date and SE comes from the residuals of all T - 1 changes. SDFC is the supremum over the break
+        dates (Andrews, 1993), over tau from floor(s * T) to T - 1 - floor(s * T), with s the share of the sample
+        trimmed at each end.
+
+        The largest statistic (SDFC) is compared with critical values simulated under a random walk, and its date is
+        the most likely start of the explosive regime.
 
         For more information, see the following sources:
 
@@ -2402,11 +2453,7 @@ class StationarityEconometrics:
         Unknown Change Point." Econometrica, 61(4), 821-856.
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section 17.4.1.
 
-        The book writes the regression on the log prices as they are; here their first value is
-        subtracted, so the statistic does not change with the price level.
-
-        Also known as: DFC, SDFC, Chow-type Dickey-Fuller, sup DFC, Homm-Breitung test, explosive
-        break test.
+        Also known as: DFC, SDFC, Chow-type Dickey-Fuller, sup DFC, Homm-Breitung test, explosive break test.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -2439,6 +2486,12 @@ class StationarityEconometrics:
         Notes:
         - The test is right-tailed: a large positive statistic points to explosive behaviour after
           the break date. A falling or mean-reverting series gives negative statistics.
+        - yₜ is the log of the column (Adj Close by default) minus its first value. The book writes the regression on
+          the log prices as they are; here their first value is subtracted, so the statistic does not change with the
+          price level.
+        - The critical values and the p-value come from Gaussian random walks of the same length started at zero,
+          1,000 by default, and s is trim (0.15 by default).
+        - Related measures: get_chow_test, get_bubble_test.
 
         As an example:
 
@@ -2521,9 +2574,9 @@ class StationarityEconometrics:
         with a memory parameter d: differencing it d times, a fraction, leaves short memory. d = 0 is short memory,
         0 < d < 0.5 long memory that is still stationary (persistent), -0.5 < d < 0 anti-persistence, d from 0.5 up to 1
         a non-stationary but mean-reverting series and d = 1 a unit root. A long memory test asks whether d differs from
-        0: the null hypothesis is short memory, the alternative long memory or anti-persistence. Returns of liquid assets
-        usually show d close to 0, while their absolute or squared returns (volatility) and many macroeconomic series
-        such as inflation show d clearly above 0. The Hurst exponent of the series is d + 0.5, and the fractional
+        0: the null hypothesis is short memory, the alternative long memory or anti-persistence. Lo (1991) finds little
+        evidence of long memory in US stock returns, while Ding, Granger and Engle (1993) find it in the absolute
+        returns of the S&P 500. The Hurst exponent of the series is d + 0.5, and the fractional
         difference removes the memory once d is known.
 
         The Geweke-Porter-Hudak Estimator (GPH) of Geweke and Porter-Hudak (1983) estimates d from the periodogram near
@@ -2627,6 +2680,9 @@ class StationarityEconometrics:
         Dependence." The Annals of Statistics, 23(5), 1630-1661.
         - Modified Rescaled Range Test: Lo, A.W. (1991). "Long-Term Memory in Stock Market Prices." Econometrica, 59(5),
         1279-1313.
+        - Geweke-Porter-Hudak Estimator, Local Whittle Estimator, Modified Rescaled Range Test: Ding, Z., Granger,
+        C.W.J. and Engle, R.F. (1993). "A Long Memory Property of Stock Market Returns and a New Model." Journal of
+        Empirical Finance, 1(1), 83-106.
         - Modified Rescaled Range Test: Andrews, D.W.K. (1991). "Heteroskedasticity and Autocorrelation Consistent
         Covariance Matrix Estimation." Econometrica, 59(3), 817-858.
 

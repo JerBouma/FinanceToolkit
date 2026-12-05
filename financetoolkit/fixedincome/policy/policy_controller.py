@@ -38,18 +38,17 @@ class PolicyFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the Euribor rates, short for Euro Interbank Offered Rate: the interest rates at which a panel of
+        Retrieve the Euribor rates, short for Euro Interbank Offered Rate: the interest rates at which a panel of
         European banks lend funds to one another in the interbank market.
 
-        These rates are fixed daily by the European Money Markets Institute (EMMI) and serve as a benchmark for
-        various financial products and contracts, including mortgages, loans, and derivatives, across the Eurozone.
+        The Euro Interbank Offered Rate (Euribor) is the rate at which a panel of European banks lend unsecured
+        funds to one another. The European Money Markets Institute (EMMI) fixes it every day for maturities of one
+        week to 12 months, and the European Central Bank publishes the monthly averages of those fixings. Like
+        other money market rates, Euribor is a simple annual interest rate on an actual/360 day count.
 
-        Euribor is fixed for maturities of one week to 12 months; this method returns the 1, 3, 6 and 12-month
-        rates as monthly averages of the daily fixings, from the European Central Bank, as decimals. Longer
-        maturities carry a term premium but also reflect where markets expect short rates to go, so the curve
-        inverts when cuts are expected.
-
-        For more information, see for example: https://data.ecb.europa.eu/data/datasets/FM/FM.M.U2.EUR.RT.MM.EURIBOR6MD_.HSTA
+        Euribor serves as a benchmark for mortgages, loans and derivatives across the euro area. The longer
+        maturities carry a term premium, but they also reflect where markets expect short rates to go, so the
+        curve inverts when rate cuts are expected.
 
         Also known as: euro interbank offered rate, eurozone money market.
 
@@ -79,6 +78,10 @@ class PolicyFixedIncome:
 
         Returns:
             pandas.DataFrame: DataFrame containing the Euribor rates for the specified maturities.
+
+        Notes:
+        - The 1, 3, 6 and 12-month rates are monthly averages of the daily fixings, from the European Central Bank,
+          as decimals.
 
         As an example:
 
@@ -190,10 +193,12 @@ class PolicyFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the key interest rates the Governing Council of the ECB sets for the euro
+        Retrieve the key interest rates the Governing Council of the ECB sets for the euro
         area: what banks pay to borrow from and receive to deposit with the central bank.
 
-        The available rates are:
+        The key interest rates of the European Central Bank (ECB) are the rates its Governing Council sets for the
+        euro area, published by the ECB. They are what banks pay to borrow from the central bank and what they
+        receive on money they deposit with it, quoted as simple annual rates. There are three of them:
 
         - Main refinancing operations (refinancing)
         - Marginal lending facility (lending)
@@ -204,24 +209,21 @@ class PolicyFixedIncome:
         they have to provide collateral to guarantee that the money will be paid back.
 
         The marginal lending facility rate is the interest rate banks pay when they
-        borrow from the ECB overnight. When they do this, they have to provide collateral,
-        for example securities, to guarantee that the money will be paid back.
+        borrow from the ECB overnight, again against collateral such as securities.
 
-        The deposit facility rate is one of the three interest rates the ECB sets every
-        six weeks as part of its monetary policy. The rate defines the interest banks
-        receive for depositing money with the central bank overnight.
+        The deposit facility rate is the interest banks receive for depositing money
+        with the central bank overnight. Like the other two, the Governing Council
+        reviews it every six weeks as part of its monetary policy.
 
-        With ample excess liquidity in the banking system the deposit facility rate is the
-        rate that steers money markets: the euro short-term rate (€STR) trades just below it.
         The marginal lending rate forms the top of the corridor and the deposit facility rate
-        the bottom, with the main refinancing rate in between; the main refinancing rate
-        matters more when banks rely on the ECB's weekly operations for funding.
+        the bottom, with the main refinancing rate in between. With ample excess liquidity in
+        the banking system the deposit facility rate is the rate that steers money markets: the
+        euro short-term rate (€STR) trades just below it. The main refinancing rate matters more
+        when banks rely on the ECB's weekly operations for funding.
 
-        The rates change on the dates the Governing Council's decisions take effect. Weekly,
-        monthly, quarterly and yearly data hold the rate in force on the last day of each
-        period, so the current period shows the rate so far.
+        For more information, see the following sources:
 
-        See source: https://data.ecb.europa.eu/main-figures/
+        - European Central Bank, Main figures: https://data.ecb.europa.eu/main-figures/
 
         Also known as: ECB rates, deposit facility rate.
 
@@ -253,6 +255,11 @@ class PolicyFixedIncome:
 
         Returns:
             pd.DataFrame: A DataFrame containing the ECB rates.
+
+        Notes:
+        - The rates change on the dates the Governing Council's decisions take effect. Weekly, monthly, quarterly
+          and yearly data hold the rate in force on the last day of each period, so the latest period shows the
+          rate so far.
 
         As an example:
 
@@ -331,11 +338,10 @@ class PolicyFixedIncome:
         the overnight rates at which US banks and other institutions borrow dollars,
         unsecured or against Treasury collateral.
 
-        The federal funds market consists of domestic unsecured borrowings in U.S. dollars
-        by depository institutions from other depository institutions and certain other
-        entities, primarily government-sponsored enterprises.
-
-        The following rates are available:
+        The Federal Reserve rates are the overnight reference rates the Federal Reserve Bank of
+        New York publishes for the US dollar money markets: what banks and other institutions pay
+        to borrow dollars for one night, either unsecured or against Treasury collateral. Each is
+        a simple annual rate on an actual/360 day count. There are five of them:
 
         - Effective Federal Funds Rate (EFFR)
         - Overnight Bank Funding Rate (OBFR)
@@ -343,38 +349,29 @@ class PolicyFixedIncome:
         - Broad General Collateral Rate (BGCR)
         - Secured Overnight Financing Rate (SOFR)
 
-        The effective federal funds rate (EFFR) is calculated as a volume-weighted median
-        of overnight federal funds transactions reported in the FR 2420 Report of Selected
-        Money Market Rates.
+        The first two are unsecured. The federal funds market consists of domestic unsecured
+        borrowings in U.S. dollars by depository institutions from other depository institutions
+        and certain other entities, primarily government-sponsored enterprises. The effective
+        federal funds rate (EFFR) is the volume-weighted median of overnight federal funds
+        transactions reported in the FR 2420 Report of Selected Money Market Rates. The overnight
+        bank funding rate (OBFR) is the volume-weighted median of overnight federal funds
+        transactions, Eurodollar transactions, and the domestic deposits reported as “Selected
+        Deposits” in the FR 2420 Report.
 
-        The overnight bank funding rate (OBFR) is calculated as a volume-weighted median
-        of overnight federal funds transactions, Eurodollar transactions, and the
-        domestic deposits reported as “Selected Deposits” in the FR 2420 Report.
-
-        The TGCR is calculated as a volume-weighted median of transaction-level
-        tri-party repo data collected from the Bank of New York Mellon.
-
-        The BGCR is calculated as a volume-weighted median of transaction-level
-        tri-party repo data collected from the Bank of New York Mellon as well
-        as GCF Repo transaction data obtained from the U.S. Department of the
-        Treasury's Office of Financial Research (OFR).
-
-        The SOFR is calculated as a volume-weighted median of transaction-level
-        tri-party repo data collected from the Bank of New York Mellon as well as
-        GCF Repo transaction data and data on bilateral Treasury repo transactions
-        cleared through FICC's DVP service, which are obtained from the U.S.
-        Department of the Treasury's Office of Financial Research (OFR).
-
-        The New York Fed publishes the rates for the prior business day on the New
-        York Fed's website between 8:00 and 9:00 a.m.
+        The other three are repo rates, secured by Treasuries. The TGCR is the volume-weighted
+        median of transaction-level tri-party repo data collected from the Bank of New York Mellon.
+        The BGCR adds GCF Repo transaction data obtained from the U.S. Department of the
+        Treasury's Office of Financial Research (OFR). The SOFR adds to these the data on bilateral
+        Treasury repo transactions cleared through FICC's DVP service, which the OFR also provides.
 
         SOFR is the US dollar reference rate that replaced dollar LIBOR in loans and derivatives.
-        Being secured by Treasuries, it usually trades a few basis points from the effective federal
-        funds rate but jumps at month and quarter ends and when reserves get scarce, so the spread
-        between its 1st and 99th percentiles, or between SOFR and the EFFR, is watched as a sign of
-        strain in the repo market.
+        Being a repo rate, it can jump at month and quarter ends and when reserves get scarce, so the
+        spread between its 1st and 99th percentiles, or between SOFR and the EFFR, shows strain in
+        the repo market.
 
-        See source: https://www.newyorkfed.org/markets/reference-rates/
+        For more information, see the following sources:
+
+        - Federal Reserve Bank of New York, Reference Rates: https://www.newyorkfed.org/markets/reference-rates/
 
         Also known as: Fed rates, federal funds rate, FOMC rate.
 
@@ -409,6 +406,10 @@ class PolicyFixedIncome:
         Returns:
             pd.DataFrame: A DataFrame containing the Federal Reserve rates including the rate,
                 percentiles, volume and upper and lower bounds.
+
+        Notes:
+        - The New York Fed publishes the rates for the prior business day on its website between 8:00 and
+          9:00 a.m.
 
         As an example:
 

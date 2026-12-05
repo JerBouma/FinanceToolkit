@@ -65,16 +65,18 @@ class StabilityEconomics:
         Get the sovereign debt crisis dummy of a variety of countries from the Global Macro Database (GMDB): whether a
         country was in a sovereign debt crisis in each year.
 
-        Unlike the other indicators in this module, this is a binary (0 = no crisis, 1 = crisis) Reinhart & Rogoff
-        style crisis-dating series rather than a continuous economic series: a value of 1 marks a year in which a
-        country was undergoing a sovereign debt crisis (e.g. a default or restructuring of government debt), and 0
-        marks a year in which it was not.
+        A sovereign debt crisis is a year in which a country defaults on or restructures its government debt. The Global
+        Macro Database (GMDB) dates these crises in the style of Reinhart and Rogoff, as a yearly binary series rather
+        than a continuous economic one: 1 marks a year in which a country was in a sovereign debt crisis and 0 a year in
+        which it was not.
 
-        The crisis dating stops short of the present and ends in a different year per country
-        (2017 for Argentina, for example), so the years after it are NaN rather than 0.
+        For more information, see the following source:
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
+          Princeton University Press.
+
+        Further information about the Global Macro Database variable can be found within
+        https://www.globalmacrodata.com/documentation.html
 
         Also known as: sovereign default, debt crisis dummy.
 
@@ -106,6 +108,10 @@ class StabilityEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Sovereign Debt Crisis dummy
+
+        Notes:
+        - The crisis dating stops short of the present and ends in a different year per country (2017 for Argentina,
+          for example), so the years after it are NaN rather than 0.
 
         As an example:
 
@@ -164,16 +170,18 @@ class StabilityEconomics:
         Get the currency crisis dummy of a variety of countries from the Global Macro Database (GMDB): whether a
         country was in a currency crisis in each year.
 
-        Unlike the other indicators in this module, this is a binary (0 = no crisis, 1 = crisis) Reinhart & Rogoff
-        style crisis-dating series rather than a continuous economic series: a value of 1 marks a year in which a
-        country was undergoing a currency crisis (e.g. a sharp, disorderly depreciation or collapse of the exchange
-        rate), and 0 marks a year in which it was not.
+        A currency crisis is a year in which a country's exchange rate depreciates sharply and disorderly or collapses.
+        The Global Macro Database (GMDB) dates these crises in the style of Reinhart and Rogoff, as a yearly binary
+        series rather than a continuous economic one: 1 marks a year in which a country was in a currency crisis and 0 a
+        year in which it was not.
 
-        The crisis dating stops short of the present and ends in a different year per country,
-        so the years after it are NaN rather than 0.
+        For more information, see the following source:
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
+          Princeton University Press.
+
+        Further information about the Global Macro Database variable can be found within
+        https://www.globalmacrodata.com/documentation.html
 
         Also known as: currency collapse, exchange rate crisis dummy.
 
@@ -205,6 +213,10 @@ class StabilityEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Currency Crisis dummy
+
+        Notes:
+        - The crisis dating stops short of the present and ends in a different year per country, so the years after
+          it are NaN rather than 0.
 
         As an example:
 
@@ -261,16 +273,18 @@ class StabilityEconomics:
         Get the banking crisis dummy of a variety of countries from the Global Macro Database (GMDB): whether a
         country was in a systemic banking crisis in each year.
 
-        Unlike the other indicators in this module, this is a binary (0 = no crisis, 1 = crisis) Reinhart & Rogoff
-        style crisis-dating series rather than a continuous economic series: a value of 1 marks a year in which a
-        country was undergoing a systemic banking crisis (e.g. bank runs, large-scale bank failures or government
-        intervention to prevent them), and 0 marks a year in which it was not.
+        A systemic banking crisis is a year of bank runs, large-scale bank failures or government intervention to prevent
+        them. The Global Macro Database (GMDB) dates these crises in the style of Reinhart and Rogoff, as a yearly binary
+        series rather than a continuous economic one: 1 marks a year in which a country was in a systemic banking crisis
+        and 0 a year in which it was not.
 
-        The crisis dating stops short of the present and ends in a different year per country,
-        so the years after it are NaN rather than 0.
+        For more information, see the following source:
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
+          Princeton University Press.
+
+        Further information about the Global Macro Database variable can be found within
+        https://www.globalmacrodata.com/documentation.html
 
         Also known as: banking panic, financial crisis dummy, systemic banking crisis.
 
@@ -302,6 +316,10 @@ class StabilityEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Banking Crisis dummy
+
+        Notes:
+        - The crisis dating stops short of the present and ends in a different year per country, so the years after
+          it are NaN rather than 0.
 
         As an example:
 
@@ -376,23 +394,24 @@ class StabilityEconomics:
         Get the credit-to-GDP gap: how far the ratio of credit to the private non-financial sector to GDP lies above
         or below its long-term trend, in percentage points of GDP.
 
-        The trend is a one-sided Hodrick-Prescott filter with a smoothing parameter of 400,000, which only uses the
-        quarters up to each point, so the gap is what was known at the time.
+        The credit-to-GDP gap is how far the ratio of credit to the private non-financial sector to GDP lies above or
+        below its long-term trend, in percentage points of GDP. The trend is a one-sided Hodrick-Prescott filter with a
+        smoothing parameter of 400,000, which only uses the quarters up to each point, so the gap is what was known at
+        the time.
 
-        A gap that stays above two percentage points of GDP has preceded most banking
-        crises of the past decades, often by several years, which is why Basel III uses
-        it as the guide for the countercyclical capital buffer: banks hold extra capital
-        when the gap is wide (Drehmann and Tsatsaronis, 2014). A negative gap means credit
-        grew slower than its trend, as it did in most advanced economies after the 2008
-        crisis.
+        The credit is all credit to households and non-financial corporations from all lenders, banks and non-banks, at
+        market value. The Bank for International Settlements compiles the gap for around 45 economies, quarterly and back
+        to the 1950s for some.
 
-        The credit is all credit to households and non-financial corporations from all
-        lenders, banks and non-banks, at market value, as compiled by the Bank for
-        International Settlements for around 45 economies, quarterly and back to the
-        1950s for some.
+        A gap that stays above two percentage points of GDP has preceded most banking crises of the past decades, often
+        by several years, which is why Basel III uses it as the guide for the countercyclical capital buffer: banks hold
+        extra capital when the gap is wide (Drehmann and Tsatsaronis, 2014). A negative gap means credit grew slower than
+        its trend, as it did in most advanced economies after the 2008 crisis.
 
-        See definition: https://data.bis.org/topics/CREDIT_GAPS and
-        https://www.bis.org/publ/qtrpdf/r_qt1403g.htm
+        For more information, see the following source:
+
+        - Drehmann, M. and Tsatsaronis, K. (2014). "The credit-to-GDP gap and countercyclical capital buffers: questions
+          and answers." BIS Quarterly Review, March 2014: https://www.bis.org/publ/qtrpdf/r_qt1403g.htm
 
         Also known as: credit gap, Basel gap, credit-to-GDP deviation from trend.
 
@@ -495,20 +514,24 @@ class StabilityEconomics:
         """
         Get the debt service ratio: the share of income that goes to interest payments and repayments of debt.
 
-        It captures both how much is borrowed and at what rate, so it rises when rates go up even if the debt itself
-        does not, and it is a leading indicator of financial stress: a high debt service ratio held back spending and
-        preceded the downturns after several credit booms (Drehmann and Juselius, 2012).
+        The debt service ratio is the share of income that goes to interest payments and repayments of debt. It captures
+        both how much is borrowed and at what rate, so it rises when rates go up even if the debt itself does not. It is
+        a leading indicator of financial stress: a high debt service ratio held back spending and preceded the downturns
+        after several credit booms (Drehmann and Juselius, 2012).
 
-        The ratio is computed by the Bank for International Settlements for the private
-        non-financial sector of around 30 economies, and for households and non-financial
-        corporations separately for about half of them, quarterly from 1999.
-        It is the debt service (interest plus amortisation, assuming the average remaining
-        maturity of the debt) divided by income: disposable income plus interest paid for
-        households, and gross operating surplus plus interest paid for corporations. No API
-        key is needed.
+        The Bank for International Settlements computes it for the private non-financial sector of around 30 economies,
+        and for households and non-financial corporations separately for about half of them, quarterly from 1999. The
+        debt service is interest plus amortisation, assuming the average remaining maturity of the debt, and the income
+        is disposable income plus interest paid for households, and gross operating surplus plus interest paid for
+        corporations.
 
-        See definition: https://data.bis.org/topics/DSR and
-        https://www.bis.org/publ/qtrpdf/r_qt1509h.htm
+        For more information, see the following sources:
+
+        - Drehmann, M. and Juselius, M. (2012). "Do debt service costs affect macroeconomic and financial stability?"
+          BIS Quarterly Review, September 2012: https://www.bis.org/publ/qtrpdf/r_qt1209e.htm
+        - Drehmann, M., Illes, A., Juselius, M., & Santos, M. (2015). "How Much Income Is Used for Debt Payments? A
+          New Database for Debt Service Ratios." BIS Quarterly Review, September 2015:
+          https://www.bis.org/publ/qtrpdf/r_qt1509h.htm
 
         Also known as: DSR, debt service burden, debt service-to-income ratio.
 
@@ -624,18 +647,21 @@ class StabilityEconomics:
         Get the total credit to a non-financial sector as a share of GDP: all loans and debt securities owed by
         households, non-financial corporations or the government.
 
-        The lender can be anyone: banks, other financial institutions, foreign lenders or bond holders. It measures
-        how leveraged an economy is and where the debt sits, such as the high corporate debt in China or the high
-        household debt in Australia and Canada.
+        Total credit to a non-financial sector is all the loans and debt securities that households, non-financial
+        corporations or the government owe, as a share of GDP. The lender can be anyone: banks, other financial
+        institutions, foreign lenders or bond holders. It measures how leveraged an economy is and where the debt sits,
+        such as the high corporate debt in China or the high household debt in Australia and Canada.
 
-        Unlike bank lending alone, it also counts market and cross-border funding, so it
-        is comparable across countries where companies borrow from banks (the euro area,
-        Japan) and where they issue bonds (the United States). The data is compiled by the
-        Bank for International Settlements for around 45 economies, quarterly and back to
-        the 1940s for some, from national financial accounts.
+        Unlike bank lending alone, it also counts market and cross-border funding, so it is comparable across countries
+        where companies borrow from banks (the euro area, Japan) and where they issue bonds (the United States). The Bank
+        for International Settlements compiles it from national financial accounts for around 45 economies, quarterly and
+        back to the 1940s for some.
 
-        See definition: https://data.bis.org/topics/TOTAL_CREDIT and
-        https://www.bis.org/publ/qtrpdf/r_qt1303h.htm
+        For more information, see the following source:
+
+        - Bank for International Settlements, How much does the private sector really borrow - a new database for total
+          credit to the private non-financial sector. BIS Quarterly Review, March 2013:
+          https://www.bis.org/publ/qtrpdf/r_qt1303h.htm
 
         Also known as: total credit to GDP, debt to GDP by sector, private debt to GDP,
         leverage ratio of the economy.
@@ -741,29 +767,26 @@ class StabilityEconomics:
         Get the credit impulse of a variety of countries: the change in the flow of new credit as a share of GDP, a
         leading indicator of private demand.
 
-        Spending follows new borrowing, not the stock of debt, so GDP growth moves with the change in the flow of
+        The credit impulse is the change in the flow of new credit as a share of GDP, a leading indicator of private
+        demand. Spending follows new borrowing, not the stock of debt, so GDP growth moves with the change in the flow of
         credit. Biggs, Mayer and Pick (2009) show that this explains recoveries without credit growth: demand recovers
-        once borrowing stops falling, while the stock of credit still shrinks. China's credit impulse is followed as
-        a lead of its demand for commodities and imports.
+        once borrowing stops falling, while the stock of credit still shrinks.
 
         For more information, see the following paper:
 
         - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
           No. 218.
 
-        The formula is as follows, with X(t-4) the value four quarters earlier:
+        The new credit is that of the last year, against the GDP of that year, and the impulse compares it with the year
+        before, the year-over-year impulse of Biggs. The formula is as follows, with X(t-4) the value four quarters
+        earlier:
 
         - New Credit = Credit - Credit(t-4)
         - Credit Impulse = New Credit / GDP - New Credit(t-4) / GDP(t-4)
 
-        The new credit is that of the last year, against the GDP of that year, and the impulse compares it with the
-        year before, the year-over-year impulse of Biggs. Credit is the Bank for International Settlements' total
-        credit to the non-financial sector (get_credit_to_gdp_ratio) in national currency, adjusted for breaks, from
-        all lenders; GDP is the sum of the last four quarters that the BIS divides it by, taken from its credit-to-GDP
-        ratio, which it rounds to a tenth of a percentage point, so GDP is exact to about a twentieth of a percent.
-        Quarterly, for around 45 economies.
-
-        See definition: https://data.bis.org/topics/TOTAL_CREDIT
+        Credit is the Bank for International Settlements' total credit to the non-financial sector (see
+        get_credit_to_gdp_ratio) in national currency, adjusted for breaks, from all lenders, quarterly for around 45
+        economies.
 
         Also known as: credit impulse, change in new credit, credit flow, second derivative of credit, Chinese credit
         impulse.
@@ -801,6 +824,10 @@ class StabilityEconomics:
         Returns:
             pd.DataFrame: The quarterly credit impulse as a decimal fraction of GDP (0.02 for 2% of GDP), with a
             column per country.
+
+        Notes:
+        - GDP is the sum of the last four quarters that the BIS divides the credit by, taken from its credit-to-GDP
+          ratio, which it rounds to a tenth of a percentage point, so GDP is exact to about a twentieth of a percent.
 
         As an example:
 
@@ -886,9 +913,10 @@ class StabilityEconomics:
         Get the implied volatility the option markets price, by market and time to expiry: the volatility indices of
         Cboe, STOXX and ICE.
 
-        Implied volatility is the market's expectation of how much prices will move, and its term structure (how it
-        rises or falls with the time to expiry) is the market-consistent target for calibrating the volatility of
-        equity, rate and commodity models.
+        Implied volatility is the volatility the option markets price: the market's expectation of how much prices will
+        move until the options expire. Its term structure, how it rises or falls with the time to expiry, is the
+        market-consistent target for calibrating the volatility of equity, rate and commodity models. The volatility
+        indices of Cboe, STOXX and ICE publish it per market and maturity.
 
         The markets and their maturities:
         - "US Equity": S&P 500 options, the Cboe VIX family: 9 days (VIX9D, from 2011), 1
@@ -906,17 +934,17 @@ class StabilityEconomics:
           month, from 2009.
         - "US Treasury Rates": the ICE BofA MOVE index, the normal (basis point) volatility of
           Treasury yields implied by 1-month options on 2, 5, 10 and 30-year Treasuries, from
-          2002. Requires a FinancialModelingPrep API key on the Economics class.
+          2002.
         - "Japan Government Bonds": the S&P/JPX JGB VIX, from options on JGB futures, 1
-          month, from 2015. Requires a FinancialModelingPrep API key.
+          month, from 2015.
 
-        The volatility is returned as a decimal fraction per annum (0.155 for a VIX of 15.5),
-        and the MOVE as a decimal yield change per annum (0.0105 for a MOVE of 105 basis
-        points), with one column per market and maturity. Weekly and monthly periods take the
-        value on the last trading day of each period. The Cboe SKEW index is not included
-        since it is not a volatility.
+        The volatility is a decimal fraction per annum (0.155 for a VIX of 15.5), and the MOVE a decimal yield change per
+        annum (0.0105 for a MOVE of 105 basis points). The Cboe SKEW index is not included since it is not a volatility.
 
-        See definition: https://www.cboe.com/tradable_products/vix/
+        For more information, see the following paper:
+
+        - Whaley, R. E. (1993). "Derivatives on Market Volatility: Hedging Tools Long Overdue." The Journal of
+          Derivatives, 1(1), 71-84.
 
         Also known as: VIX, VSTOXX, MOVE index, volatility term structure, implied
         volatility index, fear index.
@@ -965,6 +993,11 @@ class StabilityEconomics:
         Returns:
             pd.DataFrame: The implied volatility as decimals, indexed by date with a column per
             market and maturity.
+
+        Notes:
+        - The MOVE and the JGB VIX require a FinancialModelingPrep API key on the Economics class.
+        - There is one column per market and maturity. Weekly and monthly periods take the value on the last trading
+          day of each period.
 
         As an example:
 
@@ -1104,37 +1137,32 @@ class StabilityEconomics:
         Get the scenarios regulators publish for their stress tests: documented paths of the economy and financial
         markets under a baseline and an adverse scenario.
 
-        They serve as calibration and validation targets for scenario generators and as the stresses banks and
-        insurers are tested against.
+        A stress test scenario is a documented path of the economy and financial markets under a baseline and an adverse
+        scenario, as regulators publish them for their stress tests. They are the stresses banks and insurers are tested
+        against, and serve as calibration and validation targets for scenario generators.
 
-        Two authorities are available:
-        - "federal_reserve": the Federal Reserve's supervisory stress test, quarterly over
-          13 quarters. For the United States: real and nominal GDP and disposable income
-          growth, unemployment, CPI inflation, the 3-month, 5-year and 10-year Treasury
-          rates, the BBB corporate yield, the mortgage and prime rate, the Dow Jones Total
-          Stock Market Index, house and commercial real estate price indices and the VIX;
-          for the euro area, developing Asia, Japan and the United Kingdom: GDP growth,
-          inflation and the dollar exchange rate. The historic scenario returns the history
-          of the same variables from 1976. The year selects the year of the test (published in
-          February), from 2025; by default the latest.
-        - "esrb": the macro-financial scenario the European Systemic Risk Board designs for
-          the EU-wide bank stress test of the EBA, yearly over three years: GDP growth,
+        Two authorities publish them:
+        - The Federal Reserve: its supervisory stress test, quarterly over 13 quarters. For
+          the United States: real and nominal GDP and disposable income growth,
+          unemployment, CPI inflation, the 3-month, 5-year and 10-year Treasury rates, the
+          BBB corporate yield, the mortgage and prime rate, the Dow Jones Total Stock Market
+          Index, house and commercial real estate price indices and the VIX; for the euro
+          area, developing Asia, Japan and the United Kingdom: GDP growth, inflation and the
+          dollar exchange rate. The historic scenario holds the history of the same
+          variables from 1976. Each year's test is published in February, from 2025.
+        - The European Systemic Risk Board (ESRB): the macro-financial scenario it designs
+          for the EU-wide bank stress test of the EBA, yearly over three years: GDP growth,
           inflation, unemployment, residential and commercial real estate prices and
           long-term rates for every EU member and the main other economies, stock prices by
-          region, commodity prices, iTraxx credit spreads and euro exchange rates.
-          The historic scenario returns the starting point. Always the latest exercise.
+          region, commodity prices, iTraxx credit spreads and euro exchange rates. The
+          historic scenario holds the starting point. Only the latest exercise is available.
 
-        The Federal Reserve's growth and inflation variables (GDP, disposable income and
-        CPI, and the international GDP growth and inflation) are annualized
-        quarter-on-quarter rates, as the Federal Reserve publishes them, so a "Real GDP
-        growth" of -0.054 is a quarterly contraction of about 1.4%.
+        The Federal Reserve's growth and inflation variables (GDP, disposable income and CPI, and the international GDP
+        growth and inflation) are annualized quarter-on-quarter rates, as the Federal Reserve publishes them, so a "Real
+        GDP growth" of -0.054 is a quarterly contraction of about 1.4%.
 
-        Growth rates, inflation, interest rates, spreads and the VIX are decimal fractions
-        (0.054 for 5.4%); price index levels, the stock market index and exchange rates are
-        returned as published. The columns are per country (or region, index, commodity or
-        currency pair) and variable.
-
-        See definition: https://www.federalreserve.gov/supervisionreg/dfast-archive.htm
+        Growth rates, inflation, interest rates, spreads and the VIX are decimal fractions (0.054 for 5.4%); price index
+        levels, the stock market index and exchange rates are as published.
 
         Also known as: supervisory scenarios, CCAR, DFAST, EBA stress test, adverse
         scenario, severely adverse scenario.
@@ -1168,6 +1196,10 @@ class StabilityEconomics:
         Returns:
             pd.DataFrame: The scenario, indexed by quarter or year with a column per country
             and variable.
+
+        Notes:
+        - The year of the Federal Reserve's test defaults to the latest.
+        - The columns are per country (or region, index, commodity or currency pair) and variable.
 
         As an example:
 
@@ -1248,19 +1280,16 @@ class StabilityEconomics:
         Get the market risk premium per country: the extra return investors demand for holding equities over a
         risk-free investment.
 
-        It consists of the country risk premium, which compensates for the additional risk of the country itself, and
-        the total equity risk premium, which adds the premium of a mature market. The market risk premium is a key
-        input of the Capital Asset Pricing Model (CAPM) and with that of the cost of equity and the WACC.
+        The market risk premium is the extra return investors demand for holding equities over a risk-free investment. It
+        consists of the country risk premium, which compensates for the additional risk of the country itself, and the
+        total equity risk premium, which adds the premium of a mature market. FinancialModelingPrep publishes it per
+        country.
 
-        In the CAPM the cost of equity is the risk-free rate plus beta times the total
-        equity risk premium. Use the premium of the country where the company earns its
-        revenue rather than where it is listed (weighted by revenue for a company active in
-        several countries), and keep the risk-free rate consistent with the one the premium
-        was estimated against.
-
-        The same data is available as Toolkit.get_market_risk_premium; both share one
-        cached copy. This requires a FinancialModelingPrep API key, passed
-        when initializing.
+        The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
+        equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity risk
+        premium. Use the premium of the country where the company earns its revenue rather than where it is listed
+        (weighted by revenue for a company active in several countries), and keep the risk-free rate consistent with the
+        one the premium was estimated against.
 
         Also known as: equity risk premium, country risk premium, MRP.
 
@@ -1277,6 +1306,10 @@ class StabilityEconomics:
         Returns:
             pd.DataFrame: The country and total equity risk premium per country, as decimals
             (0.0446 for 4.46%).
+
+        Notes:
+        - The same data is available as Toolkit.get_market_risk_premium; both share one cached copy. This requires a
+          FinancialModelingPrep API key, passed when initializing.
 
         As an example:
 
@@ -1342,29 +1375,26 @@ class StabilityEconomics:
         contribution of credit, equity valuation, safe assets, funding and volatility, and of the United States,
         other advanced economies and emerging markets.
 
-        The Office of Financial Research builds the index from 33 financial market variables (yield spreads,
-        valuation measures, interest rates, implied and realized volatilities) with a dynamic factor model, which
-        weights each variable by how it moves with the others, measured against its own history. Zero is average
-        stress, a positive value stress above average and a negative value stress below it; the index is the sum of
-        the contributions of its five categories, and also of its three regions. It peaked at 29 in October 2008 and
-        at 10 in March 2020.
+        The OFR Financial Stress Index measures how stressed global financial markets are, daily from 2000. The Office of
+        Financial Research builds it from 33 financial market variables (yield spreads, valuation measures, interest
+        rates, implied and realized volatilities) with a dynamic factor model, which weights each variable by how it
+        moves with the others, measured against its own history. Zero is average stress, a positive value stress above
+        average and a negative value stress below it. The index peaked at 29 in October 2008 and at 10 in March 2020.
 
         Monin, P. J. (2017). The OFR Financial Stress Index. Office of Financial Research Working Paper 17-04.
 
         Office of Financial Research (2023). The Transition to Alternative Reference Rates in the OFR Financial
         Stress Index. Office of Financial Research Working Paper.
 
-        The formula is as follows:
+        The index is the sum of the contributions of its five categories, and also of its three regions. The formula is
+        as follows:
 
         - Financial Stress Index = Credit + Equity Valuation + Safe Assets + Funding + Volatility
         - Financial Stress Index = United States + Other Advanced Economies + Emerging Markets
 
         The categories are credit spreads (Credit), stock valuations (Equity Valuation), how easily financial
-        institutions can fund their activities (Funding), the valuations of assets considered stores of value
-        (Safe Assets), and implied and realized volatility in equity, credit, currency and commodity markets
-        (Volatility). Weekly, monthly, quarterly and yearly periods take the index on the last day of each period.
-
-        See definition: https://www.financialresearch.gov/financial-stress-index/
+        institutions can fund their activities (Funding), the valuations of assets considered stores of value (Safe
+        Assets), and implied and realized volatility in equity, credit, currency and commodity markets (Volatility).
 
         Also known as: OFR FSI, financial stress, market stress, systemic stress.
 
@@ -1399,6 +1429,9 @@ class StabilityEconomics:
         Returns:
             pd.DataFrame: The index and the contributions to it (index points, zero is average
             stress), indexed by date with a column each.
+
+        Notes:
+        - Weekly, monthly, quarterly and yearly periods take the index on the last day of each period.
 
         As an example:
 
@@ -1469,26 +1502,23 @@ class StabilityEconomics:
         are, weekly from 1971, with the adjusted index (ANFCI) and the risk, credit, leverage and nonfinancial
         leverage subindexes.
 
-        The NFCI is a weighted average of 105 measures of financial activity in money, debt and equity markets and
-        the traditional and shadow banking systems, estimated with a dynamic factor model. It is scaled to an average
-        of zero and a standard deviation of one since 1971: positive values are financial conditions tighter than
-        average, negative values looser than average. The adjusted index (ANFCI) removes from each measure the part
-        explained by economic activity and inflation, so a positive value is conditions tighter than the state of the
-        economy implies. The subindexes cover volatility and funding risk in the financial sector (Risk), credit
-        conditions (Credit), and debt and equity measures of leverage (Leverage); the nonfinancial leverage subindex
-        holds the leverage measures of households and nonfinancial businesses, an early sign of financial imbalances.
+        The Chicago Fed National Financial Conditions Index (NFCI) measures how tight or loose US financial conditions
+        are, weekly from 1971. It is a weighted average of 105 measures of financial activity in money, debt and equity
+        markets and the traditional and shadow banking systems, estimated with a dynamic factor model. It is scaled to an
+        average of zero and a standard deviation of one since 1971: positive values are financial conditions tighter than
+        average, negative values looser than average.
+
+        The adjusted index (ANFCI) removes from each measure the part explained by economic activity and inflation, so a
+        positive value is conditions tighter than the state of the economy implies. The subindexes cover volatility and
+        funding risk in the financial sector (Risk), credit conditions (Credit), and debt and equity measures of leverage
+        (Leverage); the nonfinancial leverage subindex holds the leverage measures of households and nonfinancial
+        businesses, an early sign of financial imbalances.
 
         Brave, S., & Butters, R. A. (2011). Monitoring Financial Stability: A Financial Conditions Index Approach.
         Economic Perspectives, 35(1), 22-43. Federal Reserve Bank of Chicago.
 
         Brave, S., & Butters, R. A. (2012). Diagnosing the Financial System: Financial Conditions and Financial
         Stress. International Journal of Central Banking, 8(2), 191-239.
-
-        The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
-        attribution to the Chicago Fed; it requires a FRED API key. Monthly, quarterly and yearly periods combine the
-        weeks ending in each period (by default their average, as FRED does), once all of its weeks are published.
-
-        See definition: https://www.chicagofed.org/research/data/nfci/current-data
 
         Also known as: NFCI, ANFCI, financial conditions, Chicago Fed financial conditions index.
 
@@ -1531,6 +1561,12 @@ class StabilityEconomics:
             pd.DataFrame: The indices in standard deviations from their average, indexed by the
             Friday each week ends (or by period), with the columns "NFCI", "ANFCI", "Risk",
             "Credit", "Leverage" and "Nonfinancial Leverage".
+
+        Notes:
+        - The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
+          attribution to the Chicago Fed; it requires a FRED API key.
+        - Monthly, quarterly and yearly periods combine the weeks ending in each period (by default their average, as
+          FRED does), once all of its weeks are published.
 
         As an example:
 
@@ -1604,20 +1640,19 @@ class StabilityEconomics:
         Get the Economic Policy Uncertainty index of Baker, Bloom and Davis: how much newspapers write about
         uncertainty over economic policy, monthly for 21 countries and the world.
 
-        The index counts the newspaper articles that contain terms about the economy, about policy (such as
-        legislation, deficit, regulation or central bank) and about uncertainty. Each newspaper's monthly count is
-        divided by its number of articles, scaled to a standard deviation of one, averaged over the newspapers and
-        normalized to an average of 100 over a base period (1985 to 2009 for the United States). An index of 200 is
-        twice the attention to policy uncertainty of an average month. In the United States it reached its highest in
-        April 2025, with the tariff increases, above its peak at the start of the COVID-19 pandemic. The world index
-        is the GDP-weighted average of the national indices (Davis, 2016), with GDP at market exchange rates.
+        The Economic Policy Uncertainty index of Baker, Bloom and Davis measures how much newspapers write about
+        uncertainty over economic policy, monthly for 21 countries and the world. It counts the newspaper articles that
+        contain terms about the economy, about policy (such as legislation, deficit, regulation or central bank) and
+        about uncertainty.
 
         Baker, S. R., Bloom, N., & Davis, S. J. (2016). Measuring Economic Policy Uncertainty. The Quarterly Journal
         of Economics, 131(4), 1593-1636.
 
         Davis, S. J. (2016). An Index of Global Economic Policy Uncertainty. Macroeconomic Review, October.
 
-        The Share is that of each newspaper and month, with Articles the articles about the economy, policy and
+        Each newspaper's monthly count is divided by its number of articles, scaled to a standard deviation of one,
+        averaged over the newspapers and normalized to an average of 100 over a base period (1985 to 2009 for the United
+        States). The Share is that of each newspaper and month, with Articles the articles about the economy, policy and
         uncertainty; the Scaled Share divides it by the newspaper's standard deviation of the share over the base period
         (Share Deviation); Average Scaled Share is the average over the newspapers and Base Average its average over the
         base period. The formula is as follows:
@@ -1626,14 +1661,12 @@ class StabilityEconomics:
         - Scaled Share = Share / Share Deviation
         - Economic Policy Uncertainty = 100 * Average Scaled Share / Base Average
 
-        Several national indices are built by other authors with the same method, as cited in
-        the data file (such as Arbatli, Davis, Ito and Miake (2019) for Japan and Davis, Liu and
-        Sheng (2019) for China). The United States is the news-based index of the US data file, which is published
-        a few months before the other countries are and holds the latest revision of its recent months; some recent
-        months of other countries are imputed by the authors until their newspapers are complete. The data is
-        licensed under CC BY 4.0.
+        An index of 200 is twice the attention to policy uncertainty of an average month. In the United States it reached
+        its highest in April 2025, with the tariff increases, above its peak at the start of the COVID-19 pandemic. The
+        world index is the GDP-weighted average of the national indices (Davis, 2016), with GDP at market exchange rates.
 
-        See definition: https://www.policyuncertainty.com/
+        Several national indices are built by other authors with the same method, as cited in the data file. The data is
+        licensed under CC BY 4.0.
 
         Also known as: EPU, policy uncertainty, economic uncertainty, global economic policy uncertainty, GEPU.
 
@@ -1667,6 +1700,11 @@ class StabilityEconomics:
         Returns:
             pd.DataFrame: The index levels (an average of 100 over the base period), indexed by
             month with a column per country and a "World" column.
+
+        Notes:
+        - The United States is the news-based index of the US data file, which is published a few months before the
+          other countries are and holds the latest revision of its recent months; some recent months of other
+          countries are imputed by the authors until their newspapers are complete.
 
         As an example:
 
@@ -1728,13 +1766,14 @@ class StabilityEconomics:
         terrorism and tensions between states, monthly from 1985 (or 1900), with its threats and acts and the share
         of articles about each of 44 countries.
 
-        The index counts the articles of ten US, British and Canadian newspapers (three for the historical index from
-        1900) that mention adverse geopolitical events or risks in eight categories, as a share of all articles. The
-        threats index covers war threats, peace threats, military buildups, nuclear threats and terror threats; the
-        acts index the beginning and escalation of wars and terror acts. The index is normalized to an average of 100
-        over 1985 to 2019 (1900 to 2019 for the historical index); it peaked after the attacks of 11 September 2001,
-        in the Gulf War of 1991, at the start of the Iraq war in 2003 and at the Russian invasion of Ukraine in 2022.
-        The share per country counts the articles that also mention the country or its largest cities.
+        The Geopolitical Risk (GPR) index of Caldara and Iacoviello measures how much leading newspapers write about
+        wars, terrorism and tensions between states, monthly from 1985, or from 1900 for the historical index. It counts
+        the articles of ten US, British and Canadian newspapers (three for the historical index) that mention adverse
+        geopolitical events or risks in eight categories, as a share of all articles.
+
+        The threats index covers war threats, peace threats, military buildups, nuclear threats and terror threats; the
+        acts index the beginning and escalation of wars and terror acts. The share per country counts the articles that
+        also mention each of 44 countries or their largest cities.
 
         Caldara, D., & Iacoviello, M. (2022). Measuring Geopolitical Risk. American Economic Review, 112(4),
         1194-1225.
@@ -1747,10 +1786,12 @@ class StabilityEconomics:
         - Geopolitical Risk Index = 100 * Share / Base Average
         - Country Share = Country Articles / All Articles
 
+        The index is normalized to an average of 100 over 1985 to 2019 (1900 to 2019 for the historical index). It peaked
+        after the attacks of 11 September 2001, in the Gulf War of 1991, at the start of the Iraq war in 2003 and at the
+        Russian invasion of Ukraine in 2022.
+
         The data is downloaded from https://www.matteoiacoviello.com/gpr.htm and is open access
         under the Creative Commons BY license, crediting the authors and the website.
-
-        See definition: https://www.matteoiacoviello.com/gpr.htm
 
         Also known as: GPR, geopolitical risk, war risk, geopolitical threats, geopolitical acts.
 

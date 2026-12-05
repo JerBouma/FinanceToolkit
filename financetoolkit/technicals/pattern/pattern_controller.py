@@ -50,24 +50,15 @@ class PatternTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Recognise 62 classic candlestick patterns in every ticker's candles: the shapes of one to five candles that
+        Recognise 62 candlestick patterns in every ticker's candles: the shapes of one to five candles that
         traders read as a reversal or a continuation of the trend.
 
         Candlestick charting reads the open, high, low and close of a period as one candle: the real body between
         the open and the close and the shadows up to the high and down to the low. Certain shapes and sequences are
-        read as a sign that a move is ending or continuing.
+        read as a sign that a move is ending or continuing. A white candle closes above its open and a black candle
+        below it; bullish patterns point to a rise and bearish patterns to a fall.
 
-        Each pattern is 1 on the candle that completes it as a bullish pattern, -1 as a bearish
-        pattern and 0 otherwise (TA-Lib's +100 and -100 divided by 100). The weaker engulfing,
-        harami and harami cross, where one end of the two real bodies is equal, are 0.8 and -0.8
-        (TA-Lib's 80). The dojis (doji, dragonfly, gravestone and long-legged doji, rickshaw man
-        and takuri) are indecision rather than a direction and are 1 when present; a marubozu, a
-        spinning top, a belt-hold, a closing marubozu, a high-wave, long line and short line candle
-        and an inside bar take the colour of the candle (1 white, -1 black). A hikkake and a
-        modified hikkake are 1 or -1 on the candle that completes them and 2 or -2 on the later
-        candle that confirms them (TA-Lib's +200 and -200 divided by 100, like every other value).
-
-        The patterns:
+        The patterns are the following:
 
         - Doji: an open and close nearly equal.
         - Hammer (bullish) and Hanging Man (bearish): a short real body at the top of a long lower
@@ -172,7 +163,7 @@ class PatternTechnicals:
           Modified Hikkake: the same after two inside bars in a row, the first closing near its
           low (bullish) or high (bearish).
 
-        Sizes are relative to the ticker's own recent candles, as in TA-Lib: a real body is long
+        The sizes in these descriptions are relative to the ticker's own recent candles: a real body is long
         (short) when it is longer (shorter) than the average real body of the 10 previous candles,
         a doji's body is at most 10% and a very short shadow less than 10% of their average
         high-low range, a short shadow is shorter than their average shadow (half the average sum
@@ -291,6 +282,16 @@ class PatternTechnicals:
             confirmed hikkake) or 0.
 
         Notes:
+        - Each pattern is 1 on the candle that completes it as a bullish pattern, -1 as a bearish
+          pattern and 0 otherwise (TA-Lib's +100 and -100 divided by 100). The weaker engulfing,
+          harami and harami cross, where one end of the two real bodies is equal, are 0.8 and -0.8
+          (TA-Lib's 80). The dojis (doji, dragonfly, gravestone and long-legged doji, rickshaw man
+          and takuri) are indecision rather than a direction and are 1 when present; a marubozu, a
+          spinning top, a belt-hold, a closing marubozu, a high-wave, long line and short line candle
+          and an inside bar take the colour of the candle (1 white, -1 black). A hikkake and a
+          modified hikkake are 1 or -1 on the candle that completes them and 2 or -2 on the later
+          candle that confirms them (TA-Lib's +200 and -200 divided by 100, like every other value).
+        - The candle sizes follow TA-Lib.
         - The patterns are TA-Lib's definitions (Mario Fortier, https://ta-lib.org/functions/) of the
           patterns described by Nison and Bulkowski, and match TA-Lib candle for candle, including its
           default candle settings and penetrations (30% for the stars, doji stars and abandoned baby,
@@ -402,14 +403,11 @@ class PatternTechnicals:
         Calculate the Heikin-Ashi ("average bar") candles of every ticker: candles built from two-period averages,
         which smooth the noise so the trend stands out.
 
-        Each candle averages the prices of its period, and its open is the midpoint of the previous Heikin-Ashi
-        candle's body, so the candles smooth out the noise of single periods: a trend shows as a run of candles of
-        one colour, often without a shadow on the side of the open, and a small body with long shadows on both sides
-        hints at a turn.
+        Heikin-Ashi, Japanese for "average bar", is a way of drawing candles that smooths out the noise of single
+        periods. Each candle averages the prices of its period, and its open is the midpoint of the previous
+        Heikin-Ashi candle's body.
 
-        The HA Open starts from (Open + Close) / 2 on the first candle.
-
-        The formula is as follows:
+        The formula for the Heikin-Ashi candles is as follows:
 
         - HA Close = (Open + High + Low + Close) / 4
         - HA Open = (HA Open(t-1) + HA Close(t-1)) / 2
@@ -417,7 +415,10 @@ class PatternTechnicals:
         - HA Low = min(Low, HA Open, HA Close)
 
         The HA Open is an exponential average of the previous HA Closes with a smoothing factor
-        of 1/2.
+        of 1/2, and starts from (Open + Close) / 2 on the first candle.
+
+        A trend shows as a run of candles of one colour, often without a shadow on the side of the open, and a
+        small body with long shadows on both sides hints at a turn.
 
         For more information, see the following sources:
 
@@ -532,22 +533,23 @@ class PatternTechnicals:
         Mark Bill Williams' fractals in every ticker's prices: an up fractal is a high above the highs of the two
         bars before and the two bars after it, a down fractal a low below their lows.
 
-        They mark the swing highs and lows of a market; Williams buys a break above the last up fractal and sells a
-        break below the last down fractal.
+        A fractal in Bill Williams' sense is a swing point of a market: an up fractal is a high with lower highs on
+        both sides, a down fractal a low with higher lows on both sides. Williams buys a break above the last up
+        fractal and sells a break below the last down fractal.
 
-        A fractal needs the bars after it, so it is only known `right_bars` periods later. It is
-        therefore marked on the bar that confirms it, two periods after the high or low with the
-        defaults, and never on the bar of the high or low itself: the value on a date only uses
-        the prices up to that date, so it can be used in a backtest as it is. The fractal's price
-        is the High (Low) `right_bars` periods before the marked date.
+        A fractal needs the bars after it, so it is only known r periods later, where l and r are the number of
+        bars before and after the high or low that it is compared with (two each by default). It is therefore marked
+        on the bar that confirms it, and never on the bar of the high or low itself: the value on a date only uses
+        the prices up to that date, so it can be used in a backtest as it is. The fractal's price is the High (Low)
+        r periods before the marked date.
 
-        Other High and Other Low are the highest high and the lowest low of the other periods from t - `left_bars` -
-        `right_bars` to t, besides t - `right_bars`. Each fractal is 1 when its condition holds, else 0.
-
-        The formula is as follows:
+        The formula for the Williams Fractal is as follows:
 
         - Up Fractal = 1 if High(t-`right_bars`) > Other High
         - Down Fractal = 1 if Low(t-`right_bars`) < Other Low
+
+        Where Other High and Other Low are the highest high and the lowest low of the other periods from t - l - r
+        to t, besides t - r. Each fractal is 1 when its condition holds, else 0.
 
         For more information, see the following sources:
 
@@ -660,8 +662,10 @@ class PatternTechnicals:
         Count Tom DeMark's TD Sequential for every ticker: the TD Setup of nine closes in a row beyond the close
         four bars earlier, and the TD Countdown to 13 that follows it.
 
-        DeMark designed it to find where a trend exhausts itself: a completed buy setup (nine lower closes) and
-        above all a completed buy countdown (13) point to a low, a completed sell setup and countdown to a high.
+        The TD Sequential is Tom DeMark's count of where a trend exhausts itself. It has two phases: a setup of
+        nine closes in a row beyond the close four bars earlier, and a countdown to 13 that follows it. A completed
+        buy setup (nine lower closes) and above all a completed buy countdown (13) point to a low, a completed sell
+        setup and countdown to a high.
 
         The rules are DeMark's:
 
@@ -688,9 +692,6 @@ class PatternTechnicals:
 
         Referenced against:
         - pandas-ta-classic, td_seq: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/td_seq.py#L31
-
-        TD Sequential, TD Setup, TD Countdown and TDST are Tom DeMark's names for his indicator
-        and its parts.
 
         Also known as: TD Sequential, DeMark Sequential, Tom DeMark, TD Setup, TD Countdown, TDST,
         TD9, TD13, DeMark 9 13, td_seq.
@@ -723,6 +724,8 @@ class PatternTechnicals:
         - The counts carry over from the ticker's own first bar, so the first setups after the
           Toolkit's start date depend on where the history starts; the first four bars are empty.
         - pandas-ta-classic's td_seq counts the TD Setup only.
+        - TD Sequential, TD Setup, TD Countdown and TDST are Tom DeMark's names for his indicator
+          and its parts.
 
         As an example:
 
@@ -787,17 +790,15 @@ class PatternTechnicals:
     ) -> pd.DataFrame:
         """
         Mark the liquidity sweeps in every ticker's candles: a candle that trades through the lowest low (or highest
-        high) of the previous 15 bars, where stop orders tend to rest, and closes back inside with a long wick.
+        high) of the previous 15 bars, where stop orders are assumed to rest, and closes back inside with a long wick.
 
+        A liquidity sweep is a candle that briefly trades beyond a recent extreme, where stop orders are assumed to rest,
+        and then closes back inside the range with a long wick. The liquidity sweep (or stop hunt) is a pattern
+        defined by the ICT (Inner Circle Trader) and Smart Money Concepts community, without a primary publication.
         Traders read it as a stop hunt that has run its course, so a sweep below the lows (bullish) hints at a move
         up and a sweep above the highs (bearish) at a move down.
 
-        The swings cover the `window` bars before the candle. A Bullish Sweep (1) needs Low < Swing Low, Close > Swing
-        Low, Close > Open and a Lower Shadow above `wick_multiple` times the Real Body; a Bearish Sweep (-1) needs
-        High > Swing High, Close < Swing High, Close < Open and an Upper Shadow above `wick_multiple` times the Real
-        Body.
-
-        The formula is as follows:
+        The formula for the liquidity sweep is as follows:
 
         - Swing Low = Min(Low(t-1), `window`)
         - Swing High = Max(High(t-1), `window`)
@@ -805,12 +806,13 @@ class PatternTechnicals:
         - Lower Shadow = min(Open, Close) - Low
         - Upper Shadow = High - max(Open, Close)
 
-        The real body is |Close - Open|, the lower shadow runs from the bottom of the body to
-        the Low and the upper shadow from the top of the body to the High.
+        Where the swings cover the n bars before the candle, the real body is |Close - Open|, the lower shadow runs
+        from the bottom of the body to the Low and the upper shadow from the top of the body to the High. A Bullish
+        Sweep (1) needs Low < Swing Low, Close > Swing Low, Close > Open and a Lower Shadow above m times the Real
+        Body; a Bearish Sweep (-1) needs High > Swing High, Close < Swing High, Close < Open and an Upper Shadow
+        above m times the Real Body, with m the wick multiple.
 
-        The liquidity sweep (or stop hunt) is a pattern defined by the ICT (Inner Circle Trader)
-        and Smart Money Concepts community, without a primary publication. The measurable form
-        with a swing over the previous 15 bars and a wick longer than 1.5 times the body is
+        The measurable form with a swing over the previous 15 bars and a wick longer than 1.5 times the body is
         pandas-ta-classic's.
 
         Also known as: liquidity sweep, liquidity grab, stop hunt, stop run, smart money concepts,
@@ -914,7 +916,8 @@ class PatternTechnicals:
     ) -> pd.DataFrame:
         """
         Mark the fair value gaps and their order blocks in every ticker's candles: three-candle price imbalances that
-        a fast move leaves behind and the last opposite candle before that move, levels that prices often return to.
+        a fast move leaves behind and the last opposite candle before that move, levels that traders expect prices to
+        return to.
 
         A fair value gap is the part of the middle candle of three that the first and the third candle do not
         overlap: in a bullish gap the low of the third candle lies above the high of the first, so the price range in
@@ -924,17 +927,17 @@ class PatternTechnicals:
         before a bullish gap, the last up candle before a bearish one, where the large orders behind the move are
         taken to rest.
 
-        A Bullish Gap (1) has Low > High(t-2) and a Bearish Gap (-1) High < Low(t-2). The Order Block is the High and
-        Low of the last candle with Close < Open (bullish gap) or Close > Open (bearish gap) among the
-        `order_block_window` candles before t-1.
-
-        The formula is as follows:
+        The formula for the fair value gaps is as follows:
 
         - Gap Top = Low if Low > High(t-2)
         - Gap Bottom = High(t-2) if Low > High(t-2)
         - Gap Top = Low(t-2) if High < Low(t-2)
         - Gap Bottom = High if High < Low(t-2)
         - Gap Size = Gap Top - Gap Bottom
+
+        Where a Bullish Gap (1) has Low > High(t-2) and a Bearish Gap (-1) High < Low(t-2). The Order Block is the
+        High and Low of the last candle with Close < Open (bullish gap) or Close > Open (bearish gap) among the n
+        candles before t-1, the order block window.
 
         Fair value gaps and order blocks come from the ICT (Inner Circle Trader) and Smart Money Concepts
         community, without a primary publication; the three-candle definition is the one these sources share.
@@ -1058,9 +1061,10 @@ class PatternTechnicals:
         Turn moving averages, the MACD, the RSI, the Bollinger Bands and new highs and lows into the events traders
         act on: the period a line is crossed.
 
-        The indicators themselves are available as `get_moving_average`,
-        `get_moving_average_convergence_divergence`, `get_relative_strength_index` and `get_bollinger_bands`, and
-        give the same values.
+        A trading signal is the moment an indicator crosses a line that traders act on: a fast moving average
+        crossing a slow one, the MACD crossing its signal line, the RSI entering or leaving an overbought or oversold
+        zone, the price breaking through a Bollinger Band or reaching a new high or low. The indicator says where the
+        market stands; the signal marks the period that changes.
 
         Every signal is 1 on the period a line is crossed upwards, -1 on the period it is crossed
         downwards and 0 otherwise:
@@ -1069,14 +1073,14 @@ class PatternTechnicals:
           the default 50 and 200 periods a golden cross (1) or a death cross (-1).
         - MACD Crossover: the MACD line crossing its signal line, the classic trigger of the MACD.
         - RSI Overbought: the RSI entering (1) or leaving (-1) the overbought zone above
-          `rsi_overbought`. Leaving it is the classic sell signal.
+          its threshold (70 by default). Leaving it is read as a sell signal.
         - RSI Oversold: the RSI leaving (1) or entering (-1) the oversold zone below
-          `rsi_oversold`. Leaving it is the classic buy signal.
+          its threshold (30 by default). Leaving it is read as a buy signal.
         - Upper Bollinger Band: the price breaking out above (1) or falling back below (-1) the
           upper band.
         - Lower Bollinger Band: the price recovering above (1) or breaking down below (-1) the
           lower band.
-        - New High/Low: a close above every close of the previous `high_low_window` periods (1),
+        - New High/Low: a close above every close of the previous n periods (1),
           a 52-week high with daily prices by default, or below every one of them (-1).
 
         For more information, see the following books and papers:
@@ -1127,6 +1131,8 @@ class PatternTechnicals:
             upwards), -1 (crossed downwards) or 0.
 
         Notes:
+        - Related measures: get_moving_average, get_moving_average_convergence_divergence,
+          get_relative_strength_index and get_bollinger_bands, which give the same indicator values.
         - A signal is empty until its indicator has two values to compare, e.g. 200 periods
           for the default long moving average, counted from the ticker's own first price; start
           the Toolkit early enough for the signals of interest.
@@ -1229,29 +1235,30 @@ class PatternTechnicals:
         """
         Summarise the history of a technical indicator per ticker in a single row instead of the series itself.
 
-        The row holds where the latest value ranks in its own history, the lowest and highest value with their
-        dates, how many periods the indicator spent below or above a threshold, when it last crossed into that zone
-        and how the price did afterwards. This answers questions such as "how oversold is the RSI compared with the
-        last five years, and what happened after the previous times it fell below 30?" without the thousands of
-        daily values behind it.
+        An indicator summary condenses the history of an indicator into a single row: where the latest value ranks in
+        its own history, the lowest and highest value with their dates, how many periods the indicator spent below
+        or above a threshold, when it last crossed into that zone and how the price did afterwards. This answers
+        questions such as "how oversold is the RSI compared with the last five years, and what happened after the
+        previous times it fell below 30?" without the thousands of daily values behind it.
 
-        Each value is ranked against its own history up to that date, so the percentile of a
-        crossing in the past only uses the values known at that time. Count_t is the number of values up to and
-        including date t that are at most the value on t and N_t the number of values up to t, so a Rank of 1 is the
-        lowest value so far and N_t the highest. The Forward Return runs from the close of the crossing to the close n
-        trading periods later, on the dividend and split adjusted close.
+        Each value is ranked against its own history up to that date, so the percentile of a crossing in the past
+        only uses the values known at that time.
 
-        The formula is as follows:
+        The formula for the indicator summary is as follows:
 
         - Percentile = Count_t / N_t
         - Rank = Count_t
         - Forward Return_n = Price(t+n) / Price - 1
 
-        A crossing below `below` is the period the indicator falls below the line, entering the
-        zone, and a crossing above `above` the period it rises above the line (the same
-        crossings as `get_signals`). The average forward return after the crossings is shown
-        next to the average forward return over every period, so the effect of the signal can
-        be read against the drift of the share itself.
+        Where Count_t is the number of values up to and including date t that are at most the value on t and N_t the
+        number of values up to t, so a Rank of 1 is the lowest value so far and N_t the highest. The Forward Return
+        runs from the close of the crossing to the close n trading periods later, on the dividend and split adjusted
+        close.
+
+        A crossing below the lower threshold is the period the indicator falls below the line, entering the zone,
+        and a crossing above the upper threshold the period it rises above the line. The average forward return
+        after the crossings is shown next to the average forward return over every period, so the effect of the
+        signal can be read against the drift of the share itself.
 
         For more information, see the following books:
 
@@ -1296,6 +1303,7 @@ class PatternTechnicals:
             Crossing Below. With show_crossings a row per ticker and crossing date.
 
         Notes:
+            - Related measures: get_signals, which marks the same crossings.
             - The history is the Toolkit's date range, after the warm-up the indicator needs
               (e.g. 14 periods for the RSI), so start early enough for the comparison you are
               after.

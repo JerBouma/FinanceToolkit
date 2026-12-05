@@ -97,13 +97,13 @@ class TestingEconometrics:
         A two-sample test asks whether two samples, such as the daily returns of two assets, could come from the same
         distribution, or whether they differ by more than chance explains. The tests differ in what they compare: the
         means, the whole distribution, the differences paired by date, or the variances, and in what they assume about
-        the shape of the returns, whose fat tails break the normality that the classical tests rest on.
+        the shape of the returns, where fat tails break the normality that the classical tests rest on.
 
         The Two-Sample t-Test compares the means of two samples. Student (1908) derived the t-distribution for a mean
         estimated from a small sample; its two-sample form tests the null hypothesis that two samples come from
         distributions with the same mean, against the two-sided alternative that the means differ. Applied to returns it
         answers whether one asset has had a genuinely different average return than another. Welch (1947) dropped the
-        assumption that the two samples share the same variance, which assets rarely do, and Welch's t-test is the
+        assumption that the two samples share the same variance, and Welch's t-test is the
         version used by default; Student's pooled t-test assumes equal variances.
 
         The formula for the Two-Sample t-Test in Welch's version divides the difference of the means by its standard
@@ -122,8 +122,8 @@ class TestingEconometrics:
         and n_a and n_b the sizes of the two samples. t follows the t-distribution with DF degrees of freedom: the equal
         means null is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), with
         a positive t meaning the first sample has the higher mean. Student's version is slightly more powerful, but only
-        valid when the variances are truly equal. Daily returns are so noisy compared with their mean that even large
-        differences in average return are rarely significant over a few years, and returns that are correlated over
+        valid when the variances are truly equal. When returns are volatile compared with their mean, even large
+        differences in average return need many observations to be significant, and returns that are correlated over
         time or with each other make the p-value too small.
 
         The Mann-Whitney U Test of Mann and Whitney (1947), equivalent to the Wilcoxon rank-sum test, compares the two
@@ -182,7 +182,7 @@ class TestingEconometrics:
         the stronger the evidence that the distributions differ. Its p-value comes from the Kolmogorov distribution for
         n_a * n_b / (n_a + n_b) observations, with n_a and n_b the sizes of the samples, and the null is rejected when it
         is below the significance level (0.05 for the 5% level). The test is most sensitive near the middle of the
-        distributions and has little power against differences in the tails, where returns differ most.
+        distributions and has little power against differences in the tails.
 
         The Levene Test of Levene (1960) asks whether two samples are equally dispersed: the null hypothesis is equal
         variances, the alternative that one sample is more volatile than the other. It runs an analysis of variance on
@@ -303,9 +303,8 @@ class TestingEconometrics:
         Notes:
         - The tests compare `column` (Return by default) of every pair of tickers. The Two-Sample
         t-Test is Welch's version by default and Student's pooled version with `equal_variance`.
-        - The two return series are compared as independent samples (not paired by date), which is
-        the standard use of a two-sample t-test -- if a date-by-date, paired comparison is needed
-        instead, take the difference of the two return series and run a one-sample test on it. The
+        - The two return series are compared as independent samples (not paired by date) -- if a date-by-date, paired
+        comparison is needed instead, take the difference of the two return series and run a one-sample test on it. The
         Wilcoxon Signed-Rank Test is the exception: it pairs the two series on the dates both have.
         - The Mann-Whitney U Test and the Wilcoxon Signed-Rank Test take their two-sided p-values from
         the normal approximation, and the Kolmogorov-Smirnov Test from the Kolmogorov distribution
@@ -389,24 +388,23 @@ class TestingEconometrics:
         Calculate a nested-model F-test: whether extra tickers jointly improve the fit of a
         regression of the dependent ticker on a smaller set of tickers.
 
-        Two OLS regressions of `dependent_ticker` are fitted internally: a "restricted" one on
-        `restricted_independent_tickers` and an "unrestricted" one that adds the extra
-        tickers. The test checks the null hypothesis that the `q` extra tickers are jointly
-        zero, i.e. that adding them does not explain the dependent ticker any better, by
-        comparing how much the Residual Sum of Squares (RSS) drops when they are added.
+        The nested-model F-test asks whether extra regressors jointly improve the fit of a regression: the null
+        hypothesis is that the coefficients of the q extra regressors are all zero, so adding them does not explain
+        the dependent variable any better, the alternative that at least one is not. It compares two regressions, a
+        restricted one on a smaller set of regressors and an unrestricted one that adds the extra regressors, by how
+        much the Residual Sum of Squares (RSS) drops when they are added.
 
-        The formula is as follows:
+        The formula for the F-test is as follows:
 
         - F = ((RSS_restricted - RSS_unrestricted) / q) / (RSS_unrestricted / (n - k_unrestricted))
         - q = k_unrestricted - k_restricted
 
-        Both models are OLS regressions of the dependent ticker's `column` (Return by default),
-        with a constant when one is added. Where q is the number of added regressors, `n` the
-        number of observations and `k_unrestricted` the number of parameters of the larger
-        model. Under the null, `F` follows an F(q, n - k_unrestricted) distribution. A low
-        p-value means the extra tickers meaningfully improve the fit as a group, even when
-        none of them is significant individually. `get_likelihood_ratio_test` is the
-        asymptotic Maximum Likelihood counterpart.
+        Where q is the number of added regressors, n the number of observations and k_unrestricted and k_restricted
+        the numbers of parameters of the two models. Under the null, F follows an F(q, n - k_unrestricted)
+        distribution.
+
+        A low p-value means the extra regressors meaningfully improve the fit as a group, even when none of them is
+        significant individually.
 
         Also known as: nested F-test, restricted vs. unrestricted F-test, partial F-test.
 
@@ -434,6 +432,11 @@ class TestingEconometrics:
         Returns:
             pd.Series: The F-statistic, its numerator/denominator degrees of freedom, its p-value,
             and whether the added regressors are jointly significant at the 5% level.
+
+        Notes:
+        - Both models are OLS regressions of the dependent ticker's column (Return by default), with a constant when
+          one is added; the restricted model uses restricted_independent_tickers.
+        - Related measures: get_likelihood_ratio_test, get_wald_test.
 
         As an example:
 
@@ -512,27 +515,24 @@ class TestingEconometrics:
         Calculate a nested-model Likelihood Ratio (LR) test: whether extra tickers jointly raise
         the likelihood of a regression of the dependent ticker on a smaller set of tickers.
 
-        The test is the Maximum Likelihood analogue of the F-test of `get_f_test`.
+        The nested-model Likelihood Ratio (LR) test asks whether extra regressors jointly raise the likelihood of a
+        regression: the null hypothesis is that the coefficients of the q extra regressors are all zero, the
+        alternative that at least one is not. It is the Maximum Likelihood analogue of the nested F-test. Instead of
+        an F-statistic, a restricted and an unrestricted model are compared through the ratio of their likelihoods,
+        which for linear models with normal errors reduces to a function of the two Residual Sums of Squares (RSS).
 
-        As with `get_f_test`, a "restricted" and an "unrestricted" OLS regression of
-        `dependent_ticker` are fitted internally and the null hypothesis is that the `q` extra
-        tickers are jointly zero. Instead of an F-statistic, the two models are compared
-        through the ratio of their likelihoods, which for linear models with normal errors
-        reduces to a function of the two Residual Sums of Squares (RSS).
-
-        The formula is as follows:
+        The formula for the Likelihood Ratio test is as follows:
 
         - LR = -2 * (ln(L_restricted) - ln(L_unrestricted))
         - LR = n * ln(RSS_restricted / RSS_unrestricted)
 
-        Both models are OLS regressions of the dependent ticker's `column` (Return by default),
-        with a constant when one is added, so the two lines are equal.
+        Where L is the likelihood of each model and n the number of observations. Both models are OLS regressions, so
+        the two lines are equal. Under the null the statistic is asymptotically chi-squared distributed with q degrees
+        of freedom (Wilks, 1938).
 
-        Under the null this is asymptotically chi-squared distributed with `q` degrees of
-        freedom. Where the F-test is exact in small samples under the classical assumptions,
-        the LR test relies on a large-sample approximation: both agree for long return
-        histories and can differ somewhat for short ones. A low p-value means the extra
-        tickers meaningfully improve the model.
+        A low p-value means the extra regressors meaningfully improve the model. Where the F-test is exact in small
+        samples under the classical assumptions, the LR test relies on a large-sample approximation: both agree for
+        long return histories and can differ somewhat for short ones.
 
         For more information about the method, see the following paper:
 
@@ -565,6 +565,11 @@ class TestingEconometrics:
         Returns:
             pd.Series: The LR statistic, its degrees of freedom, its p-value, and whether the added
             regressors are jointly significant at the 5% level.
+
+        Notes:
+        - Both models are OLS regressions of the dependent ticker's column (Return by default), with a constant when
+          one is added.
+        - Related measures: get_f_test.
 
         As an example:
 
@@ -644,29 +649,27 @@ class TestingEconometrics:
         Calculate a Wald test: whether the coefficients of a regression of the dependent ticker
         on the independent tickers satisfy a set of linear restrictions, such as a beta of 1.
 
-        A single OLS regression is fitted internally and the test checks the null hypothesis
-        `H0: R @ beta = r`, where `R` (`restriction_matrix`) encodes `q` linear restrictions
-        on the coefficients and `r` (`restriction_values`) holds their hypothesised values
-        (zero by default). This generalises the t-test reported for each coefficient to
-        combinations of coefficients, for example that two coefficients are jointly zero,
-        that a coefficient equals a specific value (such as a beta of exactly 1), or that two
-        tickers have the same coefficient.
+        The Wald test asks whether the coefficients of a regression satisfy a set of linear restrictions: the null
+        hypothesis is R * beta = r, where R encodes q linear restrictions on the coefficients and r holds their
+        hypothesised values (zero by default), the alternative that at least one restriction fails. This generalises
+        the t-test reported for each coefficient to combinations of coefficients, for example that two coefficients
+        are jointly zero, that a coefficient equals a specific value (such as a beta of exactly 1), or that two
+        tickers have the same coefficient. It needs only the one unrestricted regression.
 
-        The formula is as follows:
+        The formula for the Wald test is as follows:
 
         - W = D' * (R * cov(hat(beta)) * R')^(-1) * D
         - where D = R * hat(beta) - r
         - F = W / q
         - cov(hat(beta)) = hat(sigma)^2 * (X' * X)^(-1)
 
-        F is F-distributed with q and n - k degrees of freedom. hat(beta) and its classical
-        covariance come from the OLS regression of the dependent ticker's `column` (Return by
-        default), with a constant when one is added.
+        Where hat(beta) are the OLS coefficients, X the regressors, hat(sigma)^2 the residual variance and
+        cov(hat(beta)) the classical covariance. W is asymptotically chi-squared distributed with q degrees of
+        freedom, and F = W / q is reported alongside it for small samples, F-distributed with q and n - k degrees of
+        freedom over n observations and k coefficients. For a single restriction F equals the squared t-statistic of
+        that coefficient.
 
-        Which is asymptotically chi-squared distributed with `q` degrees of freedom. `W / q`
-        is reported alongside it as an F-statistic for small samples; for a single
-        restriction it equals the squared t-statistic of that coefficient. A low p-value
-        means the data reject the restriction(s).
+        A low p-value means the data reject the restrictions.
 
         For more information about the method, see the following paper:
 
@@ -711,6 +714,10 @@ class TestingEconometrics:
         Returns:
             pd.Series: The Wald (chi-squared) statistic and its p-value, the small-sample F-statistic
             and its p-value, the number of restrictions, and whether they are rejected at the 5% level.
+
+        Notes:
+        - The regression is the OLS regression of the dependent ticker's column (Return by default), with a constant
+          when one is added. R is restriction_matrix and r restriction_values.
 
         As an example:
 
@@ -793,34 +800,31 @@ class TestingEconometrics:
         regression of the dependent ticker, correlated with its error term, so that OLS is biased
         and an instrumental-variables fit is needed.
 
-        OLS requires every regressor to be uncorrelated with the error term. When that fails,
-        for example because of an omitted common driver, reverse causality or measurement
-        error, the regressor is "endogenous" and OLS is biased; an instrumental-variables
-        approach such as `get_iv_2sls` is then needed. This test checks whether that is the
-        case before committing to a full IV fit, using two auxiliary OLS regressions:
+        The regression-based Hausman-Wu test asks whether a regressor is endogenous: the null hypothesis is that it is
+        uncorrelated with the error term (exogenous), the alternative that it is correlated with it. OLS requires
+        every regressor to be uncorrelated with the error term. When that fails, for example because of an omitted
+        common driver, reverse causality or measurement error, OLS is biased and an instrumental-variables approach
+        such as Two-Stage Least Squares is needed. This test checks whether that is the case before committing to a
+        full instrumental-variables fit.
 
-        1. Regress `suspect_ticker` on the instruments (and the other tickers, if given) and
-        keep the residuals: the part of `suspect_ticker` that the instruments do not explain.
-        2. Regress `dependent_ticker` on `suspect_ticker`, those residuals (and the other
-        tickers) and test whether the coefficient on the residuals is zero.
+        The test uses two auxiliary OLS regressions. The first regresses the suspect regressor on the instruments (and
+        the other regressors, if given) and keeps the residuals: the part of the suspect regressor that the
+        instruments do not explain. The second regresses the dependent variable on the suspect regressor, those
+        residuals and the other regressors, and tests whether the coefficient on the residuals is zero. If the suspect
+        regressor is exogenous the residuals add no information, so their coefficient should be statistically zero.
 
-        If `suspect_ticker` is exogenous the residuals add no information, so their coefficient
-        should be statistically zero. A low p-value is evidence that `suspect_ticker` is
-        endogenous and that the OLS estimate is unreliable. The test is only as good as the
-        instruments: they must be correlated with `suspect_ticker` but not with the error term.
-
-        The formula is as follows:
+        The formula for the Hausman-Wu test is as follows:
 
         - X_t = pi_0 + pi' * Z_t + delta' * W_t + v_t
         - y_t = beta_0 + beta_1 * X_t + rho * hat(v_t) + gamma' * W_t + epsilon_t
         - t = hat(rho) / SE(hat(rho))
 
-        The first stage is the OLS regression of `suspect_ticker` (X) on a constant, the
-        instruments (Z) and `other_independent_tickers` (W), keeping the residuals hat(v_t); the
-        second the OLS regression of `dependent_ticker` (y). t uses the classical OLS standard
-        error and a Student-t distribution with n - k degrees of freedom; endogeneity is
-        flagged when the p-value is below 0.05. All variables are the tickers' `column` (Return
-        by default).
+        Where X is the suspect regressor, Z the instruments, W the other regressors, hat(v_t) the residuals of the
+        first stage and y the dependent variable. t uses the classical OLS standard error and a Student-t distribution
+        with n - k degrees of freedom over n observations and k coefficients.
+
+        Endogeneity is flagged when the p-value is below 0.05: the OLS estimate is then unreliable. The test is only
+        as good as the instruments: they must be correlated with the suspect regressor but not with the error term.
 
         For more information about the method, see the following papers:
 
@@ -829,8 +833,7 @@ class TestingEconometrics:
         - Hausman, J.A. (1978). "Specification Tests in Econometrics." Econometrica, 46(6),
         1251-1271.
 
-        Also known as: Hausman test, Durbin-Wu-Hausman test, regression test for
-        endogeneity.
+        Also known as: Hausman test, Durbin-Wu-Hausman test, regression test for endogeneity.
 
         Shares similar logic:
         - linearmodels, IVResults.wu_hausman: https://bashtage.github.io/linearmodels/iv/iv/linearmodels.iv.results.IVResults.wu_hausman.html
@@ -856,6 +859,11 @@ class TestingEconometrics:
         Returns:
             pd.Series: The coefficient on the first-stage residuals, its t-statistic and p-value, and
             whether `suspect_ticker` is flagged as endogenous at the 5% level.
+
+        Notes:
+        - X is suspect_ticker, Z the instrument tickers, W other_independent_tickers and y dependent_ticker, all the
+          tickers' column (Return by default); the first stage has a constant.
+        - Related measures: get_iv_2sls.
 
         As an example:
 
@@ -975,7 +983,7 @@ class TestingEconometrics:
         OLS standard errors assume that the residual variance is constant (homoskedasticity). When it is not, the
         coefficients stay unbiased, but the standard errors, t-statistics and p-values of the regression are unreliable.
         A test for heteroskedasticity asks whether the residual variance is constant, the null hypothesis, or moves with
-        the regressors or over time, the alternative. In returns it usually does: errors grow when the market moves more,
+        the regressors or over time, the alternative. In returns it can: errors grow when the market moves more,
         and volatility clusters in turbulent periods. A rejection calls for a robust (heteroskedasticity-consistent)
         covariance or weighted least squares.
 
@@ -1166,8 +1174,8 @@ class TestingEconometrics:
         lags.
 
         OLS standard errors assume that the residuals of consecutive periods are uncorrelated. When they are
-        autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, usually too small, and
-        positive autocorrelation in the residuals often signals an omitted trend or lagged effect. A test of
+        autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, and positive
+        autocorrelation in the residuals can signal an omitted trend or lagged effect. A test of
         autocorrelation asks whether the residuals are uncorrelated over time, the null hypothesis, or correlated with
         their own past, the alternative. A rejection calls for a HAC (heteroskedasticity and autocorrelation consistent)
         covariance or generalised least squares with autocorrelated errors.
@@ -1272,7 +1280,7 @@ class TestingEconometrics:
         the LM test.
         - Unlike the other tests in this module, the Durbin-Watson statistic does not carry a formal p-value/reject flag at a
         stated significance level -- see `specification_tests_model.get_durbin_watson_test` for why.
-        Its interpretation flag is a rule of thumb: below 1.5 likely positive, above 2.5 likely
+        Its interpretation flag reads below 1.5 as likely positive and above 2.5 as likely
         negative autocorrelation.
 
         As an example:
@@ -1392,7 +1400,7 @@ class TestingEconometrics:
         of model A and of the combined model, q the number of columns of Z_B, n the number of observations and k the
         number of parameters of the combined model. F is F(q, n - k) distributed under the null that model A
         encompasses model B: model A is rejected when the p-value is below the significance level (0.05 for the 5%
-        level). With many added regressors it loses power compared with the J Test, which adds only one.
+        level). With many added regressors it spends more degrees of freedom than the J Test, which adds only one.
 
         The Cox Test of Cox (1961, 1962), in the form of Pesaran (1974) for linear regressions, compares the
         log-likelihoods of the two models with the difference expected if the tested model were right. It is the
@@ -1434,6 +1442,8 @@ class TestingEconometrics:
         Royal Statistical Society, Series B, 24(2), 406-424.
         - Cox Test: Pesaran, M.H. (1974). "On the General Problem of Model Selection." Review of Economic
         Studies, 41(2), 153-171.
+        - J Test, Cox Test: Godfrey, L.G. and Pesaran, M.H. (1983). "Tests of Non-Nested Regression Models: Small
+        Sample Adjustments and Monte Carlo Evidence." Journal of Econometrics, 21(1), 133-154.
 
         Also known as:
         - J Test: Davidson-MacKinnon J test, non-nested model test, model comparison test
@@ -1573,24 +1583,29 @@ class TestingEconometrics:
         with the other tickers (multicollinearity) inflates the variance of its coefficient when
         they are regressors together.
 
-        Multicollinearity, where one regressor can (nearly) be predicted from the others, does
-        not bias regression coefficients but inflates their standard errors. Individual
-        coefficients can then look insignificant, and swing wildly between samples, even when
-        the regressors jointly explain the dependent variable well. VIF measures this for
-        each ticker by regressing it on all the other tickers.
+        The Variance Inflation Factor (VIF) measures multicollinearity: how much the correlation of a regressor with
+        the other regressors inflates the variance of its coefficient. Multicollinearity, where one regressor can
+        (nearly) be predicted from the others, does not bias regression coefficients but inflates their standard
+        errors. Individual coefficients can then look insignificant, and swing wildly between samples, even when the
+        regressors jointly explain the dependent variable well. The VIF measures this for each regressor by regressing
+        it on all the others.
 
-        The formula is as follows:
+        The formula for the Variance Inflation Factor is as follows:
 
         - VIF_i = 1 / (1 - R_i^2)
 
-        Where R_i^2 is the R-squared of the OLS regression of ticker i's `column` (Return by
-        default) on a constant and every other ticker's `column`. A VIF of
-        1 means the ticker is uncorrelated with the others; a VIF of `V` means the variance of
-        its coefficient is `V` times larger than it would be without multicollinearity. As a
-        rule of thumb, a VIF above 10 (or above 5 for a stricter cutoff) signals problematic
-        multicollinearity. This is common with assets that move closely together, such as
-        several stocks from the same sector, and is worth checking before using them together
-        as independent tickers in `get_ols` or the other regression methods.
+        Where R_i^2 is the R-squared of the OLS regression of regressor i on a constant and every other regressor.
+
+        A VIF of 1 means the regressor is uncorrelated with the others; a VIF of V means the variance of its
+        coefficient is V times larger than it would be without multicollinearity. Marquardt (1970) treats a VIF above
+        10 as a sign of harmful multicollinearity. Assets that move closely together, such as several stocks from the
+        same sector, have high VIFs, which is worth checking before using them together as independent tickers in a
+        regression.
+
+        For more information, see the following paper:
+
+        - Marquardt, D.W. (1970). "Generalized Inverses, Ridge Regression, Biased Linear Estimation, and Nonlinear
+        Estimation." Technometrics, 12(3), 591-612.
 
         Also known as: VIF.
 
@@ -1616,7 +1631,9 @@ class TestingEconometrics:
         Notes:
         - Unlike the other methods in this module, `get_vif` has no `dependent_ticker` -- VIF is a
         property of the regressors alone, independent of any particular dependent variable.
-        - `VIF > 10` is the conventional rule-of-thumb threshold for concerning multicollinearity.
+        - `VIF > 10` is the threshold of Marquardt (1970) for harmful multicollinearity.
+        - Every regressor is a ticker's column (Return by default).
+        - Related measures: get_ols.
 
         As an example:
 

@@ -245,7 +245,7 @@ class Discovery:
 
         stock_list = discovery.get_stock_list()
 
-        # The total list equals over 60.000 rows
+        # The total list equals over 60,000 rows
         stock_list.iloc[48000:48010]
         ```
 
@@ -294,11 +294,12 @@ class Discovery:
         Search for companies and other financial instruments by name or symbol, returning every symbol that matches
         the query.
 
-        It returns a dataframe with all the symbols that match the query.
+        The instrument search looks up the symbols Financial Modeling Prep covers by name, ticker symbol, CIK, CUSIP
+        or ISIN, and lists every instrument that matches, so the right symbol can be found before loading it into the
+        Toolkit.
 
-        An ISIN or CUSIP search returns every listing of the security, most traded first, so
-        the primary listing leads (e.g. AAPL before AAPL.MX). The Market Cap of each listing
-        is in the listing's own currency.
+        An ISIN or CUSIP search returns every listing of the security, most traded first, so the primary listing leads
+        (e.g. AAPL before AAPL.MX). The market capitalization of each listing is in the listing's own currency.
 
         Also known as: find companies, lookup stocks, ticker search, instrument search.
 
@@ -382,8 +383,8 @@ class Discovery:
         """
         Screen stocks based on a set of criteria.
 
-        This can be useful to find companies that match a specific criteria or your analysis. Further filtering can be
-        done by utilising the Finance Toolkit and calculating the relevant ratios to filter by. This can be:
+        A stock screener narrows the whole market down to the companies that meet a set of criteria, as a starting
+        point for further analysis. Financial Modeling Prep screens the companies it covers on:
 
         - Market capitalization (a lower and an upper bound)
         - Price (a lower and an upper bound)
@@ -392,12 +393,9 @@ class Discovery:
         - Dividend (a lower and an upper bound)
         - Classification (sector, industry, country, exchange and whether it is an ETF)
 
-        The result is capped at the limit, the largest companies first, 1000 by default. When more
-        companies match, the log warns that the list was truncated; narrow the criteria or raise
-        the limit to see the remainder.
-
-        Market caps are in each listing's own currency in "Market Cap" and in US dollars in
-        "Market Cap (USD)", which the market cap bounds and the ranking use.
+        The companies that pass can then be filtered further with the Finance Toolkit, by calculating the ratios that
+        matter for the analysis. The largest companies come first, and market capitalizations are compared in US
+        dollars, so listings in different currencies are screened and ranked on equal terms.
 
         Also known as: filter stocks, financial criteria screener.
 
@@ -451,6 +449,13 @@ class Discovery:
         Returns:
             pd.DataFrame: A dataframe with all the symbols that match the query. An empty
                 dataframe is returned when nothing matches.
+
+        Notes:
+            - The result is capped at the limit, the largest companies first, 1000 by default. When more companies
+              match, the log warns that the list was truncated; narrow the criteria or raise the limit to see the
+              remainder.
+            - Market caps are in each listing's own currency in "Market Cap" and in US dollars in "Market Cap (USD)",
+              which the market cap bounds and the ranking use.
 
         As an example:
 
@@ -545,7 +550,9 @@ class Discovery:
         Get the complete list of stock symbols that can be used in the Finance Toolkit, with their name, price and
         exchange.
 
-        These are over 60.000 symbols.
+        The stock list holds every stock symbol Financial Modeling Prep covers, over 60,000 of them, each with the
+        company name, the latest price and the exchange it trades on. Any of these symbols can be loaded into the
+        Finance Toolkit.
 
         Data source:
         - FinancialModelingPrep, Company Symbols List (stock-list):
@@ -569,7 +576,7 @@ class Discovery:
 
         stock_list = discovery.get_stock_list()
 
-        # The total list equals over 60.000 rows
+        # The total list equals over 60,000 rows
         stock_list.iloc[38000:38010]
         ```
 
@@ -602,9 +609,10 @@ class Discovery:
         Get the shares float of every company: the number of shares available for trading next to the shares
         outstanding.
 
-        The shares float is the number of shares available for trading for each company. It also includes the number
-        of shares outstanding and the date. The free float is the share of the outstanding shares that is available
-        for trading, as a decimal (0.85 is 85%).
+        The shares float is the number of a company's shares that are available for trading. Financial Modeling Prep
+        publishes it for every company it covers, next to the number of shares outstanding and the date of the
+        figures. The free float is the share of the outstanding shares that is available for trading, as a decimal
+        (0.85 is 85%).
 
         Data source:
         - FinancialModelingPrep, All Shares Float (shares-float-all):
@@ -664,14 +672,14 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the historical performance of every sector, one column per sector.
+        Get the historical performance of every sector, one column per sector.
 
-        The values are the average change of the companies in that sector listed on an
-        exchange (NASDAQ by default) on that date, as a decimal (0.0125 is +1.25%). One API call
-        is made per sector.
+        Sector performance is the average daily price change of the companies in a sector, which shows which parts of
+        the market lead and which lag over time. Financial Modeling Prep calculates it from the companies listed on an
+        exchange (NASDAQ by default), as a decimal (0.0125 is +1.25%).
 
-        Without a date range the API hands back only the earliest days it holds, so the
-        last year up to today is retrieved unless a start and end date say otherwise.
+        Without a date range, the last year up to today is retrieved, since the source otherwise hands back only the
+        earliest days it holds.
 
         Data source:
         - FinancialModelingPrep, Historical Market Sector Performance (historical-sector-performance):
@@ -696,6 +704,9 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with the sectors performance for each sector.
+
+        Notes:
+            - One API call is made per sector.
 
         As an example:
 
@@ -738,8 +749,9 @@ class Discovery:
         """
         Get the stocks whose price rose the most today.
 
-        This includes the symbol, the name, the price, the change and the change percentage. The change percentage
-        ("Change %") is a decimal (0.0125 is +1.25%).
+        The biggest gainers are the stocks whose price rose the most during today's session, as Financial Modeling
+        Prep ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
+        percentage.
 
         Data source:
         - FinancialModelingPrep, Biggest Stock Gainers (biggest-gainers):
@@ -753,6 +765,9 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with the biggest gainers for the day.
+
+        Notes:
+            - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
 
         As an example:
 
@@ -793,8 +808,9 @@ class Discovery:
         """
         Get the stocks whose price fell the most today.
 
-        This includes the symbol, the name, the price, the change and the change percentage. The change percentage
-        ("Change %") is a decimal (0.0125 is +1.25%).
+        The biggest losers are the stocks whose price fell the most during today's session, as Financial Modeling Prep
+        ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
+        percentage.
 
         Data source:
         - FinancialModelingPrep, Biggest Stock Losers (biggest-losers):
@@ -808,6 +824,9 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with the biggest losers for the day.
+
+        Notes:
+            - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
 
         As an example:
 
@@ -849,8 +868,8 @@ class Discovery:
         """
         Get the stocks traded the most today.
 
-        This includes the symbol, the name, the price, the change and the change percentage. The change percentage
-        ("Change %") is a decimal (0.0125 is +1.25%).
+        The most active stocks are the stocks traded the most during today's session, as Financial Modeling Prep ranks
+        them. Each comes with its symbol, name and price and the change in price, in currency and as a percentage.
 
         Data source:
         - FinancialModelingPrep, Top Traded Stocks (most-actives):
@@ -864,6 +883,9 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with the most active stocks for the day.
+
+        Notes:
+            - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
 
         As an example:
 
@@ -906,12 +928,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        The delisted stocks function returns a page of delisted stocks including
-        the IPO and delisted date.
+        Get a page of the delisted stocks, including their IPO date and delisting date.
 
-        The endpoint hands out at most 100 rows per call, so this is one page of the list
-        rather than the whole of it. Walk the pages upwards until an empty frame comes back to
-        collect everything.
+        Delisted stocks are companies whose shares no longer trade on an exchange. Financial Modeling Prep lists them
+        with the date they went public and the date they were delisted, which helps to keep the companies that
+        disappeared in an analysis of the past.
 
         Data source:
         - FinancialModelingPrep, Delisted Companies (delisted-companies):
@@ -927,6 +948,10 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with one page of delisted stocks.
+
+        Notes:
+            - The endpoint hands out at most 100 rows per call, so this is one page of the list rather than the whole
+              of it. Walk the pages upwards until an empty frame comes back to collect everything.
 
         As an example:
 
@@ -972,7 +997,8 @@ class Discovery:
         """
         Get the complete list of cryptocurrency symbols that can be used in the Finance Toolkit.
 
-        These are over 4.000 symbols.
+        The cryptocurrency list holds every cryptocurrency symbol Financial Modeling Prep covers, over 4,000 of them.
+        Any of these symbols can be loaded into the Finance Toolkit.
 
         Data source:
         - FinancialModelingPrep, Cryptocurrency List (cryptocurrency-list):
@@ -1026,7 +1052,8 @@ class Discovery:
         """
         Get the complete list of currency pair symbols that can be used in the Finance Toolkit.
 
-        These are over 1.000 symbols.
+        The forex list holds every currency pair Financial Modeling Prep covers, over 1,000 of them. Any of these
+        symbols can be loaded into the Finance Toolkit.
 
         Data source:
         - FinancialModelingPrep, Forex List (forex-list):
@@ -1078,8 +1105,10 @@ class Discovery:
         self, show_columns: str | list[str] | None = None
     ) -> pd.DataFrame:
         """
-        The commodity list function returns a complete list of all commodity symbols that can be
-        used in the Finance Toolkit.
+        Get the complete list of commodity symbols that can be used in the Finance Toolkit.
+
+        The commodity list holds every commodity symbol Financial Modeling Prep covers. Any of these symbols can be
+        loaded into the Finance Toolkit.
 
         Data source:
         - FinancialModelingPrep, Commodities List (commodities-list):
@@ -1129,8 +1158,10 @@ class Discovery:
 
     def get_etf_list(self, show_columns: str | list[str] | None = None) -> pd.DataFrame:
         """
-        The etf list function returns a complete list of all etf symbols that can be
-        used in the Finance Toolkit.
+        Get the complete list of ETF symbols that can be used in the Finance Toolkit.
+
+        The ETF list holds every exchange traded fund symbol Financial Modeling Prep covers. Any of these symbols can
+        be loaded into the Finance Toolkit.
 
         Data source:
         - FinancialModelingPrep, ETF Symbol Search (etf-list):
@@ -1183,8 +1214,10 @@ class Discovery:
         self, show_columns: str | list[str] | None = None
     ) -> pd.DataFrame:
         """
-        The index list function returns a complete list of all index symbols that can be
-        used in the Finance Toolkit.
+        Get the complete list of index symbols that can be used in the Finance Toolkit.
+
+        The index list holds every stock market index symbol Financial Modeling Prep covers. Any of these symbols can
+        be loaded into the Finance Toolkit.
 
         Data source:
         - FinancialModelingPrep, Stock Market Indexes List (index-list):
@@ -1241,18 +1274,17 @@ class Discovery:
         """
         Get the members of the S&P 500, the NASDAQ 100 or the Dow Jones Industrial Average, today or on a past date.
 
-        Returns the constituents of an index (the S&P 500, the NASDAQ 100 or the Dow Jones Industrial Average),
-        today's or those on a past date, with their sector, sub-sector, headquarters, the date they were added, CIK
-        and founding year. The symbols make a Toolkit of the whole index, for example to measure market breadth from
-        every constituent (`toolkit.technicals.get_market_breadth`) or to rank them by relative strength.
+        The constituents of an index are the companies it holds. Financial Modeling Prep publishes them for the S&P
+        500, the NASDAQ 100 and the Dow Jones Industrial Average, each member with its sector, sub-sector,
+        headquarters, the date it was added, its CIK and its founding year. Loaded into a Toolkit, the symbols make up
+        the whole index, for example to measure market breadth from every constituent or to rank them by relative
+        strength.
 
-        Today's members alone bias any history computed from them: the companies removed from
-        the index since, often after falling behind, are left out (survivorship bias), the
-        more so the further back it goes. With a date, the members on that date are returned
-        instead: today's members with every later change undone, from the newest back, using
-        the dated changes of `get_index_constituent_changes`. A company added since is taken
-        out and a company removed since is put back, with the date it left the index ('Date
-        Removed'), so a backtest can hold each company only while it was a member.
+        Today's members alone bias any history computed from them: the companies removed from the index since, often
+        after falling behind, are left out (survivorship bias), the more so the further back it goes. The members on a
+        past date avoid this. They are today's members with every later change undone, from the newest back, using the
+        dated changes of get_index_constituent_changes: a company added since is taken out and a company removed since
+        is put back, with the date it left the index, so a backtest can hold each company only while it was a member.
 
         Also known as: index members, index constituents, S&P 500 components,
         survivorship-free index membership, point-in-time index constituents.
@@ -1299,6 +1331,8 @@ class Discovery:
             - Small gaps in the log (a removal recorded without its addition, or the other way
               round) add up the further back the date is: the S&P 500 counts 503 to 505
               members from 2015 onwards, 500 in 2008 and 494 in 2000.
+            - Market breadth from every constituent is toolkit.technicals.get_market_breadth on a Toolkit of the
+              symbols. The date a company left the index is in 'Date Removed'.
 
         As an example:
 
@@ -1343,13 +1377,15 @@ class Discovery:
         """
         Get the dated additions to and removals from the S&P 500, the NASDAQ 100 or the Dow Jones Industrial Average.
 
-        Returns the dated changes to the members of an index (the S&P 500, the NASDAQ 100 or the Dow Jones Industrial
-        Average): the company added, the company removed, the kind of change (an addition, a removal or a replacement
-        of one by the other) and its reason, such as an acquisition or a change in market capitalization.
+        The members of an index change over time: a company is added, removed, or replaced by another, for reasons
+        such as an acquisition or a change in market capitalization. Financial Modeling Prep records these dated
+        changes for the S&P 500, the NASDAQ 100 and the Dow Jones Industrial Average, each with the company added, the
+        company removed, the kind of change (an addition, a removal or a replacement of one by the other) and its
+        reason.
 
-        These are the changes `get_index_constituents` undoes to reconstruct the
-        members on a past date. They also show the turnover of an index and the companies
-        that left it, which today's members leave out (survivorship bias).
+        The changes show the turnover of an index and the companies that left it, which today's members leave out
+        (survivorship bias). They are also what get_index_constituents undoes to reconstruct the members on a past
+        date.
 
         Also known as: index additions and deletions, index rebalancing history, S&P 500
         changes.
@@ -1436,7 +1472,9 @@ class Discovery:
         """
         Get the latest stock market news articles.
 
-        This includes the ticker symbol (when applicable), publisher, title, a short snippet, and the article URL.
+        Stock market news is the stream of articles financial publishers write about listed companies and the market.
+        Financial Modeling Prep collects the latest articles, each with the ticker it concerns (when there is one),
+        the publisher, the title, a short snippet and the link to the article.
 
         Also known as: stock news feed, market news headlines.
 
@@ -1503,8 +1541,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the latest general news articles, spanning macroeconomic and broad
-        market coverage rather than a specific ticker.
+        Get the latest general news articles, spanning macroeconomic and broad market coverage rather than a specific
+        ticker.
+
+        General news is the stream of articles about the economy and the market as a whole rather than about a single
+        company, as Financial Modeling Prep collects it.
 
         Also known as: general market news, macro news feed.
 
@@ -1566,8 +1607,12 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the latest official company press releases, such as earnings
-        announcements, mergers, and other corporate communications.
+        Get the latest official company press releases, such as earnings announcements, mergers, and other corporate
+        communications.
+
+        A press release is an official statement a company issues itself, for example to announce its earnings, a
+        merger or another corporate event. Unlike news articles, they come straight from the company. Financial
+        Modeling Prep collects the latest releases across all companies.
 
         Also known as: corporate announcements, company press releases.
 
@@ -1634,7 +1679,10 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the latest cryptocurrency news articles.
+        Get the latest cryptocurrency news articles.
+
+        Cryptocurrency news is the stream of articles about digital assets and the markets they trade in, as Financial
+        Modeling Prep collects it.
 
         Also known as: crypto news feed, digital asset news.
 
@@ -1694,7 +1742,10 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the latest forex news articles.
+        Get the latest forex news articles.
+
+        Forex news is the stream of articles about currencies and the foreign exchange market, as Financial Modeling
+        Prep collects it.
 
         Also known as: forex news feed, currency market news.
 
@@ -1757,7 +1808,12 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches stock market news articles by one or more ticker symbols.
+        Search stock market news articles by one or more ticker symbols.
+
+        The stock news search finds the articles financial publishers wrote about specific companies, as Financial
+        Modeling Prep collects them, where the latest stock news covers the market as a whole. Each article comes with
+        the ticker it concerns, the publisher, the title, a short snippet and the link to the article, and the search
+        can be narrowed to a date range.
 
         Also known as: ticker news search, company news lookup.
 
@@ -1833,7 +1889,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches company press releases by one or more ticker symbols.
+        Search company press releases by one or more ticker symbols.
+
+        A press release is an official statement a company issues itself, for example to announce its earnings, a
+        merger or another corporate event. The press release search finds the releases of specific companies, as
+        Financial Modeling Prep collects them, and can be narrowed to a date range.
 
         Also known as: press release search, corporate announcement lookup.
 
@@ -1906,7 +1966,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches cryptocurrency news articles by one or more coin/token symbols.
+        Search cryptocurrency news articles by one or more coin/token symbols.
+
+        The crypto news search finds the articles about specific coins and tokens, as Financial Modeling Prep collects
+        them, where the latest crypto news covers the digital asset market as a whole. It can be narrowed to a date
+        range.
 
         Also known as: crypto news search, coin news lookup.
 
@@ -1977,7 +2041,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches forex news articles by one or more currency pair symbols.
+        Search forex news articles by one or more currency pair symbols.
+
+        The forex news search finds the articles about specific currency pairs, as Financial Modeling Prep collects
+        them, where the latest forex news covers the foreign exchange market as a whole. It can be narrowed to a date
+        range.
 
         Also known as: forex news search, currency pair news lookup.
 
@@ -2057,12 +2125,13 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the calendar of upcoming and recent initial public offerings (IPOs), including expected pricing,
-        exchange, and share count.
+        Get the calendar of upcoming and recent initial public offerings (IPOs), including expected pricing, exchange,
+        and share count.
 
-        This is distinct from the "IPO Date" field on a company's profile, which only shows a single past date.
-
-        A date range longer than 90 days is retrieved in parts of 90 days, one request each.
+        An initial public offering (IPO) is the first sale of a company's shares to the public, after which they trade
+        on an exchange. The IPO calendar of Financial Modeling Prep lists the offerings that are coming up and those
+        that recently took place, with the expected pricing, the exchange and the number of shares. It differs from
+        the "IPO Date" on a company's profile, which only shows a single past date.
 
         Also known as: IPO pipeline, upcoming listings.
 
@@ -2081,6 +2150,9 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with upcoming and recent IPOs.
+
+        Notes:
+            - A date range longer than 90 days is retrieved in parts of 90 days, one request each.
 
         As an example:
 
@@ -2124,8 +2196,9 @@ class Discovery:
         """
         Get the regulatory filings companies make ahead of an initial public offering (IPO).
 
-        Returns IPO disclosure filings — the regulatory filings made ahead of an IPO, including filing dates,
-        effectiveness dates, and CIK numbers, with direct links to the official SEC documents.
+        Before an initial public offering (IPO), a company files disclosures with the SEC that register the offering.
+        Financial Modeling Prep lists these filings with the filing date, the date they became effective and the
+        company's CIK number, and links to the official SEC documents.
 
         Also known as: pre-IPO SEC filings, IPO regulatory disclosures.
 
@@ -2187,8 +2260,10 @@ class Discovery:
         """
         Get the prospectuses of initial public offerings (IPOs): the price of the offering and the proceeds it raises.
 
-        Returns IPO prospectus filings, including public offering price, discounts and commissions, and proceeds
-        before expenses, with links to the official SEC prospectus documents.
+        A prospectus is the document a company files with the SEC for its initial public offering (IPO), setting out
+        the terms of the offering. Financial Modeling Prep takes from these filings the public offering price, the
+        discounts and commissions, and the proceeds before expenses, with links to the official SEC prospectus
+        documents.
 
         Also known as: IPO pricing details, S-1/424B4 filings.
 
@@ -2245,12 +2320,12 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the calendar of upcoming and recent stock splits across all companies, including the split date and
-        ratio.
+        Get the calendar of upcoming and recent stock splits across all companies, including the split date and ratio.
 
-        Same calendar pattern as the earnings and dividend calendars.
-
-        A date range longer than 90 days is retrieved in parts of 90 days, one request each.
+        A stock split divides each share into several, or in a reverse split combines several into one, which changes
+        the number of shares but not the value of the company. The splits calendar of Financial Modeling Prep lists
+        the upcoming and recent splits of all companies with their date and ratio, in the same way as the earnings and
+        dividend calendars.
 
         Also known as: split schedule, upcoming stock splits.
 
@@ -2269,6 +2344,9 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with upcoming and recent stock splits.
+
+        Notes:
+            - A date range longer than 90 days is retrieved in parts of 90 days, one request each.
 
         As an example:
 
@@ -2318,9 +2396,13 @@ class Discovery:
         Get the average daily price change of the companies in each sector of an exchange, as a decimal (0.0125 means
         +1.25%).
 
-        Pass a date (a snapshot across all sectors on that date) or a sector (the historical time series for one
-        sector), not both. Without either, it is the snapshot of the latest business day that has one,
-        looking back up to five business days (a market holiday has none).
+        Sector performance is the average daily price change of the companies in a sector, which shows which parts of
+        the market lead and which lag. Financial Modeling Prep calculates it per exchange, as a decimal (0.0125 means
+        +1.25%).
+
+        It comes as a snapshot of every sector on one date or as the history of one sector over time, not both at
+        once. Without a date or a sector, it is the snapshot of the latest business day that has one, looking back up
+        to five business days (a market holiday has none).
 
         Also known as: sector performance snapshot, sector performance history, sector trend.
 
@@ -2416,9 +2498,13 @@ class Discovery:
         Get the average daily price change of the companies in each industry of an exchange, as a decimal (0.0125
         means +1.25%).
 
-        Pass a date (a snapshot across all industries on that date) or an industry (the historical time series for
-        one industry), not both. Without either, it is the snapshot of the latest business day that has one,
-        looking back up to five business days (a market holiday has none).
+        Industry performance is the average daily price change of the companies in an industry, a finer view than the
+        sectors of which parts of the market lead and which lag. Financial Modeling Prep calculates it per exchange,
+        as a decimal (0.0125 means +1.25%).
+
+        It comes as a snapshot of every industry on one date or as the history of one industry over time, not both at
+        once. Without a date or an industry, it is the snapshot of the latest business day that has one, looking back
+        up to five business days (a market holiday has none).
 
         Also known as: industry performance snapshot, industry performance history, industry trend.
 
@@ -2512,9 +2598,12 @@ class Discovery:
         Get the price-to-earnings (P/E) ratio of the companies in each sector of an exchange, how richly each sector
         is valued.
 
-        Pass a date (a snapshot across all sectors on that date) or a sector (the historical time series for one
-        sector), not both. Without either, it is the snapshot of the latest business day that has one,
-        looking back up to five business days (a market holiday has none).
+        The price-to-earnings (P/E) ratio of a sector sets the share prices of its companies against their earnings,
+        and so shows how richly the market values that sector. Financial Modeling Prep calculates it per exchange.
+
+        It comes as a snapshot of every sector on one date or as the history of one sector over time, not both at
+        once. Without a date or a sector, it is the snapshot of the latest business day that has one, looking back up
+        to five business days (a market holiday has none).
 
         Also known as: sector P/E snapshot, sector P/E history, sector valuation trend.
 
@@ -2610,9 +2699,13 @@ class Discovery:
         Get the price-to-earnings (P/E) ratio of the companies in each industry of an exchange, how richly each
         industry is valued.
 
-        Pass a date (a snapshot across all industries on that date) or an industry (the historical time series for
-        one industry), not both. Without either, it is the snapshot of the latest business day that has one,
-        looking back up to five business days (a market holiday has none).
+        The price-to-earnings (P/E) ratio of an industry sets the share prices of its companies against their
+        earnings, and so shows how richly the market values that industry. Financial Modeling Prep calculates it per
+        exchange.
+
+        It comes as a snapshot of every industry on one date or as the history of one industry over time, not both at
+        once. Without a date or an industry, it is the snapshot of the latest business day that has one, looking back
+        up to five business days (a market holiday has none).
 
         Also known as: industry P/E snapshot, industry P/E history, industry valuation trend.
 
@@ -2698,43 +2791,39 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns Aswath Damodaran's industry averages: betas, the cost of capital, margins and valuation multiples for
-        each of his roughly 95 industries and the market as a whole, per region.
+        Get Aswath Damodaran's industry averages: betas, the cost of capital, margins and valuation multiples for each
+        of his roughly 95 industries and the market as a whole, per region.
 
-        They are the inputs of a bottom-up valuation: a company's beta is better estimated from the unlevered beta of
-        its industry, relevered at its own debt-to-equity ratio, than from a regression on its own noisy returns, and
-        its multiples and margins read best next to those of its industry.
+        Aswath Damodaran publishes averages of betas, the cost of capital, margins and valuation multiples for each of
+        his roughly 95 industries and for the market as a whole, per region. They are the inputs of a bottom-up
+        valuation: a company's beta is better estimated from the unlevered beta of its industry, relevered at its own
+        debt-to-equity ratio, than from a regression on its own noisy returns, and its multiples and margins read best
+        next to those of its industry.
 
-        Damodaran computes the averages from the financial statements and prices of all
-        listed companies (about 6,000 in the United States and 48,000 globally) at the
-        start of each year, and publishes them every January. The figures are therefore a
-        snapshot at the start of the current year and do not change during it.
+        Damodaran computes the averages from the financial statements and prices of all listed companies (about 6,000
+        in the United States and 48,000 globally) at the start of each year, and publishes them every January. The
+        figures are therefore a snapshot at the start of the current year and do not change during it.
 
-        The datasets are:
+        The averages come in eight datasets:
 
-        - **betas**: the average levered Beta (2-year and 5-year weekly regressions),
-          D/E Ratio, Effective Tax rate, Unlevered beta, Cash/Firm value, the Unlevered
-          beta corrected for cash, HiLo Risk and the standard deviations of equity and
-          operating income.
-        - **total_betas**: the market betas next to the Total Unlevered and Levered Beta,
-          the beta divided by the correlation with the market, for an investor who is not
-          diversified.
-        - **cost_of_capital**: Beta, Cost of Equity, E/(D+E), Cost of Debt, Tax Rate,
-          After-tax Cost of Debt, D/(D+E) and Cost of Capital, from the treasury rate and
-          implied equity risk premium of the start of the year.
-        - **margins**: gross, net, operating (unadjusted, lease adjusted, lease and R&D
-          adjusted, before and after tax) and EBITDA margins, and expense ratios.
-        - **price_to_earnings**: the Current, Trailing and Forward PE, aggregate multiples,
-          the expected growth of the next five years and the PEG Ratio.
-        - **price_to_book**: PBV, ROE, EV/ Invested Capital and ROIC.
-        - **price_to_sales**: Price/Sales, Net Margin, EV/Sales and the pre-tax operating
-          margin.
-        - **enterprise_value_multiples**: EV/EBITDAR&D, EV/EBITDA, EV/EBIT and
-          EV/EBIT (1-t), for firms with a positive EBITDA and for all firms.
+        - Betas: the average levered Beta (2-year and 5-year weekly regressions), D/E Ratio, Effective Tax rate,
+          Unlevered beta, Cash/Firm value, the Unlevered beta corrected for cash, HiLo Risk and the standard
+          deviations of equity and operating income.
+        - Total betas: the market betas next to the Total Unlevered and Levered Beta, the beta divided by the
+          correlation with the market, for an investor who is not diversified.
+        - Cost of capital: Beta, Cost of Equity, E/(D+E), Cost of Debt, Tax Rate, After-tax Cost of Debt, D/(D+E) and
+          Cost of Capital, from the treasury rate and implied equity risk premium of the start of the year.
+        - Margins: gross, net, operating (unadjusted, lease adjusted, lease and R&D adjusted, before and after tax)
+          and EBITDA margins, and expense ratios.
+        - Price to earnings: the Current, Trailing and Forward PE, aggregate multiples, the expected growth of the
+          next five years and the PEG Ratio.
+        - Price to book: PBV, ROE, EV/ Invested Capital and ROIC.
+        - Price to sales: Price/Sales, Net Margin, EV/Sales and the pre-tax operating margin.
+        - Enterprise value multiples: EV/EBITDAR&D, EV/EBITDA, EV/EBIT and EV/EBIT (1-t), for firms with a positive
+          EBITDA and for all firms.
 
-        The regions are the United States, Europe, Japan, Australia, New Zealand and
-        Canada, Emerging Markets, China, India and Global. Rates, margins and returns are
-        decimals (0.08 is 8%), betas and multiples plain numbers.
+        The regions are the United States, Europe, Japan, Australia, New Zealand and Canada, Emerging Markets, China,
+        India and Global. Rates, margins and returns are decimals (0.08 is 8%), betas and multiples plain numbers.
 
         Also known as: Damodaran industry data, industry betas, unlevered beta by
         industry, bottom-up beta, industry cost of capital, industry WACC, industry
@@ -2812,8 +2901,12 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Returns the most recent mergers and acquisitions deal announcements, including
-        the acquirer and target companies and a link to the underlying SEC filing.
+        Get the most recent mergers and acquisitions deal announcements, including the acquirer and target companies
+        and a link to the underlying SEC filing.
+
+        In a merger or an acquisition one company takes over another, or two companies combine. Financial Modeling
+        Prep lists the most recently announced deals with the acquirer, the target and a link to the underlying SEC
+        filing.
 
         Also known as: M&A feed, deal announcements.
 
@@ -2879,28 +2972,21 @@ class Discovery:
         """
         Get the earnings releases of all companies in a date range, reported and expected.
 
-        Returns the earnings releases of all companies in a date range: the reported and estimated earnings per share
-        (EPS) and revenue, with the company name, the exchange of the listing and the company's market capitalisation
-        in US dollars. Upcoming releases only have the estimates, so this also shows which companies report in the
-        coming days. This is the market-wide counterpart of Toolkit.get_earnings_calendar, which covers the tickers of
-        a Toolkit instance over their full history.
+        Companies release their earnings every quarter, reporting their earnings per share (EPS) and revenue, which
+        analysts estimate beforehand. The earnings calendar of Financial Modeling Prep holds these releases for all
+        companies in a date range: the reported and estimated EPS and revenue, with the company name, the exchange of
+        the listing and the company's market capitalisation in US dollars. Upcoming releases only have the estimates,
+        so the calendar also shows which companies report in the coming days. Toolkit.get_earnings_calendar is the
+        counterpart for the tickers of a Toolkit instance, over their full history.
 
-        A week holds thousands of releases, most of them small companies, and every listing of a company appears
-        (Cisco in New York, Frankfurt and Hong Kong). To see the largest reporters, keep only the primary listing of
-        each company (its most traded one) and sort by market cap, or set a minimum market cap. The listings of a
-        company can show a release on different days (Berkshire Hathaway's in Frankfurt two days after New York), so
-        the primary listing is chosen from the releases of the week before and after the range as well. Every listing
-        of a company has the market cap of its primary listing, since the one reported for a depositary receipt or a
-        secondary listing is often far off. The country filter uses the country of the company, so it also keeps a
-        company's listings abroad.
+        A week holds thousands of releases, most of them of small companies, and every listing of a company appears
+        (Cisco in New York, Frankfurt and Hong Kong). The largest reporters stand out once only the primary listing of
+        each company (its most traded one) is kept and the releases are sorted by market cap, or once a minimum market
+        cap is set.
 
-        The EPS and revenue figures are in the currency the source reports them in for each
-        listing, which is the reporting currency for some listings and the trading currency
-        for others (Richemont's estimated revenue is in euros in Zurich and in US dollars
-        for its depositary receipt), so they are not converted or used for ranking.
-
-        The source returns at most 4,000 releases per request, so a range that holds more is
-        retrieved in parts, one request each; a long range takes many.
+        The EPS and revenue figures are in the currency the source reports them in for each listing, which is the
+        reporting currency for some listings and the trading currency for others (Richemont's estimated revenue is in
+        euros in Zurich and in US dollars for its depositary receipt), so they are not converted or used for ranking.
 
         Also known as: earnings season, earnings release dates, upcoming earnings.
 
@@ -2935,6 +3021,16 @@ class Discovery:
 
         Returns:
             pd.DataFrame: A dataframe with the earnings releases.
+
+        Notes:
+            - The listings of a company can show a release on different days (Berkshire Hathaway's in Frankfurt two
+              days after New York), so the primary listing is chosen from the releases of the week before and after
+              the range as well.
+            - Every listing of a company has the market cap of its primary listing, since the one reported for a
+              depositary receipt or a secondary listing is often far off.
+            - The country filter uses the country of the company, so it also keeps a company's listings abroad.
+            - The source returns at most 4,000 releases per request, so a range that holds more is retrieved in parts,
+              one request each; a long range takes many.
 
         As an example:
 
@@ -2987,9 +3083,10 @@ class Discovery:
         """
         Get the most recent 8-K filings with the SEC, the announcements of material company events.
 
-        Companies file an 8-K to announce a material event between their periodic reports, such as results, an
-        acquisition, a change of management or a new financing, which makes the stream of 8-K filings an early signal
-        of company news.
+        An 8-K is the report a company files with the SEC to announce a material event between its periodic reports,
+        such as results, an acquisition, a change of management or a new financing. That makes the stream of 8-K
+        filings an early signal of company news. Financial Modeling Prep lists the most recent filings across all
+        companies.
 
         Also known as: current reports, material event filings, SEC filings.
 
@@ -3059,11 +3156,18 @@ class Discovery:
         """
         Get the most recent trades by company insiders, as reported in their Form 4 filings.
 
-        Returns the most recent trades by company insiders (officers, directors and shareholders owning more than
-        10%), as reported in their Form 4 filings: who traded, the type of transaction, the number of shares and the
-        price. Insiders know their company best, so clusters of buying in particular can be worth a closer look.
+        Company insiders (officers, directors and shareholders owning more than 10%) report their trades in the
+        company's shares to the SEC on Form 4. Financial Modeling Prep lists the most recent of these trades across
+        all companies: who traded, the type of transaction, the number of shares and the price. Purchases by
+        insiders have been followed by higher returns (Lakonishok and Lee, 2001), so clusters of buying in particular
+        can be worth a closer look.
 
         Also known as: insider trades, Form 4 filings, insider transactions.
+
+        For more information, see the following paper:
+
+        - Lakonishok, J. and Lee, I. (2001). "Are Insider Trades Informative?" The Review of Financial Studies, 14(1),
+          79-111.
 
         Data source:
         - FinancialModelingPrep, Latest Insider Trading (insider-trading/latest):
@@ -3127,10 +3231,10 @@ class Discovery:
         Get the most recent trades members of the United States Congress disclosed, across every company.
 
         Under the STOCK Act of 2012, members of the Senate and the House of Representatives, their spouses and
-        dependent children disclose every trade over $1,000 within 45 days. This lists the latest disclosures of
-        either chamber: who traded which security, when, which way and for how much. The amount is disclosed as a
-        range (such as $1,001 - $15,000), which Amount Low and Amount High give as numbers. The trades of specific
-        companies over a date range come from the Toolkit's get_congressional_trades.
+        dependent children disclose every trade over $1,000 within 45 days. Financial Modeling Prep collects the
+        latest disclosures of either chamber: who traded which security, when, which way and for how much. The amount
+        is disclosed as a range, such as $1,001 - $15,000. The trades of specific companies over a date range come
+        from the Toolkit's get_congressional_trades.
 
         Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
 
@@ -3155,6 +3259,9 @@ class Discovery:
             Date, Disclosure Date, Chamber, the member's Name and District, the Owner, Asset Description and Asset
             Type, the Type of trade, the Amount as disclosed with its lower (Amount Low) and upper (Amount High)
             bound in US dollars, and the Link to the disclosure.
+
+        Notes:
+            - Amount Low and Amount High give the disclosed range as numbers.
 
         As an example:
 
@@ -3202,10 +3309,11 @@ class Discovery:
         """
         Get the regular trading hours of the stock exchanges of the world and whether each is open right now.
 
-        The opening and closing hours are local times with their offset to UTC (such as 09:30 AM -05:00 for New York
-        in winter), so the sessions of exchanges in different time zones can be compared, e.g. to see when Europe
-        and the United States trade at the same time. The holidays and shortened days of an exchange come from
-        get_exchange_holidays.
+        Every stock exchange trades during set hours in its own time zone. Financial Modeling Prep lists the regular
+        opening and closing hours of the exchanges of the world and whether each is open right now. The hours are
+        local times with their offset to UTC (such as 09:30 AM -05:00 for New York in winter), so the sessions of
+        exchanges in different time zones can be compared, for example to see when Europe and the United States trade
+        at the same time. The holidays and shortened days of an exchange come from get_exchange_holidays.
 
         Also known as: trading hours, market hours, is the market open, exchange sessions.
 
@@ -3274,10 +3382,10 @@ class Discovery:
         """
         Get the holidays of a stock exchange: the days it is closed and the days it opens late or closes early.
 
-        A closed day has no trading at all, while a shortened day (such as the day after Thanksgiving on the New
-        York exchanges, which close at 13:00) has an adjusted opening or closing time. Knowing them matters for
-        anything that counts trading days, such as settlement dates, option expiries and the number of days in a
-        return series.
+        Exchanges close on some days and shorten others. A closed day has no trading at all, while a shortened day
+        (such as the day after Thanksgiving on the New York exchanges, which close at 13:00) has an adjusted opening
+        or closing time. Financial Modeling Prep lists both for each exchange. Knowing them matters for anything that
+        counts trading days, such as settlement dates, option expiries and the number of days in a return series.
 
         Also known as: market holidays, trading holidays, early closes, half days, exchange calendar.
 
@@ -3351,9 +3459,11 @@ class Discovery:
         Get the average Environmental, Social, Governance and ESG scores of each sector, the benchmark to compare a
         company's ESG scores with.
 
-        ESG scores differ widely between sectors, as the environmental and social risks of an oil producer are not
-        those of a software company, so a company's scores (the Toolkit's get_esg_scores) read best against the
-        average of its own sector, as its ESG rating's industry rank (get_esg_ratings) does.
+        ESG scores rate a company on environmental, social and governance matters, and they differ widely between
+        sectors: the environmental and social risks of an oil producer are not those of a software company. Financial
+        Modeling Prep therefore publishes the average Environmental, Social, Governance and ESG scores of each sector.
+        A company's scores (the Toolkit's get_esg_scores) read best against the average of its own sector, as its ESG
+        rating's industry rank (get_esg_ratings) does.
 
         Also known as: ESG sector averages, ESG industry benchmark, average ESG score.
 

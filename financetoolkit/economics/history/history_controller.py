@@ -76,28 +76,25 @@ class HistoryEconomics(PricesEconomics):
         Get the yearly total returns of equity, housing, government bonds and bills of 18 advanced economies from
         1870, from the Jordà-Schularick-Taylor Macrohistory Database.
 
-        The database is that of Jordà, Knoll, Kuvshinov, Schularick and Taylor (2019, "The Rate of Return on
-        Everything, 1870-2015", Quarterly Journal of Economics) and runs to 2020. A century and a half of returns
-        across wars, depressions and inflations is what calibrates the long-run trend, the equity and housing risk
-        premia and the cycles of scenario generators for 50 to 100-year horizons.
+        The Jordà-Schularick-Taylor Macrohistory Database holds the yearly total returns of the main asset classes of 18
+        advanced economies from 1870 to 2020. It is the database of Jordà, Knoll, Kuvshinov, Schularick and Taylor (2019,
+        "The Rate of Return on Everything, 1870-2015", Quarterly Journal of Economics). A century and a half of returns
+        across wars, depressions and inflations is what calibrates the long-run trend, the equity and housing risk premia
+        and the cycles of scenario generators for 50 to 100-year horizons.
 
-        The asset classes are equity (dividends reinvested), housing (rental income included), long-term government
-        bonds (coupons included), short-term government bills, risky assets (a wealth-weighted mix of equity and
-        housing), safe assets (a mix of bonds and bills) and wealth (all of them weighted by their share of national
-        wealth). The countries: Australia, Belgium, Canada, Denmark, Finland, France, Germany, Ireland, Italy, Japan,
-        the Netherlands, Norway, Portugal, Spain, Sweden, Switzerland, the United Kingdom and the United States, with
-        gaps in the war years.
+        The asset classes are equity (dividends reinvested), housing (rental income included), long-term government bonds
+        (coupons included), short-term government bills, risky assets (a wealth-weighted mix of equity and housing), safe
+        assets (a mix of bonds and bills) and wealth (all of them weighted by their share of national wealth). The
+        countries are Australia, Belgium, Canada, Denmark, Finland, France, Germany, Ireland, Italy, Japan, the
+        Netherlands, Norway, Portugal, Spain, Sweden, Switzerland, the United Kingdom and the United States, with gaps in
+        the war years.
 
-        Returns are decimal fractions (0.08 for 8%), in local currency, and in real terms
-        deflated by consumer price inflation.
+        Returns are decimal fractions (0.08 for 8%) in local currency, and in real terms they are deflated by consumer
+        price inflation.
 
-        The database is licensed under CC BY-NC-SA 4.0: it may be used for non-commercial
-        purposes with attribution, and its authors expressly exclude commercial data
-        providers. Accept the licence to confirm the use is non-commercial; the data
-        is retrieved from macrohistory.net when needed and is not distributed with the
-        Finance Toolkit.
-
-        See definition: https://www.macrohistory.net/database/
+        The database is licensed under CC BY-NC-SA 4.0: it may be used for non-commercial purposes with attribution, and
+        its authors expressly exclude commercial data providers. Accepting the licence confirms that the use is
+        non-commercial.
 
         Also known as: rate of return on everything, long-run returns, JST macrohistory,
         historical equity premium.
@@ -142,6 +139,9 @@ class HistoryEconomics(PricesEconomics):
 
         Returns:
             pd.DataFrame: The returns as decimals, indexed by year with a column per country.
+
+        Notes:
+        - The data is retrieved from macrohistory.net when needed and is not distributed with the Finance Toolkit.
 
         As an example:
 
@@ -217,35 +217,27 @@ class HistoryEconomics(PricesEconomics):
         Get the headline annual series of the Bank of England's "A millennium of macroeconomic data for the UK":
         British output, prices, rates and asset prices over centuries.
 
-        The dataset (Thomas and Dimsdale, version 3.1) holds around eighty series of output, population, employment,
-        prices, wages, interest rates, asset prices, exchange rates, money, credit and public finances, from as early
-        as 1086 (GDP and population), 1209 (consumer prices), 1694 (Bank Rate) and 1700 (share prices) to 2016. It is
-        the longest consistent record of interest rates, inflation and asset prices of any economy, for calibrating
-        the very long-run behaviour of scenario generators.
+        "A millennium of macroeconomic data for the UK" is the Bank of England's collection of British economic history
+        (Thomas and Dimsdale, version 3.1). It holds around eighty series of output, population, employment, prices,
+        wages, interest rates, asset prices, exchange rates, money, credit and public finances, from as early as 1086
+        (GDP and population), 1209 (consumer prices), 1694 (Bank Rate) and 1700 (share prices) to 2016. It is the longest
+        consistent record of interest rates, inflation and asset prices of any economy, which makes it the reference for
+        calibrating the very long-run behaviour of scenario generators. The dataset is not updated anymore.
 
-        The series keep the names of the dataset, such as "Bank Rate", "Consols / long-term
-        government bond yields", "Corporate bond yields", "Share prices", "Consumer price
-        index", "Consumer price inflation", "House price index" and "$/£ exchange rate"; a
-        second column of a series, such as its growth rate or its share of GDP, carries that
-        unit in brackets. Rates, growth rates and shares of GDP are decimal fractions (0.05
-        for 5%); levels, indices and exchange rates are returned as published.
+        The series keep the names of the dataset, such as "Bank Rate", "Consols / long-term government bond yields",
+        "Corporate bond yields", "Share prices", "Consumer price index", "Consumer price inflation", "House price index"
+        and "$/£ exchange rate". Rates, growth rates and shares of GDP are decimal fractions (0.05 for 5%); levels,
+        indices and exchange rates are as published.
 
-        The dataset is not updated anymore. The workbook is large (around 28 MB), so it is
-        cached for a year.
-
-        Deflated with a country's prices, every series is in real terms: in the money of the latest year of
-        that country's yearly consumer price index up to the end date (see
-        get_consumer_price_index), such as the dollar oil price ("$ Oil prices") in 2025
-        dollars deflated with the United States, which compares the oil price of 1864
-        with that of 2008. A year before the first year of the consumer price index has no
-        real value. Only deflate series in money, such as prices, in the currency of that
-        country: rates, indices and growth rates are not amounts of money.
+        Deflated with a country's prices, every series is in real terms: in the money of the latest year of that
+        country's yearly consumer price index up to the end date (see get_consumer_price_index). The dollar oil price ("$
+        Oil prices") in 2025 dollars, deflated with the United States, compares the oil price of 1864 with that of 2008.
+        Only series in money, such as prices, in the currency of that country should be deflated: rates, indices and
+        growth rates are not amounts of money.
 
         The formula is as follows, with CPI_Latest the index of the latest year:
 
         - Real Value = Value * CPI_Latest / CPI
-
-        See definition: https://www.bankofengland.co.uk/statistics/research-datasets
 
         Also known as: three centuries of macroeconomic data, BoE millennium dataset, long
         run UK data.
@@ -287,6 +279,11 @@ class HistoryEconomics(PricesEconomics):
 
         Returns:
             pd.DataFrame: The series, indexed by year with a column per series.
+
+        Notes:
+        - A second column of a series, such as its growth rate or its share of GDP, carries that unit in brackets.
+        - A year before the first year of the consumer price index has no real value.
+        - The workbook is large (around 28 MB), so it is cached for a year.
 
         As an example:
 
@@ -382,31 +379,24 @@ class HistoryEconomics(PricesEconomics):
         Get a regulator's published scenario set: the thousands of simulated paths of interest rates, equity returns
         and inflation that pension funds or insurers must use.
 
-        The paths come from a documented and reviewed economic scenario generator. It is a reference to calibrate and
-        validate an own scenario generator against, both for the real-world distribution and for the market-consistent
-        one.
+        A regulator's scenario set is the thousands of simulated paths of interest rates, equity returns and inflation
+        that pension funds or insurers must use. The paths come from a documented and reviewed economic scenario
+        generator, which makes the set a reference to calibrate and validate an own scenario generator against, both for
+        the real-world distribution and for the market-consistent one.
 
-        Available is the scenario set of De Nederlandsche Bank (DNB), which
-        Dutch pension funds use for their feasibility test and the transition to the new
-        pension contract: 20,000 scenarios over a horizon of 100 years, generated every
-        quarter with the model the Commissie Parameters 2022 specified, under the
-        real-world measure (the P-set) and the market-consistent
-        measure (the Q-set, arbitrage-free and calibrated to
-        market prices including swaptions).
+        The set available is that of De Nederlandsche Bank (DNB), which Dutch pension funds use for their feasibility
+        test and the transition to the new pension contract. It holds 20,000 scenarios over a horizon of 100 years,
+        generated every quarter with the model the Commissie Parameters 2022 specified, under the real-world measure (the
+        P-set) and under the market-consistent measure (the Q-set, arbitrage-free and calibrated to market prices
+        including swaptions).
 
-        The variables, as decimals per year of the horizon (year 0 is the end of the
-        quarter the set is for): the annually compounded nominal zero rates "Nominal rate
-        1Y", "5Y", "10Y", "20Y" and "30Y" and the euro area "Real rate EU 10Y", derived from
-        the model's term structure, and the annual "Equity return", "Inflation EU" and
+        The variables are decimals per year of the horizon, where year 0 is the end of the quarter the set is for. They
+        are the annually compounded nominal zero rates "Nominal rate 1Y", "5Y", "10Y", "20Y" and "30Y" and the euro area
+        "Real rate EU 10Y", derived from the model's term structure, and the annual "Equity return", "Inflation EU" and
         "Inflation NL" (from year 1).
 
-        By default the distribution per year is returned: the quantiles of the 20,000
-        scenarios and their mean. On request every scenario is returned instead
-        (20,000 columns per variable). The set is a large workbook (around 180 MB) that
-        takes a minute or two to download and read the first time; it is cached for 30
-        days.
-
-        See definition: https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/pensioenfondsen/
+        The distribution per year, the quantiles of the 20,000 scenarios and their mean, summarises the set; every single
+        scenario is available as well (20,000 columns per variable).
 
         Also known as: DNB scenarioset, uniform scenario set, CP2022 scenarios, P-set,
         Q-set, regulatory economic scenario generator.
@@ -439,6 +429,10 @@ class HistoryEconomics(PricesEconomics):
         Returns:
             pd.DataFrame: Indexed by the year of the horizon, with a column per variable and
             quantile (or "Mean"), or per variable and scenario with every scenario.
+
+        Notes:
+        - The set is a large workbook (around 180 MB) that takes a minute or two to download and read the first
+          time; it is cached for 30 days.
 
         As an example:
 
@@ -541,10 +535,11 @@ class HistoryEconomics(PricesEconomics):
         Get the total returns of listed funds that track asset classes without a public return index, such as private
         equity, infrastructure, hedge funds and private credit.
 
-        The asset classes are private equity, infrastructure, hedge funds, private credit, real estate and investment
-        grade and high yield credit. Their returns approximate those of the asset classes for calibrating a scenario
-        generator, with two caveats: listed prices are marked to market daily, so they are more volatile and more
-        correlated with equities than the appraisal-based returns of private funds, and they include the funds' fees.
+        Some asset classes, such as private equity, infrastructure, hedge funds and private credit, have no public return
+        index. Listed funds that track them give a proxy: their total returns approximate those of the asset classes for
+        calibrating a scenario generator. There are two caveats. Listed prices are marked to market daily, so they are
+        more volatile and more correlated with equities than the appraisal-based returns of private funds, and they
+        include the funds' fees.
 
         The asset classes and the funds that track them, with the start of their history:
         - "Private Equity": the Invesco Global Listed Private Equity ETF (PSP), from 2006.
@@ -560,10 +555,8 @@ class HistoryEconomics(PricesEconomics):
         - "High Yield Credit": the iShares iBoxx $ High Yield Corporate Bond ETF (HYG), from
           2007.
 
-        Returns are the change of the dividend-adjusted price over each period, as decimals,
-        in US dollars; without returns the dividend-adjusted price itself is returned.
-        The prices come from FinancialModelingPrep when an API key is set on the
-        Economics class and from Yahoo Finance otherwise.
+        A return is the change of the dividend-adjusted price over each period, as a decimal, in US dollars. The prices
+        come from FinancialModelingPrep when an API key is set on the Economics class and from Yahoo Finance otherwise.
 
         Also known as: private market proxies, listed private equity, alternative asset
         returns, hedge fund replication.
@@ -607,6 +600,9 @@ class HistoryEconomics(PricesEconomics):
         Returns:
             pd.DataFrame: The returns (or prices), indexed by date with a column per asset
             class.
+
+        Notes:
+        - Without returns the dividend-adjusted price itself is returned.
 
         As an example:
 
@@ -725,25 +721,22 @@ class HistoryEconomics(PricesEconomics):
         Get Robert Shiller's monthly US stock market data from 1871: the S&P Composite price, dividends, earnings,
         interest rates and the CAPE ratio, nominal and real.
 
-        It is the data behind "Irrational Exuberance" and the CAPE ratio, with the trailing price-earnings ratio (P/E)
-        over the earnings of the last twelve months and the cyclically adjusted price-earnings ratio (CAPE) over the
-        average of ten years of real earnings. With more than 150 years of history it is the standard source for
-        long-run equity returns, valuations and their relation to subsequent returns.
+        Robert Shiller's US stock market data is the monthly history of the S&P Composite from 1871: its price,
+        dividends, earnings, interest rates and the CAPE ratio, nominal and real. It is the data behind "Irrational
+        Exuberance" and the CAPE ratio. It holds the trailing price-earnings ratio (P/E), over the earnings of the last
+        twelve months, and the cyclically adjusted price-earnings ratio (CAPE), over the average of ten years of real
+        earnings, over more than 150 years of history.
 
-        Prices are monthly averages of daily closes; dividends and earnings are trailing
-        twelve-month totals, with the latest months not yet published. The long interest
-        rate is a decimal fraction (0.0475 for 4.75%).
+        Prices are monthly averages of daily closes and dividends and earnings are trailing twelve-month totals. The long
+        interest rate is a decimal fraction (0.0475 for 4.75%).
 
-        The CAPE is mostly used as a long-run valuation gauge: across the history of the data,
-        higher starting CAPE ratios have gone with lower average returns over the following
-        ten years, while saying little about returns over the next year, so it is not a timing
-        tool. Comparisons with the distant past are imperfect, as accounting rules, payout
-        policy (buybacks instead of dividends) and the composition of the index have changed.
-        The Total Return CAPE corrects for the shift in payout policy.
+        The CAPE is a long-run valuation gauge. Across the history of the data, higher starting CAPE
+        ratios have gone with lower average returns over the following ten years, while saying little about returns over
+        the next year, so it is not a timing tool. Comparisons with the distant past are imperfect, as accounting rules,
+        payout policy (buybacks instead of dividends) and the composition of the index have changed. The Total Return
+        CAPE corrects for the shift in payout policy.
 
         Shiller, R. J. (2015). Irrational Exuberance (3rd ed.). Princeton University Press.
-
-        See definition: https://shillerdata.com/
 
         Also known as: Shiller data, CAPE, Shiller PE, long-run stock returns.
 
@@ -773,6 +766,9 @@ class HistoryEconomics(PricesEconomics):
 
         Returns:
             pd.DataFrame: One column per measure, indexed by month.
+
+        Notes:
+        - The dividends and earnings of the latest months are not yet published.
 
         As an example:
 
@@ -829,11 +825,14 @@ class HistoryEconomics(PricesEconomics):
         Get the implied equity risk premium of the US stock market: the return above the 10-year Treasury bond rate
         that investors expect from the S&P 500 at its current level, given the cash it is expected to pay out.
 
+        The implied equity risk premium is the return above the 10-year Treasury bond rate that investors expect from the
+        S&P 500 at its current level, given the cash it is expected to pay out. Rather than averaging past returns, which
+        depends on the period chosen and moves the wrong way (a crash lowers the historical premium just when investors
+        demand more), it solves for the discount rate at which the expected cash flows to shareholders, dividends and
+        buybacks, are worth the index today.
+
         Aswath Damodaran (NYU Stern) estimates it at the start of every month since September 2008 and at the end of
-        every year since 1960. Rather than averaging past returns, which depends on the period chosen and moves the
-        wrong way (a crash lowers the historical premium just when investors demand more), it solves for the discount
-        rate at which the expected cash flows to shareholders, dividends and buybacks, are worth the index today. It
-        rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
+        every year since 1960.
 
         The formula is as follows, with Index Level the level of the S&P 500 and r the expected return that solves the
         first line:
@@ -842,18 +841,19 @@ class HistoryEconomics(PricesEconomics):
           (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
         - Implied Equity Risk Premium = r - Treasury Bond Rate
 
-        The Cash Flow is the dividends and buybacks of the trailing twelve months in index points and g the
-        expected growth of the earnings over the next five years (the analysts' consensus), after which the cash
-        flows grow at the Treasury bond rate. The variants replace the trailing cash flow by one that the company
-        can sustain (the earnings times the payout that the expected growth leaves, 1 - g / ROE), by the average
-        of the last ten years (normalized), or the ten-year average payout with the average growth of the last
-        ten years (smoothed); the yearly series also has the premium of the dividends alone. The Expected Return is
-        the Treasury bond rate plus the premium.
+        The Cash Flow is the dividends and buybacks of the trailing twelve months in index points and g the expected
+        growth of the earnings over the next five years (the analysts' consensus), after which the cash flows grow at the
+        Treasury bond rate. The Expected Return is the Treasury bond rate plus the premium.
+
+        The variants replace the trailing cash flow by one that the company can sustain (the earnings times the payout
+        that the expected growth leaves, 1 - g / ROE), by the average of the last ten years (normalized), or by the
+        ten-year average payout with the average growth of the last ten years (smoothed). The yearly series also has the
+        premium of the dividends alone.
+
+        The premium rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
 
         Damodaran, A. (2025). "Equity Risk Premiums (ERP): Determinants, Estimation and Implications." SSRN Working
         Paper 5168609, updated yearly.
-
-        See definition: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
 
         Also known as: implied ERP, forward-looking equity risk premium, market risk premium.
 
@@ -963,27 +963,28 @@ class HistoryEconomics(PricesEconomics):
         price-earnings ratio (CAPE) above the real 10-year Treasury yield, how much more stocks earn than bonds after
         inflation.
 
-        Shiller, Black and Jivraj (2020) introduced the Excess CAPE Yield because the CAPE alone ignores the level of
-        interest rates: a high CAPE is less stretched when real bond yields are low. It tracks the subsequent ten
-        years of US stock returns over bonds more closely than the CAPE does. The real bond yield takes the
-        annualized inflation of the previous ten years as the expected inflation.
+        The Excess CAPE Yield is the earnings yield of the cyclically adjusted price-earnings ratio (CAPE) above the real
+        10-year Treasury yield. Shiller, Black and Jivraj (2020) introduced it because the CAPE alone ignores the level
+        of interest rates: a high CAPE is less stretched when real bond yields are low. It tracks the subsequent ten
+        years of US stock returns over bonds more closely than the CAPE does.
 
         For more information, see the following source:
 
         - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
           Syndicate, November 2020.
 
-        The formula is as follows, with CPI(t-120) the index of 120 months earlier:
+        The real bond yield takes the annualized inflation of the previous ten years as the expected inflation. The
+        formula is as follows, with CPI(t-120) the index of 120 months earlier:
 
         - CAPE Yield = 1 / CAPE
         - Trailing Inflation = (CPI / CPI(t-120))^(1 / 10) - 1
         - Real Bond Yield = Long Interest Rate - Trailing Inflation
         - Excess CAPE Yield = CAPE Yield - Real Bond Yield
 
-        The inputs are those of `get_shiller_stock_market_data`: the CAPE of the S&P Composite, the consumer price
-        index and the 10-year Treasury yield (GS10, a monthly average of bond-equivalent yields), monthly from 1881,
-        when ten years of inflation are available. The result equals the Excess CAPE Yield column of Shiller's own
-        file. Every value is a decimal (0.03 for 3%), and the trailing inflation is annually compounded.
+        The inputs are those of Robert Shiller's data (see get_shiller_stock_market_data): the CAPE of the S&P Composite,
+        the consumer price index and the 10-year Treasury yield, monthly from 1881, when ten years of inflation are
+        available. The result equals the Excess CAPE Yield of Shiller's own file. Every value is a decimal (0.03 for 3%),
+        and the trailing inflation is annually compounded.
 
         Also known as: ECY, excess CAPE yield, CAPE yield spread, real equity risk premium.
 
@@ -1006,6 +1007,9 @@ class HistoryEconomics(PricesEconomics):
 
         Returns:
             pd.DataFrame: The CAPE Yield, Trailing Inflation, Real Bond Yield and Excess CAPE Yield per month.
+
+        Notes:
+        - The 10-year Treasury yield is GS10, a monthly average of bond-equivalent yields.
 
         As an example:
 
@@ -1071,25 +1075,24 @@ class HistoryEconomics(PricesEconomics):
         Get the equity-bond yield gap of the US stock market: the earnings yield of the S&P Composite minus the
         10-year Treasury yield, the comparison known as the Fed model.
 
-        The comparison of the earnings yield with the nominal bond yield became known as the Fed model after the
-        Federal Reserve's Humphrey-Hawkins report of July 1997, which noted that the two had moved together. Asness
-        (2003) showed that it compares a real yield (earnings grow with inflation) with a nominal one and does not
-        predict long-term stock returns; the Excess CAPE Yield (`get_excess_cape_yield`) compares with a real bond
-        yield instead.
+        The equity-bond yield gap is the earnings yield of the S&P Composite minus the 10-year Treasury yield. The
+        comparison became known as the Fed model after the Federal Reserve's Humphrey-Hawkins report of July 1997, which
+        noted that the two had moved together. Asness (2003) showed that it compares a real yield (earnings grow with
+        inflation) with a nominal one and does not predict long-term stock returns; the Excess CAPE Yield (see
+        get_excess_cape_yield) compares with a real bond yield instead.
 
         For more information, see the following paper:
 
         - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
 
-        The earnings are those of the twelve months up to the month. The formula is as follows, with Equity Bond Yield Gap
-        the column Equity-Bond Yield Gap:
+        The earnings are those of the twelve months up to the month. The formula is as follows:
 
         - Earnings Yield = Earnings / Price
         - Equity Bond Yield Gap = Earnings Yield - Long Interest Rate
 
-        The inputs are those of `get_shiller_stock_market_data`: the S&P Composite's monthly average price, its
-        trailing twelve-month earnings (the latest months are not published yet, so they are empty) and the 10-year
-        Treasury yield (GS10, a monthly average of bond-equivalent yields). Every value is a decimal (0.05 for 5%).
+        The inputs are those of Robert Shiller's data (see get_shiller_stock_market_data): the S&P Composite's monthly
+        average price, its trailing twelve-month earnings and the 10-year Treasury yield. Every value is a decimal (0.05
+        for 5%).
 
         Also known as: Fed model, equity risk premium proxy, earnings yield gap, yield gap.
 
@@ -1112,6 +1115,11 @@ class HistoryEconomics(PricesEconomics):
 
         Returns:
             pd.DataFrame: The Earnings Yield, Bond Yield and Equity-Bond Yield Gap per month.
+
+        Notes:
+        - The Equity Bond Yield Gap is the column Equity-Bond Yield Gap.
+        - The earnings of the latest months are not published yet, so they are empty.
+        - The 10-year Treasury yield is GS10, a monthly average of bond-equivalent yields.
 
         As an example:
 

@@ -63,18 +63,20 @@ class ActivityEconomics:
         Get the Consumer Confidence Index of a variety of countries: how optimistic households are about the economy
         and their own finances, and so how willing they are to spend.
 
-        This consumer confidence indicator provides an indication of future developments of households consumption and
-        saving, based upon answers regarding their expected financial situation, their sentiment about the general
-        economic situation, unemployment and capability of savings.
+        The Consumer Confidence Index measures how optimistic households are about the economy and their own finances.
+        The OECD builds it from surveys that ask households about their expected financial situation, their sentiment
+        about the general economic situation, unemployment and their capability of saving. It gives an indication of
+        where household consumption and saving are heading.
 
-        An indicator above 100 signals a boost in the consumers’ confidence towards
-        the future economic situation, as a consequence of which they are less prone
-        to save, and more inclined to spend money on major purchases in the next
-        12 months. Values below 100 indicate a pessimistic attitude towards
-        future developments in the economy, possibly resulting in a tendency to
-        save more and consume less.
+        A value above 100 signals a boost in consumers' confidence in the future economic situation: they are less prone
+        to save and more inclined to spend money on major purchases in the next 12 months. A value below 100 points to a
+        pessimistic attitude towards future developments in the economy, which may lead households to save more and
+        consume less.
 
-        See definition: https://data.oecd.org/leadind/consumer-confidence-index-cci.htm
+        For more information, see the following source:
+
+        - OECD, Consumer confidence index (CCI):
+          https://www.oecd.org/en/data/indicators/consumer-confidence-index-cci.html
 
         Also known as: consumer sentiment, spending outlook.
 
@@ -169,14 +171,17 @@ class ActivityEconomics:
         Get the Business Confidence Index of a variety of countries: how optimistic manufacturers are about
         production, orders and stocks, an early sign of turning points in output.
 
-        This business confidence indicator provides information on future developments, based upon opinion surveys on
-        developments in production, orders and stocks of finished goods in the industry sector. It can be used to
-        monitor output growth and to anticipate turning points in economic activity.
+        The Business Confidence Index measures how optimistic manufacturers are about the months ahead. The OECD builds
+        it from opinion surveys on developments in production, orders and stocks of finished goods in the industry
+        sector. It is used to monitor output growth and to anticipate turning points in economic activity.
 
-        Numbers above 100 suggest an increased confidence in near future business
-        performance, and numbers below 100 indicate pessimism towards future performance.
+        A value above 100 suggests increased confidence in near future business performance, and a value below 100
+        pessimism towards future performance.
 
-        See definition: https://data.oecd.org/leadind/business-confidence-index-bci.htm
+        For more information, see the following source:
+
+        - OECD, Business confidence index (BCI):
+          https://www.oecd.org/en/data/indicators/business-confidence-index-bci.html
 
         Also known as: BCI, business sentiment.
 
@@ -271,23 +276,24 @@ class ActivityEconomics:
         Get the Composite Leading Indicator (CLI) of a variety of countries: early signals of turning points in the
         business cycle, with values above 100 pointing to growth above the long-term trend.
 
-        The composite leading indicator (CLI) is designed to provide early signals of turning points in business
-        cycles showing fluctuation of the economic activity around its long term potential level. CLIs show short-term
-        economic movements in qualitative rather than quantitative terms.
+        The Composite Leading Indicator (CLI) is designed to give early signals of turning points in the business cycle,
+        the fluctuation of economic activity around its long-term potential level. It shows short-term economic movements
+        in qualitative rather than quantitative terms.
 
-        The series returned is the OECD-harmonised, amplitude-adjusted index at monthly
-        frequency, oscillating around a long-run average of 100: readings above 100 point to
-        above-trend activity ahead and readings below 100 to below-trend activity. Coverage
-        is narrower than the confidence indices -- around 22 countries and aggregates.
+        The OECD publishes it as a harmonised, amplitude-adjusted index at monthly frequency, oscillating around a
+        long-run average of 100, for around 22 countries and aggregates, fewer than the confidence indices. A reading
+        above 100 points to above-trend activity ahead and a reading below 100 to below-trend activity.
 
-        The CLI is read for its direction and turning points rather than its level: a reading
-        below 100 that is still rising signals a recovery ahead, one above 100 that is falling
-        a slowdown. The latest months are estimated from incomplete data and are revised,
-        sometimes enough to change the signal, so a turning point is usually only confirmed
-        after several months. It is used alongside business confidence and PMIs to anticipate
-        changes in GDP growth by about six to nine months.
+        The CLI is read for its direction and turning points rather than its level: a reading below 100 that is still
+        rising signals a recovery ahead, one above 100 that is falling a slowdown. The latest months are estimated from
+        incomplete data and are revised, sometimes enough to change the signal, so a turning point is usually only
+        confirmed after several months. It is used alongside business confidence and PMIs to anticipate changes in GDP
+        growth by about six to nine months.
 
-        See definition: https://data.oecd.org/leadind/composite-leading-indicator-cli.htm
+        For more information, see the following source:
+
+        - OECD, Composite leading indicator (CLI):
+          https://www.oecd.org/en/data/indicators/composite-leading-indicator-cli.html
 
         Also known as: CLI, leading economic indicator.
 
@@ -383,22 +389,19 @@ class ActivityEconomics:
         Get the share price index of a variety of countries: how the prices of the shares traded on each country's
         stock exchanges move over time.
 
-        Share price indices are calculated from the prices of common shares of companies traded on national or foreign
-        stock exchanges. They are usually determined by the stock exchange, using the closing daily values for the
-        monthly data, and normally expressed as simple arithmetic averages of the daily data.
+        A share price index measures how the prices of the shares traded on a country's stock exchanges move over time.
+        It is calculated from the prices of the common shares of companies traded on national or foreign stock exchanges.
+        The stock exchange usually determines it, from the closing daily values, and the monthly value is normally a
+        simple arithmetic average of the daily data. Occasionally agencies such as central banks compile share indices.
 
-        A share price index measures how the value of the stocks in the index is changing,
-        a share return index tells the investor what their “return” is, meaning how much
-        money they would make as a result of investing in that basket of shares.
+        A price index measures the change in the market capitalisation of the basket of shares in the index. A return
+        index adds the value of dividend payments, assuming they are reinvested in the same stocks, and so tells
+        investors how much money they would make by investing in that basket. This is a price index, based on 2015 = 100,
+        from the OECD.
 
-        A price index measures changes in the market capitalisation of the basket of shares
-        in the index whereas a return index adds on to the price index the value of
-        dividend payments, assuming they are re-invested in the same stocks.
-        Occasionally agencies such as central banks will compile share indices.
+        For more information, see the following source:
 
-        This is an index based on 2015 = 100.
-
-        See definition: https://data.oecd.org/price/share-prices.htm
+        - OECD, Share prices: https://www.oecd.org/en/data/indicators/share-prices.html
 
         Also known as: stock market index, equity index, market performance.
 
@@ -506,31 +509,27 @@ class ActivityEconomics:
         Get the advance retail sales (retail and food services) of the United States from the Census Bureau: what
         consumers spend in shops and restaurants each month.
 
-        Retail Sales measures nominal spending at retail and food-service
-        establishments. Since Personal Consumption Expenditures make up roughly
-        two-thirds to three-quarters of US GDP, this monthly, high-frequency series is
-        a core input to real-time (nowcast) GDP estimates such as the Federal Reserve
-        Bank of Atlanta's GDPNow.
+        Retail sales measure nominal spending at retail and food-service establishments, what consumers spend in shops
+        and restaurants each month. As a monthly measure of consumer spending, it is one of the inputs of real-time
+        (nowcast) GDP estimates such as the Federal Reserve Bank of Atlanta's GDPNow (Higgins, 2014).
 
-        The series is monthly, in millions of US dollars, seasonally adjusted, and covers
-        retail trade and food services. It is nominal, so its growth mixes volume and price
-        changes together. Adjusted for inflation, the sales are deflated by the US
-        Consumer Price Index for All Urban Consumers, all items, of the same month (see
-        get_consumer_price_index), in the money of its latest month, so their growth is
-        the real change: the change in volume. The growth is taken of the deflated level,
-        so the real growth equals (1 + nominal growth) / (1 + CPI growth) - 1 over the same
-        months. The index is not seasonally adjusted, so the real change is best read over
-        12 months (a lag of 12), and a month without a published index, such as October 2025 or
-        a month whose index is not released yet, has no real value.
+        For more information, see the following source:
+
+        - Higgins, P. C. (2014). "GDPNow: A Model for GDP 'Nowcasting'." Federal Reserve Bank of Atlanta Working Paper
+          2014-7.
+
+        The Census Bureau publishes the advance retail sales of the United States, in millions of US dollars, seasonally
+        adjusted, covering retail trade and food services. FRED republishes the same figures.
+
+        The series is nominal, so its growth mixes volume and price changes together. Adjusted for inflation, the sales
+        are deflated by the US Consumer Price Index for All Urban Consumers, all items, of the same month (see
+        get_consumer_price_index), in the money of its latest month, so their growth is the real change: the change in
+        volume. The growth is taken of the deflated level, so the real growth equals (1 + nominal growth) / (1 + CPI
+        growth) - 1 over the same months.
 
         The formula is as follows, with CPI_Latest the index of the latest month:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
-
-        Without a FRED API key the data comes from the Census Bureau directly, which gives
-        the same figures. When a FRED API key is set on the Economics class, it comes from FRED.
-
-        See definition: https://fred.stlouisfed.org/series/RSAFS
 
         Also known as: retail trade, consumer spending (proxy).
 
@@ -576,6 +575,13 @@ class ActivityEconomics:
             pd.DataFrame: A single-column ("United States") DataFrame of total retail
             and food services sales, in millions of dollars (of the latest month of the
             consumer price index when adjusted for inflation).
+
+        Notes:
+        - The data comes from the Census Bureau directly without a FRED API key, and from FRED when a FRED API key is
+          set on the Economics class; both give the same figures.
+        - The consumer price index is not seasonally adjusted, so the real change is best read over 12 months (a lag
+          of 12), and a month without a published index, such as October 2025 or a month whose index is not released
+          yet, has no real value.
 
         As an example:
 
@@ -672,19 +678,11 @@ class ActivityEconomics:
         Get the Industrial Production Index of the United States from the Federal Reserve's G.17 release: the real
         output of manufacturing, mining and utilities.
 
-        The Industrial Production Index measures real output in manufacturing,
-        mining, and electric and gas utilities. Unlike survey-based sentiment
-        indices, it is a hard, quantity-based measure of physical production and is
-        one of the four coincident indicators the NBER's Business Cycle Dating
-        Committee uses to date US recessions (alongside real personal income, real
-        manufacturing/trade sales and, see `get_nonfarm_payrolls`, nonfarm payroll
-        employment).
-
-        Without a FRED API key the data comes from the Federal Reserve's G.17 release
-        directly, which gives the same figures. When a FRED API key is set
-        on the Economics class, it comes from FRED.
-
-        See definition: https://fred.stlouisfed.org/series/INDPRO
+        The Industrial Production Index measures the real output of manufacturing, mining, and electric and gas utilities
+        in the United States. The Federal Reserve publishes it in its G.17 release, and FRED republishes it. Unlike
+        survey-based sentiment indices, it is a hard, quantity-based measure of physical production. It is one of the
+        four coincident indicators the NBER's Business Cycle Dating Committee uses to date US recessions, alongside real
+        personal income, real manufacturing and trade sales and nonfarm payroll employment (see get_nonfarm_payrolls).
 
         Also known as: IP index, industrial output.
 
@@ -721,6 +719,10 @@ class ActivityEconomics:
         Returns:
             pd.DataFrame: A single-column ("United States") DataFrame of the
             Industrial Production Index (2017 = 100).
+
+        Notes:
+        - The data comes from the Federal Reserve's G.17 release directly without a FRED API key, and from FRED when a
+          FRED API key is set on the Economics class; both give the same figures.
 
         As an example:
 
@@ -786,14 +788,14 @@ class ActivityEconomics:
         Get the capacity utilization of industry: how much of its productive capacity is in use, a sign of slack or of
         inflationary pressure.
 
-        Capacity utilization is the share of the productive capacity of industry that is in use. Output close to
-        capacity means firms have little slack: they raise prices sooner and invest to expand, so a high utilization
-        rate points to inflationary pressure and future investment, while a low one points to slack and, with the
-        output gap (see get_output_gap), to an economy producing below its potential. It moves with the business cycle
-        alongside industrial production.
+        Capacity utilization is the share of the productive capacity of industry that is in use. Output close to capacity
+        means firms have little slack: they raise prices sooner and invest to expand. A high utilization rate therefore
+        points to inflationary pressure and future investment, while a low one points to slack and, with the output gap
+        (see get_output_gap), to an economy producing below its potential. It moves with the business cycle alongside
+        industrial production.
 
-        The two publishers measure it differently, so compare each country with its own
-        history rather than levels between the United States and Europe:
+        The two publishers measure it differently, so compare each country with its own history rather than levels
+        between the United States and Europe:
 
         - The Federal Reserve for the United States (G.17 release, the source of FRED's TCU
           series): the capacity utilization of total industry (manufacturing, mining and
@@ -808,19 +810,18 @@ class ActivityEconomics:
           percentage of full capacity their company operates in the first month of the
           quarter, so the value of a quarter is known in that month.
 
-        Both are seasonally adjusted and returned as a decimal fraction of capacity
-        (0.764 for 76.4%). The quarterly US value is the average of its three months, for
-        complete quarters only.
+        Both are seasonally adjusted and a decimal fraction of capacity (0.764 for 76.4%).
 
         The formula of the Federal Reserve's rate is as follows:
 
         - Capacity Utilization = Industrial Production Index / Capacity Index
 
-        The rates are the publishers' own figures, published in percent and divided by 100
-        here.
+        For more information, see the following sources:
 
-        See definitions: https://www.federalreserve.gov/releases/g17/About.htm and
-        https://economy-finance.ec.europa.eu/economic-forecast-and-surveys/business-and-consumer-surveys_en
+        - Federal Reserve Board, Industrial Production and Capacity Utilization (G.17), About:
+          https://www.federalreserve.gov/releases/g17/About.htm
+        - European Commission, Business and consumer surveys:
+          https://economy-finance.ec.europa.eu/economic-forecast-and-surveys/business-and-consumer-surveys_en
 
         Also known as: capacity utilisation, plant utilization, TCU, industrial slack.
 
@@ -860,6 +861,10 @@ class ActivityEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Capacity Utilization per country.
+
+        Notes:
+        - The rates are the publishers' own figures, published in percent and divided by 100 here.
+        - The quarterly US value is the average of its three months, for complete quarters only.
 
         As an example:
 
@@ -975,17 +980,15 @@ class ActivityEconomics:
         Get the housing starts (new privately-owned housing units started) of the United States from the Census
         Bureau, a leading indicator of construction and the housing market.
 
-        Housing Starts counts the number of new residential construction projects
-        that have begun in a given month. Residential investment is one of the most
-        interest-rate-sensitive components of GDP, and construction activity leads
-        the broader business cycle (it typically turns down before a recession and
-        turns up before a recovery), making Housing Starts one of the ten components
-        of the Conference Board's Leading Economic Index.
+        Housing starts count the new privately-owned housing units whose construction began in a month. Residential
+        investment leads the broader business cycle: Leamer (2007) finds that it weakened before most post-war US
+        recessions, which makes housing starts a leading indicator.
 
-        Without a FRED API key the data comes from the Census Bureau directly, which gives
-        the same figures. When a FRED API key is set on the Economics class, it comes from FRED.
+        For more information, see the following source:
 
-        See definition: https://fred.stlouisfed.org/series/HOUST
+        - Leamer, E. E. (2007). "Housing IS the Business Cycle." NBER Working Paper 13428.
+
+        The Census Bureau publishes them for the United States, and FRED republishes them.
 
         Also known as: new residential construction.
 
@@ -1022,6 +1025,10 @@ class ActivityEconomics:
         Returns:
             pd.DataFrame: A single-column ("United States") DataFrame of new housing
             starts, in thousands of units, seasonally adjusted annual rate.
+
+        Notes:
+        - The data comes from the Census Bureau directly without a FRED API key, and from FRED when a FRED API key is
+          set on the Economics class; both give the same figures.
 
         As an example:
 
@@ -1088,22 +1095,15 @@ class ActivityEconomics:
         Get the real personal income excluding current transfer receipts of the United States from the Bureau of
         Economic Analysis: the income households earn, adjusted for inflation.
 
-        This is the exact series (not a proxy) the NBER's Business Cycle Dating
-        Committee uses as one of its four primary coincident indicators for dating
-        US recessions — alongside Nonfarm Payrolls (see `get_nonfarm_payrolls`),
-        the Industrial Production Index (see `get_industrial_production_index`) and
-        Real Personal Consumption Expenditures. It measures aggregate household
-        income from wages, investments and proprietors' income, deliberately
-        excluding government transfer payments (e.g. unemployment insurance, Social
-        Security) so that the series reflects income generated by ongoing economic
-        activity rather than the fiscal cushioning that automatically increases
-        during a downturn.
+        Real personal income excluding current transfer receipts is the income US households earn from wages, investments
+        and proprietors' income, adjusted for inflation. It deliberately leaves out government transfer payments (such as
+        unemployment insurance and Social Security), so that it reflects the income generated by ongoing economic
+        activity rather than the fiscal cushioning that automatically increases during a downturn.
 
-        Without a FRED API key the data comes from the Bureau of Economic Analysis
-        directly, which gives the same figures. When a FRED API key is set
-        on the Economics class, it comes from FRED.
-
-        See definition: https://fred.stlouisfed.org/series/W875RX1
+        The Bureau of Economic Analysis publishes it, and FRED republishes it. It is the exact series (not a proxy) the
+        NBER's Business Cycle Dating Committee uses as one of its four primary coincident indicators for dating US
+        recessions, alongside nonfarm payrolls (see get_nonfarm_payrolls), the Industrial Production Index (see
+        get_industrial_production_index) and real personal consumption expenditures.
 
         Also known as: RPI less transfers, NBER real income indicator.
 
@@ -1141,6 +1141,10 @@ class ActivityEconomics:
             pd.DataFrame: A single-column ("United States") DataFrame of real personal
             income excluding current transfer receipts, in billions of chained 2017
             dollars.
+
+        Notes:
+        - The data comes from the Bureau of Economic Analysis directly without a FRED API key, and from FRED when a
+          FRED API key is set on the Economics class; both give the same figures.
 
         As an example:
 
@@ -1207,24 +1211,20 @@ class ActivityEconomics:
         Get the NBER-based US recession indicator: 1 in the months the National Bureau of Economic Research dates as a
         recession and 0 otherwise.
 
-        This is the official US business-cycle chronology maintained by the
-        National Bureau of Economic Research (NBER) Business Cycle Dating
-        Committee, encoded as 1 during NBER-dated recession months (peak through
-        trough) and 0 otherwise. The Committee determines recession dates
-        retrospectively from a broad set of coincident indicators — including
-        Nonfarm Payrolls (see `get_nonfarm_payrolls`) and the Industrial Production
-        Index (see `get_industrial_production_index`) — rather than the popular
-        "two consecutive quarters of negative GDP growth" rule of thumb, which the
-        NBER does not use. This series is the standard ground-truth label used in
-        academic and applied business-cycle research to backtest whether other
-        indicators lead, lag or coincide with recessions.
+        The NBER recession indicator is the US business-cycle chronology of the Business Cycle Dating Committee
+        of the National Bureau of Economic Research (NBER), as a monthly series: 1 during the months of an NBER-dated
+        recession (from peak through trough) and 0 otherwise. The Committee determines recession dates retrospectively
+        from a broad set of coincident indicators, including nonfarm payrolls (see get_nonfarm_payrolls) and the
+        Industrial Production Index (see get_industrial_production_index). It does not use the rule of thumb of two
+        consecutive quarters of negative GDP growth.
 
-        Without a FRED API key the data comes from the NBER's business cycle dates
-        directly, built the way FRED builds USREC, which gives the same figures. When a
-        FRED API key is set on the Economics class, it
-        comes from FRED.
+        For more information, see the following source:
 
-        See definition: https://fred.stlouisfed.org/series/USREC
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
+
+        The series serves as the recession label to backtest whether other indicators lead, lag or coincide with
+        recessions.
 
         Also known as: USREC, NBER recession dummy, business cycle indicator.
 
@@ -1261,6 +1261,10 @@ class ActivityEconomics:
         Returns:
             pd.DataFrame: A single-column ("United States") DataFrame, 1 during
             NBER-dated recession months and 0 otherwise.
+
+        Notes:
+        - Without a FRED API key the data is built from the NBER's business cycle dates directly, the way FRED builds
+          USREC, which gives the same figures. When a FRED API key is set on the Economics class, it comes from FRED.
 
         As an example:
 
@@ -1323,24 +1327,20 @@ class ActivityEconomics:
         Get the Global Supply Chain Pressure Index (GSCPI) of the Federal Reserve Bank of New York: how strained
         global supply chains are, in standard deviations from their average, monthly from 1998.
 
-        The index combines 27 series. Shipping costs come from the Baltic Dry Index, the Harpex index of container
-        ship charter rates and the US Bureau of Labor Statistics air freight price indices; the rest are the delivery
-        times, backlogs and purchased stocks of the manufacturing purchasing managers' surveys of the euro area,
-        China, Japan, South Korea, Taiwan, the United Kingdom and the United States. The index peaked in December 2021
-        at more than four standard deviations, when the reopening after COVID-19 met congested ports, and is a common
-        leading indicator of goods inflation.
+        The Global Supply Chain Pressure Index (GSCPI) of the Federal Reserve Bank of New York measures how strained
+        global supply chains are, monthly from 1998. It combines 27 series. Shipping costs come from the Baltic Dry
+        Index, the Harpex index of container ship charter rates and the US Bureau of Labor Statistics air freight price
+        indices; the rest are the delivery times, backlogs and purchased stocks of the manufacturing purchasing managers'
+        surveys of the euro area, China, Japan, South Korea, Taiwan, the United Kingdom and the United States.
 
         Benigno, G., di Giovanni, J., Groen, J. J. J., & Noble, A. I. (2022). The GSCPI: A New
         Barometer of Global Supply Chain Pressures. Federal Reserve Bank of New York Staff
         Reports, 1017. https://www.newyorkfed.org/research/staff_reports/sr1017
 
-        The index is the first principal component of the series after removing the part
-        explained by demand, measured in standard deviations from its average: zero is the
-        average pressure and 1 is one standard deviation above it. It is not a rate, so it is
-        not a decimal fraction. The New York Fed re-estimates the whole
-        history with every release, so past months can change slightly.
-
-        See definition: https://www.newyorkfed.org/research/policy/gscpi
+        The index is the first principal component of the series after removing the part explained by demand, measured in
+        standard deviations from its average: zero is the average pressure and 1 is one standard deviation above it. It
+        is not a rate, so it is not a decimal fraction. The index peaked in December 2021 at more than four standard
+        deviations, when the reopening after COVID-19 met congested ports.
 
         Also known as: GSCPI, supply chain pressure, supply chain index, shipping and delivery
         pressure.
@@ -1374,6 +1374,9 @@ class ActivityEconomics:
         Returns:
             pd.DataFrame: The index in standard deviations from its average, indexed by month
             with a "World" column.
+
+        Notes:
+        - The New York Fed re-estimates the whole history with every release, so past months can change slightly.
 
         As an example:
 
@@ -1430,15 +1433,12 @@ class ActivityEconomics:
         Get the Chicago Fed National Activity Index (CFNAI): whether the US economy grows faster or slower than its
         trend, monthly from 1967, with its three-month moving average and diffusion index.
 
-        The CFNAI is a weighted average of 85 monthly indicators of US economic activity in four groups: production
-        and income; employment, unemployment and hours; personal consumption and housing; and sales, orders and
-        inventories. It is the common factor of the indicators, as Stock and Watson built it, with each indicator made
-        stationary and standardized, so the index is in standard deviations: zero is growth at the trend rate, a
-        positive value growth above trend and a negative value growth below it. Since the monthly index is volatile,
-        the Chicago Fed reads its three-month moving average: values below -0.70 have historically come with
-        economic contractions, and values above +0.70 more than two years into an expansion with rising inflation.
-        The diffusion index, also averaged over three months, measures how widely a change in the index is spread
-        over its 85 indicators; values below -0.35 have historically come with contractions.
+        The Chicago Fed National Activity Index (CFNAI) shows whether the US economy grows faster or slower than its
+        trend, monthly from 1967. It is a weighted average of 85 monthly indicators of US economic activity in four
+        groups: production and income; employment, unemployment and hours; personal consumption and housing; and sales,
+        orders and inventories. It is the common factor of the indicators, as Stock and Watson built it, with each
+        indicator made stationary and standardized, so the index is in standard deviations: zero is growth at the trend
+        rate, a positive value growth above trend and a negative value growth below it.
 
         Stock, J. H., & Watson, M. W. (1999). Forecasting Inflation. Journal of Monetary Economics, 44(2), 293-335.
 
@@ -1448,11 +1448,15 @@ class ActivityEconomics:
         - CFNAI = sum(i=1..85, Weight_i * Indicator_i)
         - Three Month Moving Average = (CFNAI + CFNAI(t-1) + CFNAI(t-2)) / 3
 
-        The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
-        attribution to the Chicago Fed; it requires a FRED API key. The index is revised every month as the
-        underlying indicators are.
+        Since the monthly index is volatile, the Chicago Fed reads its three-month moving average: values below -0.70
+        have historically come with economic contractions, and values above +0.70 more than two years into an expansion
+        with rising inflation. The diffusion index, also averaged over three months, measures how widely a change in the
+        index is spread over its 85 indicators; values below -0.35 have historically come with contractions.
 
-        See definition: https://www.chicagofed.org/research/data/cfnai/current-data
+        For more information, see the following source:
+
+        - Federal Reserve Bank of Chicago, About the Chicago Fed National Activity Index (CFNAI):
+          https://www.chicagofed.org/research/data/cfnai/about
 
         Also known as: CFNAI, CFNAI-MA3, Chicago Fed National Activity Index, national activity.
 
@@ -1488,6 +1492,11 @@ class ActivityEconomics:
         Returns:
             pd.DataFrame: The index ("CFNAI"), its three-month moving average ("CFNAI-MA3") and the
             diffusion index ("Diffusion Index"), in standard deviations, indexed by month.
+
+        Notes:
+        - The data is the Federal Reserve Bank of Chicago's, retrieved from FRED, which republishes it with
+          attribution to the Chicago Fed; it requires a FRED API key. The index is revised every month as the
+          underlying indicators are.
 
         As an example:
 
@@ -1553,20 +1562,19 @@ class ActivityEconomics:
         Get the Atlanta Fed's GDPNow nowcast: the US real GDP growth of the running quarter as the data released so far
         point to, before the Bureau of Economic Analysis publishes it.
 
-        GDPNow forecasts each of the 13 subcomponents of GDP the BEA adds up (such as consumer spending on goods and
-        services, business investment, residential investment, government spending, net exports and inventories) from
-        the monthly data released during the quarter, with a dynamic factor model and bridge equations, and aggregates
-        them as the BEA does (a bottom-up nowcast). It is updated six or seven times a month after major releases, so the latest quarter changes until the BEA's advance estimate; for a quarter the BEA has
-        published, the value is the final nowcast before that estimate. It is a model estimate, not an official
-        forecast of the Atlanta Fed.
+        GDPNow is the Federal Reserve Bank of Atlanta's nowcast of US real GDP growth in the running quarter: the growth
+        the data released so far point to, before the Bureau of Economic Analysis (BEA) publishes it. It forecasts each
+        of the 13 subcomponents of GDP the BEA adds up (such as consumer spending on goods and services, business
+        investment, residential investment, government spending, net exports and inventories) from the monthly data
+        released during the quarter, with a dynamic factor model and bridge equations, and aggregates them as the BEA
+        does (a bottom-up nowcast).
+
+        It is updated six or seven times a month after major releases, so the latest quarter changes until the BEA's
+        advance estimate; for a quarter the BEA has published, the value is the final nowcast before that estimate. It is
+        a model estimate, not an official forecast of the Atlanta Fed.
 
         Higgins, P. C. (2014). GDPNow: A Model for GDP "Nowcasting". Federal Reserve Bank of Atlanta Working Paper
         2014-7.
-
-        The data is the Federal Reserve Bank of Atlanta's, retrieved from FRED, which republishes it with attribution
-        to the Atlanta Fed; it requires a FRED API key.
-
-        See definition: https://www.atlantafed.org/research-and-data/data/gdpnow
 
         Also known as: GDPNow, GDP nowcast, Atlanta Fed GDPNow, real-time GDP estimate.
 
@@ -1597,6 +1605,10 @@ class ActivityEconomics:
         Returns:
             pd.DataFrame: The nowcast of the seasonally adjusted annualized growth rate of real GDP as a decimal, indexed
             by quarter with a single "United States" column.
+
+        Notes:
+        - The data is the Federal Reserve Bank of Atlanta's, retrieved from FRED, which republishes it with
+          attribution to the Atlanta Fed; it requires a FRED API key.
 
         As an example:
 
@@ -1662,28 +1674,22 @@ class ActivityEconomics:
         Get IMF PortWatch's daily ship transits through the world's maritime chokepoints from 2019: how much shipping
         passes the Strait of Hormuz, the Suez Canal and 26 other straits and canals.
 
-        The 28 chokepoints also include the Bab el-Mandeb Strait, the Panama Canal, the Malacca Strait and the
-        Bosporus. For each chokepoint and day it gives the number of ships that passed it (transits) or the estimated
-        cargo they carried (trade volume, in metric tons), by ship category: Container, Dry Bulk, General Cargo, Ro-Ro
-        and Tanker, with Cargo (all but tankers) and Total.
+        Maritime chokepoints are the straits and canals most of the world's shipping has to pass, such as the Strait of
+        Hormuz, the Suez Canal, the Bab el-Mandeb Strait, the Panama Canal, the Malacca Strait and the Bosporus. IMF
+        PortWatch counts the ships passing 28 of them every day from 2019. For each chokepoint and day it gives the
+        number of ships that passed it (transits) or the estimated cargo they carried (trade volume, in metric tons), by
+        ship category: Container, Dry Bulk, General Cargo, Ro-Ro and Tanker, with Cargo (all but tankers) and Total.
 
-        The transits show disruptions to trade as they happen, weeks before trade
-        statistics are published: tankers through the Strait of Hormuz fell from 36 on 28
-        February 2026 to 5 on 1 March, and when ships avoided the Red Sea, the monthly
-        transits of the Bab el-Mandeb Strait fell from 2,438 in October 2023 to 1,013 in
-        February 2024 while those around the Cape of Good Hope rose from 1,561 to 2,487.
+        The transits show disruptions to trade as they happen, weeks before trade statistics are published. Tankers
+        through the Strait of Hormuz fell from 36 on 28 February 2026 to 5 on 1 March, and when ships avoided the Red
+        Sea, the monthly transits of the Bab el-Mandeb Strait fell from 2,438 in October 2023 to 1,013 in February 2024
+        while those around the Cape of Good Hope rose from 1,561 to 2,487.
 
-        PortWatch reads the transits from the Automatic Identification System (AIS)
-        signals ships broadcast, as collected by satellites for the UN Global Platform. A
-        ship is counted when it crosses a chokepoint's boundary, once per transit and not
-        again within 48 hours. Its trade volume is its deadweight tonnage (the most it can
-        carry) times its load factor, which PortWatch estimates from the ship's draft and
-        dimensions. It is an estimate: on a day with few transits it can be zero while
-        ships passed.
-
-        With period, the days are summed by week (Monday to Sunday), month, quarter or
-        year. Only complete periods are returned, since PortWatch adds the latest days
-        once a week.
+        PortWatch reads the transits from the Automatic Identification System (AIS) signals ships broadcast, as collected
+        by satellites for the UN Global Platform. A ship is counted when it crosses a chokepoint's boundary, once per
+        transit and not again within 48 hours. Its trade volume is its deadweight tonnage (the most it can carry) times
+        its load factor, which PortWatch estimates from the ship's draft and dimensions. It is an estimate: on a day with
+        few transits it can be zero while ships passed.
 
         Also known as: shipping traffic, strait of Hormuz tanker traffic, Suez Canal
         transits, Red Sea shipping, maritime trade disruptions, oil flows.
@@ -1732,6 +1738,8 @@ class ActivityEconomics:
         - Arslanalp, S., Koepke, R. and Verschuur, J. (2021). "Tracking Trade from Space:
         An Application to Pacific Island Countries." IMF Working Paper No. 2021/225.
         - The days are in Coordinated Universal Time (UTC).
+        - With a period, the days are summed by week (Monday to Sunday), month, quarter or year. Only complete periods
+          are returned, since PortWatch adds the latest days once a week.
 
         As an example:
 
@@ -1869,52 +1877,26 @@ class ActivityEconomics:
         Get the scheduled releases of economic data for every country, such as inflation, employment, GDP and central
         bank decisions, with the consensus estimate and the actual value.
 
-        Each release comes with its previous value, the consensus estimate and, once published, the actual value and
-        the change. The estimate versus the actual value is what moves markets: a release far from the consensus tends
-        to cause the largest reaction.
+        The economic calendar lists the scheduled releases of economic data, such as inflation, employment, GDP and
+        central bank decisions. Each release comes with its previous value, the consensus estimate and, once published,
+        the actual value and the change. The estimate versus the actual value is what moves markets: a release far from
+        the consensus tends to cause the largest reaction. The impact rates how much a release usually moves the market
+        (Low, Medium or High).
 
-        The calendar covers well over a hundred countries, so it is best narrowed down:
-        select a date range and filter by country, currency, impact and/or event. Filtering
-        on the PMI events gives the latest purchasing managers' indices with their consensus,
-        figures that are otherwise only available as licensed data. The "Impact"
-        column rates how much a release usually moves the market (Low, Medium or High).
-        The "Unit" column gives the unit of each release. Releases quoted in percent (for
-        example an inflation or unemployment rate) are converted to decimals, as is the
-        "Change %" column, so an unemployment rate of 4.1% is returned as 0.041. Releases
-        in other units, such as thousands of jobs or index points, keep their values, as do
-        survey levels such as PMIs and confidence indices, which the calendar sometimes
-        labels "%" as well. The "Currency" column is the currency of the market a release
-        concerns, not the unit of its value: China's balance of trade is in US dollars
-        while its row shows CNY (the yuan figure is the separate "Balance of Trade Yuan").
-        The "Previous" value is the source's own and can differ from the Actual of the
-        release before it, e.g. after a revision.
+        The calendar comes from FinancialModelingPrep and covers well over a hundred countries, from 2013 for most of
+        them, so it is best narrowed down by date range, country, currency, impact or event. Filtering on the PMI events
+        gives the latest purchasing managers' indices with their consensus, figures that are otherwise only available as
+        licensed data.
 
-        The calendar comes from FinancialModelingPrep and starts in 2013 for most
-        countries; the first release of a series is the first period of its time series.
+        Releases quoted in percent, such as an inflation or unemployment rate, are decimals, as is the change, so an
+        unemployment rate of 4.1% is 0.041. Releases in other units, such as thousands of jobs or index points, keep
+        their values, as do survey levels such as PMIs and confidence indices, which the calendar sometimes labels "%" as
+        well. The currency is that of the market a release concerns, not the unit of its value: China's balance of trade
+        is in US dollars while its row shows CNY (the yuan figure is the separate "Balance of Trade Yuan").
 
-        Returned as time series, the releases give the Actual value of every
-        event by the period it covers, with a column per country and event and the
-        consensus Estimate next to it ("<event> Estimate"). The calendar only names the
-        period in the event, e.g. "Producer Price Index YoY (Oct)", so the period is read
-        from it: a month, a quarter "(Q3)", the day a weekly figure ends "(Oct/10)", a year
-        "(2026)" or, for an event without one (an interest rate decision), the day of the
-        release. The year is that of the release, or the year before when the period starts
-        after the release month (a December figure released in January). Several releases of
-        the same period, such as a flash estimate and the final figure, keep the latest one
-        published. A figure published for two consecutive periods on the same day, such as
-        China's January and February trade figures, is one release of both and is kept once,
-        under the later period (February), leaving January empty; a release without a
-        period, of an event that otherwise has one, is left out. The index is monthly for
-        monthly events, quarterly for quarterly ones and
-        daily, at the last day of each period, when events of different frequencies are
-        combined. The series can be analysed further with the Econometrics class, e.g. how
-        unusual the latest value is (get_level_significance) or how long it has been above or
-        below zero (get_streaks).
-
-        Without a start date and end date the dates this Economics instance was created
-        with are used, and without those the last 90 days. The endpoint returns at most 90
-        days per request, so a longer range is retrieved in 90-day windows. This requires a
-        FinancialModelingPrep API key, passed when initializing.
+        As time series, the releases give the actual value of every event by the period it covers, with the consensus
+        estimate next to it. The series can be analysed further with the Econometrics class, for example how unusual the
+        latest value is (get_level_significance) or how long it has been above or below zero (get_streaks).
 
         Also known as: economic calendar, macro calendar, economic releases.
 
@@ -1949,6 +1931,25 @@ class ActivityEconomics:
         Returns:
             pd.DataFrame: The economic data releases, indexed by date, or as time series
             the values of every event by the period they cover.
+
+        Notes:
+        - The "Unit" column gives the unit of each release. The "Previous" value is the source's own and can differ
+          from the Actual of the release before it, for example after a revision. The first release of a series is the
+          first period of its time series.
+        - As time series there is a column per country and event, with the consensus as "<event> Estimate". The
+          calendar only names the period in the event, such as "Producer Price Index YoY (Oct)", so the period is read
+          from it: a month, a quarter "(Q3)", the day a weekly figure ends "(Oct/10)", a year "(2026)" or, for an
+          event without one (an interest rate decision), the day of the release. The year is that of the release, or
+          the year before when the period starts after the release month (a December figure released in January).
+        - Several releases of the same period, such as a flash estimate and the final figure, keep the latest one
+          published. A figure published for two consecutive periods on the same day, such as China's January and
+          February trade figures, is one release of both and is kept once, under the later period (February), leaving
+          January empty; a release without a period, of an event that otherwise has one, is left out.
+        - The index is monthly for monthly events, quarterly for quarterly ones and daily, at the last day of each
+          period, when events of different frequencies are combined.
+        - Without a start date and end date the dates this Economics instance was created with are used, and without
+          those the last 90 days. The endpoint returns at most 90 days per request, so a longer range is retrieved in
+          90-day windows. This requires a FinancialModelingPrep API key, passed when initializing.
 
         As an example:
 

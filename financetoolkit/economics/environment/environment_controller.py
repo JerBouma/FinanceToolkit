@@ -49,23 +49,22 @@ class EnvironmentEconomics:
         Get the renewable energy share of a variety of countries: how much of their primary energy supply comes from
         renewable sources.
 
-        Renewable energy is defined as the contribution of renewables to total primary energy supply (TPES).
-        Renewables include the primary energy equivalent of hydro (excluding pumped storage), geothermal, solar, wind,
-        tide and wave sources.
+        Renewable energy is the contribution of renewables to total primary energy supply (TPES). Renewables include the
+        primary energy equivalent of hydro (excluding pumped storage), geothermal, solar, wind, tide and wave sources.
 
-        Energy derived from solid biofuels, biogasoline, biodiesels, other liquid biofuels, biogases and
-        the renewable fraction of municipal waste are also included. Biofuels are defined as fuels derived
-        directly or indirectly from biomass (material obtained from living or recently living organisms).
+        Energy from solid biofuels, biogasoline, biodiesels, other liquid biofuels, biogases and the renewable fraction
+        of municipal waste is included as well. Biofuels are fuels derived directly or indirectly from biomass, material
+        obtained from living or recently living organisms: wood, vegetal waste (including wood waste and crops used for
+        energy production), ethanol, animal materials and wastes, and sulphite lyes. Municipal waste is the waste of the
+        residential, commercial and public service sectors that local authorities collect for disposal in a central
+        location to produce heat or power.
 
-        This includes wood, vegetal waste (including wood waste and crops used for energy production), ethanol,
-        animal materials/wastes and sulphite lyes. Municipal waste comprises wastes produced by the residential,
-        commercial and public service sectors that are collected by local authorities for disposal in a central
-        location for the production of heat and/or power.
+        The OECD publishes the indicator yearly as the renewable share of total primary energy supply, a decimal fraction
+        (0.0872 for 8.72%).
 
-        This indicator is the renewable share of total primary energy supply, returned as an
-        annual decimal fraction (0.0872 for 8.72%).
+        For more information, see the following source:
 
-        See definition: https://data.oecd.org/energy/renewable-energy.htm
+        - OECD, Renewable energy: https://www.oecd.org/en/data/indicators/renewable-energy.html
 
         Also known as: clean energy, green energy, renewable energy share.
 
@@ -164,21 +163,15 @@ class EnvironmentEconomics:
         Get the carbon footprint of a variety of countries: the greenhouse gases emitted to support human activities,
         in tonnes of CO2 equivalent per person.
 
-        The carbon footprint is a measure of the total amount of greenhouse gases produced to directly and indirectly
-        support human activities, usually expressed in equivalent tons of carbon dioxide (CO2).
+        The carbon footprint is the total amount of greenhouse gases produced to support human activities, directly and
+        indirectly, expressed in tonnes of carbon dioxide (CO2) equivalent.
 
-        The carbon footprint is a subset of the ecological footprint and of the more comprehensive
-        Life Cycle Assessment (LCA). An individual, nation, or organization's carbon footprint can
-        be measured by undertaking a GHG emissions assessment or other calculative activities
-        denoted as carbon accounting.
+        It is a subset of the ecological footprint and of the more comprehensive Life Cycle Assessment (LCA). The carbon
+        footprint of a person, nation or organization is measured with a greenhouse gas emissions assessment or another
+        form of carbon accounting.
 
-        The data is sourced from the greenhouse gas emissions per capita indicator of the
-        OECD's How's Life? well-being database (dataset ``DSD_HSL@DF_HSL_FWB``, indicator
-        ``12_9``), so the figures are expressed in tonnes of CO2 equivalent per person, on
-        an annual basis.
-
-        This series currently ends in 2020, so a date range that starts after that returns
-        an empty DataFrame and later years are absent rather than NaN.
+        The figures are the greenhouse gas emissions per capita of the OECD's How's Life? well-being database: tonnes of
+        CO2 equivalent per person, per year.
 
         Also known as: CO2 emissions, carbon emissions, greenhouse gas.
 
@@ -211,6 +204,10 @@ class EnvironmentEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Carbon Footprint.
+
+        Notes:
+        - The data is the OECD dataset DSD_HSL@DF_HSL_FWB, indicator 12_9. The series ends in 2020, so a date range
+          that starts after 2020 gives an empty DataFrame and later years are absent rather than NaN.
 
         As an example:
 
@@ -277,15 +274,13 @@ class EnvironmentEconomics:
         Get the price of emitting one tonne of CO2 under the EU Emissions Trading System (EU ETS): the clearing price
         of the primary auctions of EU emission allowances (EUAs).
 
-        The European Energy Exchange holds these auctions for the European Union, Germany and Poland almost every
-        trading day; the prices run daily from 2020. The carbon price is the main transition risk variable of climate
-        scenarios; see get_climate_scenario for its projected paths.
+        The carbon price is the price of emitting one tonne of CO2 under the EU Emissions Trading System (EU ETS). It is
+        set in the primary auctions of EU emission allowances (EUAs), which the European Energy Exchange holds almost
+        every trading day for the European Union, Germany and Poland. The price of a day is the average clearing price of
+        its auctions of general allowances, in euro per tonne of CO2, daily from 2020.
 
-        The price is the average of the day's auctions of general allowances, in euro per
-        tonne of CO2. Weekly and monthly periods take the price of the
-        last auction of each period.
-
-        See definition: https://www.eex.com/en/markets/environmental-markets/eu-ets-auctions
+        The carbon price is the main transition risk variable of climate scenarios; see get_climate_scenario for its
+        projected paths.
 
         Also known as: EU ETS price, EUA price, CO2 price, emission allowance price.
 
@@ -322,6 +317,9 @@ class EnvironmentEconomics:
         Returns:
             pd.DataFrame: The price in euro per tonne of CO2, indexed by date with a "European
             Union" column.
+
+        Notes:
+        - Weekly and monthly periods take the price of the last auction of each period.
 
         As an example:
 
@@ -388,40 +386,27 @@ class EnvironmentEconomics:
         Get the path of an economic or financial variable in an NGFS climate scenario: how GDP, inflation, interest
         rates or the carbon price develop under a climate transition.
 
-        Get the path of an economic or financial variable in a climate scenario of the Network for Greening the
-        Financial System (NGFS), the scenarios central banks and supervisors use for climate stress tests, yearly from
-        2022 to 2050 for around fifty countries and regions.
+        A climate scenario of the Network for Greening the Financial System (NGFS) is a projected path of the economy
+        under a climate transition. Central banks and supervisors use these scenarios for climate stress tests. They run
+        yearly from 2022 to 2050 for around fifty countries and regions.
 
-        The NGFS scenarios combine an integrated assessment model, which projects the energy
-        system, emissions and the carbon price (REMIND-MAgPIE, GCAM or
-        MESSAGEix-GLOBIOM), with NiGEM, the macroeconometric model of the National
-        Institute of Economic and Social Research, which translates each scenario into GDP,
-        inflation, interest rates, equity prices, exchange rates and energy prices. NiGEM
-        separates the transition risk (the policies and technologies of the move to a
-        low-carbon economy), the physical risk (the damage of climate change) and both
-        together (the combined risk).
+        Each scenario combines two models. An integrated assessment model (REMIND-MAgPIE, GCAM or MESSAGEix-GLOBIOM)
+        projects the energy system, emissions and the carbon price. NiGEM, the macroeconometric model of the National
+        Institute of Economic and Social Research, then translates the scenario into GDP, inflation, interest rates,
+        equity prices, exchange rates and energy prices. NiGEM separates the transition risk (the policies and
+        technologies of the move to a low-carbon economy), the physical risk (the damage of climate change) and both
+        together, the combined risk.
 
-        The variables: "gdp" (2017 PPP US$ billion), "inflation", "long_term_interest_rate",
-        "long_term_real_interest_rate", "policy_rate", "unemployment_rate", "equity_prices"
-        (index, 2017 = 100), "effective_exchange_rate" (index), "domestic_demand", "exports",
-        "imports" (2017 PPP US$ billion), "oil_price" (US$ per barrel), "gas_price" and
-        "coal_price" (US$ per barrel of oil equivalent), and "carbon_price", which comes
-        from the integrated assessment model itself: US$ of 2010 per tonne of CO2 for the
-        world and the model's regions, every five years to 2100.
+        The variables come in the units of the NGFS. GDP, domestic demand, exports and imports are in billions of 2017
+        PPP US dollars, equity prices are an index with 2017 = 100 and the effective exchange rate is an index. The oil
+        price is in US dollars per barrel, the gas and coal prices in US dollars per barrel of oil equivalent, and rates
+        are decimal fractions (0.041 for 4.1%). The carbon price comes from the integrated assessment model itself: US
+        dollars of 2010 per tonne of CO2 for the world and the model's regions, every five years to 2100.
 
-        By default the level is returned: the NiGEM baseline (a world without further
-        climate change and policy, the Baseline scenario) with the scenario's deviation
-        applied. As a deviation, the deviation from the baseline itself is returned:
-        relative for levels (-0.034 for 3.4% lower GDP) and in decimal points for rates
-        (0.0094 for 0.94 percentage points higher). Rates are decimal fractions (0.041 for
-        4.1%).
-
-        The data is the Phase 5 vintage (November 2024), hosted by IIASA. The NGFS
-        licence allows commercial use with attribution but not the redistribution of
-        substantial parts, so it is retrieved when needed rather
-        than stored with the Finance Toolkit.
-
-        See definition: https://www.ngfs.net/ngfs-scenarios-portal/
+        A level is the NiGEM baseline, a world without further climate change and policy (the Baseline scenario), with
+        the scenario's deviation applied. The deviation from the baseline shows the effect of the scenario itself:
+        relative for levels (-0.034 for 3.4% lower GDP) and in decimal points for rates (0.0094 for 0.94 percentage
+        points higher).
 
         Also known as: NGFS scenarios, climate stress test scenarios, transition risk,
         physical risk, carbon price path.
@@ -466,6 +451,11 @@ class EnvironmentEconomics:
         Returns:
             pd.DataFrame: The path of the variable, indexed by year with a column per
             country or region.
+
+        Notes:
+        - The data is the Phase 5 vintage (November 2024), hosted by IIASA. The NGFS licence allows commercial use
+          with attribution but not the redistribution of substantial parts, so it is retrieved when needed rather than
+          stored with the Finance Toolkit.
 
         As an example:
 

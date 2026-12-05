@@ -8,6 +8,7 @@ correct underlying method.
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import difflib
 import functools
@@ -24,6 +25,7 @@ import types
 import typing
 from collections import Counter
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Any, NamedTuple
 
 import pandas as pd
@@ -709,6 +711,92 @@ def _indicator_count(arguments: dict[str, Any]) -> int:
     return count if 1 <= count <= MAX_INDICATORS else 1
 
 
+# The modules whose every indicator the Finance Toolkit calculates itself. In the other
+# modules (economics, fixed income, ETFs, discovery and the Toolkit's own data) an indicator
+# counts as calculated when its docstring gives the formula; the rest serve the data as its
+# publisher released it.
+CALCULATED_MODULES = frozenset(
+    {
+        "ratios",
+        "models",
+        "technicals",
+        "performance",
+        "risk",
+        "econometrics",
+        "options",
+        "portfolio",
+        "portfolio_performance",
+    }
+)
+# Calculated without a formula in the docstring: the ETF analyses of the holdings and returns.
+CALCULATED_METHODS = frozenset(
+    {
+        "get_tracking",
+        "get_overlap",
+        "get_look_through_valuation",
+        "get_liquidity",
+        "get_contribution",
+        "get_return_excluding",
+    }
+)
+# Published as they are, although the docstring gives the formula the publisher uses.
+PUBLISHED_METHODS = frozenset(
+    {
+        "get_breakeven_inflation_expectations",
+        "get_capacity_utilization",
+        "get_economic_policy_uncertainty",
+        "get_eiopa_risk_free_rate",
+        "get_eiopa_symmetric_adjustment",
+        "get_federal_reserve_svensson_parameters",
+        "get_geopolitical_risk_index",
+        "get_national_activity_index",
+        "get_natural_rate_of_interest",
+        "get_ofr_financial_stress_index",
+        "get_treasury_floating_rate_notes",
+        "get_unemployment_rate",
+    }
+)
+CALCULATED_BY = "Finance Toolkit, from the data of the _sources"
+FORMULA_PATTERN = re.compile(r"formula|^\s*- [^\n=]+ = ", re.IGNORECASE | re.MULTILINE)
+
+
+@functools.cache
+def _documented_formulas() -> frozenset[str]:
+    """
+    The names of the controller methods whose docstring gives a formula.
+
+    Returns:
+        frozenset[str]: The method names.
+    """
+    package = importlib.import_module("financetoolkit").__path__[0]
+    names = set()
+    for path in sorted(Path(package).rglob("*_controller.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.FunctionDef) and FORMULA_PATTERN.search(
+                ast.get_docstring(node) or ""
+            ):
+                names.add(node.name)
+    return frozenset(names)
+
+
+def _calculated_by(module_name: str, method_name: str) -> str | None:
+    """
+    Whether the Finance Toolkit calculated an indicator's figures, as said in an answer.
+
+    Args:
+        module_name (str): The module the indicator belongs to.
+        method_name (str): The indicator.
+
+    Returns:
+        str | None: The statement for "_calculated_by", or None for data as published.
+    """
+    if module_name in CALCULATED_MODULES or method_name in CALCULATED_METHODS:
+        return CALCULATED_BY
+    if method_name in _documented_formulas() and method_name not in PUBLISHED_METHODS:
+        return CALCULATED_BY
+    return None
+
+
 def _combine_answers(answers: dict[str, str]) -> str:
     """The answers of several indicators of one call as one answer: each under its name,
     with the notes and sources they all have once, after them.
@@ -738,6 +826,12 @@ def _combine_answers(answers: dict[str, str]) -> str:
         combined[name] = answer if isinstance(answer, dict) else {"data": answer}
 
     entries = list(combined.values())
+    # The same statement on every indicator is given once.
+    statements = [answer.get("_calculated_by") for answer in entries]
+    if statements[0] and all(statement == statements[0] for statement in statements):
+        for answer in entries:
+            answer.pop("_calculated_by")
+        combined["_calculated_by"] = statements[0]
     for key in ("_notes", "_sources"):
         lists = [answer.get(key) or [] for answer in entries]
         shared = [
@@ -4599,6 +4693,7 @@ class ToolRegistry:
                     result,
                     notes=notes or None,
                     sources=readable_sources(call_sources),
+                    calculated_by=_calculated_by(dispatch_module, method_name),
                     reason=reason
                     or _short_window_reason(dispatch_category, start_date, end_date),
                     max_characters=None if full_text else answer_size,

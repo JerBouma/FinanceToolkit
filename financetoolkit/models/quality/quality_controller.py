@@ -48,9 +48,15 @@ class QualityModels:
         Calculate the Piotroski Score, a comprehensive financial assessment tool that helps investors and analysts
         evaluate a company's financial health and fundamental strength.
 
-        The Piotroski Score was developed by Joseph Piotroski and is based on a set of nine fundamental
-        financial criteria. Each criterion is assigned a score of 0 or 1, and the scores are then summed to
-        calculate the Piotroski Score.
+        The Piotroski Score, developed by Joseph Piotroski, rates a company's financial strength on nine
+        fundamental criteria. Each criterion scores 0 or 1 and the score is their sum, so the maximum of 9
+        indicates the highest financial strength and the minimum of 0 suggests potential financial weaknesses.
+
+        Piotroski designed the F-Score to separate winners from losers among value stocks (high
+        book-to-market), where scores of 8 or 9 marked the strongest companies and scores of 0 or 1 the
+        weakest. Because most criteria compare this year with last year, the score measures the direction
+        of change rather than the level of financial strength, and a single strong year after a weak one can
+        score highly.
 
         The nine criteria are categorized into three groups:
 
@@ -69,28 +75,11 @@ class QualityModels:
             - Gross Margin Criteria: Examines the company's gross margin, a measure of profitability.
             - Asset Turnover Ratio Criteria: Evaluates the efficiency of asset utilization and sales generation.
 
-        The Piotroski Score is calculated by summing the scores assigned to each of the nine criteria.
-        The maximum possible score is 9, indicating the highest financial strength, while the minimum score is 0,
-        suggesting potential financial weaknesses.
-
-        Note that the Piostroski Score has been developed many decades ago and that it is important to
-        always compare the same sectors. E.g. it could be that it is quite normal that a firm issues shares
-        each year which nets a lower score even though it is a normal practice in that sector.
-
-        Piotroski designed the F-Score to separate winners from losers among value stocks (high
-        book-to-market), where scores of 8 or 9 marked the strongest companies and scores of 0 or 1 the
-        weakest. Because most criteria compare this year with last year, the score measures the direction
-        of change rather than the level of financial strength, and a single strong year after a weak one can
-        score highly.
-
         Following Piotroski (2000), the Return on Assets, the Operating Cash Flow in the accruals signal and
         the Asset Turnover are scaled by the total assets at the beginning of the period, while the
         leverage signal divides long-term debt by the average of the beginning and ending total assets.
 
-        The formula is as follows, where (t-1) is the same period a year earlier (the previous column on
-        yearly data, four quarters back on quarterly data, so quarterly comparisons are year over year) and
-        Beginning Total Assets are the total assets at the end of the previous period (`trailing` periods back
-        when set, one year earlier with four trailing quarters):
+        The formula for the Piotroski Score is as follows:
 
         - ROA = Net Income / Beginning Total Assets
         - Leverage = Long Term Debt / Average Total Assets
@@ -109,18 +98,12 @@ class QualityModels:
         - Asset Turnover Criteria = 1 if Asset Turnover > Asset Turnover(t-1)
         - Piotroski Score = sum(c=1..9, Criteria_c)
 
-        ROA is the Return on Assets. Every criterion is 1 when the condition of its line holds and 0
-        otherwise, and the Piotroski Score adds the nine criteria Criteria_c, so it runs from 0 to 9.
+        Where ROA is the Return on Assets, (t-1) is the same period a year earlier and Beginning Total Assets
+        are the total assets at the end of the previous period. Every criterion is 1 when the condition of its
+        line holds and 0 otherwise, and the Piotroski Score adds the nine criteria Criteria_c.
 
-        With `trailing`, the flows (net income, operating cash flow, revenue, cost of goods sold and common stock
-        issued) are summed over the trailing periods, while the balance sheet items (total assets, long term debt,
-        current assets and current liabilities) are taken at the end of each period.
-
-        With a currency on the Toolkit, the income and cash flow statement are converted at the average rate of each
-        fiscal period and the balance sheet at its closing rate, so a criterion that divides a flow by assets (the
-        return on assets, the accruals and the asset turnover) moves with the exchange rate as well and can differ
-        from the score in the reporting currency. The score compares a company with itself, so the Toolkit without
-        a currency and with convert_currency=False gives it on the statements as reported.
+        A firm that issues shares each year scores lower on the share issuance criterion, so compare scores within
+        a sector.
 
         Also known as: Piotroski F-score, financial strength, quality score.
 
@@ -149,6 +132,21 @@ class QualityModels:
 
         Periods for which the financial statements have not been reported yet are returned as NaN
         rather than being scored zero across the board.
+
+        Notes:
+        - (t-1) is the previous column on yearly data and four quarters back on quarterly data, so
+          quarterly comparisons are year over year. Beginning Total Assets are taken trailing periods
+          back when trailing is set, one year earlier with four trailing quarters.
+        - With trailing, the flows (net income, operating cash flow, revenue, cost of goods sold and
+          common stock issued) are summed over the trailing periods, while the balance sheet items
+          (total assets, long term debt, current assets and current liabilities) are taken at the end
+          of each period.
+        - With a currency on the Toolkit, the income and cash flow statement are converted at the
+          average rate of each fiscal period and the balance sheet at its closing rate, so a criterion
+          that divides a flow by assets (the return on assets, the accruals and the asset turnover)
+          moves with the exchange rate as well and can differ from the score in the reporting
+          currency. The score compares a company with itself, so the Toolkit without a currency and
+          with convert_currency=False gives it on the statements as reported.
 
         As an example:
 
@@ -337,13 +335,15 @@ class QualityModels:
         """
         The Beneish M-Score shows how likely it is that a company has manipulated its earnings.
 
-        Messod Beneish built the M-Score to tell companies that manipulated their earnings from those that did not,
-        from their financial statements alone. He compared companies known to have manipulated their earnings, most
-        of them through enforcement actions of the SEC, with other companies of the same industries, and found that
-        the manipulators had receivables growing faster than their sales, worsening gross margins, more of their
-        assets in costs carried forward, fast sales growth and large accruals. Each of those signals is an index that
-        compares a ratio with its value a year earlier, so an index of 1 means no change, and a probit model weighs
-        the indices into one score: the higher the score, the more the company looks like the manipulators.
+        The Beneish M-Score tells companies that manipulated their earnings from those that did not, from their
+        financial statements alone. Messod Beneish compared companies known to have manipulated their earnings,
+        most of them through enforcement actions of the SEC, with other companies of the same industries, and
+        found that the manipulators had receivables growing faster than their sales, worsening gross margins, more
+        of their assets in costs carried forward, fast sales growth and large accruals.
+
+        Each of those signals is an index that compares a ratio with its value a year earlier, so an index of 1
+        means no change, and a probit model weighs the indices into one score: the higher the score, the more the
+        company looks like the manipulators.
 
         Fast-growing companies are flagged more often because sales growth itself raises the score, and the model was
         estimated without financial companies and is not suited to banks and insurers, so a score above the
@@ -713,18 +713,17 @@ class QualityModels:
         Calculate Joel Greenblatt's Magic Formula ranking, which shows the good businesses at a
         low price.
 
-        Companies are ranked on two measures and the ranks are added; the lowest total combines
-        a good business with a low price. The Earnings Yield shows how cheap the company is and
-        the Return on Capital how good the business is.
+        Joel Greenblatt's Magic Formula looks for good businesses at a low price. Companies are ranked on two
+        measures and the ranks are added: the Earnings Yield shows how cheap the company is and the Return on
+        Capital how good the business is, so the lowest total combines a good business with a low price.
 
-        The formula is as follows:
+        The formula for the Magic Formula is as follows:
 
             - Earnings Yield = EBIT / Enterprise Value
             - Return on Capital = EBIT / (Net Working Capital + Net Fixed Assets)
 
         Net working capital excludes cash and short-term debt, so the return on capital
-        measures the operating business. The ranking is across the Toolkit's tickers, so
-        pass the universe to choose from.
+        measures the operating business.
 
         For more information, see the following book:
 
@@ -757,6 +756,7 @@ class QualityModels:
             ranks and the Magic Formula Rank (1 is the most attractive).
 
         Notes:
+        - The ranking is across the Toolkit's tickers, so pass the universe to choose from.
         - With quarterly data and the default trailing twelve months, the first ranks are in
           the fourth quarter of statements. When the statements cover fewer periods, the
           result is empty and a warning names the number of periods needed; set an earlier
@@ -839,8 +839,9 @@ class QualityModels:
         Calculate Partha Mohanram's G-Score, which separates winners from losers among growth
         companies.
 
-        It is a score from 0 to 8 for companies with a low book-to-market ratio, where value
-        measures such as the Piotroski F-Score say little.
+        Partha Mohanram's G-Score separates winners from losers among growth companies. It is a score from 0
+        to 8 for companies with a low book-to-market ratio, where value measures such as the Piotroski F-Score
+        say little.
 
         Each signal is 1 when the company does better than the median of its peers, the
         Toolkit's tickers:
@@ -854,10 +855,8 @@ class QualityModels:
           median, as these investments depress current earnings.
 
         As in the paper, the return on assets, the cash flow return on assets and the three
-        intensities are scaled by the total assets at the start of the year, the variances
-        are taken over the past five years with at least three available, and a signal
-        that cannot be calculated for a company (a missing item, or too short a history)
-        scores 0.
+        intensities are scaled by the total assets at the start of the year, and the variances
+        are taken over the past five years with at least three available.
 
         For more information, see the following paper:
 
@@ -897,6 +896,8 @@ class QualityModels:
             pd.DataFrame: Per ticker and period the eight signals and the G-Score.
 
         Notes:
+        - A signal that cannot be calculated for a company (a missing item, or too short a
+          history) scores 0.
         - The paper compares with industry medians; here the medians are those of the
           tickers given, so pass a peer group of the same industry.
         - The variances need three yearly values and revenue growth needs the year before
@@ -986,8 +987,9 @@ class QualityModels:
         Calculate the Dechow F-Score, the probability that a company's financial statements are
         misstated relative to the average company.
 
-        It was estimated on companies the SEC charged with misstating their earnings, and
-        combines:
+        The Dechow F-Score expresses the probability that a company's financial statements are misstated
+        relative to the average company. Dechow, Ge, Larson and Sloan (2011) estimated it on companies the SEC
+        charged with misstating their earnings, and it combines:
 
         - Accrual quality: RSST accruals (the change in non-cash working capital,
           non-current operating assets and financial assets), the changes in receivables and
@@ -996,17 +998,16 @@ class QualityModels:
         - Performance: the change in cash sales and in return on assets.
         - Incentives: whether the company issued long-term debt or stock.
 
-        Delta is the change over the year (for the cash sales, the relative change), Issuance is
-        1 when the company issued long-term debt or stock and 0 otherwise, and F Score is the
-        F-Score.
-
-        The formula is as follows:
+        The formula for the Dechow F-Score is as follows:
 
             - Predicted Value = -7.893 + 0.790 * RSST Accruals + 2.518 * Delta Receivables +
               1.191 * Delta Inventory + 1.979 * Soft Assets + 0.171 * Delta Cash Sales -
               0.932 * Delta ROA + 1.029 * Issuance
             - Probability = exp(Predicted Value) / (1 + exp(Predicted Value))
             - F Score = Probability / 0.0037
+
+        Where Delta is the change over the year (for the cash sales, the relative change), Issuance is 1 when
+        the company issued long-term debt or stock and 0 otherwise, and F Score is the F-Score.
 
         An F-Score of 1 is average risk; above 1 the risk is elevated, above 1.85
         substantial and above 2.45 high.
@@ -1129,6 +1130,7 @@ class QualityModels:
         Calculate James Montier's C-Score, a count from 0 to 6 of warning signs that a company
         is "cooking the books".
 
+        James Montier's C-Score counts the warning signs that a company is "cooking the books", from 0 to 6.
         Each sign is 1 when present:
 
         - A growing gap between net income and cash flow from operations.
@@ -1253,22 +1255,23 @@ class QualityModels:
         The Quality Score follows the Quality Minus Junk (QMJ) score of Asness, Frazzini and
         Pedersen (2019).
 
-        A company is of high quality when it is profitable, growing, safe and pays out to its
-        shareholders. Every measure is ranked across the tickers given in each period and turned
-        into a z-score, each of the four components is the z-score of the average of its
-        measures, and the Quality Score is the z-score of their sum. A positive score is a
-        higher quality than the average of the tickers given.
+        The Quality Score rates how high the quality of a company is against the other tickers, following the
+        Quality Minus Junk (QMJ) score of Asness, Frazzini and Pedersen (2019). A company is of high quality
+        when it is profitable, growing, safe and pays out to its shareholders.
+
+        Every measure is ranked across the tickers given in each period and turned into a z-score, each of the
+        four components is the z-score of the average of its measures, and the Quality Score is the z-score of
+        their sum. A positive score is a higher quality than the average of the tickers given.
 
         A higher value of a measure is a higher quality, so the measures marked "low" enter with a
         minus sign. Profitability takes the Gross Profits to Assets (Novy-Marx 2013), Return on
         Equity, Return on Assets, Cash Flow to Assets, Gross Margin and Low Accruals. Growth takes
         the change in Gross Profits to Assets, Return on Equity, Return on Assets, Cash Flow to
-        Assets and Gross Margin over `growth_years`. Safety takes a low Beta (of the period's
+        Assets and Gross Margin over the growth years. Safety takes a low Beta (of the period's
         returns against the benchmark), low leverage, a low Ohlson O-Score, a high Altman Z-Score
-        and low earnings volatility (the standard deviation of the Return on Equity over
-        `growth_years`). Payout takes the low equity issuance (Diluted Shares(t-1) are those of a
-        year earlier), the low debt issuance and the net payout ratio. Z is the rank z-score
-        across the tickers.
+        and low earnings volatility (the standard deviation of the Return on Equity over the
+        growth years). Payout takes the low equity issuance, the low debt issuance and the net
+        payout ratio.
 
         The formula for the measures is as follows:
 
@@ -1280,6 +1283,8 @@ class QualityModels:
             - Low Debt Issuance = -ln(Total Debt / Total Debt(t-1))
             - Net Payout Ratio = (Dividends + Share Repurchases - Shares Issued) / Net Income
             - Quality Score = Z(Profitability + Growth + Safety + Payout)
+
+        Where Diluted Shares(t-1) are those of a year earlier and Z is the rank z-score across the tickers.
 
         Also known as: QMJ, Quality Minus Junk, quality factor, quality composite.
 
@@ -1314,6 +1319,8 @@ class QualityModels:
             and Payout, and the Quality Score.
 
         Notes:
+            - The growth years are set with growth_years, for the growth measures and the earnings
+              volatility alike.
         - The scores are relative to the tickers given: AQR ranks every stock in the market,
         while this ranks the tickers passed to the Toolkit, so pass a broad or comparable set
         (at least three tickers, preferably many more). With fewer than three, it is empty.
@@ -1479,16 +1486,15 @@ class QualityModels:
         The Value Score ranks how cheap each company is against the others on six valuation
         yields at once, the value counterpart of the Quality Score.
 
-        A single multiple can mislead (a loss makes the earnings yield useless, a large debt
-        load flatters the price-to-sales ratio), so composites of several yields pick value
-        more reliably: O'Shaughnessy's Value Composite Two combines these six, and Asness,
-        Moskowitz and Pedersen (2013) find a value premium across markets and asset classes
-        with composite measures. Every yield is ranked across the tickers given in each period
-        and turned into a z-score, and the Value Score is the z-score of their average. A
-        positive score is cheaper than the average of the tickers given.
+        The Value Score rates how cheap a company is against the other tickers on six valuation yields at
+        once, the value counterpart of the Quality Score. A single multiple can mislead (a loss makes the
+        earnings yield useless, a large debt load flatters the price-to-sales ratio), so composites of several
+        yields pick value more reliably: O'Shaughnessy's Value Composite Two combines these six, and Asness,
+        Moskowitz and Pedersen (2013) find a value premium across markets and asset classes.
 
-        A higher yield is cheaper. The dividends, buybacks and issuance count by their size, as
-        cash flow statements report the cash paid out as a negative amount.
+        Every yield is ranked across the tickers given in each period and turned into a z-score, and the Value
+        Score is the z-score of their average. A higher yield is cheaper, so a positive score is cheaper than
+        the average of the tickers given.
 
         The formula for the yields is as follows:
 
@@ -1534,6 +1540,8 @@ class QualityModels:
             Score.
 
         Notes:
+        - The dividends, buybacks and issuance count by their size, as cash flow statements
+          report the cash paid out as a negative amount.
         - The scores are relative to the tickers given: pass a broad or comparable set (at least
         three tickers, preferably many more). With fewer than three, it is empty.
         - Yields rather than multiples are ranked, so a negative earnings or cash flow ranks as
@@ -1647,11 +1655,14 @@ class QualityModels:
         """
         Calculate the accrual quality of Dechow and Dichev (2002).
 
-        Accruals anticipate cash flows: a sale on credit is booked as revenue this year and collected next year, and
-        an expense is booked before it is paid. Accruals that the cash flows of the year before, the year itself and
-        the year after do not explain are estimation errors, so the variability of those errors measures the
-        quality of the accruals and of the earnings they are part of. A higher value means lower quality. Francis et
-        al. (2005) found that companies with poor accrual quality have a higher cost of capital.
+        Accrual quality measures how reliably a company's accruals turn into cash. Accruals anticipate cash flows:
+        a sale on credit is booked as revenue this year and collected next year, and an expense is booked before
+        it is paid. Accruals that the cash flows of the year before, the year itself and the year after do not
+        explain are estimation errors, so the variability of those errors measures the quality of the accruals
+        and of the earnings they are part of.
+
+        A higher value means lower quality. Francis et al. (2005) found that companies with poor accrual quality
+        have a higher cost of capital.
 
         The Dechow-Dichev Accrual Quality of Dechow and Dichev (2002) maps the working capital accruals of a company
         into its operating cash flows of the year before, the year itself and the year after, and takes the
@@ -2041,22 +2052,18 @@ class QualityModels:
         Calculate the seven criteria Benjamin Graham sets for the stocks of the defensive
         investor in The Intelligent Investor (chapter 14), with the number met.
 
-        They are an adequate size, a strong financial condition, earnings stability, a dividend
-        record, earnings growth, a moderate price to earnings and a moderate price to assets.
-        Graham meant them as a minimum of quality and a maximum of price for an investor who
-        does not want to analyse companies in depth.
+        Benjamin Graham's criteria for the defensive investor are seven tests a stock should pass: an adequate
+        size, a strong financial condition, earnings stability, a dividend record, earnings growth, a moderate
+        price to earnings and a moderate price to assets. Graham meant them as a minimum of quality and a
+        maximum of price for an investor who does not want to analyse companies in depth.
 
-        Recent EPS is the average EPS of the last 3 years and Past EPS that of the 3 years ending
-        ten years earlier, (t-j) is j years earlier, and the minimum runs over the past 10 years
-        (j = 0 to 9) for the earnings stability and the past 20 years (j = 0 to 19) for the
-        dividend record. The strong financial condition asks for current assets of at least twice
-        the current liabilities and long term debt of at most the net current assets, the
-        earnings growth for a recent EPS at least a third above the past one, and the moderate
-        price to assets for a positive recent EPS and book value, with Graham's 15 times earnings
-        and 1.5 times book value (a lower multiple of the one allowing a higher multiple of the
-        other). Criteria Evaluated is the number of criteria that could be evaluated.
+        The strong financial condition asks for current assets of at least twice the current liabilities and
+        long term debt of at most the net current assets, the earnings growth for a recent EPS at least a third
+        above the past one, and the moderate price to assets for a positive recent EPS and book value, with
+        Graham's 15 times earnings and 1.5 times book value (a lower multiple of the one allowing a higher
+        multiple of the other).
 
-        The formula is as follows:
+        The formula for the Graham criteria is as follows:
 
             - Recent EPS = (EPS + EPS(t-1) + EPS(t-2)) / 3
             - Past EPS = (EPS(t-10) + EPS(t-11) + EPS(t-12)) / 3
@@ -2070,9 +2077,11 @@ class QualityModels:
             - Moderate Price to Assets = 1 if Price / Recent EPS * Price / Book Value per Share <= 22.5
             - Criteria Met = sum(c=1..7, Criterion_c)
 
-        Every criterion is 1 when the condition of its line holds, 0 when not and NaN when the
-        statements do not go back far enough (the dividend record needs 20 years of statements,
-        the earnings growth 13); Criteria Met adds the criteria that could be evaluated.
+        Where Recent EPS is the average EPS of the last 3 years and Past EPS that of the 3 years ending ten
+        years earlier, (t-j) is j years earlier, and the minimum runs over the past 10 years (j = 0 to 9) for
+        the earnings stability and the past 20 years (j = 0 to 19) for the dividend record. Every criterion is 1
+        when the condition of its line holds and 0 when not; Criteria Met adds the criteria that could be
+        evaluated, and Criteria Evaluated is their number.
 
         For more information, see the following sources:
 
@@ -2099,6 +2108,8 @@ class QualityModels:
             Criteria Evaluated.
 
         Notes:
+        - A criterion is NaN when the statements do not go back far enough (the dividend record
+          needs 20 years of statements, the earnings growth 13).
         - Graham's criteria for public utilities differ (debt below twice the equity at book
           value instead of the current ratio); these are the criteria for industrial companies.
         - The price is the close at the end of the fiscal period (traded, adjusted for splits),
@@ -2182,17 +2193,19 @@ class QualityModels:
         Calculate the accruals ratios: the part of earnings that is not backed by cash, relative
         to the average of the total assets at the start and the end of the year.
 
-        Richard Sloan showed that earnings driven by accruals are less persistent than cash
-        earnings and that companies with high accruals earn lower future returns (the accrual
-        anomaly). Delta is the change over the year.
+        The accruals ratio is the part of a company's earnings that is not backed by cash, relative to its
+        average total assets. Richard Sloan showed that earnings driven by accruals are less persistent than
+        cash earnings and that companies with high accruals earn lower future returns (the accrual anomaly).
 
-        The formula is as follows:
+        The formula for the accruals ratios is as follows:
 
             - Balance Sheet Accruals Ratio = ((Delta Current Assets - Delta Cash) - (Delta Current
               Liabilities - Delta Short Term Debt - Delta Taxes Payable) - Depreciation) / Average
               Total Assets
             - Cash Flow Accruals Ratio = (Net Income - Cash Flow from Operations - Cash Flow
               from Investing) / Average Total Assets
+
+        Where Delta is the change over the year.
 
         The balance sheet version is Sloan's (1996). The cash flow version, earnings minus
         free cash flow, takes the accruals from the cash flow statement instead: Hribar and
@@ -2299,16 +2312,14 @@ class QualityModels:
         """
         Calculate the discretionary accruals of the modified Jones model.
 
-        They are the part of a company's accruals that its change in revenues and its fixed
-        assets do not explain and that is therefore attributed to management's discretion. Jones
-        (1991) modelled the accruals a company needs as a function of its change in revenues
-        (working capital moves with sales) and its property, plant and equipment (depreciation).
-        Dechow, Sloan and Sweeney (1995) subtracted the change in receivables from the change in
-        revenues, because revenue booked on credit can itself be managed, and found this
-        modified model the most powerful at detecting earnings management. Large positive
-        discretionary accruals point at earnings that were managed up.
+        Discretionary accruals are the part of a company's accruals that its change in revenues and its fixed
+        assets do not explain, and that is therefore attributed to management's discretion. Jones (1991)
+        modelled the accruals a company needs as a function of its change in revenues (working capital moves
+        with sales) and its property, plant and equipment (depreciation). Dechow, Sloan and Sweeney (1995)
+        subtracted the change in receivables from the change in revenues, because revenue booked on credit can
+        itself be managed, and found this modified model the most powerful at detecting earnings management.
 
-        The formula is as follows:
+        The formula for the modified Jones model is as follows:
 
             - Total Accruals = (Net Income - Cash Flow from Operations) / Total Assets(t-1)
             - Total Accruals = a_1 * 1 / A(t-1) + a_2 * Delta Revenue / A(t-1) + a_3 * PPE / A(t-1) + e
@@ -2317,13 +2328,13 @@ class QualityModels:
             - Discretionary Accruals = Total Accruals - Non Discretionary Accruals
             - Discretionary Accruals to Net Income = Discretionary Accruals * A(t-1) / abs(Net Income)
 
-        Here A(t-1) is the total assets at the start of the year, Delta Revenue and
-        Delta Receivables the changes over the year and PPE the property, plant and equipment
-        at the end of it. The second line is the estimation (Jones, 1991). The coefficients
-        a_1, a_2 and a_3 are estimated with ordinary least squares without an intercept, as in
-        Jones (1991); with an intercept a constant a_0
-        is added to the estimation and the Non-Discretionary Accruals (Kothari, Leone and
-        Wasley, 2005).
+        Where A(t-1) is the total assets at the start of the year, Delta Revenue and Delta Receivables the
+        changes over the year and PPE the property, plant and equipment at the end of it. The second line is
+        the estimation (Jones, 1991). The coefficients a_1, a_2 and a_3 are estimated with ordinary least
+        squares without an intercept, as in Jones (1991); with an intercept a constant a_0 is added to the
+        estimation and the Non-Discretionary Accruals (Kothari, Leone and Wasley, 2005).
+
+        Large positive discretionary accruals point at earnings that were managed up.
 
         For more information, see the following papers:
 
@@ -2336,6 +2347,8 @@ class QualityModels:
           163-197.
         - Hafzalla, N., Lundholm, R. and Van Winkle, E.M. (2011). "Percent Accruals." The
           Accounting Review, 86(1), 209-236.
+        - Hribar, P. and Collins, D.W. (2002). "Errors in Estimating Accruals: Implications
+          for Empirical Research." Journal of Accounting Research, 40(1), 105-134.
 
         Also known as: modified Jones model, abnormal accruals, Jones model, earnings
         management, percent discretionary accruals.
@@ -2405,9 +2418,9 @@ class QualityModels:
           years, in which case only the Total Accruals are returned. Lowering
           `min_observations` gives earlier but noisier estimates.
         - The cross-section design uses the companies of the same year, so it needs at
-          least `min_observations` tickers that report every input. Many later papers
-          estimate it per industry and year and add an intercept (Kothari, Leone and
-          Wasley, 2005), which the intercept option does.
+          least `min_observations` tickers that report every input. Kothari, Leone and
+          Wasley (2005) estimate it per industry and year with an intercept, which the
+          intercept option does.
         - Without an intercept the PPE term carries the average level of the accruals, so a
           company whose PPE intensity or size trends away from its estimation years gets
           discretionary accruals of one sign. In the example below AAPL's and MSFT's PPE
@@ -2506,16 +2519,17 @@ class QualityModels:
         changes in the balance sheet make up a company's total accruals, each over the average
         total assets.
 
-        Sloan (1996) measured the accruals as the change in working capital. Richardson et al.
-        widen them to every part of the balance sheet that is not cash, split into operating
-        and financial assets and liabilities, and rank the parts by how reliably they can be
-        measured: the working capital and non-current operating parts are the least reliable,
-        are the least persistent in earnings and predict the lowest future returns when high.
-        The components are the asset growth signals of many anomaly studies (Fairfield,
-        Whisenant and Yohn, 2003, find that the growth in net operating assets predicts lower
-        returns as well as the accruals do).
+        The accrual components of Richardson, Sloan, Soliman and Tuna (2005) show which changes in the balance
+        sheet make up a company's total accruals. Sloan (1996) measured the accruals as the change in working
+        capital. Richardson et al. widen them to every part of the balance sheet that is not cash, split into
+        operating and financial assets and liabilities, and rank the parts by how reliably they can be measured:
+        the working capital and non-current operating parts are the least reliable, are the least persistent in
+        earnings and predict the lowest future returns when high.
 
-        The formula is as follows:
+        The components are the asset growth signals of many anomaly studies (Fairfield, Whisenant and Yohn,
+        2003, find that the growth in net operating assets predicts lower returns as well as the accruals do).
+
+        The formula for the accrual components is as follows:
 
             - COA = Current Assets - Cash and Short Term Investments
             - COL = Current Liabilities - Short Term Debt
@@ -2529,12 +2543,11 @@ class QualityModels:
             - Total Accruals = Change in Working Capital + Change in Net Non Current Operating
               Assets + Change in Net Financial Assets
 
-        COA are the Current Operating Assets, COL the Current Operating Liabilities, NCOA the
-        Non-Current Operating Assets, NCOL the Non-Current Operating Liabilities, FINL the
-        Financial Liabilities and Delta the change over the year. Every change is over the
-        average of the total assets at the start and the end of the year. The total accruals are
-        the change in the common equity other than the cash, the change of Total Assets - Total
-        Liabilities - Preferred Stock - Cash, with the short term investments counted as
+        Where COA are the Current Operating Assets, COL the Current Operating Liabilities, NCOA the Non-Current
+        Operating Assets, NCOL the Non-Current Operating Liabilities, FINL the Financial Liabilities and Delta
+        the change over the year. Every change is over the average of the total assets at the start and the end
+        of the year. The total accruals are the change in the common equity other than the cash, the change of
+        Total Assets - Total Liabilities - Preferred Stock - Cash, with the short term investments counted as
         financial assets.
 
         For more information, see the following papers:
@@ -2542,6 +2555,8 @@ class QualityModels:
         - Richardson, S.A., Sloan, R.G., Soliman, M.T. and Tuna, I. (2005). "Accrual
           Reliability, Earnings Persistence and Stock Prices." Journal of Accounting and
           Economics, 39(3), 437-485.
+        - Sloan, R.G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and
+          Cash Flows about Future Earnings?" The Accounting Review, 71(3), 289-315.
         - Fairfield, P.M., Whisenant, J.S. and Yohn, T.L. (2003). "Accrued Earnings and
           Growth: Implications for Future Profitability and Market Mispricing." The Accounting
           Review, 78(1), 353-371.
@@ -2656,15 +2671,14 @@ class QualityModels:
         company's losses and write-downs it recognizes before its gains, measured by its
         accumulated negative non-operating accruals.
 
-        Conservative accounting recognizes bad news early (impairments, provisions,
-        restructuring charges) and good news only when realized. Those charges are accruals
-        outside the working capital, so a company that is conservative keeps negative
-        non-operating accruals for years, while the operating accruals reverse with its
-        working capital. Givoly and Hayn found that the accumulated non-operating accruals of
-        US companies turned increasingly negative from the 1980s, a sign of more conservative
-        reporting.
+        Accounting conservatism is the habit of recognizing bad news early (impairments, provisions,
+        restructuring charges) and good news only when realized. Those charges are accruals outside the working
+        capital, so a company that is conservative keeps negative non-operating accruals for years, while the
+        operating accruals reverse with its working capital. Givoly and Hayn (2000) measure conservatism with
+        those accumulated non-operating accruals, and found that those of US companies turned increasingly
+        negative from the 1980s, a sign of more conservative reporting.
 
-        The formula is as follows:
+        The formula for the accounting conservatism is as follows:
 
             - Total Accruals = Net Income + Depreciation and Amortization - Cash Flow from
               Operations
@@ -2674,8 +2688,7 @@ class QualityModels:
             - Conservatism = -sum(j=0..Y-1, Non Operating Accruals(t-j)) / Average Total Assets
             - Average Total Assets = sum(j=0..Y-1, Total Assets(t-j)) / Y
 
-        Delta is the change over the year, (t-j) j years earlier and Y the number of years
-        accumulated.
+        Where Delta is the change over the year, (t-j) j years earlier and Y the number of years accumulated.
 
         A higher value means more conservative accounting; a negative value means the
         company booked more non-operating gains than charges over the years.
@@ -2774,17 +2787,18 @@ class QualityModels:
         Calculate how closely the first digits of a company's reported numbers follow
         Benford's law, a test of whether its financial statements look manipulated or in error.
 
-        In many sets of naturally occurring numbers, such as the items of financial
-        statements, the first digit is far more often small than large: a 1 in 30.1% of the
-        numbers and a 9 in only 4.6%, a share of log10(1 + 1/d) for digit d (Benford, 1938).
-        Numbers that were made up, rounded to targets or misstated tend to be spread more
-        evenly. Amiram, Bozanic and Rouen (2015) call the mean absolute deviation of the first
-        digits of all of a company's statement items in a year its Financial Statement
-        Divergence (FSD) score, and find it higher before restatements and for companies with
-        lower-quality earnings, and Nigrini (2012) gives the ranges of the deviation that
-        conform to the law.
+        Benford's law describes how first digits are spread in many sets of naturally occurring numbers, such
+        as the items of financial statements: the first digit is far more often small than large, a 1 in 30.1%
+        of the numbers and a 9 in only 4.6%, a share of log10(1 + 1/d) for digit d (Benford, 1938). Numbers
+        that were made up, rounded to targets or misstated tend to be spread more evenly, which makes the law a
+        test of whether financial statements look manipulated or in error.
 
-        The formula is as follows:
+        Amiram, Bozanic and Rouen (2015) call the mean absolute deviation of the first digits of all of a
+        company's statement items in a year its Financial Statement Divergence (FSD) score, and find it higher
+        before restatements and for companies with lower-quality earnings. Nigrini (2012) gives the ranges of
+        the deviation that conform to the law.
+
+        The formula for the Benford score is as follows:
 
             - Expected Share_d = ln(1 + 1 / d) / ln(10)
             - Mean Absolute Deviation = sum(d=1..9, abs(Actual Share_d - Expected Share_d)) / 9
@@ -2792,10 +2806,9 @@ class QualityModels:
               sum(j=1..d, Expected Share_j)))
             - Critical Value = 1.36 / sqrt(N)
 
-        The first digit d runs from 1 to 9, the maximum runs over d, the Mean Absolute Deviation
-        is the FSD Score, and N is the number of items. The Critical Value is the
-        Kolmogorov-Smirnov statistic above which the digits depart from Benford's law at the 5%
-        level.
+        Where the first digit d runs from 1 to 9, the maximum runs over d, the Mean Absolute Deviation is the
+        FSD Score, and N is the number of items. The Critical Value is the Kolmogorov-Smirnov statistic above
+        which the digits depart from Benford's law at the 5% level.
 
         For more information, see the following papers and book:
 
@@ -2910,26 +2923,23 @@ class QualityModels:
         Calculate how steadily a company's earnings per share grow: the number of periods in
         a row they rose against a year earlier, and how consistent their changes were.
 
-        Loh and Warachka (2012) find that investors underreact to a streak of good earnings
-        news, so that companies whose earnings rose for several quarters in a row keep earning
-        higher returns, and Alwathainani (2009) that companies whose earnings grew
-        consistently over the past years outperform those whose growth was erratic. Both are
+        Earnings consistency describes how steadily a company's earnings per share grow: how many periods in a
+        row they rose against a year earlier, and how consistent their changes were. Loh and Warachka (2012)
+        find that investors underreact to a streak of good earnings news, so that companies whose earnings rose
+        for several quarters in a row keep earning higher returns, and Alwathainani (2009) that companies whose
+        earnings grew consistently over the past years outperform those whose growth was erratic. Both are
         momentum signals of the earnings rather than the price.
 
-        The formula is as follows:
+        The formula for the earnings consistency is as follows:
 
             - Delta EPS = EPS - EPS(t-k)
             - Earnings Increase Streak = min(Earnings Increase Streak(t-1) + 1, 8) if Delta EPS > 0
             - Earnings Increase Streak = 0 if Delta EPS <= 0
             - Earnings Consistency = mean(Delta EPS) / mean(abs(Delta EPS))
 
-        EPS(t-k) is the EPS a year earlier, so the streak counts the consecutive periods up to t
-        with a rise, up to 8; a period with an unknown change is NaN and starts the count again. The means run
-        over the window of years up to t, so the consistency runs from -1 (every change a
-        decline) to 1 (every change an increase).
-
-        With quarterly statements every quarter is compared with the same quarter a year
-        earlier, as in the papers.
+        Where EPS(t-k) is the EPS a year earlier, so the streak counts the consecutive periods up to t with a
+        rise, up to 8. The means run over the window of years up to t, so the consistency runs from -1 (every
+        change a decline) to 1 (every change an increase).
 
         For more information, see the following papers:
 
@@ -2964,6 +2974,9 @@ class QualityModels:
             Consistency.
 
         Notes:
+        - A period with an unknown change is NaN and starts the streak again.
+        - With quarterly statements every quarter is compared with the same quarter a year
+          earlier, as in the papers.
         - The streak counts from the first change the statements allow, so it reaches its
           true length only when the start_date lies before the streak began; it is at most 8,
           as in Loh and Warachka.

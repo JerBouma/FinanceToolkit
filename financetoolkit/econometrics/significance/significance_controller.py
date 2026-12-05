@@ -85,15 +85,14 @@ class SignificanceEconometrics:
         least as low ("the lowest since"), next to its change since the first observation and the
         highest and lowest values of the range with their dates and the change from them.
 
-        Where `get_move_significance` measures how unusual a move is, this measures how
-        unusual a level is, which is the question for rates and macroeconomic series: a 10-year
-        yield of 5.13% is "the highest since May 2002" when no month since then was as high, and
-        an unemployment rate can be the lowest in decades without any single large move. Through
-        the Toolkit it measures the prices of the tickers ("the highest close since"); with
-        `Econometrics(data=...)` any series, such as the interest rates, inflation or
-        unemployment of `Economics` and the yield curves of `FixedIncome`.
+        The significance of a level is how unusual the latest value of a series is against its own history: its
+        percentile among the earlier values, the last date the series was at least as high ("the highest since") or at
+        least as low ("the lowest since"), and how far it has come from the start, the peak and the trough of the
+        range. It suits rates and macroeconomic series, where the level can matter more than any single move: a 10-year
+        yield of 5.13% is "the highest since May 2002" when no month since then was as high, and an unemployment rate
+        can be the lowest in decades without any single large move.
 
-        The formula is as follows:
+        The formula for the level significance is as follows:
 
         - Percentile = (N_below + 0.5 * N_equal) / N
         - Rank = 1 + N_above
@@ -105,11 +104,11 @@ class SignificanceEconometrics:
         - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
         - where Peak(t) = max(x(s))
 
-        with N the number of earlier observations s < T, N_below, N_equal and N_above those
-        below, equal to and above x(T) (Rank is 1 for the highest of the history), Years the
-        years between the first and the latest date, Peak(t) the highest value up to t (s <= t)
-        and the Largest Drawdown the lowest over every t. The dates and counts are defined as
-        follows:
+        Where x(T) is the latest value of a series, x(0) its first observation and s runs over its earlier
+        observations. N is the number of earlier observations s < T, and N_below, N_equal and N_above are those below,
+        equal to and above x(T), so Rank is 1 for the highest of the history. Years are the years between the first
+        and the latest date, Peak(t) is the highest value up to t (s <= t) and the Largest Drawdown is the lowest over
+        every t. The dates and counts are defined as follows:
 
         - Highest Since: the last date s < T with x(s) >= x(T).
         - Lowest Since: the last date s < T with x(s) <= x(T).
@@ -121,34 +120,21 @@ class SignificanceEconometrics:
         - Observations Above Level: the number of s <= T with x(s) > level.
         - Observations At Or Below Level: the number of s <= T with x(s) <= level.
 
-        Where x(T) is the latest value of a series, x(0) its first observation and s runs over its
-        earlier observations. An
-        earlier value equal to the latest one counts as half (the percentile rank), so a policy
-        rate that has not changed for years sits in the middle of its own ties. Highest Since is
-        NaN when no earlier value was as high, which makes the latest value the highest of the
-        history; Lowest Since likewise. The Change Since Start is the change between the first and
-        the latest observation in the range, so the start and end date choose the two dates to
-        compare (housing starts from January 2021 to their latest month, in monthly data);
-        it is relative to the absolute first value, so a rise from a negative value is positive,
-        and NaN when the first value is zero. The Highest and Lowest are the peak and trough of
-        the range, the latest value included, with the first dates they were reached, so the
-        start date works as the anchor of an event window: the rise from the start to the peak,
-        the date of the peak and the fall from it to the latest value. The changes from them
-        are relative to their absolute values, and NaN when they are zero. When the
-        Econometrics data takes differences as its changes, every change, the Largest Drawdown
-        included, is a difference in the unit of the series instead (percentage points for a
-        rate: a 10-year yield from 5.29% to 4.94% is -0.0035), and the Multiple Since Start and
-        Annualised Change are NaN. A value within 1e-9 times max(1, |y|) of a value y it is
-        compared with (the level, the latest value or the peak to recover) counts as equal to
-        it, so an inflation rate that reaches the model as 3.7 / 100 = 0.037000000000000005 is
-        at the level 0.037 and not above it.
+        An earlier value equal to the latest one counts as half (the percentile rank), so a policy rate that has not
+        changed for years sits in the middle of its own ties. Highest Since is NaN when no earlier value was as high,
+        which makes the latest value the highest of the history; Lowest Since likewise.
 
-        Also known as: highest since, lowest since, record high, multi-year high, level
-        percentile, historical percentile, how unusual is the latest value, change since,
-        change between two dates, cumulative change, event window, peak, trough, drawdown
-        from the peak, change from the high, change from the low, multiple, compound annual
-        growth rate (CAGR), annualised change, peak to trough, time to recover the peak,
-        change in percentage points, how often at or below a level, the last time above a level.
+        The Change Since Start is the change between the first and the latest observation in the range, so the start
+        and end date choose the two dates to compare (housing starts from January 2021 to their latest month, in
+        monthly data). The Highest and Lowest are the peak and trough of the range, the latest value included, with
+        the first dates they were reached, so the start date works as the anchor of an event window: the rise from the
+        start to the peak, the date of the peak and the fall from it to the latest value.
+
+        Also known as: highest since, lowest since, record high, multi-year high, level percentile, historical
+        percentile, how unusual is the latest value, change since, change between two dates, cumulative change, event
+        window, peak, trough, drawdown from the peak, change from the high, change from the low, multiple, compound
+        annual growth rate (CAGR), annualised change, peak to trough, time to recover the peak, change in percentage
+        points, how often at or below a level, the last time above a level.
 
         Referenced against:
         - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
@@ -217,6 +203,18 @@ class SignificanceEconometrics:
         - Each series uses its own history, so a series that starts later has a shorter one.
         - The latest value is the last observation up to the end date, which can be older than the
           end date for a series published with a lag; Latest Date says which it is.
+        - Through the Toolkit it measures the prices of the tickers ("the highest close since"); with
+          Econometrics(data=...) any series, such as the interest rates, inflation or unemployment of Economics and
+          the yield curves of FixedIncome.
+        - The changes are relative to the absolute first value, peak or trough, so a rise from a negative value is
+          positive, and they are NaN when that value is zero. When the Econometrics data takes differences as its
+          changes, every change, the Largest Drawdown included, is a difference in the unit of the series instead
+          (percentage points for a rate: a 10-year yield from 5.29% to 4.94% is -0.0035), and the Multiple Since Start
+          and Annualised Change are NaN.
+        - A value within 1e-9 times max(1, |y|) of a value y it is compared with (the level, the latest value or the
+          peak to recover) counts as equal to it, so an inflation rate that reaches the model as 3.7 / 100 =
+          0.037000000000000005 is at the level 0.037 and not above it.
+        - Related measures: get_move_significance, get_window_change_by_year, get_streaks.
 
         As an example:
 
@@ -314,44 +312,35 @@ class SignificanceEconometrics:
         the date of the last move at least as large in the same direction ("the largest one-day
         rise since").
 
-        A return only says how far a price moved, not whether that is a lot for the asset: a 3%
-        day is ordinary for a volatile growth stock and exceptional for a utility or an index.
-        Dividing the change by the volatility of the changes before it (the "sigma" of a move)
-        makes moves comparable across series and calm or turbulent markets, the percentile says
-        how many earlier moves were smaller, and "largest since" gives the familiar headline
-        ("the biggest one-day fall since March 2020"). Through the Toolkit the changes are the
-        returns of its tickers (total returns from Adj Close, compounded within each period for a
-        period other than daily), and of the benchmark when it is included, so the Toolkit's
-        Econometrics gives the significance of every return. With `Econometrics(data=...)` it
-        measures any series, and when the data takes differences as its changes a yield, rate or
-        spread moves in points, so a rise of the 2-year Treasury yield from 4.56% to 4.73% is a
-        move of 0.0017, measured against the earlier daily moves of the same yield. Where
-        `get_level_significance` asks how unusual a level is, this asks how unusual a change is.
+        The significance of a move is how unusual a change of a series is for that series. A return only says how far
+        a price moved, not whether that is a lot for the asset: a 3% day can be ordinary for a volatile stock and
+        exceptional for a calm one. Dividing the change by the volatility of the changes before it (the
+        "sigma" of a move) makes moves comparable across series and across calm or turbulent markets, and dividing it
+        by the trailing Value at Risk does the same against the size of a bad move. The percentile says how many
+        earlier moves were smaller, and "largest since" gives the familiar headline ("the biggest one-day fall since
+        March 2020"). Where the significance of a level asks how unusual a level is, this asks how unusual a change
+        is.
 
-        The formula is as follows:
+        The formula for the move significance is as follows:
 
         - Volatility Multiple(t) = Change(t) / sigma(t)
         - VaR Multiple(t) = Change(t) / abs(VaR(t))
         - Percentile(t) = (N_smaller(t) + 0.5 * N_equal(t)) / N(t)
 
-        with sigma(t) the standard deviation and VaR(t) the `alpha` quantile of the `window`
-        changes Change(t - `window`), ..., Change(t - 1). N(t) is the number of earlier changes
-        s < t, and N_smaller(t) and N_equal(t) those with an absolute change below and equal to
-        abs(Change(t)). Largest Since(t) is the last s < t with Change(s) <= Change(t) when
-        Change(t) < 0, and with Change(s) >= Change(t) when Change(t) > 0.
+        Where Change(t) is the change of the series in period t, sigma(t) the sample standard deviation (n - 1 degrees
+        of freedom) and VaR(t) the historic Value at Risk, the alpha quantile interpolated linearly, both of the w
+        changes Change(t - w), ..., Change(t - 1). N(t) is the number of earlier changes s < t, and N_smaller(t) and
+        N_equal(t) are those with an absolute change below and equal to abs(Change(t)). Largest Since(t) is the last s
+        < t with Change(s) <= Change(t) when Change(t) < 0, and with Change(s) >= Change(t) when Change(t) > 0.
 
-        The Change is the series' change as the Econometrics data defines it: a percentage change
-        by default, or the difference or the series itself. The volatility σ is the sample
-        standard deviation (n - 1 degrees of freedom) and the quantile is the historic Value at Risk, interpolated
-        linearly. Each measure only uses the changes before the period itself (no look-ahead),
-        and Largest Since compares falls with falls and rises with rises, as a headline does.
-        An earlier change of the same size counts as half in the percentile (the mid-rank, as
-        in `get_level_significance`), so a rate that is unchanged on most days puts an
-        unchanged day in the middle of its ties. The VaR Multiple is NaN when the trailing
-        alpha quantile is zero or positive, as there is no loss to scale the change by.
+        Each measure only uses the changes before the period itself (no look-ahead), and Largest Since compares falls
+        with falls and rises with rises, as a headline does. An earlier change of the same size counts as half in the
+        percentile (the mid-rank), so a rate that is unchanged on most days puts an unchanged day in the middle of its
+        ties. The VaR Multiple is NaN when the trailing alpha quantile is zero or positive, as there is no loss to
+        scale the change by.
 
-        Also known as: sigma move, largest move since, biggest daily rise since, standardized
-        change, yield move significance.
+        Also known as: sigma move, largest move since, biggest daily rise since, standardized change, yield move
+        significance.
 
         Referenced against:
         - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
@@ -389,6 +378,14 @@ class SignificanceEconometrics:
           the start. Choose an early start date for a long history.
         - Each series uses its own history and only the dates it has a value for, so a market
           holiday is not a move of zero.
+        - The Change is the series' change as the Econometrics data defines it: a percentage change by default, or the
+          difference or the series itself. Through the Toolkit the changes are the returns of its tickers (total
+          returns from Adj Close, compounded within each period for a period other than daily), and of the benchmark
+          when it is included. With Econometrics(data=...) it measures any series, and when the data takes differences
+          as its changes a yield, rate or spread moves in points, so a rise of the 2-year Treasury yield from 4.56% to
+          4.73% is a move of 0.0017, measured against the earlier daily moves of the same yield.
+        - w is the window and alpha the quantile of the Value at Risk.
+        - Related measures: get_level_significance.
 
         As an example:
 
@@ -491,32 +488,26 @@ class SignificanceEconometrics:
         February to October, with the rank of every year's change and the last earlier year
         with a change at least as large ("the largest since").
 
-        Where `get_level_significance` measures one window, from the start date to the
-        latest value, this compares the same window across years: "US consumer prices rose
-        3.3% from February to October, the most since 2022" is the Change, Rank and Largest
-        Since of the latest year. Through the Toolkit it measures the prices of the tickers
-        (a seasonal pattern, such as the return from May to October); with
-        `Econometrics(data=...)` any series, such as the consumer price indices of
-        `Economics`.
+        The change over the same window of every year, such as from February to October, compares one stretch of the
+        calendar across years. It answers a headline such as "US consumer prices rose 3.3% from February to October,
+        the most since 2022", which is the Change, Rank and Largest Since of the latest year. Where the significance
+        of a level measures one window, from the start date to the latest value, this compares the same window across
+        years, which also shows a seasonal pattern, such as the return from May to October.
 
-        The formula is as follows:
+        The formula for the window change is as follows:
 
         - Change(y) = (x(`to_month`, y) - x(`from_month`, y)) / abs(x(`from_month`, y))
 
-        Rank (y) is the position of Change(y) among the changes of every year, 1 for the
-        largest, and Largest Since (y) the last year s < y with Change(s) >= Change(y).
+        Where x(m, y) is the value of month m in year y, the last value of the month for a daily series. Rank (y) is
+        the position of Change(y) among the changes of every year, 1 for the largest, and Largest Since (y) the last
+        year s < y with Change(s) >= Change(y), empty (<NA>) when no earlier year had a change as large.
 
-        Where x(m, y) is the value of month m in year y, the last value of the month for a
-        daily series. A window that ends in an earlier month than it starts (November to
-        February) runs into the next year and is labelled by the year it ends; the same
-        month for both gives the change over twelve months. A year without the value of
-        either month has no change, so the current year is empty until its last month is
-        published. Largest Since is empty (<NA>) when no earlier year had a change as large. When
-        the Econometrics data takes differences as its changes, the Change is x(to_month, y) -
-        x(from_month, y), in percentage points for a rate.
+        A window that ends in an earlier month than it starts (November to February) runs into the next year and is
+        labelled by the year it ends; the same month for both gives the change over twelve months. A year without the
+        value of either month has no change, so the current year is empty until its last month is published.
 
-        Also known as: same period each year, seasonal change, year-to-date comparison,
-        change from February to October, largest since, fastest since, seasonality.
+        Also known as: same period each year, seasonal change, year-to-date comparison, change from February to
+        October, largest since, fastest since, seasonality.
 
         Args:
             from_month (int, optional): The month the window starts, 1 (January) to 12
@@ -550,6 +541,11 @@ class SignificanceEconometrics:
           as a year before the start date is not compared.
         - The change uses the levels, so the series should be an index or a price, not a
           rate: the change in an inflation rate is a relative change of a rate.
+        - Through the Toolkit it measures the prices of the tickers; with Econometrics(data=...) any series, such as
+          the consumer price indices of Economics.
+        - When the Econometrics data takes differences as its changes, the Change is x(to_month, y) - x(from_month,
+          y), in percentage points for a rate.
+        - Related measures: get_level_significance.
 
         As an example:
 
@@ -626,27 +622,20 @@ class SignificanceEconometrics:
         run before it, and the longest earlier run of the same sign, or with runs every run of
         the history.
 
-        Where `get_level_significance` measures how unusual the latest level is, this measures
-        how long a series has been on one side of zero, which is the question for inflation,
-        growth and spreads: producer prices that fell year over year for 41 months in a row, a
-        spread between two series that turned positive after three years, or a yield curve
-        that has been inverted since a given month. On the returns it measures the changes
-        instead: a price that rose for eight days in a row, or, when the Econometrics data takes
-        differences as its changes, an unemployment rate that rose for six months in a row.
-        Through the Toolkit it measures the prices of the tickers; with `Econometrics(data=...)`
-        any series, such as the inflation rates of `Economics` or the yield curves of
-        `FixedIncome`.
+        A streak is how long a series has been on one side of zero, or of a level, without a break. It is the question
+        for inflation, growth and spreads: producer prices that fell year over year for 41 months in a row, a spread
+        between two series that turned positive after three years, or a yield curve that has been inverted since a
+        given month. On the changes of a series it counts rises and falls instead: a price that rose for eight days in
+        a row, or an unemployment rate that rose for six months in a row.
 
-        A run is a stretch of consecutive observations with the same sign (positive, negative
-        or zero, or above, below or at a level), counted in observations: months for a monthly
-        series. The current run is the one the latest observation belongs to, the previous run
-        the one just before it and the longest earlier run the longest run of the current sign
-        before the current one (the most recent of them when several are as long). With runs
-        the answer lists every run instead, the most recent last, with the furthest value each
-        reached from the level: every stretch of euro area inflation above 3.7% since 1997, and
-        how high it went.
+        A run is a stretch of consecutive observations with the same sign (positive, negative or zero, or above, below
+        or at a level), counted in observations: months for a monthly series. The current run is the one the latest
+        observation belongs to, the previous run the one just before it and the longest earlier run the longest run of
+        the current sign before the current one (the most recent of them when several are as long). The full list of
+        runs gives every run of the history, the most recent last, with the furthest value each reached from the
+        level: every stretch of euro area inflation above 3.7% since 1997, and how high it went.
 
-        The formula is as follows:
+        The formula for the streaks is as follows:
 
         - Sign(t) = 1 if x(t) - Level > Tolerance
         - Sign(t) = -1 if x(t) - Level < -Tolerance
@@ -654,21 +643,17 @@ class SignificanceEconometrics:
         - Tolerance = 1e-9 * max(1, abs(Level))
         - Run Length = End - Start + 1
 
-        with Level the `level`, 0 without one. A run is a maximal stretch of consecutive t with
-        the same Sign(t) and its length is in observations. The Longest Earlier Run is the
-        longest run with the sign of T that ended before the current one started. The Peak is
-        the highest x(t) over a positive or above-level run, the lowest over a negative or
-        below-level run and the level (0 without one) for a run at it; the Peak Date is the
-        first date of the run the Peak was reached.
+        Where x(t) is the value of a series at date t, T its latest date and Level the level, 0 without one. A run is
+        a maximal stretch of consecutive t with the same Sign(t), and its length is in observations. The Longest
+        Earlier Run is the longest run with the sign of T that ended before the current one started. The Peak is the
+        highest x(t) over a positive or above-level run, the lowest over a negative or below-level run and the level
+        (0 without one) for a run at it; the Peak Date is the first date of the run the Peak was reached.
 
-        Where x(t) is the value of a series at date t and T its latest date. The tolerance
-        makes a value within a rounding error of the level equal to it, so an inflation rate
-        that reaches the model as 3.7 / 100 = 0.037000000000000005 is "At Level" for the
-        level 0.037 and not above it.
+        The tolerance makes a value within a rounding error of the level equal to it, so an inflation rate that
+        reaches the model as 3.7 / 100 = 0.037000000000000005 is "At Level" for the level 0.037 and not above it.
 
-        Also known as: streak, run length, consecutive months, months in a row, how long has
-        it been negative, first positive since, every run above a level, spells, episodes
-        above a threshold, how high did it get.
+        Also known as: streak, run length, consecutive months, months in a row, how long has it been negative, first
+        positive since, every run above a level, spells, episodes above a threshold, how high did it get.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -724,6 +709,12 @@ class SignificanceEconometrics:
         - A value at zero or at the level is a run of its own, so it ends a run above or below.
         - Each series uses its own history, and the latest value is the last observation up to
           the end date, which Latest Date shows.
+        - Through the Toolkit it measures the prices of the tickers, and on the returns their rises and falls; with
+          Econometrics(data=...) any series, such as the inflation rates of Economics or the yield curves of
+          FixedIncome. When the Econometrics data takes differences as its changes, the runs of the changes are rises
+          and falls in the unit of the series.
+        - With runs=True the answer lists every run of the history instead of the current streak.
+        - Related measures: get_level_significance.
 
         As an example:
 

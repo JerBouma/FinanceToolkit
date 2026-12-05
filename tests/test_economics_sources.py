@@ -1480,6 +1480,7 @@ def test_bls_nonfarm_payrolls_are_dated_on_the_first_of_the_month(monkeypatch):
     ("method", "keyless_model"),
     [
         ("get_nonfarm_payrolls", "bls_model"),
+        ("get_household_survey", "bls_model"),
         ("get_initial_jobless_claims", "dol_model"),
         ("get_continuing_jobless_claims", "dol_model"),
         ("get_insured_unemployment_rate", "dol_model"),
@@ -4600,3 +4601,59 @@ def test_gdpnow_is_dated_by_quarter(monkeypatch):
         pd.Period("2026Q4", "Q"),
     ]
     assert nowcast["United States"].tolist() == pytest.approx([0.032721, 0.031036])
+
+
+def test_the_household_survey_names_its_levels(monkeypatch):
+    from financetoolkit.economics.sources import bls_model, fred_model
+
+    def fake_fred(series_ids, start_date, end_date, api_key):
+        index = pd.PeriodIndex(["2026-10-01", "2026-11-01"], freq="D")
+        return pd.DataFrame(
+            {
+                "CLF16OV": [170683.0, 170505.0],
+                "CE16OV": [163615.0, 163637.0],
+                "UNEMPLOY": [7068.0, 6868.0],
+                "LNS15000000": [104999.0, 105294.0],
+            },
+            index=index,
+        )
+
+    monkeypatch.setattr(fred_model, "get_fred_data", fake_fred)
+    payload = {
+        "status": "REQUEST_SUCCEEDED",
+        "Results": {
+            "series": [
+                {
+                    "seriesID": series_id,
+                    "data": [{"year": "2026", "period": "M11", "value": value}],
+                }
+                for series_id, value in (
+                    ("LNS13000000", "6868"),
+                    ("LNS11000000", "170505"),
+                    ("LNS15000000", "105294"),
+                    ("LNS12000000", "163637"),
+                )
+            ]
+        },
+    }
+    monkeypatch.setattr(
+        bls_model, "get_request", lambda url, **kwargs: FakeResponse(payload)
+    )
+
+    from_fred = fred_model.get_household_survey("2026-10-01", "2026-11-30", "key")
+    from_bls = bls_model.get_household_survey()
+
+    levels = ["Labour Force", "Employed", "Unemployed", "Not in Labour Force"]
+    assert list(from_fred.columns) == levels
+    assert list(from_bls.columns) == levels
+    assert from_fred.index.tolist() == [
+        pd.Period("2026-10", "M"),
+        pd.Period("2026-11", "M"),
+    ]
+    pd.testing.assert_frame_equal(
+        from_fred.loc[["2026-11"]], from_bls, check_freq=False, check_dtype=False
+    )
+    # The labour force is the employed plus the unemployed.
+    assert (
+        from_fred["Labour Force"] == from_fred["Employed"] + from_fred["Unemployed"]
+    ).all()

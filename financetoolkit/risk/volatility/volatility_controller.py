@@ -142,7 +142,7 @@ class VolatilityRisk:
 
         The Generalized Autoregressive Conditional Heteroskedasticity Model (GARCH) of Bollerslev (1986) makes the
         variance of a period a weighted sum of a constant, the last squared shock and the last variance, the
-        GARCH(1, 1) that is the workhorse of volatility modelling.
+        GARCH(1, 1).
 
         The formula for the Generalized Autoregressive Conditional Heteroskedasticity Model is as follows:
 
@@ -300,8 +300,8 @@ class VolatilityRisk:
         then shows as a spike of the variance above q_t, and a lasting shift of the risk level as a rise of q_t.
 
         The Fractionally Integrated GARCH (FIGARCH) of Baillie, Bollerslev and Mikkelsen (1996) lets a shock fade
-        hyperbolically rather than by a fixed factor per period, the long memory that the squared returns of most
-        assets show.
+        hyperbolically rather than by a fixed factor per period, the long memory that squared and absolute returns
+        can show (Ding, Granger and Engle, 1993).
 
         The formula for the Fractionally Integrated GARCH starts from the fractional difference (1 - L)^D of Granger
         and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights pi_k decay
@@ -643,16 +643,17 @@ class VolatilityRisk:
         Calculate the GARCH variance forecast (sigma_2): the conditional variance a GARCH model expects for each
         period after the last return, as a volatility shock fades towards its long-run level.
 
-        The model is a GARCH(1, 1), or one of its variants (see `get_garch`): the
-        asymmetric GJR-GARCH(1, 1, 1) and EGARCH(1, 1), IGARCH(1, 1), APARCH(1, 1), the TGARCH, NGARCH, AVGARCH and
-        NAGARCH sub-models of family GARCH, the component GARCH, FIGARCH(1, d, 1) and the realized GARCH, with any of
-        its innovation distributions and mean models.
+        The GARCH variance forecast is the conditional variance that a fitted GARCH model expects for each period after
+        the last return. GARCH (Generalized Autoregressive Conditional Heteroskedasticity) is a stochastic model for time
+        series that captures volatility clusters, used for instance for stock returns and inflation, and generalises the
+        ARCH models. After a shock the forecast fades from the latest variance towards the long-run level of the model,
+        at a speed set by its persistence.
 
-        GARCH (Generalized autoregressive conditional heteroskedasticity) is stochastic model for time series, which is
-        for instance used to model volatility clusters, stock return and inflation. It is a generalisation of the ARCH
-        models.
+        The model is a GARCH(1, 1) or one of its variants: the asymmetric GJR-GARCH(1, 1, 1) and EGARCH(1, 1),
+        IGARCH(1, 1), APARCH(1, 1), the TGARCH, NGARCH, AVGARCH and NAGARCH sub-models of family GARCH, the component
+        GARCH, FIGARCH(1, d, 1) and the realized GARCH, with any of its innovation distributions and mean models.
 
-        The formula for GARCH is as follows:
+        The formula for the GARCH forecast is as follows:
 
         - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (Alpha + Beta)^(h - 1)
         - sigma_L^2 = Omega / (1 - Alpha - Beta)
@@ -674,7 +675,7 @@ class VolatilityRisk:
 
         The formula for APARCH, TGARCH, NGARCH, AVGARCH and NAGARCH is as follows, with s_t = sigma_t^d the power of
         the volatility, d the power of the model (Delta, 1 for TGARCH and AVGARCH, 2 for NAGARCH) and P the
-        persistence (see `get_garch_parameters`):
+        persistence of the model:
 
         - s_{n+h} = Omega + P * s_{n+h-1}
         - sigma_{n+h}^2 = s_{n+h}^(2 / d)
@@ -695,16 +696,16 @@ class VolatilityRisk:
         - ln(sigma_{n+h}^2) = Omega + Gamma * Xi + (Beta + Gamma * Phi) * ln(sigma_{n+h-1}^2)
         - sigma_{n+h}^2 = exp(ln(sigma_{n+h}^2))
 
-        Where n is the last observation, h = 1, ..., `forecast_steps` (10 by default) the forecast step,
-        sigma_{n+1}^2 the one-step-ahead variance of the fitted recursion (see `get_garch`) and sigma_L^2 the
-        long-run variance. The leverage term of GJR-GARCH enters at its expectation, Gamma / 2, as a negative
-        shock is as likely as a positive one; the shock terms of EGARCH drop out at their expectation of zero,
-        so its forecast is the exponential of the expected log variance. The other models also take the shock
-        terms at their expectation over the innovation distribution, which makes the recursion of the power of the
-        volatility linear; transforming its forecast back, like the exponential of EGARCH, understates the expected
-        variance somewhat (Jensen's inequality) when the power is not 2. With a skewed distribution the leverage
-        term of GJR-GARCH enters at Gamma * E[z^2 1(z < 0)] instead of Gamma / 2, and EGARCH's shock term at
-        Alpha * (E|z| - √(2 / π)). The mean model only changes the residuals the recursion runs on.
+        Where n is the last observation, h = 1, ..., H the forecast step up to the number of forecast steps H,
+        sigma_{n+1}^2 the one-step-ahead variance of the fitted recursion and sigma_L^2 the long-run variance. The
+        leverage term of GJR-GARCH enters at its expectation, Gamma / 2, as a negative shock is as likely as a
+        positive one; the shock terms of EGARCH drop out at their expectation of zero, so its forecast is the
+        exponential of the expected log variance. The other models also take the shock terms at their expectation over
+        the innovation distribution, which makes the recursion of the power of the volatility linear; transforming its
+        forecast back, like the exponential of EGARCH, understates the expected variance somewhat (Jensen's
+        inequality) when the power is not 2. With a skewed distribution the leverage term of GJR-GARCH enters at Gamma
+        * E[z^2 1(z < 0)] instead of Gamma / 2, and EGARCH's shock term at Alpha * (E|z| - √(2 / π)). The mean model
+        only changes the residuals the recursion runs on.
 
         For more information about the methods, see the following sources:
 
@@ -790,6 +791,8 @@ class VolatilityRisk:
         parameters are converted back (see `get_garch_parameters`).
         - With growth, the method calculates the growth of the forecasted sigma_2 values using
         the specified `lag`.
+        - The number of forecast steps H defaults to 10.
+        - Related measures: get_garch, get_garch_parameters, get_garch_simulation.
 
         As an example:
 
@@ -893,20 +896,20 @@ class VolatilityRisk:
         Calculate the parameters of a GARCH model fitted to the returns: how strongly volatility reacts to a
         shock, how long it lasts and the level it reverts to.
 
-        The model is a GARCH(1, 1), or one of its variants (see `get_garch`), fitted to the historical returns,
-        with the estimated Omega, Alpha and Beta parameters for each asset, with the Gamma of the leverage effect for
-        GJR-GARCH, EGARCH, APARCH, TGARCH and AVGARCH, the power Delta of APARCH and NGARCH, the Shift of AVGARCH and
-        NAGARCH, the Rho and Phi of the long-run component of component GARCH, the Phi, D and Beta of FIGARCH, the
-        Beta, Gamma and measurement equation (Xi, Phi, Tau 1, Tau 2, Sigma U) of the realized GARCH, the parameters
-        of the mean model (Mu, AR(1), MA(1), Lambda, Fractional D) and the Shape and Skew of the innovation
-        distribution. With the diagnostics,
-        it adds the persistence, half-life and unconditional variance of the model, the log-likelihood and
-        information criteria, and the standard and robust standard error of every parameter.
+        GARCH (Generalized Autoregressive Conditional Heteroskedasticity) is a stochastic model for time series that
+        captures volatility clustering. Its parameters say how strongly volatility reacts to a shock, how long the shock
+        lasts and the level the volatility reverts to. A positive Gamma of GJR-GARCH, or a negative Gamma of EGARCH,
+        indicates the presence of a leverage effect (negative shocks raise volatility by more than positive ones of the
+        same size), which symmetric GARCH cannot represent.
 
-        GARCH (Generalized autoregressive conditional heteroskedasticity) is a stochastic model
-        for time series, used to model volatility clustering. A positive Gamma of GJR-GARCH, or a negative
-        Gamma of EGARCH, indicates the presence of a leverage effect (negative shocks raise volatility by
-        more than positive ones of the same size), which symmetric GARCH cannot represent.
+        The model is a GARCH(1, 1), or one of its variants, fitted to the historical returns. Its parameters are Omega,
+        Alpha and Beta, with the Gamma of the leverage effect for GJR-GARCH, EGARCH, APARCH, TGARCH and AVGARCH, the
+        power Delta of APARCH and NGARCH, the Shift of AVGARCH and NAGARCH, the Rho and Phi of the long-run component of
+        component GARCH, the Phi, D and Beta of FIGARCH, the Beta, Gamma and measurement equation (Xi, Phi, Tau 1, Tau 2,
+        Sigma U) of the realized GARCH, the parameters of the mean model (Mu, AR(1), MA(1), Lambda, Fractional D) and the
+        Shape and Skew of the innovation distribution. The diagnostics add the persistence, half-life and unconditional
+        variance of the model, the log-likelihood and information criteria, and the standard and robust standard error
+        of every parameter.
 
         The formula for GARCH is as follows:
 
@@ -920,7 +923,7 @@ class VolatilityRisk:
 
         - ln(sigma_t^2) = Omega + Alpha * (abs(z(t-1)) - sqrt(2 / pi)) + Gamma * z(t-1) + Beta * ln(sigma(t-1)^2)
 
-        The other models follow the recursions of `get_garch`. The formula for the log-likelihood is as follows,
+        The other models follow their own variance recursions. The formula for the log-likelihood is as follows,
         with e_t the residuals of the mean model and f the density of the standardized innovation distribution:
 
         - Log Likelihood = sum(t=1..n, ln(f(z_t)) - ln(sigma_t^2) / 2)
@@ -1011,14 +1014,10 @@ class VolatilityRisk:
         outer product J of the scores of every observation, both by central finite differences; the robust ones
         remain valid when the innovation distribution is misspecified (quasi maximum likelihood).
 
-        Unlike `get_garch` and `get_garch_forecast`, which return a (forecasted) conditional variance
-        path, this method returns the fitted parameters themselves. This is useful when the parameters
-        are needed directly, for example to seed a separate volatility simulation.
 
-        For daily equity returns, the GARCH Alpha is typically between 0.05 and 0.15 and Alpha + Beta (the
-        persistence) between 0.95 and 0.99, meaning a volatility shock fades over weeks rather than
-        days. The long-run variance the model reverts to is Omega / (1 - Alpha - Beta). A fit far
-        outside these ranges is a reason to check the data and the window before using the parameters.
+
+        With Alpha + Beta (the persistence) close to 1, a volatility shock of daily returns fades over weeks rather
+        than days. The long-run variance the model reverts to is Omega / (1 - Alpha - Beta).
 
         For more information about the methods, see the following sources:
 
@@ -1043,6 +1042,10 @@ class VolatilityRisk:
         36(1/2), 149-176.
         - Bollerslev, T. and Wooldridge, J.M. (1992). "Quasi-Maximum Likelihood Estimation and Inference in
         Dynamic Models with Time-Varying Covariances." Econometric Reviews, 11(2), 143-172.
+        - Conrad, C. and Haag, B.R. (2006). "Inequality Constraints in the Fractionally Integrated GARCH Model."
+        Journal of Financial Econometrics, 4(3), 413-449.
+        - Hansen, P.R., Huang, Z. and Shek, H.H. (2012). "Realized GARCH: A Joint Model for Returns and Realized
+        Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
 
 
         Also known as: GARCH weights, GARCH coefficients, conditional variance parameters, GJR-GARCH
@@ -1110,6 +1113,8 @@ class VolatilityRisk:
         prone to unstable, boundary-hugging fits on short return histories, which include quarterly
         data over a few years. Prefer daily or weekly returns. Its fit is a deterministic multi-start search
         that takes far longer than the others, about 45 seconds per ticker of daily returns.
+        - The fitted parameters serve directly, for example to seed a separate volatility simulation, where get_garch
+        and get_garch_forecast give the (forecasted) conditional variance path.
 
         As an example:
 
@@ -1231,21 +1236,22 @@ class VolatilityRisk:
         period as a function of this period's shock, with this period's variance at the unconditional (long-run)
         variance of the model.
 
-        The curve shows how a model lets news move volatility. For GARCH it is a parabola that is symmetric around
-        zero: a fall raises the next variance by as much as a rise of the same size. The asymmetric models
-        (GJR-GARCH, EGARCH, APARCH, TGARCH, AVGARCH and NAGARCH) let it rise more steeply to the left when they find
-        a leverage effect, so bad news raises volatility by more than good news, and the power models bend it into
-        a different shape than a parabola.
+        The news impact curve of Engle and Ng (1993) shows how a GARCH-family model lets news move volatility: the
+        conditional variance of the next period as a function of this period's shock, with this period's variance at the
+        unconditional (long-run) variance of the model. For GARCH it is a parabola that is symmetric around zero: a fall
+        raises the next variance by as much as a rise of the same size. The asymmetric models (GJR-GARCH, EGARCH, APARCH,
+        TGARCH, AVGARCH and NAGARCH) let it rise more steeply to the left when they find a leverage effect, so bad news
+        raises volatility by more than good news, and the power models bend it into a different shape than a parabola.
 
-        The formula is as follows, with the residual e_t = z * sigma and the variance sigma_t^2 = sigma^2 put into
-        the variance recursion of the model (see `get_garch`):
+        The formula for the news impact curve puts the residual e_t = z * sigma and the variance sigma_t^2 = sigma^2
+        into the variance recursion of the model:
 
         - News Impact(z) = sigma(t+1)^2
 
-        Where z is the shock in unconditional standard deviations (-5 to 5 in steps of 0.5) and sigma^2 the
-        unconditional variance of the model (see `get_garch_parameters`). The long-run component of component GARCH
-        is also set to sigma^2. IGARCH and FIGARCH (with D > 0) have no unconditional variance, so their curve is
-        NaN; the curve of EGARCH is taken at exp(Omega / (1 - Beta)), the exponential of its long-run log variance.
+        Where z is the shock in unconditional standard deviations and sigma^2 the unconditional variance of the model.
+        The long-run component of component GARCH is also set to sigma^2. IGARCH and FIGARCH (with D > 0) have no
+        unconditional variance, so their curve is NaN; the curve of EGARCH is taken at exp(Omega / (1 - Beta)), the
+        exponential of its long-run log variance.
 
         The formula for the realized GARCH, whose shock moves the next log variance through its measurement
         equation (Hansen, Huang and Shek, 2012), is as follows:
@@ -1253,10 +1259,12 @@ class VolatilityRisk:
         - News Impact(z) = exp(ln(sigma^2) + Gamma * (Tau_1 * z + Tau_2 * (z^2 - 1)))
         - sigma^2 = exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi))
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Engle, R.F. and Ng, V.K. (1993). "Measuring and Testing the Impact of News on Volatility." The Journal
         of Finance, 48(5), 1749-1778.
+        - Hansen, P.R., Huang, Z. and Shek, H.H. (2012). "Realized GARCH: A Joint Model for Returns and Realized
+        Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
 
         Also known as: news impact, leverage effect curve, asymmetric volatility response.
 
@@ -1294,6 +1302,8 @@ class VolatilityRisk:
         - The variance is that of a single period of the chosen `period`; its square root is the volatility.
         - A fit with a persistence of at least 1 - 10^-6 is treated as integrated, as IGARCH, so its curve is NaN:
           its unconditional variance Omega / (1 - P) is unbounded as the persistence P approaches 1.
+        - The shocks z run from -5 to 5 in steps of 0.5.
+        - Related measures: get_garch, get_garch_parameters.
 
         As an example:
 
@@ -1392,20 +1402,20 @@ class VolatilityRisk:
         Calculate a GARCH simulation of each asset: the spread of the returns (or the conditional volatility)
         a GARCH-family model fitted to its returns expects for the periods after the last return.
 
-        The paths are summarized per period: the mean and the 5th, 25th, 50th, 75th and 95th percentiles.
+        A GARCH simulation draws many paths of the returns (or the conditional volatility) that a GARCH-family model
+        fitted to the returns of an asset expects for the periods after the last return. Unlike the GARCH variance
+        forecast, which gives the expected variance, the simulation shows the whole spread of outcomes the model implies,
+        including the fat tails and skewness of the innovation distribution and the way a large shock raises the
+        volatility of the periods after it. The percentiles of the cumulative return give a GARCH-based Value at Risk
+        over the horizon.
 
-        Unlike `get_garch_forecast`, which gives the expected variance, the simulation shows the whole spread of
-        outcomes the model implies, including the fat tails and skewness of the innovation distribution and the
-        way a large shock raises the volatility of the periods after it. The percentiles of the cumulative return
-        give a GARCH-based Value at Risk over the horizon.
-
-        The formula is as follows, for h = 1, ..., `forecast_steps`:
+        The formula for the GARCH simulation is as follows, for every forecast step h:
 
         - e_{n+h} = sigma_{n+h} * z_{n+h}
         - r_{n+h} = Mean_{n+h} + e_{n+h}
 
         Where n is the last return, sigma_{n+1}^2 the one-step-ahead variance of the fitted model, sigma_{n+h+1}^2
-        follows from the variance recursion of the model (see `get_garch`), z is drawn from the fitted innovation
+        follows from the variance recursion of the model, z is drawn from the fitted innovation
         distribution and Mean_{n+h} = 0, Mu, Mu + AR(1) * r_{n+h-1} + MA(1) * e_{n+h-1} or
         Mu + Lambda * sigma_{n+h} by the mean model (the last return and residual start the ARMA mean; the ARFIMA
         mean continues its fractional difference over every return). FIGARCH continues its sum over the squared
@@ -1420,9 +1430,9 @@ class VolatilityRisk:
         - z*_t drawn with replacement from the standardized residuals z_t of the fit (and, for the realized
           GARCH, the measurement error of the same day)
         - a series r*_1, ..., r*_n as long as the returns simulated from the fitted parameters with those draws,
-          starting after the last return, and the model fitted to it again, `bootstrap_fits` times
-        - every refitted model filters the actual returns to its own sigma_(n+1)^2 and simulates `simulations` /
-          `bootstrap_fits` of the paths from there with the resampled z*
+          starting after the last return, and the model fitted to it again, once for every bootstrap fit
+        - every refitted model filters the actual returns to its own sigma_(n+1)^2 and simulates an equal share of
+          the paths from there with the resampled z*
         - no bootstrap fits (0) keeps the fitted parameters and only resamples the residuals (the partial bootstrap)
 
         The spread of the first period's volatility then shows the parameter uncertainty, which a simulation
@@ -1484,6 +1494,8 @@ class VolatilityRisk:
         - Every bootstrap refit is a local search from the fitted parameters (with the multi-start search when it
           starts or ends on a bound), about 0.5 seconds for GARCH(1, 1) on ten years of daily returns, several
           seconds for FIGARCH, the realized GARCH and the ARFIMA mean.
+        - The paths are summarized per period: the mean and the 5th, 25th, 50th, 75th and 95th percentiles.
+        - Related measures: get_garch_forecast, get_garch.
 
         As an example:
 
@@ -1583,52 +1595,38 @@ class VolatilityRisk:
         Calculate the Volatility: how much the returns of an investment portfolio or asset fluctuate in each
         period, from the daily prices.
 
-        Volatility measures the amount of dispersion or variability in returns. It is the
-        square root of the Variance. A higher Volatility indicates greater variability, while
-        a lower Volatility suggests that returns are closer to the mean.
+        Volatility measures the amount of dispersion or variability in returns: it is the square root of the Variance. A
+        higher Volatility indicates greater variability, while a lower Volatility suggests that returns are closer to the
+        mean.
 
-        By default this is the close-to-close Volatility, i.e. the standard deviation of the
-        daily returns. One of five range-based estimators can be used
-        instead, each of which uses more of the day's price action than just the close and is
-        therefore more statistically efficient (i.e. needs fewer observations to reach the
-        same precision), at the cost of additional assumptions about how prices move:
+        The close-to-close Volatility is the standard deviation of the daily returns. The range-based estimators use
+        more of the day's price action than just the close and are therefore more statistically efficient (they need
+        fewer observations to reach the same precision), at the cost of additional assumptions about how prices move:
 
-        - Parkinson — uses the daily trading range (High vs Low) rather than the
-        close-to-close return, assuming prices follow a continuous geometric Brownian motion
-        with no drift and no overnight jumps.
-        - Garman-Klass — extends Parkinson by also incorporating the Open and Close, which
-        allows it to account for the opening jump and makes it more efficient still (assuming,
-        as Parkinson does, no drift and no overnight jumps beyond the modeled open).
-        - Rogers-Satchell — drift-independent, meaning it remains unbiased even when the
-        underlying asset has a non-zero expected return over the period, at the cost of still
-        assuming no overnight jumps.
-        - Yang-Zhang — a weighted combination of the overnight (close-to-open) Variance,
-        the open-to-close Variance and the Rogers-Satchell Variance. It is both
-        drift-independent and accounts for overnight jumps, which makes it the most
-        statistically efficient of the range-based estimators implemented here.
-        - Garman-Klass Yang-Zhang — Garman-Klass with the squared overnight (close-to-open)
-        return of Yang and Zhang added, so it accounts for overnight jumps while keeping the
-        Garman-Klass term for the session (still assuming no drift).
+        - Parkinson: uses the daily trading range (High vs Low) rather than the close-to-close return, assuming prices
+        follow a continuous geometric Brownian motion with no drift and no overnight jumps.
+        - Garman-Klass: extends Parkinson by also incorporating the Open and Close, which allows it to account for the
+        opening jump and makes it more efficient still (assuming, as Parkinson does, no drift and no overnight jumps
+        beyond the modeled open).
+        - Rogers-Satchell: drift-independent, meaning it remains unbiased even when the underlying asset has a non-zero
+        expected return over the period, at the cost of still assuming no overnight jumps.
+        - Yang-Zhang: a weighted combination of the overnight (close-to-open) Variance, the open-to-close Variance and
+        the Rogers-Satchell Variance. It is both drift-independent and accounts for overnight jumps, which makes it the
+        most statistically efficient of these range-based estimators.
+        - Garman-Klass Yang-Zhang: Garman-Klass with the squared overnight (close-to-open) return of Yang and Zhang added,
+        so it accounts for overnight jumps while keeping the Garman-Klass term for the session (still assuming no drift).
 
-        The compounded Volatility keeps the close-to-close returns but scales them differently: rather than
-        the square root of time, it gives the standard deviation of the period's return when the
-        daily returns compound, the exact value for independent daily returns with the measured
-        mean and variance. It exceeds the close-to-close Volatility when the returns are large
-        (a cryptocurrency's yearly Volatility) and barely differs for small ones.
+        The compounded Volatility keeps the close-to-close returns but scales them differently: rather than the square
+        root of time, it gives the standard deviation of the period's return when the daily returns compound, the exact
+        value for independent daily returns with the measured mean and variance. It exceeds the close-to-close
+        Volatility when the returns are large (a cryptocurrency's yearly Volatility) and barely differs for small ones.
 
         The formula for the close-to-close Volatility is as follows:
 
         - Volatility = std(Daily Return) * sqrt(Trading Days per Period)
 
         Where std is the sample standard deviation (with n - 1 in the denominator) of the daily returns within the
-        period and the trading days per period are
-        252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly). A ticker with returns on weekends,
-        such as a cryptocurrency, has a return on every calendar day and uses 365 days a year instead (365 / 52
-        weekly), so its Volatility is not understated against the stocks. The range-based estimators take the square
-        root of a daily variance and scale it the same way, with H, L, O and C the daily High, Low, Open and Close,
-        C(t-1) the previous Close, mean the average and var the sample variance (with n - 1 in the denominator) over
-        the n days in the period, and the compounded Volatility uses the daily returns r directly, with g their
-        geometric mean and P the trading days per period.
+        period, scaled to the period by the trading days per period.
 
         The formula for the range-based and the compounded Volatility is as follows:
 
@@ -1641,8 +1639,10 @@ class VolatilityRisk:
         - Compounded Volatility = sqrt((var(r) + (1 + g)^2)^P - (1 + g)^(2 * P))
         - g = prod(i=1..n, 1 + r_i)^(1 / n) - 1
 
-        With `rolling`, the result is the sample standard deviation of the last `rolling` returns of the
-        chosen period itself, without scaling.
+        Where H, L, O and C are the daily High, Low, Open and Close, C(t-1) the previous Close, mean the average and var
+        the sample variance (with n - 1 in the denominator) over the n days in the period. The range-based estimators
+        take the square root of a daily variance and scale it as the close-to-close Volatility does, and the compounded
+        Volatility uses the daily returns r directly, with g their geometric mean and P the trading days per period.
 
         Also known as: standard deviation of returns. The range-based estimators are also known
         as Parkinson's range-based or high-low Volatility, Garman-Klass range-based Volatility,
@@ -1709,6 +1709,12 @@ class VolatilityRisk:
         - With growth, the method calculates the growth of Volatility values using the specified `lag`.
         - backtesting.py (Zach Lûster) applies the compounded Volatility to the daily returns of a whole backtest
         with 252 (or 365) days, and TTR scales the range-based estimators by a fixed number of days per year.
+        - The close-to-close Volatility is the default. The trading days per period are 252 / 52 (weekly), 252 / 12
+        (monthly), 252 / 4 (quarterly) or 252 (yearly). A ticker with returns on weekends, such as a cryptocurrency,
+        has a return on every calendar day and uses 365 days a year instead (365 / 52 weekly), so its Volatility is not
+        understated against the stocks.
+        - With rolling, the result is the sample standard deviation of the last rolling returns of the chosen period
+        itself, without scaling.
 
         As an example:
 
@@ -1829,30 +1835,27 @@ class VolatilityRisk:
         Calculate the Corsi (2009) Heterogeneous Autoregressive Realized Volatility (HAR-RV) forecast: the daily
         Realized Variance each asset is expected to have next, from its daily, weekly and monthly averages.
 
-        Volatility clustering happens across multiple, overlapping time horizons at
-        once. HAR-RV captures this cheaply -- without the numerical optimization a
-        GARCH-family fit requires (see `get_garch`) -- by regressing future daily
-        Realized Variance on trailing daily, weekly and monthly average Realized
-        Variance components. The daily Realized Variance itself can be constructed in
-        several ways: the simplest is the squared daily return, while
-        the OHLC range-based estimators (see `get_volatility`, which offers the same
-        estimators) use the daily
-        (pre-period-aggregation) term behind each of those estimators instead,
-        which is more statistically efficient since it uses the daily trading range
-        rather than only the close-to-close move.
+        The Heterogeneous Autoregressive Realized Volatility (HAR-RV) model of Corsi (2009) forecasts the daily Realized
+        Variance of an asset from its daily, weekly and monthly averages. Volatility clustering happens across multiple,
+        overlapping time horizons at once, and HAR-RV captures this cheaply, without the numerical optimization a
+        GARCH-family fit requires, by regressing future daily Realized Variance on trailing daily, weekly and monthly
+        average Realized Variance components.
 
-        The formula is as follows (with the squared return, a weekly window of 5 days, a monthly window of 22 days
-        and a horizon of 1 day):
+        The daily Realized Variance itself can be constructed in several ways. The simplest is the squared daily
+        return, while the OHLC range-based estimators of the Volatility use the daily term behind each of those
+        estimators instead (before it is aggregated over a period), which is more statistically efficient since it uses
+        the daily trading range rather than only the close-to-close move.
+
+        The formula for the HAR-RV forecast is as follows:
 
         - RV_t = Return_t^2
         - RV_W = sum(k=0..4, RV(t-k)) / 5
         - RV_M = sum(k=0..21, RV(t-k)) / 22
         - RV Forecast = b_0 + b_d * RV_t + b_w * RV_W + b_m * RV_M
 
-        Where RV_W and RV_M are the weekly and monthly averages, b_0, b_d, b_w and b_m are estimated once by
-        ordinary least squares over each asset's full history, and the RV Forecast, the forecast of RV(t+1), is
-        shown at date t. The range-based estimators replace RV_t with
-        the daily Parkinson, Garman-Klass or Rogers-Satchell variance term (see `get_volatility`).
+        Where RV_t is the Realized Variance of day t, RV_W and RV_M are the weekly and monthly averages and b_0, b_d,
+        b_w and b_m are estimated by ordinary least squares. The range-based estimators replace RV_t with the daily
+        Parkinson, Garman-Klass or Rogers-Satchell variance term.
 
         For more information about the method, see the following paper:
 
@@ -1896,6 +1899,11 @@ class VolatilityRisk:
         asset in the Toolkit instance.
         - With growth, the method calculates the growth of the HAR-RV forecast values
         using the specified `lag`.
+        - The formula shows the squared return, a weekly window of 5 days, a monthly window of 22 days and a horizon of
+        1 day.
+        - The coefficients are estimated once over each asset's full history, and the RV Forecast, the forecast of
+        RV(t+1), is shown at date t.
+        - Related measures: get_volatility, get_garch.
 
         In the example below, the last row is the forecast for the first trading day after the end date,
         which has not been observed yet.
@@ -2031,18 +2039,18 @@ class VolatilityRisk:
 
         The realized variance sums the squared intraday returns of a day and converges to its integrated variance
         plus its squared jumps as the bars get shorter (Andersen, Bollerslev, Diebold and Labys, 2003). It measures
-        each day's volatility on its own, where the close-to-close Volatility (see `get_volatility`) needs many days.
+        each day's volatility on its own, where the close-to-close Volatility needs many days.
 
         - Realized Variance and Realized Volatility: the sum of the squared intraday returns and its square root.
         - Positive and Negative Semivariance: the part of the realized variance from the rises and from the falls
-          (Barndorff-Nielsen, Kinnebrock and Shephard, 2010). The downside semivariance tells most about the
-          volatility to come.
+          (Barndorff-Nielsen, Kinnebrock and Shephard, 2010). In their study the downside semivariance told most
+          about the volatility to come.
         - Bipower Variation: the integrated variance without the jumps, from the products of neighbouring absolute
           returns, as a single jump only enters next to an ordinary return (Barndorff-Nielsen and Shephard, 2004).
-        - Jump Variation: the part of the realized variance the bipower variation leaves out. See `get_jump_test`
-          for whether it is significant.
+        - Jump Variation: the part of the realized variance the bipower variation leaves out. The jump test shows
+          whether it is significant.
 
-        The formula is as follows, with r_j the M intraday log returns of a day:
+        The formula for the Realized Variance is as follows, with r_j the M intraday log returns of a day:
 
         - r_1 = ln(Close_1 / Open_1)
         - r_j = ln(Close_j / Close_{j-1})
@@ -2149,14 +2157,14 @@ class VolatilityRisk:
         Calculate the jump test of every day from its intraday returns: whether the price jumped within the day,
         from how far its realized variance exceeds its bipower variation.
 
-        Without jumps the realized variance and the bipower variation (see `get_realized_variance`) estimate the
-        same integrated variance, and their relative gap is asymptotically normal (Barndorff-Nielsen and Shephard,
-        2006). The test uses the ratio statistic with the tripower quarticity, bounded below as in the formula,
-        which Huang and Tauchen (2005) found to keep its size best on finite samples. A day with a significant
-        statistic has its jump variation as its jump component (Andersen, Bollerslev and Diebold, 2007), such as
-        the day of an earnings announcement or a macroeconomic release.
+        A jump test asks whether the price of an asset jumped within a day. Without jumps the realized variance and
+        the bipower variation estimate the same integrated variance, and their relative gap is asymptotically normal
+        (Barndorff-Nielsen and Shephard, 2006). The test uses the ratio statistic with the tripower quarticity,
+        bounded below as in the formula, which Huang and Tauchen (2005) found to keep its size best on finite samples.
+        A day with a significant statistic has its jump variation as its jump component (Andersen, Bollerslev and
+        Diebold, 2007), such as the day of an earnings announcement or a macroeconomic release.
 
-        The formula is as follows, with M the number of intraday returns of the day:
+        The formula for the jump test is as follows, with M the number of intraday returns of the day:
 
         - Relative Jump = (Realized Variance - Bipower Variation) / Realized Variance
         - Tripower Quarticity = M * mu_q^(-3) * (M / (M - 2)) * sum(j=3..M, abs(r_j)^(4 / 3) * abs(r_{j-1})^(4 / 3) *
@@ -2168,9 +2176,9 @@ class VolatilityRisk:
         - Significant Jump Variation = 0 if Z Statistic <= Phi_inv(1 - alpha)
         - where mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
 
-        Where r_j are the intraday log returns and the Realized Variance and Bipower Variation those of
-        `get_realized_variance`, Phi is the standard normal distribution and Phi_inv its quantile, so the p-value
-        is one-sided (the z-Statistic and p-Value of the result), and mu_q = E|Z|^(4/3) of a standard normal Z.
+        Where r_j are the intraday log returns, the Realized Variance and Bipower Variation those of the day, alpha the
+        significance level, Phi the standard normal distribution and Phi_inv its quantile, so the p-value is one-sided,
+        and mu_q = E|Z|^(4/3) of a standard normal Z.
         The tripower quarticity estimates the integrated quarticity, which sets the variance of the statistic.
 
         For more information, see the following papers:
@@ -2205,6 +2213,8 @@ class VolatilityRisk:
         - A day without movement or with fewer than three returns has no statistic.
         - Testing many days flags about alpha of the days without a jump by chance; Andersen, Bollerslev and
           Diebold (2007) use alpha = 0.001 for that reason.
+        - Z Statistic and P Value are the z-Statistic and p-Value of the result.
+        - Related measures: get_realized_variance.
 
         As an example:
 
@@ -2272,20 +2282,16 @@ class VolatilityRisk:
         Calculate the Excess Volatility: how much the returns of an investment portfolio or asset above the risk
         free rate fluctuate in each period.
 
-        Excess Volatility is the Volatility of the Excess Return, i.e. the daily return minus
-        the risk free rate, scaled to the given period in the same way as the Volatility.
+        Excess Volatility is the Volatility of the Excess Return, the daily return minus the risk free rate, scaled to
+        the given period in the same way as the Volatility. It measures how much the returns above the risk free rate
+        fluctuate, the risk that the Sharpe ratio sets the excess return against.
 
-        The formula is as follows:
+        The formula for the Excess Volatility is as follows:
 
         - Excess Volatility = std(Daily Return - Daily Risk Free Rate) * sqrt(Trading Days per Period)
 
-        Where std is the sample standard deviation (with n - 1 in the denominator) over the days within the period,
-        the annualized risk free rate is converted to the rate earned with each return (a trading day of it, 1 / 252
-        of a year, or for a ticker that trades on weekends the calendar days since its previous return, on 365 days a
-        year), and the trading days per period are 252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252
-        (yearly), or 365 days a year for a ticker with returns on weekends. With `rolling`, the result is the sample
-        standard deviation of the last `rolling` excess returns of the chosen period itself, without scaling, with the
-        risk free rate compounded over the dates in each period on which the ticker has a return.
+        Where std is the sample standard deviation (with n - 1 in the denominator) over the days within the period and
+        the Daily Risk Free Rate is the annualized risk free rate converted to the rate earned with each return.
 
         Also known as: standard deviation of excess returns.
 
@@ -2329,6 +2335,13 @@ class VolatilityRisk:
         - The risk-free rate is often represented by the return of a risk-free investment, such as a Treasury bond.
         - With growth, the method calculates the growth of Excess Volatility values using
         the specified `lag`.
+        - The risk free rate earned with each return is a trading day of it, 1 / 252 of a year, or for a ticker that
+        trades on weekends the calendar days since its previous return, on 365 days a year. The trading days per
+        period are 252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly), or 365 days a year for
+        a ticker with returns on weekends.
+        - With rolling, the result is the sample standard deviation of the last rolling excess returns of the chosen
+        period itself, without scaling, with the risk free rate compounded over the dates in each period on which the
+        ticker has a return.
 
         As an example:
 
@@ -2418,20 +2431,20 @@ class VolatilityRisk:
         volatility of the overall return distribution. It underlies risk-adjusted
         return measures such as the Sortino Ratio and the Omega Ratio.
 
-        The formula is as follows:
+        The formula for the Downside Deviation is as follows:
 
         - Downside Deviation = sqrt(sum(t=1..n, min(Return_t - MAR, 0)^2) / n)
 
-        Where n is the number of all returns, so returns above the MAR count as a shortfall of zero rather than
-        being left out.
+        Where MAR is the minimum acceptable return and n the number of all returns, so returns above the MAR count as a
+        shortfall of zero rather than being left out.
 
         With the mean as the minimum acceptable return it is the Semi-Deviation of Markowitz (1959), the dispersion
-        below each sample's own mean:
+        below each sample's own mean. The formula for the Semi-Deviation is as follows:
 
         - Semi Deviation = sqrt(sum(t=1..n, min(Return_t - Mean, 0)^2) / (n - 1))
 
-        Divided by n - 1, as the sample variance is, since the mean is estimated from the same returns. Its
-        square is the semi-variance.
+        Where Mean is the average return and the sum is divided by n - 1, as the sample variance is, since the mean is
+        estimated from the same returns. Its square is the semi-variance.
 
         For more information, see the following sources:
 
@@ -2593,15 +2606,15 @@ class VolatilityRisk:
         The Upside Deviation is the mirror image of the Downside Deviation: it measures the dispersion of
         the returns above a minimum acceptable return (MAR), the volatility an investor welcomes. Next to the
         Downside Deviation it shows whether an asset's volatility comes from its gains or from its losses,
-        and their ratio is the Variability Skewness (`get_volatility_skewness`).
+        and their ratio is the Variability Skewness.
 
-        The formula is as follows:
+        The formula for the Upside Deviation is as follows:
 
         - Upside Deviation = sqrt(sum(t=1..n, max(Return_t - MAR, 0)^2) / n)
 
-        Where n is the number of all returns, so returns below the MAR count as zero rather than being left
-        out. Its square is the upside variance and the upper partial moment of order 1 the upside potential
-        (`get_partial_moment` on the upper side).
+        Where MAR is the minimum acceptable return and n the number of all returns, so returns below the MAR count as
+        zero rather than being left out. Its square is the upside variance, and the upper partial moment of order 1 is
+        the upside potential.
 
         For more information, see the following sources:
 
@@ -2655,6 +2668,7 @@ class VolatilityRisk:
         - With growth, the method calculates the growth of the Upside Deviation values using the
         specified `lag`.
         - The result agrees with the upside risk of PerformanceAnalytics' UpsideRisk over all returns.
+        - Related measures: get_downside_deviation, get_volatility_skewness, get_partial_moment.
 
         As an example:
 
@@ -2730,15 +2744,14 @@ class VolatilityRisk:
         the asymmetry of the return distribution without the third moment, which a single extreme return
         can dominate.
 
-        The formula is as follows:
+        The formula for the Volatility Skewness is as follows:
 
         - Volatility Skewness = sum(t=1..n, max(Return_t - MAR, 0)^2) / sum(t=1..n, max(MAR - Return_t, 0)^2)
         - Variability Skewness = sqrt(Volatility Skewness)
 
-        Where the sums run over all n returns of the sample, so it is the upside variance over the downside
-        variance, both divided by the number of all returns, and the Variability Skewness equals the Upside
-        Deviation over the Downside Deviation. A sample without a return below the MAR gives
-        NaN.
+        Where MAR is the minimum acceptable return and the sums run over all n returns of the sample, so it is the
+        upside variance over the downside variance, both divided by the number of all returns, and the Variability
+        Skewness equals the Upside Deviation over the Downside Deviation.
 
         For more information, see the following sources:
 
@@ -2795,6 +2808,8 @@ class VolatilityRisk:
         specified `lag`.
         - The result agrees with the volatility and variability statistics of PerformanceAnalytics'
         VolatilitySkewness.
+        - A sample without a return below the MAR gives NaN.
+        - Related measures: get_upside_deviation, get_downside_deviation.
 
         As an example:
 
@@ -2857,23 +2872,20 @@ class VolatilityRisk:
         Calculate the exponentially weighted moving average (EWMA) Volatility: how volatile the daily returns of
         an investment portfolio or asset are now, weighing recent returns most, following RiskMetrics.
 
-        Unlike a fixed-window rolling Volatility, EWMA Volatility weights recent
-        observations more heavily than older ones, so it reacts faster to changes in the
-        underlying volatility regime. It is a simpler, more interpretable alternative to a
-        full GARCH fit.
+        The exponentially weighted moving average (EWMA) Volatility of RiskMetrics weighs recent returns more heavily
+        than older ones. Unlike a fixed-window rolling Volatility, it reacts faster to changes in the underlying
+        volatility regime, and it is a simpler, more interpretable alternative to a full GARCH fit.
 
-        The formula is as follows:
+        The formula for the EWMA Volatility is as follows:
 
         - EWMA Variance = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1)^2
         - EWMA Volatility = sqrt(EWMA Variance)
 
-        Where lambda is 0.94 by default and Return(t-1) the previous daily return, so the value on a day only
-        uses the returns before it. The recursion starts from the first squared return.
+        Where lambda is the decay factor and Return(t-1) the previous daily return, so the value on a day only uses the
+        returns before it.
 
-        With the RiskMetrics decay factor of 0.94, about 70% of the weight sits on the last 20 trading
-        days, so EWMA Volatility reacts within days to a market shock and falls back almost as quickly.
-        The values are daily; multiply them by the square root of 252 (365 for a ticker that trades on
-        weekends) for an annualized figure comparable with the yearly `get_volatility`.
+        With the RiskMetrics decay factor of 0.94, about 70% of the weight sits on the last 20 trading days, so EWMA
+        Volatility reacts within days to a market shock and falls back almost as quickly.
 
         Also known as: RiskMetrics volatility, exponentially weighted volatility.
 
@@ -2917,6 +2929,9 @@ class VolatilityRisk:
         - arch's EWMAVariance runs the same recursion but starts it from a backcast of the first
         returns, while this one starts from the first squared return, so the two differ by
         lambda^t times the difference of their starting values and agree once that has decayed.
+        - lambda is 0.94 by default, and the recursion starts from the first squared return.
+        - The values are daily; multiply them by the square root of 252 (365 for a ticker that trades on weekends) for
+        an annualized figure comparable with the yearly get_volatility.
 
         As an example:
 

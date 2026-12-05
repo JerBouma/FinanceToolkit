@@ -135,33 +135,36 @@ class InflationFixedIncome(MarketsFixedIncome):
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the zero-coupon and year-on-year inflation swap rates the government bond
+        Calculate the zero-coupon and year-on-year inflation swap rates the government bond
         market implies: the inflation the market expects, as the fair fixed rates of swaps
         on US CPI-U inflation (from Treasury and TIPS yields) or euro area HICP inflation
         excluding tobacco (from nominal and inflation-linked German federal securities).
 
-        A zero-coupon inflation swap pays the growth of the price index over its life against
-        a fixed rate compounded over the same years; a year-on-year swap pays each year's
-        inflation against a fixed rate every year. With nominal and real zero-coupon curves,
-        the forward index of maturity T is I(0) * P_real(T) / P_nominal(T) (Jarrow and
-        Yildirim, 2003), so the zero-coupon swap rate is the zero-coupon breakeven inflation
-        rate and the year-on-year swap rate the discount-weighted average of the forward
-        year-on-year rates (Kerkhof, 2005; Brigo and Mercurio, 2006, ch. 15).
+        An inflation swap exchanges the inflation of a price index for a fixed rate. A zero-coupon
+        inflation swap pays the growth of the price index over its life against a fixed rate
+        compounded over the same years; a year-on-year swap pays each year's inflation against a
+        fixed rate every year. The fair fixed rates are the inflation the market expects, and the
+        government bond market implies them: for US CPI-U inflation through the Treasury and TIPS
+        yields, for euro area HICP inflation excluding tobacco through the nominal and
+        inflation-linked German federal securities.
 
-        The formula is as follows:
+        With nominal and real zero-coupon curves, the forward index of maturity T is I(0) *
+        P_real(T) / P_nominal(T) (Jarrow and Yildirim, 2003). The zero-coupon swap rate is then the
+        zero-coupon breakeven inflation rate, and the year-on-year swap rate the discount-weighted
+        average of the forward year-on-year rates (Kerkhof, 2005; Brigo and Mercurio, 2006, ch. 15).
+
+        The formula for the inflation swap rates is as follows:
 
         - K(T) = (1 + n(T)) / (1 + r(T)) - 1
         - f_i = (1 + K(i))^i / (1 + K(i - 1))^(i - 1) - 1
         - Year on Year Inflation Swap Rate = sum(i=1..T, P(i) * f_i) / sum(i=1..T, P(i))
 
-        where K(T) is the zero-coupon inflation swap rate, f_i the forward year-on-year rate, n(T) and r(T) are the
+        Where K(T) is the zero-coupon inflation swap rate, f_i the forward year-on-year rate, n(T) and r(T) are the
         annually compounded nominal and real zero-coupon rates of maturity T and P(i) = (1 + n(i))^(-i) the nominal
-        discount factor. The nominal zero rates are bootstrapped from the government par yield curve (see
-        `get_zero_coupon_curve`), the real ones from the real par yields of the inflation-linked bonds with their
-        coupons (twice a year for TIPS, once for German inflation-linked German federal securities), held at the
-        shortest quoted real yield before its maturity. Every rate is annually compounded. The year-on-year rates
-        carry no convexity adjustment, which needs the volatilities of real and nominal rates: it is a few basis
-        points up to ten years.
+        discount factor. Every rate is annually compounded.
+
+        The year-on-year rates carry no convexity adjustment, which needs the volatilities of real and nominal
+        rates: it is a few basis points up to ten years.
 
         Referenced against:
         - QuantLib, ZeroCouponInflationSwap.fairRate: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_inflation_swap.html
@@ -202,6 +205,11 @@ class InflationFixedIncome(MarketsFixedIncome):
           of inflation.
         - The index of the swaps is observed with the lag of the bonds (three months for TIPS
           and inflation-linked German federal securities).
+        - The nominal zero rates are bootstrapped from the government par yield curve (as in
+          get_zero_coupon_curve), the real ones from the real par yields of the inflation-linked bonds with their
+          coupons (twice a year for TIPS, once for inflation-linked German federal securities), held at the
+          shortest quoted real yield before its maturity.
+        - Related measures: get_zero_coupon_curve, get_forward_inflation_index.
 
         As an example:
 
@@ -289,19 +297,21 @@ class InflationFixedIncome(MarketsFixedIncome):
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the forward US consumer price index (CPI-U, not seasonally adjusted) of
+        Calculate the forward US consumer price index (CPI-U, not seasonally adjusted) of
         every coming month: the price level the inflation swap rates the Treasury and TIPS
         curves imply, with the monthly seasonality of the CPI.
 
-        The zero-coupon inflation swap rates fix the growth of the index over whole years
-        (see `get_inflation_swap_rate`). Between them, prices rise faster in some months than
-        in others, so each month's forward index is moved by its seasonal factor relative to
-        that of the base month (Belgrade, Benhamou and Koehler, 2004; Kerkhof, 2005). The
-        seasonal factors are estimated from the CPI history: the average log change of each
-        calendar month above the average of all months, accumulated over the year and scaled
-        so that the twelve factors multiply to 1.
+        The forward inflation index is the price level the market expects for each coming month. For
+        the US consumer price index (CPI-U, not seasonally adjusted) it follows from the inflation swap
+        rates the Treasury and TIPS curves imply, which fix the growth of the index over whole years.
 
-        The formula is as follows:
+        Within a year, prices rise faster in some months than in others, so each month's forward index
+        is moved by its seasonal factor relative to that of the base month (Belgrade, Benhamou and
+        Koehler, 2004; Kerkhof, 2005). The seasonal factors are estimated from the CPI history: the
+        average log change of each calendar month above the average of all months, accumulated over the
+        year and scaled so that the twelve factors multiply to 1.
+
+        The formula for the forward inflation index is as follows:
 
         - I(m) = I(0) * (1 + K(m / 12))^(m / 12) * S_M / S_B
         - K(T) = (1 + n(T)) / (1 + r(T)) - 1
@@ -309,15 +319,11 @@ class InflationFixedIncome(MarketsFixedIncome):
         - C_k = sum(j=1..k, s_j)
         - S_k = exp(C_k - sum(j=1..12, C_j) / 12)
 
-        where Mean_k is the mean over the months of calendar month k, so the twelve S_k multiply
-        to 1, S_M is the seasonal factor of the calendar month of m, S_B that of the base month,
-        I(0) is the CPI of the base month, m the months after it, K the annually
-        compounded zero-coupon inflation swap rate (interpolated linearly between whole
-        years), n and r the annually compounded nominal and real zero rates of the Treasury
-        and TIPS curves and S the seasonal factors (all 1 without seasonality). The base month
-        is the third month before the date's month, the CPI the reference CPI of TIPS starts
-        from on the first of the month (31 CFR 356), so the breakevens price the inflation from
-        it on.
+        Where I(0) is the CPI of the base month, m the months after it, K the annually compounded
+        zero-coupon inflation swap rate (interpolated linearly between whole years), n and r the annually
+        compounded nominal and real zero rates of the Treasury and TIPS curves, Mean_k the mean over the
+        months of calendar month k and S the seasonal factors (all 1 without seasonality), with S_M that
+        of the calendar month of m and S_B that of the base month.
 
         Referenced against:
         - QuantLib, ZeroInflationIndex: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_inflation_index.html
@@ -358,6 +364,9 @@ class InflationFixedIncome(MarketsFixedIncome):
         - Without a FRED API key the seasonality is estimated on the CPI the BLS returns
           (about three years before the base month), which is logged.
         - The swap rates are breakevens of government bonds, see `get_inflation_swap_rate`.
+        - The base month is the third month before the date's month, the CPI the reference CPI of TIPS starts
+          from on the first of the month (31 CFR 356), so the breakevens price the inflation from it on.
+        - Related measures: get_inflation_swap_rate.
 
         As an example:
 

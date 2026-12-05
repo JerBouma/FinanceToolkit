@@ -70,31 +70,34 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calibrates the Vasicek and Cox-Ingersoll-Ross (CIR) short-rate models to the history
+        Calibrate the Vasicek and Cox-Ingersoll-Ross (CIR) short-rate models to the history
         of a country's short-term government bond yield: how fast the rate reverts to its
         long-run mean and how volatile it is, with the zero-coupon curve each model implies
         next to today's.
 
-        Short-rate models describe how the interest rate moves, pulled back to a long-run
-        mean b at a speed a with a volatility σ:
+        Short-rate models describe how the interest rate moves over time. The rate is pulled
+        back to a long-run mean b at a speed a, and moves randomly around it with a volatility
+        σ. The two classic equilibrium models differ in how that volatility behaves:
 
             - Vasicek (1977): dr = a (b - r) dt + σ dW
             - CIR (1985): dr = a (b - r) dt + σ √r dW
 
-        In CIR the volatility shrinks as the rate approaches zero, so the rate stays
-        positive when 2ab ≥ σ² (the Feller condition, Feller 1951, reported as the Feller
-        Ratio 2ab / σ², which meets it at 1 or more) and can otherwise touch zero; in
-        Vasicek it can turn negative. The models describe a continuously compounded short
-        rate, so the yields are converted to continuous compounding first (US bill yields
-        from their bond-equivalent quote). Both give bond prices, and so a full
-        zero-coupon curve, in closed form. The parameters are estimated by regressing the
-        change of the rate on its level over the period (CIR on the changes scaled by the
-        square root of the rate, which needs a rate above zero throughout). The half-life is
-        the time it takes to close half the gap to the long-run mean, ln(2) / a.
+        In the Vasicek model the volatility is constant, so the rate can turn negative. In CIR
+        the volatility shrinks as the rate approaches zero, so the rate stays positive when
+        2ab ≥ σ² (the Feller condition, Feller 1951, reported as the Feller Ratio 2ab / σ²,
+        which meets it at 1 or more) and can otherwise touch zero. Both give bond prices, and
+        so a full zero-coupon curve, in closed form. The half-life is the time it takes to
+        close half the gap to the long-run mean, ln(2) / a.
 
-        A model calibrated to the history does not reproduce today's curve, which is what
-        the comparison with the market shows; the Hull-White model of
-        `get_short_rate_simulation` adds a time-varying mean that does.
+        The models describe a continuously compounded short rate, so the yields are converted
+        to continuous compounding first (US bill yields from their bond-equivalent quote). The
+        parameters are estimated by regressing the change of the rate on its level over the
+        period (CIR on the changes scaled by the square root of the rate, which needs a rate
+        above zero throughout).
+
+        A model calibrated to the history does not reproduce today's curve, which is what the
+        comparison with the market shows. The Hull-White model adds a time-varying mean that
+        does.
 
         For more information, see the following papers:
 
@@ -124,6 +127,9 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
             Long-Run Mean, the Volatility, the Current Rate, the Half-Life in years and (CIR
             only) the Feller Ratio, then the zero-coupon rate per maturity (continuously compounded), with the market's
             zero-coupon rates in the Market column.
+
+        Notes:
+        - Related measures: get_short_rate_simulation (the Hull-White model), get_swaption_price.
 
         As an example:
 
@@ -239,38 +245,36 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Simulates the future path of a country's short-term interest rate with the
+        Simulate the future path of a country's short-term interest rate with the
         Hull-White, Vasicek or Cox-Ingersoll-Ross model: the distribution of the rate per
         step, the mean and the 5th, 25th, 50th, 75th and 95th percentiles of the paths.
 
-        Simulated rate paths value interest rate derivatives and path-dependent products
-        (such as mortgages with prepayment), and stress the interest income of a balance
-        sheet.
+        A short-rate simulation draws many possible future paths of the interest rate from a
+        short-rate model. Simulated rate paths value interest rate derivatives and
+        path-dependent products (such as mortgages with prepayment), and stress the interest
+        income of a balance sheet.
 
         The speed of mean reversion and the volatility are calibrated to the history of the
-        rate, see `get_short_rate_model`. In the Vasicek and CIR models the rate is pulled
-        to the long-run mean of that history. The Hull-White (1990) model replaces it with a
-        mean that varies over time and follows from today's zero-coupon curve, so that the
-        model reproduces the discount factors of that curve (its expected short rate lies
-        above the forward rate by the convexity term σ² (1 - e^(-at))² / (2a²)):
+        rate. In the Vasicek and CIR models the rate is pulled to the long-run mean of that
+        history. The Hull-White (1990) model replaces it with a mean that varies over time and
+        follows from today's zero-coupon curve, so that the model reproduces the discount
+        factors of that curve (its expected short rate lies above the forward rate by the
+        convexity term σ² (1 - e^(-at))² / (2a²)):
 
             dr = [θ(t) - a r] dt + σ dW,  θ(t) = ∂f/∂t + a f(t) + σ² (1 - e^(-2at)) / (2a)
 
-        with f the instantaneous forward rate. The paths start at today's rate and are
-        simulated with an Euler scheme (CIR's are kept at or above zero) or, with the
-        exact scheme, by drawing the rate at the end of every step from its exact
-        distribution given the rate at the start: normal for Vasicek and Hull-White
-        (r' = r e^(-aΔ) + m (1 - e^(-aΔ)) + σ √((1 - e^(-2aΔ)) / (2a)) Z, with m the mean of
-        the step) and a scaled non-central chi-squared for CIR (Glasserman, 2003, Monte Carlo
-        Methods in Financial Engineering, sections 3.3 and 3.4). The exact scheme has no
-        discretization error at any step size, and its CIR rate stays at or above zero
-        without being cut off, which matters most when the Feller ratio of
-        `get_short_rate_model` is below 1.
+        Where f is the instantaneous forward rate.
 
-        The simulated short rates are continuously compounded, the rate these models describe:
-        the quoted yield of the short_rate maturity is converted from its quote convention
-        (for US bills the bond-equivalent yield) and the zero-coupon curve of the Hull-White
-        mean from annual compounding.
+        The paths start at today's rate and are simulated with an Euler scheme (CIR's are kept
+        at or above zero) or, with the exact scheme, by drawing the rate at the end of every
+        step from its exact distribution given the rate at the start: normal for Vasicek and
+        Hull-White (r' = r e^(-aΔ) + m (1 - e^(-aΔ)) + σ √((1 - e^(-2aΔ)) / (2a)) Z, with m the
+        mean of the step) and a scaled non-central chi-squared for CIR (Glasserman, 2003, Monte
+        Carlo Methods in Financial Engineering, sections 3.3 and 3.4). The exact scheme has no
+        discretization error at any step size, and its CIR rate stays at or above zero without
+        being cut off, which matters most when the Feller ratio is below 1.
+
+        The simulated short rates are continuously compounded, the rate these models describe.
 
         For more information, see the following paper:
 
@@ -308,6 +312,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         Returns:
             pd.DataFrame: The Mean and the percentiles of the simulated rate (as decimals),
             indexed by the time in years.
+
+        Notes:
+        - The speed of mean reversion and the volatility are those of get_short_rate_model, as is the Feller ratio.
+        - The quoted yield of the short rate maturity is converted from its quote convention (for US bills the
+          bond-equivalent yield) and the zero-coupon curve of the Hull-White mean from annual compounding.
+        - Related measures: get_short_rate_model.
 
         As an example:
 
@@ -432,15 +442,15 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         exercise: str = "european",
     ):
         """
-        Calculates the prices of European or Bermudan swaptions for a grid of expiries and
+        Calculate the prices of European or Bermudan swaptions for a grid of expiries and
         swap tenors in a one-factor short-rate model fitted to today's government
         zero-coupon curve: what the right to enter an interest rate swap at the option's
         expiry is worth.
 
-        A payer swaption is the right to pay the fixed rate (it gains when rates rise), a
-        receiver swaption the right to receive it. Without a strike every swaption is at the
-        money: struck at the forward swap rate of its expiry and tenor on the same curve
-        (`get_swap_rate` on the government curve, starting at the expiry).
+        A swaption is the right to enter an interest rate swap at the option's expiry. A payer
+        swaption is the right to pay the fixed rate (it gains when rates rise), a receiver
+        swaption the right to receive it. Without a strike every swaption is at the money:
+        struck at the forward swap rate of its expiry and tenor on the same curve.
 
         Two models reproduce the curve and so price at-the-money swaptions consistently:
 
@@ -451,23 +461,21 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
               curve, so the volatility grows with the level of rates
 
         The speed of mean reversion a and the volatility σ (and for CIR++ the long-run mean
-        b) are calibrated to the history of the short_rate yield between the start and end
-        date, see `get_short_rate_model`; CIR++ starts its process at today's short rate.
-        The price follows from Jamshidian's (1989) decomposition: at expiry the payer
-        swaption is a put on a coupon bond paying the fixed rate, which in a one-factor model
-        splits into puts on its zero-coupon bonds, each priced in closed form (see
-        `short_rate_model.get_swaption` and `get_zero_coupon_bond_option`).
+        b) are calibrated to the history of the short-term yield between the start and end
+        date; CIR++ starts its process at today's short rate. The price follows from
+        Jamshidian's (1989) decomposition: at expiry the payer swaption is a put on a coupon
+        bond paying the fixed rate, which in a one-factor model splits into puts on its
+        zero-coupon bonds, each priced in closed form.
 
-        A Bermudan swaption (Hull-White only) can also be exercised on
-        every fixed payment date after the expiry, into the rest of a swap that ends at the
-        expiry plus the tenor (co-terminal, "10 non-call 1"). It has no closed form and is
-        valued on a Hull-White trinomial tree fitted exactly to the zero curve with the
-        two-stage procedure of Hull and White (1994), with at most 1/50 of a year between
-        two dates of the tree, comparing at every exercise date the value of the swap with
-        the value of waiting (see `trinomial_tree_model.get_bermudan_swaption`). It is worth
-        at least the European swaption of the same expiry, tenor and strike.
+        A Bermudan swaption (Hull-White only) can also be exercised on every fixed payment date
+        after the expiry, into the rest of a swap that ends at the expiry plus the tenor
+        (co-terminal, "10 non-call 1"). It has no closed form and is valued on a Hull-White
+        trinomial tree fitted exactly to the zero curve with the two-stage procedure of Hull and
+        White (1994), with at most 1/50 of a year between two dates of the tree, comparing at
+        every exercise date the value of the swap with the value of waiting. It is worth at least
+        the European swaption of the same expiry, tenor and strike.
 
-        The formula is as follows:
+        The formula for the swaption price is as follows:
 
         - c_i = K * tau_i
         - sum(i=1..n, c_i * P(T, T_i, x_star)) = 1
@@ -478,20 +486,18 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         - Payer Exercise Value = 1 - B(T_k)
         - Receiver Exercise Value = B(T_k) - 1
 
-        where 1 is added to the last coupon c_n on the date T_n and x_star is the state x*
-        that solves the second line. The last three lines are the Bermudan swaption on the
-        tree: Option Next is the option's value on the next date of the tree, the exercise
-        value counts on the exercise dates T_0 = T, T_1 to T_{n-1}, and B(T_k) is the value on
-        the tree of the coupon bond's payments after T_k. Here T is the expiry, T_i the fixed
-        payment dates every 1 / fixed_frequency years after it, tau_i = 1 / fixed_frequency, K
-        the strike, P(T, T_i, x) the bond price at expiry in state x of the model and ZBP and ZBC the zero-coupon bond
-        puts and calls of the model. The price is per 1 of notional (0.01 is 1% of the notional).
+        Where T is the expiry, T_i the fixed payment dates every 1 / m years after it, with m the
+        number of fixed payments a year, tau_i = 1 / m, K the strike, P(T, T_i, x) the bond price at
+        expiry in state x of the model and ZBP and ZBC the zero-coupon bond puts and calls of the
+        model. 1 is added to the last coupon c_n on the date T_n and x_star is the state x* that
+        solves the second line. The last three lines are the Bermudan swaption on the tree: Option
+        Next is the option's value on the next date of the tree, the exercise value counts on the
+        exercise dates T_0 = T, T_1 to T_{n-1}, and B(T_k) is the value on the tree of the coupon
+        bond's payments after T_k. The price is per 1 of notional (0.01 is 1% of the notional).
 
-        The short rate and the model parameters are continuously compounded (the yield is
-        converted from its quote convention, as in `get_short_rate_model`). The zero-coupon
-        curve is that of the end date, bootstrapped from the par yields and annually
-        compounded, and the strike is a nominal annual rate paid fixed_frequency times a year,
-        with no day count. The calibration uses the history up to the end date only.
+        The short rate and the model parameters are continuously compounded. The zero-coupon
+        curve is annually compounded, and the strike is a nominal annual rate paid m times a
+        year, with no day count.
 
         For more information, see the following sources:
 
@@ -502,7 +508,6 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         - Brigo, D. and Mercurio, F. (2001). "A Deterministic-Shift Extension of Analytically
           Tractable and Time-Homogeneous Short-Rate Models." Finance and Stochastics, 5(3),
           369-387.
-
         - Hull, J. and White, A. (1994). "Numerical Procedures for Implementing Term
           Structure Models I: Single-Factor Models." Journal of Derivatives, 2(1), 7-16.
 
@@ -551,6 +556,13 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         - CIR++ needs a rate above zero throughout the calibration period (see
           `get_short_rate_model`), and the Feller Ratio there shows whether its process stays
           away from zero.
+        - The at-the-money strike is the forward swap rate of get_swap_rate on the government curve, starting at the
+          expiry, and the number of fixed payments a year m is fixed_frequency.
+        - The calibration is that of get_short_rate_model, on the history of the short_rate yield up to the end date
+          only, with the yield converted from its quote convention.
+        - The zero-coupon curve is that of the end date, bootstrapped from the par yields.
+        - The closed-form prices are those of short_rate_model.get_swaption and get_zero_coupon_bond_option, the
+          Bermudan swaption that of trinomial_tree_model.get_bermudan_swaption.
 
         As an example:
 

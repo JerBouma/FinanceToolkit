@@ -57,6 +57,10 @@ CONVERTED_FUNCTIONS = {
     "get_sharpe_ratio_difference_test",
     "get_momentum",
     "get_appraisal_ratio",
+    "get_duration",
+    "get_nelson_siegel_svensson",
+    "get_term_premium",
+    "get_fitted_bond_curve",
 }
 
 # Functions whose options are settings of one measure rather than measures of their own.

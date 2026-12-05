@@ -49,6 +49,14 @@ CONVERTED_FUNCTIONS = {
     "get_binary_choice_regression",
     "get_entropy",
     "get_spectral_density",
+    "get_beta",
+    "get_alpha",
+    "get_sharpe_ratio",
+    "get_sortino_ratio",
+    "get_market_timing_model",
+    "get_sharpe_ratio_difference_test",
+    "get_momentum",
+    "get_appraisal_ratio",
 }
 
 # Functions whose options are settings of one measure rather than measures of their own.

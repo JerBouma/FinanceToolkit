@@ -725,84 +725,108 @@ class VolatilityOptions:
         raw SVI curve (Gatheral 2004) per expiry, an SSVI surface (Gatheral and Jacquier
         2014) across all expiries at once, or a SABR smile (Hagan et al. 2002) per expiry.
 
-        A single per-expiry smile only tells you the shape of the market's volatility skew
-        at that one maturity. Stitching several calibrated slices together instead gives a
-        full surface, which is what is needed to price/interpolate options at maturities or
-        strikes that don't trade directly, and to check for term-structure inconsistencies
-        (see Notes).
+        The implied volatility of listed options differs by strike and by expiration: the smile, or skew, of one
+        expiry and the term structure across expiries. The market quotes it only at the strikes and expirations that
+        trade, with noise from wide bid-ask spreads, so a parametric model is fitted to the quotes. That gives a smooth
+        surface that prices and interpolates options at strikes and expirations that do not trade, feeds local and
+        stochastic volatility models, and shows where quotes are inconsistent with each other. A useful surface is
+        free of static arbitrage: of butterfly arbitrage, where an option's price would not be convex in the strike,
+        and of calendar-spread arbitrage, where an option of a longer expiry would be worth less than the same option
+        of a shorter one.
 
-        The formula for SVI, fitted per expiry, is as follows:
+        The Stochastic Volatility Inspired Parametrization (SVI) of Gatheral (2004) describes the smile of one expiry
+        with five parameters. Gatheral derived its form from the large-maturity limit of the Heston stochastic
+        volatility model, and its total variance grows linearly in the log strike in both wings, the steepest growth
+        an arbitrage-free smile allows. Gatheral devised it at Merrill Lynch in 1999.
+
+        The formula for the Stochastic Volatility Inspired Parametrization gives the total implied variance w, the
+        implied volatility squared times the time to expiration t in years, at the log-moneyness k = ln(K / F), with K
+        the strike price and F the forward price, F = S * exp((r - q) * t) with S the price of the underlying, r the
+        continuously compounded risk free rate and q the continuously compounded dividend yield:
 
         - w(k) = a + b * (rho * (k - m) + sqrt((k - m)^2 + sigma^2))
+        - Implied Volatility = sqrt(w(k) / t)
 
-        The formula for SSVI is as follows:
+        Where a sets the overall level of the variance, b the slope of the wings, rho between -1 and 1 their
+        asymmetry (a negative rho, the usual equity skew, makes the left wing steeper), m shifts the smile along the
+        log-moneyness and sigma sets how rounded the smile is at its minimum. Each expiry is fitted on its own, which
+        lets the smile follow the quotes closely, but a single slice can carry butterfly arbitrage and two slices can
+        cross, which is calendar-spread arbitrage. The fit keeps the total variance non-negative through Gatheral's
+        condition a + b * sigma * sqrt(1 - rho^2) >= 0.
 
-        - w(k, theta_t) = theta_t / 2 * (1 + rho * phi(theta_t) * k + sqrt((phi(theta_t) * k + rho)^2 + 1 - rho^2))
+        The Surface SVI Parametrization (SSVI) of Gatheral and Jacquier (2014) describes all expiries at once: every
+        slice is an SVI smile whose shape depends only on the at-the-money total variance of its expiry, so three
+        parameters fit the whole surface. Gatheral and Jacquier give conditions on those parameters under which the
+        surface is free of static arbitrage.
+
+        The formula for the Surface SVI Parametrization gives the total implied variance w, the implied volatility
+        squared times the time to expiration t in years, at the log-moneyness k = ln(K / F) of an expiry with
+        at-the-money total variance theta_t, with K the strike price and F the forward price, F = S * exp((r - q) * t)
+        with S the price of the underlying, r the continuously compounded risk free rate and q the continuously
+        compounded dividend yield. The curvature function phi(theta) is the power law of Gatheral and Jacquier:
+
         - phi(theta) = eta / (theta^gamma * (1 + theta)^(1 - gamma))
+        - w(k, theta_t) = theta_t / 2 * (1 + rho * phi(theta_t) * k + sqrt((phi(theta_t) * k + rho)^2 + 1 - rho^2))
+        - Implied Volatility = sqrt(w(k, theta_t) / t)
 
-        The formula for SABR, fitted per expiry, is as follows:
+        Where rho between -1 and 1 sets the skew of every slice, eta the curvature of the smile and gamma how that
+        curvature falls as the at-the-money variance grows with the expiry. The fit takes theta_t from each expiry's
+        at-the-money total variance and keeps eta * (1 + abs(rho)) <= 2 with 0 < gamma <= 1/2, which keeps every
+        slice free of butterfly arbitrage and the surface free of calendar-spread arbitrage when theta_t rises with
+        the expiry. With three parameters for the whole surface it follows each smile less closely than the
+        Stochastic Volatility Inspired Parametrization.
 
+        The SABR Model (Hagan, Kumar, Lesniewski and Woodward, 2002), short for stochastic alpha, beta, rho, lets the
+        forward price follow a process whose volatility is itself random and correlated with it. Hagan et al. expand
+        the implied volatility of a European option in the time to expiration, which gives a closed formula for the
+        smile of one expiry. It is the standard smile model of the interest rate market and a common alternative for
+        equities, and unlike local volatility it moves the smile in the same direction as the forward.
+
+        The formula for the SABR Model gives the implied volatility sigma(K) at the strike price K from the forward
+        price F, F = S * exp((r - q) * T) with S the price of the underlying, r the continuously compounded risk free
+        rate, q the continuously compounded dividend yield and T the time to expiration in years:
+
+        - D = 1 + (1 - beta)^2 / 24 * ln(F / K)^2 + (1 - beta)^4 / 1920 * ln(F / K)^4
+        - z = nu / alpha * (F * K)^((1 - beta) / 2) * ln(F / K)
+        - x(z) = ln((sqrt(1 - 2 * rho * z + z^2) + z - rho) / (1 - rho))
+        - I = (1 - beta)^2 / 24 * alpha^2 / (F * K)^(1 - beta) +
+          rho * beta * nu * alpha / (4 * (F * K)^((1 - beta) / 2)) + (2 - 3 * rho^2) / 24 * nu^2
         - sigma(K) = alpha / ((F * K)^((1 - beta) / 2) * D) * (z / x(z)) * (1 + I * T)
 
-        Where w is the total implied variance (implied volatility squared times the time to
-        expiration t), k the log-moneyness ln(K / F) with K the strike and F the forward
-        price, θ_t the at-the-money total variance of the expiry, φ(θ) the SSVI curvature and D, z, x(z) and I the
-        terms of Hagan et al. (see `sabr_model.get_sabr_volatility`). The implied volatility
-        is sqrt(w(k) / t) for SVI and SSVI.
+        Where alpha is the initial volatility of the forward, beta between 0 and 1 the elasticity that sets the
+        backbone (how the at-the-money volatility moves with the forward, 1 for a lognormal forward), rho the
+        correlation between the forward and its volatility, which sets the skew, and nu the volatility of the
+        volatility, which sets the curvature of the wings. At the money z / x(z) equals 1. The fit fixes beta, sets
+        alpha so that the smile passes through the at-the-money volatility (West, 2005) and fits rho and nu per
+        expiry. The expansion is accurate near the money and for short expirations; far in the wings and for long
+        expirations it can imply a negative density, which is butterfly arbitrage.
 
-        - SVI fits five parameters per expiry and follows each smile closely,
-          but a slice can carry butterfly arbitrage and two slices can cross. The fit keeps
-          the total variance non-negative through Gatheral's condition
-          a + b * sigma * sqrt(1 - rho^2) >= 0.
-        - SSVI takes θ_t from each expiry's at-the-money total variance and
-          fits three parameters, ρ, η and γ, to all expiries together with
-          η * (1 + |ρ|) <= 2 and 0 < γ <= 1/2, which keeps every slice free of butterfly
-          arbitrage and the surface free of calendar-spread arbitrage when θ_t rises with
-          the expiry. It follows each smile less closely than SVI.
-        - SABR fits ρ and ν per expiry with β fixed and α set by
-          the at-the-money volatility (West 2005), the smile model of the rates market and
-          a common alternative for equities.
+        For more information, see the following sources:
 
-        Before fitting, strikes whose market-implied volatility is a statistical outlier
-        relative to its neighbors (a common symptom of a stale or wide-bid/ask illiquid
-        quote) are dropped via a median-absolute-deviation filter, since a single bad quote
-        can otherwise dominate the least-squares fit for that whole expiry. Every fit is
-        bounded and runs from a fixed grid of starting points, so the same quotes always
-        give the same surface.
+        - Stochastic Volatility Inspired Parametrization: Gatheral, J. (2004). "A Parsimonious Arbitrage-Free Implied
+        Volatility Parameterization with Application to the Valuation of Volatility Derivatives." Global Derivatives &
+        Risk Management, Madrid.
+        - Stochastic Volatility Inspired Parametrization, Surface SVI Parametrization: Gatheral, J. and Jacquier, A.
+        (2014). "Arbitrage-Free SVI Volatility Surfaces." Quantitative Finance, 14(1), 59-71.
+        - SABR Model: Hagan, P.S., Kumar, D., Lesniewski, A.S. and Woodward, D.E. (2002). "Managing Smile Risk."
+        Wilmott Magazine, September, 84-108.
+        - SABR Model: West, G. (2005). "Calibration of the SABR Model in Illiquid Markets." Applied Mathematical
+        Finance, 12(4), 371-385.
 
-        The option chains, the price of the underlying quoted with them and the time to
-        expiration (to 16:00 New York time on the expiration date) are live, while the risk
-        free rate and the dividend yield come from the last historical date; a warning is
-        logged when that date lies more than five days before today. The forward price is
-        F = S * e^((r - q) * t) with the continuously compounded rate r and yield q.
-
-        See: Gatheral, J. (2004), "A parsimonious arbitrage-free implied volatility
-        parameterization with application to the valuation of volatility derivatives";
-        Gatheral, J., & Jacquier, A. (2014), "Arbitrage-free SVI volatility surfaces",
-        Quantitative Finance, 14(1), 59-71; Hagan, P. S., Kumar, D., Lesniewski, A. S., &
-        Woodward, D. E. (2002), "Managing smile risk", Wilmott Magazine; West, G. (2005),
-        "Calibration of the SABR model in illiquid markets", Applied Mathematical Finance.
-
-        Also known as: SVI surface, SSVI surface, SABR smile, implied volatility surface.
-
-        Notes:
-            For SVI and SSVI a warning is logged (not raised) if the fitted surface has
-            calendar-spread arbitrage, total implied variance decreasing with time to
-            expiration at some log-moneyness, or butterfly arbitrage, g(k) < 0 for some
-            slice (see `svi_model.check_butterfly_arbitrage`). These reflect inconsistent
-            market quotes or a slice SVI cannot fit without arbitrage, and are only checked,
-            not corrected; SSVI avoids the butterfly arbitrage by construction.
+        Also known as:
+        - Stochastic Volatility Inspired Parametrization: SVI, raw SVI, SVI surface, implied volatility surface
+        - Surface SVI Parametrization: SSVI, SSVI surface, arbitrage-free volatility surface
+        - SABR Model: SABR, SABR smile, SABR volatility, Hagan formula
 
         Referenced against:
-        - QuantLib, sabrVolatility (SABR): https://github.com/lballabio/QuantLib/blob/v1.44/ql/termstructures/volatility/sabr.cpp#L163
-        - FinancePy, volatility_fns.g (butterfly arbitrage): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L247
+        - QuantLib, sabrVolatility (SABR Model): https://github.com/lballabio/QuantLib/blob/v1.44/ql/termstructures/volatility/sabr.cpp#L163
+        - FinancePy, volatility_fns.g (Stochastic Volatility Inspired Parametrization, Surface SVI Parametrization): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L247
 
         Shares similar logic:
-        - QuantLib, SABRInterpolation (SABR): https://www.quantlib.org/reference/class_quant_lib_1_1_s_a_b_r_interpolation.html
-        - FinancePy, SABR (SABR): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/sabr.py#L157
-        - rateslib, IRSabrSmile (SABR): https://rateslib.com/py/en/2.7.x/api/rateslib.volatility.IRSabrSmile.html
-        - FinancePy, volatility_fns.ssvi (SSVI): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L148
-
+        - QuantLib, SABRInterpolation (SABR Model): https://www.quantlib.org/reference/class_quant_lib_1_1_s_a_b_r_interpolation.html
+        - FinancePy, SABR (SABR Model): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/sabr.py#L157
+        - rateslib, IRSabrSmile (SABR Model): https://rateslib.com/py/en/2.7.x/api/rateslib.volatility.IRSabrSmile.html
+        - FinancePy, volatility_fns.ssvi (Surface SVI Parametrization): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L148
         Args:
             expiration_dates (list[str] | None, optional): The expiration dates to
                 fit the surface over. Defaults to None, meaning the first
@@ -826,8 +850,9 @@ class VolatilityOptions:
                 deviations from the median implied volatility beyond which a quote
                 is treated as an outlier and dropped before fitting. Defaults to
                 5.0.
-            method (str, optional): The smile model. Options are: "svi" (raw SVI per expiry), "ssvi"
-                (SSVI across the expiries), "sabr" (SABR per expiry). Defaults to "svi".
+            method (str, optional): The smile model. Options are: "svi" (Stochastic Volatility Inspired
+                Parametrization, raw SVI per expiry), "ssvi" (Surface SVI Parametrization, across the expiries),
+                "sabr" (SABR Model, per expiry). Defaults to "svi".
             sabr_beta (float, optional): The SABR elasticity β between 0 and 1, only used
                 for the SABR method: 1 is a lognormal backbone, the usual choice for equities.
                 Defaults to 1.0.
@@ -847,6 +872,28 @@ class VolatilityOptions:
             years), the forward price and the fitted parameters (a, b, rho, m and sigma for
             SVI; theta, rho, eta and gamma for SSVI; alpha, beta, rho and nu for SABR),
             indexed by (ticker, expiration date).
+
+        Notes:
+        - Before fitting, strikes whose market-implied volatility (see get_implied_volatility) is a statistical
+        outlier relative to its neighbors, a common symptom of a stale or illiquid quote, are dropped with a
+        median-absolute-deviation filter, since a single bad quote can otherwise dominate the least-squares fit of
+        that expiry. Every fit is bounded and runs from a fixed grid of starting points, so the same quotes always give
+        the same surface.
+        - The option chains, the price of the underlying quoted with them and the time to expiration (to 16:00 New
+        York time on the expiration date) are live, while the risk free rate and the dividend yield come from the
+        last historical date; a warning is logged when that date lies more than five days before today. The risk free
+        rate is converted to continuous compounding and the dividend yield is ln(1 + dividend yield).
+        - The Surface SVI Parametrization needs the at-the-money total variance of each expiry, so an expiry whose
+        quotes do not straddle the forward price is left out.
+        - The SABR Model uses the expansion of Hagan et al. with beta set by sabr_beta and alpha the smallest positive
+        root of the cubic of West (2005), see sabr_model.get_sabr_alpha. D, z, x(z) and I are as in
+        sabr_model.get_sabr_volatility.
+        - For the Stochastic Volatility Inspired and Surface SVI Parametrizations a warning is logged (not raised) if
+        the fitted surface has calendar-spread arbitrage, total implied variance decreasing with time to expiration at
+        some log-moneyness, or butterfly arbitrage, g(k) < 0 for some slice (see svi_model.check_butterfly_arbitrage).
+        These reflect inconsistent market quotes or a slice the Stochastic Volatility Inspired Parametrization cannot
+        fit without arbitrage, and are only checked, not corrected; the Surface SVI Parametrization avoids the
+        butterfly arbitrage by construction.
 
         As an example:
 
@@ -1010,47 +1057,48 @@ class VolatilityOptions:
         each price and time that reproduces the SVI or SSVI implied volatility surface
         fitted to the option chains (see `get_volatility_surface`).
 
-        The local volatility σ_loc(K, T) is the volatility, as a function of the price of
-        the underlying and the time, of the only diffusion dS / S = (r - q) dt + σ_loc(S, t) dW
-        that reprices every European option of the surface. Where the implied volatility at a
-        strike is an average of the volatility along the paths to expiration, the local
-        volatility is the instantaneous volatility the market prices for the moment the
-        underlying stands at K at time T. It is the input of local volatility models for
-        pricing path-dependent options consistently with the smile, and it shows the skew
-        more steeply than the implied volatility (about twice as steep near the money).
+        The Dupire Local Volatility (Dupire, 1994) is the volatility, as a function of the price of the underlying and
+        the time, of the only diffusion of the stock price that reprices every European option of an implied
+        volatility surface. Dupire showed that the prices of European options at all strikes and expirations
+        determine that function. Where the implied volatility at a strike is an average of the volatility along the
+        paths to expiration, the local volatility is the instantaneous volatility the market prices for the moment
+        the underlying stands at the strike K at the time T. It is the input of local volatility models, which price
+        path-dependent options consistently with the smile, and it shows the skew more steeply than the implied
+        volatility, about twice as steep near the money. The surface it starts from is either the Stochastic
+        Volatility Inspired Parametrization, fitted per expiry, or the Surface SVI Parametrization, fitted to all
+        expiries at once (see get_volatility_surface); the formula is the same for both.
 
-        The formula is as follows:
+        The formula for the Dupire Local Volatility writes the Dupire equation in the total implied variance w(k, T),
+        the implied volatility squared times the time to expiration T in years, at the log-moneyness k = ln(K / F_T),
+        with F_T the forward price of the expiry, F_T = S * exp((r - q) * T) with S the price of the underlying, r
+        the continuously compounded risk free rate and q the continuously compounded dividend yield. With w_k and
+        w_kk the first and second derivative of w in k, the function g(k) measures how convex the option prices are
+        in the strike:
 
-        - sigma_Loc(k, T)^2 = w_T(k, T) / g(k)
         - g(k) = 1 - k / w * w_k + 1 / 4 * (-1 / 4 - 1 / w + k^2 / w^2) * w_k^2 + 1 / 2 * w_kk
 
-        Where w(k, T) is the total implied variance (implied volatility squared times the time
-        to expiration T) of the fitted surface, k = ln(K / F_T) the log-moneyness with F_T the
-        forward price of the expiry, w_k and w_kk the first and second derivative of w in k and w_T its
-        derivative in T. The derivatives in k are analytic per slice and w_T is
-        taken at fixed k by finite differences between the expiries (three-point for unequal
-        spacing at the inner expiries, one-sided at the first and the last), so the surface
-        needs at least two expiries. The local volatility exists where g(k) > 0 (no butterfly
-        arbitrage) and w_T >= 0 (no calendar-spread arbitrage) and is NaN elsewhere, which
-        SSVI avoids by construction where the at-the-money variance rises with
-        the expiry.
+        The local variance is the derivative w_T of the total variance in T, at a fixed log-moneyness, divided by g:
 
-        The strikes are an evenly spaced grid around the price of the underlying quoted with
-        the chains, from (1 - strike_price_range) to (1 + strike_price_range) times it, the
-        same for every expiry. The forward price is F_T = S * e^((r - q) * T) with the
-        continuously compounded rate r and yield q.
+        - sigma_Loc(k, T)^2 = w_T(k, T) / g(k)
 
-        See: Dupire, B. (1994), "Pricing with a smile", Risk, 7(1), 18-20; Gatheral, J. (2006),
-        "The Volatility Surface: A Practitioner's Guide", Wiley, eq. 1.10; and Gatheral, J., &
-        Jacquier, A. (2014), "Arbitrage-free SVI volatility surfaces", Quantitative Finance,
-        14(1), 59-71.
+        The local volatility exists where g(k) > 0, no butterfly arbitrage, and w_T >= 0, no calendar-spread
+        arbitrage. A local volatility that falls as the strike rises is the skew of the implied volatility in local
+        form. As the local volatility depends on derivatives of the fitted surface, it is sensitive to the fit, and the
+        more so in the wings and between expiries far apart.
+
+        For more information, see the following sources:
+
+        - Dupire Local Volatility: Dupire, B. (1994). "Pricing with a Smile." Risk, 7(1), 18-20.
+        - Dupire Local Volatility: Gatheral, J. (2006). "The Volatility Surface: A Practitioner's Guide." Wiley,
+        equation 1.10.
+        - Dupire Local Volatility: Gatheral, J. and Jacquier, A. (2014). "Arbitrage-Free SVI Volatility Surfaces."
+        Quantitative Finance, 14(1), 59-71.
 
         Referenced against:
         - QuantLib, LocalVolSurface: https://www.quantlib.org/reference/class_quant_lib_1_1_local_vol_surface.html
         - FinancePy, volatility_fns.ssvi_local_varg: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L318
 
-        Also known as: Dupire local volatility, local vol surface.
-
+        Also known as: Dupire local volatility, local vol surface, Dupire equation, local volatility model.
         Args:
             expiration_dates (list[str] | None, optional): The expiration dates to build the
                 surface over, at least two. Defaults to None, meaning the first
@@ -1072,7 +1120,8 @@ class VolatilityOptions:
                 from the median implied volatility beyond which a quote is treated as an
                 outlier and dropped before fitting. Defaults to 5.0.
             method (str, optional): The implied volatility surface to start from. Options are: "svi"
-                (raw SVI per expiry), "ssvi" (SSVI across the expiries). Defaults to "svi".
+                (Stochastic Volatility Inspired Parametrization, raw SVI per expiry), "ssvi" (Surface SVI
+                Parametrization, across the expiries). Defaults to "svi".
             strike_price_range (float, optional): The range of strikes, as a fraction of the
                 price of the underlying in each direction. Defaults to 0.25, from 75% to 125%.
             number_of_strikes (int, optional): The number of strikes in the grid. Defaults to
@@ -1088,6 +1137,17 @@ class VolatilityOptions:
         Returns:
             pd.DataFrame: The local volatility, indexed by (ticker, strike price), with one
             column per expiration date; NaN where the fitted surface has arbitrage.
+
+        Notes:
+        - The implied volatility surface is fitted as in get_volatility_surface. The derivatives in k are analytic per
+        slice and w_T is taken at fixed k by finite differences between the expiries (three-point for unequal spacing
+        at the inner expiries, one-sided at the first and the last), so the surface needs at least two expiries.
+        - The local volatility is NaN where g(k) <= 0 or w_T < 0, which the Surface SVI Parametrization avoids by
+        construction where the at-the-money variance rises with the expiry.
+        - The strikes are an evenly spaced grid around the price of the underlying quoted with the chains, from
+        (1 - strike_price_range) to (1 + strike_price_range) times it, the same for every expiry, and every expiry
+        has its own forward price, so the same strike is another log-moneyness at each expiry.
+        - The risk free rate is converted to continuous compounding and the dividend yield is ln(1 + dividend yield).
 
         As an example:
 

@@ -71,6 +71,11 @@ CONVERTED_FUNCTIONS = {
     "get_economic_value_added",
     "get_unlevered_beta",
     "get_gordon_growth_model",
+    "get_spread_option",
+    "get_binomial_model",
+    "get_american_option",
+    "get_asian_option",
+    "get_volatility_surface",
 }
 
 # Functions whose options are settings of one measure rather than measures of their own.
@@ -82,6 +87,7 @@ ONE_MEASURE = {
     "get_event_filter",
     "get_sample_weights",
     "get_bet_sizes",
+    "get_local_volatility_surface",
 }
 
 

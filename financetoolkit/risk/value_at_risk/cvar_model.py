@@ -328,7 +328,8 @@ def get_cvar_laplace(
 
         return value_at_risk.T
 
-    # For formula see: https://en.wikipedia.org/wiki/Expected_shortfall#Laplace_distribution
+    # Closed form of the Expected Shortfall of the Laplace distribution: Nadarajah, S., Zhang, B. and Chan, S. (2014).
+    # "Estimation Methods for Expected Shortfall." Quantitative Finance, 14(2), 271-291.
 
     # Laplace variance is 2*b**2, so b is fitted to the data's (sample) variance.
     b = np.sqrt(returns.std(ddof=1) ** 2 / 2)
@@ -380,7 +381,7 @@ def get_cvar_logistic(
 
         return value_at_risk.T
 
-    # For formula see: https://en.wikipedia.org/wiki/Expected_shortfall#Logistic_distribution
+    # Closed form of the Expected Shortfall of the logistic distribution: Nadarajah, Zhang and Chan (2014), as above.
 
     # Logistic variance is b**2*pi**2/3, so the scale is fitted to the (sample) variance.
     scale = np.sqrt(3 * returns.std(ddof=1) ** 2 / np.pi**2)

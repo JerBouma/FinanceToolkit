@@ -1209,16 +1209,13 @@ class ValueAtRiskRisk:
         Fit a Generalized Pareto Distribution to the losses above a threshold (Peak-over-Threshold): how heavy
         the tail of each asset's losses is, with the shape and scale behind the Extreme Value Theory VaR.
 
-        By the Pickands-Balkema-de Haan theorem, the losses above a high threshold follow a Generalized Pareto
-        Distribution (GPD) for a wide class of return distributions. The shape xi says how heavy the tail is:
-        above 0 a power-law tail (as Student-t returns, with tail index 1 / xi; daily stock returns typically
-        give 0.1 to 0.4), 0 an exponential tail (as normal returns) and below 0 a tail with a finite end point.
-        The fitted shape and scale give the Extreme Value Theory VaR and CVaR (`get_value_at_risk` and
-        `get_conditional_value_at_risk` with the "evt" method). A shape of 1 or more means the tail has no
-        mean, so the EVT CVaR is NaN. The fit depends on the threshold: `get_mean_excess_function` helps to
-        choose one.
+        The Generalized Pareto Distribution (GPD) describes the losses above a high threshold. By the
+        Pickands-Balkema-de Haan theorem, these losses follow a GPD for a wide class of return distributions, which is
+        the basis of the Peak-over-Threshold method of Extreme Value Theory. The shape xi says how heavy the tail is:
+        above 0 a power-law tail (as Student-t returns, with tail index 1 / xi; daily stock returns typically give 0.1
+        to 0.4), 0 an exponential tail (as normal returns) and below 0 a tail with a finite end point.
 
-        The formula is as follows:
+        The formula for the Generalized Pareto fit is as follows:
 
         - Loss_i = -Return_i
         - y_i = Loss_i - u
@@ -1227,13 +1224,16 @@ class ValueAtRiskRisk:
         - Scale Standard Error = beta * sqrt(2 * (1 + xi) / N_u)
         - Exceedance Probability = N_u / n
 
-        Where y_i are the excesses of every Loss_i > u, the shape xi and the scale beta maximize the sum of
-        ln(f(y_i)), u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
-        `threshold`, N_u the number of losses above u and n the number of returns of the asset. The Maximum
-        Likelihood fit maximizes the profile likelihood in theta = xi / beta (Grimshaw 1993), and the standard
-        errors are the asymptotic ones of Smith (1987), which hold for xi > -0.5 (NaN below). The resulting
-        EVT VaR at a tail probability alpha is u + (beta / xi) * ((alpha / p)^(-xi) - 1) as a loss, with the
-        exponential limit u - beta * ln(alpha / p) at xi = 0.
+        Where Return_i are the returns of the asset, u the threshold, y_i the excesses of every Loss_i > u, f the
+        density of the GPD, N_u the number of losses above u and n the number of returns. The shape xi and the scale
+        beta maximize the sum of ln(f(y_i)): the Maximum Likelihood fit maximizes the profile likelihood in
+        theta = xi / beta (Grimshaw 1993), and the standard errors are the asymptotic ones of Smith (1987), which hold
+        for xi > -0.5 (NaN below).
+
+        The fitted shape and scale give the Extreme Value Theory VaR and CVaR. The EVT VaR at a tail probability alpha is
+        u + (beta / xi) * ((alpha / p)^(-xi) - 1) as a loss, with p the Exceedance Probability and the exponential limit
+        u - beta * ln(alpha / p) at xi = 0. A shape of 1 or more means the tail has no mean, so the EVT CVaR is NaN. The
+        fit depends on the threshold, and the Mean Excess Function helps to choose one.
 
         For more information about the method, see the following sources:
 
@@ -1273,6 +1273,9 @@ class ValueAtRiskRisk:
         Notes:
         - scipy's genpareto.fit with the location fixed at 0 maximizes the same likelihood with a Nelder-Mead
         search; the estimates agree to about four significant digits and its log-likelihood is never higher.
+        - The threshold u is the threshold_percentile percentile of the losses (linear interpolation) or the given
+        threshold.
+        - Related measures: get_value_at_risk, get_conditional_value_at_risk, get_mean_excess_function.
 
         As an example:
 
@@ -1338,19 +1341,22 @@ class ValueAtRiskRisk:
         Calculate the Mean Excess Function of the losses: the average amount by which the losses exceed a
         range of thresholds, the plot used to choose the threshold of a Generalized Pareto fit.
 
-        Above a threshold where the losses follow a Generalized Pareto Distribution, the mean excess is a
-        straight line in the threshold with slope xi / (1 - xi): rising for a heavy (power-law) tail, flat for
-        an exponential tail and falling for a tail with an end point. A good threshold for
-        `get_generalized_pareto_fit` and the Extreme Value Theory VaR is the lowest one above which the line
-        is close to straight; the last points rest on a handful of losses and are noisy.
+        The Mean Excess Function gives, for a range of thresholds, the average amount by which the losses exceed each
+        threshold. Its plot is the standard tool to choose the threshold of a Generalized Pareto fit: above a threshold
+        where the losses follow a Generalized Pareto Distribution, the mean excess is a straight line in the threshold
+        with slope xi / (1 - xi), rising for a heavy (power-law) tail, flat for an exponential tail and falling for a
+        tail with an end point.
 
-        The formula is as follows:
+        The formula for the Mean Excess Function is as follows:
 
         - Loss_i = -Return_i
         - e(u) = sum(i=1..n, max(Loss_i - u, 0)) / N_u
 
-        Where N_u is the number of losses above u, so e(u) is the average excess of those losses, and u is the quantile
-        of each asset's losses at each of `quantiles` (linear interpolation).
+        Where Return_i are the n returns, u the threshold and N_u the number of losses above u, so e(u) is the average
+        excess of those losses.
+
+        A good threshold for the Generalized Pareto fit and the Extreme Value Theory VaR is the lowest one above which the
+        line is close to straight; the last points rest on a handful of losses and are noisy.
 
         For more information about the method, see the following sources:
 
@@ -1376,6 +1382,11 @@ class ValueAtRiskRisk:
         Returns:
             pd.DataFrame: The threshold, the mean excess and the number of exceedances for each quantile,
             with a top-level column per asset.
+
+        Notes:
+        - The thresholds u are the quantiles of each asset's losses at each of the given quantiles (linear
+        interpolation).
+        - Related measures: get_generalized_pareto_fit, get_value_at_risk.
 
         As an example:
 
@@ -1440,32 +1451,32 @@ class ValueAtRiskRisk:
         Calculate the Entropic Value at Risk (EVaR) of an investment portfolio or asset's returns: an upper bound
         on the VaR and CVaR from the Chernoff inequality, the most conservative of the three.
 
-        Entropic Value at Risk (EVaR) is a risk management metric that quantifies upper bound for the value
-        at risk (VaR) and the conditional value at risk (CVaR) over a specified time horizon and confidence
-        level. EVaR is obtained from the Chernoff inequality. It provides insights into the downside risk
-        associated with an investment and helps investors make informed decisions about risk tolerance.
+        The Entropic Value at Risk (EVaR) of Ahmadi-Javid (2012) is an upper bound on the Value at Risk (VaR) and the
+        Conditional Value at Risk (CVaR) at the same confidence level, obtained from the Chernoff inequality. It is the
+        most conservative of the three and, like the CVaR, a coherent risk measure, which helps investors judge the
+        downside risk of an investment and their risk tolerance.
 
-        By default the EVaR is calculated under the assumption that returns are normally distributed, for
-        which the Chernoff bound has a closed form. The historic method uses the empirical moment
-        generating function of the returns instead, so it reflects their skewness and fat tails and always
-        lies between the historical CVaR and the worst return.
+        The EVaR can assume normally distributed returns, for which the Chernoff bound has a closed form. The historic
+        method uses the empirical moment generating function of the returns instead, so it reflects their skewness and
+        fat tails and always lies between the historical CVaR and the worst return.
 
-        The formula is as follows (with the default gaussian method and an alpha of 0.05):
+        The formula for the Entropic Value at Risk with normally distributed returns is as follows:
 
         - EVaR = Mean - Std * sqrt(-2 * ln(alpha))
 
-        Where alpha is the tail probability (0.05 for the 95% confidence level) and Std the sample standard
-        deviation (with n - 1 in the denominator). It is an upper bound of the gaussian VaR and CVaR at the same confidence level.
-        Since it only uses the mean and the standard deviation of the returns, it does not reflect their
-        skewness or fat tails, and at high confidence levels it can be less severe than the historical CVaR
-        of an asset with heavy tails. The formula with the historic method is as follows:
+        Where Mean is the average return, Std the sample standard deviation (with n - 1 in the denominator) and alpha
+        the tail probability (0.05 for the 95% confidence level). It is an upper bound of the gaussian VaR and CVaR at the
+        same confidence level. Since it only uses the mean and the standard deviation of the returns, it does not reflect
+        their skewness or fat tails, and at high confidence levels it can be less severe than the historical CVaR of an
+        asset with heavy tails.
+
+        The formula for the historic Entropic Value at Risk is as follows:
 
         - EVaR = -min(z * ln(mean(exp(-Return_i / z)) / alpha))
 
-        Where the minimum (the infimum) runs over z > 0, z is the risk aversion of the entropic risk measure (see
-        `get_entropic_risk_measure`), the bound is minimized over it numerically (on the logarithm of 1 / z, with
-        scipy's brentq) and the mean runs over the n returns. When the worst return holds a share of the returns of at
-        least alpha (for instance fewer than 20 returns at an alpha of 0.05), the EVaR is that worst return.
+        Where the minimum (the infimum) runs over z > 0, the risk aversion of the entropic risk measure, and the mean
+        runs over the n returns. When the worst return holds a share of the returns of at least alpha (for instance
+        fewer than 20 returns at an alpha of 0.05), the EVaR is that worst return.
 
         For more information about the method, see the following sources:
 
@@ -1519,6 +1530,9 @@ class ValueAtRiskRisk:
         - With growth, the method calculates the growth of EVaR values using the specified `lag`.
         - The historic EVaR agrees with Riskfolio-Lib's EVaR_Hist and skfolio's evar, which report the loss as a
         positive number; the Toolkit keeps the sign of a return, as for the VaR and CVaR.
+        - The gaussian method is the default. The historic bound is minimized over z numerically (on the logarithm
+        of 1 / z, with scipy's brentq).
+        - Related measures: get_entropic_risk_measure, get_entropic_drawdown_at_risk.
 
         As an example:
 
@@ -1588,20 +1602,19 @@ class ValueAtRiskRisk:
         Calculate the Entropic Risk Measure (ERM) of an investment portfolio or asset's returns at a given
         risk aversion: the entropic bound on the tail loss of an investor with that risk aversion.
 
-        The Entropic Risk Measure is the certainty equivalent loss of an investor with exponential utility,
-        shifted by the confidence level: by the Chernoff inequality the loss exceeds it with a probability of
-        at most alpha, whatever the risk aversion z. The Entropic Value at Risk is its smallest value over z
-        (the historic method of `get_entropic_value_at_risk`), so the ERM at any risk aversion is
-        at least as severe as the historic EVaR, and equal to it at the z that minimizes it. A z close to
-        the size of the returns (about 0.01 for daily returns) gives a value near the EVaR; a large z gives
-        a value dominated by z * ln(1 / alpha).
+        The Entropic Risk Measure (ERM) is the certainty equivalent loss of an investor with exponential utility and risk
+        aversion z, shifted by the confidence level: by the Chernoff inequality the loss exceeds it with a probability of
+        at most alpha, whatever the risk aversion. The Entropic Value at Risk is its smallest value over z, so the ERM at
+        any risk aversion is at least as severe as the historic EVaR, and equal to it at the z that minimizes it.
 
-        The formula is as follows (with the default risk aversion of 1 and an alpha of 0.05):
+        The formula for the Entropic Risk Measure is as follows:
 
         - ERM = -z * ln(mean(exp(-Return_i / z)) / alpha)
 
-        Where z is the risk aversion and the mean runs over the returns. The result is a return, negative
-        for a loss, as the VaR, CVaR and EVaR of the Toolkit are.
+        Where z is the risk aversion, alpha the tail probability and the mean runs over the returns Return_i.
+
+        A z close to the size of the returns (about 0.01 for daily returns) gives a value near the EVaR; a large z gives
+        a value dominated by z * ln(1 / alpha).
 
         For more information, see the following sources:
 
@@ -1657,6 +1670,9 @@ class ValueAtRiskRisk:
         - Equals Riskfolio-Lib's Entropic_RM and skfolio's entropic_risk_measure, which report the loss as a
         positive number; the Toolkit keeps the sign of a return. The exponential average is taken in log
         space (logsumexp), so a small risk aversion does not overflow.
+        - The result is a return, negative for a loss, as the VaR, CVaR and EVaR of the Toolkit are.
+        - The default risk aversion is 1 with an alpha of 0.05.
+        - Related measures: get_entropic_value_at_risk.
 
         As an example:
 
@@ -1721,24 +1737,25 @@ class ValueAtRiskRisk:
         Calculate the Higher Moment Coherent Risk (HMCR) of an investment portfolio or asset's returns: a tail
         loss like the CVaR that weighs the deepest losses more, by default the Coherent Second Moment (CSM).
 
-        The Conditional Value at Risk averages the losses beyond a threshold, so a loss twice as deep counts
-        twice. The Higher Moment Coherent Risk measures those losses with a higher moment instead: of order 2
-        it takes the root mean square of the losses beyond the threshold, so a loss twice as deep counts four
-        times inside the square, and the measure reacts more to fat tails than the CVaR does. It stays a
-        coherent risk measure (Krokhmal 2007): it scales with the position, shifts with cash, rewards
-        diversification and rises with the losses, which makes it a portfolio objective (the minimum CSM
-        portfolio) that the variance and the VaR are not.
+        The Higher Moment Coherent Risk (HMCR) of Krokhmal (2007) is a tail loss like the Conditional Value at Risk that
+        weighs the deepest losses more. The CVaR averages the losses beyond a threshold, so a loss twice as deep counts
+        twice. The HMCR measures those losses with a higher moment instead: of order 2, the Coherent Second Moment (CSM),
+        it takes the root mean square of the losses beyond the threshold, so a loss twice as deep counts four times
+        inside the square, and the measure reacts more to fat tails than the CVaR does.
 
-        The formula is as follows (with the default order of 2 and an alpha of 0.05):
+        It stays a coherent risk measure: it scales with the position, shifts with cash, rewards diversification and
+        rises with the losses, which makes it a portfolio objective (the minimum CSM portfolio) that the variance and the
+        VaR are not.
+
+        The formula for the Higher Moment Coherent Risk is as follows:
 
         - Loss = -Return
         - HMCR = min(zeta + (1 / alpha) * mean(max(Loss - zeta, 0)^`order`)^(1 / `order`))
 
-        Where the minimum runs over zeta, a threshold (the minimum is found by bisection on the derivative, which the
-        convexity of the objective makes increasing) and the mean runs over the n returns. With an order of 1 it is the
-        CVaR in the minimization form of Rockafellar and Uryasev (2002). A higher order weighs the deepest losses more,
-        so the HMCR rises with the order towards the worst return. The result is a return, negative for a loss, as the
-        VaR, CVaR and EVaR of the Toolkit are.
+        Where alpha is the tail probability, order the moment, the minimum runs over zeta, a threshold, and the mean runs
+        over the n returns. With an order of 1 it is the CVaR in the minimization form of Rockafellar and Uryasev (2002).
+
+        A higher order weighs the deepest losses more, so the HMCR rises with the order towards the worst return.
 
         For more information, see the following sources:
 
@@ -1799,6 +1816,10 @@ class ValueAtRiskRisk:
         holding less than one return's worth of the moment (for an order of 1, n <= 1 / alpha). For an order of 2
         and an alpha of 0.05 that is any sample of 400 returns or fewer, so within a year of daily returns the CSM is the
         worst day; use the whole history, a rolling window above 400 returns or a larger alpha.
+        - The minimum is found by bisection on the derivative, which the convexity of the objective makes increasing.
+        - The result is a return, negative for a loss, as the VaR, CVaR and EVaR of the Toolkit are.
+        - The default order is 2 with an alpha of 0.05.
+        - Related measures: get_conditional_value_at_risk, get_expected_quadratic_shortfall.
 
         As an example:
 
@@ -1861,24 +1882,26 @@ class ValueAtRiskRisk:
         Calculate the Expected Quadratic Shortfall (EQS) of an investment portfolio or asset's returns: the
         average squared loss in the worst alpha share of the periods.
 
-        Where the Conditional Value at Risk averages the worst alpha share of the returns, the Expected
-        Quadratic Shortfall averages the worst alpha share of the squared losses, so a loss twice as deep counts
-        four times. It is the semi-variance restricted to the tail: gains and small losses do not count. It is
-        convex and rises with the losses, which makes it a portfolio objective that a linear program can
-        minimize, but it is not a coherent risk measure: it is in squared returns, so doubling the position
-        quadruples it, and adding cash does not lower it by that amount. Its square root is the root mean square
-        of the tail losses, on the scale of the returns. For a coherent measure that weighs the tail by its second
-        moment, see `get_higher_moment_coherent_risk` (the Coherent Second Moment).
+        The Expected Quadratic Shortfall (EQS) is the average squared loss in the worst alpha share of the periods. Where
+        the Conditional Value at Risk averages the worst alpha share of the returns, the EQS averages the worst alpha
+        share of the squared losses, so a loss twice as deep counts four times. It is the semi-variance restricted to the
+        tail: gains and small losses do not count.
 
-        The formula is as follows (with the default alpha of 0.05):
+        The EQS is convex and rises with the losses, which makes it a portfolio objective that a linear program can
+        minimize, but it is not a coherent risk measure: it is in squared returns, so doubling the position quadruples
+        it, and adding cash does not lower it by that amount. Its square root is the root mean square of the tail losses,
+        on the scale of the returns. The Coherent Second Moment of the Higher Moment Coherent Risk is a coherent measure
+        that weighs the tail by its second moment.
+
+        The formula for the Expected Quadratic Shortfall is as follows:
 
         - Squared Loss_i = max(-Return_i, 0)^2
         - EQS = min(zeta + sum(i=1..n, max(Squared Loss_i - zeta, 0)) / (n * alpha))
 
-        Where the minimum runs over the threshold zeta and the sum over the n returns. The minimum is the average of the
-        n * alpha largest squared losses, the squared loss at the boundary counted with the fraction of it inside the
-        tail (the Conditional Value at Risk of Rockafellar and Uryasev (2002) applied to the squared losses). The result
-        is positive, in squared returns.
+        Where Return_i are the n returns, alpha the tail probability and the minimum runs over the threshold zeta. The
+        minimum is the average of the n * alpha largest squared losses, the squared loss at the boundary counted with the
+        fraction of it inside the tail (the Conditional Value at Risk of Rockafellar and Uryasev (2002) applied to the
+        squared losses).
 
         For more information, see the following sources:
 
@@ -1930,6 +1953,8 @@ class ValueAtRiskRisk:
         to 6 or more decimals, or take the square root.
         - PortfolioAnalytics' EQS objective squares the positive part of the portfolio returns, the gains, while
         its ES and CSM objectives next to it work on the losses; the Toolkit squares the losses.
+        - The result is positive, in squared returns. The default alpha is 0.05.
+        - Related measures: get_higher_moment_coherent_risk, get_conditional_value_at_risk.
 
         As an example:
 
@@ -2044,29 +2069,29 @@ class ValueAtRiskRisk:
         Calculate the Marginal Value at Risk (Marginal VaR) of each asset in a portfolio: how much the portfolio's
         VaR changes when the weight of that asset rises a little.
 
-        Ordinary VaR (see `get_value_at_risk`) treats each asset in isolation.
-        Marginal VaR instead measures how much the *portfolio's* VaR would change for
-        an infinitesimal increase in a given asset's portfolio weight — i.e. the
-        sensitivity of portfolio risk to each holding, not the risk of the holding on
-        its own.
+        The Marginal Value at Risk (Marginal VaR) of an asset is how much the VaR of a portfolio changes for an
+        infinitesimal increase in the weight of that asset. Ordinary VaR treats each asset in isolation; the Marginal VaR
+        measures the sensitivity of the portfolio's risk to each holding, not the risk of the holding on its own.
 
-        The formula is as follows (with the default historic method):
+        The formula for the Marginal Value at Risk is as follows:
 
         - Portfolio Return = sum(i=1..N, w_i * Return_i)
         - Beta_i = cov(Return_i, Portfolio Return) / var(Portfolio Return)
         - Marginal VaR_i = Beta_i * Portfolio VaR
 
-        Where the weights w_i of the N assets are normalized to sum to 1, the covariance and variance are sample estimates
-        (with n - 1 in the denominator) on the dates all assets have a return (the returns of a date only some of them traded on are
-        compounded into the next date all of them traded on), and Portfolio VaR is the VaR of the portfolio return
-        under the chosen method (see `get_value_at_risk`). The beta-based sensitivity is exact for a zero-mean
-        elliptical distribution and an approximation otherwise; the gaussian method uses the exact
-        derivative instead. The formula for it is as follows, with z_alpha the standard normal quantile at alpha:
+        Where w_i are the weights of the N assets, normalized to sum to 1, the covariance and variance are sample
+        estimates (with n - 1 in the denominator) and Portfolio VaR is the VaR of the portfolio return. The beta-based
+        sensitivity is exact for a zero-mean elliptical distribution and an approximation otherwise; the gaussian method
+        uses the exact derivative instead.
+
+        The formula for the Gaussian Marginal Value at Risk is as follows:
 
         - Gaussian Marginal VaR_i = Mean_i + z_alpha * cov(Return_i, Portfolio Return) / std(Portfolio Return)
 
-        An asset with Beta_i > 1 contributes disproportionately to portfolio risk,
-        while Beta_i < 1 (and especially Beta_i < 0) indicates a diversifying holding.
+        Where Mean_i is the average return of asset i and z_alpha the standard normal quantile at alpha.
+
+        An asset with Beta_i > 1 contributes disproportionately to portfolio risk, while Beta_i < 1 (and especially
+        Beta_i < 0) indicates a diversifying holding.
 
         For more information about the method, see the following sources:
 
@@ -2109,6 +2134,10 @@ class ValueAtRiskRisk:
         - The method retrieves historical return data based on the specified `period` for
         every ticker in the Toolkit instance and computes each asset's Marginal VaR against
         the weighted portfolio built from `weights`.
+        - The returns are those of the dates all assets have a return (the returns of a date only some of them traded
+        on are compounded into the next date all of them traded on), and the Portfolio VaR uses the chosen method of
+        get_value_at_risk, the historic method by default.
+        - Related measures: get_component_value_at_risk, get_value_at_risk.
 
         As an example:
 
@@ -2165,30 +2194,25 @@ class ValueAtRiskRisk:
         Calculate the Component Value at Risk (Component VaR) of each asset in a portfolio: the part of the
         portfolio's VaR that each holding accounts for.
 
-        Component VaR allocates total portfolio VaR across its constituent assets,
-        such that the allocations sum exactly back to the portfolio VaR — an "Euler"
-        (or "fully consistent") risk decomposition.
+        The Component Value at Risk (Component VaR) allocates the VaR of a portfolio across its assets, such that the
+        allocations sum exactly back to the portfolio VaR: an Euler (or fully consistent) risk decomposition. Where the
+        Marginal VaR measures each asset's risk sensitivity, the Component VaR measures its actual contribution in the
+        same units as the portfolio VaR, which makes it directly usable to identify which holdings account for the
+        largest share of portfolio risk.
 
-        The formula is as follows (with the default historic method):
+        The formula for the Component Value at Risk is as follows:
 
         - Component VaR_i = w_i * Marginal VaR_i
         - sum(i=1..N, Component VaR_i) = Portfolio VaR
 
-        Where the weights w_i of the N assets are normalized to sum to 1 and Marginal VaR_i is that of
-        `get_marginal_value_at_risk`: Beta_i * Portfolio VaR by default, or the exact derivative with the
-        gaussian method.
+        Where w_i are the weights of the N assets, normalized to sum to 1, and Marginal VaR_i is the Marginal Value at
+        Risk of asset i: Beta_i * Portfolio VaR by default, or the exact derivative with the gaussian method.
 
-        Where Marginal VaR measures each asset's risk *sensitivity*, Component VaR
-        measures its actual *contribution* in the same units as portfolio VaR, making
-        it directly usable to identify which holdings account for the largest share of
-        portfolio risk.
-
-        Component VaR is the basis of risk budgeting: a holding with a 20% weight that
-        accounts for 45% of the portfolio VaR stands out immediately, and a component with
-        the opposite sign of the portfolio VaR marks a holding that hedges the rest. The
-        components always add up to the portfolio VaR, but the beta-based allocation is
-        exact only for normally (elliptically) distributed returns and an approximation for
-        the historical distribution used by default.
+        Component VaR is the basis of risk budgeting: a holding with a 20% weight that accounts for 45% of the portfolio
+        VaR stands out immediately, and a component with the opposite sign of the portfolio VaR marks a holding that
+        hedges the rest. The components always add up to the portfolio VaR, but the beta-based allocation is exact only
+        for normally (elliptically) distributed returns and an approximation for the historical distribution used by
+        default.
 
         For more information about the method, see the following sources:
 
@@ -2233,6 +2257,8 @@ class ValueAtRiskRisk:
         - The method retrieves historical return data based on the specified `period` for
         every ticker in the Toolkit instance and computes each asset's Component VaR against
         the weighted portfolio built from `weights`.
+        - The Portfolio VaR uses the chosen method of get_value_at_risk, the historic method by default.
+        - Related measures: get_marginal_value_at_risk, get_value_at_risk.
 
         As an example:
 
@@ -2300,25 +2326,24 @@ class ValueAtRiskRisk:
         Backtest a Value at Risk model against realized returns: whether its breaches come as often and as
         independently as they should.
 
-        A Value at Risk estimate is only useful if it is actually well-calibrated
-        against reality. This method builds a rolling, out-of-sample VaR path (each
-        VaR estimate uses only the `window` returns preceding it, never the
-        return it is compared against) and tests it with Kupiec's Proportion of
-        Failures test (is the overall breach rate consistent with `alpha`?),
-        Christoffersen's independence and conditional coverage tests (are breaches spread
-        out over time, or do they cluster together?), Christoffersen and Pelletier's
-        duration test (does the time between breaches have no memory?), McNeil and Frey's
-        exceedance residual test of the Expected Shortfall (are the losses beyond the VaR
-        as large as the CVaR says?) and the tick loss, which ranks VaR models.
+        A Value at Risk estimate is only useful if it is well calibrated against reality: its breaches, the periods with
+        a return below the VaR, should come as often as the tail probability says and independently of each other. A VaR
+        backtest compares a rolling, out-of-sample VaR path, in which each estimate uses only the returns before it and
+        never the return it is compared against, with the returns that followed.
 
-        Regulators backtest VaR on the number of exceptions over the last 250 trading days
-        (the Basel traffic-light approach at 99% confidence), and Kupiec's test formalises
-        the same question. With few exceptions the test has little power, so a model that
-        passes is not necessarily well calibrated. Clustered exceptions, which
-        Christoffersen's and the duration test detect, are the usual failure of historical
-        VaR when volatility rises; the GARCH method follows the volatility from day to day.
+        Kupiec's Proportion of Failures test checks whether the overall breach rate is consistent with the tail
+        probability alpha. Christoffersen's independence and conditional coverage tests check whether breaches are spread
+        out over time or cluster together, and Christoffersen and Pelletier's duration test whether the time between
+        breaches has no memory. McNeil and Frey's exceedance residual test of the Expected Shortfall checks whether the
+        losses beyond the VaR are as large as the CVaR says, and the tick loss ranks VaR models.
 
-        The formula is as follows (with the default historic method, an alpha of 0.05 and daily returns, for which the window is 252):
+        Regulators backtest VaR on the number of exceptions over the last 250 trading days (the Basel traffic-light
+        approach at 99% confidence), and Kupiec's test formalises the same question. With few exceptions the test has
+        little power, so a model that passes is not necessarily well calibrated. Clustered exceptions, which
+        Christoffersen's and the duration test detect, are the usual failure of historical VaR when volatility rises; the
+        GARCH method follows the volatility from day to day.
+
+        The formula for the VaR backtest is as follows:
 
         - Breach_t = 1 if Return_t < VaR_t
         - Breach_t = 0 if Return_t >= VaR_t
@@ -2330,28 +2355,26 @@ class ValueAtRiskRisk:
         - e_t = (CVaR_t - Return_t) / Volatility_t if Breach_t = 1
         - Tick Loss = sum(t=1..n, (alpha - Breach_t) * (Return_t - VaR_t)) / n
 
-        Where VaR_t is the alpha quantile of the 252 returns before t, n is the number of out-of-sample VaR
-        estimates and x the number of breaches. hat(a) and hat(b) are the estimates of the Weibull likelihood and
-        a_0 the estimate with b = 1. L(pi) is the
-        likelihood of the breach sequence with a single breach probability pi, and L(pi_01, pi_11) that of a
-        first-order Markov chain in which the breach probability depends on whether the previous period was a
-        breach. L(a, b) is the Weibull likelihood of the number of periods between breaches, with the periods
-        before the first and after the last breach as censored durations, and b = 1 the exponential distribution
-        of a model without memory (b_hat below 1 means breaches cluster). CVaR_t is the Conditional Value at Risk of
-        the same window and distribution and Volatility_t the standard deviation (with n - 1 in the
-        denominator) of the window (the
-        volatility forecast with the GARCH method); the McNeil-Frey p-value is the share of `n_bootstrap`
-        resamples of the residuals less their mean whose statistic is at least as large (one-sided). The Kupiec
-        and Christoffersen statistics are compared with a χ² distribution with one degree of freedom and the
-        conditional coverage statistic with two. The duration p-value is a Monte Carlo p-value, as Christoffersen
-        and Pelletier (2004) use: (1 + the number of statistics at least as large) / 1,000 over 999 random
-        orderings of the same breaches, the exact distribution under the null given the number of breaches (the
-        χ² distribution rejects a correct 5% VaR over 1,000 periods about 9% of the time at 5%).
+        Where VaR_t is the alpha quantile of the returns in the window before t, n is the number of out-of-sample VaR
+        estimates and x the number of breaches. L(pi) is the likelihood of the breach sequence with a single breach
+        probability pi, and L(pi_01, pi_11) that of a first-order Markov chain in which the breach probability depends on
+        whether the previous period was a breach. L(a, b) is the Weibull likelihood of the number of periods between
+        breaches, with the periods before the first and after the last breach as censored durations, hat(a) and hat(b)
+        its estimates, a_0 the estimate with b = 1 and b = 1 the exponential distribution of a model without memory
+        (b_hat below 1 means breaches cluster). CVaR_t is the Conditional Value at Risk of the same window and
+        distribution and Volatility_t the standard deviation (with n - 1 in the denominator) of the window (the
+        volatility forecast with the GARCH method).
+
+        The McNeil-Frey p-value is the share of bootstrap resamples of the residuals less their mean whose statistic is
+        at least as large (one-sided). The Kupiec and Christoffersen statistics are compared with a χ² distribution with
+        one degree of freedom and the conditional coverage statistic with two. The duration p-value is a Monte Carlo
+        p-value, as Christoffersen and Pelletier (2004) use: (1 + the number of statistics at least as large) / 1,000
+        over 999 random orderings of the same breaches, the exact distribution under the null given the number of
+        breaches (the χ² distribution rejects a correct 5% VaR over 1,000 periods about 9% of the time at 5%).
 
         With the GARCH method, VaR_t = Mu + Volatility_t * F^-1(alpha) and CVaR_t = Mu + Volatility_t *
-        E[z | z <= F^-1(alpha)] come from the GARCH-family model `garch_method` with innovations
-        `garch_distribution`, refitted every `refit_every` returns on the `window` returns before it (see
-        `get_value_at_risk`).
+        E[z | z <= F^-1(alpha)] come from a GARCH-family model with constant mean Mu and innovations z with distribution
+        F, refitted at a fixed interval on the window of returns before it.
 
         For more information about the methods, see the following papers:
 
@@ -2434,6 +2457,11 @@ class ValueAtRiskRisk:
         test here scales them by the volatility forecast and bootstraps the p-value, as in the paper. rugarch's
         VaRloss smooths the breach indicator and reports the loss per period in percentage points; the Tick
         Loss here is the exact average in decimals.
+        - The formula shows the default historic method, an alpha of 0.05 and daily returns, for which the window is
+        252.
+        - With the GARCH method the model is garch_method with innovations garch_distribution, refitted every
+        refit_every returns on the window returns before it (see get_value_at_risk). The McNeil-Frey p-value uses
+        n_bootstrap resamples.
 
         As an example:
 
@@ -2552,25 +2580,25 @@ class ValueAtRiskRisk:
         Backtest a Conditional Value at Risk (Expected Shortfall) model against realized returns with the
         Acerbi-Szekely (2014) Z2 statistic: whether the losses beyond the VaR are as severe as the CVaR predicted.
 
-        `get_var_backtest` above only backtests the VaR estimate itself -- it checks
-        how often (and how independently) the VaR threshold is breached, but says
-        nothing about the *severity* of the losses on those breach days, which is
-        exactly the extra information a CVaR (Expected Shortfall) estimate is
-        supposed to add over VaR. This method builds a rolling, out-of-sample CVaR
-        (and VaR) path and compares the actual loss on each breach day to the CVaR
-        that was supposed to describe the average loss on such days.
+        The Acerbi-Szekely (2014) Z2 test backtests a Conditional Value at Risk (Expected Shortfall) model: whether the
+        losses beyond the VaR are as severe as the CVaR predicted. A VaR backtest only checks how often (and how
+        independently) the VaR threshold is breached, but says nothing about the severity of the losses on those breach
+        days, which is exactly the extra information a CVaR estimate is supposed to add over the VaR. The test builds a
+        rolling, out-of-sample CVaR (and VaR) path and compares the actual loss on each breach day with the CVaR that was
+        supposed to describe the average loss on such days.
 
-        The formula is as follows (with the default historic method, an alpha of 0.05 and daily returns, for which the window is 252):
+        The formula for the Acerbi-Szekely test is as follows:
 
         - Z_2 = sum(t=1..n, Return_t * Breach_t / CVaR_t) / (n * alpha) - 1
         - P Value = 1 - Phi(Z_2 / Standard Error)
 
-        Where Z_2 and P Value are the Z2 and P-Value of the result, Phi is the standard normal distribution,
-        VaR_t and CVaR_t are estimated from the `window` returns before t (see `get_var_backtest`), Breach_t is
-        1 if Return_t < VaR_t and 0 otherwise, n is the number of estimates and the Standard Error is the sample
-        standard deviation (with n - 1 in the denominator) of Z2 over `n_bootstrap` paired bootstrap resamples. Returns and CVaR are
-        both negative, so Z2 is about 0 for a well-calibrated model and positive when the realized tail losses
-        exceed the CVaR (the opposite sign of the paper, which counts losses as positive).
+        Where Phi is the standard normal distribution, VaR_t and CVaR_t are estimated from the window of returns before
+        t, Breach_t is 1 if Return_t < VaR_t and 0 otherwise, alpha is the tail probability, n is the number of estimates
+        and the Standard Error is the sample standard deviation (with n - 1 in the denominator) of Z2 over paired
+        bootstrap resamples.
+
+        Returns and CVaR are both negative, so Z2 is about 0 for a well-calibrated model and positive when the realized
+        tail losses exceed the CVaR (the opposite sign of the paper, which counts losses as positive).
 
         For more information about the method, see the following paper:
 
@@ -2630,6 +2658,10 @@ class ValueAtRiskRisk:
         rolling path does not carry those, so the p-value is approximated with a paired bootstrap of the
         observed (return, VaR, CVaR) triples and a normal approximation (see
         `backtesting_model.get_acerbi_szekely_test`).
+        - Z_2 and P Value are the Z2 and P-Value of the result, and the bootstrap uses n_bootstrap resamples.
+        - The formula shows the default historic method, an alpha of 0.05 and daily returns, for which the window is
+        252.
+        - Related measures: get_var_backtest.
 
         As an example:
 

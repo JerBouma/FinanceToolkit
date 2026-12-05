@@ -54,15 +54,17 @@ class DistributionRisk:
         Calculate the Tail Ratio: how large the best returns of an investment portfolio or asset are
         compared with its worst returns.
 
-        The Tail Ratio compares the size of the right (gain) tail to the left (loss) tail of the
-        return distribution. A Tail Ratio above 1 indicates that best-case gains outsize worst-case
-        losses.
+        The Tail Ratio compares the right (gain) tail of the return distribution with the left (loss) tail: how large
+        the best returns are compared with the worst returns at the same distance from the centre.
 
-        The formula is as follows:
+        The formula for the Tail Ratio is as follows:
 
         - Tail Ratio = abs(Quantile(Returns, 1 - alpha)) / abs(Quantile(Returns, alpha))
 
-        The quantiles interpolate linearly, and a left-tail quantile of 0 gives NaN.
+        Where alpha is the share of returns in each tail, so Quantile(Returns, 1 - alpha) is the return that the best
+        alpha share of the returns lies above and Quantile(Returns, alpha) the one that the worst alpha share lies below.
+
+        A Tail Ratio above 1 indicates that best-case gains outsize worst-case losses.
 
         Also known as: gain-to-pain tail ratio.
 
@@ -108,6 +110,7 @@ class DistributionRisk:
         - The method retrieves historical return data based on the specified `period` and calculates the Tail
         Ratio for each asset in the Toolkit instance.
         - With growth, the method calculates the growth of Tail Ratio values using the specified `lag`.
+        - The quantiles interpolate linearly, and a left-tail quantile of 0 gives NaN.
 
         As an example:
 
@@ -198,20 +201,18 @@ class DistributionRisk:
         Calculate the Skewness: how asymmetric the returns of an investment portfolio or asset are,
         negative when the large deviations from the mean are losses.
 
-        Skewness is a statistical measure used in finance to assess the asymmetry in the distribution of
-        returns for an investment portfolio or asset over a defined period. It offers valuable insights
-        into the shape of the return distribution, indicating whether returns are skewed towards the
-        positive or negative side of the mean. Skewness is a crucial tool for investors and analysts seeking
-        to understand the potential risk and return characteristics of an investment, aiding in the assessment
-        of the distribution's tails and potential outliers. It provides a means to gauge the level of
-        skew in returns, enabling more informed investment decisions and risk management strategies.
+        Skewness measures the asymmetry of the distribution of returns: whether the returns are skewed towards the
+        positive or the negative side of the mean. A negative skewness means that the large deviations from the mean are
+        losses, a positive one that they are gains. It shows the part of the risk that the volatility leaves out, the
+        shape of the tails and the potential outliers, which helps in judging the risk and return characteristics of
+        an investment.
 
-        The formula is as follows:
+        The formula for the Skewness is as follows:
 
         - Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, ((Return_t - Mean) / Std)^3)
 
-        Where n is the number of returns and Std the sample standard deviation (with n - 1 in the
-        denominator), which is the bias-adjusted sample skewness (G1) of pandas and Excel's SKEW.
+        Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
+        denominator). This is the bias-adjusted sample skewness (G1) of pandas and Excel's SKEW.
 
         Also known as: return distribution asymmetry, tail skew.
 
@@ -345,33 +346,26 @@ class DistributionRisk:
         Calculate the Kurtosis: how heavy the tails of the returns of an investment portfolio or asset
         are, how likely extreme returns are compared with a normal distribution.
 
-        Kurtosis is a statistical measure used in finance to evaluate the shape of the probability
-        distribution of returns for an investment portfolio or asset over a defined time period.
-        It assesses the "tailedness" of the return distribution, indicating whether returns have
-        fatter or thinner tails compared to a normal distribution. Kurtosis plays a critical role
-        in risk assessment by revealing the potential presence of extreme outliers or the likelihood
-        of heavy tails in the return data. This information aids investors and analysts in
-        understanding the degree of risk associated with an investment and assists in making
-        more informed decisions regarding risk tolerance. In essence, kurtosis serves as a valuable
-        tool for comprehending the distribution characteristics of returns, offering insights
-        into the potential for rare but significant events in the financial markets.
+        Kurtosis measures the tailedness of the distribution of returns: whether the returns have fatter or thinner
+        tails than a normal distribution. A high kurtosis reveals extreme outliers or heavy tails in the returns, the
+        potential for rare but significant events that the volatility alone does not show.
 
-        By default this is Pearson's kurtosis, which is 3 for a normal distribution; Fisher's
-        definition gives the excess kurtosis, which is 0. Daily stock returns typically show an excess kurtosis of
-        several points, and within a single year one exceptional day (an earnings shock, a market-wide
-        gap) can push it above 10, so a high value often reflects one event rather than a persistently
-        fat-tailed distribution.
+        Pearson's kurtosis is 3 for a normal distribution. Fisher's definition subtracts the 3 and gives the excess
+        kurtosis, which is 0 for a normal distribution.
 
-        The formula is as follows:
+        The formula for the Kurtosis is as follows:
 
         - Kurtosis = Excess Kurtosis + 3
         - Excess Kurtosis = n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * sum(t=1..n, z_t^4) - 3 * (n - 1)^2 / ((n - 2)
           * (n - 3))
         - z_t = (Return_t - Mean) / Std
 
-        Where n is the number of returns and Std the sample standard deviation (with n - 1 in the
-        denominator), which is the bias-adjusted sample excess kurtosis (G2) of pandas and Excel's KURT.
-        Fisher's definition returns the Excess Kurtosis.
+        Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
+        denominator). This is the bias-adjusted sample excess kurtosis (G2) of pandas and Excel's KURT.
+
+        Daily stock returns typically show an excess kurtosis of several points, and within a single year one
+        exceptional day (an earnings shock, a market-wide gap) can push it above 10, so a high value often reflects one
+        event rather than a persistently fat-tailed distribution.
 
         Also known as: tail heaviness, fat tails, leptokurtosis.
 
@@ -417,6 +411,7 @@ class DistributionRisk:
         asset in the Toolkit instance.
         - With growth, the method calculates the growth of Kurtosis values using the specified `lag`.
         - Returns that do not vary (a constant price, such as a suspended stock) have no Kurtosis and give NaN.
+        - By default the result is Pearson's kurtosis; Fisher's definition returns the Excess Kurtosis.
 
         As an example:
 
@@ -701,20 +696,21 @@ class DistributionRisk:
         Calculate the Return Distribution: how many of each asset's returns fall in each bin of
         equal width, the table behind a histogram of the returns.
 
-        The bins are centred on multiples of the width, so with a width of 0.02 (two
-        percentage points) they are centred on ..., -0.02, 0, 0.02, ..., each running from half
-        a width below its centre to half a width above it. It shows the shape the summary
-        statistics (Volatility, Skewness, Kurtosis) condense into single numbers: whether the
-        returns cluster around zero, lean to one side or have a few far out in the tails.
+        The return distribution counts how many of an asset's returns fall in each bin of equal width, the table behind
+        a histogram of the returns. It shows the shape that the summary statistics (Volatility, Skewness, Kurtosis)
+        condense into single numbers: whether the returns cluster around zero, lean to one side or have a few far out in
+        the tails.
 
-        The formula is as follows:
+        The bins are centred on multiples of the width, so with a width of 0.02 (two percentage points) they are centred
+        on ..., -0.02, 0, 0.02, ..., each running from half a width below its centre to half a width above it.
+
+        The formula for the Return Distribution is as follows:
 
         - Bin = floor(Return / Bin Width + 0.5)
         - Bin Center = Bin * Bin Width
         - Relative Count = Count / n
 
-        Where Bin is the bin of a return, Count the number of returns in the bin and n the asset's number of
-        returns. With `relative`, the result is the Relative Count.
+        Where Bin is the bin of a return, Count the number of returns in the bin and n the asset's number of returns.
 
         Also known as: return histogram, frequency distribution of returns.
 
@@ -738,6 +734,9 @@ class DistributionRisk:
         Returns:
             pd.DataFrame: The count (or share) of returns per bin centre (rows) and asset (columns),
             from the bin of the lowest return to that of the highest, empty bins between them included.
+
+        Notes:
+        - With relative, the result is the Relative Count.
 
         As an example:
 
@@ -796,20 +795,16 @@ class DistributionRisk:
         Calculate the Variance: how widely the daily returns of an investment portfolio or asset spread
         around their mean in each period.
 
-        Variance measures the spread or dispersion of returns around the mean. A higher
-        Variance indicates more variability in the returns, while a lower Variance suggests
-        that the returns are closer to the mean.
+        Variance measures the spread or dispersion of returns around their mean. A higher Variance indicates more
+        variability in the returns, while a lower Variance suggests that the returns are closer to the mean. It is the
+        risk measure of Markowitz's portfolio theory.
 
-        The formula is as follows:
+        The formula for the Variance is as follows:
 
         - Variance = var(Daily Return) * Trading Days per Period
 
-        Where var is the sample variance (with n - 1 in the denominator) of the daily returns within the period and
-        the trading days per period are 252 / 52
-        (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly). A ticker with returns on weekends, such as
-        a cryptocurrency, has a return on every calendar day and uses 365 days a year instead (365 / 52 weekly). With
-        `rolling`, the result is the sample variance of the last `rolling` returns of the chosen period itself,
-        without scaling.
+        Where var is the sample variance (with n - 1 in the denominator) of the daily returns within the period, scaled
+        to the length of the period by the number of trading days per period.
 
         Also known as: dispersion, spread.
 
@@ -849,6 +844,11 @@ class DistributionRisk:
         - The method retrieves the daily historical return data and calculates the Variance for
         the specified `period` for each asset in the Toolkit instance.
         - With growth, the method calculates the growth of Variance values using the specified `lag`.
+        - The trading days per period are 252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly). A
+        ticker with returns on weekends, such as a cryptocurrency, has a return on every calendar day and uses 365 days
+        a year instead (365 / 52 weekly).
+        - With rolling, the result is the sample variance of the last rolling returns of the chosen period itself,
+        without scaling.
 
         As an example:
 
@@ -920,19 +920,15 @@ class DistributionRisk:
         Calculate the Mean Absolute Deviation (MAD): how far the daily returns of an investment
         portfolio or asset lie from their mean on average in each period.
 
-        MAD measures the average absolute distance of each return from the mean return. Unlike
-        Variance and Volatility, it does not square the deviations, making it less sensitive to
-        outliers.
+        The Mean Absolute Deviation (MAD) is the average absolute distance of the returns from their mean. Unlike the
+        Variance and Volatility, it does not square the deviations, which makes it less sensitive to outliers. Konno and
+        Yamazaki (1991) use it in place of the variance in their portfolio optimization model.
 
-        The formula is as follows:
+        The formula for the Mean Absolute Deviation is as follows:
 
         - Mean Absolute Deviation = sum(t=1..n, abs(Return_t - Mean)) / n
 
-        Where the returns are the n daily returns within each period, without scaling to the period length.
-
-        For a rolling period, `period` instead sets the frequency of the returns themselves and the measure is
-        computed over a rolling window of `rolling` such returns, rather than from the daily returns within
-        each period.
+        Where Mean is the average of the n daily returns within the period.
 
         For more information, see the following paper:
 
@@ -978,6 +974,9 @@ class DistributionRisk:
         - The method retrieves the daily historical return data and calculates the MAD for
         the specified `period` for each asset in the Toolkit instance.
         - With growth, the method calculates the growth of MAD values using the specified `lag`.
+        - The returns are the daily returns within each period, without scaling to the period length.
+        - With rolling, period sets the frequency of the returns themselves and the measure is computed over a
+        rolling window of that many such returns, rather than from the daily returns within each period.
 
         As an example:
 
@@ -1056,26 +1055,21 @@ class DistributionRisk:
         Calculate the Coefficient of Variation (CV): how large the spread of the daily returns of an
         investment portfolio or asset is relative to their mean in each period.
 
-        The Coefficient of Variation is the ratio of the standard deviation to the mean of
-        returns, which normalizes dispersion relative to the average return. This makes it
-        useful for comparing the relative volatility of assets with different average returns,
-        which a raw standard deviation cannot do.
+        The Coefficient of Variation (CV) is the ratio of the standard deviation to the mean of the returns, which
+        normalizes the dispersion relative to the average return. This makes it useful for comparing the relative
+        volatility of assets with different average returns, which a raw standard deviation cannot do.
 
-        The Coefficient of Variation is only meaningful when the mean return is clearly positive. In a
-        period with an average daily return close to zero it explodes, and in a down period it turns
-        negative, so for returns it is best read over periods with a positive mean, or replaced by a
-        Sharpe ratio, which is its inverse with the risk-free rate subtracted.
-
-        The formula is as follows:
+        The formula for the Coefficient of Variation is as follows:
 
         - Coefficient of Variation = Std(Daily Returns) / Mean(Daily Returns)
 
-        Where both are taken over the daily returns within each period, with Std the sample standard deviation
-        (with n - 1 in the denominator), without scaling to the period length.
+        Where Std is the sample standard deviation (with n - 1 in the denominator) and Mean the average, both of the
+        daily returns within each period.
 
-        For a rolling period, `period` instead sets the frequency of the returns themselves and the measure is
-        computed over a rolling window of `rolling` such returns, rather than from the daily returns within
-        each period.
+        The Coefficient of Variation is only meaningful when the mean return is clearly positive. In a period with an
+        average daily return close to zero it explodes, and in a down period it turns negative, so for returns it is best
+        read over periods with a positive mean, or replaced by a Sharpe ratio, which is its inverse with the risk-free
+        rate subtracted.
 
         Also known as: relative standard deviation.
 
@@ -1119,6 +1113,9 @@ class DistributionRisk:
         - The method retrieves the daily historical return data and calculates the CV for
         the specified `period` for each asset in the Toolkit instance.
         - With growth, the method calculates the growth of CV values using the specified `lag`.
+        - The returns are the daily returns within each period, without scaling to the period length.
+        - With rolling, period sets the frequency of the returns themselves and the measure is computed over a
+        rolling window of that many such returns, rather than from the daily returns within each period.
 
         As an example:
 
@@ -1189,19 +1186,16 @@ class DistributionRisk:
         Calculate the Autocorrelation Function (ACF) of each asset's daily returns: how strongly a
         return is related to the returns before it, for a range of lags.
 
-        The ACF measures the correlation between a return series and a lagged version of
-        itself. A significant ACF at a given lag indicates that returns are not fully
-        independent over time, which is relevant for assessing return predictability and
-        volatility clustering (as opposed to a trading-signal use case, which is why this
-        lives in the Risk module rather than Technicals).
+        The Autocorrelation Function (ACF) measures the correlation between a return series and a lagged version of
+        itself, for a range of lags. A significant autocorrelation at a given lag indicates that returns are not fully
+        independent over time, which is relevant for assessing return predictability and volatility clustering.
 
-        The formula is as follows:
+        The formula for the Autocorrelation Function is as follows:
 
         - ACF(k) = sum(t=1..n-k, (r_t - Mean) * (r(t+k) - Mean)) / sum(t=1..n, (r_t - Mean)^2)
 
-        Where r_t are the n daily returns (missing values dropped), the numerator runs over t = 1, ..., n - k,
-        the denominator over all n returns, and k = 1, ..., `lags` (10 by default). A lag of n or more has
-        no pairs of returns and is NaN.
+        Where r_t are the n daily returns, Mean their average and k the lag, from 1 up to the number of lags. The
+        numerator runs over t = 1, ..., n - k and the denominator over all n returns.
 
         Referenced against:
         - statsmodels, acf: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.acf.html
@@ -1217,6 +1211,12 @@ class DistributionRisk:
 
         Returns:
             pd.DataFrame: The ACF value for each lag (rows) and each asset (columns).
+
+        Notes:
+        - Missing returns are dropped, the number of lags is 10 by default, and a lag of n or more has no pairs of
+        returns and is NaN.
+        - The ACF serves to assess the risk in the returns rather than as a trading signal, which is why it is part
+        of the risk measures rather than the technical indicators.
 
         As an example:
 
@@ -1752,21 +1752,24 @@ class DistributionRisk:
         algorithm: the dimension of the set that stretches of consecutive returns fill, low for a
         deterministic process.
 
-        A deterministic, chaotic process fills a set of a low dimension however many returns a
-        stretch holds; for noise the dimension grows with the embedding dimension (close to it
-        for independent returns). Daily returns behave mostly like noise, so a value well below
-        the embedding dimension is the exception, and comparing several embedding dimensions
-        shows whether the dimension levels off.
+        The Correlation Dimension is the dimension of the set that stretches of consecutive returns fill. The algorithm
+        of Grassberger and Procaccia (1983) estimates it from the correlation integral, the share of pairs of stretches
+        that lie closer together than a radius, and how fast that share grows with the radius. A deterministic, chaotic
+        process fills a set of a low dimension however many returns a stretch holds; for noise the dimension grows with
+        the embedding dimension (close to it for independent returns).
 
-        The formula is as follows:
+        The formula for the Correlation Dimension is as follows:
 
         - C(r) = 2 * N_r / (M * (M - 1))
         - D_2 = Slope(ln(C(r)), ln(r))
 
         Where X_i = (x_i, x_{i+tau}, ..., x_{i+(m-1)tau}) are the M vectors of the delay embedding of the log
-        returns, N_r the number of pairs i < j with Norm(X_i - X_j) < r, so C(r) is the share of the
-        M * (M - 1) / 2 pairs of vectors closer than r, Norm the Euclidean norm and Slope(y, x) the least squares
-        slope of y on x, by default over the radii (3% apart) at which C(r) lies between 0.0001 and 0.01.
+        returns x, with m the embedding dimension and tau the delay, N_r the number of pairs i < j with
+        Norm(X_i - X_j) < r, so C(r) is the share of the M * (M - 1) / 2 pairs of vectors closer than r, Norm the
+        Euclidean norm and Slope(y, x) the least squares slope of y on x over the radii.
+
+        Daily returns behave mostly like noise, so a value well below the embedding dimension is the exception, and
+        comparing several embedding dimensions shows whether the dimension levels off.
 
         For more information, see the following sources:
 
@@ -1798,6 +1801,7 @@ class DistributionRisk:
             pd.Series: The correlation dimension per asset.
 
         Notes:
+        - By default the slope runs over radii 3% apart at which C(r) lies between 0.0001 and 0.01.
         - Every pair of vectors is compared, so the time grows with the square of the number of
           returns: about 0.6 seconds for ten years of daily returns.
         - With the radii given, it equals a direct count of the pairs closer than every radius. nolds'
@@ -2063,21 +2067,22 @@ class DistributionRisk:
         order 0 is how often the returns fall below the MAR (the downside frequency), order 1 how far they
         fall below it on average (the downside potential, the expected shortfall below the target), order 2
         the downside variance behind the Sortino Ratio and higher orders the weight of the extreme losses.
-        Investors who care about losses rather than about deviations in either direction use them in place
-        of the variance, and the ratio of an upper to a lower partial moment is the Omega Ratio (order 1)
+
+        Investors who care about losses rather than about deviations in either direction use partial moments in
+        place of the variance, and the ratio of an upper to a lower partial moment is the Omega Ratio (order 1)
         and the Upside Potential Ratio's building block.
 
-        The formula is as follows:
+        The formula for the Lower and Upper Partial Moments is as follows:
 
         - Lower Partial Moment = sum(t=1..n, max(MAR - Return_t, 0)^`order`) / n
         - Upper Partial Moment = sum(t=1..n, max(Return_t - MAR, 0)^`order`) / n
 
-        Where n is the number of all returns, so the returns on the other side of the MAR count as zero
-        rather than being left out. Of order 0 the moment counts the returns strictly below (or above)
-        the MAR, as a share of all returns. Raised to the power 1 / order (its root), order 2 becomes the
-        Downside Deviation (the lower side) or the Upside Deviation (the upper side). With the mean of
-        each sample as the MAR it gives the semi-moments around the mean (order 2: the semi-variance with
-        n in the denominator).
+        Where MAR is the minimum acceptable return, order the power the distances are raised to and n the number of
+        all returns, so the returns on the other side of the MAR count as zero rather than being left out. Of order 0
+        the moment counts the returns strictly below (or above) the MAR, as a share of all returns. Raised to the
+        power 1 / order (its root), order 2 becomes the Downside Deviation (the lower side) or the Upside Deviation
+        (the upper side). With the mean of each sample as the MAR it gives the semi-moments around the mean (order 2:
+        the semi-variance with n in the denominator).
 
         For more information, see the following sources:
 
@@ -2234,12 +2239,12 @@ class DistributionRisk:
         they are the building blocks of the moment-based risk measures of portfolio optimization, such as
         the square-root kurtosis.
 
-        The formula is as follows:
+        The formula for the Central Moment is as follows:
 
         - Central Moment = sum(t=1..n, (Return_t - Mean)^`order`) / n
 
-        Where Mean is the average return and n the number of returns of the sample (the population moment,
-        without a bias adjustment).
+        Where Mean is the average return, n the number of returns of the sample and order the power the deviations
+        are raised to (the population moment, without a bias adjustment).
 
         Also known as: moment about the mean, third central moment, fourth central moment, square-root
         kurtosis (its square root for order 4).
@@ -2358,19 +2363,19 @@ class DistributionRisk:
         Calculate the Worst Realization: the lowest return of an investment portfolio or asset, the loss
         on the worst day (or week, month) of the sample.
 
-        The Worst Realization is the most conservative measure of the risk in the left tail: the loss on
-        the worst day (or week, month) of the sample. It is the limit of the Value at Risk and Conditional
-        Value at Risk as their tail probability goes to 0, and the risk measure of Young's (1998) minimax
-        portfolio, which minimizes the worst loss rather than the variance. As it rests on a single
-        observation it moves in jumps and depends on the length of the sample: a longer history can only
-        add worse days.
+        The Worst Realization is the lowest return of the sample, the loss on the worst day (or week, month). It is the
+        most conservative measure of the risk in the left tail: the limit of the Value at Risk and Conditional Value at
+        Risk as their tail probability goes to 0, and the risk measure of Young's (1998) minimax portfolio, which
+        minimizes the worst loss rather than the variance.
 
-        The formula is as follows:
+        The formula for the Worst Realization is as follows:
 
         - Worst Realization = min(Return_t)
 
-        The result is a return, negative for a loss, as the Value at Risk and Conditional Value at Risk of
-        the Toolkit are.
+        Where Return_t are the returns of the sample.
+
+        As it rests on a single observation, the Worst Realization moves in jumps and depends on the length of the
+        sample: a longer history can only add worse days.
 
         For more information, see the following sources:
 
@@ -2423,6 +2428,8 @@ class DistributionRisk:
         specified `lag`.
         - Riskfolio-Lib's WR and skfolio's worst_realization report the loss as a positive number
         (-min(Return)); the Toolkit keeps the sign of the return.
+        - The result is a return, negative for a loss, as the Value at Risk and Conditional Value at Risk of the
+        Toolkit are.
 
         As an example:
 
@@ -2489,13 +2496,13 @@ class DistributionRisk:
         returns that are not normally distributed. For a normal distribution it equals 2σ / √π, about 1.13
         times the standard deviation.
 
-        The formula is as follows:
+        The formula for the Gini Mean Difference is as follows:
 
         - Gini Mean Difference = sum(i=1..n, sum(j=1..n, abs(Return_i - Return_j))) / (n * (n - 1))
 
         Where the double sum runs over every pair of the n returns. It is calculated as an ordered weighted
         average (OWA) of the returns sorted from low to high, with weight 2 * (2i - 1 - n) / (n * (n - 1))
-        on the i-th lowest (Cajas 2021), and equals twice the second L-moment (`get_l_moment`).
+        on the i-th lowest (Cajas 2021), and equals twice the second L-moment.
 
         For more information, see the following sources:
 
@@ -2613,25 +2620,24 @@ class DistributionRisk:
         Calculate the Tail Gini: the loss in the worst tail of the returns of an investment portfolio or
         asset, weighing the worst returns within that tail most.
 
-        The Tail Gini of Furman, Wang and Zitikis (2017) measures the variability within the loss tail,
-        the alpha share of the worst returns. Cajas (2021) writes it as a weighted average of the
-        Conditional Value at Risk at tail probabilities from 0.0001 up to alpha, which puts more weight on
-        the worst returns within the tail than the Conditional Value at Risk at alpha, which weighs every
-        return in the tail equally. It is therefore always at or below the Conditional Value at Risk and
-        above the Worst Realization.
+        The Tail Gini of Furman, Wang and Zitikis (2017) measures the loss in the worst tail of the returns, the alpha
+        share of the worst returns, together with the variability within that tail. Cajas (2021) writes it as a
+        weighted average of the Conditional Value at Risk at tail probabilities from 0.0001 up to alpha, which puts more
+        weight on the worst returns within the tail than the Conditional Value at Risk at alpha, which weighs every
+        return in the tail equally. It is therefore always at or below the Conditional Value at Risk and above the Worst
+        Realization.
 
-        The formula is as follows (with the default alpha of 0.05 and 100 points):
+        The formula for the Tail Gini is as follows:
 
         - Tail Gini = sum(j=1..m, c_j * CVaR(alpha_j))
         - c_1 = alpha_2 * alpha_1 / alpha^2
         - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
         - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-        Where c_j for j = 2, ..., m - 1 is the third line, alpha_1 < ... < alpha_m = alpha are m = `points`
-        evenly spaced tail probabilities from
-        0.0001 to alpha and CVaR(alpha_j) is the average of the alpha_j share of the lowest returns, the
-        return at the boundary counting with its fraction (the ordered weighted average of Cajas 2021).
-        The result is a return, negative for a loss, as the Conditional Value at Risk of the Toolkit is.
+        Where c_j for j = 2, ..., m - 1 is the third line, alpha_1 < ... < alpha_m = alpha are m evenly spaced tail
+        probabilities from 0.0001 to alpha (the number of points) and CVaR(alpha_j) is the average of the alpha_j share
+        of the lowest returns, the return at the boundary counting with its fraction (the ordered weighted average of
+        Cajas 2021).
 
         For more information, see the following sources:
 
@@ -2693,6 +2699,8 @@ class DistributionRisk:
         a positive number. Its Conditional Value at Risk is the exact one of Rockafellar and Uryasev
         (2002), which can differ slightly from the average of the returns below the interpolated quantile
         that `get_conditional_value_at_risk` takes.
+        - The result is a return, negative for a loss, as the Conditional Value at Risk of the Toolkit is.
+        - The default alpha is 0.05 with 100 points.
 
         As an example:
 
@@ -2759,16 +2767,17 @@ class DistributionRisk:
         Calculate a Range measure: how far the gain tail of the returns of an investment portfolio or
         asset lies from its loss tail.
 
-        The Range is the distance between the best and the worst return. Cajas (2021) generalizes it to
-        the tails: the VaR Range is the distance between the 1 - beta and the alpha quantile, the CVaR
-        Range between the average return in the best beta share and in the worst alpha share of the
-        returns and the Tail Gini Range between the Tail Gini of the gains and of the losses. They measure
-        the width of the distribution where it matters most, without the assumption of symmetry behind the
-        standard deviation, and with beta different from alpha they weigh the gains and the losses
-        differently. The VaR Range at alpha = beta = 0.25 is the interquartile range. The EVaR Range does the
-        same with the historic Entropic Value at Risk, the most severe of these tail measures.
+        The Range is the distance between the best and the worst return. Cajas (2021) generalizes it to the tails: the
+        VaR Range is the distance between the 1 - beta and the alpha quantile, the CVaR Range between the average return
+        in the best beta share and in the worst alpha share of the returns and the Tail Gini Range between the Tail Gini
+        of the gains and of the losses. The EVaR Range does the same with the historic Entropic Value at Risk, the most
+        severe of these tail measures.
 
-        The formula is as follows:
+        These ranges measure the width of the distribution where it matters most, without the assumption of symmetry
+        behind the standard deviation, and with beta different from alpha they weigh the gains and the losses
+        differently. The VaR Range at alpha = beta = 0.25 is the interquartile range.
+
+        The formula for the Range measures is as follows:
 
         - Range = max(Return) - min(Return)
         - VaR Range = Quantile(Return, 1 - beta) - Quantile(Return, alpha)
@@ -2776,12 +2785,12 @@ class DistributionRisk:
         - Tail Gini Range = -Tail Gini(-Return, beta) - Tail Gini(Return, alpha)
         - EVaR Range = -EVaR(-Return, beta) - EVaR(Return, alpha)
 
-        Where the quantiles are interpolated linearly and the CVaR is the average of the returns beyond the
-        quantile (the returns at or below Quantile(Return, alpha) for the losses and at or above
-        Quantile(Return, 1 - beta) for the gains), as in the historic `get_value_at_risk` and
-        `get_conditional_value_at_risk`, the Tail Gini is that of `get_tail_gini` and the EVaR the historic one
-        of `get_entropic_value_at_risk`, each a return, negative for a loss, and measured on the negated returns
-        for the gains. The result is a positive decimal.
+        Where alpha is the share of the returns in the loss tail and beta that in the gain tail, the quantiles are
+        interpolated linearly and the CVaR is the average of the returns beyond the quantile (the returns at or below
+        Quantile(Return, alpha) for the losses and at or above Quantile(Return, 1 - beta) for the gains), as in the
+        historic Value at Risk and Conditional Value at Risk. The Tail Gini is the Tail Gini of the losses and the EVaR
+        the historic Entropic Value at Risk, each a return, negative for a loss, and measured on the negated returns for
+        the gains.
 
         For more information, see the following sources:
 
@@ -2851,6 +2860,8 @@ class DistributionRisk:
         Conditional Value at Risk of Rockafellar and Uryasev (2002), so the VaR Range and CVaR Range differ
         slightly from them and equal the difference of the Toolkit's own historic Value at Risk and
         Conditional Value at Risk of the gains and the losses instead.
+        - The result is a positive decimal.
+        - Related measures: get_value_at_risk, get_conditional_value_at_risk, get_tail_gini, get_entropic_value_at_risk.
 
         As an example:
 
@@ -2929,7 +2940,7 @@ class DistributionRisk:
         fourth to the second, the L-skewness and L-kurtosis, measure the asymmetry and the tails. For a
         normal distribution the L-skewness is 0 and the L-kurtosis 0.1226.
 
-        The formula is as follows:
+        The formula for the L-moments is as follows:
 
         - lambda_k = sum(i=1..n, w_i * Return_i)
         - w_i = sum(j=0..k-1, (-1)^j * C(k - 1, j) * C(i - 1, k - 1 - j) * C(n - i, j)) / (k * C(n, k))
@@ -3067,15 +3078,16 @@ class DistributionRisk:
         Calculate the L-moment Convex Risk Measure: one risk figure for the spread, skew and tails of the
         returns of an investment portfolio or asset, robust to outliers.
 
-        Cajas (2023) combines the L-moments of order 2 up to `order` into one convex risk measure: a
-        weighted sum of the L-scale, minus the L-moment of order 3 (so a negative skew adds risk), plus that
-        of order 4 and so on, with weights that are non-negative, sum to 1 and decrease with the order. The
-        weights are chosen so that the ordered weighted average they imply puts at least as much weight on
-        every worse return, which keeps the measure convex and therefore usable in portfolio optimization.
-        It captures the dispersion, the skew and the tails of the returns in one figure that is as robust to
-        outliers as the L-moments themselves.
+        The L-moment Convex Risk Measure of Cajas (2023) combines the L-moments of order 2 up to a chosen order into one
+        convex risk measure: a weighted sum of the L-scale, minus the L-moment of order 3 (so a negative skew adds risk),
+        plus that of order 4 and so on, with weights that are non-negative, sum to 1 and decrease with the order. It
+        captures the dispersion, the skew and the tails of the returns in one figure that is as robust to outliers as
+        the L-moments themselves.
 
-        The formula is as follows:
+        The weights are chosen so that the ordered weighted average they imply puts at least as much weight on every
+        worse return, which keeps the measure convex and therefore usable in portfolio optimization.
+
+        The formula for the L-moment Convex Risk Measure is as follows:
 
         - L Moment Convex Risk Measure = sum(k=2..`order`, phi_k * (-1)^k * lambda_k)
         - sum(k=2..`order`, phi_k) = 1
@@ -3083,12 +3095,12 @@ class DistributionRisk:
         - phi_k <= `max_weight`
         - phi_k >= phi_{k+1}
 
-        Where lambda_k is the L-moment of order k (`get_l_moment`), the last four lines are the constraints on the
-        weights and the phi_k follow from the method: the minimum squared
-        differences method minimizes the squared differences between the neighbouring weights of the ordered weighted
-        average, the minimum sum of squares method the sum of its squared weights and the constant relative risk
-        aversion method sets φ_k in proportion to Π_(i=1..k-1) (risk_aversion + i - 1) / k!, after which the ordered
-        weights are made non-decreasing. The result is a positive decimal.
+        Where lambda_k is the L-moment of order k, order the highest order included and max_weight the largest weight
+        of a single order. The last four lines are the constraints on the weights, and the phi_k follow from the
+        method: the minimum squared differences method minimizes the squared differences between the neighbouring
+        weights of the ordered weighted average, the minimum sum of squares method the sum of its squared weights and
+        the constant relative risk aversion method sets φ_k in proportion to Π_(i=1..k-1) (risk_aversion + i - 1) / k!,
+        after which the ordered weights are made non-decreasing.
 
         For more information, see the following sources:
 
@@ -3146,6 +3158,8 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: L-moment Convex Risk Measure values, per ticker, or per period (or date) and ticker.
 
         Notes:
+        - The result is a positive decimal.
+        - Related measures: get_l_moment.
         - The method retrieves historical return data based on the specified `period` and calculates the
         L-moment Convex Risk Measure for each asset in the Toolkit instance, each on its own returns (a ticker that
         listed later or misses a date another ticker traded is measured on the returns it has).
@@ -3227,18 +3241,17 @@ class DistributionRisk:
         Calculate the Skewness-Kurtosis Ratio: how lopsided the returns of an investment portfolio or
         asset are relative to how heavy their tails are, higher being better.
 
-        The Skewness-Kurtosis Ratio (Bacon 2008) divides the skewness by the kurtosis, combining the two
-        shape statistics an investor in fat-tailed assets cares about into one number: a positive skew is
-        attractive and fat tails are not, so a higher ratio is better. It is used to rank funds whose
-        returns are far from normal, where the Sharpe Ratio's reliance on the standard deviation misleads.
+        The Skewness-Kurtosis Ratio (Bacon 2008) divides the skewness by the kurtosis, combining the two shape
+        statistics an investor in fat-tailed assets cares about into one number. A positive skew is attractive and fat
+        tails are not, so a higher ratio is better. It is used to rank funds whose returns are far from normal, where
+        the Sharpe Ratio's reliance on the standard deviation misleads.
 
-        The formula is as follows:
+        The formula for the Skewness-Kurtosis Ratio is as follows:
 
         - Skewness-Kurtosis Ratio = Skewness / Kurtosis
 
-        Where the Skewness is that of `get_skewness` and the Kurtosis that of `get_kurtosis`, Pearson's
-        kurtosis (3 for a normal distribution), both the bias-adjusted
-        sample estimates.
+        Where the Skewness and the Kurtosis are the bias-adjusted sample estimates, with Pearson's kurtosis (3 for a
+        normal distribution).
 
         For more information, see the following sources:
 
@@ -3292,6 +3305,7 @@ class DistributionRisk:
         population kurtosis; the Toolkit uses its bias-adjusted sample estimates of both, as in
         `get_skewness` and `get_kurtosis`, which differ by about 0.4% of the ratio for three years of daily
         returns and more for short samples.
+        - Related measures: get_skewness, get_kurtosis.
 
         As an example:
 

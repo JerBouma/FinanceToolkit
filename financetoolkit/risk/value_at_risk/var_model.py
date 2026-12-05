@@ -913,7 +913,6 @@ def get_var_evt(
     - McNeil, A.J., & Frey, R. (2000). "Estimation of Tail-Related Risk Measures for
     Heteroscedastic Financial Time Series: An Extreme Value Approach." Journal of Empirical
     Finance, 7(3-4), 271-300.
-    - https://en.wikipedia.org/wiki/Extreme_value_theory
 
     Shares similar logic:
     - empyrical, gpd_risk_estimates: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1675

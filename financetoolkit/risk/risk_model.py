@@ -342,7 +342,6 @@ def get_ui(
      - Martin, P.G., & McCann, B.B. (1989). "The Investor's Guide to Fidelity Funds."
        John Wiley & Sons.
      - http://www.tangotools.com/ui/ui.htm
-     - https://en.wikipedia.org/wiki/Ulcer_index
 
     Referenced against:
     - Riskfolio-Lib, UCI_Rel (compounded, no rolling window): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.UCI_Rel

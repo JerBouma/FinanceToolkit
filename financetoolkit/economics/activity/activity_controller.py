@@ -73,7 +73,10 @@ class ActivityEconomics:
         pessimistic attitude towards future developments in the economy, which may lead households to save more and
         consume less.
 
-        See definition: https://data.oecd.org/leadind/consumer-confidence-index-cci.htm
+        For more information, see the following source:
+
+        - OECD, Consumer confidence index (CCI):
+          https://www.oecd.org/en/data/indicators/consumer-confidence-index-cci.html
 
         Also known as: consumer sentiment, spending outlook.
 
@@ -175,7 +178,10 @@ class ActivityEconomics:
         A value above 100 suggests increased confidence in near future business performance, and a value below 100
         pessimism towards future performance.
 
-        See definition: https://data.oecd.org/leadind/business-confidence-index-bci.htm
+        For more information, see the following source:
+
+        - OECD, Business confidence index (BCI):
+          https://www.oecd.org/en/data/indicators/business-confidence-index-bci.html
 
         Also known as: BCI, business sentiment.
 
@@ -284,7 +290,10 @@ class ActivityEconomics:
         confirmed after several months. It is used alongside business confidence and PMIs to anticipate changes in GDP
         growth by about six to nine months.
 
-        See definition: https://data.oecd.org/leadind/composite-leading-indicator-cli.htm
+        For more information, see the following source:
+
+        - OECD, Composite leading indicator (CLI):
+          https://www.oecd.org/en/data/indicators/composite-leading-indicator-cli.html
 
         Also known as: CLI, leading economic indicator.
 
@@ -390,7 +399,9 @@ class ActivityEconomics:
         investors how much money they would make by investing in that basket. This is a price index, based on 2015 = 100,
         from the OECD.
 
-        See definition: https://data.oecd.org/price/share-prices.htm
+        For more information, see the following source:
+
+        - OECD, Share prices: https://www.oecd.org/en/data/indicators/share-prices.html
 
         Also known as: stock market index, equity index, market performance.
 
@@ -515,8 +526,6 @@ class ActivityEconomics:
         The formula is as follows, with CPI_Latest the index of the latest month:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
-
-        See definition: https://fred.stlouisfed.org/series/RSAFS
 
         Also known as: retail trade, consumer spending (proxy).
 
@@ -671,8 +680,6 @@ class ActivityEconomics:
         four coincident indicators the NBER's Business Cycle Dating Committee uses to date US recessions, alongside real
         personal income, real manufacturing and trade sales and nonfarm payroll employment (see get_nonfarm_payrolls).
 
-        See definition: https://fred.stlouisfed.org/series/INDPRO
-
         Also known as: IP index, industrial output.
 
         Data source:
@@ -805,8 +812,12 @@ class ActivityEconomics:
 
         - Capacity Utilization = Industrial Production Index / Capacity Index
 
-        See definitions: https://www.federalreserve.gov/releases/g17/About.htm and
-        https://economy-finance.ec.europa.eu/economic-forecast-and-surveys/business-and-consumer-surveys_en
+        For more information, see the following sources:
+
+        - Federal Reserve Board, Industrial Production and Capacity Utilization (G.17), About:
+          https://www.federalreserve.gov/releases/g17/About.htm
+        - European Commission, Business and consumer surveys:
+          https://economy-finance.ec.europa.eu/economic-forecast-and-surveys/business-and-consumer-surveys_en
 
         Also known as: capacity utilisation, plant utilization, TCU, industrial slack.
 
@@ -972,8 +983,6 @@ class ActivityEconomics:
 
         The Census Bureau publishes them for the United States, and FRED republishes them.
 
-        See definition: https://fred.stlouisfed.org/series/HOUST
-
         Also known as: new residential construction.
 
         Data source:
@@ -1088,8 +1097,6 @@ class ActivityEconomics:
         NBER's Business Cycle Dating Committee uses as one of its four primary coincident indicators for dating US
         recessions, alongside nonfarm payrolls (see get_nonfarm_payrolls), the Industrial Production Index (see
         get_industrial_production_index) and real personal consumption expenditures.
-
-        See definition: https://fred.stlouisfed.org/series/W875RX1
 
         Also known as: RPI less transfers, NBER real income indicator.
 
@@ -1206,8 +1213,6 @@ class ActivityEconomics:
 
         The series is the standard ground-truth label in academic and applied business-cycle research to backtest whether
         other indicators lead, lag or coincide with recessions.
-
-        See definition: https://fred.stlouisfed.org/series/USREC
 
         Also known as: USREC, NBER recession dummy, business cycle indicator.
 
@@ -1326,8 +1331,6 @@ class ActivityEconomics:
         deviations, when the reopening after COVID-19 met congested ports, and is a common leading indicator of goods
         inflation.
 
-        See definition: https://www.newyorkfed.org/research/policy/gscpi
-
         Also known as: GSCPI, supply chain pressure, supply chain index, shipping and delivery
         pressure.
 
@@ -1438,8 +1441,6 @@ class ActivityEconomics:
         have historically come with economic contractions, and values above +0.70 more than two years into an expansion
         with rising inflation. The diffusion index, also averaged over three months, measures how widely a change in the
         index is spread over its 85 indicators; values below -0.35 have historically come with contractions.
-
-        See definition: https://www.chicagofed.org/research/data/cfnai/current-data
 
         Also known as: CFNAI, CFNAI-MA3, Chicago Fed National Activity Index, national activity.
 
@@ -1558,8 +1559,6 @@ class ActivityEconomics:
 
         Higgins, P. C. (2014). GDPNow: A Model for GDP "Nowcasting". Federal Reserve Bank of Atlanta Working Paper
         2014-7.
-
-        See definition: https://www.atlantafed.org/research-and-data/data/gdpnow
 
         Also known as: GDPNow, GDP nowcast, Atlanta Fed GDPNow, real-time GDP estimate.
 

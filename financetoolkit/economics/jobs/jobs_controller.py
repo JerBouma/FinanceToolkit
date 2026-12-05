@@ -132,9 +132,6 @@ class JobsEconomics:
         change in pension entitlements and the numerator is gross rather than net saving, the rate sits above the
         personal saving rate the BEA publishes for the United States.
 
-        See definition:
-        https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
-
         Also known as: household savings ratio, personal savings rate.
 
         Data source:
@@ -250,9 +247,6 @@ class JobsEconomics:
         downturns, such as in the lead-up to the 2008 financial crisis. It is the household counterpart of government
         debt (see get_government_debt_to_gdp_ratio); the two together give a fuller picture of an economy's overall
         leverage.
-
-        See definition:
-        https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
 
         Also known as: household leverage ratio, debt-to-income ratio.
 
@@ -390,18 +384,17 @@ class JobsEconomics:
         output (Shackleton, 2018). It is published quarterly for the United States only; for any country, the
         Hodrick-Prescott cycle gives the deviation from a statistical trend instead.
 
-        For more information, see the following papers:
+        For more information, see the following sources:
 
         - Shackleton, R. (2018). "Estimating and Projecting Potential Output Using CBO's Forecasting Growth Model."
           Congressional Budget Office Working Paper 2018-03.
         - Staiger, D., Stock, J. H., & Watson, M. W. (1997). "The NAIRU, Unemployment and Monetary Policy." Journal
           of Economic Perspectives, 11(1), 33-49.
+        - OECD, Unemployment rate: https://www.oecd.org/en/data/indicators/unemployment-rate.html
 
         The formula for the unemployment gap is as follows:
 
         - Unemployment Gap = Unemployment Rate - Natural Rate of Unemployment
-
-        See definition: https://data.oecd.org/unemp/unemployment-rate.htm
 
         Also known as: jobless rate, labor market, unemployment level, unemployment gap, labour market slack, NAIRU
         gap.
@@ -897,8 +890,10 @@ class JobsEconomics:
 
         - Job Vacancy Rate = Job Vacancies / (Occupied Posts + Job Vacancies)
 
-        See definitions: https://ec.europa.eu/eurostat/cache/metadata/en/jvs_esms.htm and
-        https://www.bls.gov/jlt/
+        For more information, see the following sources:
+
+        - Eurostat, Job vacancy statistics (jvs), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/jvs_esms.htm
+        - U.S. Bureau of Labor Statistics, Job Openings and Labor Turnover Survey (JOLTS): https://www.bls.gov/jlt/
 
         Also known as: vacancy rate, job openings rate, JOLTS, labour demand.
 
@@ -1420,7 +1415,10 @@ class JobsEconomics:
           index of wages and salaries per hour worked in industry, construction and services (Regulation (EC) No
           450/2003), quarterly, seasonally and calendar adjusted, which keeps the mix of industries fixed.
 
-        See definitions: https://www.bls.gov/ces/ and https://ec.europa.eu/eurostat/cache/metadata/en/lci_esms.htm
+        For more information, see the following sources:
+
+        - U.S. Bureau of Labor Statistics, Current Employment Statistics - CES (National): https://www.bls.gov/ces/
+        - Eurostat, Labour cost index (lci), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/lci_esms.htm
 
         The formula is as follows, with Wage(t-n) the wage a year earlier (n = 12 months, 4 quarters or 1 year):
 
@@ -1644,7 +1642,11 @@ class JobsEconomics:
         - Labour Force Participation Rate = (Employed + Unemployed) / Population
         - Employment to Population Ratio = Employed / Population
 
-        See definition: https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-force-statistics/
+        For more information, see the following source:
+
+        - International Labour Organization (2013). Resolution concerning statistics of work, employment and labour
+          underutilization. 19th International Conference of Labour Statisticians:
+          https://www.ilo.org/resource/resolution-concerning-statistics-work-employment-and-labour-0
 
         Also known as: participation rate, labor force participation, LFPR, employment rate, employment to population
         ratio, EPOP, labour supply.
@@ -1773,9 +1775,6 @@ class JobsEconomics:
         less taxes on production. The latest years are estimates the ILO revises.
 
         Source: ILOSTAT, International Labour Organization, https://ilostat.ilo.org (CC BY 4.0).
-
-        See definition:
-        https://ilostat.ilo.org/methods/concepts-and-definitions/description-labour-income-share-and-distribution/
 
         Also known as: labour share, labor share of income, wage share, factor shares, labour income share.
 
@@ -2012,7 +2011,9 @@ class JobsEconomics:
         (referenced to 2020), converted with Purchasing Power Parities (PPPs) so that it is comparable across countries.
         A value of 61.36 means 61.36 PPP-converted US dollars of GDP produced per hour worked.
 
-        See definition: https://data.oecd.org/lprdty/gdp-per-hour-worked.htm
+        For more information, see the following source:
+
+        - OECD, GDP per hour worked: https://www.oecd.org/en/data/indicators/gdp-per-hour-worked.html
 
         Also known as: labor productivity, output per worker.
 
@@ -2130,9 +2131,6 @@ class JobsEconomics:
         their growth rather than their level between countries. The growth over a lag of 4 gives the change on the same
         quarter a year earlier as a decimal.
 
-        See definition:
-        https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_PDB%40DF_PDB_ULC_Q&df[ag]=OECD.SDD.TPS
-
         Also known as: unit labor costs, ULC, labour cost per unit of output.
 
         Data source:
@@ -2243,7 +2241,9 @@ class JobsEconomics:
         income they receive. It ranges from 0 in the case of perfect equality to 1 in the case of perfect inequality. The
         OECD publishes it per country for the total population, on its income definition in use since 2012.
 
-        See definition: https://data.oecd.org/inequality/income-inequality.htm
+        For more information, see the following source:
+
+        - OECD, Income inequality: https://www.oecd.org/en/data/indicators/income-inequality.html
 
         Also known as: Gini coefficient, income distribution.
 
@@ -2370,7 +2370,9 @@ class JobsEconomics:
         The OECD breaks the total down by gender, with a Population, Men and Women series for each country, as a plain
         count of persons. Both are annual.
 
-        See definition: https://data.oecd.org/pop/population.htm
+        For more information, see the following source:
+
+        - OECD, Population: https://www.oecd.org/en/data/indicators/population.html
 
         Also known as: demographic data, census data.
 
@@ -2503,7 +2505,9 @@ class JobsEconomics:
         as half the median household income of the total population. The OECD publishes it after taxes and transfers. Two
         countries with the same poverty rate may still differ in the relative income level of the poor.
 
-        See definition: https://data.oecd.org/inequality/poverty-rate.htm
+        For more information, see the following source:
+
+        - OECD, Poverty rate: https://www.oecd.org/en/data/indicators/poverty-rate.html
 
         Also known as: poverty rate, income poverty.
 
@@ -2609,8 +2613,6 @@ class JobsEconomics:
         The series is the monthly level of employment in thousands of persons, seasonally adjusted, so 156857 means
         156.857 million jobs. It is not the monthly change the headline "jobs added" number refers to; the growth gives
         that change.
-
-        See definition: https://fred.stlouisfed.org/series/PAYEMS
 
         Also known as: NFP, nonfarm employment, the "jobs report".
 
@@ -2745,7 +2747,9 @@ class JobsEconomics:
         The levels are in thousands of persons, seasonally adjusted, so 170000 is 170 million people. The growth or the
         difference gives the change from month to month.
 
-        See definition: https://www.bls.gov/cps/definitions.htm
+        For more information, see the following source:
+
+        - U.S. Bureau of Labor Statistics, Concepts and Definitions (CPS): https://www.bls.gov/cps/definitions.htm
 
         Also known as: Current Population Survey, CPS, household employment, civilian labor force.
 

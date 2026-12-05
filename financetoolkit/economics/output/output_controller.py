@@ -91,7 +91,10 @@ class OutputEconomics:
         GDP comes as levels; its growth on the year before, or over more periods with a longer lag, shows how fast the
         economy grows.
 
-        See definition: https://data.oecd.org/gdp/gross-domestic-product-gdp.htm
+        For more information, see the following source:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of
+          National Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
 
         For more information on the Global Macro Database see:
         https://www.globalmacrodata.com/documentation.html
@@ -634,7 +637,9 @@ class OutputEconomics:
         more from the one published years later. Treat recent values as provisional and compare the gap with other
         measures of slack, such as unemployment or capacity utilisation.
 
-        See definition: https://www.oecd.org/en/data/indicators/output-gaps.html
+        For more information, see the following source:
+
+        - OECD, Output gaps: https://www.oecd.org/en/data/indicators/output-gaps.html
 
         Also known as: business cycle gap, GDP gap.
 
@@ -1956,8 +1961,6 @@ class OutputEconomics:
         quarter's profits times four), in billions of dollars. Profits include those the rest of the world pays US
         corporations and exclude those US subsidiaries of foreign companies send abroad.
 
-        See definition: https://www.bea.gov/data/income-saving/corporate-profits
-
         Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
         profit share, profit margin of the economy.
 
@@ -2724,8 +2727,6 @@ class OutputEconomics:
         aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
         and sales.
 
-        See definition: https://data.worldbank.org/indicator/FI.RES.TOTL.CD
-
         Also known as: international reserves, FX reserves, official reserve assets.
 
         Data source:
@@ -2843,8 +2844,6 @@ class OutputEconomics:
         The World Bank publishes it yearly, from the IMF's International Financial Statistics, with the euro area, the
         European Union and the world as aggregates. The cover is a number of months (3.5 means three and a half months of
         imports), not a decimal ratio.
-
-        See definition: https://data.worldbank.org/indicator/FI.RES.TOTL.MO
 
         Also known as: import cover, reserves in months of imports, reserve adequacy.
 

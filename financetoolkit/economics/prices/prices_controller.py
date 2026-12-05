@@ -699,8 +699,6 @@ class PricesEconomics:
         - Monthly = I(t) / I(t - 1) - 1
         - Annualized = (I(t) / I(t - 1))^12 - 1
 
-        See definition: https://www.clevelandfed.org/indicators-and-data/median-cpi
-
         Also known as: median CPI, trimmed-mean CPI, Cleveland Fed median CPI, underlying inflation, trend inflation.
 
         Data source:
@@ -1024,7 +1022,10 @@ class PricesEconomics:
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
         levels.
 
-        See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
+        For more information, see the following source:
+
+        - Eurostat, Short-term business statistics (sts), metadata:
+          https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: PPI, wholesale prices, factory gate prices, upstream inflation.
 
@@ -1170,7 +1171,10 @@ class PricesEconomics:
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
         levels.
 
-        See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
+        For more information, see the following source:
+
+        - Eurostat, Short-term business statistics (sts), metadata:
+          https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: export prices, XPI, trade prices.
 
@@ -1315,7 +1319,10 @@ class PricesEconomics:
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
         levels.
 
-        See definition: https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
+        For more information, see the following source:
+
+        - Eurostat, Short-term business statistics (sts), metadata:
+          https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
         Also known as: import prices, MPI, trade prices.
 
@@ -1512,8 +1519,6 @@ class PricesEconomics:
         the same base year, so the terms of trade are 100 in that year. They cover goods (for Eurostat industrial goods),
         not services.
 
-        See definition: https://www.imf.org/external/np/sta/tegeipi/
-
         Also known as: terms of trade index, TOT, export to import price ratio, net barter terms of trade.
 
         Data source:
@@ -1675,7 +1680,9 @@ class PricesEconomics:
         - Price to Income Ratio = Nominal House Price Index / Income Index * 100
         - Price to Rent Ratio = Nominal House Price Index / Rent Price Index * 100
 
-        See definition: https://data.oecd.org/price/housing-prices.htm
+        For more information, see the following source:
+
+        - OECD, Housing prices: https://www.oecd.org/en/data/indicators/housing-prices.html
 
         Also known as: real estate prices, property prices, housing index, price to income ratio, price to rent
         ratio, housing affordability, housing valuation.
@@ -1860,7 +1867,9 @@ class PricesEconomics:
         publishes it as an index with 2015 = 100. Together with the house price index it is a key input into measures of
         affordability and of the profitability of owning a house, such as the price to rent ratio.
 
-        See definition: https://data.oecd.org/price/housing-prices.htm
+        For more information, see the following source:
+
+        - OECD, Housing prices: https://www.oecd.org/en/data/indicators/housing-prices.html
 
         Also known as: rental prices, housing costs, rent index.
 
@@ -1978,9 +1987,6 @@ class PricesEconomics:
         These are transaction-based indices rather than the appraisal-smoothed indices of institutional benchmarks such
         as the NCREIF Property Index, which is not freely available anywhere. Expect more volatility and less
         autocorrelation than an appraisal-based series would show.
-
-        See definitions: https://data.bis.org/topics/CPP and
-        https://fred.stlouisfed.org/series/COMREPUSQ159N
 
         Also known as: commercial property price index, CRE price index.
 

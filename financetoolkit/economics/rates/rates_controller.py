@@ -278,7 +278,9 @@ class RatesEconomics:
         each month for around 130, back to the 1950s for most. Its rates give daily and weekly data and the rate at the
         end of each month, quarter or year (end of period).
 
-        See definition: https://data.oecd.org/conversion/exchange-rates.htm
+        For more information, see the following source:
+
+        - OECD, Exchange rates: https://www.oecd.org/en/data/indicators/exchange-rates.html
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
 
@@ -994,7 +996,9 @@ class RatesEconomics:
         source. Both give the rate as a decimal fraction per annum (0.0513 for 5.13%), so the two are directly
         interchangeable.
 
-        See definition: https://data.oecd.org/interest/short-term-interest-rates.htm
+        For more information, see the following source:
+
+        - OECD, Short-term interest rates: https://www.oecd.org/en/data/indicators/short-term-interest-rates.html
 
         Also known as: 3-month rate, money market rate, short-term yield.
 
@@ -1160,7 +1164,9 @@ class RatesEconomics:
         annual compounding, while the other three are par yields of bonds paying coupons twice a year, quoted with
         semi-annual (bond-equivalent) compounding. Other countries have no daily source.
 
-        See definition: https://data.oecd.org/interest/long-term-interest-rates.htm
+        For more information, see the following source:
+
+        - OECD, Long-term interest rates: https://www.oecd.org/en/data/indicators/long-term-interest-rates.html
 
         Also known as: 10-year yield, government bond rate, long-term yield.
 
@@ -2420,8 +2426,6 @@ class RatesEconomics:
         Freddie Mac surveys it weekly in its Primary Mortgage Market Survey (week ending Thursday), not seasonally
         adjusted, and FRED republishes it. The rate is a decimal fraction per annum (0.0648 for 6.48%).
 
-        See definition: https://fred.stlouisfed.org/series/MORTGAGE30US
-
         Also known as: 30-year mortgage rate, Freddie Mac PMMS rate.
 
         Data source:
@@ -2851,8 +2855,6 @@ class RatesEconomics:
 
         Yields are decimal fractions per annum (0.0174 for 1.74%).
 
-        See definition: https://fred.stlouisfed.org/series/DFII10
-
         Also known as: TIPS yield curve, real Treasury yield curve, index-linked gilt curve,
         Bund linker real yields, inflation-linked bond yields.
 
@@ -3007,8 +3009,6 @@ class RatesEconomics:
         inflation-linked bonds. Besides the inflation risk premium, it holds a liquidity premium: inflation-linked bonds
         trade less easily than nominal bonds, which lowers breakevens, most visibly in market stress (2008, March 2020),
         when they fell further than inflation expectations did.
-
-        See definition: https://fred.stlouisfed.org/series/T10YIE
 
         Also known as: breakeven inflation rate, market-implied inflation expectations, UK
         implied inflation, euro area breakeven inflation, Bund linker breakeven.
@@ -3326,8 +3326,6 @@ class RatesEconomics:
         The expected inflation of each horizon is the average yearly CPI inflation over the next 1 to 30 years, a decimal
         fraction (0.0304 for 3.04%).
 
-        See definition: https://www.clevelandfed.org/indicators-and-data/inflation-expectations
-
         Also known as: Cleveland Fed inflation expectations, model-based inflation expectations, expected inflation
         term structure.
 
@@ -3471,7 +3469,10 @@ class RatesEconomics:
 
         Rates are decimal fractions (0.0223 for 2.23%).
 
-        See definition: https://www.ecb.europa.eu/stats/ecb_surveys/survey_of_professional_forecasters/html/index.en.html
+        For more information, see the following source:
+
+        - European Central Bank, Survey of Professional Forecasters:
+          https://www.ecb.europa.eu/stats/ecb_surveys/survey_of_professional_forecasters/html/index.en.html
 
         Also known as: survey-based inflation expectations, long-term inflation expectations,
         Consensus Economics inflation forecasts, Survey of Professional Forecasters.
@@ -3646,8 +3647,6 @@ class RatesEconomics:
           A1), from July 2013.
 
         The levels are in different currencies, so compare countries through their growth.
-
-        See definition: https://www.federalreserve.gov/releases/h41/
 
         Also known as: central bank assets, Fed balance sheet, WALCL, H.4.1, Eurosystem balance sheet, quantitative
         easing, quantitative tightening.
@@ -3837,8 +3836,6 @@ class RatesEconomics:
           Treasury Statement, published the next business day.
         - Overnight Reverse Repo: the amount accepted in the New York Fed's overnight reverse repo operations of the
           day, published the same afternoon; zero before the facility opened in 2013.
-
-        See definition: https://www.federalreserve.gov/releases/h41/
 
         Also known as: Fed net liquidity, dollar liquidity, liquidity plumbing, TGA, Treasury General Account, ON RRP,
         overnight reverse repo, reverse repurchase agreements, WALCL.
@@ -4034,8 +4031,6 @@ class RatesEconomics:
         - Holston-Laubach-Williams Natural Rate: Holston, K., Laubach, T., & Williams, J. C. (2023). "Measuring the
           Natural Rate of Interest after COVID-19." Federal Reserve Bank of New York Staff Reports, no. 1063.
 
-        See definition: https://www.newyorkfed.org/research/policy/rstar
-
         Also known as:
         - Laubach-Williams Natural Rate: LW, Laubach-Williams r-star, r*, neutral real rate
         - Holston-Laubach-Williams Natural Rate: HLW, r-star, r*, neutral rate of interest, equilibrium real
@@ -4193,8 +4188,6 @@ class RatesEconomics:
         available without charge at http://www.newyorkfed.org/microeconomics/sce and may be used subject to license
         terms posted there. FRBNY disclaims any responsibility for this analysis and interpretation of Survey of
         Consumer Expectations data.
-
-        See definition: https://www.newyorkfed.org/microeconomics/sce
 
         Also known as: SCE, household inflation expectations, consumer inflation expectations, New York Fed survey,
         expected inflation one year ahead.

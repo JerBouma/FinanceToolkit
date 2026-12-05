@@ -62,7 +62,9 @@ class EnvironmentEconomics:
         The OECD publishes the indicator yearly as the renewable share of total primary energy supply, a decimal fraction
         (0.0872 for 8.72%).
 
-        See definition: https://data.oecd.org/energy/renewable-energy.htm
+        For more information, see the following source:
+
+        - OECD, Renewable energy: https://www.oecd.org/en/data/indicators/renewable-energy.html
 
         Also known as: clean energy, green energy, renewable energy share.
 
@@ -280,8 +282,6 @@ class EnvironmentEconomics:
         The carbon price is the main transition risk variable of climate scenarios; see get_climate_scenario for its
         projected paths.
 
-        See definition: https://www.eex.com/en/markets/environmental-markets/eu-ets-auctions
-
         Also known as: EU ETS price, EUA price, CO2 price, emission allowance price.
 
         Data source:
@@ -407,8 +407,6 @@ class EnvironmentEconomics:
         the scenario's deviation applied. The deviation from the baseline shows the effect of the scenario itself:
         relative for levels (-0.034 for 3.4% lower GDP) and in decimal points for rates (0.0094 for 0.94 percentage
         points higher).
-
-        See definition: https://www.ngfs.net/ngfs-scenarios-portal/
 
         Also known as: NGFS scenarios, climate stress test scenarios, transition risk,
         physical risk, carbon price path.

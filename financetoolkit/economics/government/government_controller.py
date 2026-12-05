@@ -2202,7 +2202,9 @@ class GovernmentEconomics:
         The OECD publishes it in its How's Life? well-being database, yearly, as a decimal fraction of that population
         (0.3933 for 39.33%), for both sexes and all education levels together.
 
-        See definition: https://data.oecd.org/gga/trust-in-government.htm
+        For more information, see the following source:
+
+        - OECD, Trust in government: https://www.oecd.org/en/data/indicators/trust-in-government.html
 
         Also known as: political trust, institutional trust.
 

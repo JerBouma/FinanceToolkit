@@ -96,8 +96,6 @@ class HistoryEconomics(PricesEconomics):
         its authors expressly exclude commercial data providers. Accepting the licence confirms that the use is
         non-commercial.
 
-        See definition: https://www.macrohistory.net/database/
-
         Also known as: rate of return on everything, long-run returns, JST macrohistory,
         historical equity premium.
 
@@ -240,8 +238,6 @@ class HistoryEconomics(PricesEconomics):
         The formula is as follows, with CPI_Latest the index of the latest year:
 
         - Real Value = Value * CPI_Latest / CPI
-
-        See definition: https://www.bankofengland.co.uk/statistics/research-datasets
 
         Also known as: three centuries of macroeconomic data, BoE millennium dataset, long
         run UK data.
@@ -401,8 +397,6 @@ class HistoryEconomics(PricesEconomics):
 
         The distribution per year, the quantiles of the 20,000 scenarios and their mean, summarises the set; every single
         scenario is available as well (20,000 columns per variable).
-
-        See definition: https://www.dnb.nl/voor-de-sector/open-boek-toezicht/sectoren/pensioenfondsen/
 
         Also known as: DNB scenarioset, uniform scenario set, CP2022 scenarios, P-set,
         Q-set, regulatory economic scenario generator.
@@ -745,8 +739,6 @@ class HistoryEconomics(PricesEconomics):
 
         Shiller, R. J. (2015). Irrational Exuberance (3rd ed.). Princeton University Press.
 
-        See definition: https://shillerdata.com/
-
         Also known as: Shiller data, CAPE, Shiller PE, long-run stock returns.
 
         Data source:
@@ -863,8 +855,6 @@ class HistoryEconomics(PricesEconomics):
 
         Damodaran, A. (2025). "Equity Risk Premiums (ERP): Determinants, Estimation and Implications." SSRN Working
         Paper 5168609, updated yearly.
-
-        See definition: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/implpr.html
 
         Also known as: implied ERP, forward-looking equity risk premium, market risk premium.
 

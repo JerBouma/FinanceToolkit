@@ -393,8 +393,10 @@ class StabilityEconomics:
         extra capital when the gap is wide (Drehmann and Tsatsaronis, 2014). A negative gap means credit grew slower than
         its trend, as it did in most advanced economies after the 2008 crisis.
 
-        See definition: https://data.bis.org/topics/CREDIT_GAPS and
-        https://www.bis.org/publ/qtrpdf/r_qt1403g.htm
+        For more information, see the following source:
+
+        - Bank for International Settlements, The credit-to-GDP gap and countercyclical capital buffers: questions and
+          answers. BIS Quarterly Review, March 2014: https://www.bis.org/publ/qtrpdf/r_qt1403g.htm
 
         Also known as: credit gap, Basel gap, credit-to-GDP deviation from trend.
 
@@ -508,8 +510,11 @@ class StabilityEconomics:
         is disposable income plus interest paid for households, and gross operating surplus plus interest paid for
         corporations.
 
-        See definition: https://data.bis.org/topics/DSR and
-        https://www.bis.org/publ/qtrpdf/r_qt1509h.htm
+        For more information, see the following source:
+
+        - Drehmann, M., Illes, A., Juselius, M., & Santos, M. (2015). "How Much Income Is Used for Debt Payments? A
+          New Database for Debt Service Ratios." BIS Quarterly Review, September 2015:
+          https://www.bis.org/publ/qtrpdf/r_qt1509h.htm
 
         Also known as: DSR, debt service burden, debt service-to-income ratio.
 
@@ -635,8 +640,11 @@ class StabilityEconomics:
         for International Settlements compiles it from national financial accounts for around 45 economies, quarterly and
         back to the 1940s for some.
 
-        See definition: https://data.bis.org/topics/TOTAL_CREDIT and
-        https://www.bis.org/publ/qtrpdf/r_qt1303h.htm
+        For more information, see the following source:
+
+        - Bank for International Settlements, How much does the private sector really borrow - a new database for total
+          credit to the private non-financial sector. BIS Quarterly Review, March 2013:
+          https://www.bis.org/publ/qtrpdf/r_qt1303h.htm
 
         Also known as: total credit to GDP, debt to GDP by sector, private debt to GDP,
         leverage ratio of the economy.
@@ -763,8 +771,6 @@ class StabilityEconomics:
         Credit is the Bank for International Settlements' total credit to the non-financial sector (see
         get_credit_to_gdp_ratio) in national currency, adjusted for breaks, from all lenders, quarterly for around 45
         economies.
-
-        See definition: https://data.bis.org/topics/TOTAL_CREDIT
 
         Also known as: credit impulse, change in new credit, credit flow, second derivative of credit, Chinese credit
         impulse.
@@ -919,7 +925,10 @@ class StabilityEconomics:
         The volatility is a decimal fraction per annum (0.155 for a VIX of 15.5), and the MOVE a decimal yield change per
         annum (0.0105 for a MOVE of 105 basis points). The Cboe SKEW index is not included since it is not a volatility.
 
-        See definition: https://www.cboe.com/tradable_products/vix/
+        For more information, see the following paper:
+
+        - Whaley, R. E. (1993). "Derivatives on Market Volatility: Hedging Tools Long Overdue." The Journal of
+          Derivatives, 1(1), 71-84.
 
         Also known as: VIX, VSTOXX, MOVE index, volatility term structure, implied
         volatility index, fear index.
@@ -1138,8 +1147,6 @@ class StabilityEconomics:
 
         Growth rates, inflation, interest rates, spreads and the VIX are decimal fractions (0.054 for 5.4%); price index
         levels, the stock market index and exchange rates are as published.
-
-        See definition: https://www.federalreserve.gov/supervisionreg/dfast-archive.htm
 
         Also known as: supervisory scenarios, CCAR, DFAST, EBA stress test, adverse
         scenario, severely adverse scenario.
@@ -1373,8 +1380,6 @@ class StabilityEconomics:
         institutions can fund their activities (Funding), the valuations of assets considered stores of value (Safe
         Assets), and implied and realized volatility in equity, credit, currency and commodity markets (Volatility).
 
-        See definition: https://www.financialresearch.gov/financial-stress-index/
-
         Also known as: OFR FSI, financial stress, market stress, systemic stress.
 
         Data source:
@@ -1498,8 +1503,6 @@ class StabilityEconomics:
 
         Brave, S., & Butters, R. A. (2012). Diagnosing the Financial System: Financial Conditions and Financial
         Stress. International Journal of Central Banking, 8(2), 191-239.
-
-        See definition: https://www.chicagofed.org/research/data/nfci/current-data
 
         Also known as: NFCI, ANFCI, financial conditions, Chicago Fed financial conditions index.
 
@@ -1650,8 +1653,6 @@ class StabilityEconomics:
         Arbatli, Davis, Ito and Miake (2019) for Japan and Davis, Liu and Sheng (2019) for China). The data is licensed
         under CC BY 4.0.
 
-        See definition: https://www.policyuncertainty.com/
-
         Also known as: EPU, policy uncertainty, economic uncertainty, global economic policy uncertainty, GEPU.
 
         Data source:
@@ -1776,8 +1777,6 @@ class StabilityEconomics:
 
         The data is downloaded from https://www.matteoiacoviello.com/gpr.htm and is open access
         under the Creative Commons BY license, crediting the authors and the website.
-
-        See definition: https://www.matteoiacoviello.com/gpr.htm
 
         Also known as: GPR, geopolitical risk, war risk, geopolitical threats, geopolitical acts.
 

@@ -1,0 +1,1780 @@
+# Concepts the documentation explains on a page of their own: terms the docstrings use that have no metric of
+# their own. Each entry has a title, the module it belongs to, its other names, a description, an example with its
+# output, the original references and the related methods (get_...) and concepts (concept:...).
+
+backwardation:
+  title: Backwardation
+  module: economics
+  also_known_as: [inverted futures curve, normal backwardation]
+  description: |
+    A futures curve is in backwardation when contracts for later delivery trade below those for earlier delivery,
+    so the curve slopes down from the front contract. It is the opposite of contango.
+
+    Backwardation tells that the commodity is worth more now than later. Holding the physical good gives a
+    convenience yield, the benefit of having it at hand when supplies are tight, and when that benefit exceeds the
+    interest and storage costs of carrying it the cost of carry turns negative and the curve inverts. Keynes (1930)
+    added a second reason: producers who hedge by selling futures pay speculators a premium for taking the risk,
+    which pushes futures prices below the price expected at delivery, a pattern he called normal backwardation.
+
+    A curve in backwardation pays a long position as it rolls: each expiring contract is sold and a cheaper later
+    one bought, which then rises towards the spot price as delivery comes closer. This roll yield is positive in
+    backwardation. It is earned only if the curve keeps its shape, as the spot price itself can fall.
+
+    The formula for the roll yield is as follows:
+
+    - Roll Yield = ln(Front / Far) * 12 / Months
+
+    Where Front is the price of the nearest contract, Far the price of the furthest contract delivering within a
+    year after it and Months the months between both, so the roll yield is a continuously compounded yearly rate.
+
+    The Finance Toolkit shows the curve of each commodity in the commodity forward curve and classifies it in the
+    commodity term structure, with the calendar spread, slope, roll yield and roll return per day.
+  example: |
+    ```python
+    from financetoolkit import Economics
+
+    economics = Economics(start_date="2026-11-23", end_date="2026-11-27")
+
+    economics.get_commodity_term_structure(
+        "Crude Oil", show_columns=["Front", "Far", "Slope", "Roll Yield", "Structure"]
+    )
+    ```
+
+    Which returns:
+
+    |            |   Front |   Far |   Slope |   Roll Yield | Structure     |
+    |:-----------|--------:|------:|--------:|-------------:|:--------------|
+    | 2026-11-23 |   80.17 | 70.47 | -0.121  |       0.1407 | Backwardation |
+    | 2026-11-24 |   82.05 | 71.71 | -0.126  |       0.1469 | Backwardation |
+    | 2026-11-25 |   83.68 | 72.06 | -0.1389 |       0.1631 | Backwardation |
+    | 2026-11-27 |   83.08 | 72.08 | -0.1324 |       0.1549 | Backwardation |
+
+  references:
+    - Keynes, J.M. (1930). "A Treatise on Money." Macmillan.
+    - Kaldor, N. (1939). "Speculation and Economic Stability." The Review of Economic Studies, 7(1), 1-27.
+    - 'Fama, E. F., and French, K. R. (1987). "Commodity Futures Prices: Some Evidence on Forecast Power, Premiums,
+      and the Theory of Storage." Journal of Business, 60(1), 55-73.'
+  related: [get_commodity_term_structure, get_commodity_forward_curve, concept:contango, concept:cost_of_carry]
+contango:
+  title: Contango
+  module: economics
+  also_known_as: [upward sloping futures curve, forwardation]
+  description: |
+    A futures curve is in contango when contracts for later delivery trade above those for earlier delivery, so the
+    curve slopes up from the front contract. It is the opposite of backwardation and the usual shape for commodities
+    that are cheap to store and plentiful, such as gold.
+
+    Contango follows from the cost of carry. Someone who buys the commodity today and holds it until delivery pays
+    interest on the money and the cost of storing and insuring it, so a later contract has to be priced higher for
+    buying spot and selling forward not to be a free profit. When stocks are ample the convenience of holding the
+    good is small and the curve rises by about these costs; a steep contango signals a glut, with storage filling
+    up.
+
+    For a long position contango is a cost. Rolling sells the expiring contract and buys a dearer later one, which
+    then tends to fall towards the spot price as delivery comes closer, so the roll yield is negative. This is why
+    a commodity fund can lose money while the spot price stands still.
+
+    The formula for the slope of the curve is as follows:
+
+    - Slope = Far / Front - 1
+
+    Where Front is the price of the nearest contract and Far the price of the furthest contract delivering within a
+    year after it, so the slope is positive in contango.
+
+    The Finance Toolkit shows the curve of each commodity in the commodity forward curve and classifies it as
+    contango, backwardation or flat in the commodity term structure, next to the roll yield and roll return.
+  example: |
+    ```python
+    from financetoolkit import Economics
+
+    economics = Economics(start_date="2026-11-23", end_date="2026-11-27")
+
+    economics.get_commodity_term_structure(
+        "Gold", show_columns=["Front", "Far", "Slope", "Roll Yield", "Structure"]
+    )
+    ```
+
+    Which returns:
+
+    |            |   Front |    Far |   Slope |   Roll Yield | Structure   |
+    |:-----------|--------:|-------:|--------:|-------------:|:------------|
+    | 2026-11-23 |  3651.4 | 3825.5 |  0.0477 |      -0.0508 | Contango    |
+    | 2026-11-24 |  3561.9 | 3731.7 |  0.0477 |      -0.0508 | Contango    |
+    | 2026-11-25 |  3535.8 | 3702.5 |  0.0471 |      -0.0503 | Contango    |
+    | 2026-11-27 |  3639.6 | 3812.5 |  0.0475 |      -0.0506 | Contango    |
+
+  references:
+    - Kaldor, N. (1939). "Speculation and Economic Stability." The Review of Economic Studies, 7(1), 1-27.
+    - 'Fama, E. F., and French, K. R. (1987). "Commodity Futures Prices: Some Evidence on Forecast Power, Premiums,
+      and the Theory of Storage." Journal of Business, 60(1), 55-73.'
+    - Erb, C. B., and Harvey, C. R. (2006). "The Strategic and Tactical Value of Commodity Futures." Financial
+      Analysts Journal, 62(2), 69-97.
+  related: [get_commodity_term_structure, get_commodity_forward_curve, concept:backwardation, concept:cost_of_carry]
+cost_of_carry:
+  title: Cost of Carry
+  module: economics
+  also_known_as: [carry, net carry, theory of storage]
+  description: |
+    The cost of carry is what it costs to hold an asset from today until a future date: the interest on the money
+    tied up in it and, for a physical commodity, its storage and insurance, less what holding it pays, such as a
+    dividend, a coupon or the convenience yield of having the good at hand.
+
+    It ties the futures or forward price to the spot price. Buying the asset today and holding it must cost the
+    same as agreeing to buy it later, otherwise one of the two can be bought and the other sold for a riskless
+    profit. The futures price is therefore the spot price carried forward at the net cost of carry, an idea that
+    goes back to the theory of storage of Kaldor (1939).
+
+    The formula for the futures price is as follows:
+
+    - Futures Price = Spot Price * e^((r + u - y) * T)
+
+    Where r is the continuously compounded risk-free rate, u the storage cost and y the convenience yield or income,
+    both as continuous yearly rates, and T the time to delivery in years.
+
+    A positive net carry puts the curve in contango and a negative one, when the convenience yield outweighs the
+    financing and storage costs, in backwardation. The same reasoning prices a currency forward, where the carry is
+    the difference between the two interest rates, a bond futures contract, where the bond's coupon is earned
+    against the repo rate paid to finance it, and the carry of a bond position.
+
+    The Finance Toolkit measures it in the commodity term structure, whose roll yield is the net carry read from
+    the futures curve with the opposite sign, and applies it in the FX forward rates (covered interest parity), the
+    Treasury futures basis with its implied repo rate, and the carry and roll-down of government bonds.
+  example: |
+    ```python
+    from financetoolkit import Economics
+
+    economics = Economics(start_date="2026-11-23", end_date="2026-11-27")
+
+    economics.get_commodity_term_structure(
+        ["Gold", "Crude Oil"], show_columns="Roll Yield"
+    )
+    ```
+
+    Which returns:
+
+    |            |    Gold |   Crude Oil |
+    |:-----------|--------:|------------:|
+    | 2026-11-23 | -0.0508 |      0.1407 |
+    | 2026-11-24 | -0.0508 |      0.1469 |
+    | 2026-11-25 | -0.0503 |      0.1631 |
+    | 2026-11-27 | -0.0506 |      0.1549 |
+
+  references:
+    - Kaldor, N. (1939). "Speculation and Economic Stability." The Review of Economic Studies, 7(1), 1-27.
+    - 'Fama, E. F., and French, K. R. (1987). "Commodity Futures Prices: Some Evidence on Forecast Power, Premiums,
+      and the Theory of Storage." Journal of Business, 60(1), 55-73.'
+    - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 5.
+  related: [get_commodity_term_structure, get_fx_forward_rates, get_treasury_futures_basis, get_carry_and_roll_down,
+    concept:backwardation, concept:contango]
+arbitrage:
+  title: Arbitrage
+  module: options
+  also_known_as: [no-arbitrage pricing, law of one price, riskless arbitrage]
+  description: |
+    Arbitrage is a trade that costs nothing, carries no risk and can still end in a profit: buying something in one
+    place and selling the same thing, or a portfolio that pays exactly the same, for more in another.
+
+    In a working market such chances disappear almost as soon as they appear, because traders who spot them push
+    the prices together. That makes the absence of arbitrage a pricing rule: two positions with the same payoffs
+    must have the same price today. Much of derivatives pricing rests on it, as an option, forward or swap can be
+    copied with a portfolio of the underlying asset and borrowing or lending, and is then worth what that portfolio
+    costs. Ross (1976) built the arbitrage pricing theory of expected returns on the same rule, and Harrison and
+    Kreps (1979) showed that a market without arbitrage is one in which prices can be written as discounted
+    expected values under risk-neutral probabilities.
+
+    Put-call parity is a direct example (Stoll, 1969). A European call bought and a put sold on the same strike and
+    expiration pay the same as holding the stock and borrowing the present value of the strike.
+
+    The formula for put-call parity is as follows:
+
+    - C - P = S * e^(-q * t) - K * e^(-r * t)
+
+    Where C and P are the call and put prices, S the stock price, K the strike price, r the continuously compounded
+    risk-free rate, q the continuous dividend yield and t the time to expiration in years.
+
+    Covered interest parity applies the same rule to currencies: exchanging today and depositing abroad must give
+    what depositing at home and exchanging forward gives. The Finance Toolkit uses no-arbitrage pricing in the
+    put-call parity gap, the FX forward rates, the implied forward rates of the yield curve and the Treasury futures
+    basis, and in every option pricing model.
+  example: |
+    ```python
+    from financetoolkit import FixedIncome
+
+    fixedincome = FixedIncome(start_date="2026-11-01", end_date="2026-11-20")
+
+    fixedincome.get_fx_forward_rates(countries=["Euro Area", "Japan", "Switzerland"])
+    ```
+
+    Which returns:
+
+    |             |   Spot Rate |       1M |       3M |       6M |       1Y |       2Y |       5Y |      10Y |
+    |:------------|------------:|---------:|---------:|---------:|---------:|---------:|---------:|---------:|
+    | Euro Area   |      0.9099 |   0.909  |   0.9072 |   0.9045 |   0.8992 |   0.8895 |   0.8608 |   0.81   |
+    | Japan       |    158.644  | 158.295  | 157.6    | 156.562  | 154.507  | 150.928  | 142.548  | 132.875  |
+    | Switzerland |      0.8392 |   0.8363 |   0.8305 |   0.822  |   0.8051 |   0.7743 |   0.6936 |   0.5756 |
+
+  references:
+    - Keynes, J.M. (1923). "A Tract on Monetary Reform." Macmillan.
+    - Stoll, H.R. (1969). "The Relationship Between Put and Call Option Prices." The Journal of Finance, 24(5),
+      801-824.
+    - Ross, S.A. (1976). "The Arbitrage Theory of Capital Asset Pricing." Journal of Economic Theory, 13(3),
+      341-360.
+    - Harrison, J.M., and Kreps, D.M. (1979). "Martingales and Arbitrage in Multiperiod Securities Markets." Journal
+      of Economic Theory, 20(3), 381-408.
+  related: [get_put_call_parity, get_fx_forward_rates, get_forward_rate, get_treasury_futures_basis,
+    concept:risk_neutral_pricing, concept:cost_of_carry]
+risk_neutral_pricing:
+  title: Risk-Neutral Pricing
+  module: options
+  also_known_as: [risk-neutral valuation, martingale pricing, Q measure]
+  description: |
+    Risk-neutral pricing values a derivative as the expected value of its payoff, discounted at the risk-free rate,
+    with the probabilities chosen so that the underlying asset itself is expected to earn only the risk-free rate.
+
+    It works because an option can be copied with the underlying asset and borrowing or lending. The price of that
+    copy does not depend on how much investors dislike risk, so the option can be priced as if they did not care
+    about it at all (Cox and Ross, 1976). The real-world probabilities and the risk premium drop out; what is left
+    are the risk-neutral probabilities, which exist exactly when the market has no arbitrage (Harrison and Kreps,
+    1979; Harrison and Pliska, 1981).
+
+    The formula for the risk-neutral price is as follows:
+
+    - V = e^(-r * T) * E_Q[Payoff at T]
+
+    Where V is the value today, r the continuously compounded risk-free rate, T the time to expiration in years and
+    E_Q the expectation under the risk-neutral probabilities, under which the stock grows at the risk-free rate less
+    its dividend yield.
+
+    Risk-neutral probabilities are prices, not forecasts. They give more weight to bad outcomes than investors
+    expect them to have, as insurance against those outcomes is dear, so the default probabilities implied by
+    credit spreads and the crash probabilities implied by option prices lie above what history shows.
+
+    In the Finance Toolkit every option model prices this way: the Black-Scholes model in closed form, the binomial
+    tree step by step backwards from expiration (Cox, Ross and Rubinstein, 1979) and the Monte Carlo price as the
+    average of simulated payoffs. The risk-neutral density and moments read the market's risk-neutral distribution
+    from option prices, and the implied default probabilities do the same for credit spreads.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["KO"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2025-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.options.get_binomial_model(
+        strike_price_range=0, strike_step_size=1, time_steps=5
+    ).loc["KO"]
+    ```
+
+    Which returns:
+
+    |               |   2025-12-31 |   2026-03-14 |   2026-05-26 |   2026-08-07 |   2026-10-19 |   2026-12-31 |
+    |:--------------|-------------:|-------------:|-------------:|-------------:|-------------:|-------------:|
+    | (70, 'UUUUU') |       5.3445 |       8.4014 |      12.7664 |      18.5956 |      25.7101 |      33.495  |
+    | (70, 'DUUUU') |     nan      |       2.4212 |       4.24   |       7.2343 |      11.8932 |      18.4642 |
+    | (70, 'DDUUU') |     nan      |     nan      |       0.6695 |       1.3603 |       2.764  |       5.6163 |
+    | (70, 'DDDUU') |     nan      |     nan      |     nan      |       0      |       0      |       0      |
+    | (70, 'DDDDU') |     nan      |     nan      |     nan      |     nan      |       0      |       0      |
+    | (70, 'DDDDD') |     nan      |     nan      |     nan      |     nan      |     nan      |       0      |
+
+  references:
+    - Cox, J.C., and Ross, S.A. (1976). "The Valuation of Options for Alternative Stochastic Processes." Journal of
+      Financial Economics, 3(1-2), 145-166.
+    - Harrison, J.M., and Kreps, D.M. (1979). "Martingales and Arbitrage in Multiperiod Securities Markets." Journal
+      of Economic Theory, 20(3), 381-408.
+    - 'Cox, J.C., Ross, S.A., and Rubinstein, M. (1979). "Option Pricing: A Simplified Approach." Journal of
+      Financial Economics, 7(3), 229-263.'
+    - Harrison, J.M., and Pliska, S.R. (1981). "Martingales and Stochastic Integrals in the Theory of Continuous
+      Trading." Stochastic Processes and their Applications, 11(3), 215-260.
+  related: [get_black_scholes_model, get_binomial_model, get_monte_carlo_option_price, get_risk_neutral_density,
+    get_risk_neutral_moments, get_implied_default_probability, concept:arbitrage]
+the_greeks:
+  title: The Greeks
+  module: options
+  also_known_as: [option Greeks, option sensitivities, risk sensitivities]
+  description: |
+    The Greeks measure how the value of an option changes when one of its inputs changes: the price of the
+    underlying asset, its volatility, the time left, the interest rate or the dividend yield. Each is a partial
+    derivative of the option price, named after a Greek letter or one made to sound like it.
+
+    They turn an option into a set of exposures that can be added up and hedged. A trader who holds many options on
+    the same stock sums their deltas to know how many shares offset the position, and their gammas to know how fast
+    that number changes. Black and Scholes (1973) priced an option by keeping such a portfolio delta-neutral, and
+    Merton (1973) extended the model to dividends.
+
+    The formula for the main Greeks is as follows:
+
+    - Delta = ∂V / ∂S
+    - Gamma = ∂²V / ∂S²
+    - Vega = ∂V / ∂σ
+    - Theta = -∂V / ∂t
+    - Rho = ∂V / ∂r
+
+    Where V is the option value, S the price of the underlying asset, σ its volatility, t the time to expiration and
+    r the risk-free rate.
+
+    Delta lies between 0 and 1 for a call and between -1 and 0 for a put, about 0.5 in absolute terms at the money.
+    Gamma and vega are largest at the money, where the option is most uncertain to end in or out of the money.
+    Theta is usually negative, as an option loses value as its expiration comes closer.
+
+    The Finance Toolkit calculates the Greeks from the Black-Scholes model per strike price and expiration date, in
+    first, second and third order groups: delta, dual delta, vega, theta, rho, epsilon and lambda; gamma, dual
+    gamma, vanna, charm, vomma, vera and veta; and speed, zomma, color and ultima.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2025-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.options.collect_first_order_greeks(
+        strike_price_range=0.1, strike_step_size=10
+    ).loc["AAPL"].iloc[:, -7:].droplevel(0, axis=1)
+    ```
+
+    Which returns:
+
+    |     |   Delta |   Dual Delta |   Vega |   Theta |     Rho |   Epsilon |   Lambda |
+    |----:|--------:|-------------:|-------:|--------:|--------:|----------:|---------:|
+    | 240 |  0.9248 |      -0.9083 | 0.1083 | -0.0826 | 17.3206 |  -19.9765 |   7.5216 |
+    | 250 |  0.8397 |      -0.814  | 0.1864 | -0.1249 | 16.1687 |  -18.1375 |   9.2125 |
+    | 260 |  0.714  |      -0.6801 | 0.2604 | -0.1637 | 14.0488 |  -15.4218 |  11.2322 |
+    | 270 |  0.5607 |      -0.5229 | 0.302  | -0.1834 | 11.2173 |  -12.1116 |  13.5423 |
+    | 280 |  0.4034 |      -0.3673 | 0.2966 | -0.1765 |  8.1722 |   -8.7139 |  16.0882 |
+    | 290 |  0.265  |      -0.2352 | 0.251  | -0.1474 |  5.4203 |   -5.7246 |  18.8118 |
+    | 300 |  0.1591 |      -0.1375 | 0.1857 | -0.1082 |  3.277  |   -3.4356 |  21.66   |
+
+  references:
+    - Black, F., and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+      Economy, 81(3), 637-654.
+    - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management
+      Science, 4(1), 141-183.
+    - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
+    - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
+  related: [collect_all_greeks, collect_first_order_greeks, collect_second_order_greeks, get_delta, get_gamma,
+    get_vega, get_theta, concept:moneyness]
+moneyness:
+  title: Moneyness
+  module: options
+  also_known_as: [in the money, at the money, out of the money, ITM, ATM, OTM]
+  description: |
+    Moneyness describes where the strike price of an option lies relative to the price of the underlying asset. A
+    call is in the money when the stock trades above the strike, so exercising it would pay, at the money when the
+    two are about equal and out of the money when the stock trades below the strike. For a put it is the other way
+    round.
+
+    Moneyness decides how an option behaves. An option deep in the money moves almost one for one with the stock and
+    is worth mostly its exercise value; one far out of the money is cheap, moves little and is worth only the chance
+    that the stock gets there before expiration. Options at the money hold the most time value and are the most
+    sensitive to volatility and time.
+
+    Moneyness is measured as a ratio or a log ratio of the strike and the price, and for comparisons across
+    maturities against the forward price rather than the spot price, as the forward is where the stock is expected
+    to stand at expiration under risk-neutral pricing.
+
+    The formula for the log-forward moneyness is as follows:
+
+    - Forward Price = S * e^((r - q) * t)
+    - Log-Forward Moneyness = ln(K / Forward Price)
+
+    Where S is the stock price, K the strike price, r the continuously compounded risk-free rate, q the continuous
+    dividend yield and t the time to expiration in years. It is negative for a strike below the forward, zero at
+    the money forward and positive above.
+
+    The delta of an option is a second measure of moneyness: about 0.5 at the money and closer to 1 or 0 deeper in
+    or further out of the money, which is why skew is quoted at the 25-delta and 10-delta options. In the Finance
+    Toolkit the option chains mark which options are in the money, the theoretical prices and Greeks are laid out
+    over a range of strikes around the stock price, and the volatility surface is fitted on log-moneyness.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2025-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.options.get_delta(
+        strike_price_range=0.1, strike_step_size=10, expiration_time_range=31
+    ).loc["AAPL", ["2026-01-30"]]
+    ```
+
+    Which returns:
+
+    |     |   2026-01-30 |
+    |----:|-------------:|
+    | 240 |       0.9217 |
+    | 250 |       0.8363 |
+    | 260 |       0.7116 |
+    | 270 |       0.5608 |
+    | 280 |       0.406  |
+    | 290 |       0.2694 |
+    | 300 |       0.1638 |
+
+  references:
+    - Black, F., and Scholes, M. (1973). "The Pricing of Options and Corporate Liabilities." Journal of Political
+      Economy, 81(3), 637-654.
+    - 'Gatheral, J. (2006). "The Volatility Surface: A Practitioner''s Guide." Wiley.'
+    - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition.
+  related: [get_option_chains, get_delta, get_volatility_skew, get_volatility_surface, get_implied_volatility,
+    concept:the_greeks]
+term_structure_of_interest_rates:
+  title: Term Structure of Interest Rates
+  module: fixedincome
+  also_known_as: [yield curve, spot curve, zero curve]
+  description: |
+    The term structure of interest rates is the set of interest rates on otherwise equal loans or bonds of
+    different maturities, usually those of a government, shown as the yield curve: the yield of each maturity
+    against its time to maturity.
+
+    Its shape carries information about the economy. A curve that rises with maturity is the historical norm, as
+    lenders want more to tie up their money for longer. A flat or inverted curve, with short rates above long ones,
+    tells that markets expect rates to fall, often because they expect the central bank to cut them in a slowdown.
+    Three theories explain the shape: the expectations theory, in which long rates are the average of the short
+    rates expected over the term (Lutz, 1940), the segmented markets theory, in which each maturity has its own
+    lenders and borrowers (Culbertson, 1957), and the liquidity premium theory, which adds a term premium for the
+    risk of holding a long bond.
+
+    The same curve is quoted in several forms. Par yields are the coupons at which new bonds of each maturity
+    would trade at par, zero-coupon (spot) rates discount a single payment at each maturity, and forward rates are
+    the rates for loans that start later, implied by the spot rates.
+
+    The formula for the forward rate between two maturities is as follows:
+
+    - Forward Rate = ((1 + r_2)^t_2 / (1 + r_1)^t_1)^(1 / (t_2 - t_1)) - 1
+
+    Where r_1 and r_2 are the annually compounded zero-coupon rates of the near and far maturity and t_1 and t_2
+    those maturities in years.
+
+    The Finance Toolkit has the US Treasury par yield curve, government bond yield curves per country, zero-coupon
+    curves bootstrapped from them, the Federal Reserve's fitted zero-coupon curve of Gürkaynak, Sack and Wright,
+    Nelson-Siegel-Svensson fits (Nelson and Siegel, 1987), forward rates, the yield curve slope and the term
+    premium.
+  example: |
+    ```python
+    from financetoolkit import FixedIncome
+
+    fixedincome = FixedIncome(start_date="2026-05-01", end_date="2026-10-31")
+
+    fixedincome.get_federal_reserve_yield_curve(
+        period="monthly", maturity_years=[1, 2, 5, 10, 20, 30]
+    )
+    ```
+
+    Which returns:
+
+    |         |     1Y |     2Y |     5Y |    10Y |    20Y |    30Y |
+    |:--------|-------:|-------:|-------:|-------:|-------:|-------:|
+    | 2026-05 | 0.0395 | 0.0401 | 0.0423 | 0.0463 | 0.052  | 0.0532 |
+    | 2026-06 | 0.0414 | 0.0415 | 0.0427 | 0.0459 | 0.0512 | 0.0521 |
+    | 2026-07 | 0.0423 | 0.043  | 0.0454 | 0.0495 | 0.0551 | 0.0562 |
+    | 2026-08 | 0.0428 | 0.0436 | 0.0458 | 0.0494 | 0.0544 | 0.056  |
+    | 2026-09 | 0.0466 | 0.0496 | 0.0517 | 0.0543 | 0.0591 | 0.0583 |
+    | 2026-10 | 0.0449 | 0.0465 | 0.0479 | 0.0506 | 0.0556 | 0.0554 |
+
+  references:
+    - Lutz, F.A. (1940). "The Structure of Interest Rates." The Quarterly Journal of Economics, 55(1), 36-63.
+    - Culbertson, J.M. (1957). "The Term Structure of Interest Rates." The Quarterly Journal of Economics, 71(4),
+      485-517.
+    - Nelson, C.R., and Siegel, A.F. (1987). "Parsimonious Modeling of Yield Curves." Journal of Business, 60(4),
+      473-489.
+    - 'Gürkaynak, R.S., Sack, B., and Wright, J.H. (2007). "The U.S. Treasury Yield Curve: 1961 to the Present."
+      Journal of Monetary Economics, 54(8), 2291-2304.'
+  related: [get_treasury_rates, get_zero_coupon_curve, get_forward_rate, get_federal_reserve_yield_curve,
+    get_nelson_siegel_svensson, get_yield_curve_slope, get_term_premium, concept:compounding]
+compounding:
+  title: Compounding
+  module: fixedincome
+  also_known_as: [compound interest, compounding frequency, continuous compounding]
+  description: |
+    Compounding is the earning of interest on interest: the interest of each period is added to the balance and
+    earns interest itself from then on. How often that happens, the compounding frequency, decides what a quoted
+    rate is worth, so a rate means little until its compounding is known.
+
+    A rate of 5% compounded once a year turns 100 into 105 after a year. Compounded twice a year it pays 2.5% per
+    half year and gives 105.06, and compounded continuously, the limit of ever shorter periods, 105.13. The three
+    quotes describe different returns, and two rates are only comparable once they are restated on the same basis.
+
+    The formula for the growth of one unit at a rate r is as follows:
+
+    - Growth with m Periods per Year = (1 + r / m)^(m * t)
+    - Growth with Continuous Compounding = e^(r * t)
+    - Continuous Rate = m * ln(1 + r / m)
+
+    Where r is the yearly rate, m the number of compounding periods per year and t the time in years. The last line
+    restates a rate compounded m times a year as the continuously compounded rate that grows the same.
+
+    Markets quote rates on their own conventions. US Treasury notes and bonds, and the yields to maturity of US
+    corporate bonds, are bond-equivalent yields compounded twice a year. Treasury bills are quoted as a discount
+    yield, simple interest on face value over a 360-day year. US mortgage rates are compounded monthly, and option
+    models discount continuously.
+
+    The Finance Toolkit states the compounding of every rate it returns. The Treasury par yields and the
+    Toolkit's risk-free rate are semi-annual bond-equivalent yields, as published. The zero-coupon curves, the
+    forward rates, the Federal Reserve's fitted curve and EIOPA's risk-free curves are annually compounded, with
+    continuously compounded sources converted. The option models convert the risk-free rate and the dividend yield
+    to continuous compounding, the term premium models and the roll yield of a futures curve are continuously
+    compounded, and the bond-equivalent yield restates bill discount yields on the basis of notes and bonds.
+  example: |
+    ```python
+    from financetoolkit import FixedIncome
+
+    fixedincome = FixedIncome(start_date="2026-11-01", end_date="2026-11-05")
+
+    fixedincome.get_bond_equivalent_yield(date="2026-11-05").iloc[::4, :-1]
+    ```
+
+    Which returns:
+
+    |           | Maturity   |   Days to Maturity |   Price |   Discount Yield |   Bond-Equivalent Yield |
+    |:----------|:-----------|-------------------:|--------:|-----------------:|------------------------:|
+    | 912797VW4 | 2026-11-10 |                  5 | 99.9576 |           0.0306 |                  0.031  |
+    | 912797VY0 | 2026-11-24 |                 19 | 99.8075 |           0.0365 |                  0.0371 |
+    | 912797WE3 | 2026-12-08 |                 33 | 99.6551 |           0.0376 |                  0.0383 |
+    | 912797WG8 | 2026-12-22 |                 47 | 99.4978 |           0.0385 |                  0.0392 |
+    | 912797WN3 | 2027-01-05 |                 61 | 99.3367 |           0.0391 |                  0.04   |
+    | 912797WQ6 | 2027-01-19 |                 75 | 99.1819 |           0.0393 |                  0.0401 |
+    | 912797WS2 | 2027-02-02 |                 89 | 99.0271 |           0.0394 |                  0.0403 |
+    | 912797WZ6 | 2027-02-16 |                103 | 98.8582 |           0.0399 |                  0.0409 |
+    | 912797XB8 | 2027-03-02 |                117 | 98.6982 |           0.0401 |                  0.0411 |
+    | 912797WL7 | 2027-03-25 |                140 | 98.4401 |           0.0401 |                  0.0413 |
+    | 912797WV5 | 2027-04-22 |                168 | 98.1073 |           0.0406 |                  0.0419 |
+    | 912797VF1 | 2027-06-10 |                217 | 97.57   |           0.0403 |                  0.0418 |
+    | 912797WJ2 | 2027-09-30 |                329 | 96.2827 |           0.0407 |                  0.0424 |
+
+  references:
+    - Fisher, I. (1930). "The Theory of Interest." Macmillan.
+    - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
+    - U.S. Department of the Treasury, 31 CFR Part 356, Appendix B, "Formulas and Tables."
+  related: [get_treasury_data, get_zero_coupon_curve, get_bond_equivalent_yield, get_yield_to_maturity,
+    get_loan_payment, get_compound_growth_rate, concept:time_value_of_money,
+    concept:term_structure_of_interest_rates]
+time_value_of_money:
+  title: Time Value of Money
+  module: fixedincome
+  also_known_as: [present value, discounting, future value]
+  description: |
+    The time value of money is the principle that an amount today is worth more than the same amount later, as
+    money held now can be invested to earn interest and is free of the risk of not being paid. Fisher (1930) built
+    his theory of interest on it: the interest rate is the price that balances the preference for having goods now
+    with the return of investing them.
+
+    It makes cash flows at different dates comparable. A future amount is brought back to today by discounting it,
+    dividing it by the growth it would have had at the interest rate, and a present amount is carried forward by
+    compounding it. The value of any asset is then the sum of its discounted cash flows, the rule Williams (1938)
+    applied to stocks and that prices every bond and loan.
+
+    The formula for the present value of a single cash flow is as follows:
+
+    - Present Value = Future Value / (1 + r)^t
+
+    Where r is the annually compounded discount rate per year and t the time until the cash flow in years.
+
+    An annuity, a series of equal payments, is the time value of money applied to a loan: each payment repays part
+    of the principal and pays the interest on what is still owed, so the present value of the payments at the loan
+    rate equals the amount borrowed.
+
+    The Finance Toolkit applies it throughout: the present value and yield to maturity of bonds, the zero-coupon
+    curves that discount each maturity, the loan payment and amortization schedule of a mortgage, and the
+    discounted cash flow and dividend discount models of the valuation module.
+  example: |
+    ```python
+    from financetoolkit import FixedIncome
+
+    fixedincome = FixedIncome(start_date="2021-01-01", end_date="2026-11-06")
+
+    fixedincome.get_loan_payment().iloc[[0, -1]]
+    ```
+
+    Which returns:
+
+    |            |   Rate |   Payment |   Total Interest |   First Payment Interest |   Change |
+    |:-----------|-------:|----------:|-----------------:|-------------------------:|---------:|
+    | 2021-01-07 | 0.0265 |   1611.86 |           180268 |                  883.333 |   0      |
+    | 2026-11-05 | 0.0718 |   2709.74 |           575506 |                 2393.33  |   0.6811 |
+
+  references:
+    - Fisher, I. (1930). "The Theory of Interest." Macmillan.
+    - Williams, J.B. (1938). "The Theory of Investment Value." Harvard University Press.
+  related: [get_present_value, get_yield_to_maturity, get_zero_coupon_curve, get_loan_payment,
+    get_amortization_schedule, concept:compounding]
+real_and_nominal_interest_rates:
+  title: Real and Nominal Interest Rates
+  module: economics
+  also_known_as: [real interest rate, nominal interest rate, Fisher equation, real yield]
+  description: |
+    A nominal interest rate is the rate quoted in money: what a deposit or bond pays in currency units. A real
+    interest rate is that rate after inflation: how much more a saver can buy at the end than at the start.
+
+    The difference matters because inflation erodes what the interest buys. A deposit paying 5% in a year with 3%
+    inflation leaves the saver about 2% better off; with 6% inflation it leaves the saver worse off despite the
+    positive rate. Fisher (1930) argued that lenders ask a nominal rate that covers the inflation they expect, so
+    the nominal rate is the real rate plus expected inflation, the Fisher equation.
+
+    The formula for the Fisher equation is as follows:
+
+    - (1 + Nominal Rate) = (1 + Real Rate) * (1 + Inflation Rate)
+    - Real Rate ≈ Nominal Rate - Inflation Rate
+
+    Where the second line is the approximation that holds when both rates are small.
+
+    The real rate can be measured backwards, as the nominal rate minus the inflation that happened, or forwards,
+    from the yields of inflation-linked bonds such as TIPS, which pay a real yield. The gap between the nominal and
+    the real yield of the same maturity is the breakeven inflation rate, the inflation the bond market prices in
+    (Gürkaynak, Sack and Wright, 2010). A real rate above the natural rate of interest restrains the economy and one
+    below it stimulates it, which is how central banks read the stance of their policy.
+
+    The Finance Toolkit has the real interest rate per country as the nominal long-term, short-term or policy rate
+    minus inflation, the real yield curves of inflation-linked government bonds, the breakeven inflation rates and
+    the natural rate of interest.
+  example: |
+    ```python
+    from financetoolkit import Economics
+
+    economics = Economics(start_date="2026-01-01", end_date="2026-09-30")
+
+    economics.get_real_interest_rate(
+        countries=["United States", "Euro Area", "Japan"], rate_type="policy"
+    )
+    ```
+
+    Which returns:
+
+    |         |   United States |   Euro Area |   Japan |
+    |:--------|----------------:|------------:|--------:|
+    | 2026-01 |          0.0124 |      0.003  | -0.0079 |
+    | 2026-02 |          0.0121 |      0.001  | -0.0054 |
+    | 2026-03 |          0.0037 |     -0.006  | -0.0073 |
+    | 2026-04 |         -0.0019 |     -0.01   | -0.006  |
+    | 2026-05 |         -0.0062 |     -0.012  | -0.0074 |
+    | 2026-06 |          0.0009 |     -0.0055 | -0.0064 |
+    | 2026-07 |          0.0026 |     -0.0065 | -0.0095 |
+    | 2026-08 |          0.0023 |     -0.0095 | -0.0089 |
+    | 2026-09 |          0.0014 |     -0.013  | -0.009  |
+
+  references:
+    - Fisher, I. (1930). "The Theory of Interest." Macmillan.
+    - 'Gürkaynak, R.S., Sack, B., and Wright, J.H. (2010). "The TIPS Yield Curve and Inflation Compensation."
+      American Economic Journal: Macroeconomics, 2(1), 70-92.'
+  related: [get_real_interest_rate, get_real_yield_curve, get_breakeven_inflation_rate, get_inflation_rate,
+    get_long_term_interest_rate, get_natural_rate_of_interest]
+risk_free_rate:
+  title: Risk-Free Rate
+  module: performance
+  also_known_as: [riskless rate, risk-free return, Treasury yield]
+  description: |
+    The risk-free rate is the return on an investment that carries no risk of default: what an investor earns
+    without taking any risk, in practice the yield on short or long government bonds of a country that borrows in
+    its own currency.
+
+    It is the starting point of most measures of risk and return. Tobin (1958) added a riskless asset to the
+    choice between risky ones, and in the capital asset pricing model of Sharpe (1964) every expected return is the
+    risk-free rate plus a premium for risk. Performance is judged by what an asset earns above it, the excess
+    return, as in the Sharpe (1966) ratio, and option and bond prices discount with it.
+
+    Which rate counts as risk-free depends on the horizon. A three-month Treasury bill is the closest to riskless
+    over a short holding period, while a long-term investor or a valuation of distant cash flows uses the yield of a
+    longer bond, which itself moves with rates.
+
+    The formula for the daily risk-free rate is as follows:
+
+    - Daily Risk-Free Rate = (1 + Annual Risk-Free Rate)^(1 / 252) - 1
+
+    Where the Annual Risk-Free Rate is the Treasury yield of the day and 252 the number of trading days in a year.
+
+    The Finance Toolkit uses a US Treasury yield as its risk-free rate: the 10-year yield unless the Toolkit is set
+    to the 13-week, 5-year or 30-year one. The performance, risk and models modules take it per day, or as the
+    average of the daily yields within a week, month, quarter or year, which is closer to what a holder earned
+    than the yield at the end of the period. The option models convert it from its semi-annual quote to continuous
+    compounding. Outside the United States the EIOPA risk-free curves give the rates of the euro and about twenty
+    other currencies.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.get_treasury_data(period="yearly")["Close"]
+    ```
+
+    Which returns:
+
+    |      |   13 Week |   5 Year |   10 Year |   30 Year |
+    |-----:|----------:|---------:|----------:|----------:|
+    | 2021 |    0.0003 |   0.0126 |    0.0151 |    0.019  |
+    | 2022 |    0.0426 |   0.04   |    0.0388 |    0.0398 |
+    | 2023 |    0.0518 |   0.0384 |    0.0387 |    0.0402 |
+    | 2024 |    0.0421 |   0.0438 |    0.0457 |    0.0479 |
+    | 2025 |    0.0355 |   0.0372 |    0.0416 |    0.0484 |
+
+  references:
+    - Tobin, J. (1958). "Liquidity Preference as Behavior Towards Risk." The Review of Economic Studies, 25(2),
+      65-86.
+    - 'Sharpe, W.F. (1964). "Capital Asset Prices: A Theory of Market Equilibrium under Conditions of Risk." The
+      Journal of Finance, 19(3), 425-442.'
+    - Sharpe, W.F. (1966). "Mutual Fund Performance." Journal of Business, 39(S1), 119-138.
+  related: [get_treasury_data, get_excess_return, get_sharpe_ratio, get_capital_asset_pricing_model,
+    get_treasury_rates, get_eiopa_risk_free_rate, concept:compounding]
+credit_spread:
+  title: Credit Spread
+  module: fixedincome
+  also_known_as: [yield spread, corporate bond spread, default spread]
+  description: |
+    A credit spread is the extra yield a bond pays over a government bond of the same maturity: the compensation
+    investors ask for lending to a borrower that might not pay them back in full.
+
+    Fisher (1959) traced the spreads of corporate bonds to the chance of default and to how easily the bonds can be
+    sold, and Merton (1974) priced corporate debt as a riskless bond less a put option on the firm's assets, so the
+    spread widens as the firm's value falls towards its debt or becomes more volatile. Only part of the spread pays
+    for the expected loss: the rest is a premium for the risk of defaults coming together in a recession, for
+    liquidity and, in the United States, for taxes (Elton, Gruber, Agrawal and Mann, 2001).
+
+    The formula for the credit spread is as follows:
+
+    - Credit Spread = Corporate Bond Yield - Government Bond Yield
+    - Default Intensity ≈ Credit Spread / (1 - Recovery Rate)
+
+    Where both yields are of the same maturity and the second line, the credit triangle, gives the yearly default
+    probability the spread implies when a share equal to the Recovery Rate is recovered on default.
+
+    Spreads rise when investors grow worried about the economy and fall when they are confident, so they are watched
+    as a measure of financial stress. Measured against a single government yield the spread is a yield spread;
+    against the whole zero-coupon curve it is the Z-spread, and once the value of call or put features is taken out
+    the option-adjusted spread.
+
+    The Finance Toolkit has the High Quality Market corporate bond spreads per maturity, the ICE BofA
+    option-adjusted spreads per rating and maturity, the Z-spreads of individual bonds, corporate bond yields over
+    government bonds per country, CDS-equivalent spreads, the default probabilities spreads imply and the excess
+    bond premium.
+  example: |
+    ```python
+    from financetoolkit import FixedIncome
+
+    fixedincome = FixedIncome(start_date="2026-03-01", end_date="2026-08-31")
+
+    fixedincome.get_hqm_corporate_bond_spread()
+    ```
+
+    Which returns:
+
+    |         |     2Y |     5Y |    10Y |    30Y |
+    |:--------|-------:|-------:|-------:|-------:|
+    | 2026-03 | 0.0048 | 0.006  | 0.0078 | 0.0091 |
+    | 2026-04 | 0.0042 | 0.0053 | 0.0071 | 0.0084 |
+    | 2026-05 | 0.0037 | 0.005  | 0.007  | 0.0082 |
+    | 2026-06 | 0.0035 | 0.0049 | 0.0071 | 0.0083 |
+    | 2026-07 | 0.0035 | 0.0053 | 0.0075 | 0.0092 |
+    | 2026-08 | 0.0036 | 0.0056 | 0.0079 | 0.0095 |
+
+  references:
+    - Fisher, L. (1959). "Determinants of Risk Premiums on Corporate Bonds." Journal of Political Economy, 67(3),
+      217-237.
+    - 'Merton, R.C. (1974). "On the Pricing of Corporate Debt: The Risk Structure of Interest Rates." The Journal of
+      Finance, 29(2), 449-470.'
+    - Elton, E.J., Gruber, M.J., Agrawal, D., and Mann, C. (2001). "Explaining the Rate Spread on Corporate Bonds."
+      The Journal of Finance, 56(1), 247-277.
+  related: [get_hqm_corporate_bond_spread, get_ice_bofa_option_adjusted_spread, get_z_spread,
+    get_credit_default_swap_spread, get_implied_default_probability, get_excess_bond_premium,
+    concept:risk_free_rate]
+
+risk_premium:
+  title: Risk Premium
+  module: performance
+  also_known_as: [excess return, equity risk premium, market risk premium]
+  description: |
+    A risk premium is the return an investor expects above that of a risk-free asset as compensation for bearing
+    risk. A Treasury bill pays its yield with near certainty, while a stock, a corporate bond or a commodity future
+    can lose value, so investors only hold the riskier asset if it is priced to earn more on average. The equity
+    risk premium, the expected return of the stock market above the government bond rate, is the best known, but
+    every risk that cannot be diversified away carries its own: the term premium for lending long, the credit
+    spread for default risk and the volatility risk premium for selling insurance against large moves.
+
+    In the Capital Asset Pricing Model of Sharpe (1964) the premium of an asset is its Beta times the premium of the
+    market, so only the risk an asset shares with the market is rewarded.
+
+    The formula for the expected return in the Capital Asset Pricing Model is as follows:
+
+    - Expected Return = Risk Free Rate + Beta * (Expected Market Return - Risk Free Rate)
+
+    Where the risk-free rate is the yield of a government bond, Beta the sensitivity of the asset to the market and
+    the expected market return minus the risk-free rate the market risk premium.
+
+    A risk premium is an expectation and can only be estimated. The realized premium, the average excess return
+    over the past, is noisy and varies with the period chosen: Mehra and Prescott (1985) showed that the historical
+    US equity premium is far larger than standard models of risk aversion can explain, and Fama and French (2002)
+    found that the dividend and earnings growth of companies supports a lower premium than the realized one. The
+    implied premium instead backs out the return that equates today's prices to the expected cash flows.
+
+    The Finance Toolkit measures the realized premium with the excess return of each ticker over the risk-free
+    rate, the forward-looking one with Damodaran's implied equity risk premium of the S&P 500 and the premium of
+    every country with the market risk premium, and prices the premium into an expected return with the Capital
+    Asset Pricing Model. The term premium, the excess bond premium and the volatility risk premium measure the
+    premiums of the bond and option markets.
+  example: |
+    ```python
+    from financetoolkit import Economics
+
+    economics = Economics(start_date="2018-01-01", end_date="2025-12-31")
+
+    economics.get_implied_equity_risk_premium(
+        period="yearly",
+        show_columns=["Treasury Bond Rate", "Implied Equity Risk Premium", "Expected Return"],
+    )
+    ```
+
+    Which returns:
+
+    |      |   Treasury Bond Rate |   Implied Equity Risk Premium |
+    |-----:|---------------------:|------------------------------:|
+    | 2018 |               0.0268 |                        0.0596 |
+    | 2019 |               0.0192 |                        0.052  |
+    | 2020 |               0.0093 |                        0.0472 |
+    | 2021 |               0.0151 |                        0.0424 |
+    | 2022 |               0.0388 |                        0.0594 |
+    | 2023 |               0.0388 |                        0.046  |
+    | 2024 |               0.0458 |                        0.0433 |
+    | 2025 |               0.0418 |                        0.0423 |
+
+  references:
+    - 'Sharpe, W.F. (1964). "Capital Asset Prices: A Theory of Market Equilibrium under Conditions of Risk." The
+      Journal of Finance, 19(3), 425-442.'
+    - 'Mehra, R. & Prescott, E.C. (1985). "The Equity Premium: A Puzzle." Journal of Monetary Economics, 15(2),
+      145-161.'
+    - 'Fama, E.F. & French, K.R. (2002). "The Equity Premium." The Journal of Finance, 57(2), 637-659.'
+  related: [get_excess_return, get_implied_equity_risk_premium, get_market_risk_premium,
+    get_capital_asset_pricing_model, get_term_premium, get_excess_bond_premium, get_volatility_risk_premium]
+
+leverage:
+  title: Leverage
+  module: ratios
+  also_known_as: [gearing, financial leverage, operating leverage]
+  description: |
+    Leverage is the use of fixed costs to magnify the effect of a change in sales on the profit that reaches the
+    shareholders. Financial leverage comes from debt: interest is owed whatever the company earns, so a company
+    financed partly with debt earns its shareholders more than an all-equity company in a good year and less in a
+    bad one. Operating leverage comes from the cost structure: a company with mostly fixed costs, such as a chip
+    maker or an airline, sees its operating profit swing more than its revenue.
+
+    Leverage raises the return on equity when the assets earn more than the debt costs, and it raises the risk of
+    the equity in every case. Hamada (1972) showed that the Beta of a stock rises with the debt in its capital
+    structure, and Lev (1974) and Mandelker and Rhee (1984) that operating and financial leverage both add to the
+    systematic risk of a stock. Too much debt leaves a company unable to pay its interest in a downturn, which is
+    why lenders and rating agencies watch the leverage ratios closely.
+
+    The degrees of leverage measure the magnification directly, as the ratio of two percentage changes.
+
+    The formula for the degrees of leverage is as follows:
+
+    - Degree of Operating Leverage = % Change in Operating Income / % Change in Revenue
+    - Degree of Financial Leverage = % Change in Net Income / % Change in Operating Income
+
+    Where a degree of 2 means that profit moves twice as much, in percentage terms, as the line above it. Their
+    product, the degree of total leverage, links the change in net income to the change in revenue.
+
+    The Finance Toolkit measures financial leverage from the balance sheet with the debt to equity ratio, the debt
+    to assets ratio and the equity multiplier, the leverage component of the DuPont analysis, and with the
+    financial leverage of Nissim and Penman, which nets the financial assets against the debt. The interest
+    coverage ratio shows whether the profit carries the interest, and the unlevered Beta removes the effect of
+    debt from the Beta of a stock. Leverage differs a lot between industries, so the ratios are best compared
+    within one.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL", "MSFT", "KO"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2020-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.ratios.get_debt_to_equity_ratio()
+    ```
+
+    Which returns:
+
+    |      |   2020 |   2021 |   2022 |   2023 |   2024 |   2025 |
+    |:-----|-------:|-------:|-------:|-------:|-------:|-------:|
+    | AAPL | 1.8714 | 2.1639 | 2.6145 | 1.9942 | 2.0906 | 1.5241 |
+    | KO   | 2.1019 | 1.7917 | 1.5722 | 1.5803 | 1.7342 | 1.3775 |
+    | MSFT | 0.6941 | 0.5795 | 0.4708 | 0.3852 | 0.3645 | 0.3266 |
+
+  references:
+    - 'Hamada, R.S. (1972). "The Effect of the Firm''s Capital Structure on the Systematic Risk of Common Stocks."
+      The Journal of Finance, 27(2), 435-452.'
+    - 'Lev, B. (1974). "On the Association Between Operating Leverage and Risk." Journal of Financial and
+      Quantitative Analysis, 9(4), 627-641.'
+    - 'Mandelker, G.N. & Rhee, S.G. (1984). "The Impact of the Degrees of Operating and Financial Leverage on
+      Systematic Risk of Common Stock." Journal of Financial and Quantitative Analysis, 19(1), 45-57.'
+  related: [get_debt_to_equity_ratio, get_debt_to_assets_ratio, get_equity_multiplier, get_financial_leverage,
+    get_degree_of_operating_leverage, get_degree_of_financial_leverage, get_interest_coverage_ratio,
+    get_unlevered_beta]
+
+diversification:
+  title: Diversification
+  module: portfolio
+  also_known_as: [risk diversification, portfolio diversification]
+  description: |
+    Diversification is the reduction of risk that comes from spreading an investment over assets that do not move
+    in step. When one asset falls, another may hold up or rise, so the value of the portfolio swings less than the
+    average of its holdings. Markowitz (1952) made this precise: the risk of a portfolio depends not only on the
+    risk of each asset but on how the assets move together, so adding an asset with a low correlation can lower
+    the risk of a portfolio without lowering its expected return.
+
+    The formula for the variance of a portfolio is as follows:
+
+    - Portfolio Variance = sum(i=1..N, sum(j=1..N, w_i * w_j * sigma_i * sigma_j * rho_ij))
+
+    Where w_i is the weight of asset i, sigma_i its volatility and rho_ij the correlation between assets i and j.
+    With a correlation below 1, the volatility of the portfolio is below the weighted average of the volatilities.
+
+    Diversification removes the risk that is specific to each company but not the risk all assets share. Evans and
+    Archer (1968) found that most of the specific risk of a portfolio of US stocks is gone with about ten randomly
+    chosen stocks, after which the risk levels off at that of the market. Correlations also rise in a crisis,
+    when diversification is needed most, so a portfolio that looks diversified in calm markets can be less so in a
+    sell-off.
+
+    The Finance Toolkit measures how diversified a portfolio is with the diversification metrics: the
+    Herfindahl-Hirschman index and the effective number of assets for the concentration of the weights, and the
+    diversification ratio of Choueifaty and Coignard (2008) and the effective number of bets for how the risk
+    spreads over independent sources. The correlation matrix shows how the assets move together, and the maximum
+    diversification, risk parity and efficient frontier portfolios build the weights from it.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL", "MSFT", "JNJ", "XOM"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.portfolio.get_diversification_metrics(weights={"AAPL": 0.4, "MSFT": 0.3, "JNJ": 0.2, "XOM": 0.1})
+    ```
+
+    Which returns:
+
+    |                            |   Portfolio |
+    |:---------------------------|------------:|
+    | Herfindahl-Hirschman Index |      0.3    |
+    | Effective Number of Assets |      3.3333 |
+    | Diversification Ratio      |      1.3432 |
+    | Effective Number of Bets   |      1.1299 |
+
+  references:
+    - 'Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.'
+    - 'Evans, J.L. & Archer, S.H. (1968). "Diversification and the Reduction of Dispersion: An Empirical Analysis."
+      The Journal of Finance, 23(5), 761-767.'
+    - 'Choueifaty, Y. & Coignard, Y. (2008). "Toward Maximum Diversification." The Journal of Portfolio Management,
+      35(1), 40-51.'
+  related: [get_diversification_metrics, get_correlation_matrix, get_maximum_diversification_weights,
+    get_risk_parity_weights, get_efficient_frontier, concept:fat_tails]
+
+fat_tails:
+  title: Fat Tails
+  module: risk
+  also_known_as: [heavy tails, leptokurtosis, excess kurtosis]
+  description: |
+    A distribution has fat tails when extreme outcomes occur more often than the normal distribution predicts.
+    Under a normal distribution a daily move of five standard deviations should happen about once in several
+    thousand years; stock markets see one every few years. Mandelbrot (1963) showed this for cotton prices and Fama
+    (1965) for the stocks of the Dow Jones Industrial Average: their returns have more mass in the tails and around
+    the center than a normal distribution with the same standard deviation, and less in between.
+
+    Fat tails matter because most textbook risk measures assume normal returns. A Value at Risk or a volatility
+    estimated under that assumption understates how large and how frequent the worst losses are, and a short
+    sample that happens to contain no crash looks safer than the asset is. Cont (2001) lists fat tails among the
+    stylized facts that hold across stocks, indices and currencies, together with volatility clustering, which
+    makes the tails of daily returns fatter still.
+
+    The usual measure is the kurtosis, the fourth standardized moment of the returns.
+
+    The formula for the kurtosis is as follows:
+
+    - Kurtosis = mean((R - mean(R))^4) / std(R)^4
+    - Excess Kurtosis = Kurtosis - 3
+
+    Where R is the return. A normal distribution has a kurtosis of 3, so a positive excess kurtosis means fatter
+    tails than normal.
+
+    The Finance Toolkit measures the tails with the kurtosis and the skewness, tests whether returns are normal with
+    the Jarque-Bera test and the normality tests, and compares the best and worst returns with the tail ratio. The
+    Value at Risk and the conditional Value at Risk can be estimated from the historical returns, the Student-t
+    distribution, the Cornish-Fisher expansion or extreme value theory, which all allow for fat tails, and the mean
+    excess function shows how heavy the tail beyond a threshold is.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["SPY", "TLT", "BTCUSD"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.risk.get_kurtosis(period="yearly", within_period=True, fisher=True)
+    ```
+
+    Which returns:
+
+    |      |     SPY |     TLT |   BTCUSD |
+    |-----:|--------:|--------:|---------:|
+    | 2021 |  0.7171 |  0.4065 |   1.6219 |
+    | 2022 |  0.3616 | -0.0969 |   4.0658 |
+    | 2023 | -0.1573 | -0.2166 |   3.2719 |
+    | 2024 |  1.7957 |  0.3614 |   1.9528 |
+    | 2025 | 23.5829 |  1.069  |   2.3685 |
+
+  references:
+    - 'Mandelbrot, B. (1963). "The Variation of Certain Speculative Prices." The Journal of Business, 36(4),
+      394-419.'
+    - 'Fama, E.F. (1965). "The Behavior of Stock-Market Prices." The Journal of Business, 38(1), 34-105.'
+    - 'Cont, R. (2001). "Empirical Properties of Asset Returns: Stylized Facts and Statistical Issues." Quantitative
+      Finance, 1(2), 223-236.'
+  related: [get_kurtosis, get_skewness, get_jarque_bera_test, get_normality_test, get_tail_ratio,
+    get_value_at_risk, get_conditional_value_at_risk, get_mean_excess_function]
+
+volatility_clustering:
+  title: Volatility Clustering
+  module: risk
+  also_known_as: [conditional heteroskedasticity, ARCH effects]
+  description: |
+    Volatility clustering is the tendency of large price moves to be followed by large moves, of either sign, and
+    of small moves to be followed by small moves. Mandelbrot (1963) observed it in commodity prices: calm stretches
+    alternate with turbulent ones. The direction of tomorrow's return is hard to predict, but its size is not: a
+    volatile day makes another volatile day more likely, so the returns are uncorrelated while their squares are
+    not.
+
+    Clustering means that volatility is not a constant but changes over time, and that it can be forecast from its
+    own recent past. Engle (1982) captured this in the autoregressive conditional heteroskedasticity (ARCH) model,
+    in which the variance of today's return depends on yesterday's squared return, and Bollerslev (1986)
+    generalized it to the GARCH model, which adds yesterday's variance as well.
+
+    The formula for the GARCH(1,1) variance is as follows:
+
+    - sigma_t^2 = omega + alpha * epsilon(t-1)^2 + beta * sigma(t-1)^2
+
+    Where sigma_t^2 is the variance of the return on day t, epsilon(t-1) yesterday's return shock, omega a constant,
+    alpha the reaction to a new shock and beta the persistence of the variance. The closer alpha plus beta is to 1,
+    the longer a volatile spell lasts.
+
+    A volatility measured over a long window averages over the calm and the turbulent spells, so it understates the
+    risk right after a shock and overstates it after a long calm. The Finance Toolkit tests for clustering with
+    Engle's ARCH-LM test and models it with the GARCH family, whose parameters, fitted variance and forecasts
+    show how strongly and for how long volatility persists. A rolling volatility shows the clusters directly.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["SPY", "TLT", "BTCUSD"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.risk.get_garch_parameters(rounding=6)
+    ```
+
+    Which returns:
+
+    |       |      SPY |      TLT |   BTCUSD |
+    |:------|---------:|---------:|---------:|
+    | Omega | 4e-06    | 0        | 1.9e-05  |
+    | Alpha | 0.109983 | 0.032889 | 0.059632 |
+    | Beta  | 0.857866 | 0.96526  | 0.919879 |
+
+  references:
+    - 'Mandelbrot, B. (1963). "The Variation of Certain Speculative Prices." The Journal of Business, 36(4),
+      394-419.'
+    - 'Engle, R.F. (1982). "Autoregressive Conditional Heteroscedasticity with Estimates of the Variance of United
+      Kingdom Inflation." Econometrica, 50(4), 987-1007.'
+    - 'Bollerslev, T. (1986). "Generalized Autoregressive Conditional Heteroskedasticity." Journal of
+      Econometrics, 31(3), 307-327.'
+  related: [get_arch_lm_test, get_garch, get_garch_parameters, get_garch_forecast, get_volatility,
+    concept:heteroskedasticity, concept:fat_tails]
+
+mean_reversion:
+  title: Mean Reversion
+  module: econometrics
+  also_known_as: [reversion to the mean, anti-persistence]
+  description: |
+    Mean reversion is the tendency of a series to move back towards its average after it has moved away from it. An
+    interest rate, a credit spread, a valuation ratio or the volatility of a market can rise or fall for a while,
+    but forces pull it back: a high rate slows the economy, a wide spread attracts buyers. A mean-reverting series
+    is stationary, so a shock fades instead of moving its level for good, as it would in a random walk.
+
+    The standard model is the Ornstein-Uhlenbeck process of Uhlenbeck and Ornstein (1930), which Vasicek used for
+    the short-term interest rate: the series is pulled to its long-run mean at a speed proportional to its distance
+    from it.
+
+    The formula for the Ornstein-Uhlenbeck process and its half-life is as follows:
+
+    - dX_t = a * (b - X_t) * dt + sigma * dW_t
+    - Half-Life = ln(2) / a
+
+    Where X_t is the series, b its long-run mean, a the speed of reversion, sigma the volatility and W_t a Brownian
+    motion. The half-life is the time it takes to close half the gap to the mean, so a fast-reverting series has a
+    short half-life.
+
+    For stock prices the evidence is weaker and depends on the horizon. Poterba and Summers (1988) and Fama and
+    French (1988) found that returns over three to five years are negatively correlated, so part of a large rise or
+    fall in prices is later reversed, while over days and months prices are close to a random walk. Mean reversion
+    over a short sample is also hard to tell apart from a random walk, as the tests have little power against a
+    series that reverts slowly.
+
+    The Finance Toolkit tests for mean reversion with the unit root tests, whose rejection points to a stationary,
+    mean-reverting series, and with the KPSS test, which takes stationarity as its null hypothesis. The Hurst
+    exponent is below 0.5 for a mean-reverting series and the variance ratio test below 1. The short rate models
+    estimate the speed of reversion and the half-life of interest rates, and the GARCH parameters the half-life of
+    a volatility shock.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["^VIX", "^GSPC"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.risk.get_hurst_exponent()
+    ```
+
+    Which returns:
+
+    |       |   Value |
+    |:------|--------:|
+    | ^VIX  |  0.3189 |
+    | ^GSPC |  0.4412 |
+
+  references:
+    - 'Uhlenbeck, G.E. & Ornstein, L.S. (1930). "On the Theory of the Brownian Motion." Physical Review, 36(5),
+      823-841.'
+    - 'Poterba, J.M. & Summers, L.H. (1988). "Mean Reversion in Stock Prices: Evidence and Implications." Journal
+      of Financial Economics, 22(1), 27-59.'
+    - 'Fama, E.F. & French, K.R. (1988). "Permanent and Temporary Components of Stock Prices." Journal of Political
+      Economy, 96(2), 246-273.'
+  related: [get_unit_root_test, get_kpss_test, get_hurst_exponent, get_variance_ratio_test, get_short_rate_model,
+    get_garch_parameters, concept:stationarity, concept:random_walk]
+
+random_walk:
+  title: Random Walk
+  module: econometrics
+  also_known_as: [random walk hypothesis, unit root process]
+  description: |
+    A random walk is a series whose next step is unpredictable from its past: each value is the previous value plus
+    an independent random shock. Applied to prices, the random walk hypothesis says that tomorrow's price change
+    cannot be forecast from today's and earlier prices, so charts of past prices hold no information about the
+    direction of the next move. Bachelier (1900) first modelled prices this way in his thesis on the Paris bond
+    market, and Fama (1965) brought the idea to the stock market.
+
+    The formula for a random walk is as follows:
+
+    - P_t = mu + P(t-1) + epsilon_t
+
+    Where P_t is the price, or more often its logarithm, mu a drift and epsilon_t an independent shock with mean
+    zero. A shock moves the level for good, so the series has a unit root and is not stationary, and its variance
+    grows in proportion to time.
+
+    That proportionality gives a test. If prices follow a random walk, the variance of a return over q periods is q
+    times the variance of a one-period return. Lo and MacKinlay (1988) used this to test weekly US stock returns
+    and rejected the random walk, as the returns of portfolios of small stocks were positively correlated. A
+    variance ratio above 1 points to trending, persistent returns, one below 1 to mean reversion.
+
+    The Finance Toolkit tests the random walk with the variance ratio test, with the runs test, which checks whether
+    up and down moves follow each other at random, and with the autocorrelation and the Ljung-Box test of the
+    returns. The unit root tests ask the related question of whether a price level has a unit root, and the Hurst
+    exponent is 0.5 for a random walk.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["SPY", "EURUSD", "BTCUSD"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.econometrics.get_variance_ratio_test(q=5)
+    ```
+
+    Which returns:
+
+    |                                 |     SPY |   EURUSD |   BTCUSD |
+    |:--------------------------------|--------:|---------:|---------:|
+    | Variance Ratio                  |  0.8806 |   0.9381 |   0.9659 |
+    | Variance Ratio Statistic        | -1.9304 |  -1.0332 |  -0.6647 |
+    | P-Value                         |  0.0536 |   0.3015 |   0.5062 |
+    | Robust Variance Ratio Statistic | -1.1755 |  -0.8609 |  -0.5431 |
+    | Robust P-Value                  |  0.2398 |   0.3893 |   0.5871 |
+
+  references:
+    - 'Bachelier, L. (1900). "Théorie de la spéculation." Annales scientifiques de l''École normale supérieure,
+      17, 21-86.'
+    - 'Fama, E.F. (1965). "The Behavior of Stock-Market Prices." The Journal of Business, 38(1), 34-105.'
+    - 'Lo, A.W. & MacKinlay, A.C. (1988). "Stock Market Prices Do Not Follow Random Walks: Evidence from a Simple
+      Specification Test." The Review of Financial Studies, 1(1), 41-66.'
+  related: [get_variance_ratio_test, get_runs_test, get_autocorrelation, get_ljung_box_test, get_unit_root_test,
+    get_hurst_exponent, concept:mean_reversion, concept:market_efficiency]
+
+market_efficiency:
+  title: Market Efficiency
+  module: econometrics
+  also_known_as: [efficient market hypothesis, informational efficiency]
+  description: |
+    A market is efficient when prices fully reflect the information available, so that no investor can earn a
+    return above that of the risk taken by trading on that information. If a piece of news would predictably raise
+    a price, buyers act on it at once and the price adjusts before the news can be used. Prices then only move on
+    new, unforeseeable information, which is why price changes in an efficient market are close to unpredictable.
+
+    Fama (1970) distinguished three forms by the information that is reflected in the price. In the weak form it is
+    the history of prices, so technical analysis of past prices does not earn an excess return. In the semi-strong
+    form it is all public information, such as financial statements and announcements, so fundamental analysis of
+    public data does not either. In the strong form it includes private information, so not even insiders can beat
+    the market.
+
+    Efficiency can only be tested together with a model of the returns investors require, the joint hypothesis
+    problem: a strategy that seems to beat the market may simply carry a risk the model leaves out. Tests of the
+    weak form ask whether past returns predict future returns, tests of the semi-strong form how fast prices react
+    to announcements, and tests of fund managers whether they earn an alpha after costs.
+
+    The Finance Toolkit tests the weak form with the variance ratio test, the runs test, the autocorrelation of the
+    returns with the Ljung-Box test and the BDS test, which also picks up nonlinear dependence. The alpha of a
+    ticker against the Capital Asset Pricing Model or a factor model measures whether it earned more than its risk
+    explains.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["^GSPC", "BTCUSD", "TLT"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.econometrics.get_runs_test(cutoff="zero")
+    ```
+
+    Which returns:
+
+    |                    |    ^GSPC |   BTCUSD |     TLT |
+    |:-------------------|---------:|---------:|--------:|
+    | Runs               | 632      | 974      | 647     |
+    | Expected Runs      | 624.325  | 913.487  | 626.324 |
+    | Z-Statistic        |   0.4362 |   2.8338 |   1.17  |
+    | P-Value            |   0.6627 |   0.0046 |   0.242 |
+    | Observations Above | 675      | 909      | 615     |
+    | Observations Below | 579      | 916      | 636     |
+
+  references:
+    - 'Fama, E.F. (1970). "Efficient Capital Markets: A Review of Theory and Empirical Work." The Journal of
+      Finance, 25(2), 383-417.'
+    - 'Fama, E.F. (1965). "Random Walks in Stock Market Prices." Financial Analysts Journal, 21(5), 55-59.'
+  related: [get_variance_ratio_test, get_runs_test, get_autocorrelation, get_ljung_box_test, get_bds_test,
+    get_alpha, concept:random_walk, concept:factor_models]
+
+stationarity:
+  title: Stationarity
+  module: econometrics
+  also_known_as: [covariance stationarity, weak stationarity]
+  description: |
+    A time series is stationary when its statistical properties do not change over time: its mean, its variance
+    and the correlation between values a given number of periods apart are the same whatever stretch of the
+    series is taken. A stationary series fluctuates around a fixed level and returns to it after a shock. A
+    non-stationary one, such as a price that follows a random walk or a series with a trend, wanders without a
+    fixed level, so its average over one period says little about the next.
+
+    Stationarity matters because most statistical methods assume it. A regression of one trending series on
+    another finds a strong relation even when there is none, the spurious regression, and a mean, a volatility or a
+    correlation estimated on a non-stationary series does not carry over to the future. Prices are usually not
+    stationary while returns, their changes, usually are, which is why risk and performance measures work with
+    returns.
+
+    The unit root tests take a non-stationary series as their null hypothesis. Dickey and Fuller (1979) derived the
+    distribution of the test statistic under a unit root, Phillips and Perron (1988) made the test robust to
+    autocorrelated errors, and Kwiatkowski, Phillips, Schmidt and Shin (1992) reversed the hypotheses, with
+    stationarity as the null. Using a test of each kind gives a firmer answer: a series is stationary when the
+    unit root is rejected and stationarity is not.
+
+    The Finance Toolkit tests stationarity with the unit root tests, among them the Augmented Dickey-Fuller and the
+    Phillips-Perron test and the Zivot-Andrews test, which allows for a structural break, and with the KPSS test.
+    Two non-stationary series can still share a stationary combination, which the cointegration tests look for.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["^GSPC", "^VIX"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.econometrics.get_unit_root_test()
+    ```
+
+    Which returns:
+
+    |                       |     ^GSPC |         ^VIX |
+    |:----------------------|----------:|-------------:|
+    | ADF Statistic         |    0.1693 |   -5.6898    |
+    | P-Value               |    0.9705 |    8.119e-07 |
+    | Lags Used             |    4      |    1         |
+    | Observations          | 1250      | 1276         |
+    | Critical Value 1%     |   -3.4356 |   -3.4355    |
+    | Critical Value 5%     |   -2.8639 |   -2.8638    |
+    | Critical Value 10%    |   -2.568  |   -2.568     |
+    | Reject Unit Root (5%) |    0      |    1         |
+
+  references:
+    - 'Dickey, D.A. & Fuller, W.A. (1979). "Distribution of the Estimators for Autoregressive Time Series with a
+      Unit Root." Journal of the American Statistical Association, 74(366), 427-431.'
+    - 'Phillips, P.C.B. & Perron, P. (1988). "Testing for a Unit Root in Time Series Regression." Biometrika,
+      75(2), 335-346.'
+    - 'Kwiatkowski, D., Phillips, P.C.B., Schmidt, P. & Shin, Y. (1992). "Testing the Null Hypothesis of
+      Stationarity Against the Alternative of a Unit Root." Journal of Econometrics, 54(1-3), 159-178.'
+  related: [get_unit_root_test, get_kpss_test, get_structural_breaks, get_engle_granger_cointegration,
+    get_johansen_cointegration, concept:mean_reversion, concept:random_walk]
+
+heteroskedasticity:
+  title: Heteroskedasticity
+  module: econometrics
+  also_known_as: [heteroscedasticity, non-constant variance]
+  description: |
+    Heteroskedasticity means that the variance of the errors of a model is not constant: it changes with the
+    explanatory variables or over time. Its opposite, homoskedasticity, is an assumption of ordinary least
+    squares. In finance it is the rule rather than the exception: the residuals of a regression of a stock on the
+    market are larger in turbulent markets, and the spread of company profits grows with the size of the company.
+
+    Heteroskedasticity leaves the coefficients of a least squares regression unbiased, but their usual standard
+    errors are wrong, so t-statistics and p-values mislead and a factor can look significant when it is not. White
+    (1980) gave standard errors that stay valid whatever form it takes, and a test for it; Breusch and Pagan (1979)
+    test whether the variance of the residuals depends on the regressors.
+
+    The formula for the Breusch-Pagan test is as follows:
+
+    - LM = n * R^2
+
+    Where n is the number of observations and R^2 the R-squared of a regression of the squared residuals on the
+    regressors. Under homoskedasticity it follows a chi-squared distribution with as many degrees of freedom as
+    there are regressors, so a large statistic, with a p-value below the significance level, rejects a constant
+    variance.
+
+    When the variance changes over time and depends on its own past, it is conditional heteroskedasticity, which is
+    what makes volatility cluster. Engle (1982) modelled it with the ARCH model. The Finance Toolkit tests a
+    regression for heteroskedasticity with the Breusch-Pagan, White and Goldfeld-Quandt tests, tests returns for
+    conditional heteroskedasticity with the ARCH-LM test and models it with the GARCH family.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL", "SPY"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.econometrics.get_heteroskedasticity_test(method="white")
+    ```
+
+    Which returns:
+
+    |                              |   Value |
+    |:-----------------------------|--------:|
+    | White Statistic              |  6.2187 |
+    | P-Value                      |  0.0446 |
+    | Reject Homoskedasticity (5%) |  1      |
+
+  references:
+    - 'White, H. (1980). "A Heteroskedasticity-Consistent Covariance Matrix Estimator and a Direct Test for
+      Heteroskedasticity." Econometrica, 48(4), 817-838.'
+    - 'Breusch, T.S. & Pagan, A.R. (1979). "A Simple Test for Heteroscedasticity and Random Coefficient Variation."
+      Econometrica, 47(5), 1287-1294.'
+    - 'Engle, R.F. (1982). "Autoregressive Conditional Heteroscedasticity with Estimates of the Variance of United
+      Kingdom Inflation." Econometrica, 50(4), 987-1007.'
+  related: [get_heteroskedasticity_test, get_arch_lm_test, get_garch, concept:volatility_clustering]
+
+annualization:
+  title: Annualization
+  module: performance
+  also_known_as: [square root of time rule, annualized return, annualized volatility]
+  description: |
+    Annualization converts a return, a volatility or a ratio measured over one period, such as a day or a month,
+    into its yearly equivalent, so that figures from data of different frequencies can be compared. A daily return
+    of 0.05% and a monthly return of 1% mean little next to each other until both are expressed per year.
+
+    Returns compound, so a return over a period is annualized by compounding it over the periods in a year.
+    Volatility grows with the square root of time when returns are independent: the variance of a sum of
+    independent returns is the sum of their variances, so the variance of a yearly return is the number of periods
+    in a year times the variance of one period, and the volatility the square root of that number times the
+    volatility of one period.
+
+    The formula for the annualized return, volatility and Sharpe ratio is as follows:
+
+    - Annualized Return = (1 + Total Return)^(Periods per Year / Number of Periods) - 1
+    - Annualized Volatility = Volatility * sqrt(Periods per Year)
+    - Annualized Sharpe Ratio = Sharpe Ratio * sqrt(Periods per Year)
+
+    Where the periods per year are 252 for daily returns of a stock (the trading days in a year), 52 for weekly,
+    12 for monthly and 4 for quarterly returns, and the volatility and the Sharpe ratio are those of one period.
+
+    The square root of time rule assumes independent returns. With autocorrelated returns, as for the smoothed
+    prices of illiquid assets, it misstates the risk over longer horizons, and Lo (2002) showed that it can
+    overstate the Sharpe ratio of hedge funds considerably. The Finance Toolkit scales the daily volatility of each
+    period to that period, so a yearly volatility is an annualized one, and annualizes the Sharpe and Sortino
+    ratios on request. It counts 252 days a year for a ticker that trades on weekdays and 365 for one that also
+    trades on weekends, such as a cryptocurrency, so their volatilities stay comparable. The compound growth rate
+    is the annualized return, and the Lo adjusted Sharpe ratio corrects the annualization for autocorrelation.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["SPY", "TLT", "BTCUSD"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.performance.get_sharpe_ratio(period="yearly", annualize=True)
+    ```
+
+    Which returns:
+
+    |      |     SPY |     TLT |   BTCUSD |
+    |-----:|--------:|--------:|---------:|
+    | 2021 |  2.022  | -0.3656 |   0.9441 |
+    | 2022 | -0.8297 | -1.8879 |  -1.3294 |
+    | 2023 |  1.5607 |  0.03   |   2.2623 |
+    | 2024 |  1.5036 | -0.811  |   1.666  |
+    | 2025 |  0.7247 |  0.0591 |  -0.0457 |
+
+  references:
+    - 'Sharpe, W.F. (1994). "The Sharpe Ratio." The Journal of Portfolio Management, 21(1), 49-58.'
+    - 'Lo, A.W. (2002). "The Statistics of Sharpe Ratios." Financial Analysts Journal, 58(4), 36-52.'
+  related: [get_volatility, get_sharpe_ratio, get_sortino_ratio, get_compound_growth_rate, get_returns,
+    get_autocorrelation]
+
+benchmark:
+  title: Benchmark
+  module: performance
+  also_known_as: [benchmark index, reference portfolio]
+  description: |
+    A benchmark is the standard against which the return and risk of an investment are judged, usually a market
+    index or a fund that tracks one. A fund that returned 8% did well if its market returned 5% and badly if it
+    returned 12%, so performance only means something next to the return the investor could have had by simply
+    holding the market. A good benchmark holds the same kind of assets the investment chooses from, so that the
+    difference measures the choices made and not the market they were made in.
+
+    Sharpe (1992) showed how to build a benchmark from the style of a fund, the mix of asset classes that best
+    explains its returns, and Roll (1978) that the performance measured against the security market line depends
+    on which index is taken as the market: with another index the same fund can look skilled or unskilled. The
+    choice of benchmark is therefore part of every performance comparison.
+
+    The Finance Toolkit uses SPY, the ETF that tracks the S&P 500, as the default benchmark and adds it as a
+    Benchmark column or row to the results of the risk, performance and technical measures. Another ticker can be
+    set as the benchmark ticker when creating the Toolkit, or none to leave it out. The measures that compare a
+    ticker with the benchmark are the Beta, the alpha, the Capital Asset Pricing Model, the Treynor ratio, the
+    tracking error, the information ratio, the R-squared and the up and down capture ratios. The risk-free rate is a
+    separate yardstick, for the excess return over a riskless asset.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL", "MSFT", "NVDA"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker="QQQ",
+    )
+
+    toolkit.performance.get_information_ratio(period="yearly")
+    ```
+
+    Which returns:
+
+    |      |    AAPL |    MSFT |    NVDA |
+    |-----:|--------:|--------:|--------:|
+    | 2021 |  0.0338 |  0.1029 |  0.1203 |
+    | 2022 |  0.0409 |  0.0315 | -0.0269 |
+    | 2023 | -0.0158 |  0.0139 |  0.1456 |
+    | 2024 |  0.016  | -0.0499 |  0.1364 |
+    | 2025 | -0.0221 | -0.0155 |  0.0445 |
+
+  references:
+    - 'Roll, R. (1978). "Ambiguity When Performance is Measured by the Securities Market Line." The Journal of
+      Finance, 33(4), 1051-1069.'
+    - 'Sharpe, W.F. (1992). "Asset Allocation: Management Style and Performance Measurement." The Journal of
+      Portfolio Management, 18(2), 7-19.'
+  related: [get_beta, get_alpha, get_capital_asset_pricing_model, get_treynor_ratio, get_tracking_error,
+    get_information_ratio, get_r_squared, get_capture_ratios]
+
+factor_models:
+  title: Factor Models
+  module: performance
+  also_known_as: [factor exposures, multi-factor models, asset pricing models]
+  description: |
+    A factor model explains the returns of an asset with its exposures to a few common sources of return, the
+    factors, plus a part specific to the asset. The exposures, or factor loadings, are the slopes of a regression
+    of the excess return of the asset on the returns of the factors. They show what drives an investment: whether
+    a fund beats the market through skill or because it holds small or cheap stocks that have earned more on
+    average.
+
+    The Capital Asset Pricing Model of Sharpe (1964) is the model with one factor, the excess return of the market,
+    whose loading is the Beta. Ross (1976) gave the arbitrage pricing theory, in which several factors can be
+    priced. Fama and French (1993) added a size factor, small minus big (SMB), and a value factor, high minus low
+    book-to-market (HML), Carhart (1997) a momentum factor, and Fama and French (2015) a profitability factor,
+    robust minus weak (RMW), and an investment factor, conservative minus aggressive (CMA).
+
+    The formula for the five factor model of Fama and French is as follows:
+
+    - Excess Return = Alpha + Beta_1 * (Mkt - RF) + Beta_2 * SMB + Beta_3 * HML + Beta_4 * RMW + Beta_5 * CMA +
+      Residual
+
+    Where the excess return is the return of the asset minus the risk-free rate, Mkt - RF the excess return of the
+    market and the other terms the returns of the long-short factor portfolios. The alpha is the return the factors
+    do not explain and the R-squared the share of the variance they do.
+
+    The Finance Toolkit estimates the Capital Asset Pricing Model, the Fama and French model and the Carhart four
+    factor model with the factor returns of Kenneth French's data library, for several regions. The factor
+    loadings, the factor risk contributions and the factor attribution of a portfolio split its risk and return by
+    factor, the style analysis of Sharpe finds the asset class mix behind a fund, and the Fama-MacBeth regression
+    estimates the premium a factor earns across many assets.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["IWM", "VTV", "MTUM"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+    )
+
+    toolkit.performance.get_fama_and_french_model(period="yearly")["IWM"].drop(columns="Mean Squared Error (MSE)")
+    ```
+
+    Which returns:
+
+    |      |   Intercept |   Mkt-RF Slope |   SMB Slope |   HML Slope |   RMW Slope |   CMA Slope |   R Squared |
+    |-----:|------------:|---------------:|------------:|------------:|------------:|------------:|------------:|
+    | 2021 |     -0.0003 |         1.0531 |      0.827  |      0.0728 |     -0.1205 |     -0.0333 |      0.9868 |
+    | 2022 |     -0.0001 |         1.0346 |      0.8939 |      0.064  |     -0.0552 |      0.0663 |      0.9917 |
+    | 2023 |     -0.0001 |         1.0292 |      0.864  |      0.1416 |     -0.0731 |      0.0793 |      0.9871 |
+    | 2024 |      0      |         1.0402 |      0.8721 |      0.1572 |     -0.0685 |      0.014  |      0.9838 |
+    | 2025 |      0      |         0.9702 |      0.8647 |      0.1317 |     -0.1869 |     -0.0232 |      0.9826 |
+
+  references:
+    - 'Sharpe, W.F. (1964). "Capital Asset Prices: A Theory of Market Equilibrium under Conditions of Risk." The
+      Journal of Finance, 19(3), 425-442.'
+    - 'Fama, E.F. & French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds." Journal of
+      Financial Economics, 33(1), 3-56.'
+    - 'Carhart, M.M. (1997). "On Persistence in Mutual Fund Performance." The Journal of Finance, 52(1), 57-82.'
+    - 'Fama, E.F. & French, K.R. (2015). "A Five-Factor Asset Pricing Model." Journal of Financial Economics,
+      116(1), 1-22.'
+  related: [get_capital_asset_pricing_model, get_fama_and_french_model, get_carhart_four_factor_model,
+    get_factor_loadings, get_factor_attribution, get_style_analysis, get_fama_macbeth_regression,
+    concept:benchmark]
+
+overbought_and_oversold:
+  title: Overbought and Oversold
+  module: technicals
+  also_known_as: [overbought, oversold, extreme readings]
+  description: |
+    An asset is called overbought when its price has risen so far and so fast that a pause or a pullback is seen as
+    likely, and oversold after an equally sharp fall. Technical analysts judge this with oscillators, indicators
+    that move within a fixed range, and read a value near the top of that range as overbought and one near the
+    bottom as oversold. The levels are conventions set by the authors of each indicator, not statistical
+    thresholds.
+
+    Each oscillator has its own scale and levels:
+
+    - Relative Strength Index: from 0 to 100, overbought above 70 and oversold below 30 (Wilder, 1978).
+    - Stochastic Oscillator: from 0 to 100, overbought above 80 and oversold below 20 (Lane, 1984).
+    - Commodity Channel Index: unbounded, with the constant of 0.015 set so that most values fall between -100 and
+      100, and a move beyond 100 or below -100 read as the start of a trend or an extreme (Lambert, 1980).
+    - Chande Momentum Oscillator: from -100 to 100, overbought above 50 and oversold below -50 (Chande and Kroll,
+      1994).
+    - Williams %R: from 0 at the high of the window to -100 at the low, overbought above -20 and oversold below -80
+      (Williams, 1973).
+
+    An overbought reading is not a sell signal on its own. In a strong trend an oscillator can stay overbought or
+    oversold for weeks while the price keeps moving in the same direction, which is why Wilder and Lane gave more
+    weight to divergences, a new price high that the oscillator does not confirm, and why many traders use the
+    levels only in the direction of the trend. A shorter window makes an oscillator reach its extremes more often.
+
+    The Finance Toolkit calculates all five oscillators and returns their values, so that any level can be applied
+    to them.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL", "MSFT"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2021-01-01",
+        end_date="2025-12-31",
+        benchmark_ticker=None,
+    )
+
+    toolkit.technicals.get_relative_strength_index().tail(8)
+    ```
+
+    Which returns:
+
+    |            |    AAPL |    MSFT |
+    |:-----------|--------:|--------:|
+    | 2025-12-19 | 49.0173 | 48.7212 |
+    | 2025-12-22 | 44.0573 | 47.9724 |
+    | 2025-12-23 | 47.029  | 49.5829 |
+    | 2025-12-24 | 50.0121 | 50.5816 |
+    | 2025-12-26 | 49.1689 | 50.2973 |
+    | 2025-12-29 | 49.9666 | 49.7053 |
+    | 2025-12-30 | 48.4209 | 50.0993 |
+    | 2025-12-31 | 45.6902 | 46.1447 |
+
+  references:
+    - 'Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research.'
+    - 'Lane, G.C. (1984). "Lane''s Stochastics." Technical Analysis of Stocks & Commodities, 2(3).'
+    - 'Lambert, D.R. (1980). "Commodity Channel Index: Tool for Trading Cyclic Trends." Commodities, October 1980;
+      reprinted in Technical Analysis of Stocks & Commodities, 1(5), 120-122.'
+    - 'Chande, T.S. & Kroll, S. (1994). "The New Technical Trader." Wiley.'
+  related: [get_relative_strength_index, get_stochastic_oscillator, get_commodity_channel_index,
+    get_chande_momentum_oscillator, get_williams_percent_r]
+
+survivorship_bias:
+  title: Survivorship Bias
+  module: discovery
+  also_known_as: [survivor bias, delisting bias]
+  description: |
+    Survivorship bias arises when a study only looks at the companies or funds that still exist and leaves out
+    those that disappeared along the way. The ones that went bankrupt, were delisted or were closed for poor
+    results are missing from today's lists, so the survivors look better than the group as a whole did: their
+    average return is higher and their risk lower than an investor would have experienced at the time.
+
+    The bias is easy to introduce. A backtest that picks its stocks from today's index members or from today's list
+    of listed companies only holds companies that survived until today, and so knows something about the future
+    when it selects them. Brown, Goetzmann, Ibbotson and Ross (1992) showed that survivorship alone can create the
+    appearance of persistent performance among fund managers, Elton, Gruber and Blake (1996) measured how much it
+    raises the average return of mutual funds, and Shumway (1997) found that missing returns of delisted stocks
+    overstate the returns in the standard US stock database.
+
+    Avoiding it needs the full universe as it was at each date, including the companies that left it, with their
+    returns up to and including the delisting. The Finance Toolkit lists the delisted stocks with their IPO and
+    delisting dates next to the stock list and the stock screener, which only hold the companies listed today, so
+    a universe for a backtest can include the companies that are no longer traded.
+  example: |
+    ```python
+    from financetoolkit import Discovery
+
+    discovery = Discovery(api_key="FINANCIAL_MODELING_PREP_KEY")
+
+    discovery.get_delisted_stocks(show_columns=["Exchange", "IPO Date", "Delisted Date"]).head(8)
+    ```
+
+    Which returns:
+
+    |           | Exchange   | IPO Date   | Delisted Date   |
+    |:----------|:-----------|:-----------|:----------------|
+    | 321410.KS | KSC        | 2019-06-05 | 2026-11-13      |
+    | ACH       | NYSE       | 1980-03-17 | 2026-11-17      |
+    | AIR.V     | TSXV       | 2020-05-22 | 2026-11-25      |
+    | AMGXF     | OTC        | 2017-07-03 | 2026-11-25      |
+    | ASTN      | CBOE       | 2026-02-06 | 2026-11-16      |
+    | BIP-UN.TO | TSX        | 2009-10-29 | 2026-11-23      |
+    | BIPC      | NYSE       | 2020-03-31 | 2026-11-23      |
+    | BIPC.TO   | TSX        | 2020-03-31 | 2026-11-23      |
+
+  references:
+    - 'Brown, S.J., Goetzmann, W., Ibbotson, R.G. & Ross, S.A. (1992). "Survivorship Bias in Performance Studies."
+      The Review of Financial Studies, 5(4), 553-580.'
+    - 'Elton, E.J., Gruber, M.J. & Blake, C.R. (1996). "Survivor Bias and Mutual Fund Performance." The Review of
+      Financial Studies, 9(4), 1097-1120.'
+    - 'Shumway, T. (1997). "The Delisting Bias in CRSP Data." The Journal of Finance, 52(1), 327-340.'
+  related: [get_delisted_stocks, get_stock_list, get_stock_screener, concept:look_ahead_bias]
+
+look_ahead_bias:
+  title: Look-Ahead Bias
+  module: toolkit
+  also_known_as: [lookahead bias, peeking bias]
+  description: |
+    Look-ahead bias arises when an analysis uses information that was not yet available at the date it is applied
+    to. A backtest that buys a stock on 31 December because of its profit for that year uses figures that the
+    company only published weeks later, so the strategy trades on knowledge the market did not have and its
+    returns are too good to be true. Revised economic data, restated financial statements and today's analyst
+    estimates for past years carry the same problem.
+
+    Banz and Breen (1986) showed that results in finance research change when accounting data is matched to prices
+    only once it was actually available, and Fama and French (1992) matched the figures of a fiscal year to returns
+    from June of the following year onwards to make sure the statements had been published.
+
+    The Finance Toolkit applies the figures of a financial statement from the last day of the fiscal period they
+    cover, never before: the daily ratios use a period's figures from its period end and the price-based ratios
+    take the close of that day. That avoids mixing in figures of a period that had not yet ended, but a company
+    files its statements weeks later. With point in time switched on when creating the Toolkit, each period counts
+    from the day its figures were filed with the SEC, as FinancialModelingPrep reports, the statements leave out
+    the periods filed after the end date and the US economic series of FRED are taken as first published. Tickers
+    without filing dates are then left out, and the figures are those reported today, so later restatements remain.
+  example: |
+    ```python
+    from financetoolkit import Toolkit
+
+    toolkit = Toolkit(
+        ["AAPL", "MSFT"],
+        api_key="FINANCIAL_MODELING_PREP_KEY",
+        start_date="2023-01-01",
+        end_date="2025-12-31",
+        point_in_time=True,
+    )
+
+    toolkit.ratios.get_price_to_earnings_ratio(show_daily=True).loc["2025-10-27":"2025-11-04"]
+    ```
+
+    Which returns:
+
+    |            |    AAPL |    MSFT |
+    |:-----------|--------:|--------:|
+    | 2025-10-27 | 44.1863 | 38.9641 |
+    | 2025-10-28 | 44.2176 | 39.7375 |
+    | 2025-10-29 | 44.3326 | 39.6994 |
+    | 2025-10-30 | 44.6121 | 38.5419 |
+    | 2025-10-31 | 36.2184 | 37.9591 |
+    | 2025-11-03 | 36.0415 | 37.9019 |
+    | 2025-11-04 | 36.1742 | 37.704  |
+
+  references:
+    - 'Banz, R.W. & Breen, W.J. (1986). "Sample-Dependent Results Using Accounting and Market Data: Some Evidence."
+      The Journal of Finance, 41(4), 779-793.'
+    - 'Fama, E.F. & French, K.R. (1992). "The Cross-Section of Expected Stock Returns." The Journal of Finance,
+      47(2), 427-465.'
+  related: [get_income_statement, get_balance_sheet_statement, get_price_to_earnings_ratio,
+    get_analyst_recommendations, concept:survivorship_bias]

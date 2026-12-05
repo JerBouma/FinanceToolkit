@@ -2224,10 +2224,10 @@ prompts:
       history and its peers, and share performance against its home index.
     arguments:
       - name: ticker
-        description: The company, e.g. ASML.AS or AAPL. Left out, ASML.AS as an example.
+        description: ASML.AS when left empty. Any company, e.g. AAPL.
         default: ASML.AS
       - name: peers
-        description: Up to four peers, e.g. AMAT,LRCX,KLAC. Left out, two to four from the same industry.
+        description: Two to four from the same industry when left empty. Or up to four of your own, e.g. AMAT,LRCX,KLAC.
         default: two to four peers you pick from the same industry
     text: >-
       Analyse {ticker} against {peers} with the Finance Toolkit.
@@ -2272,7 +2272,7 @@ prompts:
       capital and returns for banks and insurers.
     arguments:
       - name: tickers
-        description: The companies, e.g. KO,PEP,MDLZ or INGA.AS,BNP.PA,HSBA.L. Left out, KO,PEP,INGA.AS,BNP.PA as an example.
+        description: KO,PEP,INGA.AS,BNP.PA when left empty. Any companies, e.g. INGA.AS,BNP.PA,HSBA.L.
         default: KO,PEP,INGA.AS,BNP.PA
     text: >-
       Assess the financial strength of {tickers} with the Finance Toolkit.
@@ -2320,13 +2320,13 @@ prompts:
       crises and, optionally, which candidate would diversify it.
     arguments:
       - name: tickers
-        description: The holdings, e.g. NVDA,MSFT,VWCE.DE. Left out, NVDA,MSFT,VWCE.DE as an example.
+        description: NVDA,MSFT,VWCE.DE when left empty. Any holdings, e.g. AAPL,ASML.AS,IWDA.AS.
         default: NVDA,MSFT,VWCE.DE
       - name: weights
-        description: The weight of each holding, e.g. NVDA=0.4,MSFT=0.4,VWCE.DE=0.2. Left out, equal weights.
+        description: Equal weights when left empty. Or a weight per holding, e.g. NVDA=0.4,MSFT=0.4,VWCE.DE=0.2.
         default: equal weights
       - name: candidates
-        description: Tickers that could be added, e.g. JPM,XOM,JNJ. Left out, none.
+        description: None when left empty. Or tickers that could be added, e.g. JPM,XOM,JNJ.
         default: none
     text: >-
       Check the portfolio {tickers} with {weights} using the Finance Toolkit. In every
@@ -2365,7 +2365,7 @@ prompts:
       next.
     arguments:
       - name: countries
-        description: One or more countries, e.g. United States or Germany,France,Italy. Left out, the United States.
+        description: United States when left empty. Or other countries, e.g. Germany,France,Italy.
         default: United States
     text: >-
       Where in the cycle is the economy of each of these: {countries}? Use the Finance
@@ -2406,13 +2406,13 @@ prompts:
       week, in order of the day.
     arguments:
       - name: start_date
-        description: The first day, e.g. 2026-11-30. Left out, the coming Monday.
+        description: The coming Monday when left empty. Or a date, e.g. 2026-11-30.
         default: the coming Monday
       - name: end_date
-        description: The last day, e.g. 2026-12-04. Left out, the Friday after the first day.
+        description: The Friday after the first day when left empty. Or a date, e.g. 2026-12-04.
         default: the Friday after the first day
       - name: countries
-        description: The countries whose releases to show. Left out, the US, the euro area, Germany, the UK, Japan and China.
+        description: The US, the euro area, Germany, the UK, Japan and China when left empty. Or the countries whose releases to show.
         default: United States,Euro Area,Germany,United Kingdom,Japan,China
     text: >-
       Prepare the week from {start_date} to {end_date} with the Finance Toolkit, passing

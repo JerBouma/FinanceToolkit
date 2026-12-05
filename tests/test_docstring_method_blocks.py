@@ -61,6 +61,16 @@ CONVERTED_FUNCTIONS = {
     "get_nelson_siegel_svensson",
     "get_term_premium",
     "get_fitted_bond_curve",
+    "get_altman_z_score",
+    "get_merton_distance_to_default",
+    "get_dupont_analysis",
+    "get_beneish_m_score",
+    "get_accrual_quality",
+    "get_earnings_attributes",
+    "get_implied_cost_of_capital",
+    "get_economic_value_added",
+    "get_unlevered_beta",
+    "get_gordon_growth_model",
 }
 
 # Functions whose options are settings of one measure rather than measures of their own.

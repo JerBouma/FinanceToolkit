@@ -50,45 +50,63 @@ class ProfitabilityModels:
         """
         Perform a Dupont analysis to breakdown the return on equity (ROE) into its components.
 
-        The Dupont analysis is a method used to dissect and understand the factors that drive a company's
-        return on equity (ROE). It breaks down the ROE into three key components: Net Profit Margin, Asset
-        Turnover, and Equity Multiplier. The extended (five-factor) Dupont analysis
-        splits the Net Profit Margin further into three separate drivers — the Tax Burden, the Interest
-        Burden and the Operating Profit Margin — so that the effect of taxation, of financing costs and of
-        operating performance on the return on equity can be read separately.
+        The return on equity (ROE) says how much a company earns on the capital of its shareholders, but not how it
+        earns it. The DuPont decomposition, developed at the DuPont Corporation in the early twentieth century,
+        writes the return on equity as a product of ratios that each stand for one driver, so that a change in the
+        return can be traced to the margin, the use of the assets or the leverage behind it. The value of the
+        decomposition is in comparing the factors with peers and over time: a retailer earns its return on equity
+        through asset turnover, a software company through its margin and a bank through leverage. Soliman (2008)
+        found that the components carry information about future profitability that the return on equity alone
+        does not.
 
-        The formula for the standard (three-factor) analysis is as follows:
+        The DuPont Analysis splits the return on equity into three factors: the Net Profit Margin (profitability),
+        the Asset Turnover (efficiency) and the Equity Multiplier (leverage).
 
-            - Net Profit Margin = Net Income / Revenue
-            - Asset Turnover = Revenue / Average Total Assets
-            - Equity Multiplier = Average Total Assets / Average Total Shareholder Equity
-            - ROE = Net Profit Margin * Asset Turnover * Equity Multiplier
+        The formula for the DuPont Analysis multiplies the share of revenue kept as net income, the revenue earned
+        per unit of assets and the assets financed per unit of equity, with the Total Assets and the Total
+        Shareholder Equity averaged over the period:
 
-        The formula for the extended (five-factor) analysis is as follows:
+        - Net Profit Margin = Net Income / Revenue
+        - Asset Turnover = Revenue / Average Total Assets
+        - Equity Multiplier = Average Total Assets / Average Total Shareholder Equity
+        - ROE = Net Profit Margin * Asset Turnover * Equity Multiplier
 
-            - Interest Burden Ratio = Income Before Tax / Operating Income
-            - Tax Burden Ratio = Net Income / Income Before Tax
-            - Operating Profit Margin = Operating Income / Revenue
-            - Asset Turnover = Revenue / Average Total Assets
-            - Equity Multiplier = Average Total Assets / Average Total Shareholder Equity
-            - ROE = Interest Burden Ratio * Tax Burden Ratio * Operating Profit Margin *
-              Asset Turnover * Equity Multiplier
+        A rising return on equity driven only by the Equity Multiplier, for example through share buybacks that
+        shrink the equity, is of lower quality than one driven by the margin or the turnover, and with negative
+        equity the decomposition stops being meaningful.
 
-        The value of the decomposition is in comparing the factors with peers and over time: a
-        retailer earns its return on equity through asset turnover, a software company through its margin
-        and a bank through leverage. A rising return on equity driven only by the Equity Multiplier, for
-        example through share buybacks that shrink equity, is of lower quality than one driven by margin or
-        turnover, and with negative equity the decomposition stops being meaningful.
+        The Extended DuPont Analysis splits the Net Profit Margin of the three-factor analysis further into the Tax
+        Burden, the Interest Burden and the Operating Profit Margin, so that the effect of taxation, of financing
+        costs and of operating performance on the return on equity can be read separately.
 
-        Also known as: DuPont, ROE decomposition, three-factor DuPont, extended DuPont, five-factor DuPont,
-        ROE breakdown.
+        The formula for the Extended DuPont Analysis multiplies five factors: the share of operating income left
+        after interest, the share of pre-tax income left after tax, the operating income per unit of revenue, the
+        revenue earned per unit of assets and the assets financed per unit of equity, with the Total Assets and the
+        Total Shareholder Equity averaged over the period:
+
+        - Interest Burden Ratio = Income Before Tax / Operating Income
+        - Tax Burden Ratio = Net Income / Income Before Tax
+        - Operating Profit Margin = Operating Income / Revenue
+        - Asset Turnover = Revenue / Average Total Assets
+        - Equity Multiplier = Average Total Assets / Average Total Shareholder Equity
+        - ROE = Interest Burden Ratio * Tax Burden Ratio * Operating Profit Margin * Asset Turnover * Equity Multiplier
+
+        An Interest Burden Ratio of 1 means no net interest expense, and it falls as interest costs rise; the Tax
+        Burden Ratio is one minus the effective tax rate. The first three factors multiply back to the Net Profit
+        Margin, so both analyses give the same return on equity. As with the three-factor analysis, a return on
+        equity that rises through the Equity Multiplier alone is of lower quality, and with negative equity the
+        decomposition stops being meaningful.
+
+        Also known as:
+        - DuPont Analysis: DuPont, three-factor DuPont, ROE decomposition, ROE breakdown, DuPont identity
+        - Extended DuPont Analysis: five-factor DuPont, five-step DuPont, extended ROE decomposition
 
         For more information, see the following sources:
 
-        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
-          Analysis Techniques".
-        - Soliman, M.T. (2008). "The Use of DuPont Analysis by Market Participants." The Accounting
-          Review, 83(3), 823-853.
+        - DuPont Analysis, Extended DuPont Analysis: CFA Institute (2020). "International Financial Statement
+          Analysis." 4th edition, Wiley, chapter "Financial Analysis Techniques".
+        - DuPont Analysis, Extended DuPont Analysis: Soliman, M.T. (2008). "The Use of DuPont Analysis by Market
+          Participants." The Accounting Review, 83(3), 823-853.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -104,8 +122,8 @@ class ProfitabilityModels:
                 of the opening and closing balance. E.g. 4 with quarterly data gives the trailing twelve
                 months (TTM). The window counts calendar periods, so a period without a report makes it
                 NaN. Defaults to None.
-            method (str, optional): Options are: "standard" (the three-factor decomposition), "extended" (the
-                five-factor decomposition). Defaults to "standard".
+            method (str, optional): Options are: "standard" (DuPont Analysis, the three-factor decomposition),
+                "extended" (Extended DuPont Analysis, the five-factor decomposition). Defaults to "standard".
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and

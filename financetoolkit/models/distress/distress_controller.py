@@ -123,62 +123,117 @@ class DistressModels:
         Calculates the Altman Z-Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        The Altman Z-Score is calculated using several financial ratios, including working
-        capital to total assets, retained earnings to total assets, earnings before interest and
-        taxes (EBIT) to total assets, equity to book value of total liabilities, and (for
-        manufacturers) sales to total assets. Altman estimated four versions, chosen with
-        `model`: the original Z-Score for listed manufacturers, the Z'-Score for private
-        manufacturers, the Z''-Score for non-manufacturers and the Z''-EM score for emerging
-        market companies.
+        Edward Altman introduced the Z-Score in 1968 to predict bankruptcy from several accounting ratios at once
+        rather than from one ratio at a time. With multiple discriminant analysis he weighed the ratios of 66 US
+        manufacturers, half of which had filed for bankruptcy, into one score that best separates the companies that
+        failed from those that did not. Every version of the score combines the liquidity, the accumulated and the
+        current profitability and the leverage of a company, each scaled by its total assets or liabilities, and
+        reads the result against two cut-offs: below the lower one companies resembled those that failed (the
+        distress zone), above the upper one those that survived (the safe zone), and in between lies a grey zone.
 
-        X_1 is the Working Capital to Total Assets, X_2 the Retained Earnings to Total Assets, X_3 the EBIT to
-        Total Assets, X_4 the Market Value to Total Liabilities in the original model and the Book Value to
-        Total Liabilities in the other models, and X_5 the Sales to Total Assets, which only the original and
-        private models use. Original Z is the original model (Altman 1968), Private Z the private model
-        (Altman 1983), Non Manufacturing Z the non-manufacturing model (Altman, Hartzell and Peck 1995) and
-        Emerging Z the emerging market model (Altman 2005).
+        Share buybacks charged to retained earnings and accumulated losses both lower the retained earnings term, so
+        a company that returns most of its earnings scores lower without being closer to distress, which is why the
+        score is best read as a trend and next to its equity term. None of the versions is meant for banks or
+        insurers, whose working capital and sales do not have the meaning the models were estimated on.
 
-        The formula is as follows:
+        The Altman Z-Score is the original model of Altman (1968), estimated on listed US manufacturers. It measures
+        the equity cushion at the market value of the shares, so a falling share price lowers the score before the
+        accounts show any distress.
 
-            - X_1 = Working Capital / Total Assets
-            - X_2 = Retained Earnings / Total Assets
-            - X_3 = EBIT / Total Assets
-            - X_4 = Market Value of Equity / Total Liabilities
-            - X_4 = Total Shareholder Equity / Total Liabilities
-            - X_5 = Sales / Total Assets
-            - Original Z = 1.2 * X_1 + 1.4 * X_2 + 3.3 * X_3 + 0.6 * X_4 + 1.0 * X_5
-            - Private Z = 0.717 * X_1 + 0.847 * X_2 + 3.107 * X_3 + 0.420 * X_4 + 0.998 * X_5
-            - Non Manufacturing Z = 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
-            - Emerging Z = 3.25 + 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+        The formula for the Altman Z-Score starts from five ratios: X_1 the working capital, X_2 the retained
+        earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, X_4 the market
+        value of the equity over the total liabilities and X_5 the sales over the total assets:
 
-        The first X_4 line is that of the original model, the second that of the other three.
+        - X_1 = Working Capital / Total Assets
+        - X_2 = Retained Earnings / Total Assets
+        - X_3 = EBIT / Total Assets
+        - X_4 = Market Value of Equity / Total Liabilities
+        - X_5 = Sales / Total Assets
 
-        The Altman Z-Score can be interpreted with the zones of each model (distress below the lower cut-off,
-        grey zone in between, safe above the upper one):
+        It weighs them with the coefficients of the discriminant function into the score Z:
 
-            - Original: distress below 1.81, safe above 2.99.
-            - Private: distress below 1.23, safe above 2.90.
-            - Non-manufacturing: distress below 1.10, safe above 2.60.
-            - Emerging: distress below 4.35, safe above 5.85 (the Z'' zones plus the constant of 3.25, which
-            Altman set so that a score of zero or below matches a bond rated D).
+        - Z = 1.2 * X_1 + 1.4 * X_2 + 3.3 * X_3 + 0.6 * X_4 + 1.0 * X_5
 
-        The original Z-Score was estimated on US listed manufacturers, and its thresholds are not meant for
-        banks, insurers or most service companies; the Z''-Score drops the sales term, as asset turnover
-        differs most between industries, so that it fits non-manufacturers, and none of the models is meant
-        for banks or insurers. Share buybacks charged to retained earnings and accumulated losses both lower
-        the retained earnings term, so a company that returns most of its earnings scores lower without being
-        closer to distress, which is why the score is best read as a trend and next to the equity term.
+        A score below 1.81 falls in the distress zone, one above 2.99 in the safe zone, and one in between in the
+        grey zone. The model was estimated on listed manufacturers, and its cut-offs are not meant for banks,
+        insurers or most service companies.
 
-        Also known as: Altman Z-score, Z'-Score, Z''-Score, Z''-EM, emerging market score, bankruptcy
-        prediction, financial distress score.
+        The Altman Z'-Score is the version for private manufacturers that Altman (1983) estimated with the book value
+        of the equity in place of its market value, as a private company has no share price. Every coefficient was
+        estimated again, so the score is not the Altman Z-Score with one term replaced.
+
+        The formula for the Altman Z'-Score starts from five ratios: X_1 the working capital, X_2 the retained
+        earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, X_4 the book value
+        of the equity (the total shareholder equity) over the total liabilities and X_5 the sales over the total
+        assets:
+
+        - X_1 = Working Capital / Total Assets
+        - X_2 = Retained Earnings / Total Assets
+        - X_3 = EBIT / Total Assets
+        - X_4 = Total Shareholder Equity / Total Liabilities
+        - X_5 = Sales / Total Assets
+
+        It weighs them with the coefficients of the private model into the score Z:
+
+        - Z = 0.717 * X_1 + 0.847 * X_2 + 3.107 * X_3 + 0.420 * X_4 + 0.998 * X_5
+
+        A score below 1.23 falls in the distress zone, one above 2.90 in the safe zone, and one in between in the
+        grey zone. It needs no share price, so it can be calculated for any company with a balance sheet.
+
+        The Altman Z''-Score leaves out the sales to total assets ratio, as asset turnover differs most between
+        industries, so that the score fits non-manufacturers and companies outside the United States (Altman,
+        Hartzell and Peck, 1995). It uses the book value of the equity, as the Altman Z'-Score does.
+
+        The formula for the Altman Z''-Score starts from four ratios: X_1 the working capital, X_2 the retained
+        earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, and X_4 the book
+        value of the equity (the total shareholder equity) over the total liabilities:
+
+        - X_1 = Working Capital / Total Assets
+        - X_2 = Retained Earnings / Total Assets
+        - X_3 = EBIT / Total Assets
+        - X_4 = Total Shareholder Equity / Total Liabilities
+
+        It weighs them with the coefficients of the non-manufacturing model into the score Z:
+
+        - Z = 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+
+        A score below 1.10 falls in the distress zone, one above 2.60 in the safe zone, and one in between in the
+        grey zone.
+
+        The Altman Emerging Market Score (Z''-EM) is the Altman Z''-Score plus a constant of 3.25, which Altman set
+        so that a score of zero or below matches a bond rated D. With the constant the scores line up with the bond
+        ratings of emerging market companies, so a company can be given the rating whose median score is nearest
+        (Altman, Hartzell and Peck, 1995; Altman, 2005).
+
+        The formula for the Altman Emerging Market Score starts from four ratios: X_1 the working capital, X_2 the
+        retained earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, and X_4
+        the book value of the equity (the total shareholder equity) over the total liabilities:
+
+        - X_1 = Working Capital / Total Assets
+        - X_2 = Retained Earnings / Total Assets
+        - X_3 = EBIT / Total Assets
+        - X_4 = Total Shareholder Equity / Total Liabilities
+
+        It weighs them with the coefficients of the Altman Z''-Score and adds the constant into the score Z:
+
+        - Z = 3.25 + 6.56 * X_1 + 3.26 * X_2 + 6.72 * X_3 + 1.05 * X_4
+
+        A score below 4.35 falls in the distress zone, one above 5.85 in the safe zone, and one in between in the
+        grey zone: the cut-offs of the Altman Z''-Score plus the constant.
+
+        Also known as:
+        - Altman Z-Score: Z-Score, Altman Z-score, bankruptcy prediction score, financial distress score
+        - Altman Z'-Score: Z'-Score, Z prime score, private company Z-Score
+        - Altman Z''-Score: Z''-Score, Z double prime score, non-manufacturing Z-Score
+        - Altman Emerging Market Score: Z''-EM, EM score, emerging market Z-Score
 
         Args:
             diluted (bool, optional): Whether to use diluted shares outstanding in the market value of equity of
                 the "original" model. Defaults to True.
-            method (str, optional): The variant of the Altman Z-Score. Options are: "original" (listed
-                manufacturers, market value of equity), "private" (Z', book value of equity), "non-manufacturing"
-                (Z'', book value of equity, no sales term) or "emerging" (Z''-EM, Z'' plus 3.25). Defaults to
-                "original".
+            method (str, optional): The variant of the Altman Z-Score. Options are: "original" (Altman Z-Score,
+                listed manufacturers, market value of equity), "private" (Altman Z'-Score, book value of equity),
+                "non-manufacturing" (Altman Z''-Score, book value of equity, no sales term) or "emerging" (Altman
+                Emerging Market Score, the Altman Z''-Score plus 3.25). Defaults to "original".
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
             growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
             lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
@@ -223,16 +278,16 @@ class DistressModels:
             of the balance sheet it is compared with.
 
         References:
-            - Altman, E. I. (1968). Financial Ratios, Discriminant Analysis and the Prediction of Corporate
-            Bankruptcy. The Journal of Finance, 23(4), 589-609.
-            - Altman, E. I. (1983). Corporate Financial Distress: A Complete Guide to Predicting, Avoiding, and
-            Dealing with Bankruptcy. John Wiley & Sons.
-            - Altman, E. I. (2000). Predicting Financial Distress of Companies: Revisiting the Z-Score and ZETA
-            Models. Working paper, New York University.
-            - Altman, E. I., Hartzell, J. and Peck, M. (1995). Emerging Markets Corporate Bonds: A Scoring System.
-            Salomon Brothers.
-            - Altman, E. I. (2005). An Emerging Market Credit Scoring System for Corporate Bonds. Emerging
-            Markets Review, 6(4), 311-323.
+            - Altman Z-Score: Altman, E. I. (1968). Financial Ratios, Discriminant Analysis and the Prediction of
+            Corporate Bankruptcy. The Journal of Finance, 23(4), 589-609.
+            - Altman Z'-Score, Altman Z''-Score: Altman, E. I. (1983). Corporate Financial Distress: A Complete Guide
+            to Predicting, Avoiding, and Dealing with Bankruptcy. John Wiley & Sons.
+            - Altman Z-Score, Altman Z'-Score, Altman Z''-Score: Altman, E. I. (2000). Predicting Financial Distress
+            of Companies: Revisiting the Z-Score and ZETA Models. Working paper, New York University.
+            - Altman Z''-Score, Altman Emerging Market Score: Altman, E. I., Hartzell, J. and Peck, M. (1995).
+            Emerging Markets Corporate Bonds: A Scoring System. Salomon Brothers.
+            - Altman Emerging Market Score: Altman, E. I. (2005). An Emerging Market Credit Scoring System for
+            Corporate Bonds. Emerging Markets Review, 6(4), 311-323.
 
         As an example:
 
@@ -1662,138 +1717,205 @@ class DistressModels:
         Calculate the distance to default and probability of default with the Merton (1974)
         structural credit model.
 
-        Equity is seen as a call option on the company's assets with its debt as strike price:
-        shareholders receive what is left after the debt is repaid. The market value V and
-        volatility sigma_V of the assets, which cannot be observed, are solved from the market
-        value and volatility of the equity with the first two lines.
+        Merton (1974) saw the equity of a company as a call option on its assets with the face value of its debt as
+        strike price: at the horizon the shareholders receive what the assets are worth beyond the debt, and the
+        company defaults when the assets are worth less than the debt. The market value and the volatility of the
+        assets cannot be observed, but they can be solved from those of the shares, which react to news every day,
+        long before a rating changes. The distance to default is the number of standard deviations by which the asset
+        value is expected to lie above the default point at the horizon, and the probability of default the chance
+        that it ends below it. The default point is the short-term debt plus half of the long-term debt, the
+        convention of Moody's KMV (Crosbie and Bohn, 2003), as debt that is not yet due gives a company room to
+        continue for a while with assets below its total liabilities.
 
-        The formula is as follows:
+        The Merton Distance to Default solves the two equations of the model on the last day of the period for the
+        asset value and the asset volatility, and gives the distance to default, the risk-neutral probability of
+        default, the value and the credit spread of the debt, the recovery rate and the expected loss.
 
-            - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
-            - sigma_E * E = N(d_1) * sigma_V * V
-            - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
-            - where d_2 = d_1 - sigma_V * sqrt(T)
-            - Distance to Default = (ln(V / D) + (r - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
-            - Probability of Default = N(-Distance to Default)
-            - Debt Value = V - E
-            - Credit Spread = -ln(Debt Value / D) / T - r
+        The formula for the Merton Distance to Default first solves the asset value V and the asset volatility
+        sigma_V from the market value of the equity E and its volatility sigma_E, with D the default point, r the
+        risk free rate, T the horizon in years and N the standard normal cumulative distribution function:
 
-        where E is the market capitalization, sigma_E the volatility of the share price over the
-        year before, D the default point (short-term debt plus half of the long-term debt,
-        the KMV convention), r the risk free rate, T the time horizon and N the standard normal
-        cumulative distribution function. The distance to
-        default is the number of standard deviations the asset value is above the default
-        point; it reacts to the share price immediately, long before a rating changes.
-        The debt is a risk-free bond with face value D less a put on the assets, so its value
-        is what the assets are worth beyond the equity, and the credit spread is the yield it
-        pays over the risk free rate, both continuously compounded.
+        - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
+        - sigma_E * E = N(d_1) * sigma_V * V
+        - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - where d_2 = d_1 - sigma_V * sqrt(T)
 
-        With the default method, the Recovery Rate is the average asset value below the default
-        point at the horizon as a share of it, and the Expected Loss the probability of default
-        times the share of the default point lost.
+        With V and sigma_V, the distance to default counts the standard deviations between the expected asset value
+        at the horizon and the default point, and the probability of default is the chance of ending below it:
 
-        The formula for the Recovery Rate and the Expected Loss is as follows:
+        - Distance to Default = (ln(V / D) + (r - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - Probability of Default = N(-Distance to Default)
 
-            - Recovery Rate = V * exp(r * T) * N(-d_1) / (D * N(-d_2))
-            - Expected Loss = Probability of Default * (1 - Recovery Rate)
+        The debt is a risk-free bond with face value D less a put on the assets, so its value is what the assets are
+        worth beyond the equity, and its credit spread is the yield it pays over the risk free rate, both
+        continuously compounded:
 
-        The other methods are variants of the model.
+        - Debt Value = V - E
+        - Credit Spread = -ln(Debt Value / D) / T - r
 
-        Iterative (Crosbie and Bohn, 2003; Vassalou and Xing, 2004): the asset value of every day
-        of the year before follows from that day's market capitalization, and the asset volatility
-        from those asset values, repeated until the volatility changes by less than 0.0001. The
-        distance to default uses the assets' own drift mu (the annualized mean log return of the
-        daily asset values V_t plus sigma_V^2 / 2), so its probability is an actual rather than a
-        risk-neutral one.
+        The Recovery Rate is the average asset value below the default point at the horizon as a share of that
+        point, and the Expected Loss the probability of default times the share of the default point lost:
 
-        The formula for the iterative method is as follows:
+        - Recovery Rate = V * exp(r * T) * N(-d_1) / (D * N(-d_2))
+        - Expected Loss = Probability of Default * (1 - Recovery Rate)
 
-            - sigma_V = sqrt(252) * std(ln(V_t / V_{t-1}))
-            - mu = 252 * mean(ln(V_t / V_{t-1})) + sigma_V^2 / 2
-            - Distance to Default = (ln(V / D) + (mu - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        A larger distance to default means a safer company. The probability is risk-neutral: it ranks companies by
+        credit risk well but tends to understate the actual default rate of safe ones, and the credit spread of a
+        one-year horizon is close to zero for all but the riskiest companies, well below the spreads their bonds
+        trade at.
 
-        Naive (Bharath and Shumway, 2008): no equations are solved. F is the default point and mu
-        the stock's return over the past year. In the paper it forecasts default as well as the
-        solved model.
+        The Iterative Distance to Default is the procedure of Moody's KMV (Crosbie and Bohn, 2003) as Vassalou and
+        Xing (2004) apply it. Instead of solving the two equations on one day, it solves the asset value of every day
+        of the past year from that day's market value of the equity, estimates the asset volatility from those
+        asset values and repeats both steps until the volatility settles. It uses the assets' own expected return,
+        so its probability of default is an actual rather than a risk-neutral one; Vassalou and Xing used it to show
+        that default risk is priced in equity returns.
 
-        The formula for the naive method is as follows:
+        The formula for the Iterative Distance to Default starts from the asset value V_t of every day t of the past
+        year, solved from that day's market value of the equity E_t with the current estimate of the asset
+        volatility sigma_V, with D the default point, r the risk free rate of that day, T the horizon in years and
+        N the standard normal cumulative distribution function:
 
-            - Asset Value = E + F
-            - Asset Volatility = E / (E + F) * sigma_E + F / (E + F) * (0.05 + 0.25 * sigma_E)
-            - Distance to Default = (ln((E + F) / F) + (mu - Asset Volatility^2 / 2) * T) /
-              (Asset Volatility * sqrt(T))
+        - E_t = V_t * N(d_1) - D * exp(-r * T) * N(d_2)
+        - where d_1 = (ln(V_t / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - where d_2 = d_1 - sigma_V * sqrt(T)
 
-        Black-Cox (Black and Cox, 1976): the assets of the Merton solution default when they first
-        reach the default point at any time before the horizon, not only at it, so the probability
-        is at least the Merton probability. The Distance to Default stays Merton's.
+        The asset volatility is then re-estimated from the daily log returns of those asset values, annualized
+        over 252 trading days, and both steps repeat until it changes by less than 0.0001; the drift mu of the
+        assets is their annualized mean log return plus half their variance:
 
-        The formula for the Black-Cox method is as follows:
+        - sigma_V = sqrt(252) * std(ln(V_t / V_{t-1}))
+        - mu = 252 * mean(ln(V_t / V_{t-1})) + sigma_V^2 / 2
 
-            - x = ln(V / D)
-            - nu = r - sigma_V^2 / 2
-            - Probability of Default = N((-x - nu * T) / (sigma_V * sqrt(T))) +
-              (D / V)^(2 * nu / sigma_V^2) * N((-x + nu * T) / (sigma_V * sqrt(T)))
+        The distance to default uses that drift in place of the risk free rate, with V the asset value of the last
+        day:
 
-        CreditGrades (Finger et al., 2002): a first passage model whose default barrier, the share L
-        of the debt per share D recovered, is uncertain (lambda = 0.3, L = 0.5), so short horizons
-        have a spread as well. S is the share price, sigma_S its volatility, sigma the asset
-        volatility and t the horizon. The Credit Spread is the premium of a credit default swap to
-        the horizon with a recovery R of 0.5, and H(t) is that of the technical document. The debt
-        is all of the short- and long-term debt.
+        - Distance to Default = (ln(V / D) + (mu - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - Probability of Default = N(-Distance to Default)
 
-        The formula for the CreditGrades method is as follows:
+        A larger distance to default means a safer company. As the drift is the past year's return of the assets,
+        the probability rises after a year of losses and falls after a year of gains.
 
-            - sigma = sigma_S * S / (S + L * D)
-            - d = (S + L * D) / (L * D) * exp(lambda^2)
-            - A(t) = sqrt(sigma^2 * t + lambda^2)
-            - Survival(t) = N(-A(t) / 2 + ln(d) / A(t)) - d * N(-A(t) / 2 - ln(d) / A(t))
-            - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) /
-              (Survival(0) - Survival(t) * exp(-r * t) - H(t))
-            - where H(t) = exp(r * xi) * (G(t + xi) - G(xi))
-            - where G(u) = d^(z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) - z * sigma * sqrt(u)) +
-              d^(-z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) + z * sigma * sqrt(u))
-            - where xi = lambda^2 / sigma^2
-            - where z = sqrt(1 / 4 + 2 * r / sigma^2)
+        The Naive Distance to Default of Bharath and Shumway (2008) solves no equations: it takes the market value of
+        the equity plus the face value of the debt as the asset value, and a weighted average of the equity
+        volatility and a debt volatility derived from it as the asset volatility. In their paper it forecasts
+        default as well as the solved model, which suggests that the value of the Merton model lies in the form of
+        its distance to default rather than in solving its equations.
 
-        The market capitalization, the equity volatility and the risk free rate are measured
-        on the last trading day of each fiscal period (the filing day with point_in_time), the
-        date of the balance sheet the default point comes from.
+        The formula for the Naive Distance to Default takes the market value of the equity E plus the default point
+        F as the asset value, and five percentage points plus a quarter of the equity volatility sigma_E as the
+        volatility of the debt:
 
-        The risk free rate is the Toolkit's (the 10-year Treasury yield unless set otherwise
-        with `risk_free_rate`) on that day, converted from its semi-annual bond-equivalent
-        quote to continuous compounding, where Vassalou and Xing (2004) and
-        Bharath and Shumway (2008) use the one-year rate for a one-year horizon; the
-        difference moves the distance to default only slightly.
+        - Asset Value = E + F
+        - Debt Volatility = 0.05 + 0.25 * sigma_E
+
+        The asset volatility weighs the equity and the debt volatility by their shares of the asset value:
+
+        - Asset Volatility = E / (E + F) * sigma_E + F / (E + F) * Debt Volatility
+
+        The distance to default takes the stock's return over the past year mu as the expected return of the
+        assets, with T the horizon in years and N the standard normal cumulative distribution function:
+
+        - Distance to Default = (ln((E + F) / F) + (mu - Asset Volatility^2 / 2) * T) / (Asset Volatility * sqrt(T))
+        - Probability of Default = N(-Distance to Default)
+
+        A larger distance to default means a safer company. As with the Iterative Distance to Default, the past
+        year's return makes the probability rise after a year of losses and fall after a year of gains.
+
+        The Black-Cox Model lets the company default when its assets first reach the default point at any time before
+        the horizon, not only at the horizon, as bond covenants allow the debt holders to force a reorganisation once
+        the assets fall that far (Black and Cox, 1976). It keeps the asset value, the asset volatility and the
+        distance to default of the Merton solution and changes only the probability of default.
+
+        The formula for the Black-Cox Model starts from the asset value V and the asset volatility sigma_V of the
+        Merton solution, with D the default point, r the risk free rate and T the horizon in years, and takes the
+        log distance x of the assets from the default point and the drift nu of the log asset value:
+
+        - x = ln(V / D)
+        - nu = r - sigma_V^2 / 2
+
+        The probability of default is the chance that the log asset value reaches the default point at any time
+        before T, with N the standard normal cumulative distribution function:
+
+        - Probability of Default = N((-x - nu * T) / (sigma_V * sqrt(T))) + (D / V)^(2 * nu / sigma_V^2) *
+          N((-x + nu * T) / (sigma_V * sqrt(T)))
+
+        The distance to default is that of the Merton model:
+
+        - Distance to Default = (x + nu * T) / (sigma_V * sqrt(T))
+
+        The probability is never below that of the Merton Distance to Default, as a path that ends above the default
+        point can touch it on the way; the gap is largest for volatile companies close to their default point.
+
+        The CreditGrades Model of RiskMetrics (Finger et al., 2002) is a first passage model whose default barrier,
+        the debt recovered in default, is uncertain. With a known barrier the assets need time to reach it, so a
+        short horizon has almost no credit risk; an uncertain barrier may lie close to the assets already, so short
+        horizons get a credit spread as well. It was built to give a credit default swap spread from the share
+        price, its volatility and the debt per share, with all of the short- and long-term debt as the debt.
+
+        The formula for the CreditGrades Model starts from the asset volatility sigma, derived from the share price
+        S, its volatility sigma_S and the debt per share D with an average recovery L of 0.5, and from d, the
+        distance of the assets from the barrier, with lambda = 0.3 the uncertainty of the recovery:
+
+        - sigma = sigma_S * S / (S + L * D)
+        - d = (S + L * D) / (L * D) * exp(lambda^2)
+
+        The survival probability to a horizon t follows from A(t), the standard deviation of the log distance to
+        the barrier at t, with N the standard normal cumulative distribution function:
+
+        - A(t) = sqrt(sigma^2 * t + lambda^2)
+        - Survival(t) = N(-A(t) / 2 + ln(d) / A(t)) - d * N(-A(t) / 2 - ln(d) / A(t))
+
+        The credit spread is the premium of a credit default swap to the horizon t with a recovery R of 0.5 and r
+        the risk free rate, with H(t) the term of the technical document that values the default payments:
+
+        - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) / (Survival(0) - Survival(t) * exp(-r * t) - H(t))
+        - where H(t) = exp(r * xi) * (G(t + xi) - G(xi))
+        - where G(u) = d^(z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) - z * sigma * sqrt(u)) +
+          d^(-z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) + z * sigma * sqrt(u))
+        - where xi = lambda^2 / sigma^2
+        - where z = sqrt(1 / 4 + 2 * r / sigma^2)
+
+        A lower survival probability and a wider spread mean more credit risk. The spread is in the units of the
+        market's credit default swap spreads, which the model was built to track, so the two can be compared
+        directly; a captive finance arm's debt raises the debt per share and with it the spread.
 
         For more information, see the following papers:
 
-        - Merton, R.C. (1974). "On the Pricing of Corporate Debt: The Risk Structure of
+        - Merton Distance to Default: Merton, R.C. (1974). "On the Pricing of Corporate Debt: The Risk Structure of
           Interest Rates." The Journal of Finance, 29(2), 449-470.
-        - Crosbie, P. and Bohn, J. (2003). "Modeling Default Risk." Moody's KMV.
-        - Vassalou, M. and Xing, Y. (2004). "Default Risk in Equity Returns." The Journal of
-          Finance, 59(2), 831-868.
-        - Bharath, S.T. and Shumway, T. (2008). "Forecasting Default with the Merton Distance
-          to Default Model." The Review of Financial Studies, 21(3), 1339-1369.
-        - Black, F. and Cox, J.C. (1976). "Valuing Corporate Securities: Some Effects of Bond
+        - Merton Distance to Default, Iterative Distance to Default: Crosbie, P. and Bohn, J. (2003). "Modeling
+          Default Risk." Moody's KMV.
+        - Iterative Distance to Default: Vassalou, M. and Xing, Y. (2004). "Default Risk in Equity Returns." The
+          Journal of Finance, 59(2), 831-868.
+        - Naive Distance to Default: Bharath, S.T. and Shumway, T. (2008). "Forecasting Default with the Merton
+          Distance to Default Model." The Review of Financial Studies, 21(3), 1339-1369.
+        - Black-Cox Model: Black, F. and Cox, J.C. (1976). "Valuing Corporate Securities: Some Effects of Bond
           Indenture Provisions." The Journal of Finance, 31(2), 351-367.
-        - Finger, C.C., Finkelstein, V., Lardy, J.-P., Pan, G., Ta, T. and Tierney, J. (2002).
+        - CreditGrades Model: Finger, C.C., Finkelstein, V., Lardy, J.-P., Pan, G., Ta, T. and Tierney, J. (2002).
           "CreditGrades Technical Document." RiskMetrics Group.
 
-        Also known as: KMV model, naive distance to default, first passage model, CreditGrades,
-        equity-implied credit spread, structural credit model, expected default frequency, Merton
-        credit spread.
+        Also known as:
+        - Merton Distance to Default: Merton model, distance to default, DD, structural credit model, Merton credit
+          spread, equity-implied credit spread
+        - Iterative Distance to Default: KMV model, Moody's KMV, expected default frequency, EDF, default likelihood
+          indicator
+        - Naive Distance to Default: Bharath-Shumway distance to default, naive DD
+        - Black-Cox Model: first passage model, Black-Cox default probability
+        - CreditGrades Model: CreditGrades, CreditGrades credit default swap spread
 
         Referenced against:
-        - FinancePy, MertonFirm.credit_spread: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/merton_firm.py#L124
-        - FinancePy, MertonFirm.debt_value: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/merton_firm.py#L109
+        - FinancePy, MertonFirm.credit_spread (Merton Distance to Default): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/merton_firm.py#L124
+        - FinancePy, MertonFirm.debt_value (Merton Distance to Default): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/merton_firm.py#L109
 
         Args:
-            method (str, optional): The variant of the model. Options are: "merton" (Merton's
-                two equations on the last day of the period, with the recovery rate and expected
-                loss), "iterative" (the KMV procedure on a year of daily market values), "naive"
-                (Bharath and Shumway's closed form), "black_cox" (default at the first passage of
-                the default point) and "creditgrades" (an uncertain default barrier, with a credit
-                default swap spread). Defaults to "merton".
+            method (str, optional): The variant of the model. Options are: "merton" (Merton Distance to
+                Default, Merton's two equations on the last day of the period, with the recovery rate and
+                expected loss), "iterative" (Iterative Distance to Default, the KMV procedure on a year of daily
+                market values), "naive" (Naive Distance to Default, Bharath and Shumway's closed form),
+                "black_cox" (Black-Cox Model, default at the first passage of the default point) and
+                "creditgrades" (CreditGrades Model, an uncertain default barrier, with a credit default swap
+                spread). Defaults to "merton".
             time_horizon (float, optional): The horizon in years over which default is
                 measured, and the maturity of the CreditGrades spread. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -1830,6 +1952,21 @@ class DistressModels:
         - The credit spread of a one-year horizon is close to zero for all but the riskiest
           companies, well below the spreads their bonds trade at, a known shortfall of the
           model (Jones, Mason and Rosenfeld, 1984, The Journal of Finance, 39(3)).
+        - The market capitalization, the equity volatility and the risk free rate are measured
+          on the last trading day of each fiscal period (the filing day with point_in_time), the
+          date of the balance sheet the default point comes from. The equity volatility is the
+          annualized standard deviation of the daily returns over the 252 trading days (at least
+          60) up to that day, and the default point the Short Term Debt plus half of the Long
+          Term Debt.
+        - The risk free rate is the Toolkit's (the 10-year Treasury yield unless set otherwise
+          with `risk_free_rate`) on that day, converted from its semi-annual bond-equivalent
+          quote to continuous compounding, where Vassalou and Xing (2004) and Bharath and
+          Shumway (2008) use the one-year rate for a one-year horizon; the difference moves the
+          distance to default only slightly.
+        - The iterative method starts from an asset volatility of sigma_E * E / (E + D) and
+          solves every day's asset value with that day's risk free rate.
+        - The CreditGrades debt per share is all of the Short Term Debt and Long Term Debt over
+          the Weighted Average Shares Diluted.
 
         As an example:
 

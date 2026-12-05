@@ -831,6 +831,12 @@ def test_the_aliases_end_with_their_list():
     assert aliases("restricted vs. unrestricted F-test, U.S. Treasury yield.") == (
         "restricted vs. unrestricted F-test, U.S. Treasury yield"
     )
+    # A function with several methods lists them per method; the names of the methods are aliases too.
+    assert aliases(
+        "\n- Price Bands: PBands, smoothed\n  Bollinger Bands\n- Moving Average Envelope: envelopes"
+    ) == (
+        "Price Bands, PBands, smoothed Bollinger Bands, Moving Average Envelope, envelopes"
+    )
 
 
 def test_the_choices_of_one_indicator_become_the_type_of_their_values():

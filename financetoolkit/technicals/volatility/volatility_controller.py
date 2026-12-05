@@ -367,72 +367,97 @@ class VolatilityTechnicals:
         a number of standard deviations or a fixed percentage wide, which show how high or low the price is
         relative to its trend.
 
-        Bollinger Bands are a volatility indicator that consists of three lines: an upper band,
-        a middle band (simple moving average), and a lower band. The upper and lower bands are
-        calculated as the moving average plus and minus a specified number of standard deviations,
-        respectively.
+        The Bollinger Bands are a volatility indicator: an upper and a lower band around a moving average of the
+        price, a number of standard deviations wide. John Bollinger developed them in the 1980s to answer a question a
+        fixed percentage band cannot: is a price high or low relative to how much it usually moves? Because the width
+        follows the standard deviation, the bands widen when the price swings more and narrow when it calms down, so
+        the same distance from the average means more in a quiet market than in a turbulent one.
 
-        Price Bands are a variant of the Bollinger Bands whose width comes from the distance
-        between the moving average and a fast moving average of the price, rather than from the
-        distance between the price and the moving average. The fast average filters out the noise
-        of single periods, so a spike widens the bands less than it widens the Bollinger Bands,
-        and the bands react to sustained moves away from the average instead.
+        The formula for the Bollinger Bands starts from the middle band, the simple moving average of the closing
+        price over the last n periods:
 
-        The Moving Average Envelope places the bands a fixed percentage above and below the moving average. Its
-        relative width does not follow the volatility, so a close outside it marks a move of more than that share
-        away from the trend.
+        - Middle Band = SMA(Close, n)
 
-        The Middle Band of each is the SMA, or another moving average with `moving_average`.
+        The upper and lower bands sit k standard deviations of the closing price over those same n periods above and
+        below the middle band:
 
-        The formula for the Bollinger Bands is as follows:
+        - Upper Band = Middle Band + k * StdDev(Close, n)
+        - Lower Band = Middle Band - k * StdDev(Close, n)
 
-        - Middle Band = SMA(Close, `window`)
-        - Upper Band = Middle Band + (`num_std_dev` * StdDev(Close, `window`))
-        - Lower Band = Middle Band - (`num_std_dev` * StdDev(Close, `window`))
+        The standard deviation is the population standard deviation (dividing by n), as Bollinger defines it.
+        Bollinger's own setting is n = 20 and k = 2, the default on most charting platforms.
 
-        The formula for the Price Bands is as follows:
+        The bands are read in three ways. Their width measures volatility: bands that narrow sharply, a squeeze, often
+        precede a larger move, without saying in which direction. The position of the price within the bands says how
+        far it is stretched from its trend: near the upper band the price is high relative to its recent range, near
+        the lower band low. And a close outside a band marks an unusually large move. None of these is a buy or sell
+        signal by itself: in a strong trend prices can walk along a band for weeks, so Bollinger advises combining the
+        bands with other indicators.
 
-        - Middle Band = SMA(Close, `window`)
-        - Deviation = Middle Band - SMA(Close, `short_window`)
-        - Width = StdDev(Deviation, `window`)
-        - Upper Band = Middle Band + `num_std_dev` * Width
-        - Lower Band = Middle Band - `num_std_dev` * Width
+        The Price Bands are a variant of the Bollinger Bands whose width comes from how far a fast moving average of
+        the price strays from the slow one, rather than from how far the price itself strays. Brian G. Peterson
+        defined them in the R package TTR.
 
-        The formula for the Moving Average Envelope is as follows:
+        The formula for the Price Bands starts from the same middle band as the Bollinger Bands, the simple moving
+        average of the closing price over the last n periods:
 
-        - Middle Band = SMA(Close, `window`)
-        - Upper Band = Middle Band * (1 + `percentage`)
-        - Lower Band = Middle Band * (1 - `percentage`)
+        - Middle Band = SMA(Close, n)
 
-        The standard deviation is the *population* standard deviation (dividing by n), as
-        Bollinger himself specifies and as TA-Lib and StockCharts both define it, not
-        pandas' default sample standard deviation.
+        What sets them apart is the deviation: how far a fast moving average of the last m periods, with m shorter
+        than n, lies from that middle band:
 
-        The band width tracks volatility: bands that narrow sharply (a squeeze) often precede a
-        larger move, without saying in which direction. A close at or beyond a band is not a sell
-        or buy signal by itself, since prices can walk along a band in a trend. The defaults are
-        Bollinger's own setting, a 20-period average with 2 standard deviations, as on most
-        charting platforms. The Price Bands are read the same way, but since their width follows
-        the smoothed price, they are narrower than the Bollinger Bands of the same window and a
-        close outside them is more common.
+        - Deviation = Middle Band - SMA(Close, m)
+
+        The width of the bands is the standard deviation of that deviation over the same n periods, and the bands sit
+        k widths above and below the middle band:
+
+        - Width = StdDev(Deviation, n)
+        - Upper Band = Middle Band + k * Width
+        - Lower Band = Middle Band - k * Width
+
+        The fast average filters out the noise of single periods, so a one-day spike widens the Price Bands less than
+        it widens the Bollinger Bands, and the bands react to sustained moves away from the average instead. They are
+        read like the Bollinger Bands, but since their width follows the smoothed price, they are narrower than the
+        Bollinger Bands of the same length and a close outside them is more common.
+
+        The Moving Average Envelope places a band a fixed percentage above and below a moving average of the price. It
+        is the older and simpler of the band indicators: its width is set by the analyst, not by the market, so it
+        does not widen when volatility rises.
+
+        The formula for the Moving Average Envelope starts from the middle band, the simple moving average of the
+        closing price over the last n periods:
+
+        - Middle Band = SMA(Close, n)
+
+        The bands sit a fixed fraction p above and below it, so their distance from the middle band grows and shrinks
+        with the price, not with its volatility:
+
+        - Upper Band = Middle Band * (1 + p)
+        - Lower Band = Middle Band * (1 - p)
+
+        A close outside the envelope marks a move of more than that share away from the trend: in a range-bound market
+        it reads as overbought above the upper band and oversold below the lower one, while in a trend a close outside
+        the band confirms its strength. The width is chosen to fit the asset's usual swings, wide enough that most
+        closes stay inside the envelope, so a volatile stock needs a wider envelope than a stable one.
 
         For more information, see the following sources:
 
-        - Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
-        - The Price Bands are defined by Brian G. Peterson in TTR's PBands, after the bands of
-          Bollinger (2001), and referenced against TTR's PBands (https://cran.r-project.org/package=TTR).
-        - StockCharts ChartSchool, "Moving Average Envelopes"; Murphy, J.J. (1999). "Technical Analysis of the
-          Financial Markets." New York Institute of Finance.
+        - Bollinger Bands: Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
+        - Price Bands: Bollinger, J. (2001). "Bollinger on Bollinger Bands." McGraw-Hill.
+        - Moving Average Envelope: StockCharts ChartSchool, "Moving Average Envelopes"; Murphy, J.J. (1999).
+          "Technical Analysis of the Financial Markets." New York Institute of Finance.
 
         Referenced against:
-        - TA-Lib, BBANDS: https://ta-lib.org/functions/bbands.html
+        - TA-Lib, BBANDS (Bollinger Bands): https://ta-lib.org/functions/bbands.html
         - TTR (R), PBands (Price Bands): https://github.com/joshuaulrich/TTR/blob/v0.24.4/R/priceBands.R#L68
 
         Shares similar logic:
-        - pandas-ta-classic, bbands: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
+        - pandas-ta-classic, bbands (Bollinger Bands): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
 
-        Also known as: Bollinger Bands, BB, volatility bands, price channels, PBands, price bands,
-        smoothed Bollinger Bands, moving average envelope, envelopes, percentage bands.
+        Also known as:
+        - Bollinger Bands: BB, Bollinger Bands indicator, volatility bands, price channels
+        - Price Bands: PBands, smoothed Bollinger Bands
+        - Moving Average Envelope: moving average envelopes, envelopes, envelope indicator, percentage bands
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -490,6 +515,9 @@ class VolatilityTechnicals:
         Notes:
         - The method retrieves historical data based on the specified `period` and calculates the
           Bollinger Bands or Price Bands for each asset in the Toolkit instance.
+        - The middle band is the simple moving average by default and can be another moving average
+          (`moving_average`). The standard deviation is the population one, not pandas' default sample
+          standard deviation, as in TA-Lib and StockCharts.
         - The bands agree with TA-Lib's BBANDS with a simple moving average, and with the exponential,
           weighted, double exponential, triple exponential and triangular averages its moving average
           types 1 to 5. The standard deviation stays the one around the simple average of the

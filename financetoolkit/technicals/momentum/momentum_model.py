@@ -633,10 +633,9 @@ def get_percentage_volume_oscillator(
 
     Also known as: PVO, volume oscillator, VOSC.
 
-    Reference: StockCharts ChartSchool, "Percentage Volume Oscillator (PVO)". The PVO is the
-    volume counterpart of the Percentage Price Oscillator, a normalized variant of Appel's
-    Moving Average Convergence Divergence (Appel, G. (1979). "The Moving Average
-    Convergence-Divergence Trading Method." Signalert Corp.).
+    Reference: the PVO is the volume counterpart of the Percentage Price Oscillator, a
+    normalized variant of Appel's Moving Average Convergence Divergence (Appel, G. (1979).
+    "The Moving Average Convergence-Divergence Trading Method." Signalert Corp.).
 
     Referenced against:
     - TA-Lib, PVO: https://ta-lib.org/functions/pvo.html
@@ -4564,8 +4563,7 @@ def get_elder_impulse(
     Also known as: Elder Impulse System, Impulse System, Elder bars.
 
     Reference: Elder, A. (2002). "Come Into My Trading Room: A Complete Guide to Trading."
-    John Wiley & Sons. The calculation follows StockCharts ChartSchool, "Elder Impulse
-    System".
+    John Wiley & Sons.
 
     Notes:
         - A period without both slopes (the warm-up of the MACD signal line) is NaN.

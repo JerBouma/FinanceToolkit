@@ -294,11 +294,12 @@ class Discovery:
         Search for companies and other financial instruments by name or symbol, returning every symbol that matches
         the query.
 
-        It returns a dataframe with all the symbols that match the query.
+        The instrument search looks up the symbols Financial Modeling Prep covers by name, ticker symbol, CIK, CUSIP
+        or ISIN, and lists every instrument that matches, so the right symbol can be found before loading it into the
+        Toolkit.
 
-        An ISIN or CUSIP search returns every listing of the security, most traded first, so
-        the primary listing leads (e.g. AAPL before AAPL.MX). The Market Cap of each listing
-        is in the listing's own currency.
+        An ISIN or CUSIP search returns every listing of the security, most traded first, so the primary listing leads
+        (e.g. AAPL before AAPL.MX). The market capitalization of each listing is in the listing's own currency.
 
         Also known as: find companies, lookup stocks, ticker search, instrument search.
 
@@ -549,7 +550,7 @@ class Discovery:
         Get the complete list of stock symbols that can be used in the Finance Toolkit, with their name, price and
         exchange.
 
-        The stock list holds every stock symbol Financial Modeling Prep covers, over 60.000 of them, each with the
+        The stock list holds every stock symbol Financial Modeling Prep covers, over 60,000 of them, each with the
         company name, the latest price and the exchange it trades on. Any of these symbols can be loaded into the
         Finance Toolkit.
 
@@ -996,7 +997,7 @@ class Discovery:
         """
         Get the complete list of cryptocurrency symbols that can be used in the Finance Toolkit.
 
-        The cryptocurrency list holds every cryptocurrency symbol Financial Modeling Prep covers, over 4.000 of them.
+        The cryptocurrency list holds every cryptocurrency symbol Financial Modeling Prep covers, over 4,000 of them.
         Any of these symbols can be loaded into the Finance Toolkit.
 
         Data source:
@@ -1051,7 +1052,7 @@ class Discovery:
         """
         Get the complete list of currency pair symbols that can be used in the Finance Toolkit.
 
-        The forex list holds every currency pair Financial Modeling Prep covers, over 1.000 of them. Any of these
+        The forex list holds every currency pair Financial Modeling Prep covers, over 1,000 of them. Any of these
         symbols can be loaded into the Finance Toolkit.
 
         Data source:
@@ -1807,7 +1808,12 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches stock market news articles by one or more ticker symbols.
+        Search stock market news articles by one or more ticker symbols.
+
+        The stock news search finds the articles financial publishers wrote about specific companies, as Financial
+        Modeling Prep collects them, where the latest stock news covers the market as a whole. Each article comes with
+        the ticker it concerns, the publisher, the title, a short snippet and the link to the article, and the search
+        can be narrowed to a date range.
 
         Also known as: ticker news search, company news lookup.
 
@@ -1883,7 +1889,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches company press releases by one or more ticker symbols.
+        Search company press releases by one or more ticker symbols.
+
+        A press release is an official statement a company issues itself, for example to announce its earnings, a
+        merger or another corporate event. The press release search finds the releases of specific companies, as
+        Financial Modeling Prep collects them, and can be narrowed to a date range.
 
         Also known as: press release search, corporate announcement lookup.
 
@@ -1956,7 +1966,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches cryptocurrency news articles by one or more coin/token symbols.
+        Search cryptocurrency news articles by one or more coin/token symbols.
+
+        The crypto news search finds the articles about specific coins and tokens, as Financial Modeling Prep collects
+        them, where the latest crypto news covers the digital asset market as a whole. It can be narrowed to a date
+        range.
 
         Also known as: crypto news search, coin news lookup.
 
@@ -2027,7 +2041,11 @@ class Discovery:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Searches forex news articles by one or more currency pair symbols.
+        Search forex news articles by one or more currency pair symbols.
+
+        The forex news search finds the articles about specific currency pairs, as Financial Modeling Prep collects
+        them, where the latest forex news covers the foreign exchange market as a whole. It can be narrowed to a date
+        range.
 
         Also known as: forex news search, currency pair news lookup.
 

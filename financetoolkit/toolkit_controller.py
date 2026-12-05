@@ -806,18 +806,18 @@ class Toolkit:
         Give access to the Ratios module, the ratios that show the valuation, profitability, solvency, liquidity and
         efficiency of companies.
 
-        These ratios are divided into 5 categories which are efficiency, liquidity, profitability, solvency and
-        valuation. Each ratio is calculated using the data from the Toolkit module.
+        Financial ratios relate the figures of a company's financial statements to each other and to its share price,
+        so companies of different sizes and over different years can be compared. The Ratios module calculates them
+        from the financial statements and prices of the Toolkit, in five categories: efficiency, liquidity,
+        profitability, solvency and valuation.
 
-        Some examples of ratios are the Current Ratio, Debt to Equity Ratio, Return on Assets (ROA),
-        Return on Equity (ROE), Return on Invested Capital (ROIC), Return on Capital Employed (ROCE),
-        Price to Earnings Ratio (P/E), Price to Book Ratio (P/B), Price to Sales Ratio (P/S), Price
-        to Cash Flow Ratio (P/CF), Price to Free Cash Flow Ratio (P/FCF), Dividend Yield and
-        Dividend Payout Ratio.
+        Well-known examples are the Current Ratio, Debt to Equity Ratio, Return on Assets (ROA), Return on Equity
+        (ROE), Return on Invested Capital (ROIC), Return on Capital Employed (ROCE), Price to Earnings Ratio (P/E),
+        Price to Book Ratio (P/B), Price to Sales Ratio (P/S), Price to Cash Flow Ratio (P/CF), Price to Free Cash
+        Flow Ratio (P/FCF), Dividend Yield and Dividend Payout Ratio. Custom ratios can be defined next to them.
 
-        Next to that, it is also possible to define custom ratios.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios
+        More information is in the [Ratios
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios).
 
         As an example:
 
@@ -928,10 +928,13 @@ class Toolkit:
         Give access to the Models module, the valuation and decomposition models of companies, such as DuPont and the
         discounted cash flow.
 
-        The Models module is meant to execute well-known models such as DUPONT and the Discounted Cash Flow (DCF)
-        model. These models are also directly related to the data retrieved from the Toolkit module.
+        The Models module applies well-known financial models to the data of the Toolkit: valuation models such as the
+        Discounted Cash Flow (DCF), the Gordon Growth Model and residual income, decompositions such as the DuPont
+        analysis, distress and earnings quality scores such as the Altman Z-Score, the Piotroski Score and the Beneish
+        M-Score, and measures of value creation such as the Economic Value Added.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/models
+        More information is in the [Models
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/models).
 
         As an example:
 
@@ -1023,15 +1026,18 @@ class Toolkit:
         """
         Give access to the Options module, the option prices and Greeks of the tickers.
 
-        The Options Module is meant to provide Options valuations based on real market data. This includes the
-        Black-Scholes model and in the future the Binomial model and the Monte Carlo model. It also includes all
-        available first-order, second-order and third-order Greeks such as Delta, Gamma, Theta, Vega, Rho, Charm,
-        Vanna, Vomma, Veta, Speed and Zomma.
+        The Options module values options on the tickers from real market data. It prices them with the Black-Scholes
+        model, the Binomial model, Monte Carlo simulation and models such as Heston-Nandi and CEV, values exotic
+        options such as barrier, Asian and lookback options, and calculates the first-order, second-order and
+        third-order Greeks such as Delta, Gamma, Theta, Vega, Rho, Charm, Vanna, Vomma, Veta, Speed and Zomma.
 
-        It gives insights in the sensitivity of an option to changes in the underlying asset price, volatility,
-        years to maturity, dividend yilds and interest rates and several derivatives of these sensitivities.
+        The Greeks show how sensitive an option is to changes in the underlying asset price, the volatility, the years
+        to maturity, the dividend yield and the interest rate, and how those sensitivities change in turn. Next to
+        that, the module reads the market's option chains for implied volatility, its skew and surface, the put-call
+        ratio and the risk-neutral density.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/options
+        More information is in the [Options
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/options).
 
         As an example:
 
@@ -1106,21 +1112,22 @@ class Toolkit:
         """
         Give access to the Technicals module, the technical indicators of the tickers' prices.
 
-        The Technicals Module contains nearly 50 Technical Indicators that can be used to analyse companies. These
-        indicators are divided into 3 categories: breadth, overlap and volatility. Each indicator is calculated using
-        the data from the Toolkit module, from a year of prices before the start date onwards, so that averages
-        smoothed over a window (RSI, ATR, ADX, MACD and moving averages) have their full history on the start date and
-        an indicator's value on a day doesn't depend on the start date. Running totals (On-Balance Volume,
-        Accumulation/Distribution Line, Negative and Positive Volume Index and the market breadth totals) start at the
-        start date.
+        Technical indicators are calculated from prices and volumes to describe trends, momentum, volatility and the
+        breadth of the market. The Technicals module groups them into breadth, momentum, overlap, volatility, cycle
+        and pattern indicators, with tools for seasonality and labeling next to them. Well-known examples are the
+        Average Directional Index (ADX), the Accumulation/Distribution Line (ADL), the Average True Range (ATR), the
+        Bollinger Bands (BBANDS), the Commodity Channel Index (CCI), the Chaikin Oscillator (CHO), the Chaikin Money
+        Flow (CMF), the Double Exponential Moving Average (DEMA), the Exponential Moving Average (EMA) and the Moving
+        Average Convergence Divergence (MACD).
 
-        Some examples of technical indicators are the Average Directional Index (ADX), the
-        Accumulation/Distribution Line (ADL), the Average True Range (ATR), the Bollinger Bands (BBANDS),
-        the Commodity Channel Index (CCI), the Chaikin Oscillator (CHO), the Chaikin Money Flow (CMF),
-        the Double Exponential Moving Average (DEMA), the Exponential Moving Average (EMA) and
-        the Moving Average Convergence Divergence (MACD).
+        Each indicator is calculated from the prices of the Toolkit, from a year of prices before the start date
+        onwards, so that averages smoothed over a window (RSI, ATR, ADX, MACD and moving averages) have their full
+        history on the start date and an indicator's value on a day doesn't depend on the start date. Running totals
+        (On-Balance Volume, Accumulation/Distribution Line, Negative and Positive Volume Index and the market breadth
+        totals) start at the start date.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals
+        More information is in the [Technicals
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals).
 
         As an example:
 
@@ -1173,14 +1180,14 @@ class Toolkit:
         """
         Give access to the Performance module, the risk-adjusted returns of the tickers against a benchmark.
 
-        The Performance Module is meant to calculate metrics related to the risk-return relationship. These are things
-        such as Beta, Sharpe Ratio, Sortino Ratio, CAPM, Alpha and the Treynor Ratio.
+        Performance measures relate the return of an investment to the risk taken for it, often against a benchmark,
+        which raw returns alone don't show. The Performance module calculates them for the tickers of the Toolkit:
+        Beta, the Sharpe Ratio, the Sortino Ratio, the Capital Asset Pricing Model (CAPM), Alpha, the Treynor Ratio
+        and factor models such as those of Fama and French. It is closely related to the Risk module, which measures
+        the risk itself, such as the Value at Risk (VaR) and the Maximum Drawdown.
 
-        It gives insights in the performance a stock has to e.g. a benchmark that is not easily identified by
-        looking at the raw data. This class is closely related to the Risk class which highlights things
-        such as Value at Risk (VaR) and Maximum Drawdown.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/performance
+        More information is in the [Performance
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance).
 
         As an example:
 
@@ -1255,18 +1262,18 @@ class Toolkit:
         """
         Give access to the Risk module, the measures of the downside and volatility of the tickers' returns.
 
-        The Risk Module is meant to calculate metrics related to risk such as Value at Risk (VaR), Conditional Value
-        at Risk (cVaR), EMWA/GARCH models and similar models. It also houses cross-asset systemic risk and liquidity
-        measures (CoVaR, Marginal Expected Shortfall, SRISK, Tail Dependence, Amihud Illiquidity, Roll Spread).
+        Risk measures describe how much and how badly an investment can lose, which is not easily seen from its
+        prices. The Risk module calculates them for the tickers of the Toolkit: the Value at Risk (VaR), the
+        Conditional Value at Risk (CVaR), drawdowns, EWMA and GARCH volatility models and similar measures. It also
+        holds cross-asset systemic risk and liquidity measures (CoVaR, Marginal Expected Shortfall, SRISK, Tail
+        Dependence, Amihud Illiquidity, Roll Spread).
 
-        Note that the time-series diagnostic and econometric tests (unit root tests, cointegration, Granger
-        causality, ARCH-LM, Jarque-Bera and similar tests) live in the separate Econometrics module instead.
+        The Risk module is closely related to the Performance module, which relates returns to risk with measures such
+        as the Sharpe Ratio and Sortino Ratio. The time-series diagnostic and econometric tests (unit root tests,
+        cointegration, Granger causality, ARCH-LM, Jarque-Bera and similar tests) are in the Econometrics module.
 
-        It gives insights in the risk a stock composes that is not perceived as easily by looking at the data.
-        This class is closely related to the Performance class which highlights things such as Sharpe Ratio and
-        Sortino Ratio.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/risk
+        More information is in the [Risk
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk).
 
         As an example:
 
@@ -1354,24 +1361,25 @@ class Toolkit:
         """
         Give access to the Econometrics module, the regressions and statistical tests of the tickers' returns.
 
-        The module runs this Toolkit's price/return data through least
-        squares and test statistics of its own and the estimators of `statsmodels` and `linearmodels` -- regression
+        Econometrics applies statistical methods to economic and financial data to estimate relationships and test
+        them. The Econometrics module runs the prices and returns of the Toolkit through least squares and test
+        statistics of its own and the estimators of statsmodels and linearmodels: regression
         (OLS/WLS/GLS/Logit/Probit/Quantile), panel data (Fixed/Random Effects, Hausman), causal inference (IV-2SLS,
-        Difference-in-Differences, Regression Discontinuity, Propensity Score Matching), specification/hypothesis
+        Difference-in-Differences, Regression Discontinuity, Propensity Score Matching), specification and hypothesis
         tests (Breusch-Pagan, White, Durbin-Watson, VIF, RESET, Chow, t/F/LR/Wald tests), stationarity (Augmented
         Dickey-Fuller, KPSS, Phillips-Perron, Zivot-Andrews unit root tests), long-run equilibrium relationships
-        (Engle-Granger and Johansen cointegration), predictive lead-lag relationships (Granger causality), model/
+        (Engle-Granger and Johansen cointegration), predictive lead-lag relationships (Granger causality), model and
         residual diagnostics (ARCH-LM, Jarque-Bera, Ljung-Box, Variance Ratio, CUSUM), forecast comparison
-        (Diebold-Mariano), and time series forecasting (ARIMA, VAR, VECM).
+        (Diebold-Mariano) and time series forecasting (ARIMA, VAR, VECM).
 
-        This class is closely related to the Risk class, which houses the risk measures (VaR,
-        CVaR, GARCH) that these tests often inform the choice of.
+        It is closely related to the Risk module, which holds the risk measures (VaR, CVaR, GARCH) that these tests
+        often inform the choice of.
 
-        The module works without further installs. The methods built on `statsmodels` or
-        `linearmodels` need the optional extra, `pip install financetoolkit[econometrics]`, and
-        say so in their docstrings.
+        The module works without further installs. The methods built on statsmodels or linearmodels need the optional
+        extra, `pip install financetoolkit[econometrics]`, and say so in their docstrings.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics
+        More information is in the [Econometrics
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics).
 
         As an example:
 
@@ -1449,11 +1457,12 @@ class Toolkit:
         """
         Give access to the ETF module, the analysis of the funds of the Toolkit.
 
-        The ETF module analyzes the Toolkit's exchange traded funds (and other funds): their holdings, sector and
+        Exchange traded funds and other funds hold a basket of assets, so analyzing one means looking through to what
+        it holds and how well it does its job. The ETF module covers the Toolkit's funds: their holdings, sector and
         country weightings, profile and premium or discount to NAV, how closely they track the Benchmark, how
         concentrated and how much alike they are, what their holdings are valued at and how liquid they are.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/etf
+        More information is in the [ETF documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf).
 
         As an example:
 
@@ -1507,21 +1516,22 @@ class Toolkit:
     @property
     def portfolio(self) -> "PortfolioConstruction":
         """
-        Give access to the Portfolio Construction module, the optimal weights and analysis of portfolios of the tickers.
+        Give access to the Portfolio Construction module, the optimal weights and analysis of portfolios of the
+        tickers.
 
-        The module builds and examines portfolios from the assets
-        of this Toolkit: optimal weights (minimum variance, maximum Sharpe ratio, mean-variance, risk parity,
-        Hierarchical Risk Parity, inverse volatility, minimum CVaR, Black-Litterman, maximum diversification, minimum
-        tracking error and growth optimal), the efficient frontier, risk contributions, historical stress tests,
-        look-through exposure of funds and a Brinson-Fachler attribution against the benchmark.
+        Portfolio construction decides how much of each asset to hold. The Portfolio Construction module builds and
+        examines portfolios from the assets of the Toolkit: optimal weights (minimum variance, maximum Sharpe ratio,
+        mean-variance, risk parity, Hierarchical Risk Parity, inverse volatility, minimum CVaR, Black-Litterman,
+        maximum diversification, minimum tracking error and growth optimal), the efficient frontier, risk
+        contributions, historical stress tests, look-through exposure of funds and a Brinson-Fachler attribution
+        against the benchmark.
 
-        When the Toolkit comes from a Portfolio (`Portfolio.toolkit`), the methods that take
-        weights use the Portfolio's latest weights by default.
+        When the Toolkit comes from a Portfolio (`Portfolio.toolkit`), the methods that take weights use the
+        Portfolio's latest weights by default. The value and returns of a portfolio you hold, from its transactions,
+        holdings or weights over time, come from the `Portfolio` class instead.
 
-        To follow the value and returns of a portfolio you hold, from its transactions,
-        holdings or weights over time, use the `Portfolio` class instead.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization
+        More information is in the [Portfolio Optimization
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization).
 
         As an example:
 
@@ -1589,18 +1599,19 @@ class Toolkit:
         """
         Give access to the Fixed Income module, the bond prices, yields and rates.
 
-        This module contains a wide variety of fixed income related calculations such as the Effective Yield, the
-        Macaulay Duration, the Modified Duration, the Convexity, the Yield to Maturity and models such as Black and
-        Bachelier to valuate derivative instruments such as Swaptions.
+        Fixed income covers bonds, loans and the interest rates they are priced from. The Fixed Income module
+        calculates bond measures such as the Effective Yield, the Macaulay Duration, the Modified Duration, the
+        Convexity and the Yield to Maturity, builds and fits yield curves, and values derivatives such as swaptions
+        with models such as Black and Bachelier. It also collects market data from central banks, governments and
+        index providers: central bank rates, government bond yields and yield curves, swap and inflation rates, and
+        the ICE BofA indices such as the ICE BofA US High Yield Index, the ICE BofA US Corporate Index and the ICE
+        BofA US Treasury Index.
 
-        Next to that, it is also possible to acquire Central Bank Rates and ICE BofA Indices such as the
-        ICE BofA US High Yield Index, the ICE BofA US Corporate Index and the ICE BofA US Treasury Index.
+        The module is also available on its own, with `from financetoolkit import FixedIncome`, without the rest of
+        the Toolkit.
 
-        Note that this class can also be directly accessed by importing the FixedIncome class directly via
-        from financetoolkit import FixedIncome. This is useful if you only want to use the FixedIncome class
-        and not the other classes within the Toolkit module.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome
+        More information is in the [Fixed Income
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome).
 
         As an example:
 
@@ -1652,19 +1663,22 @@ class Toolkit:
         """
         Give access to the Economics module, the macroeconomic data of countries.
 
-        This module contains a wide variety of economic data obtained from OECD. These include things such as the
-        Consumer Price Index (CPI), the Producer Price Index (PPI), the Unemployment Rate, the GDP Growth Rate, the
-        Long and Short Term Interest Rate and the Consumer Confidence Index.
+        Macroeconomic data describes the economy of a country as a whole: its output, prices, jobs, trade, government
+        finances and financial conditions. The Economics module collects this data from the statistical offices,
+        central banks and international organizations that publish it, such as the OECD, the IMF, the World Bank, the
+        BIS, Eurostat and FRED. It covers series such as the Consumer Price Index (CPI), the Producer Price Index
+        (PPI), the Unemployment Rate, the GDP Growth Rate, the Long and Short Term Interest Rate and the Consumer
+        Confidence Index.
 
-        Note that this class can also be directly accessed by importing the Economics class directly via
-        from financetoolkit import Economics. This is useful if you only want to use the Economics class
-        and not the other classes within the Toolkit module.
+        The module is also available on its own, with `from financetoolkit import Economics`, without the rest of the
+        Toolkit.
 
-        A Toolkit created with point_in_time=True gives an Economics module with point_in_time=True: the US
-        series from FRED as first published, indexed by the day they were published, and the other methods
-        left out (see the Economics class).
+        A Toolkit created with point_in_time=True gives an Economics module with point_in_time=True: the US series
+        from FRED as first published, indexed by the day they were published, and the other methods left out (see the
+        Economics class).
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/economics
+        More information is in the [Economics
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics).
 
         As an example:
 
@@ -7958,8 +7972,9 @@ class Toolkit:
         Copy the normalization files, which map the financial statement fields of the data source, to a folder.
 
         The normalization files map the financial statement fields of the data source to the line items of the Finance
-        Toolkit. A copy of them is the starting point for supplying your own datasets; the external datasets guide
-        explains how: https://www.jeroenbouma.com/projects/financetoolkit/docs/external-datasets
+        Toolkit. A copy of them is the starting point for supplying your own datasets, as the
+        [external datasets guide](https://www.jeroenbouma.com/projects/financetoolkit/docs/external-datasets)
+        explains.
 
         By default the files are copied to the 'Downloads' folder. They are also available without a Toolkit instance,
         with `from financetoolkit import get_normalization_files`.

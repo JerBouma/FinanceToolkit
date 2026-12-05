@@ -287,118 +287,227 @@ class LiquidityRisk:
         with Kyle's, Amihud's or Hasbrouck's lambda as the regression slopes of López de Prado (2018, chapter
         19.4) or with the Roll Impact (section 19.3.2).
 
-        Each lambda is the slope of a regression, without an intercept, of the daily price changes on a
-        measure of the trading of the day, over the days within the period. A high value is an illiquid asset,
-        in which trading moves the price a lot:
+        Price impact is the move of the price that trading itself causes: buying pushes the price up and selling
+        pushes it down, and the less liquid the market, the larger the move per unit traded. It is the side of
+        liquidity that matters for larger orders, beyond the bid-ask spread a small order pays, and market
+        microstructure theory explains it, from the model of Kyle (1985) onwards, as the protection of market makers
+        against better-informed traders. Without trade and quote data the impact is estimated from daily prices and
+        volume: most measures relate the size of the daily price moves to the amount traded on those days, over the
+        days within a period.
 
-        - Kyle's lambda: Kyle (1985) models market makers who cannot tell informed from uninformed orders and
-        move the price by λ per share of net order flow. The price change of a day is regressed on its Volume,
-        signed with the tick rule (a rise is buying, a fall selling).
-        - Amihud's lambda: the absolute log return of a day is regressed on its dollar volume. This is the
-        regression form of the Amihud (2002) illiquidity ratio (`get_amihud_illiquidity`, the mean of the
-        ratios), which weighs the days by their dollar volume, so a quiet day with a large move does not
-        dominate it.
-        - Hasbrouck's lambda: Hasbrouck (2009) uses the square root of the signed dollar volume, as the impact
-        of an order grows less than proportionally with its size. The log return of a day is regressed on the
-        square root of its dollar volume, signed with the tick rule.
-        - Roll Impact: the Roll (1984) spread of the period (see `get_roll_spread`) divided by the mean
-        dollar volume of its days, the spread paid per dollar traded.
-        - Pastor-Stambaugh: Pastor and Stambaugh (2003) measure how much of a day's order flow, signed by its
-        return over the market's, reverses the next day. In an illiquid asset heavy buying pushes the price
-        above its value and it falls back, so γ is negative, and more so the less liquid the asset. Their
-        market-wide average is the liquidity factor of asset pricing.
-        - Amivest: the dollar volume per unit of absolute return (Cooper, Groth and Avera, 1985), the older
-        relative of the Amihud ratio. It is high for a liquid asset, the opposite direction of the others.
-        - Return-to-Turnover: the Amihud ratio with the turnover of the day instead of its dollar volume
-        (Florackis, Gregoriou and Kostakis, 2011), which does not fall with the size of the company by
-        construction.
-        - Invariance: the illiquidity that market microstructure invariance implies (Kyle and Obizhaeva,
-        2016), rising with the volatility and falling with the dollar volume to the power one third.
-        - Martin: the squared price changes per share traded (Martin, 1975).
-        - Hui-Heubel: the price range of the period over its turnover (Hui and Heubel, 1984), who use five
-        trading days (period='weekly').
+        The measures are mostly used to compare assets and periods: a rising price impact is a market that has become
+        thinner. Their level depends on the size of the asset (a large cap trades billions of dollars a day), so
+        compare assets of a similar size or look at the changes over time.
 
-        The measures are mostly used to compare assets and periods: a rising lambda is a market that has
-        become thinner. Their level depends on the size of the asset (a large cap trades billions of dollars a
-        day), so compare assets of a similar size or look at the changes over time.
+        The Kyle Lambda is the price impact of the model of Kyle (1985), in which market makers cannot tell informed
+        from uninformed orders and move the price by lambda per share of net order flow, so lambda measures the depth
+        of the market. López de Prado (2018, section 19.4.1) estimates it from bars, signing the volume with the tick
+        rule.
 
-        For more information about the methods, see the following sources:
-
-        - Kyle, A. S. (1985). "Continuous Auctions and Insider Trading." Econometrica, 53(6), 1315-1335.
-        - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and Time-Series Effects." Journal of
-        Financial Markets, 5(1), 31-56.
-        - Hasbrouck, J. (2009). "Trading Costs and Returns for U.S. Equities: Estimating Effective Costs from
-        Daily Data." The Journal of Finance, 64(3), 1445-1477.
-        - Roll, R. (1984). "A Simple Implicit Measure of the Effective Bid-Ask Spread in an Efficient Market."
-        The Journal of Finance, 39(4), 1127-1139.
-        - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, sections 19.3.2 and 19.4.
-        - Pastor, L. and Stambaugh, R. F. (2003). "Liquidity Risk and Expected Stock Returns." Journal of
-        Political Economy, 111(3), 642-685.
-        - Cooper, S. K., Groth, J. C. and Avera, W. E. (1985). "Liquidity, Exchange Listing, and Common Stock
-        Performance." Journal of Economics and Business, 37(1), 19-33.
-        - Florackis, C., Gregoriou, A. and Kostakis, A. (2011). "Trading Frequency and Asset Pricing on the
-        London Stock Exchange: Evidence from a New Price Impact Ratio." Journal of Banking & Finance, 35(12),
-        3335-3350.
-        - Kyle, A. S. and Obizhaeva, A. A. (2016). "Market Microstructure Invariance: Empirical Hypotheses."
-        Econometrica, 84(4), 1345-1404.
-        - Martin, P. (1975). "Analysis of the Impact of Competitive Rates on the Liquidity of NYSE Stocks."
-        Economic Staff Paper 75-3, Securities and Exchange Commission.
-        - Hui, B. and Heubel, B. (1984). "Comparative Liquidity Advantages Among Major U.S. Stock Markets." DRI
-        Financial Information Group Study Series 84081.
-
-        The formula for Kyle's lambda is as follows:
+        The formula for the Kyle Lambda starts from the sign b_t of each day t, which the tick rule takes from the
+        change of the close Delta P_t: a rise is buying and a fall selling, and a day without a change keeps the sign
+        of the day before:
 
         - b_t = sign(Delta P_t) if Delta P_t != 0
         - b_t = b(t-1) if Delta P_t = 0
-        - Delta P_t = lambda * b_t * V_t + epsilon_t
-        - Kyle Lambda = sum(t=1..n, Delta P_t * b_t * V_t) / sum(t=1..n, (b_t * V_t)^2) * `scale`
 
-        The formula for Amihud's lambda is as follows:
+        The price change of a day is regressed without an intercept on its volume V_t signed with b_t, with epsilon_t
+        the error of the day:
+
+        - Delta P_t = lambda * b_t * V_t + epsilon_t
+
+        The Kyle Lambda is the least squares slope of that regression over the n days within the period:
+
+        - Kyle Lambda = sum(t=1..n, Delta P_t * b_t * V_t) / sum(t=1..n, (b_t * V_t)^2)
+
+        A high Kyle Lambda is an illiquid asset, in which net buying moves the price a lot. It is in price units per
+        share, so it is larger for a stock with a high price and few shares and compares assets best through its
+        changes over time.
+
+        The Amihud Lambda is the regression form of the illiquidity ratio of Amihud (2002), the absolute return per
+        dollar traded, as López de Prado (2018, section 19.4.2) estimates it. Where the ratio averages the daily
+        ratios, the regression weighs the days by their dollar volume, so a quiet day with a large move does not
+        dominate it.
+
+        The formula for the Amihud Lambda regresses, without an intercept, the absolute log return abs(r_t) of each
+        day t on its dollar volume DV_t, the close times the volume, with epsilon_t the error of the day:
 
         - abs(r_t) = lambda * DV_t + epsilon_t
-        - Amihud Lambda = sum(t=1..n, abs(r_t) * DV_t) / sum(t=1..n, DV_t^2) * `scale`
 
-        The formula for Hasbrouck's lambda is as follows:
+        The Amihud Lambda is the least squares slope of that regression over the n days within the period:
+
+        - Amihud Lambda = sum(t=1..n, abs(r_t) * DV_t) / sum(t=1..n, DV_t^2)
+
+        A high Amihud Lambda is an illiquid asset, whose price moves a lot per dollar traded. Unlike the Kyle Lambda
+        it ignores the direction of the trading and is a return per dollar, so it compares assets with different
+        prices.
+
+        The Hasbrouck Lambda is the price impact that Hasbrouck (2009) estimates from daily data, with the impact
+        growing with the square root of the dollar volume, as the impact of an order grows less than proportionally
+        with its size. López de Prado (2018, section 19.4.3) estimates it from bars with the tick rule.
+
+        The formula for the Hasbrouck Lambda starts from the sign b_t of each day t, which the tick rule takes from
+        its log return r_t: a rise is buying and a fall selling, and a day without a change keeps the sign of the day
+        before:
 
         - b_t = sign(r_t) if r_t != 0
         - b_t = b(t-1) if r_t = 0
-        - r_t = lambda * b_t * sqrt(DV_t) + epsilon_t
-        - Hasbrouck Lambda = sum(t=1..n, r_t * b_t * sqrt(DV_t)) / sum(t=1..n, DV_t) * `scale`
 
-        The formula for the Roll Impact is as follows:
+        The log return of a day is regressed without an intercept on the square root of its dollar volume DV_t (the
+        close times the volume), signed with b_t, with epsilon_t the error of the day:
+
+        - r_t = lambda * b_t * sqrt(DV_t) + epsilon_t
+
+        The Hasbrouck Lambda is the least squares slope of that regression over the n days within the period:
+
+        - Hasbrouck Lambda = sum(t=1..n, r_t * b_t * sqrt(DV_t)) / sum(t=1..n, DV_t)
+
+        A high Hasbrouck Lambda is an illiquid asset. The square root makes it less sensitive than the Amihud Lambda
+        to the days with the largest volume.
+
+        The Roll Impact divides the bid-ask spread of Roll (1984) by the dollar volume, as López de Prado (2018,
+        section 19.3.2) proposes: the spread paid per dollar traded, which relates the cost of trading an asset to how
+        much of it trades.
+
+        The formula for the Roll Impact starts from the Roll spread, which backs out the spread from the negative
+        autocovariance that the bounce between the bid and the ask causes in the changes of the close Delta P_t, with
+        cov the sample autocovariance (with n - 1 in the denominator) of consecutive changes within the period:
 
         - Roll Spread = 2 * sqrt(-cov(Delta P_t, Delta P(t-1)))
-        - Roll Impact = Roll Spread / mean(DV_t) * `scale`
 
-        The formula for Pastor-Stambaugh, over the pairs of consecutive trading days within the period (at least
-        15), is as follows:
+        It is then divided by the mean dollar volume DV_t, the close times the volume, of the days within the period:
 
-        - Excess R(t+1) = theta + phi * R_t + gamma * sign(Excess R_t) * DV_t / `scale` + epsilon(t+1)
+        - Roll Impact = Roll Spread / mean(DV_t)
+
+        A high Roll Impact is an asset that is expensive to trade for the amount that trades in it. A period with an
+        autocovariance of zero or above has no Roll spread, so the Roll Impact has gaps.
+
+        The Pastor-Stambaugh Liquidity of Pastor and Stambaugh (2003) measures how much of the order flow of a day
+        reverses the next day. In an illiquid asset a day of heavy buying pushes the price above its value and it
+        falls back, so the next day's return moves against the order flow of the day before. Their market-wide average
+        is the liquidity factor of asset pricing.
+
+        The formula for the Pastor-Stambaugh Liquidity starts from the excess return of each day t, the return R_t of
+        the asset over the return R_{m,t} of the market:
+
         - Excess R_t = R_t - R_{m,t}
+
+        The next day's excess return is regressed on the return of the day and on its dollar volume DV_t (the close
+        times the volume), signed with the sign of the excess return, over the pairs of consecutive trading days
+        within the period, with theta the intercept, phi the coefficient of the return and epsilon(t+1) the error:
+
+        - Excess R(t+1) = theta + phi * R_t + gamma * sign(Excess R_t) * DV_t + epsilon(t+1)
+
+        The liquidity is the coefficient of the signed dollar volume:
+
         - Pastor Stambaugh Liquidity = gamma
 
-        The formula for Amivest, Return-to-Turnover, Invariance, Martin and Hui-Heubel is as follows:
+        Gamma is negative for an asset whose order flow reverses, and more so the less liquid the asset; a value close
+        to 0 is a liquid asset. For a single asset over a month the estimate is noisy; Pastor and Stambaugh use the
+        average over many stocks.
 
-        - Amivest Liquidity = sum(t=1..n, DV_t) / sum(t=1..n, abs(R_t)) * `scale`
-        - Return to Turnover = mean(abs(R_t) / TO_t) * `scale`
-        - TO_t = V_t / Weighted Average Shares_t
-        - Invariance Illiquidity = (sigma^2 / mean(DV_t))^(1 / 3) * `scale`
-        - Martin Index = sum(t=1..n, Delta P_t^2 / V_t) * `scale`
-        - Hui Heubel Ratio = (max(High_t) / min(Low_t) - 1) / (sum(t=1..n, DV_t) / (mean(S_t) * mean(P_t))) * `scale`
+        The Amivest Liquidity Ratio of Cooper, Groth and Avera (1985) is the dollar volume traded per unit of absolute
+        return, the older relative of the Amihud illiquidity ratio. It measures how much trading an asset absorbs for
+        a given price move.
 
-        Where b_t is the sign of the day (a day without a change keeps the sign before it), lambda the slope of the
-        regression without an intercept, sigma the standard deviation of R_t (ddof = 1), S_t the Weighted Average Shares
-        and P_t the Close. Delta P_t is the change of the Close, V_t the Volume, DV_t = Close_t * V_t the dollar volume
-        and r_t the log return of the Adjusted Close (continuously compounded) on day t, R_t its simple return and R_m,t
-        that of the benchmark; the sums, the covariance (with n - 1 in the denominator) and the mean run over the days
-        within the period. The default `scale` makes the measures of stocks readable: Kyle's lambda is the change of the
-        price per million shares of net buying, Amihud's lambda the absolute log return per billion dollars traded (as
-        `get_amihud_illiquidity` is shown), Hasbrouck's lambda the log return per square root of a dollar times
-        1,000,000 and the Roll Impact the spread in price units per billion dollars traded a day.
+        The formula for the Amivest Liquidity Ratio divides the total dollar volume DV_t (the close times the volume)
+        by the total absolute return abs(R_t) over the n days within the period:
 
-        Also known as: price impact coefficient, Kyle's lambda, market depth, Amihud's lambda, Hasbrouck's
-        lambda, Roll impact, Pastor-Stambaugh liquidity, return reversal, Amivest liquidity ratio,
-        return-to-turnover ratio, invariance illiquidity, Martin liquidity index, Hui-Heubel ratio.
+        - Amivest Liquidity = sum(t=1..n, DV_t) / sum(t=1..n, abs(R_t))
+
+        A high Amivest Liquidity Ratio is a liquid asset, the opposite direction of the other measures. It is
+        undefined for a period without a price move.
+
+        The Return-to-Turnover Ratio of Florackis, Gregoriou and Kostakis (2011) is the Amihud illiquidity ratio with
+        the turnover of the day in place of its dollar volume. The dollar volume is larger for a larger company by
+        construction, so the Amihud ratio partly measures size; the turnover, the share of the company that trades,
+        does not.
+
+        The formula for the Return-to-Turnover Ratio starts from the turnover TO_t of each day t, its volume V_t over
+        the weighted average shares outstanding S_t:
+
+        - TO_t = V_t / S_t
+
+        The ratio is the mean over the days within the period of the absolute return per unit of turnover:
+
+        - Return to Turnover = mean(abs(R_t) / TO_t)
+
+        A high Return-to-Turnover Ratio is an illiquid asset, whose price moves a lot for the share of the company
+        that trades.
+
+        The Invariance Illiquidity is the illiquidity that market microstructure invariance implies (Kyle and
+        Obizhaeva, 2016): the cost of trading grows with the volatility and falls with the dollar volume, in the
+        proportion that makes the risk transferred per bet the same in every asset.
+
+        The formula for the Invariance Illiquidity takes the standard deviation sigma of the daily returns of the
+        period (with n - 1 in the denominator) and the mean dollar volume DV_t (the close times the volume) of its
+        days:
+
+        - Invariance Illiquidity = (sigma^2 / mean(DV_t))^(1 / 3)
+
+        A high Invariance Illiquidity is an asset that is expensive to trade: volatile for the amount that trades in
+        it.
+
+        The Martin Liquidity Index of Martin (1975) sums the squared daily price changes per share traded: the larger
+        the moves for the volume, the less liquid the asset.
+
+        The formula for the Martin Liquidity Index sums, over the n days within the period, the squared change of the
+        close Delta P_t divided by the volume V_t of the day:
+
+        - Martin Index = sum(t=1..n, Delta P_t^2 / V_t)
+
+        A high Martin Liquidity Index is an illiquid asset. As it is in squared price units per share, it compares
+        best between assets of a similar price.
+
+        The Hui-Heubel Liquidity Ratio of Hui and Heubel (1984) relates the price range of a period to its turnover:
+        an illiquid asset swings widely for the shares that change hands. Hui and Heubel measure it over five trading
+        days.
+
+        The formula for the Hui-Heubel Liquidity Ratio divides the range of the period, its highest High over its
+        lowest Low, by its turnover: the dollar volume P_t * V_t of the n days, with P_t the close and V_t the volume,
+        relative to the market value from the mean shares outstanding S_t and the mean close:
+
+        - Hui Heubel Ratio = (max(High_t) / min(Low_t) - 1) / (sum(t=1..n, P_t * V_t) / (mean(S_t) * mean(P_t)))
+
+        A high Hui-Heubel Liquidity Ratio is an illiquid asset. A volatile period raises it even without any change in
+        liquidity, as the range holds the volatility as well.
+
+        For more information, see the following sources:
+
+        - Kyle Lambda: Kyle, A. S. (1985). "Continuous Auctions and Insider Trading." Econometrica, 53(6), 1315-1335.
+        - Amihud Lambda: Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and Time-Series Effects."
+        Journal of Financial Markets, 5(1), 31-56.
+        - Hasbrouck Lambda: Hasbrouck, J. (2009). "Trading Costs and Returns for U.S. Equities: Estimating Effective
+        Costs from Daily Data." The Journal of Finance, 64(3), 1445-1477.
+        - Roll Impact: Roll, R. (1984). "A Simple Implicit Measure of the Effective Bid-Ask Spread in an Efficient
+        Market." The Journal of Finance, 39(4), 1127-1139.
+        - Kyle Lambda, Amihud Lambda, Hasbrouck Lambda, Roll Impact: López de Prado, M. (2018). "Advances in Financial
+        Machine Learning." Wiley, sections 19.3.2 and 19.4.
+        - Pastor-Stambaugh Liquidity: Pastor, L. and Stambaugh, R. F. (2003). "Liquidity Risk and Expected Stock
+        Returns." Journal of Political Economy, 111(3), 642-685.
+        - Amivest Liquidity Ratio: Cooper, S. K., Groth, J. C. and Avera, W. E. (1985). "Liquidity, Exchange Listing,
+        and Common Stock Performance." Journal of Economics and Business, 37(1), 19-33.
+        - Return-to-Turnover Ratio: Florackis, C., Gregoriou, A. and Kostakis, A. (2011). "Trading Frequency and Asset
+        Pricing on the London Stock Exchange: Evidence from a New Price Impact Ratio." Journal of Banking & Finance,
+        35(12), 3335-3350.
+        - Invariance Illiquidity: Kyle, A. S. and Obizhaeva, A. A. (2016). "Market Microstructure Invariance:
+        Empirical Hypotheses." Econometrica, 84(4), 1345-1404.
+        - Martin Liquidity Index: Martin, P. (1975). "Analysis of the Impact of Competitive Rates on the Liquidity of
+        NYSE Stocks." Economic Staff Paper 75-3, Securities and Exchange Commission.
+        - Hui-Heubel Liquidity Ratio: Hui, B. and Heubel, B. (1984). "Comparative Liquidity Advantages Among Major
+        U.S. Stock Markets." DRI Financial Information Group Study Series 84081.
+
+        Also known as:
+        - Kyle Lambda: Kyle's lambda, price impact coefficient, market depth
+        - Amihud Lambda: Amihud's lambda, Amihud price impact
+        - Hasbrouck Lambda: Hasbrouck's lambda, square-root price impact
+        - Roll Impact: Roll price impact
+        - Pastor-Stambaugh Liquidity: Pastor-Stambaugh gamma, return reversal, liquidity factor
+        - Amivest Liquidity Ratio: Amivest ratio, liquidity ratio
+        - Return-to-Turnover Ratio: return-to-turnover, Florackis price impact ratio
+        - Invariance Illiquidity: market microstructure invariance, invariance illiquidity measure
+        - Martin Liquidity Index: Martin index
+        - Hui-Heubel Liquidity Ratio: Hui-Heubel ratio, Hui-Heubel liquidity measure
 
         Args:
             period (str, optional): The period each regression runs within. Options are: "weekly", "monthly",
@@ -406,12 +515,11 @@ class LiquidityRisk:
             rolling (int, optional): Regress on the days of the last `rolling` periods together instead of one
                 period (e.g. period='monthly' and rolling=3 for a three-month lambda at every month end).
                 At least 2. Defaults to None.
-            method (str, optional): The measure. Options are: "kyle" (Kyle's lambda), "amihud" (Amihud's lambda),
-                "hasbrouck" (Hasbrouck's lambda), "roll" (Roll Impact), "pastor_stambaugh" (Pastor and
-                Stambaugh's γ), "amivest" (the Amivest liquidity ratio, high for a liquid asset),
-                "return_to_turnover" (the return-to-turnover ratio), "invariance" (the invariance illiquidity),
-                "martin" (the Martin index), "hui_heubel" (the Hui-Heubel ratio, without `rolling`).
-                Defaults to "kyle".
+            method (str, optional): The measure. Options are: "kyle" (Kyle Lambda), "amihud" (Amihud Lambda),
+                "hasbrouck" (Hasbrouck Lambda), "roll" (Roll Impact), "pastor_stambaugh" (Pastor-Stambaugh
+                Liquidity, γ), "amivest" (Amivest Liquidity Ratio, high for a liquid asset), "return_to_turnover"
+                (Return-to-Turnover Ratio), "invariance" (Invariance Illiquidity), "martin" (Martin Liquidity
+                Index), "hui_heubel" (Hui-Heubel Liquidity Ratio, without `rolling`). Defaults to "kyle".
             scale (float | None, optional): A multiplier applied to the measure for readability, and for
                 "pastor_stambaugh" the dollar volume unit. Defaults to None, which uses 1,000,000 for
                 "kyle", "hasbrouck" and "martin", 1,000,000,000 for "amihud", "roll" and "pastor_stambaugh" (γ
@@ -440,6 +548,18 @@ class LiquidityRisk:
         Notes:
         - The method uses the daily prices of each asset on its own trading days; the price change and log
         return of a day are those since the asset's previous trading day.
+        - Delta P_t is the change of the Close, V_t the Volume, DV_t = Close_t * V_t the dollar volume, r_t the
+        log return of the Adjusted Close (continuously compounded), R_t its simple return, R_{m,t} that of the
+        benchmark and S_t the Weighted Average Shares; the sums, the covariance and the mean run over the days
+        within the period (or the last `rolling` periods).
+        - Every measure is multiplied by `scale` for readability, and for "pastor_stambaugh" the dollar volume
+        is measured in units of `scale` dollars. The defaults make the measures of stocks readable: the Kyle
+        Lambda is the change of the price per million shares of net buying, the Amihud Lambda the absolute log
+        return per billion dollars traded (as `get_amihud_illiquidity` is shown), the Hasbrouck Lambda the log
+        return per square root of a dollar times 1,000,000, the Roll Impact the spread in price units per
+        billion dollars traded a day, the Pastor-Stambaugh γ per billion dollars, the Amivest Liquidity Ratio in
+        millions of dollars and the Martin Liquidity Index per million shares.
+        - The Pastor-Stambaugh Liquidity needs at least 15 pairs of consecutive trading days within the period.
         - A day without a price change keeps the sign of the last change (the tick rule), as in the book.
         - A period with fewer than two days, or for the Roll Impact with fewer than three pairs of consecutive
         price changes within the period or an autocovariance of zero or above (no Roll spread), is NaN.
@@ -734,116 +854,141 @@ class LiquidityRisk:
         Calculate the bid-ask spread per asset and period: the cost of a round trip, estimated from daily
         prices alone, without quote data.
 
-        It uses the EDGE estimator of Ardia, Guidotti and Kroencke (2024), the high-low estimator of Corwin and
-        Schultz (2012) or the close-high-low estimator of Abdi and Ranaldo (2017).
+        The bid-ask spread is the gap between the price at which a market maker sells (the ask) and the price at which
+        it buys (the bid): the cost of a round trip that every trader pays, and the most direct measure of the
+        liquidity of an asset. Quote data to measure it is expensive and often unavailable, for older periods and
+        smaller markets in particular, so a line of research estimates the spread from daily prices alone. The daily
+        High is almost always a trade at the ask and the daily Low a trade at the bid, while the Open and the Close
+        are trades at either. The range of a day and the distance of the Open and Close to it therefore hold both the
+        volatility and the spread, and each estimator separates the two in its own way.
 
-        The daily High is almost always a trade at the ask and the daily Low a trade at the bid, while the
-        Open and the Close are trades at either. The range of a day and the distance of the Open and Close
-        to it therefore hold both the volatility and the bid-ask spread, and each estimator separates the
-        two in its own way:
+        The estimators are mostly used where no quotes are available (historical studies, smaller markets) and rank
+        assets well by their spread. For liquid large caps the spread is a few basis points, close to the estimation
+        error and dominated by the volatility within the day, so read it as a relative measure there.
 
-        - EDGE (the Efficient Discrete Generalized Estimator) takes the mid-range (the average of
-        the High and Low) as a proxy for the efficient price; the returns between it and the Open and the
-        Close bounce with the spread. Four such estimators, two at the open and two at the close (one of
-        them a generalization of the Abdi-Ranaldo spread), are combined with the weights of the
-        Generalized Method of Moments that minimize the variance of the estimate. The probabilities in the
-        formula correct for days without trades, which repeat the previous Close. The estimate is
-        asymptotically unbiased and, in the paper's simulations and empirical tests, more precise than the
-        Roll, Corwin-Schultz and Abdi-Ranaldo estimators. It is estimated from all pairs of consecutive
-        trading days of the period at once.
-        - Corwin-Schultz: the volatility part of the range grows with the length of the window
-        while the spread part does not, so comparing the ranges of two single days with the range over
-        both days together backs out the spread from the daily High and Low. Each pair of consecutive
-        trading days gives an estimate and the spread of a period is the average of the estimates within
-        it.
-        - Abdi-Ranaldo: the distance of the Close to the mid-range of its own day and to that of
-        the next day both hold half the spread, and their product removes the volatility of the efficient
-        price. Unlike the Corwin-Schultz spread, the estimator uses the Close as well and needs no
-        adjustment for the overnight return (a weekend or a gap at the open). Each pair of consecutive
-        trading days gives an estimate and the spread of a period is the average of the estimates within
-        it.
-        - Fong-Holden-Trzcinka: a price only moves once the change of the value crosses the spread, so the
-        wider the spread for a given volatility, the more days without a price change. It needs only the
-        daily Close, and Fong, Holden and Trzcinka find it among the best daily proxies of the effective
-        spread across 43 exchanges.
+        The Efficient Discrete Generalized Estimator (EDGE) of Ardia, Guidotti and Kroencke (2024) uses all four
+        prices of the day. It takes the mid-range, the average of the High and the Low, as a proxy for the efficient
+        price; the returns between it and the Open and the Close bounce with the spread. Four such estimators, two at
+        the open and two at the close (one of them a generalization of the Abdi-Ranaldo Spread), are combined with the
+        weights that minimize the variance of the estimate, and two probabilities correct for days without trades,
+        which repeat the previous Close. It is estimated from all pairs of consecutive trading days of the period at
+        once.
 
-        The estimators are mostly used where no quotes are available (historical studies, smaller markets)
-        and rank assets well by their spread. For liquid large caps the spread is a few basis points, close
-        to the estimation error and dominated by the volatility within the day, so read it as a relative
-        measure there. The Roll spread, which uses the covariance of the close-to-close price changes, is
-        `get_roll_spread`.
-
-        For more information about the methods, see the following papers:
-
-        - Ardia, D., Guidotti, E., & Kroencke, T. A. (2024). "Efficient Estimation of Bid-Ask Spreads from
-        Open, High, Low, and Close Prices." Journal of Financial Economics, 161, 103916.
-        - Corwin, S. A., & Schultz, P. (2012). "A Simple Way to Estimate Bid-Ask Spreads from
-        Daily High and Low Prices." The Journal of Finance, 67(2), 719-760.
-        - Abdi, F., & Ranaldo, A. (2017). "A Simple Estimation of Bid-Ask Spreads from Daily Close, High,
-        and Low Prices." The Review of Financial Studies, 30(12), 4437-4480.
-        - Fong, K. Y. L., Holden, C. W., & Trzcinka, C. A. (2017). "What Are the Best Liquidity Proxies for
-        Global Research?" Review of Finance, 21(4), 1355-1401.
-
-        The formula for the EDGE spread is as follows:
+        The formula for the Efficient Discrete Generalized Estimator starts from the mid-range eta_t of day t, the
+        average of its log High h_t and log Low l_t:
 
         - eta_t = (h_t + l_t) / 2
+
+        Days without trades carry no information about the spread, so two probabilities correct for them. With tau_t
+        equal to 1 when h_t differs from l_t or l_t from the previous log Close c(t-1), and 0 otherwise, P_{oh},
+        P_{ol}, P_{ch} and P_{cl} are the shares of the pairs with tau_t = 1 in which the log Open o_t differs from
+        h_t, o_t from l_t, c(t-1) from h(t-1) and c(t-1) from l(t-1):
+
         - pi_o = -8 / (P_{oh} + P_{ol})
         - pi_c = -8 / (P_{ch} + P_{cl})
+
+        Every pair of consecutive trading days t-1 and t gives two estimates of the squared spread, products of the
+        bounces between the mid-ranges, the Open o_t and the previous Close c(t-1):
+
         - x_1 = pi_o / 2 * (eta_t - o_t) * (o_t - eta(t-1)) + pi_c / 2 * (eta_t - c(t-1)) * (c(t-1) - eta(t-1))
         - x_2 = pi_o / 2 * (eta_t - o_t) * (o_t - c(t-1)) + pi_c / 2 * (o_t - c(t-1)) * (c(t-1) - eta(t-1))
+
+        They are combined with the weights that minimize the variance of the squared spread S^2, with E the mean and
+        var the variance over the pairs within the period, and a negative squared spread is set to 0 (equation 26 of
+        the paper):
+
         - S^2 = (var(x_2) * E(x_1) + var(x_1) * E(x_2)) / (var(x_1) + var(x_2))
         - EDGE Spread = sqrt(max(S^2, 0))
 
-        Where o, h, l and c are the log Open, High, Low and Close of two consecutive trading days t-1 and
-        t of the asset, and the probabilities, expectations and variances are taken over the pairs within
-        the period. tau_t is 1 when h_t ≠ l_t or l_t ≠ c(t-1) and 0 otherwise, and P_{oh}, P_{ol}, P_{ch} and
-        P_{cl} are the shares of the pairs with tau_t = 1 and o_t ≠ h_t, o_t ≠ l_t, c(t-1) ≠ h(t-1) and
-        c(t-1) ≠ l(t-1) respectively. The returns η_t - o_t, η_t - c_(t-1) and o_t - c_(t-1) in the first factor of each
-        product are de-meaned over the pairs with τ_t = 1, as in the authors' implementation. A negative
-        squared spread of the period is set to 0, as in the paper (equation 26); setting the period's
-        estimate rather than each two-day estimate to 0 keeps the estimate consistent.
+        The estimate is asymptotically unbiased and, in the simulations and empirical tests of the paper, more precise
+        than the Roll, Corwin-Schultz and Abdi-Ranaldo estimators. A spread of 0.005 is a round-trip cost of 0.5% of
+        the price.
 
-        The formula for the Corwin-Schultz spread is as follows:
+        The Corwin-Schultz Spread of Corwin and Schultz (2012) backs out the spread from the daily High and Low only.
+        The volatility part of the range grows with the length of the window while the spread part does not, so
+        comparing the ranges of two single days with the range over both days together separates the two.
+
+        The formula for the Corwin-Schultz Spread starts from beta, the sum of the squared log ranges of two
+        consecutive trading days t and t+1, with H and L the daily High and Low:
 
         - beta = ln(H_t / L_t)^2 + ln(H(t+1) / L(t+1))^2
+
+        The squared log range of the two days together, gamma, holds twice the volatility of a day but the same
+        spread:
+
         - gamma = ln(max(H_t, H(t+1)) / min(L_t, L(t+1)))^2
+
+        Comparing the two removes the volatility and leaves alpha, the part of the log range due to the spread:
+
         - alpha = (sqrt(2 * beta) - sqrt(beta)) / (3 - 2 * sqrt(2)) - sqrt(gamma / (3 - 2 * sqrt(2)))
+
+        That converts into the spread of the two days, with a negative estimate set to 0 (the main convention of the
+        paper), and the spread of the period is the mean of the two-day spreads within it:
+
         - Two Day Spread = max(2 * (exp(alpha) - 1) / (1 + exp(alpha)), 0)
         - Corwin Schultz Spread = mean(Two Day Spread)
 
-        Where H and L are the daily High and Low of two consecutive trading days t and t+1 of the asset, and the mean
-        runs over the two-day spreads within the period. Before β and γ are calculated, day t+1 is adjusted for the
-        overnight return as in the paper: when its Low is above the Close of day t, its High and Low are lowered by the
-        difference, and when its High is below that Close, they are raised by the difference. A negative two-day spread
-        is set to 0, the paper's main convention, before the average is taken.
+        Before beta and gamma are calculated, day t+1 is adjusted for the overnight return as in the paper: when its
+        Low is above the Close of day t, its High and Low are lowered by the difference, and when its High is below
+        that Close, they are raised by it. A spread of 0.005 is a round-trip cost of 0.5% of the price; many two-day
+        estimates of 0 in a period point to a volatility within the day that is large relative to the spread.
 
-        The formula for the Abdi-Ranaldo spread is as follows:
+        The Abdi-Ranaldo Spread of Abdi and Ranaldo (2017) adds the Close to the High and the Low. The distance of the
+        Close to the mid-range of its own day and to that of the next day both hold half the spread, and their product
+        removes the volatility of the efficient price. Unlike the Corwin-Schultz Spread it needs no adjustment for the
+        overnight return (a weekend or a gap at the open).
+
+        The formula for the Abdi-Ranaldo Spread starts from the mid-range eta_t of day t, the average of the logs of
+        its High H_t and its Low L_t:
 
         - eta_t = (ln(H_t) + ln(L_t)) / 2
+
+        The product of the distances of the log of the Close C_t to the mid-range of its own day and of the next day
+        gives the squared spread of each pair of consecutive trading days t and t+1, with a negative estimate set to 0
+        before the square root, and the spread of the period is the mean of the two-day spreads within it:
+
         - Two Day Spread = sqrt(max(4 * (ln(C_t) - eta_t) * (ln(C_t) - eta(t+1)), 0))
         - Abdi Ranaldo Spread = mean(Two Day Spread)
 
-        Where H, L and C are the daily High, Low and Close of two consecutive trading days t and t+1 of the asset and
-        the mean runs over the two-day spreads within the period. This is the "two-day corrected" version that the paper
-        uses in its empirical analysis (equation 11): a negative two-day estimate of the squared spread is set to 0
-        before the square root and the average are taken.
+        This is the "two-day corrected" version the paper uses in its empirical analysis (equation 11). A spread of
+        0.005 is a round-trip cost of 0.5% of the price.
 
-        The formula for the Fong-Holden-Trzcinka spread is as follows:
+        The Fong-Holden-Trzcinka Spread of Fong, Holden and Trzcinka (2017) needs only the daily Close. A price only
+        moves once the change of the value crosses the spread, so the wider the spread for a given volatility, the
+        more days without a price change. Fong, Holden and Trzcinka find it among the best daily proxies of the
+        effective spread across 43 exchanges.
+
+        The formula for the Fong-Holden-Trzcinka Spread takes z, the share of the trading days of the period with a
+        return of zero, sigma, the standard deviation of the daily returns of the period (with n - 1 in the
+        denominator), and Phi_inv, the inverse of the standard normal distribution function:
 
         - FHT Spread = 2 * sigma * Phi_inv((1 + z) / 2)
 
-        Where z is the share of the trading days of the period with a return of zero, sigma the standard deviation of
-        the daily returns of the period (ddof = 1) and Φ^(-1) the inverse of the standard normal distribution. A period
-        without a day unchanged has a spread of 0.
+        A period without a day unchanged has a spread of 0, so the estimator separates mostly smaller and less traded
+        stocks, where unchanged days are common. A spread of 0.005 is a round-trip cost of 0.5% of the price.
 
-        Also known as: bid-ask spread estimator, effective spread, Efficient Discrete Generalized
-        Estimator, EDGE spread, EDGE estimator, OHLC spread estimator, Corwin-Schultz spread, high-low
-        spread estimator, HL spread, CS spread, Abdi-Ranaldo spread, close-high-low spread estimator, CHL
-        spread, AR spread, FHT spread, zero-return spread.
+        For more information, see the following sources:
+
+        - Efficient Discrete Generalized Estimator: Ardia, D., Guidotti, E., & Kroencke, T. A. (2024). "Efficient
+        Estimation of Bid-Ask Spreads from Open, High, Low, and Close Prices." Journal of Financial Economics, 161,
+        103916.
+        - Corwin-Schultz Spread: Corwin, S. A., & Schultz, P. (2012). "A Simple Way to Estimate Bid-Ask Spreads from
+        Daily High and Low Prices." The Journal of Finance, 67(2), 719-760.
+        - Abdi-Ranaldo Spread: Abdi, F., & Ranaldo, A. (2017). "A Simple Estimation of Bid-Ask Spreads from Daily
+        Close, High, and Low Prices." The Review of Financial Studies, 30(12), 4437-4480.
+        - Fong-Holden-Trzcinka Spread: Fong, K. Y. L., Holden, C. W., & Trzcinka, C. A. (2017). "What Are the Best
+        Liquidity Proxies for Global Research?" Review of Finance, 21(4), 1355-1401.
+
+        Also known as:
+        - Efficient Discrete Generalized Estimator: EDGE, EDGE spread, EDGE estimator, OHLC spread estimator, bid-ask
+        spread estimator, effective spread
+        - Corwin-Schultz Spread: CS spread, high-low spread estimator, HL spread
+        - Abdi-Ranaldo Spread: AR spread, close-high-low spread estimator, CHL spread
+        - Fong-Holden-Trzcinka Spread: FHT spread, zero-return spread
 
         Shares similar logic:
-        - RiskLabAI, edge_estimator (EDGE): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/edge.py#L42
-        - RiskLabAI, corwin_schultz_estimator (Corwin-Schultz): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/corwin_schultz.py#L106
+        - RiskLabAI, edge_estimator (Efficient Discrete Generalized Estimator): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/edge.py#L42
+        - RiskLabAI, corwin_schultz_estimator (Corwin-Schultz Spread): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/corwin_schultz.py#L106
 
         Args:
             period (str, optional): The period to estimate the spread over. Options are: "weekly", "monthly",
@@ -852,10 +997,11 @@ class LiquidityRisk:
                 (method="edge", "fong_holden_trzcinka"), or average the two-day spreads of the last `rolling` periods
                 (method="corwin_schultz" and "abdi_ranaldo"), instead of one period (e.g. period='monthly' and
                 rolling=3 for a three-month spread at every month end). At least 2. Defaults to None.
-            method (str, optional): The estimator. Options are: "edge" (Ardia, Guidotti and Kroencke, from the
-                Open, High, Low and Close), "corwin_schultz" (from the High and Low), "abdi_ranaldo" (from the
-                Close, High and Low), "fong_holden_trzcinka" (from the returns and the days without a price
-                change). Defaults to "edge".
+            method (str, optional): The estimator. Options are: "edge" (Efficient Discrete Generalized Estimator,
+                from the Open, High, Low and Close), "corwin_schultz" (Corwin-Schultz Spread, from the High and
+                Low), "abdi_ranaldo" (Abdi-Ranaldo Spread, from the Close, High and Low), "fong_holden_trzcinka"
+                (Fong-Holden-Trzcinka Spread, from the returns and the days without a price change). Defaults to
+                "edge".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the spread over time. Defaults to False.
@@ -888,6 +1034,10 @@ class LiquidityRisk:
         (or the previous Close) equals both the High and the Low on every pair with a price change (only
         single-price days), is NaN. The estimate follows the equations of the authors' `bidask` package
         (`edge` on the days of the period, with negative squared spreads set to 0).
+        - For the EDGE spread, the returns eta_t - o_t, eta_t - c(t-1) and o_t - c(t-1) in the first factor of
+        each product are de-meaned over the pairs with tau_t = 1, as in the authors' implementation. Setting
+        the squared spread of the period rather than each two-day estimate to 0 keeps the estimate consistent.
+        - The Roll spread, which uses the covariance of the close-to-close price changes, is `get_roll_spread`.
         - For the Abdi-Ranaldo spread, averaging the square roots of the two-day estimates lowers the level
         when the daily volatility is large relative to the spread (in simulations with a 1% spread and a 1%
         daily volatility the estimate is about 0.8%). The paper accepts this for the closer correlation
@@ -1810,44 +1960,78 @@ class LiquidityRisk:
         Calculate how often an asset does not trade or its price does not move, per period: the share of
         trading days with a return of zero or without volume, or Liu's (2006) turnover-adjusted measure.
 
-        A price that does not move while the market does is a sign that the value has not changed by more
-        than the cost of trading on it: Lesmond, Ogden and Trzcinka (1999) estimate the transaction costs from
-        the share of zero-return days, which needs nothing but daily prices and is one of the best liquidity
-        proxies for markets without quote data. Liu (2006) counts the days without any volume, adjusted by
-        the turnover to break ties between stocks with the same count, and shows that a liquidity-augmented
-        CAPM with this measure explains the size and value premia.
+        Trading discontinuity is one of the oldest signs of illiquidity: an asset that often does not trade, or whose
+        price does not move while the market does, is costly to trade. A price only moves once the change of its value
+        exceeds the cost of trading on it, so the more often the price stands still, the higher that cost. The
+        measures need nothing but daily prices and volume, which makes them some of the best liquidity proxies for
+        markets and periods without quote data. Large caps rarely have a day without a price change or without volume,
+        so the measures separate mostly small and less traded stocks.
 
-        For more information about the methods, see the following papers:
+        The Zero Return Days measure is the share of the trading days of a period on which the price does not change.
+        Lesmond, Ogden and Trzcinka (1999) estimate the transaction costs of a stock from it: informed traders only
+        trade when the value has moved by more than the cost, so on the other days the price stays put.
 
-        - Lesmond, D. A., Ogden, J. P., & Trzcinka, C. A. (1999). "A New Estimate of Transaction Costs." The
-        Review of Financial Studies, 12(5), 1113-1141.
-        - Liu, W. (2006). "A Liquidity-Augmented Capital Asset Pricing Model." Journal of Financial Economics,
-        82(3), 631-671.
-
-        The formula is as follows:
+        The formula for the Zero Return Days counts the number of days N_R with a return R_t of zero among the N
+        trading days of the period:
 
         - Zero Return Days = N_R / N
+
+        A share of 0.05 means one trading day in twenty without a price change. The higher the share, the more costly
+        the asset is to trade; a price that is stale because nobody trades, or that is quoted in large ticks, raises
+        it as well.
+
+        The Zero Volume Days measure is the share of the trading days of a period on which the asset does not trade at
+        all, the count that Liu (2006) builds his liquidity measure on.
+
+        The formula for the Zero Volume Days counts the number of days N_V with a volume V_t of zero among the N
+        trading days of the period:
+
         - Zero Volume Days = N_V / N
+
+        A higher share is a less liquid asset, which can go days without a trade. For most listed stocks the share is
+        0, so the measure separates only the least traded assets.
+
+        The Liu Liquidity Measure (LM) of Liu (2006) is the number of zero-volume days, standardised to a month of 21
+        trading days and adjusted by the turnover to break ties between stocks with the same count: of two stocks that
+        both trade every day, the one with the lower turnover is the less liquid. Liu shows that a liquidity-augmented
+        CAPM with this measure explains the size and value premia; the 12-month version, LM12, is the main measure of
+        the paper.
+
+        The formula for the Liu Liquidity Measure starts from the turnover TO_x over x months, the sum of the daily
+        volume V_t over the weighted average shares outstanding S_t across the N trading days of those months:
+
+        - TO_x = sum(t=1..N, V_t / S_t)
+
+        It adds a small turnover term to the number of zero-volume days N_V, with the Deflator 480,000 for one month
+        and 11,000 for longer (the values of Liu, which keep the turnover term below one zero-volume day), and scales
+        the count to 21 trading days per month:
+
         - LM_x = (N_V + (1 / TO_x) / Deflator) * 21 * x / N
 
-        Where N_R is the number of days with R_t = 0, N_V the number of days with V_t = 0, LM_x the measure of
-        Liu, N is the number of trading days of the period (or the last `rolling` periods), x the number of
-        months (1, or `rolling` with a monthly period), TO_x the sum of the daily turnover V_t / Weighted
-        Average Shares_t over those months, and the Deflator 480,000 for one month and 11,000 for longer, so
-        that the turnover term stays below one zero-volume day. Liu standardizes the count to 21 trading days
-        a month.
+        The measure is in days: a higher value is a less liquid stock, and the turnover term only orders stocks with
+        the same number of zero-volume days.
 
-        Also known as: zero returns, Lesmond-Ogden-Trzcinka measure, LOT zeros, zero volume days, Liu
-        liquidity measure, LM12, trading discontinuity.
+        For more information, see the following sources:
+
+        - Zero Return Days: Lesmond, D. A., Ogden, J. P., & Trzcinka, C. A. (1999). "A New Estimate of Transaction
+        Costs." The Review of Financial Studies, 12(5), 1113-1141.
+        - Zero Volume Days, Liu Liquidity Measure: Liu, W. (2006). "A Liquidity-Augmented Capital Asset Pricing
+        Model." Journal of Financial Economics, 82(3), 631-671.
+
+        Also known as:
+        - Zero Return Days: zero returns, Lesmond-Ogden-Trzcinka measure, LOT zeros, zero-return proportion, trading
+        discontinuity
+        - Zero Volume Days: zero volume, non-trading days, no-trade days
+        - Liu Liquidity Measure: Liu's LM, LM12, Liu liquidity, turnover-adjusted zero volume
 
         Args:
             period (str, optional): The period counted over. Options are: "weekly", "monthly", "quarterly",
                 "yearly". Defaults to "monthly"; Liu's measure is defined for months.
             rolling (int, optional): Count over the last `rolling` periods together (rolling=12 with a monthly
                 period gives Liu's LM12). At least 2. Defaults to None.
-            method (str, optional): The measure. Options are: "zero_return" (the share of days with a return
-                of zero), "zero_volume" (the share of days without volume), "liu" (Liu's LM, which needs the
-                shares outstanding). Defaults to "zero_return".
+            method (str, optional): The measure. Options are: "zero_return" (Zero Return Days, the share of days
+                with a return of zero), "zero_volume" (Zero Volume Days, the share of days without volume), "liu"
+                (Liu Liquidity Measure, which needs the shares outstanding). Defaults to "zero_return".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the measure over time. Defaults to False.
@@ -1872,6 +2056,9 @@ class LiquidityRisk:
         Notes:
         - The trading days are the asset's own: a day on which only another asset or the benchmark traded
         is not counted. A day with a price but no volume is a zero-volume day.
+        - N counts the trading days of the period, or of the last `rolling` periods, and x is the number of
+        months of the Liu Liquidity Measure: 1, or `rolling` with a monthly period (rolling=12 gives LM12).
+        S_t is the Weighted Average Shares.
         - Liu's measure needs the shares outstanding of the statements, so assets without them (the
         benchmark) and periods before the first fiscal period end are NaN.
         - Large caps rarely have a day without a price change, so the measures separate small and

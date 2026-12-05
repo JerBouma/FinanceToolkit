@@ -504,59 +504,107 @@ class DistributionRisk:
         Calculate the Hill Estimator of the tail index of returns: how heavy the tail of each asset's
         return distribution is, smaller for a heavier tail.
 
-        Unlike the (finite-sample) Skewness and Kurtosis above, the Hill Estimator is
-        a semi-parametric estimate of how heavy the tail of the return distribution
-        actually is, under the assumption that the tail follows a Pareto-type power
-        law. Smaller values of the tail index indicate a heavier tail (more extreme
-        outliers are likely) -- as a rule of thumb, a tail index below 4 implies the
-        Kurtosis is theoretically infinite, and below 2 implies the Variance itself is
-        theoretically infinite.
+        The tail index measures how fast the probability of an extreme return falls as the return gets more extreme.
+        Financial returns have fat tails: crashes and spikes occur far more often than the normal distribution allows,
+        and the sample skewness and kurtosis say little about how fat, as a handful of observations dominate them and
+        the population values need not even exist. Extreme value theory describes the tail with a power law instead,
+        in which the probability of a loss larger than x falls as x to the power minus alpha, the tail index. Its
+        reciprocal xi = 1 / alpha is the shape of the tail, the extreme value index: a positive shape is a heavy,
+        power-law tail (as in the Student-t distribution), a shape of 0 a thin tail that falls exponentially (as in
+        the normal distribution) and a negative shape a tail with an end point. The estimators use only the k largest
+        losses, the order statistics of the tail, so they describe the tail without assuming a distribution for the
+        rest of the returns.
 
-        For daily stock returns the tail index typically lies between about 2 and 5, while
-        a normal distribution has an infinite tail index. The estimate depends on `k`:
-        practitioners plot it against a range of `k` (a Hill plot) and read it where it is
-        stable, since a small `k` is noisy and a large `k` pulls in the center of the
-        distribution.
+        The smaller the tail index, the heavier the tail: every moment of an order at or above the tail index is
+        infinite, so with a tail index below 4 the kurtosis does not exist and below 2 not even the variance. For
+        daily stock returns the tail index typically lies between about 2 and 5 (Cont, 2001), while the normal
+        distribution has an infinite tail index. Every estimate depends on k: a small k is noisy and a large k pulls
+        in returns from the centre of the distribution, so practitioners plot the estimate against a range of k (a
+        Hill plot) and read it where it is stable.
 
-        The formula is as follows:
+        The Hill Estimator, introduced by Bruce Hill in 1975, is the maximum likelihood estimator of the shape of a
+        power-law tail: the average log distance of the k largest losses from the threshold where the tail starts. It
+        is the most widely used and, for a heavy tail, the most precise of the three estimators, but it assumes a
+        positive shape and changes when all returns are shifted by a constant.
+
+        The formula for the Hill Estimator starts from the shape of the tail, the average log ratio of the k largest
+        losses X_1 >= X_2 >= ... >= X_k to the threshold X_{k+1}, the next largest loss:
 
         - Hill Shape = sum(i=1..k, ln(X_i) - ln(X_{k+1})) / k
+
+        The tail index is the reciprocal of the shape, and its large-sample standard error falls with the square root
+        of the number of losses k:
+
         - Hill Tail Index = 1 / Hill Shape
         - Standard Error = Hill Tail Index / sqrt(k)
 
-        Where X_1 >= X_2 >= ... are the strictly positive losses (the negated returns, or the returns
-        themselves for the right tail) sorted from large to small, and k is the number of order statistics used:
-        int(0.1 * the number of positive losses) by default, or `k` itself when it is an integer. The Hill Shape
-        is the shape xi of the tail.
+        Where X_i is the i-th largest strictly positive loss (the negated return, or the return itself for the right
+        tail). A lower Hill Tail Index than that of another asset means more frequent extreme losses for the same k.
+        For a tail that is not a power law (a shape of 0 or below) the Hill Estimator still reports a positive shape,
+        which the Moment Estimator avoids.
 
-        Pickands' estimator and the moment estimator of Dekkers, Einmahl and de Haan use the same order
-        statistics and also hold for tails that are not heavy (a shape of 0 or below, where the Hill
-        estimator assumes a heavy tail). Pickands' estimator is simple but noisy and needs 4k losses; the
-        moment estimator adds the second moment of the log ratios to the Hill estimator. The formula for these
-        two is as follows, with xi the shape of each:
+        The Pickands Estimator, introduced by James Pickands in 1975, estimates the shape of the tail from three order
+        statistics only, the k-th, 2k-th and 4k-th largest losses, by how fast the gaps between them shrink. It holds
+        for every type of tail, also for a thin tail and a tail with an end point, and it does not change when the
+        losses are shifted or rescaled.
+
+        The formula for the Pickands Estimator compares the gap between the k-th and the 2k-th largest loss with the
+        gap between the 2k-th and the 4k-th largest, with X_i the i-th largest strictly positive loss (the negated
+        return, or the return itself for the right tail):
 
         - Pickands Shape = ln((X_k - X_{2k}) / (X_{2k} - X_{4k})) / ln(2)
-        - Moment Shape = M_1 + 1 - 0.5 / (1 - M_1^2 / M_2)
-        - M_j = sum(i=1..k, (ln(X_i) - ln(X_{k+1}))^j) / k
+
+        For a positive shape xi the tail index is its reciprocal, and the large-sample standard error of the shape
+        falls with the square root of k:
+
         - Tail Index = 1 / xi if xi > 0
-        - Pickands Standard Error = xi * sqrt(2^(2 * xi + 1) + 1) / (2 * (2^xi - 1) * ln(2) * sqrt(k))
+        - Pickands Standard Error = abs(xi) * sqrt(2^(2 * xi + 1) + 1) / (2 * abs(2^xi - 1) * ln(2) * sqrt(k))
+
+        It needs at least 4k losses and rests on three of them, so it is much noisier than the Hill Estimator; it is
+        mostly of use to check the type of tail, a heavy tail for a positive shape and a thin or bounded one for a
+        shape of 0 or below.
+
+        The Moment Estimator of Dekkers, Einmahl and de Haan (1989) extends the Hill Estimator with the second moment
+        of the same log ratios, which corrects it for tails that are not heavy: it holds for every sign of the shape
+        while keeping much of the precision of the Hill Estimator.
+
+        The formula for the Moment Estimator starts from the first two moments M_j (j = 1, 2) of the log ratios of the
+        k largest losses X_1 >= X_2 >= ... >= X_k to the threshold X_{k+1}, the next largest loss, with the losses the
+        strictly positive negated returns (or the returns themselves for the right tail):
+
+        - M_j = sum(i=1..k, (ln(X_i) - ln(X_{k+1}))^j) / k
+
+        The first moment M_1 is the Hill shape, and the second term corrects it with the ratio of the squared first
+        moment to the second:
+
+        - Moment Shape = M_1 + 1 - 0.5 / (1 - M_1^2 / M_2)
+
+        For a positive shape xi the tail index is its reciprocal, and the large-sample standard error of the shape
+        falls with the square root of k:
+
+        - Tail Index = 1 / xi if xi > 0
         - Moment Standard Error = sqrt(1 + xi^2) / sqrt(k) if xi > 0
 
-        For these two the Standard Error is that of the shape (de Haan and Ferreira, 2006).
+        For a heavy tail it lies close to the Hill Estimator; a shape around 0 or below, where the Hill Estimator
+        still reports a positive one, points to a tail that is not a power law.
 
-        For more information about the method, see the following papers:
+        For more information, see the following sources:
 
-        - Hill, B.M. (1975). "A Simple General Approach to Inference About the Tail of
-        a Distribution." The Annals of Statistics, 3(5), 1163-1174.
-        - Pickands, J. (1975). "Statistical Inference Using Extreme Order Statistics." The Annals
+        - Hill Estimator: Hill, B.M. (1975). "A Simple General Approach to Inference About the Tail of a
+        Distribution." The Annals of Statistics, 3(5), 1163-1174.
+        - Pickands Estimator: Pickands, J. (1975). "Statistical Inference Using Extreme Order Statistics." The Annals
         of Statistics, 3(1), 119-131.
-        - Dekkers, A.L.M., Einmahl, J.H.J. and de Haan, L. (1989). "A Moment Estimator for the
-        Index of an Extreme-Value Distribution." The Annals of Statistics, 17(4), 1833-1855.
-        - de Haan, L. and Ferreira, A. (2006). "Extreme Value Theory: An Introduction." Springer,
-        chapter 3.
+        - Moment Estimator: Dekkers, A.L.M., Einmahl, J.H.J. and de Haan, L. (1989). "A Moment Estimator for the Index
+        of an Extreme-Value Distribution." The Annals of Statistics, 17(4), 1833-1855.
+        - Pickands Estimator, Moment Estimator: de Haan, L. and Ferreira, A. (2006). "Extreme Value Theory: An
+        Introduction." Springer, chapter 3.
+        - Hill Estimator: Cont, R. (2001). "Empirical Properties of Asset Returns: Stylized Facts and Statistical
+        Issues." Quantitative Finance, 1(2), 223-236.
 
-        Also known as: Hill tail index estimator, Hill's estimator, Pickands estimator,
-        Dekkers-Einmahl-de Haan estimator, moment estimator, extreme value index.
+        Also known as:
+        - Hill Estimator: Hill tail index estimator, Hill's estimator, tail index, extreme value index, tail exponent
+        - Pickands Estimator: Pickands' estimator, Pickands tail estimator
+        - Moment Estimator: Dekkers-Einmahl-de Haan estimator, DEdH estimator, moment tail estimator
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
@@ -570,8 +618,8 @@ class DistributionRisk:
             without such observations reports NaN with 0 observations used. Defaults to 0.1 (the top 10%).
             tail (str, optional): Which tail to estimate. Options are: "left" (the loss tail), "right" (the
             gain tail). Defaults to "left".
-            method (str, optional): The estimator. Options are: "hill" (Hill), "pickands" (Pickands),
-            "moment" (Dekkers, Einmahl and de Haan). Defaults to "hill".
+            method (str, optional): The estimator. Options are: "hill" (Hill Estimator), "pickands" (Pickands
+            Estimator), "moment" (Moment Estimator, of Dekkers, Einmahl and de Haan). Defaults to "hill".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to
             None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -586,6 +634,13 @@ class DistributionRisk:
         Notes:
         - The method retrieves historical return data based on the specified `period` and calculates the
         Hill Estimator for each asset in the Toolkit instance.
+        - The losses X are the negated returns for tail="left" and the returns for tail="right", and only the
+        strictly positive ones count, so for the left tail only days with a loss contribute. The number of order
+        statistics k is `k` when it is an integer, or that fraction of the strictly positive values, rounded down
+        with a minimum of 1.
+        - The Standard Error is that of the tail index for the Hill Estimator and that of the shape for the
+        Pickands and Moment Estimators. The tail index is NaN for a shape of 0 or below, and the Pickands
+        Estimator is NaN with fewer than 4k strictly positive values.
 
         As an example:
 
@@ -1225,88 +1280,141 @@ class DistributionRisk:
         Calculate the Hurst Exponent of each asset: its long-term memory, which shows whether the price
         is mean-reverting, trending, or a random walk.
 
-        The Hurst Exponent (H) is interpreted as follows:
+        The Hurst Exponent (H) measures the long-term memory of a series: whether a move tends to be followed by a
+        move in the same direction or by a reversal. Harold Edwin Hurst found it in the yearly floods of the Nile,
+        whose wet and dry years cluster more than independent years would, and Benoit Mandelbrot carried it over to
+        prices. Each method measures how fast some spread of the price path grows with the horizon: for a random walk
+        it grows with the square root of the horizon, which gives H = 0.5. The Hurst Exponent is interpreted as
+        follows:
 
         - H < 0.5: the series is mean-reverting (anti-persistent).
         - H = 0.5: the series is a random walk (no memory).
         - H > 0.5: the series is trending (persistent).
 
-        For liquid stocks the estimate is usually close to 0.5, and with lags of at most
-        `max_lag` days it describes short-term behaviour only; a value of 0.45 or 0.55 over a
-        few years is within estimation noise rather than evidence of a tradable pattern, so the
-        exponent is mostly of use to compare assets or periods (with `rolling`) with each other.
+        For liquid stocks the estimate is usually close to 0.5, and from daily data over short horizons it describes
+        short-term behaviour only. A value slightly away from 0.5 over a few years is usually within the estimation
+        noise rather than evidence of a tradable pattern, so the exponent is mostly of use to compare assets with each
+        other or a rolling estimate over time.
 
-        The formula for the generalized Hurst exponent (Di Matteo, Aste and Dacorogna, 2005), on the log prices
-        X = ln(P) with d_t every overlapping difference over tau periods, is as follows:
+        The Generalized Hurst Exponent of Di Matteo, Aste and Dacorogna (2005) measures how the q-th moment of the
+        price changes grows with the horizon over which they are measured. With q = 2 it is the scaling of the
+        standard deviation of the changes, the classic Hurst exponent; other orders show whether small and large moves
+        scale alike. It uses every overlapping change, so it needs less data than the window-based methods.
+
+        The formula for the Generalized Hurst Exponent starts from the change d_t of the log prices X = ln(P) over tau
+        periods, taken at every period t:
 
         - d_t = X(t+tau) - X_t
+
+        The q-th absolute moment of these changes around their mean measures how far the price typically travels in
+        tau periods:
+
         - K_q(tau) = mean(abs(d_t - mean(d_t))^q)
+
+        The exponent H(q) is the rate at which that moment grows with the horizon: the slope of a least squares line
+        through the logarithms over tau = 2, ..., m, with c the intercept and m the largest lag:
+
         - ln(K_q(tau)) = c + q * H(q) * ln(tau)
 
-        The last line is fitted by least squares over tau = 2, ..., `max_lag` (20 by default). With q = 2 this
-        is the slope of the log standard deviation (with n in the denominator) of the lagged differences on the
-        log lag. A list of q gives H(q) per q: for fat-tailed returns H(1) above H(2) points to multifractality.
+        H(2) above 0.5 is a trending and below 0.5 a mean-reverting price. For fat-tailed returns H(1) above H(2)
+        points to multifractality: small and large moves scale differently (Di Matteo, 2007).
 
-        The formula for the rescaled range (Hurst, 1951; Anis and Lloyd, 1976; Peters, 1994), on the log returns
-        x within windows of n returns, is as follows:
+        The Rescaled Range Analysis (R/S analysis) is the original method of Hurst (1951), applied to prices by
+        Mandelbrot and Wallis (1969) and Peters (1994). It measures how far the cumulative sum of the returns wanders
+        from its trend within a window, in units of the standard deviation of the window, and how that range grows
+        with the length of the window.
+
+        The formula for the Rescaled Range Analysis starts from the profile of a window of n log returns x: the
+        cumulative sum of their deviations from the window mean, for k = 1, ..., n:
 
         - Y_k = sum(i=1..k, x_i - mean(x))
+
+        The rescaled range of the window is the range of that profile divided by S, the standard deviation of the
+        returns in the window (with n in the denominator):
+
         - RS = (max(Y) - min(Y)) / S
-        - Corrected H = 0.5 + Slope(ln(Average RS(n)) - ln(Expected RS(n)), ln(n))
+
+        Average RS(n) is the average of RS over the floor(N / n) windows of n returns that fit in the N returns. The
+        exponent H is the slope of its logarithm on that of the window length, with Slope(y, x) the least squares
+        slope of y on x over the window lengths n:
+
         - H = Slope(ln(Average RS(n)), ln(n))
+
+        In short windows the rescaled range of independent returns grows faster than the square root of n, which
+        pushes H above 0.5. The correction of Anis and Lloyd (1976), as modified by Peters (1994), subtracts the
+        expected rescaled range of independent normal returns and adds 0.5, with Gamma the gamma function and pi the
+        circle constant:
+
         - Expected RS(n) = ((n - 0.5) / n) * Gamma((n - 1) / 2) / (sqrt(pi) * Gamma(n / 2)) * sum(i=1..n-1, sqrt((n - i)
           / i))
+        - Corrected H = 0.5 + Slope(ln(Average RS(n)) - ln(Expected RS(n)), ln(n))
 
-        Where Y are the cumulative deviations from the window mean, S the population standard deviation of x in
-        the window, RS the rescaled range R/S, Average RS(n) its average over the floor(N / n) windows,
-        Slope(y, x) the least squares slope of y on x, Gamma the gamma function and Expected RS(n) the expected
-        rescaled range of independent returns. The Corrected H is the default; without the correction the
-        exponent is H.
+        A Corrected H above 0.5 is a trending and below 0.5 a mean-reverting price. The rescaled range also responds
+        to short-term autocorrelation, so a value above 0.5 does not by itself prove long memory (Lo, 1991).
 
-        The formula for the detrended fluctuation (Peng et al., 1994), on the log returns x, is as follows:
+        The Detrended Fluctuation Analysis (DFA) of Peng et al. (1994), introduced for the long-range correlations in
+        DNA sequences, estimates the Hurst exponent from how the fluctuations of the cumulative returns around a local
+        trend grow with the window length. Removing the trend in every window keeps slow drifts in the level from
+        passing for long memory.
+
+        The formula for the Detrended Fluctuation Analysis starts from the profile of the N log returns x, the
+        cumulative sum of their deviations from the mean, for k = 1, ..., N:
 
         - Y_k = sum(i=1..k, x_i - mean(x))
+
+        The profile is cut into windows of n periods, and in every window a polynomial trend Y_n(k) (a straight line
+        by default) is fitted by least squares. The fluctuation F(n) is the root mean square of the profile around
+        those trends, the mean running over the points of all windows:
+
         - F(n) = sqrt(mean((Y_k - Y_n(k))^2))
+
+        The exponent H, the scaling exponent alpha of the paper, is the slope of the logarithm of the fluctuation on
+        that of the window length, with Slope(y, x) the least squares slope of y on x over the window lengths n:
+
         - H = Slope(ln(F(n)), ln(n))
 
-        Where the profile Y is cut into windows of n, Y_n(k) is the straight line (a polynomial of degree
-        `order`) fitted in every window, the mean runs over all windows and H is the scaling exponent alpha.
-
-        The window sizes n of the rescaled range and the detrended fluctuation grow by 20% from
-        10 up to a tenth of the observations, so every size has at least ten windows.
+        For returns without memory the fluctuation grows with the square root of n (H = 0.5); a higher H is a trending
+        and a lower H a mean-reverting price.
 
         For more information, see the following sources:
 
-        - Di Matteo, T., Aste, T., & Dacorogna, M.M. (2005). "Long-Term Memories of Developed and
-          Emerging Markets: Using the Scaling Analysis to Characterize Their Stage of
-          Development." Journal of Banking & Finance, 29(4), 827-851.
-        - Di Matteo, T. (2007). "Multi-scaling in finance." Quantitative Finance, 7(1), 21-36.
-        - Hurst, H.E. (1951). "Long-term storage capacity of reservoirs." Transactions of the
-          American Society of Civil Engineers, 116, 770-799.
-        - Anis, A.A. & Lloyd, E.H. (1976). "The expected value of the adjusted rescaled Hurst
-          range of independent normal summands." Biometrika, 63(1), 111-116.
-        - Peters, E.E. (1994). "Fractal Market Analysis." Wiley.
-        - Peng, C.-K., Buldyrev, S.V., Havlin, S., Simons, M., Stanley, H.E. & Goldberger, A.L.
-          (1994). "Mosaic organization of DNA nucleotides." Physical Review E, 49(2), 1685-1689.
+        - Generalized Hurst Exponent: Di Matteo, T., Aste, T., & Dacorogna, M.M. (2005). "Long-Term Memories of
+        Developed and Emerging Markets: Using the Scaling Analysis to Characterize Their Stage of Development."
+        Journal of Banking & Finance, 29(4), 827-851.
+        - Generalized Hurst Exponent: Di Matteo, T. (2007). "Multi-scaling in finance." Quantitative Finance, 7(1),
+        21-36.
+        - Rescaled Range Analysis: Hurst, H.E. (1951). "Long-term storage capacity of reservoirs." Transactions of the
+        American Society of Civil Engineers, 116, 770-799.
+        - Rescaled Range Analysis: Mandelbrot, B.B. and Wallis, J.R. (1969). "Robustness of the Rescaled Range R/S in
+        the Measurement of Noncyclic Long Run Statistical Dependence." Water Resources Research, 5(5), 967-988.
+        - Rescaled Range Analysis: Anis, A.A. & Lloyd, E.H. (1976). "The expected value of the adjusted rescaled Hurst
+        range of independent normal summands." Biometrika, 63(1), 111-116.
+        - Rescaled Range Analysis: Peters, E.E. (1994). "Fractal Market Analysis." Wiley.
+        - Rescaled Range Analysis: Lo, A.W. (1991). "Long-Term Memory in Stock Market Prices." Econometrica, 59(5),
+        1279-1313.
+        - Detrended Fluctuation Analysis: Peng, C.-K., Buldyrev, S.V., Havlin, S., Simons, M., Stanley, H.E. &
+        Goldberger, A.L. (1994). "Mosaic organization of DNA nucleotides." Physical Review E, 49(2), 1685-1689.
 
-        Also known as: generalized Hurst exponent, GHE, R/S analysis, rescaled range, DFA,
-        detrended fluctuation analysis, multifractal Hurst exponent, trending or mean-reverting,
-        mean reversion, persistence, long memory.
+        Also known as:
+        - Generalized Hurst Exponent: Hurst exponent, GHE, multifractal Hurst exponent, long memory, persistence,
+        trending or mean-reverting, mean reversion
+        - Rescaled Range Analysis: R/S analysis, rescaled range, R/S Hurst exponent, classic Hurst exponent
+        - Detrended Fluctuation Analysis: DFA, DFA exponent, detrended fluctuation
 
         Referenced against:
-        - nolds, hurst_rs (rescaled range): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L1203
-        - nolds, dfa (detrended fluctuation): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L1997
+        - nolds, hurst_rs (Rescaled Range Analysis): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L1203
+        - nolds, dfa (Detrended Fluctuation Analysis): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L1997
 
         Shares similar logic:
-        - nolds, mfhurst_dm (generalized): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L1695
-        - antropy, detrended_fluctuation (detrended fluctuation): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L369
+        - nolds, mfhurst_dm (Generalized Hurst Exponent): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L1695
+        - antropy, detrended_fluctuation (Detrended Fluctuation Analysis): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L369
 
         Args:
             max_lag (int, optional): The maximum lag of the generalized method, included: the
                 regression runs over the lags 2 up to and including `max_lag`. Defaults to 20.
-            method (str, optional): The estimation method. Options are: "generalized" (generalized Hurst
-                exponent), "rescaled_range" (rescaled range), "detrended_fluctuation" (detrended fluctuation
-                analysis). Defaults to "generalized".
+            method (str, optional): The estimation method. Options are: "generalized" (Generalized Hurst
+                Exponent), "rescaled_range" (Rescaled Range Analysis), "detrended_fluctuation" (Detrended
+                Fluctuation Analysis). Defaults to "generalized".
             period (str | None, optional): The data frequency. Options are: "daily", "weekly", "monthly", "quarterly",
                 "yearly". Defaults to None, which uses "daily".
             rolling (int | None, optional): The number of periods of a rolling window, at least the
@@ -1341,6 +1449,12 @@ class DistributionRisk:
           and the detrended fluctuation nolds' dfa without overlapping windows and with a polynomial fit, for the same
           window sizes. nolds' mfhurst_dm samples the differences without overlap, detrends the series and averages
           over the largest lags 5 to 19, so it differs by about 0.01 to 0.03.
+        - The largest lag m of the Generalized Hurst Exponent is `max_lag` and its order q is `q`. The
+          Rescaled Range Analysis applies the Anis-Lloyd-Peters correction with `corrected` (the default), and
+          the polynomial trend of the Detrended Fluctuation Analysis has degree `order`.
+        - The window sizes n of the Rescaled Range Analysis and the Detrended Fluctuation Analysis grow by 20%
+          from 10 up to a tenth of the observations, so every size has at least ten windows, unless
+          `window_sizes` gives them.
 
         As an example:
 
@@ -1460,60 +1574,96 @@ class DistributionRisk:
         Calculate the Fractal Dimension of each asset's log price path: how rough the path is,
         between 1 for a straight line and 2 for a path that fills the plane.
 
-        A random walk has a Higuchi dimension of 1.5, which is 2 - H for a self-affine path
-        with Hurst exponent H: a trending path has a lower and a mean-reverting path a higher
-        dimension. The Katz and Petrosian dimensions are quick measures of the same roughness
-        on their own scales: Katz from how far the path gets for the distance it travels and
-        Petrosian from how often it turns. Price paths are close to random walks, so the
-        dimensions are mostly of use to compare assets or periods (with `rolling`).
+        The fractal dimension measures how rough a path is: how much of the plane it fills rather than how far it
+        travels. A straight line has a dimension of 1 and a path so jagged that it fills the plane a dimension of 2; a
+        price path lies in between. For a self-affine path the dimension is 2 - H, with H the Hurst exponent, so a
+        random walk has a dimension of 1.5, a trending path a lower and a mean-reverting path a higher one. The
+        measures come from the analysis of physiological signals (EEG and other waveforms) and work on the log prices
+        of N periods. Price paths are close to random walks, so the dimensions are mostly of use to compare assets
+        with each other or a rolling estimate over time.
 
-        The methods work on the log prices x of N periods.
+        The Higuchi Fractal Dimension (HFD), introduced by Tomoyuki Higuchi in 1988 for irregular time series,
+        measures how the length of the path grows as it is measured with a finer step. Halving the step leaves the
+        length of a straight line unchanged, while a rough path reveals more wiggles with every finer step: the faster
+        its length grows, the higher the dimension. Of the three dimensions it is the one that estimates the 2 - H of
+        a self-affine path; the Katz and Petrosian dimensions measure the same roughness on scales of their own.
 
-        The formula for the Higuchi dimension (Higuchi, 1988) is as follows:
+        The formula for the Higuchi Fractal Dimension starts from the length L_m(k) of the path of the N log prices x
+        measured with a step of k periods from the starting point m, normalised for the number of steps that fit, with
+        floor rounding down and x_{m+ik} the log price of period m + i * k:
 
         - L_m(k) = sum(i=1..floor((N - m) / k), abs(x_{m+ik} - x_{m+ik-k})) * (N - 1) / (floor((N - m) / k) * k) / k
+
+        The length at step k averages these over the starting points m = 1, ..., k:
+
         - L(k) = mean(L_m(k))
+
+        The length of a fractal path grows as k to the power minus its dimension, so the dimension is minus the slope
+        of the log length on the log step, with Slope(y, x) the least squares slope of y on x over the steps k = 1,
+        ..., K:
+
         - FD = -Slope(ln(L(k)), ln(k))
 
-        Where x_{m+ik} is the observation m + i * k, the mean runs over m = 1, ..., k and Slope(y, x) is the least
-        squares slope of y on x over k = 1, ..., kmax.
+        A random walk has a Higuchi Fractal Dimension of 1.5; a lower value is a smoother, trending path and a higher
+        value a rougher, mean-reverting one.
 
-        The formula for the Katz dimension (Katz, 1988) is as follows:
+        The Katz Fractal Dimension (KFD), from Michael Katz's 1988 analysis of waveforms, compares the total length of
+        the path with how far it gets from its start: a straight path covers its whole length in distance, while a
+        rough path travels far and stays close to where it began.
+
+        The formula for the Katz Fractal Dimension starts from the length L of the path of the N log prices x, the sum
+        of its absolute steps:
 
         - L = sum(i=1..N-1, abs(x_{i+1} - x_i))
+
+        Its extent d is the largest distance of any log price from the first one, and n the number of steps:
+
         - d = max(abs(x_i - x_1))
         - n = N - 1
+
+        The dimension relates the extent to the length, both measured in steps of the average size L / n:
+
         - FD = log(n) / (log(n) + log(d / L))
 
-        Where L is the length of the path, d its largest distance from the start and n the number of steps.
+        A straight path gives 1 (d = L), and the dimension rises as the path folds back on itself. It is quick to
+        calculate, but it depends on the number of observations as well as on the roughness, so compare it only
+        between series of the same length.
 
-        The formula for the Petrosian dimension (Petrosian, 1995) is as follows:
+        The Petrosian Fractal Dimension (PFD), from Arthur Petrosian's 1995 work on EEG recordings, measures roughness
+        by how often the path changes direction: it reduces the series to the signs of its changes and counts how
+        often the sign flips.
+
+        The formula for the Petrosian Fractal Dimension takes the number of log prices N and the number of sign
+        changes N_delta of the returns, the changes between consecutive log prices:
 
         - FD = log(N) / (log(N) + log(N / (N + 0.4 * N_delta)))
 
-        Where N_delta is the number of sign changes of the returns (a return of 0 interrupts one). The logarithms
-        of Katz and Petrosian have base 10 in the sources, which cancels out in the ratios.
+        A path that never turns gives 1, and the dimension rises with the number of turns. It looks only at the
+        direction of the moves, not their size, so it is the coarsest measure of roughness.
 
         For more information, see the following sources:
 
-        - Higuchi, T. (1988). "Approach to an irregular time series on the basis of the fractal
-          theory." Physica D, 31(2), 277-283.
-        - Katz, M.J. (1988). "Fractals and the analysis of waveforms." Computers in Biology and
-          Medicine, 18(3), 145-156.
-        - Petrosian, A. (1995). "Kolmogorov complexity of finite sequences and recognition of
-          different preictal EEG patterns." Proceedings of the Eighth IEEE Symposium on
-          Computer-Based Medical Systems, 212-217.
+        - Higuchi Fractal Dimension: Higuchi, T. (1988). "Approach to an irregular time series on the basis of the
+        fractal theory." Physica D, 31(2), 277-283.
+        - Katz Fractal Dimension: Katz, M.J. (1988). "Fractals and the analysis of waveforms." Computers in Biology
+        and Medicine, 18(3), 145-156.
+        - Petrosian Fractal Dimension: Petrosian, A. (1995). "Kolmogorov complexity of finite sequences and
+        recognition of different preictal EEG patterns." Proceedings of the Eighth IEEE Symposium on Computer-Based
+        Medical Systems, 212-217.
 
-        Also known as: HFD, KFD, PFD, Higuchi fractal dimension, fractal roughness.
+        Also known as:
+        - Higuchi Fractal Dimension: HFD, Higuchi dimension, fractal roughness, fractal dimension
+        - Katz Fractal Dimension: KFD, Katz dimension
+        - Petrosian Fractal Dimension: PFD, Petrosian dimension
 
         Referenced against:
-        - antropy, higuchi_fd: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L232
-        - antropy, katz_fd: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L104
-        - antropy, petrosian_fd: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L14
+        - antropy, higuchi_fd (Higuchi Fractal Dimension): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L232
+        - antropy, katz_fd (Katz Fractal Dimension): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L104
+        - antropy, petrosian_fd (Petrosian Fractal Dimension): https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/fractal.py#L14
 
         Args:
-            method (str, optional): The fractal dimension. Options are: "higuchi" (Higuchi), "katz" (Katz),
-                "petrosian" (Petrosian). Defaults to "higuchi".
+            method (str, optional): The fractal dimension. Options are: "higuchi" (Higuchi Fractal Dimension),
+                "katz" (Katz Fractal Dimension), "petrosian" (Petrosian Fractal Dimension). Defaults to "higuchi".
             period (str | None, optional): The data frequency. Options are: "daily", "weekly", "monthly", "quarterly",
                 "yearly". Defaults to None, which uses "daily".
             rolling (int | None, optional): The number of periods of a rolling window, at least kmax + 2
@@ -1533,6 +1683,9 @@ class DistributionRisk:
 
         Notes:
         - The dimensions equal antropy's higuchi_fd, katz_fd and petrosian_fd of the log prices.
+        - The largest step K of the Higuchi Fractal Dimension is `kmax`. A return of 0 interrupts a pair of
+          the Petrosian Fractal Dimension, so it counts no sign change. The logarithms of the Katz and Petrosian
+          Fractal Dimensions have base 10 in the sources, which cancels out in the ratios.
 
         As an example:
 
@@ -1706,52 +1859,86 @@ class DistributionRisk:
         Calculate the Lyapunov Exponent of each asset's log returns: the rate, per period, at which
         nearby paths of the reconstructed dynamics move apart, positive for a chaotic process.
 
-        A positive largest exponent points to chaos, a sensitive dependence on the starting
-        point that makes the series unpredictable beyond a few periods even if it were
-        deterministic; a value around 0 or below to a regular process. For noise, such as
-        daily returns, the estimate is not 0 but depends on the embedding, so the exponent is
-        mostly of use to compare assets or periods with each other.
+        The Lyapunov exponent measures how fast two nearly identical states of a dynamic system move apart: the
+        average rate, per period, at which a small difference grows (a positive exponent) or dies out (a negative
+        one). It is the defining measure of chaos, a sensitive dependence on the starting point that makes even a
+        deterministic process unpredictable beyond a few periods. A price series shows only one variable of whatever
+        system drives it, so the methods first rebuild the dynamics from a delay embedding: vectors of returns spaced
+        a fixed number of periods apart, which by Takens' theorem trace out a path with the same exponents as the
+        underlying system.
 
-        The methods work on the delay embedding X_i of the log returns x.
+        A positive largest exponent points to chaos, a value around 0 or below to a regular process. For noise, such
+        as daily returns, the estimate is not 0 but depends on the embedding, so the exponent is mostly of use to
+        compare assets or periods with each other rather than as a test for chaos.
 
-        The formula for the method of Rosenstein, Collins and De Luca (1993) is as follows, with J the nearest
-        neighbour of X_i (Euclidean) at least `min_separation` periods away:
+        The Rosenstein Lyapunov Exponent, from the method of Rosenstein, Collins and De Luca (1993), estimates the
+        largest exponent by following pairs of nearby points of the reconstructed path and measuring how fast they
+        drift apart. It was designed for short and noisy series, for which earlier methods needed far more data.
+
+        The formula for the Rosenstein Lyapunov Exponent starts from the delay embedding of the log returns x: every
+        vector X_i holds E returns spaced tau periods apart, starting at x_i, and its nearest neighbour X_J is the
+        closest vector by Euclidean distance that lies at least w periods away, so that the pair is not two
+        neighbouring points of the same stretch of the path. The average log distance y(k) of the pairs k periods
+        later, with Norm the Euclidean norm and the mean over all pairs, is:
 
         - y(k) = mean(ln(Norm(X_{i+k} - X_{J+k})))
+
+        Nearby paths of a chaotic process diverge exponentially, so this log distance grows linearly with k at the
+        rate of the largest exponent lambda_1, the least squares slope Slope(y, x) of y on x over k = 0, ..., K - 1:
+
         - lambda_1 = Slope(y(k), k)
 
-        Where Norm is the Euclidean norm, k = 0, ..., `trajectory_length` - 1, Slope(y, x) the least squares slope
-        of y on x and lambda_1 the largest exponent.
+        A positive Rosenstein Lyapunov Exponent means that nearby paths move apart at about lambda_1 per period, so a
+        small difference grows by a factor exp(lambda_1) every period. The estimate depends on the embedding dimension
+        E, the delay tau and the number of periods K the pairs are followed.
 
-        The method of Eckmann, Kamphorst, Ruelle and Ciliberto (1986) fits a linear map T_i from
-        X_i = (x_i, x_{i+m}, ...) to X_{i+m} by least squares on the `min_neighbors` nearest neighbours
-        (Chebyshev) and multiplies the maps along the path with a QR decomposition. The formula for it is as
-        follows:
+        The Eckmann Lyapunov Exponent, from the method of Eckmann, Kamphorst, Ruelle and Ciliberto (1986), estimates
+        the whole spectrum of exponents rather than only the largest: it approximates the dynamics around every point
+        with a linear map and measures how the product of these maps along the path stretches space in every
+        direction.
 
-        - m = (`embedding` - 1) / (`matrix_dimension` - 1)
+        The formula for the Eckmann Lyapunov Exponent starts from the spacing m of the returns within a vector, set by
+        the embedding dimension E and the number of exponents d:
+
+        - m = (E - 1) / (d - 1)
+
+        Every vector X_i holds the d log returns x_i, x_{i+m}, ... spaced m periods apart. A linear map T_i that takes
+        X_i to X_{i+m} is fitted by least squares on the nearest neighbours of X_i by the Chebyshev distance (the
+        largest difference of any coordinate). The maps are multiplied along the path with a QR decomposition into an
+        orthogonal matrix Q_i and an upper triangular matrix R_i, starting from the Q of the step before:
+
         - T_i * Q_{i-m} = Q_i * R_i
+
+        The diagonal of R_i holds the stretching in each direction, so the k-th exponent lambda_k is the average log
+        of the k-th diagonal element R_{i,kk} along the path, per period:
+
         - lambda_k = mean(ln(abs(R_{i,kk}))) / m
 
-        Where R_{i,kk} is the k-th diagonal element of R_i and lambda_k the `matrix_dimension` largest exponents.
+        The exponents run from the largest to the smallest: a positive first exponent points to chaos, as for the
+        Rosenstein Lyapunov Exponent, and the number of positive exponents to the number of directions in which the
+        dynamics stretch.
 
         For more information, see the following sources:
 
-        - Rosenstein, M.T., Collins, J.J. & De Luca, C.J. (1993). "A practical method for
-          calculating largest Lyapunov exponents from small data sets." Physica D, 65(1-2),
-          117-134.
-        - Eckmann, J.-P., Kamphorst, S.O., Ruelle, D. & Ciliberto, S. (1986). "Liapunov exponents
-          from time series." Physical Review A, 34(6), 4971-4979.
+        - Rosenstein Lyapunov Exponent: Rosenstein, M.T., Collins, J.J. & De Luca, C.J. (1993). "A practical method
+        for calculating largest Lyapunov exponents from small data sets." Physica D, 65(1-2), 117-134.
+        - Eckmann Lyapunov Exponent: Eckmann, J.-P., Kamphorst, S.O., Ruelle, D. & Ciliberto, S. (1986). "Liapunov
+        exponents from time series." Physical Review A, 34(6), 4971-4979.
+        - Rosenstein Lyapunov Exponent, Eckmann Lyapunov Exponent: Takens, F. (1981). "Detecting Strange Attractors in
+        Turbulence." Lecture Notes in Mathematics, 898, 366-381.
 
-        Also known as: largest Lyapunov exponent, LLE, Lyapunov spectrum, chaos exponent.
+        Also known as:
+        - Rosenstein Lyapunov Exponent: largest Lyapunov exponent, LLE, maximal Lyapunov exponent, chaos exponent
+        - Eckmann Lyapunov Exponent: Lyapunov spectrum, Lyapunov exponents, Eckmann-Ruelle method
 
         Referenced against:
-        - nolds, lyap_r (Rosenstein): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L117
-        - nolds, lyap_e (Eckmann): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L400
+        - nolds, lyap_r (Rosenstein Lyapunov Exponent): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L117
+        - nolds, lyap_e (Eckmann Lyapunov Exponent): https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L400
 
         Args:
-            method (str, optional): The algorithm. Options are: "rosenstein" (Rosenstein, Collins and De
-                Luca, the largest exponent), "eckmann" (Eckmann, Kamphorst, Ruelle and Ciliberto, the
-                spectrum). Defaults to "rosenstein".
+            method (str, optional): The algorithm. Options are: "rosenstein" (Rosenstein Lyapunov Exponent,
+                the largest exponent), "eckmann" (Eckmann Lyapunov Exponent, the spectrum). Defaults to
+                "rosenstein".
             period (str | None, optional): The data frequency. Options are: "daily", "weekly", "monthly", "quarterly",
                 "yearly". Defaults to None, which uses "daily".
             embedding (int, optional): The embedding dimension; for "eckmann", embedding - 1 must be
@@ -1781,6 +1968,9 @@ class DistributionRisk:
             exponents "Exponent 1" to "Exponent d" per asset (a row per asset), per period.
 
         Notes:
+        - The embedding dimension E is `embedding`, the delay tau `delay`, the minimum separation w
+          `min_separation`, the number of periods K `trajectory_length`, the number of exponents d
+          `matrix_dimension` and the number of neighbours of the Eckmann Lyapunov Exponent `min_neighbors`.
         - Every vector is compared with every other one, so the time grows with the square of the
           number of returns: about 1 second for the Rosenstein and 2 seconds for the Eckmann
           method on ten years of daily returns.

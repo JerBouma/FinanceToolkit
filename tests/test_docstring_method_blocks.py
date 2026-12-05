@@ -15,7 +15,18 @@ PACKAGE = Path(__file__).resolve().parent.parent / "financetoolkit"
 # The packages written this way, and the functions of other packages that are; the rest join as
 # their docstrings move to this layout.
 CONVERTED_PACKAGES = ("financetoolkit/technicals/",)
-CONVERTED_FUNCTIONS = {"get_value_at_risk"}
+CONVERTED_FUNCTIONS = {
+    "get_value_at_risk",
+    "get_conditional_value_at_risk",
+    "get_garch",
+    "get_hill_estimator",
+    "get_hurst_exponent",
+    "get_fractal_dimension",
+    "get_lyapunov_exponent",
+    "get_price_impact",
+    "get_bid_ask_spread",
+    "get_zero_trading_days",
+}
 
 # Functions whose options are settings of one measure rather than measures of their own.
 ONE_MEASURE = {

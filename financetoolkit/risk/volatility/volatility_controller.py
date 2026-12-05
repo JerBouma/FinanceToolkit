@@ -119,187 +119,307 @@ class VolatilityRisk:
         Calculate the conditional variance (sigma_t^2) of the returns with a GARCH model: how volatile each
         period is expected to be given the shocks before it, as volatility clusters.
 
-        The model is a GARCH(1, 1) fitted to the returns, or one of its variants: the asymmetric GJR-GARCH(1, 1, 1)
-        and EGARCH(1, 1), the integrated IGARCH(1, 1), the asymmetric power APARCH(1, 1) of Ding, Granger and Engle,
-        the TGARCH, NGARCH, AVGARCH and NAGARCH sub-models of Hentschel's family GARCH, the component GARCH of Engle
-        and Lee, the long-memory FIGARCH(1, d, 1) of Baillie, Bollerslev and Mikkelsen and the realized GARCH of
-        Hansen, Huang and Shek. The innovations can follow a normal, Student-t, skewed Student-t, GED or Johnson SU
-        distribution, and the returns can have a zero, constant, ARMA(1, 1), GARCH-in-mean or ARFIMA(1, d, 1) mean.
-        Take the square root for the conditional volatility, see `get_garch_forecast` for the variance forecast beyond
-        the last observation and `get_garch_parameters` for the fitted parameters and the fit diagnostics.
+        The conditional variance is the variance of a return given everything known before it. Returns themselves
+        are hard to predict, but their size is not: large moves follow large moves and small moves follow small
+        moves, so turbulent and calm periods alternate (volatility clustering). Engle (1982) captured this with the
+        Autoregressive Conditional Heteroskedasticity (ARCH) model, in which the variance of a period depends on the
+        squared shocks of the periods before it, and Bollerslev (1986) generalized it to GARCH by letting the variance
+        also depend on its own past, which describes long clusters with few parameters. The variants change how a
+        shock feeds into the variance: bad news can weigh more than good news, the volatility can be modelled in
+        logs or in another power, and a shock can fade slowly or never.
 
-        GARCH (Generalized autoregressive conditional heteroskedasticity) is stochastic model for time series, which is
-        for instance used to model volatility clusters, stock return and inflation. It is a generalisation of the ARCH
-        models.
+        Every model works with the shock e_t of a period, the return r_t less its expected value (the return itself
+        when the mean is zero), and the standardized shock z_t = e_t / sigma_t, which the model assumes to be drawn
+        from a fixed distribution with mean 0 and variance 1, such as the normal or the fat-tailed Student-t. The
+        parameters are those that make the observed returns most likely (maximum likelihood), and the model then
+        filters a variance for every period; its square root is the conditional volatility.
 
-        GJR-GARCH extends GARCH with a leverage term that lets negative shocks (bad news)
-        raise volatility by more than positive shocks of the same size, a well documented asymmetry in
-        equity returns that symmetric GARCH cannot capture. EGARCH models the log of the
-        conditional variance, which avoids having to constrain the parameters to keep the variance
-        positive and, like GJR-GARCH, lets negative and positive shocks of the same size have a different
-        impact on volatility.
+        A high conditional variance marks a turbulent period. How fast it returns to its long-run level after a
+        shock, the persistence, sets how long a turbulent period lasts; daily returns typically show a persistence
+        close to one, the observation behind the integrated GARCH (Engle and Bollerslev, 1986). The variance is only
+        as good as the model: when the standardized shocks are not independent draws from the assumed distribution,
+        the model misses part of the dynamics.
 
-        IGARCH restricts Alpha + Beta to 1, so a shock never fades and the variance has no
-        long-run level, as in the RiskMetrics EWMA (which also sets Omega to 0). APARCH models a
-        power Delta of the volatility, estimated from the data, with a leverage rotation Gamma; it nests GARCH
-        (Delta = 2, Gamma = 0), TGARCH (Delta = 1) and NGARCH (Gamma = 0). Hentschel's family GARCH measures the
-        shock in units of the volatility, z_t = e_t / sigma_t, and allows it to be shifted as well as rotated:
-        AVGARCH is the absolute value model with both, and NAGARCH the
-        variance model with a shift only. The component GARCH splits the variance into a
-        long-run component q_t that fades slowly (with Rho) and a short-run component that fades quickly (with
-        Alpha + Beta).
+        The Generalized Autoregressive Conditional Heteroskedasticity Model (GARCH) of Bollerslev (1986) makes the
+        variance of a period a weighted sum of a constant, the last squared shock and the last variance, the
+        GARCH(1, 1) that is the workhorse of volatility modelling.
 
-        FIGARCH lets a shock fade hyperbolically rather than by a fixed factor per period: the
-        fractional difference D between 0 (GARCH) and 1 (IGARCH) sets how long the volatility remembers it, the
-        long memory of the squared returns of most assets. The realized GARCH adds a second
-        source of information on the volatility, a realized measure x_t of every day, and models how it relates
-        to the conditional variance; the Toolkit takes the daily Parkinson variance of the High and Low prices as
-        that measure, in place of the intraday realized variance of the paper. The ARFIMA mean
-        lets the returns themselves have a long memory, with a fractional difference between -0.5 and 0.5.
+        The formula for the Generalized Autoregressive Conditional Heteroskedasticity Model is as follows:
 
-        For more information about the methods, see the following papers:
+        - sigma_t^2 = Omega + Alpha * e(t-1)^2 + Beta * sigma(t-1)^2
 
-        - Bollerslev, T. (1986). "Generalized Autoregressive Conditional Heteroskedasticity." Journal of
-        Econometrics, 31(3), 307-327.
-        - Engle, R.F. and Bollerslev, T. (1986). "Modelling the Persistence of Conditional Variances."
-        Econometric Reviews, 5(1), 1-50.
-        - Ding, Z., Granger, C.W.J. and Engle, R.F. (1993). "A Long Memory Property of Stock Market Returns and
-        a New Model." Journal of Empirical Finance, 1(1), 83-106.
-        - Hentschel, L. (1995). "All in the Family: Nesting Symmetric and Asymmetric GARCH Models." Journal of
-        Financial Economics, 39(1), 71-104.
-        - Zakoian, J.M. (1994). "Threshold Heteroskedastic Models." Journal of Economic Dynamics and Control,
-        18(5), 931-955.
-        - Higgins, M.L. and Bera, A.K. (1992). "A Class of Nonlinear ARCH Models." International Economic
-        Review, 33(1), 137-158.
-        - Engle, R.F. and Ng, V.K. (1993). "Measuring and Testing the Impact of News on Volatility." The
-        Journal of Finance, 48(5), 1749-1778.
-        - Engle, R.F. and Lee, G.G.J. (1999). "A Long-Run and Short-Run Component Model of Stock Return
-        Volatility." In Cointegration, Causality and Forecasting, Oxford University Press, 475-497.
-        - Engle, R.F., Lilien, D.M. and Robins, R.P. (1987). "Estimating Time Varying Risk Premia in the Term
-        Structure: The ARCH-M Model." Econometrica, 55(2), 391-407.
-        - Baillie, R.T., Bollerslev, T. and Mikkelsen, H.O. (1996). "Fractionally Integrated Generalized
-        Autoregressive Conditional Heteroskedasticity." Journal of Econometrics, 74(1), 3-30.
-        - Conrad, C. and Haag, B.R. (2006). "Inequality Constraints in the Fractionally Integrated GARCH Model."
-        Journal of Financial Econometrics, 4(3), 413-449.
-        - Hansen, P.R., Huang, Z. and Shek, H.H. (2012). "Realized GARCH: A Joint Model for Returns and Realized
-        Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
-        - Parkinson, M. (1980). "The Extreme Value Method for Estimating the Variance of the Rate of Return."
-        Journal of Business, 53(1), 61-65.
-        - Granger, C.W.J. and Joyeux, R. (1980). "An Introduction to Long-Memory Time Series Models and
-        Fractional Differencing." Journal of Time Series Analysis, 1(1), 15-29.
-        - Hosking, J.R.M. (1981). "Fractional Differencing." Biometrika, 68(1), 165-176.
+        Where sigma_t^2 is the conditional variance of period t, e(t-1) the shock of the period before (the return
+        less its mean), Omega a positive constant, Alpha the reaction to the last shock and Beta the weight of the last
+        variance. With Alpha + Beta below 1 the variance reverts to its long-run level Omega / (1 - Alpha - Beta), and
+        Alpha + Beta is its persistence. A high Alpha makes the variance spike after a large move, a high Beta makes
+        it fade slowly. The model is symmetric: a fall and a rise of the same size raise the variance equally, while
+        in equity returns a fall tends to raise it more.
 
-        - Glosten, L.R., Jagannathan, R., and Runkle, D.E. (1993). "On the Relation
-        between the Expected Value and the Volatility of the Nominal Excess Return on
-        Stocks." The Journal of Finance, 48(5), 1779-1801.
-        - Nelson, D.B. (1991). "Conditional Heteroskedasticity in Asset Returns: A New
-        Approach." Econometrica, 59(2), 347-370.
+        The Glosten-Jagannathan-Runkle GARCH (GJR-GARCH) of Glosten, Jagannathan and Runkle (1993) adds a leverage
+        term to the GARCH: a negative shock (bad news) raises the variance by more than a positive shock of the same
+        size, the asymmetry that equity returns show and the GARCH cannot capture.
 
-        The formula for GARCH is as follows:
+        The formula for the Glosten-Jagannathan-Runkle GARCH marks the negative shocks e_t with the indicator I_t:
 
-        - sigma_t^2 = Omega + Alpha * r(t-1)^2 + Beta * sigma(t-1)^2
-        - sigma_1^2 = Omega + (Alpha + Beta) * Backcast
+        - I_t = 1 if e_t < 0
+        - I_t = 0 if e_t >= 0
 
-        The formula for GJR-GARCH is as follows:
+        The variance then adds the leverage term Gamma times the squared shock for a negative shock only, with
+        sigma_t^2 the conditional variance of period t, e(t-1) the shock of the period before, Omega a positive
+        constant, Alpha the reaction to any shock and Beta the weight of the last variance:
 
-        - sigma_t^2 = Omega + (Alpha + Gamma * I(t-1)) * r(t-1)^2 + Beta * sigma(t-1)^2
-        - sigma_1^2 = Omega + (Alpha + Gamma / 2 + Beta) * Backcast
+        - sigma_t^2 = Omega + (Alpha + Gamma * I(t-1)) * e(t-1)^2 + Beta * sigma(t-1)^2
 
-        The formula for EGARCH is as follows:
+        A positive Gamma is the leverage effect: a fall raises the variance by Alpha + Gamma times its square, a rise
+        by Alpha. For a symmetric distribution of the shocks the persistence is Alpha + Gamma / 2 + Beta.
+
+        The Exponential GARCH (EGARCH) of Nelson (1991) models the logarithm of the variance, which keeps the variance
+        positive without constraints on the parameters, and lets the sign of a shock as well as its size move the
+        variance.
+
+        The formula for the Exponential GARCH first measures the shock e_t in units of the conditional volatility
+        sigma_t, the standardized shock z_t:
+
+        - z_t = e_t / sigma_t
+
+        The log variance then reacts to the size of the last standardized shock above its expected size for a
+        standard normal shock, sqrt(2 / pi), and to its sign, with Omega a constant, Alpha the weight of the size,
+        Gamma the weight of the sign and Beta the weight of the last log variance:
 
         - ln(sigma_t^2) = Omega + Alpha * (abs(z(t-1)) - sqrt(2 / pi)) + Gamma * z(t-1) + Beta * ln(sigma(t-1)^2)
-        - z_t = r_t / sigma_t
-        - ln(sigma_1^2) = Omega + Beta * ln(Backcast)
 
-        The formula for IGARCH is as follows:
+        A negative Gamma is the leverage effect: a fall raises the variance more than a rise of the same size. Beta
+        is the persistence of the log variance. Because a shock enters in standardized units, a large shock moves
+        the variance less than in the GARCH, where it enters squared.
+
+        The Integrated GARCH (IGARCH) of Engle and Bollerslev (1986) restricts the weights of the last squared shock
+        and the last variance to sum to 1, so a shock never fades and the variance has no long-run level.
+
+        The formula for the Integrated GARCH is as follows:
 
         - sigma_t^2 = Omega + Alpha * e(t-1)^2 + (1 - Alpha) * sigma(t-1)^2
-        - sigma_1^2 = Omega + Backcast
 
-        The formula for APARCH is as follows:
+        Where sigma_t^2 is the conditional variance of period t, e(t-1) the shock of the period before, Omega a
+        constant and Alpha the reaction to the last shock. With Omega at 0 it is the exponentially
+        weighted moving average of RiskMetrics, which sets 1 - Alpha to 0.94 for daily returns. Its forecast does not
+        revert to a long-run level: the variance of today is the best guess for every future period (plus Omega for
+        every step), which suits returns whose persistence is close to one but overstates long-horizon risk after a
+        turbulent period.
+
+        The Asymmetric Power ARCH (APARCH) of Ding, Granger and Engle (1993) models a power Delta of the volatility,
+        estimated from the data instead of fixed at 2, with a leverage rotation Gamma. They found that the absolute
+        returns of stocks remember their past longer than the squared returns, which a free power can capture.
+
+        The formula for the Asymmetric Power ARCH is as follows:
 
         - sigma_t^Delta = Omega + Alpha * (abs(e(t-1)) - Gamma * e(t-1))^Delta + Beta * sigma(t-1)^Delta
-        - sigma_1^Delta = Omega + (Alpha + Beta) * Backcast^(Delta / 2)
 
-        The formula for TGARCH, the APARCH with Delta = 1, is as follows:
+        Where sigma_t is the conditional volatility of period t, e(t-1) the shock of the period before, Omega a
+        positive constant, Alpha the reaction to the last shock, Gamma between -1 and 1 the leverage, Beta the weight
+        of the last volatility and Delta the positive power. A positive Gamma lets a fall raise the volatility more
+        than a rise of the same size. It nests several models: with Delta = 2 and Gamma = 0 it is the GARCH, with
+        Delta = 1 the threshold GARCH and with Gamma = 0 the nonlinear GARCH.
+
+        The Threshold GARCH (TGARCH) of Zakoian (1994) models the conditional volatility rather than the variance,
+        piecewise linear in the last shock with a different slope for falls and rises.
+
+        The formula for the Threshold GARCH is as follows:
 
         - sigma_t = Omega + Alpha * (abs(e(t-1)) - Gamma * e(t-1)) + Beta * sigma(t-1)
 
-        The formula for NGARCH, the APARCH with Gamma = 0, is as follows:
+        Where sigma_t is the conditional volatility of period t, e(t-1) the shock of the period before, Omega a
+        positive constant, Alpha the reaction to the last shock, Gamma between -1 and 1 the leverage and Beta the
+        weight of the last volatility. A fall raises the volatility by Alpha * (1 + Gamma) times its size and a rise
+        by Alpha * (1 - Gamma), so a positive Gamma is the leverage effect. Working with the volatility rather than
+        its square makes it less sensitive to a single extreme shock than the GARCH.
+
+        The Nonlinear GARCH (NGARCH) of Higgins and Bera (1992) is the symmetric power model: the volatility to a
+        power Delta, estimated from the data, reacts to the size of the last shock to the same power.
+
+        The formula for the Nonlinear GARCH is as follows:
 
         - sigma_t^Delta = Omega + Alpha * abs(e(t-1))^Delta + Beta * sigma(t-1)^Delta
 
-        The formula for AVGARCH is as follows:
+        Where sigma_t is the conditional volatility of period t, e(t-1) the shock of the period before, Omega a
+        positive constant, Alpha the reaction to the last shock, Beta the weight of the last volatility and Delta the
+        positive power. A power below 2 weighs large shocks less than the GARCH does, a power above 2 more. Like the
+        GARCH it treats falls and rises alike.
+
+        The Absolute Value GARCH (AVGARCH) is the absolute value model of the family GARCH of Hentschel (1995): the
+        volatility reacts to the size of the last standardized shock, which can be shifted as well as rotated, so
+        the smallest reaction need not come from a shock of zero.
+
+        The formula for the Absolute Value GARCH first measures the shock e_t in units of the conditional volatility
+        sigma_t, the standardized shock z_t:
+
+        - z_t = e_t / sigma_t
+
+        The volatility then reacts to the distance of the last standardized shock from the Shift, with Omega a
+        positive constant, Alpha the reaction to the shock, Gamma between -1 and 1 the rotation and Beta the weight of
+        the last volatility:
 
         - sigma_t = Omega + Alpha * sigma(t-1) * (abs(z(t-1) - Shift) - Gamma * (z(t-1) - Shift)) + Beta * sigma(t-1)
 
-        The formula for NAGARCH is as follows:
+        A positive Shift or a positive Gamma lets a fall raise the volatility more than a rise of the same size: the
+        Shift moves the point of the smallest reaction to the right, the rotation makes the slope steeper on the left.
+
+        The Nonlinear Asymmetric GARCH (NAGARCH) of Engle and Ng (1993) shifts the last shock before squaring it, so
+        that the smallest reaction of the variance comes from a shock of Shift standard deviations rather than zero.
+
+        The formula for the Nonlinear Asymmetric GARCH first measures the shock e_t in units of the conditional
+        volatility sigma_t, the standardized shock z_t:
+
+        - z_t = e_t / sigma_t
+
+        The variance then reacts to the squared distance of the last standardized shock from the Shift, with Omega a
+        positive constant, Alpha the reaction to the shock and Beta the weight of the last variance:
 
         - sigma_t^2 = Omega + Alpha * sigma(t-1)^2 * (z(t-1) - Shift)^2 + Beta * sigma(t-1)^2
 
-        The formula for component GARCH, with q_t the long-run component, is as follows:
+        A positive Shift is the leverage effect: a fall raises the variance more than a rise of the same size. With a
+        Shift of 0 it is the GARCH. Engle and Ng (1993) introduced it with the news impact curve, the response of the
+        variance to the last shock, to compare how the models treat good and bad news.
+
+        The Component GARCH (CGARCH) of Engle and Lee (1999) splits the variance into a long-run component that fades
+        slowly and a short-run component that fades quickly, so that a shock can raise the volatility for a few days
+        and the volatility level for months.
+
+        The formula for the Component GARCH starts from the long-run component q_t, which drifts with the surprise in
+        the last squared shock e(t-1)^2 over the last variance sigma(t-1)^2, with Omega a positive constant, Rho the
+        persistence of the long-run component and Phi its reaction:
+
+        - q_t = Omega + Rho * q(t-1) + Phi * (e(t-1)^2 - sigma(t-1)^2)
+
+        The variance sigma_t^2 is then the long-run component plus a short-run component that behaves like a GARCH
+        around it, with Alpha the reaction to the last shock and Beta the weight of the last variance:
 
         - sigma_t^2 = q_t + Alpha * (e(t-1)^2 - q(t-1)) + Beta * (sigma(t-1)^2 - q(t-1))
-        - q_t = Omega + Rho * q(t-1) + Phi * (e(t-1)^2 - sigma(t-1)^2)
-        - q_1 = Omega + Rho * Backcast
-        - sigma_1^2 = q_1
 
-        The formula for FIGARCH is as follows:
+        The short-run component fades with Alpha + Beta, the long-run component with Rho; Engle and Lee require
+        Alpha + Beta below Rho and Rho below 1, so the long-run component is the more persistent. A turbulent spell
+        then shows as a spike of the variance above q_t, and a lasting shift of the risk level as a rise of q_t.
+
+        The Fractionally Integrated GARCH (FIGARCH) of Baillie, Bollerslev and Mikkelsen (1996) lets a shock fade
+        hyperbolically rather than by a fixed factor per period, the long memory that the squared returns of most
+        assets show.
+
+        The formula for the Fractionally Integrated GARCH starts from the fractional difference (1 - L)^D of Granger
+        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights pi_k decay
+        hyperbolically:
+
+        - pi_0 = 1
+        - pi_k = pi_{k-1} * (k - 1 - D) / k
+
+        Combined with the ARCH parameter Phi and the GARCH parameter Beta, these weights give the weight lambda_k of
+        the squared shock k periods back, through the coefficients c_k and g_k of
+        (1 - Phi * L) * (1 - L)^D / (1 - Beta * L):
+
+        - c_k = pi_k - Phi * pi_{k-1}
+        - g_0 = 1
+        - g_k = c_k + Beta * g_{k-1}
+        - lambda_k = -g_k
+
+        The variance is then a constant plus the weighted sum of the last 1,000 squared shocks e(t-k)^2, with Omega a
+        positive constant:
 
         - sigma_t^2 = Omega / (1 - Beta) + sum(k=1..1000, lambda_k * e(t-k)^2)
-        - lambda_1 = D + Phi - Beta
 
-        This is the ARCH(∞) form of (1 - Beta L) sigma_t^2 = Omega + [1 - Beta L - (1 - Phi L)(1 - L)^D] e_t^2,
-        with L the lag operator, truncated at 1,000 lags. The other lambda_k come from the expansion of
-        (1 - Phi L)(1 - L)^D / (1 - Beta L), and the Backcast stands in for every e(t-k)^2 before the first return.
+        The fractional difference D sets how long the volatility remembers a shock: at 0 the model is the GARCH, where
+        a shock fades by a fixed factor per period, and at 1 the integrated GARCH, where it never fades. In between, a
+        shock fades quickly at first and then very slowly.
 
-        The formula for the realized GARCH, with x_t the daily Parkinson variance and the measurement error u_t
-        normally distributed with mean 0 and variance Sigma U^2, is as follows:
+        The Realized GARCH of Hansen, Huang and Shek (2012) adds a second source of information on the volatility, a
+        realized measure x_t of every period, and models how it relates to the conditional variance; a realized
+        measure reacts to a change in volatility faster than squared returns do.
 
-        - ln(sigma_t^2) = Omega + Beta * ln(sigma(t-1)^2) + Gamma * ln(x(t-1))
-        - ln(x_t) = Xi + Phi * ln(sigma_t^2) + Tau_1 * z_t + Tau_2 * (z_t^2 - 1) + u_t
+        The formula for the Realized GARCH takes the daily Parkinson (1980) variance of the High and Low prices as
+        the realized measure x_t:
+
         - x_t = ln(High_t / Low_t)^2 / (4 * ln(2))
 
-        The formula for the residuals e_t of the mean models is as follows:
+        The log variance then follows the last log variance and the last log realized measure, with Omega a constant,
+        Beta the weight of the last log variance and Gamma that of the realized measure:
 
-        - e_t = r_t
-        - e_t = r_t - Mu
-        - e_t = r_t - Mu - AR_1 * r(t-1) - MA_1 * e(t-1)
-        - e_t = r_t - Mu - Lambda * sigma_t
-        - e_t = w_t - AR_1 * w(t-1) - MA_1 * e(t-1)
-        - w_t = (1 - L)^D * (r_t - Mu)
+        - ln(sigma_t^2) = Omega + Beta * ln(sigma(t-1)^2) + Gamma * ln(x(t-1))
 
-        The lines are the zero mean, the constant mean, the ARMA mean, the GARCH-in-mean and the ARFIMA mean (the
-        last two lines), with AR_1 and MA_1 the AR(1) and MA(1) parameters. The ARMA mean starts from the second
-        return, with e_1 = 0 before it. The ARFIMA mean takes the fractional difference with the lag operator L over
-        the returns from the first, with D its Fractional D.
+        A measurement equation ties the realized measure to the conditional variance, with Xi and Phi its level and
+        slope, Tau_1 and Tau_2 a leverage function of the standardized shock z_t = e_t / sigma_t and u_t a normal
+        measurement error with mean 0 and variance Sigma U^2:
 
-        Where r_t are the returns (not demeaned), e_t the residuals of the mean model (the returns themselves with the
-        default zero mean, so r_t = e_t in the GARCH, GJR-GARCH and EGARCH formulas), z_t = e_t / sigma_t, I(t-1) is 1
-        when r(t-1) < 0 and 0 otherwise, √(2 / π) is the expected |z| of a standard normal shock and the Backcast is an
-        exponentially weighted average (decay 0.94) of the first 75 squared residuals of the mean model at its starting
-        values (the returns less their average for a constant or in-mean mean, the residuals of the least-squares AR(1)
-        for the ARMA and ARFIMA means). The parameters maximize the log-likelihood of the innovation distribution, which
-        for the default normal distribution means minimizing Σ (ln sigma_t^2 + e_t^2 / sigma_t^2), under the constraints
-        listed in `get_garch_parameters`; the log variance of EGARCH is kept within [-20, 20].
+        - ln(x_t) = Xi + Phi * ln(sigma_t^2) + Tau_1 * z_t + Tau_2 * (z_t^2 - 1) + u_t
 
-        Also known as: GARCH, volatility clustering, conditional heteroscedasticity, GJR-GARCH, gjr garch,
-        threshold GARCH, TGARCH, EGARCH, exponential GARCH, log-GARCH, integrated GARCH, IGARCH, asymmetric power
-        ARCH, APARCH, power GARCH, family GARCH, fGARCH, NGARCH, nonlinear GARCH, AVGARCH, absolute value GARCH,
-        NAGARCH, nonlinear asymmetric GARCH, component GARCH, CGARCH, GARCH-in-mean, ARCH-M, AR-GARCH, ARMA-GARCH,
-        Student-t GARCH, skewed-t GARCH, standardized residuals, FIGARCH, fractionally integrated GARCH, long memory
-        volatility, realized GARCH, RealGARCH, ARFIMA-GARCH, fractionally integrated ARMA.
+        A high Gamma means the realized measure drives the variance; the persistence is Beta + Gamma * Phi. A
+        negative Tau_1 means that a fall raises the realized measure more than a rise of the same size.
+
+        For more information about the methods, see the following papers:
+
+        - Generalized Autoregressive Conditional Heteroskedasticity Model: Engle, R.F. (1982). "Autoregressive
+        Conditional Heteroscedasticity with Estimates of the Variance of United Kingdom Inflation." Econometrica,
+        50(4), 987-1007.
+        - Generalized Autoregressive Conditional Heteroskedasticity Model: Bollerslev, T. (1986). "Generalized
+        Autoregressive Conditional Heteroskedasticity." Journal of Econometrics, 31(3), 307-327.
+        - Glosten-Jagannathan-Runkle GARCH: Glosten, L.R., Jagannathan, R. and Runkle, D.E. (1993). "On the Relation
+        between the Expected Value and the Volatility of the Nominal Excess Return on Stocks." The Journal of
+        Finance, 48(5), 1779-1801.
+        - Exponential GARCH: Nelson, D.B. (1991). "Conditional Heteroskedasticity in Asset Returns: A New Approach."
+        Econometrica, 59(2), 347-370.
+        - Integrated GARCH: Engle, R.F. and Bollerslev, T. (1986). "Modelling the Persistence of Conditional
+        Variances." Econometric Reviews, 5(1), 1-50.
+        - Integrated GARCH: J.P. Morgan and Reuters (1996). "RiskMetrics Technical Document." 4th edition.
+        - Asymmetric Power ARCH: Ding, Z., Granger, C.W.J. and Engle, R.F. (1993). "A Long Memory Property of Stock
+        Market Returns and a New Model." Journal of Empirical Finance, 1(1), 83-106.
+        - Threshold GARCH: Zakoian, J.M. (1994). "Threshold Heteroskedastic Models." Journal of Economic Dynamics and
+        Control, 18(5), 931-955.
+        - Nonlinear GARCH: Higgins, M.L. and Bera, A.K. (1992). "A Class of Nonlinear ARCH Models." International
+        Economic Review, 33(1), 137-158.
+        - Absolute Value GARCH, Nonlinear Asymmetric GARCH, Threshold GARCH, Nonlinear GARCH: Hentschel, L. (1995).
+        "All in the Family: Nesting Symmetric and Asymmetric GARCH Models." Journal of Financial Economics, 39(1),
+        71-104.
+        - Nonlinear Asymmetric GARCH: Engle, R.F. and Ng, V.K. (1993). "Measuring and Testing the Impact of News on
+        Volatility." The Journal of Finance, 48(5), 1749-1778.
+        - Component GARCH: Engle, R.F. and Lee, G.G.J. (1999). "A Long-Run and Short-Run Component Model of Stock
+        Return Volatility." In Cointegration, Causality and Forecasting, Oxford University Press, 475-497.
+        - Fractionally Integrated GARCH: Baillie, R.T., Bollerslev, T. and Mikkelsen, H.O. (1996). "Fractionally
+        Integrated Generalized Autoregressive Conditional Heteroskedasticity." Journal of Econometrics, 74(1), 3-30.
+        - Fractionally Integrated GARCH: Conrad, C. and Haag, B.R. (2006). "Inequality Constraints in the
+        Fractionally Integrated GARCH Model." Journal of Financial Econometrics, 4(3), 413-449.
+        - Fractionally Integrated GARCH, ARFIMA mean: Granger, C.W.J. and Joyeux, R. (1980). "An Introduction to
+        Long-Memory Time Series Models and Fractional Differencing." Journal of Time Series Analysis, 1(1), 15-29.
+        - Fractionally Integrated GARCH, ARFIMA mean: Hosking, J.R.M. (1981). "Fractional Differencing." Biometrika,
+        68(1), 165-176.
+        - Realized GARCH: Hansen, P.R., Huang, Z. and Shek, H.H. (2012). "Realized GARCH: A Joint Model for Returns
+        and Realized Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
+        - Realized GARCH: Parkinson, M. (1980). "The Extreme Value Method for Estimating the Variance of the Rate of
+        Return." Journal of Business, 53(1), 61-65.
+        - GARCH-in-mean: Engle, R.F., Lilien, D.M. and Robins, R.P. (1987). "Estimating Time Varying Risk Premia in
+        the Term Structure: The ARCH-M Model." Econometrica, 55(2), 391-407.
+
+        Also known as:
+        - Generalized Autoregressive Conditional Heteroskedasticity Model: GARCH, GARCH(1, 1), sGARCH, volatility
+        clustering, conditional heteroscedasticity, conditional variance, GARCH-in-mean, ARCH-M, AR-GARCH, ARMA-GARCH,
+        ARFIMA-GARCH, fractionally integrated ARMA, Student-t GARCH, skewed-t GARCH, standardized residuals
+        - Glosten-Jagannathan-Runkle GARCH: GJR-GARCH, gjr garch, GJR
+        - Exponential GARCH: EGARCH, log-GARCH
+        - Integrated GARCH: IGARCH, iGARCH
+        - Asymmetric Power ARCH: APARCH, apARCH, power GARCH
+        - Threshold GARCH: TGARCH, threshold ARCH, TARCH
+        - Nonlinear GARCH: NGARCH, nonlinear ARCH, NARCH
+        - Absolute Value GARCH: AVGARCH, family GARCH, fGARCH
+        - Nonlinear Asymmetric GARCH: NAGARCH, nonlinear asymmetric GARCH
+        - Component GARCH: CGARCH, csGARCH, two-component GARCH
+        - Fractionally Integrated GARCH: FIGARCH, long memory volatility
+        - Realized GARCH: RealGARCH, realGARCH
 
         Referenced against:
-        - arch, GARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
-        - arch, GARCH (GJR-GARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
-        - arch, EGARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.EGARCH.html
-        - arch, APARCH (APARCH, TGARCH, NGARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.APARCH.html
-        - arch, FIGARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.FIGARCH.html
+        - arch, GARCH (Generalized Autoregressive Conditional Heteroskedasticity Model): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
+        - arch, GARCH (Glosten-Jagannathan-Runkle GARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
+        - arch, EGARCH (Exponential GARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.EGARCH.html
+        - arch, APARCH (Asymmetric Power ARCH, Threshold GARCH, Nonlinear GARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.APARCH.html
+        - arch, FIGARCH (Fractionally Integrated GARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.FIGARCH.html
         - arch, ARCHInMean (GARCH-in-mean): https://bashtage.github.io/arch/univariate/generated/arch.univariate.ARCHInMean.html
 
         Shares similar logic:
-        - rugarch (R), ugarchspec (sGARCH, iGARCH, apARCH, fGARCH, csGARCH, realGARCH, ARFIMA mean): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L21
+        - rugarch (R), ugarchspec (Generalized Autoregressive Conditional Heteroskedasticity Model, Integrated GARCH, Asymmetric Power ARCH, Threshold GARCH, Nonlinear GARCH, Absolute Value GARCH, Nonlinear Asymmetric GARCH, Component GARCH, Realized GARCH, ARFIMA mean): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L21
         - rugarch (R), ugarchfit: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L1059
 
         Args:
@@ -312,11 +432,14 @@ class VolatilityRisk:
             within_period (bool, optional): Whether to calculate GARCH within the specified period or for the entire
             period. Thus whether to look at the GARCH within a specific year (if period = 'yearly') or look at the
             entirety of all years. Defaults to False.
-            method (str, optional): The model. Options are: "garch" (GARCH(1, 1)), "gjr" (GJR-GARCH(1, 1, 1)),
-                "egarch" (EGARCH(1, 1)), "igarch" (IGARCH(1, 1)), "aparch" (APARCH(1, 1)), "tgarch" (threshold GARCH),
-                "ngarch" (nonlinear GARCH), "avgarch" (absolute value GARCH), "nagarch" (nonlinear asymmetric GARCH),
-                "component" (component GARCH), "figarch" (FIGARCH(1, d, 1)), "realized" (realized GARCH(1, 1) on the
-                daily Parkinson variance). Defaults to "garch".
+            method (str, optional): The model. Options are: "garch" (Generalized Autoregressive Conditional
+                Heteroskedasticity Model, GARCH of order 1, 1), "gjr" (Glosten-Jagannathan-Runkle GARCH, GJR-GARCH of
+                order 1, 1, 1), "egarch" (Exponential GARCH, EGARCH of order 1, 1), "igarch" (Integrated GARCH, IGARCH
+                of order 1, 1), "aparch" (Asymmetric Power ARCH, APARCH of order 1, 1), "tgarch" (Threshold GARCH,
+                TGARCH), "ngarch" (Nonlinear GARCH, NGARCH), "avgarch" (Absolute Value GARCH, AVGARCH), "nagarch"
+                (Nonlinear Asymmetric GARCH, NAGARCH), "component" (Component GARCH, CGARCH), "figarch" (Fractionally
+                Integrated GARCH, FIGARCH of order 1, d, 1), "realized" (Realized GARCH, of order 1, 1 on the daily
+                Parkinson variance). Defaults to "garch".
             distribution (str, optional): The distribution of the standardized innovations z_t. Options are: "normal"
                 (normal), "t" (Student-t, with a Shape v > 2), "skewt" (Hansen's skewed Student-t, with a Shape and a
                 Skew λ in (-1, 1)), "skewt_fernandez_steel" (Fernández and Steel's skewed Student-t, the same
@@ -372,6 +495,49 @@ class VolatilityRisk:
         the returns divided by their standard deviation, which puts every parameter on a scale of about 1, and the
         parameters are converted back (see `get_garch_parameters`).
         - With growth, the method calculates the growth of GARCH values using the specified `lag`.
+        - Take the square root for the conditional volatility; see `get_garch_forecast` for the variance forecast
+        beyond the last observation and `get_garch_parameters` for the fitted parameters, their constraints and the
+        fit diagnostics. The parameters are fitted on the whole sample, so the variance of an early period uses
+        parameters estimated with later returns.
+        - The innovations z_t follow `distribution` and the shocks e_t the `mean` model. The shock e_t of each mean
+        model is, in the order zero, constant, ARMA, GARCH-in-mean and ARFIMA (the last two lines), with AR_1 and MA_1
+        the AR(1) and MA(1) parameters, Lambda the in-mean weight and w_t the fractionally differenced returns:
+
+        - e_t = r_t
+        - e_t = r_t - Mu
+        - e_t = r_t - Mu - AR_1 * r(t-1) - MA_1 * e(t-1)
+        - e_t = r_t - Mu - Lambda * sigma_t
+        - e_t = w_t - AR_1 * w(t-1) - MA_1 * e(t-1)
+        - w_t = (1 - L)^D * (r_t - Mu)
+
+        - The ARMA mean starts from the second return, with e_1 = 0 before it. The ARFIMA mean takes the fractional
+        difference with the lag operator L over the returns from the first, with D its Fractional D.
+        - Every recursion starts from the Backcast, an exponentially weighted average (decay 0.94) of the first 75
+        squared shocks of the mean model at its starting values (the returns less their average for a constant or
+        in-mean mean, the residuals of the least-squares AR(1) for the ARMA and ARFIMA means), as in the arch package.
+        It stands in for the squared shock and the variance before the sample. The leverage term of GJR-GARCH enters
+        at its expectation and the shock terms of EGARCH at zero, so the first variance of each model is:
+
+        - sigma_1^2 = Omega + (Alpha + Beta) * Backcast
+        - sigma_1^2 = Omega + (Alpha + Gamma / 2 + Beta) * Backcast
+        - ln(sigma_1^2) = Omega + Beta * ln(Backcast)
+        - sigma_1^2 = Omega + Backcast
+        - sigma_1^Delta = Omega + (Alpha + Beta) * Backcast^(Delta / 2)
+        - q_1 = Omega + Rho * Backcast
+        - sigma_1^2 = q_1
+
+        - The lines are the GARCH, GJR-GARCH, EGARCH and IGARCH, the power and family models (APARCH, TGARCH,
+        NGARCH, AVGARCH and NAGARCH, each with its own power Delta) and the component GARCH. FIGARCH takes the
+        Backcast for every squared shock before the first return, and the realized GARCH also starts its realized
+        measure from a backcast of it.
+        - The parameters maximize the log-likelihood of the innovation distribution, which for the default normal
+        distribution means minimizing the sum of ln(sigma_t^2) + e_t^2 / sigma_t^2; the log variance of EGARCH is
+        kept within [-20, 20]. EGARCH subtracts sqrt(2 / pi), the expected absolute value of a standard normal shock,
+        for every innovation distribution.
+        - FIGARCH is the ARCH(∞) form of (1 - Beta L) sigma_t^2 = Omega + [1 - Beta L - (1 - Phi L)(1 - L)^D] e_t^2,
+        truncated at 1,000 lags.
+        - The realized GARCH takes the daily Parkinson variance of the High and Low prices as its realized measure,
+        in place of the intraday realized variance of Hansen, Huang and Shek (2012).
 
         As an example:
 

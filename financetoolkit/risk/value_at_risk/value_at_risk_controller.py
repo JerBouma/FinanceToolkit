@@ -689,98 +689,290 @@ class ValueAtRiskRisk:
         Calculate the Conditional Value at Risk (CVaR) of an investment portfolio or asset's returns: the average
         return in the worst alpha share of the periods, how bad the bad cases are.
 
-        Conditional Value at Risk (CVaR) is a risk management metric that quantifies the loss in the worst % of cases of
-        an investment portfolio or asset may experience over a specified time horizon and confidence level.
-        It provides insights into the downside risk associated with an investment and helps investors make
-        informed decisions about risk tolerance.
+        The Conditional Value at Risk (CVaR), also called the Expected Shortfall (ES), is the average return of the
+        periods that fall at or below the Value at Risk (VaR). Where the VaR says how bad a period gets at the chosen
+        confidence level, the CVaR says how bad the periods beyond it are on average: a 5% CVaR of -0.045 means that
+        the worst one in twenty periods lose 4.5% on average. At the same alpha the CVaR is always at least as bad as
+        the VaR, and the gap between the two shows how fat the tail is.
 
-        The CVaR is calculated as the expected loss given that the loss threshold (VaR) with a given confidence
-        level (e.g., 5% for an alpha of 0.05) is exceeded.
+        The CVaR exists because the VaR has two flaws. Artzner, Delbaen, Eber and Heath (1999) set out the properties
+        a coherent risk measure needs, and the VaR fails one of them, subadditivity: the VaR of a portfolio can exceed
+        the sum of the VaRs of its parts, so it can penalise diversification. The VaR also ignores everything beyond
+        its quantile, so a position with rare but catastrophic losses can have the same VaR as a much safer one. The
+        CVaR is coherent (Acerbi and Tasche, 2002) and weighs the size of the losses in the tail, and Rockafellar and
+        Uryasev (2000) showed that it can be minimized as a linear program, which made it a standard objective in
+        portfolio optimization. The Basel Committee's minimum capital requirements for market risk (the Fundamental
+        Review of the Trading Book) replaced the 99% VaR with the 97.5% Expected Shortfall for banks' market-risk
+        capital.
 
-        The Conditional Value at Risk (expected shortfall) is the measure banks report for market risk under
-        the Basel framework, at 97.5% rather than 95% confidence, because unlike VaR it accounts for the size
-        of the losses in the tail and never penalises diversification (it is subadditive). With daily data
-        the estimate rests on few observations (one year at 95% leaves about 12 days in the tail), so a
-        single extreme day can move it a lot; a longer window or a parametric distribution gives a steadier
-        figure.
+        The CVaR is a return (negative for a loss). It rests on the few returns in the tail (a year of daily returns
+        at the 95% confidence level leaves about 12 days), so a single extreme day can move it a lot; a longer window
+        or a fitted distribution gives a steadier figure. Compare assets over the same period and confidence level.
+        The methods differ in how they estimate the tail, from the plain history to fitted distributions and
+        volatility models.
 
-        The formula is as follows (with the default historic method and an alpha of 0.05):
+        Several tail probabilities alpha_1 to alpha_K can be combined into the Weighted Conditional Value at Risk
+        (Weighted CVaR), the weighted sum of the CVaR at each of them.
 
-        - CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
-        - VaR = Quantile(Return, alpha)
-        - I_t = 1 if Return_t <= VaR
-        - I_t = 0 if Return_t > VaR
-
-        The quantile interpolates linearly, so the CVaR is the average of the returns at or below the VaR, and
-        the CVaR is reported as a return (negative for a loss). The other distributions use closed forms. The
-        formula for those is as follows, with Std the sample standard deviation (with n - 1 in the denominator),
-        z_alpha the standard normal quantile at alpha and Phi and phi the standard normal distribution and
-        density:
-
-        - Gaussian CVaR = Mean - Std * phi(z_alpha) / alpha
-        - Student T CVaR = Location - Scale * (v + t^2) / (v - 1) * f_v(t) / alpha
-        - t = T_inv(1 - alpha)
-        - Laplace CVaR = Mean - b * (1 - ln(2 * alpha))
-        - b = Std / sqrt(2)
-        - Logistic CVaR = Mean - s * ln((1 - alpha)^(1 - 1 / alpha) / alpha)
-        - s = Std * sqrt(3) / pi
-        - Cornish Fisher CVaR = sum(j=1..1000, Mean + z_cf(p_j) * Std) / 1000
-        - EVT CVaR = -(VaR_Loss + Scale_GPD - xi * u) / (1 - xi)
-        - Kernel CVaR = mean(Return_i * Phi(u_i) - h * phi(u_i)) / alpha
-        - u_i = (VaR_Kernel - Return_i) / h
-        - GARCH CVaR = Mu + Volatility(t+1) * ES_F(alpha)
-        - Filtered Historical CVaR = Mu + Volatility(t+1) * bar(z_alpha)
-
-        Where the Student-T v, Location and Scale are fitted by maximum likelihood (NaN for v <= 1), f_v and T_inv
-        are the density and the quantile of the Student-T with v degrees of freedom, p_j are 1,000 evenly spaced
-        tail probabilities in (0, alpha), ES_F(alpha) = E[z | z <= F^-1(alpha)] is the expected shortfall of the
-        standardized innovations, bar(z_alpha) the mean of the standardized residuals at or below their
-        empirical alpha quantile, z_cf is the
-        Cornish-Fisher quantile of `get_value_at_risk`, and u, xi, Scale_GPD and VaR_Loss are the loss threshold,
-        the fitted Generalized Pareto shape and scale and the EVT VaR as a positive loss (NaN for xi >= 1). The
-        kernel CVaR is the mean return below the kernel VaR of `get_value_at_risk` under a Gaussian kernel
-        density of the returns with Silverman's bandwidth h = Std * (4 / (3 * n))^(1/5) (Scaillet 2004), with Φ
-        and φ the standard normal distribution and density. The GARCH CVaR is the conditional CVaR of the next
-        period, with Mu, Volatility_(t+1) and the standardized innovations z with distribution function F of the
-        GARCH VaR of `get_value_at_risk` (McNeil and Frey 2000). The filtered historical CVaR averages the
-        standardized residuals z_s = (Return_s - Mu) / Volatility_s of the fit at or below their empirical alpha
-        quantile instead (Barone-Adesi, Giannopoulos and Vosper 1999), see the filtered historical VaR of
-        `get_value_at_risk`.
-
-        With a list of tail probabilities in `alpha`, the result is the Weighted Conditional Value at Risk,
-        the weighted sum of the CVaR at each of the K of them. The formula for it is as follows:
+        The formula for the Weighted Conditional Value at Risk is as follows:
 
         - Weighted CVaR = sum(k=1..K, Weight_k * CVaR(alpha_k))
 
-        With non-negative weights that sum to 1 this is a spectral risk measure (Acerbi 2002): it weighs the
-        worst returns more than the CVaR at the largest alpha does, and any weighting of the tail can be built
-        from enough tail probabilities. Each CVaR uses the chosen method.
+        Where CVaR(alpha_k) is the CVaR at the tail probability alpha_k and Weight_k its weight. With non-negative
+        weights that sum to 1 this is a spectral risk measure (Acerbi, 2002): it weighs the worst returns more than
+        the CVaR at the largest alpha does, and any weighting of the tail can be built from enough tail probabilities.
+
+        The Historical CVaR is the average of the returns at or below the Historical VaR: no distribution is assumed,
+        the past returns are the distribution.
+
+        The formula for the Historical CVaR first takes the Historical VaR, the empirical quantile of the n returns
+        at the tail probability alpha (0.05 for the 95% confidence level), interpolated linearly between the two
+        nearest returns:
+
+        - VaR = Quantile(Return, alpha)
+
+        It then averages the returns Return_t at or below that VaR, with the indicator I_t marking those returns:
+
+        - I_t = 1 if Return_t <= VaR
+        - I_t = 0 if Return_t > VaR
+        - Historical CVaR = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
+
+        The Historical CVaR depends heavily on the window: a calm year gives a much smaller figure than a window that
+        includes a crisis, and it can never be worse than the worst return in the window.
+
+        The Gaussian CVaR, also called the parametric or variance-covariance CVaR, assumes normally distributed
+        returns, for which the average of the tail has a closed form.
+
+        The formula for the Gaussian CVaR is as follows:
+
+        - Gaussian CVaR = Mean - Std * NormalPDF(z) / alpha
+
+        Where Mean and Std are the average and the sample standard deviation of the returns (with n - 1 in the
+        denominator), z the standard normal quantile at alpha, NormalPDF the standard normal density and alpha the
+        tail probability (0.05 for the 95% confidence level). At the 95% confidence level the Gaussian CVaR lies
+        about 2.06 standard deviations below the mean, against 1.645 for the Gaussian VaR. It needs only the mean and
+        the standard deviation, but returns have fatter tails than the normal distribution, so it tends to understate
+        the loss.
+
+        The Cornish-Fisher CVaR, also called the modified CVaR or modified Expected Shortfall, averages the
+        Cornish-Fisher VaR over the tail: it corrects the Gaussian CVaR for the skewness and excess kurtosis of the
+        returns. The Cornish-Fisher expansion corrects a quantile rather than a density, so the tail has no closed
+        form and the average is taken over many quantiles.
+
+        The formula for the Cornish-Fisher CVaR splits the tail probability alpha (0.05 for the 95% confidence level)
+        into 1,000 equally wide intervals, with p_j the middle of the j-th interval:
+
+        - p_j = (j - 0.5) * alpha / 1000
+
+        At each p_j it takes the standard normal quantile z_j and corrects it for the sample skewness S and the
+        sample excess kurtosis K of the returns with the Cornish-Fisher expansion:
+
+        - z_{cf,j} = z_j + (z_j^2 - 1) * S / 6 + (z_j^3 - 3 * z_j) * K / 24 - (2 * z_j^3 - 5 * z_j) * S^2 / 36
+
+        The CVaR is then the average of the Cornish-Fisher VaRs at these probabilities, with Mean and Std the average
+        and the sample standard deviation of the returns (with n - 1 in the denominator):
+
+        - Cornish-Fisher CVaR = sum(j=1..1000, Mean + z_{cf,j} * Std) / 1000
+
+        Negative skewness and fat tails make it worse than the Gaussian CVaR, and for close-to-normal returns it
+        converges to the Gaussian CVaR. The expansion is only monotone for moderate skewness and excess kurtosis
+        (Maillard, 2012): beyond that it bends back in the far tail and the Cornish-Fisher CVaR understates the loss.
+
+        The Student-T CVaR averages the tail of a Student-T distribution fitted to the returns, whose fat tails suit
+        financial returns better than the normal distribution.
+
+        The formula for the Student-T CVaR first takes the quantile t of the standard Student-T distribution with v
+        degrees of freedom at 1 - alpha, with alpha the tail probability (0.05 for the 95% confidence level) and
+        InverseStudentT the quantile function of that distribution:
+
+        - t = InverseStudentT(1 - alpha, v)
+
+        The average of the tail then follows in closed form from the density StudentTPDF of that distribution at t,
+        shifted and scaled by the fitted Location and Scale:
+
+        - Student-T CVaR = Location - Scale * (v + t^2) / (v - 1) * StudentTPDF(t, v) / alpha
+
+        Where v, Location and Scale are fitted to the returns by maximum likelihood. The tail only has a mean for more
+        than one degree of freedom. The fewer the degrees of freedom, the fatter the tails and the worse the CVaR
+        compared with the Gaussian CVaR.
+
+        The Laplace CVaR assumes a Laplace (double exponential) distribution of the returns, whose tails decay
+        exponentially and so are fatter than those of the normal distribution.
+
+        The formula for the Laplace CVaR first sets the scale b of the Laplace distribution so that its variance,
+        2 * b^2, matches the sample variance of the returns, with Std the sample standard deviation (with n - 1 in the
+        denominator):
+
+        - b = Std / sqrt(2)
+
+        The average of the tail then has a closed form for a tail probability alpha (0.05 for the 95% confidence
+        level) of at most one half, with Mean the average return:
+
+        - Laplace CVaR = Mean - b * (1 - ln(2 * alpha))
+
+        At the 95% confidence level the Laplace CVaR lies about 2.34 standard deviations below the mean, against about
+        2.06 for the Gaussian CVaR with the same mean and standard deviation.
+
+        The Logistic CVaR assumes a logistic distribution of the returns, bell-shaped like the normal distribution
+        but with somewhat fatter tails.
+
+        The formula for the Logistic CVaR first sets the scale s of the logistic distribution so that its variance,
+        pi^2 * s^2 / 3, matches the sample variance of the returns, with Std the sample standard deviation (with
+        n - 1 in the denominator):
+
+        - s = Std * sqrt(3) / pi
+
+        The average of the tail then has a closed form, with Mean the average return and alpha the tail probability
+        (0.05 for the 95% confidence level):
+
+        - Logistic CVaR = Mean - s * ln((1 - alpha)^(1 - 1 / alpha) / alpha)
+
+        At the 95% confidence level the Logistic CVaR lies about 2.19 standard deviations below the mean, between the
+        Gaussian CVaR (about 2.06) and the Laplace CVaR (about 2.34) with the same mean and standard deviation.
+
+        The EVT CVaR uses Extreme Value Theory: it fits a Generalized Pareto Distribution to the losses beyond a high
+        threshold only (peaks over threshold) and averages the tail of that distribution.
+
+        The formula for the EVT CVaR starts from the EVT VaR as a positive loss, with u the loss at a high percentile
+        of the losses (the threshold), xi and Scale_GPD the shape and scale of the Generalized Pareto Distribution
+        fitted to the losses above it, p the fraction of losses above it and alpha the tail probability (0.05 for the
+        95% confidence level):
+
+        - VaR_Loss = u + (Scale_GPD / xi) * ((alpha / p)^(-xi) - 1)
+
+        The losses beyond the VaR exceed it on average by the mean excess of the Generalized Pareto Distribution,
+        which rises linearly with the level, and the CVaR is the resulting average loss as a return:
+
+        - EVT CVaR = -(VaR_Loss + Scale_GPD - xi * u) / (1 - xi)
+
+        It models the extreme tail directly and suits small alphas, but rests on few observations, so it needs a long
+        history. A larger shape xi means a fatter tail; for a shape of 1 or more the tail has no mean and the EVT CVaR
+        does not exist, while the EVT VaR still does.
+
+        The Kernel CVaR is a smoothed Historical CVaR: the average return below the Kernel VaR under a Gaussian kernel
+        density of the returns.
+
+        The formula for the Kernel CVaR first sets the bandwidth h, how far each return is smoothed out, with
+        Silverman's rule from the sample standard deviation Std of the n returns:
+
+        - h = Std * (4 / (3 * n))^(1 / 5)
+
+        Each return Return_i then becomes a small normal curve of width h around it, and the Kernel VaR is the level
+        below which these curves together hold the tail probability alpha (0.05 for the 95% confidence level), with
+        NormalCDF the standard normal distribution function:
+
+        - mean(NormalCDF((Kernel VaR - Return_i) / h)) = alpha
+
+        The Kernel CVaR is the average of the smoothed density below that level, which has a closed form in the
+        distance u_i of each return to the Kernel VaR, with NormalPDF the standard normal density:
+
+        - u_i = (Kernel VaR - Return_i) / h
+        - Kernel CVaR = mean(Return_i * NormalCDF(u_i) - h * NormalPDF(u_i)) / alpha
+
+        It keeps the shape of the history but moves less from one window to the next than the Historical CVaR.
+
+        The GARCH CVaR is the conditional CVaR of the next period: it scales the average tail of the standardized
+        innovations of a GARCH-family model with the volatility that the model forecasts from the latest returns.
+
+        The formula for the GARCH CVaR first takes the expected shortfall ES_z of the standardized innovations z of
+        the model (normal, Student-t or skewed), the average of z below its own alpha quantile, with InverseF the
+        quantile function of their distribution, alpha the tail probability (0.05 for the 95% confidence level) and
+        the indicator I marking the tail:
+
+        - I = 1 if z <= InverseF(alpha)
+        - I = 0 if z > InverseF(alpha)
+        - ES_z = E(z * I) / alpha
+
+        The CVaR then scales it with the forecast of the model, with Mu the constant mean and Volatility_{t+1} the
+        one-step volatility forecast of the GARCH-family model fitted by maximum likelihood:
+
+        - GARCH CVaR = Mu + Volatility_{t+1} * ES_z
+
+        Volatility clusters: a turbulent day tends to follow a turbulent day. The GARCH CVaR builds that in, so it
+        responds to the latest volatility where the other methods weigh every return of the period equally: it rises
+        quickly in a turbulent market and falls back as the market calms. That makes it the CVaR of tomorrow given
+        today, rather than the CVaR of an average day of the period.
+
+        The Filtered Historical CVaR, from filtered historical simulation (FHS), combines the GARCH CVaR with the
+        Historical CVaR: it averages the empirical tail of the standardized residuals of the GARCH fit instead of the
+        tail of an assumed distribution.
+
+        The formula for the Filtered Historical CVaR starts from a GARCH-family model fitted to the n returns, with a
+        constant mean Mu and a fitted volatility Volatility_s for every period s. Dividing each return Return_s by the
+        volatility of its own period filters out the volatility clusters and leaves the standardized residuals z_s:
+
+        - z_s = (Return_s - Mu) / Volatility_s
+
+        It then averages the residuals at or below their empirical quantile at the tail probability alpha (0.05 for
+        the 95% confidence level), with the indicator I_s marking those residuals:
+
+        - I_s = 1 if z_s <= Quantile(z, alpha)
+        - I_s = 0 if z_s > Quantile(z, alpha)
+        - ES_z = sum(s=1..n, I_s * z_s) / sum(s=1..n, I_s)
+
+        The CVaR scales that average back up with the volatility forecast of the model for the next period,
+        Volatility_{t+1}:
+
+        - Filtered Historical CVaR = Mu + Volatility_{t+1} * ES_z
+
+        The tail is that of the history, with its skewness and fat tails, scaled to today's volatility: it keeps the
+        strength of the Historical CVaR, no assumed distribution, and adds the GARCH CVaR's response to the current
+        market.
 
         For more information, see the following sources:
 
-        - Acerbi, C. (2002). "Spectral Measures of Risk: A Coherent Representation of Subjective Risk
+        - Conditional Value at Risk: Artzner, P., Delbaen, F., Eber, J.-M. and Heath, D. (1999). "Coherent Measures
+        of Risk." Mathematical Finance, 9(3), 203-228.
+        - Historical CVaR: Acerbi, C. and Tasche, D. (2002). "On the Coherence of Expected Shortfall." Journal of
+        Banking & Finance, 26(7), 1487-1503.
+        - Historical CVaR: Rockafellar, R.T. and Uryasev, S. (2000). "Optimization of Conditional Value-at-Risk."
+        Journal of Risk, 2(3), 21-41.
+        - Conditional Value at Risk: Basel Committee on Banking Supervision (2019). "Minimum capital requirements
+        for market risk."
+        - Weighted CVaR: Acerbi, C. (2002). "Spectral Measures of Risk: A Coherent Representation of Subjective Risk
         Aversion." Journal of Banking & Finance, 26(7), 1505-1518.
-        - Barone-Adesi, G., Giannopoulos, K. and Vosper, L. (1999). "VaR without Correlations for Portfolios of
-        Derivative Securities." Journal of Futures Markets, 19(5), 583-602.
-        - Cajas, D. (2021). "OWA Portfolio Optimization: A Disciplined Convex Programming Framework."
+        - Weighted CVaR: Cajas, D. (2021). "OWA Portfolio Optimization: A Disciplined Convex Programming Framework."
         SSRN Electronic Journal.
-        - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for Heteroscedastic
-        Financial Time Series: An Extreme Value Approach." Journal of Empirical Finance, 7(3-4), 271-300.
-        - Scaillet, O. (2004). "Nonparametric Estimation and Sensitivity Analysis of Expected Shortfall."
-        Mathematical Finance, 14(1), 115-129.
+        - Cornish-Fisher CVaR: Cornish, E.A. and Fisher, R.A. (1938). "Moments and Cumulants in the Specification of
+        Distributions." Revue de l'Institut International de Statistique, 5(4), 307-320.
+        - Cornish-Fisher CVaR: Favre, L. and Galeano, J.A. (2002). "Mean-Modified Value-at-Risk Optimization with
+        Hedge Funds." Journal of Alternative Investments, 5(2), 21-25.
+        - Cornish-Fisher CVaR: Maillard, D. (2012). "A User's Guide to the Cornish Fisher Expansion." SSRN Working
+        Paper 1997178.
+        - EVT CVaR, GARCH CVaR: McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for
+        Heteroscedastic Financial Time Series: An Extreme Value Approach." Journal of Empirical Finance, 7(3-4),
+        271-300.
+        - Kernel CVaR: Scaillet, O. (2004). "Nonparametric Estimation and Sensitivity Analysis of Expected
+        Shortfall." Mathematical Finance, 14(1), 115-129.
+        - Kernel CVaR: Silverman, B.W. (1986). "Density Estimation for Statistics and Data Analysis." Chapman and
+        Hall.
+        - Filtered Historical CVaR: Barone-Adesi, G., Giannopoulos, K. and Vosper, L. (1999). "VaR without
+        Correlations for Portfolios of Derivative Securities." Journal of Futures Markets, 19(5), 583-602.
 
-        Also known as: CVaR, expected shortfall, ES, tail risk, weighted CVaR, WCVaR, spectral risk measure.
+        Also known as:
+        - Historical CVaR: CVaR, conditional value at risk, expected shortfall, ES, expected tail loss, ETL, average
+        value at risk, AVaR, tail risk, historical simulation CVaR
+        - Gaussian CVaR: parametric CVaR, variance-covariance CVaR, normal CVaR, Gaussian expected shortfall
+        - Cornish-Fisher CVaR: modified CVaR, modified expected shortfall, mES, CF CVaR
+        - Student-T CVaR: Student-t CVaR, t CVaR, Student-t expected shortfall
+        - Laplace CVaR: double exponential CVaR, Laplace expected shortfall
+        - Logistic CVaR: logistic expected shortfall
+        - EVT CVaR: extreme value CVaR, peaks over threshold CVaR, POT CVaR, GPD expected shortfall
+        - Kernel CVaR: kernel density CVaR, kernel expected shortfall, smoothed historical CVaR
+        - GARCH CVaR: GARCH expected shortfall, conditional expected shortfall, volatility-adjusted CVaR
+        - Filtered Historical CVaR: filtered historical simulation CVaR, FHS expected shortfall
+        - Weighted CVaR: weighted CVaR, WCVaR, spectral risk measure
 
         Referenced against:
-        - scipy, gaussian_kde (kernel): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
+        - scipy, gaussian_kde (Kernel CVaR): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
 
         Shares similar logic:
-        - PerformanceAnalytics (R), ES (historic, gaussian, Cornish-Fisher): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ES.R#L245
-        - empyrical, conditional_value_at_risk (historic): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L2115
-        - quantstats, conditional_value_at_risk (historic): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L2086
-        - Riskfolio-Lib, CVaR_Hist (historic): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.CVaR_Hist
-        - skfolio, cvar (historic): https://skfolio.org/generated/skfolio.measures.cvar.html
-        - empyrical, gpd_risk_estimates (EVT): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1675
+        - PerformanceAnalytics (R), ES (Historical CVaR, Gaussian CVaR, Cornish-Fisher CVaR): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ES.R#L245
+        - empyrical, conditional_value_at_risk (Historical CVaR): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L2115
+        - quantstats, conditional_value_at_risk (Historical CVaR): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L2086
+        - Riskfolio-Lib, CVaR_Hist (Historical CVaR): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.CVaR_Hist
+        - skfolio, cvar (Historical CVaR): https://skfolio.org/generated/skfolio.measures.cvar.html
+        - empyrical, gpd_risk_estimates (EVT CVaR): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1675
         - Riskfolio-Lib, owa_wcvar (Weighted CVaR): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_wcvar
 
         Args:
@@ -805,10 +997,12 @@ class ValueAtRiskRisk:
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
             method (str, optional): The estimator of the CVaR, a distribution or a model. Options are: "historic"
-            (the empirical tail average), "gaussian" (normal distribution), "studentt" (Student-T distribution),
-            "laplace" (Laplace distribution), "logistic" (logistic distribution), "cornish-fisher" (Cornish-Fisher
-            expansion), "evt" (Extreme Value Theory), "kernel" (Gaussian kernel density), "garch" (GARCH-family
-            model), "filtered_historic" (filtered historical simulation). Defaults to "historic". "garch" and
+            (Historical CVaR, the empirical tail average), "gaussian" (Gaussian CVaR, a normal distribution),
+            "cornish-fisher" (Cornish-Fisher CVaR, the Cornish-Fisher expansion), "studentt" (Student-T CVaR, a
+            Student-T distribution), "laplace" (Laplace CVaR, a Laplace distribution), "logistic" (Logistic CVaR, a
+            logistic distribution), "evt" (EVT CVaR, Extreme Value Theory), "kernel" (Kernel CVaR, a Gaussian kernel
+            density), "garch" (GARCH CVaR, a GARCH-family model), "filtered_historic" (Filtered Historical CVaR,
+            filtered historical simulation). Defaults to "historic". "garch" and
             "filtered_historic" fit a GARCH-family model per ticker (and per period with `within_period`), see
             `get_value_at_risk`.
             threshold_percentile (float, optional): Only used with the "evt" method. The percentile
@@ -848,6 +1042,16 @@ class ValueAtRiskRisk:
         - The method retrieves historical return data based on the specified `period` and calculates CVaR for each
         asset in the Toolkit instance.
         - With growth, the method calculates the growth of CVaR values using the specified `lag`.
+        - With a list of tail probabilities in `alpha`, the result is the Weighted CVaR with the weights
+        `alpha_weights` (equal weights by default); each CVaR in it uses the chosen `method`.
+        - The Student-T CVaR is NaN for v <= 1, the Laplace CVaR for an `alpha` above 0.5 and the EVT CVaR for a
+        shape xi >= 1, each with a logged warning. The EVT threshold is `threshold_percentile`.
+        - The Cornish-Fisher CVaR integrates the Cornish-Fisher quantile over the tail with the midpoint rule on
+        1,000 intervals, which avoids p = 0, where the quantile is infinite (see `cvar_model.get_cvar_cornish_fisher`).
+        - The GARCH and filtered historical CVaR use the model `garch_method` with innovations `garch_distribution`
+        (see `get_garch`) and a constant mean; with `rolling` the model is refitted every `refit_every` returns, as for
+        the GARCH VaR of `get_value_at_risk` (McNeil and Frey 2000). For the filtered historical CVaR the distribution
+        only serves the fit.
         - Riskfolio-Lib's Weighted CVaR applies the ordered weighted average weights of its CVaR, the exact
         tail average of Rockafellar and Uryasev (2002) that counts the return at the boundary with a fraction,
         where the historic CVaR here averages the returns up to the interpolated quantile; the weighted sum is

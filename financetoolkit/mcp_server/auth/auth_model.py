@@ -166,7 +166,7 @@ ROOT_PAGE = (
         pre { margin: 0.4rem 0 0; padding: 0.6rem 0.8rem; border-radius: 0.5rem; background: rgba(15, 23, 42, 0.8);
               border: 1px solid rgba(148, 163, 184, 0.25); font-size: 0.85rem; white-space: pre-wrap; word-break: break-all;
               user-select: all; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.75rem; }
         .install { display: flex; align-items: center; gap: 0.7rem; padding: 0.85rem 1rem; border-radius: 0.7rem;
                    color: #fff; text-decoration: none; font-weight: 600; background: rgba(30, 41, 59, 0.9);
                    border: 1px solid rgba(56, 189, 248, 0.35); }

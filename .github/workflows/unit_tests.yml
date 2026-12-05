@@ -12,7 +12,28 @@ permissions:
   contents: read
 
 jobs:
+  # A feature branch is tested on Python 3.14 only; the release branch (feature/vX.Y.Z)
+  # and main are tested on every supported version.
+  versions:
+    runs-on: ubuntu-latest
+    outputs:
+      python-versions: ${{ steps.pick.outputs.python-versions }}
+      experimental: ${{ steps.pick.outputs.experimental }}
+    steps:
+      - id: pick
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ "${{ github.event_name }}" != "pull_request" || "$HEAD_REF" =~ ^feature/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo 'python-versions=["3.11", "3.12", "3.13", "3.14"]' >> "$GITHUB_OUTPUT"
+            echo 'experimental=[{"python-version": "3.15", "experimental": true}]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'python-versions=["3.14"]' >> "$GITHUB_OUTPUT"
+            echo 'experimental=[]' >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: versions
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The 3.15 job runs against the pre-release interpreter (the classifiers claim
@@ -21,11 +42,9 @@ jobs:
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ${{ fromJSON(needs.versions.outputs.python-versions) }}
         experimental: [false]
-        include:
-          - python-version: "3.15"
-            experimental: true
+        include: ${{ fromJSON(needs.versions.outputs.experimental) }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -84,6 +84,20 @@ CONVERTED_FUNCTIONS = {
     "get_risk_contributions",
     "get_mean_risk_weights",
     "get_risk_parity_weights",
+    "get_taylor_rule",
+    "get_money_supply",
+    "get_natural_rate_of_interest",
+    "get_operating_profitability",
+    "get_enterprise_book_to_price",
+    "get_research_and_development_ratio",
+    "get_fixed_asset_age",
+    "get_asset_liquidity",
+    "get_dividend_events",
+    "get_dividend_growth",
+    "get_firm_age",
+    "get_net_external_financing",
+    "get_dividend_payout_ratio",
+    "get_investment_to_assets",
 }
 
 # Functions whose options are settings of one measure rather than measures of their own.
@@ -96,6 +110,20 @@ ONE_MEASURE = {
     "get_sample_weights",
     "get_bet_sizes",
     "get_local_volatility_surface",
+    "get_inventory_turnover_ratio",
+    "get_working_capital_turnover_ratio",
+    "get_net_borrowing_cost",
+    "get_income_quality_ratio",
+    "get_dirty_surplus",
+    "get_debt_to_assets_ratio",
+    "get_capex_coverage_ratio",
+    "get_capex_dividend_coverage_ratio",
+    "get_debt_to_capital_ratio",
+    "get_debt_to_market_cap_ratio",
+    "get_cash_interest_coverage_ratio",
+    "get_debt_to_enterprise_value_ratio",
+    "get_price_to_cash_flow_ratio",
+    "get_shareholder_yield",
 }
 
 

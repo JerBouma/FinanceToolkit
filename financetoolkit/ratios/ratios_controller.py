@@ -3625,76 +3625,101 @@ class Ratios:
         Calculate the research and development (R&D) intensity ratio, an efficiency ratio that measures how much a
         company reinvests in research and development relative to its revenue.
 
-        This ratio is particularly relevant for comparing companies in technology,
-        pharmaceutical and other innovation-driven industries, where R&D spending is
-        a key driver of future growth.
+        Research and development spending builds intangible assets, such as patents, know-how and products in the
+        pipeline, that the balance sheet mostly does not show, because accounting expenses most of it as it is
+        spent. The measures relate the spending to the size of the company, to its market value or to its history,
+        and are most telling in technology, pharmaceutical and other innovation-driven industries.
 
-        The formula is as follows:
+        The Research and Development Intensity is the research and development expenses as a share of the revenue:
+        how much of each unit of sales a company puts back into research.
+
+        The formula for the Research and Development Intensity is as follows:
 
         - RD Intensity Ratio = Research and Development Expenses / Revenue
 
-        R&D intensity is compared within an industry and over time: a falling ratio
-        can mean revenue is growing faster than the research budget, not that
-        research is being cut. Accounting matters across borders, since IFRS requires
-        development costs to be capitalized once a project meets certain criteria
-        while US GAAP expenses nearly all of them, so a company reporting under IFRS
-        can show a lower ratio for the same spending.
+        Where both are the amounts of the same period. It is compared within an industry and over time: a falling
+        ratio can mean revenue grows faster than the research budget, not that research is cut. Accounting matters
+        across borders, since IFRS requires development costs to be capitalized once a project meets certain
+        criteria while US GAAP expenses nearly all of them, so a company reporting under IFRS can show a lower
+        ratio for the same spending.
 
-        The formula for the R&D to market cap of Chan, Lakonishok and Sougiannis (2001) is as follows:
+        The Research and Development to Market Cap of Chan, Lakonishok and Sougiannis (2001) is the research and
+        development expenses of a year over the market value of the equity: how much a company invests in research
+        relative to what the market pays for it.
+
+        The formula for the Research and Development to Market Cap is as follows:
 
         - RD to Market Cap = Research and Development Expenses / Market Cap
 
-        In the formulas below, RD are the research and development expenses and RD(t-k) those k years
-        earlier. The formula for the R&D capital to assets of Li (2011) is as follows:
+        Where the Research and Development Expenses are those of the fiscal year and the Market Cap the market value
+        of the equity at its end. Chan, Lakonishok and Sougiannis find that companies with much research and
+        development relative to their market value earn higher returns, as the market does not fully price the
+        future benefit of the research. A high value can also reflect a share price that has fallen.
+
+        The Research and Development Capital to Assets of Li (2011) treats the spending of the past five years as a
+        stock of research capital that loses a fifth of its value each year, and scales it by the total assets.
+
+        The formula for the Research and Development Capital to Assets first builds the research capital from the
+        research and development expenses RD of the year and RD(t-k) those k years earlier, at a depreciation rate
+        of 20% a year:
 
         - RD Capital = RD + 0.8 * RD(t-1) + 0.6 * RD(t-2) + 0.4 * RD(t-3) + 0.2 * RD(t-4)
+
+        It then divides that capital by the Total Assets at the end of the year:
+
         - RD Capital to Assets = RD Capital / Total Assets
 
-        The R&D surprise of Eberhart, Maxwell and Siddique (2004) is 1 when all four of the R&D to revenue,
-        the R&D to total assets, the growth of the R&D and the growth of the R&D to total assets exceed 5%,
-        so when their minimum does, and 0 otherwise. The formula for the R&D surprise is as follows:
+        Unlike the spending of a single year, the research capital does not jump with one large project. Li finds
+        that it predicts higher returns, mostly among financially constrained companies.
+
+        The Research and Development Surprise of Eberhart, Maxwell and Siddique (2004) marks an unexpected,
+        economically large increase in research and development: it is 1 when the spending is substantial and has
+        risen markedly, and 0 otherwise.
+
+        The formula for the Research and Development Surprise starts from the research and development expenses RD
+        of the year over the Total Assets:
 
         - RD to Assets = RD / Total Assets
+
+        It compares the spending and that ratio with a year earlier, with RD(t-1) the expenses of the year before,
+        as simple growth over the year:
+
         - RD Growth = RD / RD(t-1) - 1
         - RD to Assets Growth = RD to Assets / RD to Assets(t-1) - 1
+
+        The surprise is 1 when all four of the research and development to Revenue, RD to Assets, RD Growth and RD
+        to Assets Growth exceed 5%, so when their minimum does:
+
         - RD Surprise = 1 if min(RD / Revenue, RD to Assets, RD Growth, RD to Assets Growth) > 0.05
         - RD Surprise = 0 if min(RD / Revenue, RD to Assets, RD Growth, RD to Assets Growth) <= 0.05
 
-        A ratio with a denominator of zero or less does not exceed the threshold.
-
-        Chan, Lakonishok and Sougiannis find that companies with much R&D relative to their market value
-        earn higher returns, as the market does not price the future benefit of the research. Li finds that
-        R&D capital predicts higher returns mostly for financially constrained companies. Eberhart, Maxwell
-        and Siddique find positive abnormal returns after an unexpected, economically large R&D increase.
-        These are annual measures: with quarterly data the expenses are those of the trailing twelve months
-        and the comparisons are with a year earlier. The market cap is the one of get_market_cap at the end
-        of each fiscal period, the total assets those at the end of the period.
-
-        - Chan, L. K. C., J. Lakonishok and T. Sougiannis (2001). "The Stock Market Valuation of Research and
-          Development Expenditures." The Journal of Finance, 56(6), 2431-2456.
-        - Li, D. (2011). "Financial Constraints, R&D Investment, and Stock Returns." Review of Financial
-          Studies, 24(9), 2974-3007.
-        - Eberhart, A. C., W. F. Maxwell and A. R. Siddique (2004). "An Examination of Long-Term Abnormal
-          Stock Returns and Operating Performance Following R&D Increases." The Journal of Finance, 59(2),
-          623-650.
-
-        Also known as: R&D intensity, R&D to sales ratio, R&D to market value, RD, RDcap, SurpriseRD.
+        Eberhart, Maxwell and Siddique find positive abnormal stock returns and operating performance in the years
+        after such an increase, which the market is slow to recognise.
 
         For more information, see the following sources:
 
-        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
-          Analysis Techniques" (common-size income statement).
-        - Chan, L. K. C., J. Lakonishok and T. Sougiannis (2001). "The Stock Market Valuation of Research and Development
-          Expenditures." The Journal of Finance, 56(6), 2431-2456.
-        - Li, D. (2011). "Financial Constraints, R&D Investment, and Stock Returns." Review of Financial Studies, 24(9),
-          2974-3007.
-        - Eberhart, A. C., W. F. Maxwell and A. R. Siddique (2004). "An Examination of Long-Term Abnormal Stock Returns
-          and Operating Performance Following R&D Increases." The Journal of Finance, 59(2), 623-650.
+        - Research and Development Intensity: CFA Institute (2020). "International Financial Statement Analysis."
+          4th edition, Wiley, chapter "Financial Analysis Techniques" (common-size income statement).
+        - Research and Development to Market Cap: Chan, L. K. C., J. Lakonishok and T. Sougiannis (2001). "The
+          Stock Market Valuation of Research and Development Expenditures." The Journal of Finance, 56(6),
+          2431-2456.
+        - Research and Development Capital to Assets: Li, D. (2011). "Financial Constraints, R&D Investment, and
+          Stock Returns." Review of Financial Studies, 24(9), 2974-3007.
+        - Research and Development Surprise: Eberhart, A. C., W. F. Maxwell and A. R. Siddique (2004). "An
+          Examination of Long-Term Abnormal Stock Returns and Operating Performance Following R&D Increases." The
+          Journal of Finance, 59(2), 623-650.
+
+        Also known as:
+        - Research and Development Intensity: R&D intensity, R&D to sales ratio, R&D to revenue
+        - Research and Development to Market Cap: R&D to market value, RD, R&D to price
+        - Research and Development Capital to Assets: R&D capital, RDcap, R&D stock to assets
+        - Research and Development Surprise: SurpriseRD, R&D increase, unexpected R&D increase
 
         Args:
-            method (str, optional): The measure. Options are: "revenue" (the R&D intensity ratio),
-                "market_cap" (the R&D to market cap), "capital_to_assets" (the R&D capital to assets),
-                "surprise" (the R&D surprise). Defaults to "revenue".
+            method (str, optional): The measure. Options are: "revenue" (Research and Development Intensity),
+                "market_cap" (Research and Development to Market Cap), "capital_to_assets" (Research and
+                Development Capital to Assets), "surprise" (Research and Development Surprise). Defaults to
+                "revenue".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -3724,6 +3749,13 @@ class Ratios:
             pd.DataFrame: R&D intensity ratio values.
 
         Notes:
+        - The Research and Development to Market Cap, the Research and Development Capital to Assets and
+        the Research and Development Surprise are annual measures: with quarterly data the expenses
+        (and the revenue of the surprise) are those of the trailing twelve months and the comparisons
+        are with a year (four quarters) earlier. The market cap is the one of get_market_cap at the end
+        of each fiscal period, the total assets those at the end of the period.
+        - In the Research and Development Surprise, a ratio with a denominator of zero or less does not
+        exceed the threshold.
         - The method retrieves historical data and calculates the R&D intensity ratio for
         each asset in the Toolkit instance.
         - When growth is requested, the method calculates the growth of the ratio values
@@ -5522,41 +5554,51 @@ class Ratios:
         property, plant and equipment and in inventory over a year, relative to the total
         assets at its start.
 
-        Companies that invest more earn lower returns, as a lower cost of capital makes more
-        projects worth investing in. Lyandres, Sun and Zhang show that this investment factor
-        explains much of the new issues puzzle, and Chen, Novy-Marx and Zhang (2011) and Hou,
-        Xue and Zhang (2015) build the investment factor of their q-factor model on it. It
-        measures physical investment only, where the asset growth of `get_asset_growth` covers
-        every asset.
+        Companies that invest more earn lower returns afterwards. In the investment-based view of asset pricing,
+        a lower cost of capital makes more projects worth investing in, so heavy investment goes with low expected
+        returns. Investment in physical assets and in inventory both carry this effect.
 
-        The formula is as follows:
+        The Investment to Assets of Lyandres, Sun and Zhang (2008) is the change in the property, plant and
+        equipment and in the inventory over a year, relative to the total assets at its start. Lyandres, Sun and
+        Zhang show that this investment factor explains much of the new issues puzzle, the low returns after share
+        issues, and Chen, Novy-Marx and Zhang (2011) and Hou, Xue and Zhang (2015) build the investment factor of
+        their q-factor model on it. It measures physical investment only, where the asset growth covers every
+        asset.
+
+        The formula for the Investment to Assets is as follows:
 
         - Investment to Assets = (Delta PPE + Delta Inventory) / Beginning Total Assets
 
-        PPE is the property, plant and equipment and Delta the change over a year (four quarters with
-        quarterly data); the beginning total assets are those a year earlier.
+        Where PPE is the property, plant and equipment, Delta the change over a year and the Beginning Total
+        Assets those a year earlier. A high value marks a company that is expanding fast, which Lyandres, Sun and
+        Zhang find earns lower returns afterwards.
 
-        The formula for the inventory investment of Thomas and Zhang (2002) is as follows:
+        The Inventory Investment of Thomas and Zhang (2002) is the change in the inventory over a year, relative to
+        the average total assets. Thomas and Zhang find that the inventory changes drive most of the accrual
+        anomaly: companies that build up inventory earn lower returns afterwards.
+
+        The formula for the Inventory Investment is as follows:
 
         - Inventory Investment = Delta Inventory / Average Total Assets
 
-        The average total assets are those at the start and the end of the year. Thomas and Zhang find that
-        the inventory changes drive most of the accrual anomaly: companies that build up inventory earn lower
-        returns afterwards. Thomas, J. K. and H. Zhang (2002). "Inventory Changes and Future Returns." Review
-        of Accounting Studies, 7(2-3), 163-187.
-
-        Also known as: I/A, investment-to-assets, physical investment, inventory changes, ChInv.
+        Where Delta is the change over a year and the Average Total Assets the average of the total assets at the
+        start and the end of that year. A fall in the inventory gives a negative value, which Thomas and Zhang
+        find goes with higher returns afterwards.
 
         For more information, see the following sources:
 
-        - Lyandres, E., L. Sun and L. Zhang (2008). "The New Issues Puzzle: Testing the Investment-Based Explanation."
-          Review of Financial Studies, 21(6), 2825-2855.
-        - Thomas, J. K. and H. Zhang (2002). "Inventory Changes and Future Returns." Review of Accounting Studies, 7(2-3),
-          163-187.
+        - Investment to Assets: Lyandres, E., L. Sun and L. Zhang (2008). "The New Issues Puzzle: Testing the
+          Investment-Based Explanation." Review of Financial Studies, 21(6), 2825-2855.
+        - Inventory Investment: Thomas, J. K. and H. Zhang (2002). "Inventory Changes and Future Returns." Review
+          of Accounting Studies, 7(2-3), 163-187.
+
+        Also known as:
+        - Investment to Assets: I/A, investment-to-assets, physical investment, investment factor
+        - Inventory Investment: ChInv, inventory changes, change in inventory to assets
 
         Args:
-            method (str, optional): The investment. Options are: "physical" (the investment-to-assets),
-                "inventory" (the inventory investment). Defaults to "physical".
+            method (str, optional): The investment. Options are: "physical" (Investment to Assets),
+                "inventory" (Inventory Investment). Defaults to "physical".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -5592,6 +5634,8 @@ class Ratios:
         between them would show a change that is not there. The net change is the investment
         less the depreciation.
         - A company without an inventory row counts its inventory as 0.
+        - The change is that over a year, four quarters with quarterly data. The asset growth of
+        get_asset_growth covers every asset.
         - The first year has no balance sheet a year earlier and is NaN, so set an earlier start
         date to obtain it.
 
@@ -5978,54 +6022,76 @@ class Ratios:
         Calculate how fast a company writes off its fixed assets and how old they are: the depreciation rate,
         and the average age, useful life and remaining life of its property, plant and equipment in years.
 
-        The ratios show whether a company keeps its assets up to date or lets them age, which postpones
-        capital expenditure and flatters the free cash flow for a while. A low depreciation rate can also be
-        an accounting choice of long useful lives, which raises earnings: Holthausen and Larcker (1992)
-        include it among the accounting ratios that predict returns.
+        Fixed assets wear out, and the depreciation spreads their cost over the years they are used. Comparing the
+        depreciation of a year with the property, plant and equipment shows how fast a company writes its assets
+        off and, read in years, how old they are and how long they last. That shows whether a company keeps its
+        assets up to date or lets them age, which postpones capital expenditure and flatters the free cash flow
+        for a while. The figures assume straight-line depreciation, so they are estimates, best compared over time
+        and with peers in the same industry.
 
-        The formula is as follows:
+        The Depreciation Rate is the depreciation of a year as a share of the net property, plant and equipment.
+        A low rate can be an accounting choice of long useful lives, which raises earnings: Holthausen and Larcker
+        (1992) include it among the accounting ratios that predict returns.
+
+        The formula for the Depreciation Rate is as follows:
 
         - Depreciation Rate = Depreciation and Amortization / PPE
 
-        The formula for the average age is as follows:
+        Where Depreciation and Amortization is that of the year and PPE the net property, plant and equipment at
+        its end. A rate that rises can mean shorter useful lives or a shift to shorter-lived assets; one that falls
+        can mean ageing assets or longer useful lives.
+
+        The Average Age of Fixed Assets is the number of years the property, plant and equipment has been
+        depreciated, on average: the accumulated depreciation in years of depreciation.
+
+        The formula for the Average Age of Fixed Assets is as follows:
 
         - Average Age = abs(Accumulated Depreciation) / Depreciation and Amortization
 
-        The formula for the useful life is as follows:
+        Where Accumulated Depreciation is the depreciation written off the assets still held and Depreciation and
+        Amortization that of the year. An age that rises over the years, or lies above that of peers, signals that
+        capital expenditure is due.
+
+        The Useful Life of Fixed Assets is the number of years over which the property, plant and equipment is
+        written off: its cost in years of depreciation.
+
+        The formula for the Useful Life of Fixed Assets is as follows:
 
         - Useful Life = Gross PPE / Depreciation and Amortization
 
-        The formula for the remaining life is as follows:
+        Where Gross PPE is the property, plant and equipment at cost, before the accumulated depreciation, and
+        Depreciation and Amortization that of the year. A longer useful life than that of peers lowers the yearly
+        depreciation and raises earnings.
+
+        The Remaining Life of Fixed Assets is the number of years of depreciation left on the property, plant and
+        equipment, the useful life minus the average age.
+
+        The formula for the Remaining Life of Fixed Assets is as follows:
 
         - Remaining Life = PPE / Depreciation and Amortization
 
-        PPE is the property, plant and equipment, the net amount at the end of the period, Gross PPE the
-        amount before the accumulated depreciation, and the depreciation
-        that of the year (the trailing twelve months with quarterly data). The depreciation and amortization
-        of the cash flow statement includes the amortization of intangible assets, which shortens the ages
-        and lives of companies with many acquired intangibles. The accumulated depreciation and the gross
-        property, plant and equipment are reported by Yahoo Finance statements only, so the average age and
-        useful life are NaN with FinancialModelingPrep data. A depreciation of zero or less gives NaN.
-
-        - Holthausen, R. W. and D. F. Larcker (1992). "The Prediction of Stock Returns Using Financial
-          Statement Information." Journal of Accounting and Economics, 15(2-3), 373-411.
-        - CFA Institute (2020). "International Financial Statement Analysis", 4th edition, Wiley, chapter
-          "Long-Lived Assets" (average age and useful life of PP&E).
-
-        Also known as: depreciation rate, depr, average age of PP&E, asset age, useful life, remaining
-        useful life.
+        Where PPE is the net property, plant and equipment at the end of the year and Depreciation and
+        Amortization that of the year. A short remaining life relative to the useful life means the assets are
+        close to the end of their lives and will need replacing.
 
         For more information, see the following sources:
 
-        - Holthausen, R. W. and D. F. Larcker (1992). "The Prediction of Stock Returns Using Financial Statement
-          Information." Journal of Accounting and Economics, 15(2-3), 373-411.
-        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Long-Lived
-          Assets" (average age and useful life of PP&E).
+        - Depreciation Rate: Holthausen, R. W. and D. F. Larcker (1992). "The Prediction of Stock Returns Using
+          Financial Statement Information." Journal of Accounting and Economics, 15(2-3), 373-411.
+        - Average Age of Fixed Assets, Useful Life of Fixed Assets, Remaining Life of Fixed Assets: CFA Institute
+          (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Long-Lived Assets"
+          (average age and useful life of PP&E).
+
+        Also known as:
+        - Depreciation Rate: depr, depreciation to PP&E
+        - Average Age of Fixed Assets: average age of PP&E, asset age, estimated age of fixed assets
+        - Useful Life of Fixed Assets: average useful life, estimated total useful life
+        - Remaining Life of Fixed Assets: remaining useful life, estimated remaining life
 
         Args:
-            method (str, optional): The measure. Options are: "depreciation_rate" (the depreciation rate),
-                "average_age" (the average age), "useful_life" (the useful life), "remaining_life" (the
-                remaining life). Defaults to "depreciation_rate".
+            method (str, optional): The measure. Options are: "depreciation_rate" (Depreciation Rate),
+                "average_age" (Average Age of Fixed Assets), "useful_life" (Useful Life of Fixed Assets),
+                "remaining_life" (Remaining Life of Fixed Assets). Defaults to "depreciation_rate".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -6049,6 +6115,13 @@ class Ratios:
             pd.DataFrame: The depreciation rate as a decimal or the age or life in years.
 
         Notes:
+        - The depreciation is that of the year, the trailing twelve months with quarterly data, and the
+        property, plant and equipment the net amount at the end of the period.
+        - The depreciation and amortization of the cash flow statement includes the amortization of
+        intangible assets, which shortens the ages and lives of companies with many acquired intangibles.
+        - The accumulated depreciation and the gross property, plant and equipment are reported by Yahoo
+        Finance statements only, so the average age and useful life are NaN with FinancialModelingPrep
+        data. A depreciation of zero or less gives NaN.
         - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
@@ -7782,61 +7855,70 @@ class Ratios:
         Calculate the liquidation value of a company's assets as a share of its assets: how much its creditors
         could recover by selling them, which is how much debt the assets can carry.
 
-        Almeida and Campello (2007) measure it with the tangibility of Berger, Ofek and Swary (1996): the
-        cents per dollar a company's cash, receivables, inventory and fixed assets fetched in liquidations.
-        Gopalan, Kadan and Pevzner (2012) weigh the cash, the other current assets and the tangible fixed
-        assets, and find that companies with more liquid assets have more liquid shares.
+        Assets differ in how much they fetch when a company has to sell them: cash keeps its full value,
+        receivables and inventory lose part of it, and specialised machinery or goodwill fetch little. Weighing
+        each asset by what it would fetch gives the liquidation value of the company, which lenders can count on
+        and which makes it easier to borrow.
 
-        The formula for the asset tangibility is as follows:
+        The Asset Tangibility is the expected liquidation value of the assets as a share of the total assets, with
+        the recovery rates Berger, Ofek and Swary (1996) found: the cents per dollar a company's cash,
+        receivables, inventory and fixed assets fetched in liquidations. Almeida and Campello (2007) use it as the
+        tangibility of the assets: for financially constrained companies, more tangible assets support more
+        borrowing and so more investment.
+
+        The formula for the Asset Tangibility is as follows:
 
         - Tangibility = (Cash and Short Term Investments + 0.715 * Net Receivables + 0.547 * Inventory +
           0.535 * PPE) / Total Assets
 
-        The formula for the asset liquidity is as follows:
+        Where PPE is the property, plant and equipment and the Total Assets those of the same date. A higher value
+        means more of the assets can back debt; Hahn and Lee (2009) use it as the debt capacity of a company in
+        explaining the cross-section of stock returns.
+
+        The Asset Liquidity of Gopalan, Kadan and Pevzner (2012) weighs the cash fully, the other current assets
+        by three quarters and the tangible fixed assets by half, and scales the liquidation value by the assets a
+        year earlier, at book or at market value.
+
+        The formula for the Asset Liquidity first adds up the Liquidation Value, with the cash at full value, the
+        rest of the Total Current Assets at 0.75 and the long-term assets other than the Goodwill and Intangible
+        Assets at 0.5:
 
         - Liquidation Value = Cash and Short Term Investments + 0.75 * (Total Current Assets - Cash and Short
           Term Investments) + 0.5 * (Total Assets - Total Current Assets - Goodwill and Intangible Assets)
+
+        At book value it divides that Liquidation Value by the Beginning Total Assets, the total assets at the
+        start of the year:
+
         - Asset Liquidity = Liquidation Value / Beginning Total Assets
 
-        The formula for the asset liquidity at market value is as follows:
+        At market value it divides it by the market value of the assets at the start of the year instead, the
+        Total Assets with the book equity replaced by the Market Cap:
 
-        - Asset Liquidity at Market Value = Liquidation Value / Beginning Market Value of Assets
         - Market Value of Assets = Total Assets + Market Cap - Total Shareholder Equity
+        - Asset Liquidity at Market Value = Liquidation Value / Beginning Market Value of Assets
 
-        PPE is the property, plant and equipment. The tangibility uses the total assets of the same date; the
-        asset liquidity those at the start of
-        the period (a year earlier with quarterly data), as Gopalan, Kadan and Pevzner do, and its market
-        version the market value of the assets then. A company without an inventory or intangibles row
-        counts them as zero. A scale of zero or less gives NaN. With `trailing`, every balance, the scale
-        included, is averaged over the `trailing` periods.
-
-        - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate
-          Investment." Review of Financial Studies, 20(5), 1429-1460.
-        - Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment Option."
-          Journal of Financial Economics, 42(2), 259-287.
-        - Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity." Journal of
-          Financial and Quantitative Analysis, 47(2), 333-364.
-        - Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the Cross-Section of Stock
-          Returns." The Journal of Finance, 64(2), 891-921.
-
-        Also known as: tangibility, asset tangibility, liquidation value, asset liquidity, tang,
-        AssetLiquidityBook, AssetLiquidityMarket.
+        Gopalan, Kadan and Pevzner find that companies with more liquid assets have more liquid shares. The market
+        version falls as the market values the company's growth opportunities more highly.
 
         For more information, see the following sources:
 
-        - Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and Corporate Investment." Review
-          of Financial Studies, 20(5), 1429-1460.
-        - Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment Option." Journal of Financial
-          Economics, 42(2), 259-287.
-        - Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity." Journal of Financial and
-          Quantitative Analysis, 47(2), 333-364.
-        - Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the Cross-Section of Stock Returns." The
-          Journal of Finance, 64(2), 891-921.
+        - Asset Tangibility: Almeida, H. and M. Campello (2007). "Financial Constraints, Asset Tangibility, and
+          Corporate Investment." Review of Financial Studies, 20(5), 1429-1460.
+        - Asset Tangibility: Berger, P. G., E. Ofek and I. Swary (1996). "Investor Valuation of the Abandonment
+          Option." Journal of Financial Economics, 42(2), 259-287.
+        - Asset Liquidity: Gopalan, R., O. Kadan and M. Pevzner (2012). "Asset Liquidity and Stock Liquidity."
+          Journal of Financial and Quantitative Analysis, 47(2), 333-364.
+        - Asset Tangibility: Hahn, J. and H. Lee (2009). "Financial Constraints, Debt Capacity, and the
+          Cross-Section of Stock Returns." The Journal of Finance, 64(2), 891-921.
+
+        Also known as:
+        - Asset Tangibility: tangibility, tang, liquidation value, expected asset liquidation value
+        - Asset Liquidity: AssetLiquidityBook, AssetLiquidityMarket, asset liquidity at market value
 
         Args:
-            method (str, optional): The measure. Options are: "tangibility" (the asset tangibility), "book"
-                (the asset liquidity), "market" (the asset liquidity at market value). Defaults to
-                "tangibility".
+            method (str, optional): The measure. Options are: "tangibility" (Asset Tangibility), "book"
+                (Asset Liquidity, at the book value of the assets), "market" (Asset Liquidity, at the market
+                value of the assets). Defaults to "tangibility".
             diluted (bool, optional): Whether to use diluted shares in the market cap of the market version.
                 Defaults to True.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7865,6 +7947,12 @@ class Ratios:
             pd.DataFrame: Asset tangibility or liquidity values.
 
         Notes:
+        - The Asset Tangibility uses the total assets of the same date; the Asset Liquidity those at
+        the start of the period (a year earlier with quarterly data), as Gopalan, Kadan and Pevzner do,
+        and its market version the market value of the assets then.
+        - A company without an inventory or intangibles row counts them as zero. A scale of zero or
+        less gives NaN. With trailing, every balance, the scale included, is averaged over the
+        trailing periods.
         - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
@@ -11644,55 +11732,64 @@ class Ratios:
         Calculate the operating profitability of Fama and French (2015): the operating profit after interest a company
         earns on its book equity, the measure behind their RMW (robust minus weak) factor.
 
-        Fama and French find that companies with a robust operating profitability earn
-        higher returns than those with a weak one, also after controlling for value, size
-        and investment. Book equity follows their definition: the stockholders' equity
-        (without minority interest) plus the balance sheet deferred taxes, minus the
-        preferred stock.
+        Operating profitability measures the profit a company makes from its operations relative to the capital
+        that carries them. It is one of the company characteristics that predict stock returns: among companies
+        with the same valuation, the more profitable ones earn higher returns. The definitions differ in which
+        costs they deduct from the revenue and in what they scale the profit by.
 
-        The formula is as follows:
+        The Fama-French Operating Profitability is the revenue minus the cost of goods sold, the selling, general
+        and administrative expenses, the research and development expenses and the interest expense, over the book
+        equity: the profit left for the shareholders before taxes, per unit of their book capital. Fama and French
+        (2015) sort companies on it for the RMW (robust minus weak) factor of their five-factor model and find that
+        companies with a robust operating profitability earn higher returns than those with a weak one, also after
+        controlling for value, size and investment.
+
+        The formula for the Fama-French Operating Profitability starts from the book equity as Fama and French
+        define it, the shareholders' equity without the minority interest, plus the deferred taxes of the balance
+        sheet, minus the preferred stock:
+
+        - Book Equity = Total Shareholder Equity + Deferred Tax Liabilities - Preferred Stock
+
+        It then divides the operating profit after interest of the year by that book equity, with SGA Expenses the
+        selling, general and administrative expenses and RD Expenses the research and development expenses:
 
         - Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses - RD Expenses -
           Interest Expense) / Book Equity
-        - Book Equity = Total Shareholder Equity + Deferred Tax Liabilities - Preferred Stock
 
-        SGA Expenses and RD Expenses are the selling, general and administrative expenses and the
-        research and development expenses. The selling, general and administrative expenses of
-        Compustat (XSGA), which Fama and
-        French use, include research and development, while the statements here report it
-        separately, so both are deducted. The book equity is that at the end of the fiscal
-        year, the same date as the profit (a point in time, not averaged), and a book equity
-        of zero or less has no value (NaN), as Fama and French leave those companies out.
-        Operating profitability is an annual measure, so with quarterly data the profit is
-        that of the trailing twelve months by default.
+        A higher value means more profit per unit of book capital. Large buybacks shrink the book equity, which can
+        make the ratio very large, and a book equity of zero or less gives no value, as Fama and French leave those
+        companies out.
 
-        The formula for the operating profitability of Ball, Gerakos, Linnainmaa and Nikolaev (2015) is as
-        follows:
+        The Ball Operating Profitability of Ball, Gerakos, Linnainmaa and Nikolaev (2015) is the revenue minus the
+        cost of goods sold and the selling, general and administrative expenses other than research and
+        development, over the total assets. Scaling by the total assets keeps the financing out of the measure, and
+        leaving the research and development out of the costs treats it as an investment rather than a cost of the
+        period's sales. Ball et al. find that it predicts returns more strongly than the gross profitability.
+
+        The formula for the Ball Operating Profitability is as follows:
 
         - Ball Operating Profitability = (Revenue - Cost of Goods Sold - SGA Expenses) / Total Assets
 
-        Ball et al. scale by the total assets, so financing does not move the measure, and add back the
-        research and development (an investment rather than a cost of the period's sales). The statements
-        here report the selling, general and administrative expenses without research and development
-        (SGA Expenses), so only those are deducted (XSGA - XRD in Compustat). The total assets are those at
-        the end of the fiscal year: Ball, R., J.
-        Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2015). "Deflating Profitability." Journal of
-        Financial Economics, 117(2), 225-248.
-
-        Also known as: OP, RMW, robust minus weak, Fama-French profitability, Ball operating profitability,
-        R&D-adjusted operating profitability.
+        Where SGA Expenses are the selling, general and administrative expenses without the research and
+        development expenses, and the Total Assets those at the end of the fiscal year. As it is not moved by
+        leverage or buybacks, it compares companies with very different capital structures better than the
+        Fama-French Operating Profitability.
 
         For more information, see the following sources:
 
-        - Fama, E. F. and K. R. French (2015). "A Five-Factor Asset Pricing Model." Journal of Financial Economics,
-          116(1), 1-22.
-        - Ball, R., J. Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2015). "Deflating Profitability." Journal of
-          Financial Economics, 117(2), 225-248.
+        - Fama-French Operating Profitability: Fama, E. F. and K. R. French (2015). "A Five-Factor Asset Pricing
+          Model." Journal of Financial Economics, 116(1), 1-22.
+        - Ball Operating Profitability: Ball, R., J. Gerakos, J. T. Linnainmaa and V. V. Nikolaev (2015).
+          "Deflating Profitability." Journal of Financial Economics, 117(2), 225-248.
+
+        Also known as:
+        - Fama-French Operating Profitability: OP, RMW, robust minus weak, Fama-French profitability
+        - Ball Operating Profitability: R&D-adjusted operating profitability, Ball et al. operating profitability
 
         Args:
-            method (str, optional): The definition. Options are: "fama_french" (Fama and French, on book
-                equity), "ball" (Ball, Gerakos, Linnainmaa and Nikolaev, on total assets). Defaults to
-                "fama_french".
+            method (str, optional): The definition. Options are: "fama_french" (Fama-French Operating
+                Profitability, on book equity), "ball" (Ball Operating Profitability, on total assets). Defaults
+                to "fama_french".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -11723,6 +11820,13 @@ class Ratios:
         Notes:
         - Fama, E. F. and K. R. French, "A Five-Factor Asset Pricing Model," Journal of
         Financial Economics 116(1), 2015, pp. 1-22.
+        - The selling, general and administrative expenses of Compustat (XSGA), which Fama and French
+        use, include research and development, while the statements here report it separately, so the
+        Fama-French Operating Profitability deducts both and the Ball Operating Profitability only the
+        first (XSGA - XRD in Compustat).
+        - The book equity and the total assets are those at the end of the fiscal year, the same date
+        as the profit (a point in time, not averaged). Operating profitability is an annual measure,
+        so with quarterly data the profit is that of the trailing twelve months by default.
         - Large buybacks shrink the book equity, which can make the ratio very large; the
         gross profitability and cash-based operating profitability scale by total assets
         instead.
@@ -20190,40 +20294,48 @@ class Ratios:
         consecutive years it has raised it.
 
         Lintner (1956) found that managers smooth dividends and raise them only when they believe the higher
-        earnings will last, so a long run of increases signals confidence in the earnings. Indices select
-        companies on that run: the S&P 500 Dividend Aristocrats hold the members of the S&P 500 that raised
-        their dividend for at least 25 consecutive years.
+        earnings will last, so a dividend that keeps growing signals confidence in the earnings, and a cut is
+        avoided until it cannot be. Dividend investors look both at how fast the dividend grows and at how long
+        it has grown without a break.
 
-        The formula is as follows:
+        The Dividend Growth Rate is the average yearly growth of the dividend per share over the last n years,
+        compounded annually.
+
+        The formula for the Dividend Growth Rate is as follows:
 
         - Dividend Growth = (Dividends per Share / Dividends per Share(t-n))^(1 / n) - 1
 
-        Dividends per Share(t-n) are those n `years` earlier. The dividend streak counts the consecutive
-        years up to the period in which the dividends per share were higher than the year before, with
-        Dividends per Share(t-1) those of a year earlier. The formula for the dividend streak is as follows:
+        Where Dividends per Share are those of the last year and Dividends per Share(t-n) those n years earlier,
+        so with n equal to 1 it is the simple growth over the year and with n equal to 5 the five-year compound
+        annual growth rate. A growth rate above that of the earnings cannot last, as the payout ratio then keeps
+        rising; a special dividend in the base year makes the growth look low.
+
+        The Dividend Streak is the number of consecutive years up to the period in which the dividend per share
+        was higher than the year before. Indices select companies on it: the S&P 500 Dividend Aristocrats hold the
+        members of the S&P 500 that raised their dividend for at least 25 consecutive years.
+
+        The formula for the Dividend Streak adds a year to the streak of the year before when the Dividends per
+        Share exceed the Dividends per Share(t-1) of a year earlier, and resets it to zero otherwise:
 
         - Dividend Streak = Dividend Streak(t-1) + 1 if Dividends per Share > Dividends per Share(t-1)
         - Dividend Streak = 0 if Dividends per Share <= Dividends per Share(t-1)
 
-        The dividends per share are those paid in the fiscal year up to each period (the trailing twelve
-        months with quarterly data), as in get_dividend_yield, adjusted for splits. A special dividend counts
-        too, so the year after one shows a fall. Dividends of zero or less n years earlier give a NaN growth.
-
-        - Lintner, J. (1956). "Distribution of Incomes of Corporations Among Dividends, Retained Earnings, and
-          Taxes." The American Economic Review, 46(2), 97-113.
-        - S&P Dow Jones Indices. "S&P Dividend Aristocrats Methodology."
-
-        Also known as: dividend growth rate, DPS CAGR, dividend streak, consecutive dividend increases.
+        A long streak shows a dividend policy that held through recessions; it says nothing about how large the
+        increases were, so a token raise keeps it going.
 
         For more information, see the following sources:
 
-        - Lintner, J. (1956). "Distribution of Incomes of Corporations Among Dividends, Retained Earnings, and Taxes." The
-          American Economic Review, 46(2), 97-113.
-        - S&P Dow Jones Indices. "S&P Dividend Aristocrats Methodology."
+        - Dividend Growth Rate, Dividend Streak: Lintner, J. (1956). "Distribution of Incomes of Corporations Among
+          Dividends, Retained Earnings, and Taxes." The American Economic Review, 46(2), 97-113.
+        - Dividend Streak: S&P Dow Jones Indices. "S&P Dividend Aristocrats Methodology."
+
+        Also known as:
+        - Dividend Growth Rate: dividend growth, DPS CAGR, dividend CAGR, dividend per share growth
+        - Dividend Streak: consecutive dividend increases, dividend growth streak, years of dividend growth
 
         Args:
-            method (str, optional): The measure. Options are: "growth" (the dividend growth), "streak" (the
-                dividend streak). Defaults to "growth".
+            method (str, optional): The measure. Options are: "growth" (Dividend Growth Rate, compounded
+                annually), "streak" (Dividend Streak, in years). Defaults to "growth".
             years (int, optional): The number of years n the dividend growth compounds over, such as 5 for the
                 five-year growth rate. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -20249,6 +20361,10 @@ class Ratios:
             pd.DataFrame: The dividend growth as a decimal or the dividend streak in years.
 
         Notes:
+        - The dividends per share are those paid in the fiscal year up to each period (the trailing
+        twelve months with quarterly data, compared with four quarters earlier), as in
+        get_dividend_yield, adjusted for splits. A special dividend counts too, so the year after one
+        shows a fall. Dividends of zero or less n years earlier give a NaN growth.
         - The prices, and so the dividends, start a year before the start date: a growth over n years or a
         long streak needs a start date that many years earlier.
         - When growth is requested, the method calculates the growth of the values over the given lag.
@@ -21769,57 +21885,59 @@ class Ratios:
         Calculate the dividend payout ratio: the share of net income a company pays out to its shareholders as
         dividends.
 
-        The payout ratio is a financial metric that helps investors assess the
-        portion of a company's earnings that is being distributed to shareholders
-        in the form of dividends. It's a valuable indicator for dividend investors as
-        it indicates the sustainability of dividend payments and the company's
-        approach to distributing profits.
+        A company either keeps its profit to invest or pays it out to its shareholders. The payout ratio shows
+        which share it pays out, and so how much room it has to keep or raise what it pays and how much it keeps
+        to grow. Payout ratios are compared with the company's own history and with peers, as mature companies
+        with few investment opportunities pay out more than young, fast-growing ones.
 
-        The formula is as follows:
+        The Dividend Payout Ratio is the dividends paid as a share of the net income.
+
+        The formula for the Dividend Payout Ratio is as follows:
 
         - Dividend Payout Ratio = abs(Dividends Paid) / Net Income
 
-        Dividends paid are reported as a negative cash outflow, so their magnitude is used.
+        Where Dividends Paid are the cash dividends of the period and Net Income the profit of the same period. A
+        ratio above 1 means the dividend is paid partly from reserves or borrowing, which cannot last unless
+        profits were depressed by one-off charges. Because it uses net income, it is often checked against free
+        cash flow, and for real estate investment trusts, whose net income is reduced by depreciation, it is not a
+        useful measure. It loses meaning when the net income is close to zero or negative.
 
-        The payout ratio shows how much room a company has to keep or raise its dividend. A
-        ratio above 1 means the dividend is paid partly from reserves or borrowing, which
-        cannot last unless profits were depressed by one-off charges. Because it uses net
-        income, it is often checked against free cash flow, and for real estate investment
-        trusts, whose net income is reduced by depreciation, it is not a useful measure.
+        The Total Payout Ratio adds the share repurchases to the dividends, as Grullon and Michaely (2002) show
+        that repurchases have overtaken dividends as the main way US companies pay out cash, so the dividend
+        payout ratio understates what a company returns.
 
-        The formula for the total payout ratio of Grullon and Michaely (2002) is as follows:
+        The formula for the Total Payout Ratio adds the Common Stock Repurchased to the Dividends Paid and divides
+        them by the Net Income of the same period:
 
         - Total Payout Ratio = (abs(Dividends Paid) + abs(Common Stock Repurchased)) / Net Income
 
-        The formula for the net total payout ratio is as follows:
+        The net version subtracts the Common Stock Issued, mostly to employees, so it counts only the cash that
+        leaves the company on balance, as Boudoukh, Michaely, Richardson and Roberts (2007) do for the net payout
+        yield:
 
-        - Net Total Payout Ratio = (abs(Dividends Paid) + abs(Common Stock Repurchased) - Common Stock Issued) / Net
-          Income
+        - Net Total Payout Ratio = (abs(Dividends Paid) + abs(Common Stock Repurchased) - Common Stock Issued) /
+          Net Income
 
-        Share repurchases have overtaken dividends as the main way US companies pay out cash (Grullon and
-        Michaely, 2002), so the dividend payout ratio understates what a company returns. The net total
-        payout ratio subtracts the shares issued, mostly to employees, as Boudoukh, Michaely, Richardson and
-        Roberts (2007) do for the net payout yield.
-
-        - Grullon, G. and R. Michaely (2002). "Dividends, Share Repurchases, and the Substitution
-          Hypothesis." The Journal of Finance, 57(4), 1649-1684.
-        - Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the Importance of
-          Measuring Payout Yield: Implications for Empirical Asset Pricing." The Journal of Finance, 62(2),
-          877-915.
-
-        Also known as: payout ratio, total payout ratio, dividend and buyback payout ratio.
+        Repurchases are more flexible than dividends and vary more from year to year, so the ratio is best read
+        over several years. A ratio above 1 means the company returned more than it earned in the period.
 
         For more information, see the following sources:
 
-        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
-        - Grullon, G. and R. Michaely (2002). "Dividends, Share Repurchases, and the Substitution Hypothesis." The Journal
-          of Finance, 57(4), 1649-1684.
-        - Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the Importance of Measuring Payout Yield:
-          Implications for Empirical Asset Pricing." The Journal of Finance, 62(2), 877-915.
+        - Dividend Payout Ratio: CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - Total Payout Ratio: Grullon, G. and R. Michaely (2002). "Dividends, Share Repurchases, and the
+          Substitution Hypothesis." The Journal of Finance, 57(4), 1649-1684.
+        - Total Payout Ratio: Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the
+          Importance of Measuring Payout Yield: Implications for Empirical Asset Pricing." The Journal of Finance,
+          62(2), 877-915.
+
+        Also known as:
+        - Dividend Payout Ratio: payout ratio, DPR, dividends to earnings
+        - Total Payout Ratio: dividend and buyback payout ratio, net total payout ratio, total shareholder payout
 
         Args:
-            method (str, optional): The payout. Options are: "dividends" (the dividend payout ratio), "total"
-                (the total payout ratio), "net_total" (the net total payout ratio). Defaults to "dividends".
+            method (str, optional): The payout. Options are: "dividends" (Dividend Payout Ratio), "total"
+                (Total Payout Ratio, dividends and repurchases), "net_total" (Total Payout Ratio, net of the
+                shares issued). Defaults to "dividends".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -21847,6 +21965,10 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Payout Ratio values.
+
+        Notes:
+        - The dividends paid and the stock repurchased are reported as negative cash outflows, so their
+        magnitude is used.
 
         As an example:
 
@@ -23915,49 +24037,82 @@ class Ratios:
         Calculate the net external financing of Bradshaw, Richardson and Sloan (2006): the cash a company raises from
         shareholders and lenders, net of what it returns to them, scaled by its average total assets.
 
-        Bradshaw, Richardson and Sloan show that the net external financing predicts returns
-        negatively: companies that raise the most cash from equity and debt investors earn
-        the lowest returns afterwards, and the relation holds for equity and for debt
-        financing separately. Analysts are also most optimistic about the companies that
-        raise the most financing, which fits the view that companies raise capital when
-        investors overvalue them.
+        A company finances itself from its own cash flow or from outside investors: it issues shares or borrows,
+        and returns cash through dividends, buybacks and repayments. What it raises net of what it returns is its
+        net external financing. Bradshaw, Richardson and Sloan (2006) show that it predicts returns negatively:
+        companies that raise the most cash from equity and debt investors earn the lowest returns afterwards, and
+        analysts are most optimistic about them, which fits the view that companies raise capital when investors
+        overvalue them. They measure it in total and for equity and debt separately, as each predicts returns on
+        its own.
 
-        The formula is as follows:
+        The Net External Financing is the net cash raised from shareholders and lenders together over a year, as
+        a share of the average total assets.
 
-        - Net External Financing = (Net Equity Financing + Net Debt Financing) / Average
-          Total Assets
-        - Net Equity Financing = Common and Preferred Stock Issued - Stock Repurchased -
-          Dividends Paid
-        - Net Debt Financing = Long Term Debt Issued - Long Term Debt Repaid + Change in
-          Short Term Debt
+        The formula for the Net External Financing first nets the cash raised from and returned to the
+        shareholders, the Common and Preferred Stock Issued minus the Stock Repurchased and the Dividends Paid:
 
-        The flows are those of the cash flow statement and the average total assets the
-        average of the total assets at the start and the end of the window. It is an annual
-        measure, so with quarterly data the flows are those of the trailing twelve months
-        and the total assets are averaged over the start and end of that year by default.
-        Average total assets of zero or less give NaN.
+        - Net Equity Financing = Common and Preferred Stock Issued - Stock Repurchased - Dividends Paid
 
-        The formula for the net equity financing is as follows:
+        It does the same for the lenders, the Long Term Debt Issued minus the Long Term Debt Repaid, plus the
+        Change in Short Term Debt:
+
+        - Net Debt Financing = Long Term Debt Issued - Long Term Debt Repaid + Change in Short Term Debt
+
+        It adds the two and scales them by the Average Total Assets, the average of the total assets at the start
+        and the end of the year:
+
+        - Net External Financing = (Net Equity Financing + Net Debt Financing) / Average Total Assets
+
+        A positive value means the company raised more than it returned and a negative value that it returned
+        more than it raised, as a company with large buybacks or repayments does. Bradshaw, Richardson and Sloan
+        find the lowest returns afterwards among the companies with the highest values.
+
+        The Net Equity Financing is the net cash raised from the shareholders over a year, the share issues minus
+        the buybacks and the dividends, as a share of the average total assets.
+
+        The formula for the Net Equity Financing first nets the Common and Preferred Stock Issued against the
+        Stock Repurchased and the Dividends Paid:
+
+        - Net Equity Financing = Common and Preferred Stock Issued - Stock Repurchased - Dividends Paid
+
+        It then scales that amount by the Average Total Assets, the average of the total assets at the start and
+        the end of the year:
 
         - Net Equity Financing to Assets = Net Equity Financing / Average Total Assets
 
-        The formula for the net debt financing is as follows:
+        It is negative for most companies that pay dividends or buy back shares and positive for those that issue
+        shares, which Bradshaw, Richardson and Sloan find predicts lower returns.
+
+        The Net Debt Financing is the net cash raised from the lenders over a year, the debt issued minus the debt
+        repaid, as a share of the average total assets.
+
+        The formula for the Net Debt Financing first nets the Long Term Debt Issued against the Long Term Debt
+        Repaid and adds the Change in Short Term Debt:
+
+        - Net Debt Financing = Long Term Debt Issued - Long Term Debt Repaid + Change in Short Term Debt
+
+        It then scales that amount by the Average Total Assets, the average of the total assets at the start and
+        the end of the year:
 
         - Net Debt Financing to Assets = Net Debt Financing / Average Total Assets
 
-        Bradshaw, Richardson and Sloan report both parts separately, as each predicts returns on its own.
-
-        Also known as: XFIN, ΔXFIN, net financing, external financing, ΔEQUITY, ΔDEBT, net equity finance, net
-        debt finance.
+        A positive value means the company borrowed more than it repaid; Bradshaw, Richardson and Sloan find that
+        it predicts lower returns, as the net equity financing does.
 
         For more information, see the following sources:
 
-        - Bradshaw, M. T., S. A. Richardson and R. G. Sloan (2006). "The Relation between Corporate Financing Activities,
-          Analysts' Forecasts and Stock Returns." Journal of Accounting and Economics, 42(1-2), 53-85.
+        - Net External Financing, Net Equity Financing, Net Debt Financing: Bradshaw, M. T., S. A. Richardson and
+          R. G. Sloan (2006). "The Relation between Corporate Financing Activities, Analysts' Forecasts and Stock
+          Returns." Journal of Accounting and Economics, 42(1-2), 53-85.
+
+        Also known as:
+        - Net External Financing: XFIN, ΔXFIN, net financing, external financing
+        - Net Equity Financing: ΔEQUITY, net equity finance, net share issuance and payout
+        - Net Debt Financing: ΔDEBT, net debt finance, net debt issuance
 
         Args:
-            method (str, optional): The financing. Options are: "total" (the net external financing), "equity"
-                (the net equity financing), "debt" (the net debt financing). Defaults to "total".
+            method (str, optional): The financing. Options are: "total" (Net External Financing), "equity"
+                (Net Equity Financing), "debt" (Net Debt Financing). Defaults to "total".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -23989,6 +24144,11 @@ class Ratios:
         - Bradshaw, M. T., S. A. Richardson and R. G. Sloan, "The Relation Between Corporate
         Financing Activities, Analysts' Forecasts and Stock Returns," Journal of Accounting
         and Economics 42(1-2), 2006, pp. 53-85.
+        - The flows are those of the cash flow statement, taken line by line, and the average total
+        assets the average of the total assets at the start and the end of the window. It is an annual
+        measure, so with quarterly data the flows are those of the trailing twelve months and the total
+        assets are averaged over the start and end of that year by default. Average total assets of
+        zero or less give NaN.
         - The first period has no total assets at the start of the window and is NaN, so set
         an earlier start date to obtain it.
         - When growth is requested, the method calculates the growth of the ratio values
@@ -24202,50 +24362,98 @@ class Ratios:
         Calculate the enterprise book-to-price of Penman, Richardson and Tuna (2007): the book-to-price of
         the operations, the net operating assets against the market value of the whole firm.
 
-        Penman, Richardson and Tuna split the book-to-price into the enterprise book-to-price and a leverage
-        component, and find that the first predicts higher returns while the leverage component predicts
-        lower ones, which the book-to-price alone mixes up. Fama and French (1992) use the assets to market
-        as their market leverage.
+        The book-to-price of the shares mixes two things: the book-to-price of the business and the leverage with
+        which it is financed. Penman, Richardson and Tuna (2007) separate them, as the two predict returns in
+        opposite directions: a high book-to-price of the operations comes with higher returns, a high leverage
+        component with lower ones, so the book-to-price alone understates both. Their split rests on the net
+        debt, the debt and the preferred stock minus the cash and short-term investments, which turns the book
+        equity into the net operating assets and the market cap into the market value of the firm.
 
-        The formula is as follows:
+        The Enterprise Book-to-Price (EBP) is the book value of the net operating assets over their market value:
+        the book-to-price of the business, apart from how it is financed.
+
+        The formula for the Enterprise Book-to-Price starts from the Net Debt, the Total Debt and the Preferred
+        Stock minus the Cash and Short Term Investments:
 
         - Net Debt = Total Debt + Preferred Stock - Cash and Short Term Investments
+
+        Adding the Net Debt to the Total Shareholder Equity gives the net operating assets, and adding it to the
+        Market Cap gives the market value of the firm, so the ratio of the two is:
+
         - Enterprise Book to Price = (Total Shareholder Equity + Net Debt) / (Market Cap + Net Debt)
 
-        The formula for the leverage component is as follows:
+        A high value means the market prices the operations cheaply relative to their book value; Penman,
+        Richardson and Tuna find that it predicts higher returns. A market value of the firm of zero or less gives
+        no value.
+
+        The Leverage Component of Book-to-Price is what remains of the book-to-price of the shares once the
+        Enterprise Book-to-Price is taken out: the part that leverage adds.
+
+        The formula for the Leverage Component of Book-to-Price starts from the Net Debt, the Total Debt and the
+        Preferred Stock minus the Cash and Short Term Investments:
+
+        - Net Debt = Total Debt + Preferred Stock - Cash and Short Term Investments
+
+        With it the Enterprise Book to Price is the book value of the net operating assets over their market
+        value:
+
+        - Enterprise Book to Price = (Total Shareholder Equity + Net Debt) / (Market Cap + Net Debt)
+
+        The leverage component is the book-to-price of the shares, the Total Shareholder Equity over the Market
+        Cap, minus that Enterprise Book to Price:
 
         - Leverage Component = Total Shareholder Equity / Market Cap - Enterprise Book to Price
 
-        The formula for the net debt to price is as follows:
+        It equals the Net Debt over the Market Cap times (Enterprise Book to Price - 1), so it is positive for an
+        indebted company whose operations trade below their book value and negative for one whose operations trade
+        above it. Penman, Richardson and Tuna find that, for the same Enterprise Book-to-Price, a higher leverage
+        component predicts lower returns, contrary to what a higher risk from leverage would imply.
+
+        The Net Debt to Price is the net debt over the market value of the equity: the leverage at market value
+        that Penman, Richardson and Tuna use beside the two components.
+
+        The formula for the Net Debt to Price starts from the Net Debt, the Total Debt and the Preferred Stock
+        minus the Cash and Short Term Investments:
+
+        - Net Debt = Total Debt + Preferred Stock - Cash and Short Term Investments
+
+        It divides that Net Debt by the Market Cap:
 
         - Net Debt to Price = Net Debt / Market Cap
 
-        The formula for the assets to market is as follows:
+        It is negative for a company with more cash than debt. A higher value means more of the firm is financed
+        with net debt, so the shares carry more financial risk.
+
+        The Assets to Market is the total assets over the market value of the equity, the market leverage of Fama
+        and French (1992).
+
+        The formula for the Assets to Market is as follows:
 
         - Assets to Market = Total Assets / Market Cap
 
-        The book equity plus the net debt is the net operating assets. The market cap is the one of
-        get_market_cap at the end of each fiscal period. A market cap (or market cap plus net debt) of zero
-        or less gives NaN.
-
-        - Penman, S. H., S. A. Richardson and I. Tuna (2007). "The Book-to-Price Effect in Stock Returns:
-          Accounting for Leverage." Journal of Accounting Research, 45(2), 427-467.
-        - Fama, E. F. and K. R. French (1992). "The Cross-Section of Expected Stock Returns." The Journal of
-          Finance, 47(2), 427-465.
-
-        Also known as: EBP, enterprise book-to-price, BPEBM, NetDebtPrice, A/M, assets to market.
+        Where the Total Assets are the book value of the assets and the Market Cap the market value of the equity.
+        Fama and French (1992) find that it predicts higher returns, while the assets over the book equity predicts
+        lower returns with about the same strength, so their difference, the book-to-market, carries the effect.
+        Unlike the net debt, it counts every liability and the cash.
 
         For more information, see the following sources:
 
-        - Penman, S. H., S. A. Richardson and I. Tuna (2007). "The Book-to-Price Effect in Stock Returns: Accounting for
-          Leverage." Journal of Accounting Research, 45(2), 427-467.
-        - Fama, E. F. and K. R. French (1992). "The Cross-Section of Expected Stock Returns." The Journal of Finance,
-          47(2), 427-465.
+        - Enterprise Book-to-Price, Leverage Component of Book-to-Price, Net Debt to Price: Penman, S. H., S. A.
+          Richardson and I. Tuna (2007). "The Book-to-Price Effect in Stock Returns: Accounting for Leverage."
+          Journal of Accounting Research, 45(2), 427-467.
+        - Assets to Market: Fama, E. F. and K. R. French (1992). "The Cross-Section of Expected Stock Returns." The
+          Journal of Finance, 47(2), 427-465.
+
+        Also known as:
+        - Enterprise Book-to-Price: EBP, enterprise book-to-price, book-to-price of operations
+        - Leverage Component of Book-to-Price: BPEBM, leverage component, book-to-price leverage component
+        - Net Debt to Price: NetDebtPrice, net debt to market cap, market leverage
+        - Assets to Market: A/M, assets to market, AM, Fama-French market leverage
 
         Args:
-            method (str, optional): The measure. Options are: "enterprise" (the enterprise book-to-price),
-                "leverage_component" (the leverage component), "net_debt_to_price" (the net debt to price),
-                "assets_to_market" (the assets to market). Defaults to "enterprise".
+            method (str, optional): The measure. Options are: "enterprise" (Enterprise Book-to-Price),
+                "leverage_component" (Leverage Component of Book-to-Price), "net_debt_to_price" (Net Debt to
+                Price), "assets_to_market" (Assets to Market). Defaults to "enterprise".
             diluted (bool, optional): Whether to use diluted shares in the market cap. Defaults to True.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -24270,6 +24478,10 @@ class Ratios:
             pd.DataFrame: Enterprise book-to-price values.
 
         Notes:
+        - The book equity plus the net debt is the net operating assets. A company without a preferred
+        stock row counts it as zero.
+        - The market cap is the one of get_market_cap at the end of each fiscal period. A market cap (or
+        market cap plus net debt) of zero or less gives NaN.
         - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
@@ -24483,42 +24695,52 @@ class Ratios:
         Calculate the age of a company since its listing: the years since its initial public offering at the
         end of each period, or whether it listed recently.
 
-        Young companies are riskier and less known: Barry and Brown (1984) find that returns depend on how
-        long information about a company has been available, and Ritter (1991) that companies underperform
-        in the three years after their initial public offering.
+        Young listed companies are riskier and less known than old ones: investors have had less time to learn
+        about them, and their shares tend to be priced on the optimism around the listing. The age since the
+        initial public offering (IPO) captures both.
 
-        The formula is as follows:
+        The Firm Age is the number of years between the IPO date and the end of the period. Barry and Brown (1984)
+        find that returns depend on how long information about a company has been available, which they relate to
+        the small firm effect.
+
+        The formula for the Firm Age is as follows:
 
         - Firm Age = (Period End - IPO Date) / 365.25
 
-        The recent IPO flag is 1 when the IPO took place 6 to 36 months before the period end, so when the
-        firm age lies between 0.5 and 3 years, and 0 otherwise. The formula for the recent IPO flag is as
-        follows:
+        Where the difference between the Period End and the IPO Date is in days and 365.25 the days of an average
+        year. A higher age means a longer public record, and so more information about the company.
+
+        The Recent IPO Indicator marks the companies that listed between 6 and 36 months before the end of the
+        period. Ritter (1991) finds that companies underperform comparable companies in the three years after
+        their IPO, as investors are too optimistic about the prospects of young growth companies at the listing.
+
+        The formula for the Recent IPO Indicator starts from the Firm Age, the days between the IPO Date and the
+        Period End over the 365.25 days of an average year:
+
+        - Firm Age = (Period End - IPO Date) / 365.25
+
+        It is 1 when that age lies between 0.5 and 3 years, so within 1.25 years of 1.75, and 0 otherwise:
 
         - Recent IPO = 1 if abs(Firm Age - 1.75) <= 1.25
         - Recent IPO = 0 if abs(Firm Age - 1.75) > 1.25
 
-        The difference between the dates is in days. The IPO date is the one of the company profile; the period
-        end is the end of the fiscal period. A period that ends before the listing, or a company without an IPO
-        date, is NaN.
-
-        - Barry, C. B. and S. J. Brown (1984). "Differential Information and the Small Firm Effect." Journal
-          of Financial Economics, 13(2), 283-294.
-        - Ritter, J. R. (1991). "The Long-Run Performance of Initial Public Offerings." The Journal of
-          Finance, 46(1), 3-27.
-
-        Also known as: firm age, years listed, age since IPO, FirmAge, IndIPO.
+        Leaving out the first six months keeps the returns just after the listing out of the measure, so it
+        follows the long-run performance that Ritter describes.
 
         For more information, see the following sources:
 
-        - Barry, C. B. and S. J. Brown (1984). "Differential Information and the Small Firm Effect." Journal of Financial
-          Economics, 13(2), 283-294.
-        - Ritter, J. R. (1991). "The Long-Run Performance of Initial Public Offerings." The Journal of Finance, 46(1),
-          3-27.
+        - Firm Age: Barry, C. B. and S. J. Brown (1984). "Differential Information and the Small Firm Effect."
+          Journal of Financial Economics, 13(2), 283-294.
+        - Recent IPO Indicator: Ritter, J. R. (1991). "The Long-Run Performance of Initial Public Offerings." The
+          Journal of Finance, 46(1), 3-27.
+
+        Also known as:
+        - Firm Age: FirmAge, years listed, age since IPO, company age
+        - Recent IPO Indicator: IndIPO, recent IPO flag, new issue indicator
 
         Args:
-            method (str, optional): The measure. Options are: "years" (the firm age), "recent_ipo" (the
-                recent IPO flag). Defaults to "years".
+            method (str, optional): The measure. Options are: "years" (Firm Age, in years), "recent_ipo"
+                (Recent IPO Indicator, 1 or 0). Defaults to "years".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -24542,6 +24764,8 @@ class Ratios:
             pd.DataFrame: The firm age in years or the recent IPO flag.
 
         Notes:
+        - The IPO date is the one of the company profile; the period end is the end of the fiscal
+        period. A period that ends before the listing, or a company without an IPO date, is NaN.
         - The IPO date of a company that listed again (after a spin-off, a merger or a move of exchange) is
         that of its latest listing, so it can understate the age of an older business.
         - When growth is requested, the method calculates the growth of the ratio values over the given lag.
@@ -24646,55 +24870,103 @@ class Ratios:
         Calculate the dividend events of each month: dividend initiations, the months in which a dividend is
         expected, omitted dividends and the expected dividend yield.
 
-        Each event moves prices: Michaely, Thaler and Womack (1995) find that prices keep rising for a year
-        after a dividend initiation and keep falling after an omission; Hartzmark and Solomon (2013) that
-        shares earn abnormal returns in the months a dividend is expected; and Litzenberger and Ramaswamy
-        (1979) relate the returns of a month to the dividend yield expected in it.
+        Companies pay dividends on a regular schedule, monthly, quarterly, twice a year or yearly, and change that
+        pattern rarely, so a first dividend, a dividend that does not come and the months in which one is due all
+        carry news for investors. Each event is read from the months with an ex-dividend date: Paid is 1 in a
+        month with a dividend and 0 otherwise.
 
-        Paid is 1 in a month with a dividend and 0 otherwise, Paid(t-j) the same j months earlier, k the gap
-        between the last two months with a dividend before the month, rounded to the nearest of 1, 3, 6 or 12
-        months, Months Since the months since the last dividend, Last Dividend the dividend per share paid
-        then and Close(t-1) the close at the end of the month before.
+        The Dividend Initiation marks the first dividend after a long period without one: a company that starts,
+        or restarts, paying. Michaely, Thaler and Womack (1995) find that prices rise when a dividend is initiated
+        and keep drifting up over the following year.
 
-        The formula is as follows:
+        The formula for the Dividend Initiation first counts the months with a dividend in the 24 months before,
+        with Paid(t-j) equal to 1 when a dividend was paid j months earlier:
 
         - Paid Before = sum(j=1..24, Paid(t-j))
+
+        The month is an initiation when it has a dividend and none of those 24 months had one:
+
         - Initiation = 1 if Paid > Paid Before
         - Initiation = 0 if Paid <= Paid Before
+
+        An initiation is a rare event, so the values are mostly 0; it is the signal of a company confident enough
+        in its earnings to commit to paying out part of them.
+
+        The Expected Dividend Month marks the months in which a dividend is due, judging by the company's own
+        schedule. Hartzmark and Solomon (2013) find that shares earn abnormal returns in the months in which a
+        dividend is expected, the dividend month premium, which they relate to investors buying shares for their
+        dividends.
+
+        The formula for the Expected Dividend Month compares the Months Since the last dividend with k, the gap
+        between the last two months with a dividend before the month, rounded to the nearest of 1, 3, 6 or 12
+        months:
+
         - Expected Month = 1 if Months Since = k
         - Expected Month = 0 if Months Since != k
+
+        So a quarterly payer has an expected month three months after its last dividend. It looks only at the
+        timing, not at whether the dividend is then paid.
+
+        The Dividend Omission marks a month in which a dividend was due but not paid. Michaely, Thaler and Womack
+        (1995) find that prices fall sharply when a dividend is omitted and keep drifting down over the following
+        year.
+
+        The formula for the Dividend Omission first sets the Expected Month to 1 when the Months Since the last
+        dividend equal k, the gap between the last two months with a dividend before the month, rounded to the
+        nearest of 1, 3, 6 or 12 months:
+
+        - Expected Month = 1 if Months Since = k
+        - Expected Month = 0 if Months Since != k
+
+        The month is an omission when it is expected and has no dividend, with Paid equal to 1 in a month with a
+        dividend:
+
         - Omission = Expected Month * (1 - Paid)
+
+        An omission is read as bad news about the earnings to come, though a payment that only moves to a later
+        month shows as an omission too.
+
+        The Expected Dividend Yield is the yield of the dividend due in a month: the last dividend per share over
+        the price at the end of the month before, in the months a dividend is expected, and 0 in the others.
+        Litzenberger and Ramaswamy (1979) relate the returns of a month to the dividend yield expected in it, as
+        investors who pay more tax on dividends than on capital gains ask a higher return before tax.
+
+        The formula for the Expected Dividend Yield first sets the Expected Month to 1 when the Months Since the
+        last dividend equal k, the gap between the last two months with a dividend before the month, rounded to
+        the nearest of 1, 3, 6 or 12 months:
+
+        - Expected Month = 1 if Months Since = k
+        - Expected Month = 0 if Months Since != k
+
+        It then takes the Last Dividend per share paid in the last month with a dividend over Close(t-1), the
+        close at the end of the month before:
+
         - Expected Yield = Expected Month * Last Dividend / Close(t-1)
 
-        So an initiation is a dividend after none in the 24 months before, and an omission an expected
-        month without a dividend. The dividends are those of the price data (by ex-dividend date, adjusted
-        for splits), summed per month. A month without enough history (24 months for the initiation, two
-        dividends for the others) is NaN, as is the yield of an expected month with a close of zero or less.
-
-        - Michaely, R., R. H. Thaler and K. L. Womack (1995). "Price Reactions to Dividend Initiations and
-          Omissions: Overreaction or Drift?" The Journal of Finance, 50(2), 573-608.
-        - Hartzmark, S. M. and D. H. Solomon (2013). "The Dividend Month Premium." Journal of Financial
-          Economics, 109(3), 640-660.
-        - Litzenberger, R. H. and K. Ramaswamy (1979). "The Effect of Personal Taxes and Dividends on
-          Capital Asset Prices: Theory and Empirical Evidence." Journal of Financial Economics, 7(2),
-          163-195.
-
-        Also known as: DivInit, DivOmit, DivSeason, DivYieldST, dividend month premium, dividend
-        initiation, dividend omission.
+        The yield is that of a single payment, not an annual rate, so a quarterly payer shows about a quarter of
+        its annual dividend yield in its expected months.
 
         For more information, see the following sources:
 
-        - Michaely, R., R. H. Thaler and K. L. Womack (1995). "Price Reactions to Dividend Initiations and Omissions:
-          Overreaction or Drift?" The Journal of Finance, 50(2), 573-608.
-        - Hartzmark, S. M. and D. H. Solomon (2013). "The Dividend Month Premium." Journal of Financial Economics, 109(3),
-          640-660.
-        - Litzenberger, R. H. and K. Ramaswamy (1979). "The Effect of Personal Taxes and Dividends on Capital Asset
-          Prices: Theory and Empirical Evidence." Journal of Financial Economics, 7(2), 163-195.
+        - Dividend Initiation, Dividend Omission: Michaely, R., R. H. Thaler and K. L. Womack (1995). "Price
+          Reactions to Dividend Initiations and Omissions: Overreaction or Drift?" The Journal of Finance, 50(2),
+          573-608.
+        - Expected Dividend Month: Hartzmark, S. M. and D. H. Solomon (2013). "The Dividend Month Premium."
+          Journal of Financial Economics, 109(3), 640-660.
+        - Expected Dividend Yield: Litzenberger, R. H. and K. Ramaswamy (1979). "The Effect of Personal Taxes and
+          Dividends on Capital Asset Prices: Theory and Empirical Evidence." Journal of Financial Economics, 7(2),
+          163-195.
+
+        Also known as:
+        - Dividend Initiation: DivInit, dividend initiation, first dividend
+        - Expected Dividend Month: DivSeason, dividend month premium, dividend seasonality
+        - Dividend Omission: DivOmit, dividend omission, omitted dividend
+        - Expected Dividend Yield: DivYieldST, predicted dividend yield, short-term dividend yield
 
         Args:
-            method (str, optional): The event. Options are: "initiation" (a dividend initiation),
-                "expected_month" (a month with an expected dividend), "omission" (an omitted dividend),
-                "expected_yield" (the expected dividend yield). Defaults to "initiation".
+            method (str, optional): The event. Options are: "initiation" (Dividend Initiation),
+                "expected_month" (Expected Dividend Month), "omission" (Dividend Omission), "expected_yield"
+                (Expected Dividend Yield). Defaults to "initiation".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -24718,6 +24990,9 @@ class Ratios:
             pd.DataFrame: The events (1 or 0) or the expected yield per month (rows) and ticker (columns).
 
         Notes:
+        - The dividends are those of the price data (by ex-dividend date, adjusted for splits), summed
+        per month. A month without enough history (24 months for the initiation, two dividends for the
+        others) is NaN, as is the yield of an expected month with a close of zero or less.
         - The prices start a year before the start date, so the initiations of the first year need an
         earlier start date to have 24 months of history.
         - An ex-dividend date that moves into the next month shows as an omission followed by a payment.

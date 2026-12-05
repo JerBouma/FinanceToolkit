@@ -14,6 +14,7 @@ import re
 import secrets
 import threading
 import time
+from string import Template
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -85,7 +86,7 @@ PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Content-Security-Policy": (
-        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
+        "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
 }
@@ -115,60 +116,223 @@ _FRED_QUERY_NAMES: tuple[str, ...] = (
     "fred_key",
 )
 
-# The page a browser gets at the server's address and at /mcp: how to connect, with a link to
-# the full documentation. MCP clients never see it; they ask for JSON or an event stream.
-ROOT_PAGE = """<!DOCTYPE html>
+# The page a browser gets at the server's address and at /mcp: the one place to set the server
+# up, with a one-click install per client where the client has one, the command or settings
+# for the others, and links to the setup guide and the documentation. MCP clients never see
+# it; they ask for JSON or an event stream. The icons are inline SVG and the links plain
+# anchors, so the page needs no script and no image from elsewhere.
+SERVER_URL = "https://financetoolkit.jeroenbouma.com/mcp"
+SETUP_GUIDE_URL = "https://www.jeroenbouma.com/projects/financetoolkit/mcp"
+INSTALL_LINKS = {
+    "claude": "https://claude.ai/directory/financetoolkit",
+    "vscode": (
+        "https://vscode.dev/redirect/mcp/install?name=finance-toolkit&config="
+        "%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Ffinancetoolkit.jeroenbouma.com%2Fmcp%22%7D"
+    ),
+    "cursor": (
+        "cursor://anysphere.cursor-deeplink/mcp/install?name=finance-toolkit&config="
+        "eyJ1cmwiOiJodHRwczovL2ZpbmFuY2V0b29sa2l0Lmplcm9lbmJvdW1hLmNvbS9tY3AifQ%3D%3D"
+    ),
+    "chatgpt": f"{SETUP_GUIDE_URL}#remote-chatgpt",
+}
+
+# Line icons (Lucide-style strokes) for the setup page, inline so the page loads no images.
+ICONS = {
+    "robot": '<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/>',
+    "chat": '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+    "cursor": '<path d="M5 3l14 8-6 2-2 6z"/>',
+    "code": '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+    "terminal": '<path d="m4 17 6-5-6-5M12 19h8"/>',
+    "braces": '<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v5a2 2 0 0 0 2 2 2 2 0 0 0-2 2v5a2 2 0 0 1-2 2h-1"/>',
+    "spark": '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/>',
+    "plug": '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
+    "arrow": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+}
+
+ROOT_PAGE = Template("""<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Finance Toolkit MCP</title>
+    <meta name="description" content="Add the Finance Toolkit MCP server to Claude, ChatGPT, Cursor, VS Code and other AI assistants.">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="512x512" href="/oauth/icon">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <style>
-        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-               background: linear-gradient(135deg, #0f172a 0%, #020617 100%); color: #f8fafc;
+        @font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+                     src: url("/fonts/inter-latin.woff2") format("woff2"); }
+        :root { --bg: linear-gradient(135deg, #0f172a 0%, #020617 100%); --text: #f8fafc; --text-2: #cbd5e1;
+                --muted: #94a3b8; --accent: #38bdf8; --card: rgba(30, 41, 59, 0.6); --border: rgba(255, 255, 255, 0.1);
+                --hover: rgba(56, 189, 248, 0.3); --chip: rgba(56, 189, 248, 0.14); --code: rgba(128, 128, 128, 0.08);
+                --on-accent: #0b1220; color-scheme: dark; }
+        @media (prefers-color-scheme: light) {
+            :root { --bg: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); --text: #0f172a; --text-2: #334155;
+                    --muted: #64748b; --accent: #0284c7; --card: rgba(255, 255, 255, 0.85);
+                    --border: rgba(15, 23, 42, 0.1); --hover: rgba(2, 132, 199, 0.35); --chip: rgba(2, 132, 199, 0.12);
+                    --on-accent: #fff; color-scheme: light; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: var(--bg); background-attachment: fixed; color: var(--text);
                font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
-        main { max-width: 40rem; padding: 2.5rem 1.5rem; }
-        .head { display: flex; align-items: center; gap: 1rem; }
-        .head img { width: 3.5rem; height: 3.5rem; border-radius: 0.9rem; }
-        h1 { font-size: 2rem; margin: 0; }
-        h1 span { color: #38bdf8; }
-        p { color: #cbd5e1; line-height: 1.6; }
-        ol { color: #cbd5e1; line-height: 1.7; padding-left: 1.3rem; }
-        li { margin-bottom: 0.6rem; }
-        strong { color: #f8fafc; }
-        .url { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; padding: 0.7rem 0.9rem; border-radius: 0.6rem;
-               background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(56, 189, 248, 0.45);
-               font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 0.95rem; color: #f8fafc; word-break: break-all; }
-        code { font-family: ui-monospace, "JetBrains Mono", monospace; color: #e2e8f0; }
-        .button { display: inline-block; margin-top: 0.8rem; padding: 0.75rem 1.4rem; border-radius: 0.6rem; font-weight: 600;
-                  color: #fff; text-decoration: none; background: linear-gradient(135deg, #0284c7, #2563eb); }
-        .muted { color: #94a3b8; font-size: 0.9rem; }
+        main { max-width: 58rem; margin: 0 auto; padding: 3rem 1rem 3.5rem; }
+        a { color: var(--accent); }
+        .hero { display: flex; align-items: center; gap: 1rem; }
+        .hero img { width: 3.75rem; height: 3.75rem; border-radius: 1rem; box-shadow: 0 10px 30px rgba(56, 189, 248, 0.18); }
+        h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.4rem); letter-spacing: -0.02em; }
+        h1 span { color: var(--accent); }
+        .tagline { margin: 0.15rem 0 0; color: var(--muted); }
+        .lead { margin: 1.6rem 0 0; max-width: 44rem; color: var(--text-2); font-size: 1.05rem; line-height: 1.65; }
+        .ask { margin: 1.3rem 0 0.4rem; }
+        .ask small { display: block; margin: 0 0 0.45rem; color: var(--muted); font-size: 0.8rem; }
+        .ask p { display: inline-block; margin: 0; max-width: 44rem; padding: 0.8rem 1.05rem; border-radius: 1.1rem 1.1rem 1.1rem 0.3rem;
+                 background: var(--chip); border: 1px solid var(--hover); color: var(--text); line-height: 1.5; }
+        h2 { margin: 2.2rem 0 0.9rem; font-size: 1.05rem; color: var(--text); }
+        .main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .card { display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--border);
+                border-radius: 16px; background: var(--card); transition: border-color 0.15s ease; }
+        .card:hover, .tile:hover { border-color: var(--hover); }
+        .card p { flex: 1; margin: 0; color: var(--text-2); font-size: 0.95rem; line-height: 1.55; }
+        .head { display: flex; align-items: center; gap: 12px; }
+        .head div strong { display: block; font-size: 1.2rem; line-height: 1.2; }
+        .head div span { display: block; color: var(--muted); font-size: 0.85rem; }
+        .icon { display: grid; place-items: center; flex: 0 0 46px; height: 46px; border-radius: 12px;
+                background: var(--chip); color: var(--accent); }
+        svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+              stroke-linejoin: round; }
+        ol { flex: 1; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+        ol li { counter-increment: step; position: relative; margin: 0 0 8px; padding-left: 30px; color: var(--text-2);
+                font-size: 0.93rem; line-height: 1.5; }
+        ol li::before { content: counter(step); position: absolute; left: 0; top: 1px; display: grid; place-items: center;
+                        width: 21px; height: 21px; border-radius: 50%; background: var(--chip); color: var(--accent);
+                        font-size: 11.5px; font-weight: 700; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px;
+               border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700;
+               font-size: 0.95rem; text-decoration: none; transition: filter 0.15s ease, transform 0.15s ease; }
+        .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+        .btn svg { width: 16px; height: 16px; }
+        .alt { align-self: center; color: var(--muted); font-size: 0.82rem; text-decoration: none; }
+        .alt:hover { color: var(--accent); text-decoration: underline; }
+        .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+        .tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px;
+                border: 1px solid var(--border); border-radius: 12px; background: var(--card); transition: border-color 0.15s ease; }
+        .tile .head { gap: 9px; }
+        .tile .head strong { font-size: 0.95rem; }
+        .tile .icon { flex: 0 0 28px; height: 28px; border-radius: 8px; }
+        .tile .icon svg { width: 15px; height: 15px; }
+        .tile p { margin: 0; color: var(--text-2); font-size: 0.85rem; line-height: 1.45; }
+        .tile .btn, .tile code { margin-top: auto; }
+        .tile .btn { padding: 7px 12px; font-size: 0.86rem; }
+        .guide { margin-left: auto; color: var(--muted); font-size: 0.78rem; text-decoration: none; }
+        .guide:hover { color: var(--accent); }
+        code { display: block; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--code);
+               color: var(--text); font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 0.76rem;
+               line-height: 1.45; overflow-wrap: anywhere; user-select: all; }
+        code.inline { display: inline; padding: 1px 6px; }
+        .local { margin: 1.2rem 0 0; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+        .links { display: flex; flex-wrap: wrap; gap: 10px; }
+        .links a { padding: 10px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card);
+                   color: var(--text); font-weight: 600; font-size: 0.92rem; text-decoration: none; }
+        .links a:hover { border-color: var(--hover); color: var(--accent); }
+        @media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 700px) { .main { grid-template-columns: 1fr; } }
+        @media (max-width: 560px) { .tiles { grid-template-columns: 1fr; } main { padding-top: 2rem; } }
     </style>
 </head>
 <body>
 <main>
-    <div class="head"><img src="/oauth/icon" alt=""><h1>Finance Toolkit <span>MCP</span></h1></div>
-    <p>This address is an MCP server: it gives AI assistants such as Claude, Copilot and Cursor the
-    Finance Toolkit's 1400+ transparent financial metrics. It is meant to be added to an MCP client
-    rather than opened in a browser.</p>
-    <ol>
-        <li><strong>Add the server</strong> to your MCP client as a remote (HTTP) server, with this URL:
-            <div class="url">https://financetoolkit.jeroenbouma.com/mcp</div>
-            In Claude: Settings &rarr; Connectors &rarr; Add custom connector.</li>
-        <li><strong>Sign in once.</strong> On first use, a page asks for a Financial Modeling Prep API key
-            (and optionally a FRED key); your client remembers it.</li>
-        <li><strong>Ask away,</strong> for example &ldquo;Compare Apple&rsquo;s and Microsoft&rsquo;s return on equity&rdquo;.</li>
-    </ol>
-    <p class="muted">Prefer to run it locally? <code>uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup</code>
-    sets up your client and API key.</p>
-    <a class="button" href="https://www.jeroenbouma.com/projects/financetoolkit/mcp">Setup guide and documentation</a>
+    <div class="hero">
+        <img src="/oauth/icon" alt="">
+        <div><h1>Finance Toolkit <span>MCP</span></h1>
+        <p class="tagline">1400+ transparent financial metrics in your AI assistant</p></div>
+    </div>
+    <p class="lead">The hosted server needs nothing installed: pick your assistant below, and the first time it uses
+    the Finance Toolkit a browser page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once.</p>
+    <div class="ask"><small>Then ask, for example:</small><p>Compare Apple&rsquo;s and Microsoft&rsquo;s return on
+    equity over the last five years.</p></div>
+
+    <h2>Add it to your assistant</h2>
+    <div class="main">
+        <div class="card">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$robot</svg></span>
+                <div><strong>Claude</strong><span>Claude.ai, Claude Desktop and mobile</span></div></div>
+            <p>The Finance Toolkit is in Claude&rsquo;s connector directory. Open it, click <b>Connect</b> and enter
+            your FMP API key.</p>
+            <a class="btn" href="$claude">Connect in Claude <svg viewBox="0 0 24 24" aria-hidden="true">$arrow</svg></a>
+            <a class="alt" href="$guide#remote-claude-desktop">Or add it by hand as a custom connector</a>
+        </div>
+        <div class="card">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$chat</svg></span>
+                <div><strong>ChatGPT</strong><span>As a custom plugin</span></div></div>
+            <ol>
+                <li>Open Plugins, click <b>+</b> and choose <b>Add custom MCP server</b></li>
+                <li>Paste the URL <code class="inline">$url</code></li>
+                <li>Choose <b>OAuth</b> and create it as a plugin</li>
+            </ol>
+            <a class="btn" href="https://chatgpt.com/plugins">Open ChatGPT plugins <svg viewBox="0 0 24 24" aria-hidden="true">$arrow</svg></a>
+            <a class="alt" href="$chatgpt">Full steps</a>
+        </div>
+    </div>
+
+    <div class="tiles">
+        <div class="tile">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$cursor</svg></span>
+                <strong>Cursor</strong><a class="guide" href="$guide#remote-cursor">Steps</a></div>
+            <p>Opens Cursor and adds the server to your settings.</p>
+            <a class="btn" href="$cursor_link">Add to Cursor <svg viewBox="0 0 24 24" aria-hidden="true">$arrow</svg></a>
+        </div>
+        <div class="tile">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$code</svg></span>
+                <strong>VS Code</strong><a class="guide" href="$guide#remote-vs-code">Steps</a></div>
+            <p>Opens VS Code and adds the server for GitHub Copilot.</p>
+            <a class="btn" href="$vscode">Add to VS Code <svg viewBox="0 0 24 24" aria-hidden="true">$arrow</svg></a>
+        </div>
+        <div class="tile">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$terminal</svg></span>
+                <strong>Claude Code</strong><a class="guide" href="$guide#remote-claude-code">Steps</a></div>
+            <p>Run once in your terminal, then <b>/mcp</b> to sign in.</p>
+            <code>claude mcp add --transport http --scope user finance-toolkit $url</code>
+        </div>
+        <div class="tile">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$braces</svg></span>
+                <strong>Codex CLI</strong><a class="guide" href="$guide#remote-codex">Steps</a></div>
+            <p>Run once, then <b>codex mcp login finance-toolkit</b>.</p>
+            <code>codex mcp add finance-toolkit --url $url</code>
+        </div>
+        <div class="tile">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$spark</svg></span>
+                <strong>Gemini CLI</strong><a class="guide" href="$guide#remote-gemini">Steps</a></div>
+            <p>Run once, then <b>/mcp auth finance-toolkit</b> in Gemini.</p>
+            <code>gemini mcp add --transport http finance-toolkit $url</code>
+        </div>
+        <div class="tile">
+            <div class="head"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">$plug</svg></span>
+                <strong>Any other client</strong><a class="guide" href="$guide#remote-server">Steps</a></div>
+            <p>Add a remote (HTTP) server with this URL; it signs in with OAuth.</p>
+            <code>$url</code>
+        </div>
+    </div>
+    <p class="local">Prefer to run it on your own machine?
+    <code class="inline">uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup</code> sets up your client and API key.</p>
+
+    <h2>Guides and documentation</h2>
+    <div class="links">
+        <a href="$guide">Setup guide per client</a>
+        <a href="https://www.jeroenbouma.com/projects/financetoolkit/docs">Documentation</a>
+        <a href="https://github.com/JerBouma/FinanceToolkit">GitHub</a>
+    </div>
 </main>
 </body>
 </html>
-"""
+""").substitute(
+    url=SERVER_URL,
+    guide=SETUP_GUIDE_URL,
+    claude=INSTALL_LINKS["claude"],
+    chatgpt=INSTALL_LINKS["chatgpt"],
+    vscode=INSTALL_LINKS["vscode"],
+    cursor_link=INSTALL_LINKS["cursor"],
+    **ICONS,
+)
 
 HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
@@ -1556,6 +1720,9 @@ def register_auth_routes(mcp: Any) -> None:
         "/favicon.ico": ("favicon.ico", "image/x-icon"),
         "/favicon-32.png": ("favicon-32.png", "image/png"),
         "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
+        # Inter (SIL Open Font License, inter-OFL.txt), the website's font, for the setup page.
+        "/fonts/inter-latin.woff2": ("inter-latin.woff2", "font/woff2"),
+        "/fonts/inter-OFL.txt": ("inter-OFL.txt", "text/plain; charset=utf-8"),
     }
 
     def _register_static(route: str, file_name: str, media_type: str) -> None:

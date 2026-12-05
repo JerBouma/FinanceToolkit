@@ -4587,15 +4587,11 @@ class ValuationModels:
         Intrinsic value shows what a share is worth by its discounted future cash flows,
         independent of its market price.
 
-        Intrinsic value is what a share is truly worth, independent of prevailing market sentiment. It is a
-        concept often associated with the value investing philosophy, made famous by legendary investors like
-        Benjamin Graham and Warren Buffett, and understanding it is crucial for investors deciding where to
-        allocate their capital.
-
-        A Discounted Cash Flow (DCF) valuation is the widely used method to estimate it: it values an investment
-        or business by its expected future cash flows, discounted to the present to account for the time value
-        of money. The cash flows are projected for a number of periods, and a terminal value captures
-        everything after them.
+        A Discounted Cash Flow (DCF) valuation estimates the intrinsic value of a share, what it is worth
+        independent of its market price, from the cash flows the business is expected to generate. Those cash
+        flows are projected for a number of periods and discounted to the present to account for the time value
+        of money, and a terminal value captures everything after them. Comparing the intrinsic value with the
+        share price is the core of value investing, the approach of Benjamin Graham and Warren Buffett.
 
         The formula for the Discounted Cash Flow valuation is as follows:
 

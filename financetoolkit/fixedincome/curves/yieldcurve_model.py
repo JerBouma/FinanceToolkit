@@ -437,9 +437,11 @@ def get_interpolated_yields(
 ) -> pd.DataFrame:
     """
     Interpolate the yields of a curve at given maturities on every date: linearly between the
-    two nearest maturities the curve quotes that day, and flat beyond the shortest and longest.
+    two nearest maturities the curve quotes that day.
 
-    A maturity the curve quotes is taken as it is. A date with fewer than two quoted yields
+    A maturity the curve quotes is taken as it is. A maturity shorter than the shortest or longer
+    than the longest the curve quotes that day is missing rather than the nearest quoted yield, so
+    that a yield never stands in for a maturity it is not. A date with fewer than two quoted yields
     has no line to interpolate along and is missing.
 
     Args:
@@ -458,6 +460,12 @@ def get_interpolated_yields(
     for row, row_values in enumerate(values):
         quoted = ~np.isnan(row_values)
         if quoted.sum() >= 2:  # noqa: PLR2004
-            yields[row] = np.interp(maturities, years[quoted], row_values[quoted])
+            yields[row] = np.interp(
+                maturities,
+                years[quoted],
+                row_values[quoted],
+                left=np.nan,
+                right=np.nan,
+            )
 
     return pd.DataFrame(yields, index=curve.index, columns=list(maturities))

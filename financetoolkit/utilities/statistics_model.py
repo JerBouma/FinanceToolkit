@@ -12,12 +12,14 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.dataframe_model import apply_over_trading_days
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_period,
     validate_window,
 )
 from financetoolkit.utilities.transform_model import (
+    apply_step,
     apply_transform,
     is_date_index,
     log_short_history,
@@ -510,11 +512,12 @@ def finalize_dataset(
                 name,
             )
 
+    # A window counts each ticker's own trading days, as the indicators do.
     if rolling:
-        dataset = dataset.rolling(window=rolling).mean()
+        dataset = apply_over_trading_days(dataset, apply_step, "sma", rolling)
 
     if trailing:
-        dataset = dataset.rolling(window=trailing).sum()
+        dataset = apply_over_trading_days(dataset, apply_step, "sum", trailing)
 
     if transform:
         dates = (
@@ -1120,7 +1123,9 @@ def calculate_growth(
 
     A missing period has no growth, and neither has the period after it: its previous value
     is missing, and comparing with an older value would report a change over several periods
-    as the change of one.
+    as the change of one. On daily data along the rows, a day a ticker did not trade (a holiday
+    on its exchange, while another ticker traded) has no growth and the day after it is compared
+    with the last day the ticker did trade, its ticker being the last level of the columns.
 
     With compound=True the growth is the compound annual growth rate (CAGR) over the lag. The
     formula is as follows:
@@ -1248,7 +1253,9 @@ def shift_periods(
     the shift counts calendar periods: a period missing from the data (2018, 2019, 2021)
     leaves the value after it without a previous value, rather than comparing 2021 with
     2019 as if they were a year apart. Other axes, daily periods among them (markets
-    close on weekends and holidays), shift by position.
+    close on weekends and holidays), shift by position, where each ticker of a daily table
+    counts its own trading days (see apply_over_trading_days): the day after a holiday of its
+    exchange lines up with its last trading day.
 
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to shift.
@@ -1278,6 +1285,14 @@ def shift_periods(
             .shift(periods, axis=axis_number)
             .reindex(labels, axis=axis_number)
         )
+
+    # Tickers of different exchanges share the dates of a daily table, so each is shifted over
+    # its own trading days rather than onto the empty holiday of its exchange.
+    if isinstance(dataset, pd.DataFrame):
+        dates_as_rows = dataset.T if axis_number == 1 else dataset
+        shifted = apply_over_trading_days(dates_as_rows, pd.DataFrame.shift, periods)
+
+        return shifted.T if axis_number == 1 else shifted
 
     return dataset.shift(periods, axis=axis_number)
 

@@ -548,3 +548,68 @@ def test_a_call_answered_by_another_tool_keeps_every_argument_sent(answer, monke
 
     assert "quality_models" in " ".join(result["_notes"])
     assert asked[-1]["growth_years"] == 3  # noqa: PLR2004
+
+
+def fmp_prices_without_a_holiday(
+    ticker, api_key, start=None, end=None, **kwargs
+):  # noqa: ARG001
+    """The FinancialModelingPrep prices of a ticker from the offline dataset, where AAPL has
+    no price on 25 November 2022 while MSFT and the benchmark have one."""
+    historical = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    prices = historical.xs("Benchmark" if ticker == "SPY" else ticker, axis=1, level=1)
+    prices = prices[
+        ["Open", "High", "Low", "Close", "Adj Close", "Volume", "Dividends"]
+    ]
+    if ticker == "AAPL":
+        prices = prices.drop(pd.Period("2022-11-25", "D"))
+    return prices.loc[start:end].copy()
+
+
+def test_a_transform_of_prices_keeps_the_note_on_repeated_closes(monkeypatch):
+    from financetoolkit import fmp_model, yfinance_model
+    from financetoolkit.mcp_server.registry import provider_model
+
+    # The key a client sends with its request, as the hosted server reads it.
+    monkeypatch.setattr(provider_model, "resolve_api_key", lambda: "offline")
+    monkeypatch.setattr(fmp_model, "get_historical_data", fmp_prices_without_a_holiday)
+    # Every other request (the FinancialModelingPrep plan and profiles, the Treasury rates
+    # and the listings from Yahoo Finance) answers without data.
+    monkeypatch.setattr(
+        fmp_model, "get_financial_data", lambda *args, **kwargs: pd.DataFrame()
+    )
+    for request in ("get_historical_data", "get_historical_statistics"):
+        monkeypatch.setattr(
+            yfinance_model, request, lambda *args, **kwargs: pd.DataFrame()
+        )
+    arguments = {
+        "indicator": "get_historical_data",
+        "tickers": "AAPL,MSFT",
+        "show_columns": "Close",
+        "start_date": "2022-11-21",
+        "end_date": "2022-11-30",
+        "limit": 0,
+    }
+
+    plain = call("market_data", arguments)
+    smoothed = call("market_data", {**arguments, "transform": "sma:3"})
+    for_msft = call(
+        "market_data", {**arguments, "transform": "sma:3", "show_columns": "MSFT"}
+    )
+
+    assert any(
+        note.startswith("AAPL did not trade on 2022-11-25 (")
+        for note in plain["_notes"]
+    )
+    assert (
+        "AAPL did not trade on 2022-11-25 (a holiday on its exchange, while another ticker or the "
+        "benchmark traded): those rows repeat the last close with a Volume of 0 and no Return, and "
+        "transform='sma:3' ran over them as they are. fill_nan=false leaves them empty."
+        in smoothed["_notes"]
+    )
+    # The Return, which show_columns leaves out, is not named; neither is AAPL in an answer
+    # that shows only MSFT.
+    assert not any("'Return'" in note for note in smoothed["_notes"])
+    assert not any(
+        "AAPL" in note
+        for note in (for_msft.get("_notes", []) if isinstance(for_msft, dict) else [])
+    )

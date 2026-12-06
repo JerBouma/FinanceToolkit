@@ -79,6 +79,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     filled_day_notes,
     format_result,
     has_period_columns,
+    is_price_table,
     is_time_index_of,
     is_yearly,
     observed_period,
@@ -86,6 +87,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     rebase_result,
     sample_rows,
     select_rows,
+    shows_column,
     signal_rows,
     skipped_periods_note,
 )
@@ -1543,6 +1545,9 @@ PERIODS_PER_YEAR = {"daily": 252, "weekly": 52, "monthly": 12, "quarterly": 4}
 # The note on a change that is empty because its base period has no value, with the name of
 # the series (a country or ticker).
 NO_CHANGE_PATTERN = re.compile(r"^No change for (.+?) in ")
+
+# The note on the windows of a transform step a gap in a series empties, with the series.
+TRANSFORM_GAP_PATTERN = re.compile(r"^(.+?) has no value for .+ window of '")
 
 
 def _has_fiscal_periods(result: object) -> bool:
@@ -4057,8 +4062,27 @@ class ToolRegistry:
                             "(end of period), not an average."
                         )
                 unmatched_columns: list[str] = []
-                # Read before show_columns can leave out the Volume and Return they need.
-                filled_days = filled_day_notes(result)
+                # Read before show_columns can leave out the Volume and Return they need. After a
+                # transform the repeated closes no longer show in the values, so they are read
+                # from the prices without it (held by the Toolkit, so not downloaded again).
+                filled_days = filled_day_notes(result, show_columns)
+                if (
+                    method_kwargs.get("transform")
+                    and not raw_series
+                    and is_price_table(result)
+                ):
+                    filled_days = filled_day_notes(
+                        provider.call_method(
+                            **call_arguments,
+                            benchmark_ticker=benchmark_ticker,
+                            toolkit_risk_free_rate=toolkit_risk_free_rate,
+                            toolkit_basket=toolkit_basket,
+                            toolkit_currency=toolkit_currency,
+                            **{**method_kwargs, "transform": None},
+                        ),
+                        show_columns,
+                        method_kwargs["transform"],
+                    )
                 # The Toolkit of the call, for what the notes look up about its tickers.
                 toolkit_arguments = {
                     "tickers": tickers,
@@ -4122,9 +4146,21 @@ class ToolRegistry:
                         + [
                             note
                             for note in missing_data_notes(call_messages)
-                            if shown_labels is None
-                            or not (unchanged := NO_CHANGE_PATTERN.match(note))
-                            or unchanged.group(1) in shown_labels
+                            if (
+                                shown_labels is None
+                                or not (unchanged := NO_CHANGE_PATTERN.match(note))
+                                or unchanged.group(1) in shown_labels
+                            )
+                            # A series show_columns leaves out is not in the answer.
+                            and not (
+                                (gap := TRANSFORM_GAP_PATTERN.match(note))
+                                and isinstance(result, pd.DataFrame)
+                                and any(
+                                    str(label) == gap.group(1)
+                                    and not shows_column(label, show_columns)
+                                    for label in result.columns
+                                )
+                            )
                         ]
                     )
                 )
@@ -4722,9 +4758,14 @@ class ToolRegistry:
                     if session_note:
                         notes.append(session_note)
                 # A note on how the benchmark was chosen only confuses an answer that has
-                # no benchmark in it, such as an ETF's holdings.
+                # no benchmark in it, such as an ETF's holdings. The days a ticker did not
+                # trade stay named, as another ticker traded on them.
                 if not _mentions_benchmark(result):
-                    notes = [note for note in notes if "the benchmark" not in note]
+                    notes = [
+                        note
+                        for note in notes
+                        if "the benchmark" not in note or note in filled_days
+                    ]
                     requested = {ticker.upper() for ticker in tickers or []}
                     # A requested ticker that is the benchmark is then simply absent, which needs saying; as the only ticker it is kept (with another benchmark).  # noqa: E501
                     if (

@@ -2121,6 +2121,8 @@ class StatisticsEconometrics:
             raise ValueError(f"No series has enough dates in common with {against}.")
 
         return apply_rounding(
-            pd.concat(coherences, axis=1),
+            # The frequencies follow each pair's segment length, which follows the dates the
+            # pair shares, so the joined frequencies are sorted.
+            pd.concat(coherences, axis=1, sort=True),
             rounding if rounding is not None else self._rounding,
         )

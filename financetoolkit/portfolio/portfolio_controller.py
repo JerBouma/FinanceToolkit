@@ -1847,8 +1847,12 @@ class Portfolio:
         }
 
         self._daily_historical_data = self._ticker_historical_data("daily")
+        # The dates after a ticker's last price count as well: a conversion to the account's currency carries its last
+        # price over them (a weekend next to a cryptocurrency), which would add returns of about 0 at the end of its
+        # trading days and push its oldest returns out of the trailing year.
         self._non_trading_days = (
             get_non_trading_days(self._daily_historical_data, "Close")
+            | ~self._daily_historical_data["Close"].notna()[::-1].cummax()[::-1]
             if not self._daily_historical_data.empty
             else pd.DataFrame()
         )
@@ -2288,8 +2292,9 @@ class Portfolio:
         from sales, Dividends the cash dividends received on the units held on every ex-dividend date and Latest Value
         the units still held at the latest closing price, over the N positions. The Benchmark Return is the return the
         identical cash flows would have made in the benchmark: every purchase and sale is repeated in benchmark units
-        for the same amount on the same date, with the benchmark's dividends. The Volatility is the annualized standard
-        deviation of the last 252 daily returns of each asset and the Beta its covariance with the benchmark over its
+        for the same amount on the same date, with the benchmark's dividends. The Volatility is the standard deviation
+        of the last 252 daily returns of each asset, annualized by its returns per year (252 for a stock, 365
+        for a cryptocurrency that trades every day), and the Beta its covariance with the benchmark over its
         variance on the last 252 days both have a return. The Portfolio row divides its Return Value by the capital
         contributed from outside, the most money that was ever in the portfolio net of sales and dividends, rather than
         by the sum of all purchases, and its Beta is the weighted average of the Betas.
@@ -2385,7 +2390,9 @@ class Portfolio:
             it. For the aggregated "Portfolio" row, this is derived from the full covariance matrix of the
             underlying asset returns over the portfolio's most recent 252 trading days, the dates on which a held
             asset traded (Var_p = w^T * Cov * w, Markowitz, 1952) rather than a weighted average of individual
-            volatilities, since the latter ignores diversification from imperfectly correlated assets.
+            volatilities, since the latter ignores diversification from imperfectly correlated assets. Each is
+            annualized by the returns per year of its dates: 365 for a cryptocurrency and for a portfolio that
+            holds one, 252 otherwise.
             - Benchmark Volatility: The annualized volatility of the benchmark's daily returns over its most
             recent 252 trading days.
             - Alpha: The alpha is based on the difference between the asset's return and the benchmark return.

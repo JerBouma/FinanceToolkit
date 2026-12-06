@@ -1651,3 +1651,92 @@ def test_pence_alone_are_expressed_in_pounds(monkeypatch):
     assert dataset.loc["SHEL.L", "Price"] == pytest.approx(23.705)
     assert dataset.loc["SHEL.L", "Costs"] == pytest.approx(-5.0)
     assert dataset.loc["VOD.L", "Price"] == pytest.approx(0.7)
+
+
+def _converted_holdings_next_to_a_coin(monkeypatch, cryptocurrency):
+    """
+    An account in dollars holding AAPL and MSFT, MSFT quoted in pence, with or without a
+    cryptocurrency whose data runs into the weekend after the stocks' last close.
+    """
+    prices = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    holdings = prices.drop(columns="Benchmark", level=1)
+    if cryptocurrency:
+        # The coin's last two dates, Saturday and Sunday, come after the stocks' last Friday.
+        holdings = _with_a_cryptocurrency(
+            holdings.reindex(
+                holdings.index.append(
+                    pd.period_range("2022-12-31", periods=2, freq="D")
+                )
+            )
+        )
+    # A rate on every calendar day, the same with or without the coin.
+    days = pd.period_range("2019-12-31", "2023-01-01", freq="D")
+    rates = pd.Series(np.linspace(0.7, 0.9, len(days)), index=days)
+
+    def price_toolkit(self, tickers, start_date):  # noqa: ARG001
+        self._toolkit = Toolkit(
+            tickers=tickers,
+            historical=holdings,
+            benchmark_ticker=None,
+            start_date="2019-12-31",
+            sleep_timer=False,
+        )
+        return self._toolkit
+
+    monkeypatch.setattr(Portfolio, "_price_toolkit", price_toolkit)
+    monkeypatch.setattr(
+        Portfolio,
+        "_ticker_currencies",
+        lambda self, toolkit: {"AAPL": "USD", "MSFT": "GBp", "BTC": "USD"},
+    )
+    monkeypatch.setattr(
+        Portfolio,
+        "_get_exchange_rates",
+        lambda self, rate_tickers, start_date: pd.DataFrame(
+            dict.fromkeys(rate_tickers, rates)
+        ),
+    )
+    # The currency each ticker's data is quoted in.
+    monkeypatch.setattr(
+        Toolkit,
+        "get_historical_statistics",
+        lambda self, *args, **kwargs: pd.DataFrame(
+            {"AAPL": ["USD"], "MSFT": ["GBp"], "BTC": ["USD"]}, index=["Currency"]
+        )[self._tickers],
+    )
+
+    trades = pd.DataFrame(
+        {
+            "Date": ["2020-06-01", "2020-06-01", "2020-06-06"],
+            "Ticker": ["AAPL", "MSFT", "BTC"],
+            "Volume": [10.0, 10.0, 0.001],
+            "Costs": [0.0, 0.0, 0.0],
+            "Currency": ["USD", "USD", "USD"],
+        }
+    )
+    account = Portfolio(
+        transactions=trades if cryptocurrency else trades.iloc[:2], currency="USD"
+    )
+    account._benchmark_tickers = dict.fromkeys(account._original_tickers, "AAPL")
+    account._benchmark_toolkit = Toolkit(
+        tickers=["AAPL"],
+        historical=prices.xs("AAPL", level=1, axis=1, drop_level=False),
+        benchmark_ticker=None,
+        start_date="2019-12-31",
+        sleep_timer=False,
+    )
+
+    return account.get_portfolio_overview(rounding=12)
+
+
+def test_a_converted_stock_keeps_its_volatility_next_to_a_coin_on_a_weekend(
+    monkeypatch,
+):
+    stocks = _converted_holdings_next_to_a_coin(monkeypatch, cryptocurrency=False)
+    with_coin = _converted_holdings_next_to_a_coin(monkeypatch, cryptocurrency=True)
+
+    # The converted MSFT has no returns on the weekend after its last close, so its trailing year is the same.
+    for ticker in ["AAPL", "MSFT"]:
+        assert with_coin.loc[ticker, "Volatility"] == pytest.approx(
+            stocks.loc[ticker, "Volatility"]
+        )

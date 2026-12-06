@@ -352,3 +352,33 @@ def test_streaks_list_every_run_and_keep_one_sign():
     # The signs are those of the level, or of zero without one.
     with pytest.raises(InvalidArgumentError, match="Positive"):
         econometrics.get_streaks(sign="Above Level")
+
+
+@pytest.mark.parametrize(
+    ("method", "arguments"),
+    [
+        ("get_move_significance", {}),
+        ("get_markov_regime_switching", {"probabilities": True}),
+        ("get_time_varying_beta", {"independent_ticker": "C"}),
+        ("get_pairs_trading", {"time_series": True}),
+        ("get_window_change_by_year", {}),
+        ("get_coherence", {"against": "C"}),
+    ],
+)
+def test_series_of_different_dates_come_back_in_order(method, arguments):
+    rng = np.random.default_rng(3)
+    index = pd.period_range("2020-01-01", periods=900, freq="D")
+    prices = pd.DataFrame(
+        {ticker: 100 * np.exp(np.cumsum(rng.normal(0, 0.01, 900))) for ticker in "ABC"},
+        index=index,
+    )
+    # The first series lists two years later and is closed on dates the others trade, the last
+    # three among them (an exchange's holidays), so a date or year only a later series has
+    # would join after the last one.
+    prices.iloc[:700, 0] = np.nan
+    prices.iloc[[750, 800, 897, 898, 899], 0] = np.nan
+
+    result = getattr(Econometrics(data=prices), method)(**arguments)
+
+    assert not result.empty
+    assert result.index.is_monotonic_increasing

@@ -8,6 +8,7 @@ from financetoolkit.portfolio.helpers import (
     get_trading_day_locations,
     get_transaction_order,
 )
+from financetoolkit.risk.helpers import get_observations_per_year
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.statistics_model import (
@@ -19,7 +20,8 @@ from financetoolkit.utilities.statistics_model import (
 logger = logger_model.get_logger()
 
 
-# Trading days used to annualize, matching the Risk module's convention.
+# The trailing window in daily returns; each window is annualized by its own observations per year (252 for
+# a stock, 365 for a cryptocurrency), as the Risk module does.
 TRADING_DAYS_PER_YEAR = 252
 # Units left to sell below this are floating point residue of the volumes, not an oversold position.
 OVERSOLD_TOLERANCE = 1e-9
@@ -143,8 +145,11 @@ def calculate_trailing_volatility(
     Calculate the annualized volatility over the most recent trading days.
 
     The volatility is the standard deviation of the last `window` daily returns, multiplied by
-    the square root of 252 trading days. A trailing window always holds a full year of returns,
-    whereas the current calendar year holds only a handful of returns early in January.
+    the square root of the asset's returns per year: 252 for an asset that trades on weekdays
+    and 365 for one that also trades on weekends, such as a cryptocurrency (see
+    `risk.helpers.get_observations_per_year`). A trailing window always holds a full year of
+    trading days of a stock, whereas the current calendar year holds only a handful of returns
+    early in January.
 
     The window is taken per asset over the dates it has a return, so a date without one (a day
     the asset did not trade while another did, such as a weekend next to a cryptocurrency) does
@@ -159,13 +164,17 @@ def calculate_trailing_volatility(
         float | pd.Series: The annualized volatility, per column for a DataFrame.
     """
     if isinstance(returns, pd.Series):
-        return returns.dropna().iloc[-window:].std() * np.sqrt(TRADING_DAYS_PER_YEAR)
+        recent = returns.dropna().iloc[-window:]
+        return recent.std() * np.sqrt(get_observations_per_year(recent))
 
     return pd.Series(
-        [returns[column].dropna().iloc[-window:].std() for column in returns.columns],
+        [
+            calculate_trailing_volatility(returns[column], window)
+            for column in returns.columns
+        ],
         index=returns.columns,
         dtype=float,
-    ) * np.sqrt(TRADING_DAYS_PER_YEAR)
+    )
 
 
 def calculate_trailing_beta(
@@ -251,6 +260,8 @@ def _calculate_portfolio_volatility(
             Each pair estimated on the dates it shares and each variance on the asset's own dates
             would mix windows into a matrix that need not be a covariance matrix of any one set of
             returns, and can make the volatility of two opposite assets much larger than it was.
+            The covariance matrix is annualized by the returns per year of those dates: 365 when
+            they include weekends (a cryptocurrency is held), else 252.
 
     Returns:
         float: The annualized portfolio volatility (standard deviation).
@@ -279,7 +290,12 @@ def _calculate_portfolio_volatility(
         ].fillna(0.0)
 
         if len(recent_returns) > 1:
-            annualized_covariance = recent_returns.cov() * TRADING_DAYS_PER_YEAR
+            # Every column has a return on each date of the window after the fill, so each gives the observations per
+            # year of the portfolio's dates: calendar days when a cryptocurrency is held, as a stock's 0 on a weekend
+            # spreads its weekly variance over seven days.
+            annualized_covariance = recent_returns.cov() * float(
+                get_observations_per_year(recent_returns).max()
+            )
             aligned_weights = weights.reindex(annualized_covariance.index).fillna(0.0)
 
             portfolio_variance = (

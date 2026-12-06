@@ -53,6 +53,7 @@ class ModelsBase:
         ) = None,
         country_risk_premiums: pd.Series | Callable[[], pd.Series] | None = None,
         period_end_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
+        filing_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
         sp500_function: (
             Callable[[str, str], tuple[pd.DataFrame, pd.Series]] | None
         ) = None,
@@ -90,9 +91,14 @@ class ModelsBase:
                 of the fiscal period behind each statement column, with the tickers as index and
                 the periods as columns (the filing days with point_in_time). The market values
                 (share prices, equity volatility, risk free rate) of each period are taken on
-                that day and get_factor_analysis applies each period's model values from it on.
-                Defaults to None, which uses the end of the calendar period the column is
-                labelled with.
+                that day. Defaults to None, which uses the end of the calendar period the column
+                is labelled with.
+            filing_dates (pd.DataFrame | Callable[[], pd.DataFrame], optional): The first day the
+                figures of each statement column were public, with the tickers as index and the
+                periods as columns, as the Toolkit determines it (the filing day, else the period
+                end plus the filing deadline). get_factor_analysis applies each period's model
+                values from that day on, so that no return uses figures that were not public yet.
+                Defaults to None, which uses period_end_dates.
             sp500_function (Callable | None, optional): Retrieves the S&P 500 between two
                 dates for get_campbell_hilscher_szilagyi_score: its daily price and total
                 return index (the columns "Price Index" and "Total Return Index", with a
@@ -151,6 +157,7 @@ class ModelsBase:
         self._peer_function = peer_function
         self._country_risk_premiums_source = country_risk_premiums
         self._period_end_dates_source = period_end_dates
+        self._filing_dates_source = filing_dates
         self._sp500_function = sp500_function
         self._analyst_estimates_source = analyst_estimates
         self._profile_source = profile
@@ -686,8 +693,13 @@ class Models(
 
         Notes:
             - The models are calculated per statement period and each period's score applies from
-              the end of the fiscal period, or with point_in_time from the day it was filed, never
-              earlier, so no day uses figures that were not known yet. The returns use the dividend
+              the day its figures were filed, whether or not the Toolkit is point in time, so no day
+              uses figures that were not known yet: the Accepted Date or Filing Date
+              FinancialModelingPrep reports and, for a period without one (Yahoo Finance data,
+              supplied statements and companies that do not file with the SEC), the latest common
+              deadline for filing it, four months after the end of a fiscal year and three months
+              after a quarter. The figures are the ones reported today, so a later restatement
+              replaces the figures as first filed. The returns use the dividend
               and split adjusted close and start at the close of the period the score belongs to.
               Each ticker keeps its own history: a ticker without a score or a return in a period is
               left out of that period only.
@@ -753,6 +765,12 @@ class Models(
         | ('get_piotroski_score', '12 Months') |   -0.1353 |                  0.3685 |                -0.3672 |       -3.6724 |    0.0004 |        0.3723 |       -0.1763 |             0.31 |            100 |            -0.1482 |             0.0279 | -0.3828 |              0.0787 |                 0.93   |
         | ('get_altman_z_score', '12 Months')  |    0.1179 |                  0.3915 |                 0.3011 |        3.0112 |    0.0033 |       -0.657  |       -0.2792 |             0.66 |            100 |             0.1564 |            -0.1619 |  1.2913 |              0.0258 |                 0.9939 |
         """
+        # The scores count from the day their figures were filed, whether or not the Toolkit is
+        # point in time, so that no return of the analysis uses figures that were not public yet.
+        source = self._filing_dates_source
+        filing_dates = source() if callable(source) else source
+        if filing_dates is None or filing_dates.empty:
+            filing_dates = self._period_end_dates
         factors = factor_model.get_daily_factors(
             self,
             factor_model.select_metrics(metrics, FACTOR_COLLECTIONS),
@@ -760,7 +778,7 @@ class Models(
             {},
             self._tickers,
             column,
-            self._period_end_dates,
+            filing_dates,
         )
         result = factor_model.get_factor_analysis(
             factors,

@@ -2176,6 +2176,48 @@ def test_point_in_time_basket_total_is_public_once_every_ticker_filed(
     assert pd.isna(availability.loc["Total"].iloc[2])
 
 
+def test_factor_backtests_apply_the_figures_from_the_filing_day(
+    monkeypatch, known_fmp_plan
+):
+    from financetoolkit.models import models_controller  # noqa: PLC0415
+
+    toolkit = _point_in_time_toolkit(
+        monkeypatch, POINT_IN_TIME_STATISTICS, "2023-06-30", point_in_time=False
+    )
+    ratios = toolkit.ratios
+
+    # Without point_in_time the daily ratios apply AAPL's 2020 figures from the period end, the
+    # factor backtests only from the day after the filing; MSFT's filing dates are its period
+    # ends, so its figures count from four months after them, the deadline for a fiscal year.
+    filed = ratios._as_filed()
+    assert filed._period_end_dates.loc["AAPL"].tolist() == list(
+        pd.to_datetime(["2021-02-10", "2022-02-10", "2023-02-10"])
+    )
+    assert filed._period_end_dates.loc["MSFT"].tolist() == list(
+        pd.to_datetime(["2021-04-30", "2022-04-30", "2023-04-30"])
+    )
+    assert ratios.get_price_to_earnings_ratio(show_daily=True).loc[
+        "2020-12-31", "AAPL"
+    ] == pytest.approx(40.5117)
+    as_filed = filed.get_price_to_earnings_ratio(show_daily=True)
+    assert as_filed.loc[:"2021-02-09", "AAPL"].isna().all()
+    assert as_filed.loc["2021-02-10", "AAPL"] == pytest.approx(41.3361)
+    assert as_filed.loc[:"2021-04-29", "MSFT"].isna().all()
+    # The module itself keeps its period end dates.
+    assert ratios._period_end_dates.loc["AAPL", "2020"] == pd.Timestamp("2020-12-31")
+
+    class Called(Exception):
+        pass
+
+    def capture(*arguments):
+        raise Called(arguments[6])
+
+    monkeypatch.setattr(models_controller.factor_model, "get_daily_factors", capture)
+    with pytest.raises(Called) as called:
+        toolkit.models.get_factor_analysis("get_altman_z_score")
+    assert called.value.args[0].equals(filed._period_end_dates)
+
+
 def test_a_ticker_without_statements_returns_empty_statements(monkeypatch):
     """A ticker no source has statements for gives empty statements, while the currency
     conversion would otherwise ask for the statistics, and so the balance sheet, again.

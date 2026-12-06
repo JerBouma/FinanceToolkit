@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 
+import copy
 from collections.abc import Callable
 from functools import cached_property
 from typing import Literal
@@ -233,6 +234,7 @@ class Ratios:
             Callable[[pd.DataFrame], pd.DataFrame] | None
         ) = None,
         period_end_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
+        filing_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
         currency_function: Callable[[], pd.Series] | None = None,
         gross_domestic_product_function: Callable[[], pd.DataFrame] | None = None,
         consumer_price_index_function: Callable[[str], pd.Series] | None = None,
@@ -288,6 +290,13 @@ class Ratios:
                 day on, and the period ratios take the close of that day (or the last trading day
                 before it). Defaults to None, which uses the end of the calendar period the column
                 is labelled with.
+            filing_dates (pd.DataFrame | Callable[[], pd.DataFrame], optional): The first day the
+                figures of each statement column were public, with the tickers as index and the
+                periods as columns, as the Toolkit determines it (the filing day, else the period
+                end plus the filing deadline). The factor backtests (get_factor_analysis and
+                get_factor_portfolios) apply each period's figures from that day on, so that no
+                return uses figures that were not public yet. Defaults to None, which uses
+                period_end_dates.
             currency_function (Callable[[], pd.Series], optional): A function without arguments
                 that returns the currency each ticker is listed in, which the market cap of a
                 basket checks before summing. Defaults to None, which leaves the currencies
@@ -363,6 +372,7 @@ class Ratios:
         self._income_source = income
         self._cash_source = cash
         self._period_end_dates_source = period_end_dates
+        self._filing_dates_source = filing_dates
         self._currency_function = currency_function
         self._gross_domestic_product_function = gross_domestic_product_function
         self._consumer_price_index_function = consumer_price_index_function
@@ -443,6 +453,29 @@ class Ratios:
         if callable(self._period_end_dates_source):
             return self._period_end_dates_source()
         return self._period_end_dates_source
+
+    def _as_filed(self) -> "Ratios":
+        """
+        Returns the module whose daily ratios apply each period's figures from the day they were
+        filed (filing_dates) instead of from the period end, for the factor backtests: a ratio
+        that sorts the returns of a period must only use figures that were public before it.
+
+        Returns:
+            Ratios: A copy of the module with the filing dates as its period end dates, or the
+            module itself without filing dates.
+        """
+        source = self._filing_dates_source
+        filing_dates = source() if callable(source) else source
+
+        if filing_dates is None or filing_dates.empty:
+            return self
+
+        # A shallow copy shares the statements and prices; only the dates the daily ratios
+        # apply the figures from differ (the cached property is set on the copy alone).
+        module = copy.copy(self)
+        module.__dict__["_period_end_dates"] = filing_dates
+
+        return module
 
     @property
     def _historical_data(self) -> pd.DataFrame:
@@ -27841,11 +27874,14 @@ class Ratios:
         scaled within each group and rescaled to a gross exposure of one.
 
         The ratios are calculated daily from the closing price where they can be (daily values) and otherwise per
-        statement period. Statement figures apply from the end of each fiscal period, or with point-in-time data
-        from the day they were filed, never earlier, so no day uses figures that were not known yet. The returns
-        use the dividend and split adjusted close and start at the close of the period the ratio belongs to. Each
-        ticker keeps its own history: a ticker without a ratio or a return in a period is left out of that period
-        only.
+        statement period. Statement figures apply from the day they were filed, whether or not the Toolkit is point
+        in time, so no day uses figures that were not known yet: from the Accepted Date or Filing Date
+        FinancialModelingPrep reports and, for a period without one (Yahoo Finance data, supplied statements and
+        companies that do not file with the SEC), from the latest common deadline for filing it, four months after
+        the end of a fiscal year and three months after a quarter. The figures are the ones reported today, so a
+        later restatement replaces the figures as first filed. The returns use the dividend and split adjusted close
+        and start at the close of the period the ratio belongs to. Each ticker keeps its own history: a ticker without
+        a ratio or a return in a period is left out of that period only.
 
         For more information, see the following sources:
 
@@ -27989,14 +28025,15 @@ class Ratios:
         | ('get_price_to_book_ratio', '12 Months')     |    0.123  |                  0.3142 |                 0.3916 |        4.0697 |    0.0001 |       -0.25   |       -0.4529 |           0.6759 |            108 |             0.1688 |            -0.0322 | 0.2882 |              0.0301 |                 0.989  |
         | ('get_return_on_equity', '12 Months')        |    0.0356 |                  0.3525 |                 0.1009 |        1.0093 |    0.3153 |        0.3158 |       -0.1381 |           0.49   |            100 |             0.0194 |            -0.0313 | 0.1369 |              0.0494 |                 0.9665 |
         """
+        module = self._as_filed()
         factors = factor_model.get_daily_factors(
-            self,
+            module,
             factor_model.select_metrics(metrics, FACTOR_COLLECTIONS),
             kwargs,
             {"show_daily": True},
             self._tickers,
             column,
-            self._period_end_dates,
+            module._period_end_dates,
         )
         result = factor_model.get_factor_analysis(
             factors,
@@ -28072,11 +28109,15 @@ class Ratios:
         in quantile q in period t or t - 1.
 
         The ratios are calculated daily from the closing price where they can be (daily values) and otherwise
-        per statement period. Statement figures apply from the end of each fiscal period, or with point-in-time
-        data from the day they were filed, and the ratio at the end of a period sorts the returns of the periods
-        after it, so no return uses figures that were not known yet. The returns use the dividend and split
-        adjusted close, the market caps the traded close at the end of the previous period. A ticker without a
-        ratio is left out of that sort, and one without a return out of that period.
+        per statement period. Statement figures apply from the day they were filed, whether or not the Toolkit is
+        point in time, and the ratio at the end of a period sorts the returns of the periods after it, so no return
+        uses figures that were not known yet. The filing day is the Accepted Date or Filing Date
+        FinancialModelingPrep reports and, for a period without one (Yahoo Finance data, supplied statements and
+        companies that do not file with the SEC), the latest common deadline for filing it, four months after the
+        end of a fiscal year and three months after a quarter. The figures are the ones reported today, so a later
+        restatement replaces the figures as first filed. The returns use the dividend and split adjusted close, the
+        market caps the traded close at the end of the previous period. A ticker without a ratio is left out of that
+        sort, and one without a return out of that period.
 
         For more information, see the following sources:
 
@@ -28189,14 +28230,15 @@ class Ratios:
         check_option("weighting", weighting, factor_portfolio_model.WEIGHTINGS)
         check_option("detail", detail, FACTOR_PORTFOLIO_DETAILS)
 
+        module = self._as_filed()
         factors = factor_model.get_daily_factors(
-            self,
+            module,
             names,
             kwargs,
             {"show_daily": True},
             self._tickers,
             None,
-            self._period_end_dates,
+            module._period_end_dates,
         )
         if not factors:
             raise ValueError(f"{metric} returned no data to sort the tickers on.")

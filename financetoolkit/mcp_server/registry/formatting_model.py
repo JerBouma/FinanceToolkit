@@ -347,7 +347,15 @@ def _is_time_index(index: pd.Index) -> bool:
     return isinstance(first_level, pd.DatetimeIndex | pd.PeriodIndex)
 
 
-# The share of rows a trailing period needs a value for to count as the latest one.
+def _is_dated_per_ticker(index: pd.Index) -> bool:
+    """Whether the rows are a ticker (or country) and a date, as the ratings of several tickers."""
+    return isinstance(index, pd.MultiIndex) and any(
+        isinstance(level, pd.DatetimeIndex | pd.PeriodIndex)
+        for level in index.levels[1:]
+    )
+
+
+# The share of the rows with values a trailing period needs a value for to count as the latest one.
 MINIMUM_PERIOD_COVERAGE = 0.5
 
 
@@ -356,8 +364,8 @@ def select_rows(data: pd.DataFrame | pd.Series, limit: int) -> pd.DataFrame | pd
     The first (positive limit) or last (negative limit) rows, like head and tail. A table
     with its periods as columns, such as a ratio per ticker and year, is a time series read
     sideways, so its first or last periods are selected instead; the last periods leave
-    out trailing ones that most rows have no value for yet. Rows of a ticker and a date
-    are selected per ticker.
+    out trailing ones that most rows with values have no value for yet. Rows of a ticker
+    and a date are selected per ticker.
 
     Args:
         data (pd.DataFrame | pd.Series): The result.
@@ -370,16 +378,19 @@ def select_rows(data: pd.DataFrame | pd.Series, limit: int) -> pd.DataFrame | pd
         if limit > 0:
             return data.iloc[:, :limit]
 
-        # The latest periods that most rows have (a year most companies have not reported
-        # yet is not the latest one to show), unless that would leave nothing.
-        reported = len(data.columns)
-        coverage = data.notna().mean()
-        while (
-            reported > 1
-            and len(data) > 1
-            and coverage.iloc[reported - 1] < MINIMUM_PERIOD_COVERAGE
-        ):
-            reported -= 1
+        # The latest periods that most rows with values have (a year most companies have not
+        # reported yet is not the latest one to show). Rows without any value (banks have no
+        # inventory turnover) don't count, and when no period reaches the share every period
+        # is kept: walking back would otherwise end at the first period.
+        rows_with_values = int(data.notna().any(axis=1).sum())
+        covered = np.flatnonzero(
+            data.notna().sum().to_numpy() >= MINIMUM_PERIOD_COVERAGE * rows_with_values
+        )
+        reported = (
+            int(covered[-1]) + 1
+            if len(data) > 1 and len(covered)
+            else len(data.columns)
+        )
 
         return data.iloc[:, :reported].iloc[:, limit:]
 
@@ -399,10 +410,7 @@ def select_rows(data: pd.DataFrame | pd.Series, limit: int) -> pd.DataFrame | pd
 
     # Rows of a ticker and a date (an earnings calendar of several tickers) are selected
     # per ticker: a plain tail would return the last ticker's rows only.
-    elif isinstance(data.index, pd.MultiIndex) and any(
-        isinstance(level, pd.DatetimeIndex | pd.PeriodIndex)
-        for level in data.index.levels[1:]
-    ):
+    elif _is_dated_per_ticker(data.index):
         rows = data.groupby(level=0, sort=False)
         return rows.head(limit) if limit > 0 else rows.tail(-limit)
 
@@ -897,8 +905,9 @@ def _fit_to_size(
 ) -> tuple[list[dict], str | None]:
     """
     Cuts a table until its records fit the size a response may have: the most recent rows
-    of a time series (the first rows otherwise), then long texts to their first characters,
-    and the first columns when even a few rows are too wide.
+    of a time series, of every ticker of rows of a ticker and a date (the first rows
+    otherwise), then long texts to their first characters, and the first columns when even
+    a few rows are too wide.
 
     Args:
         dataframe (pd.DataFrame): The table.
@@ -908,7 +917,11 @@ def _fit_to_size(
         tuple[list[dict], str | None]: The records, and a note on what was cut, if anything.
     """
     rows, columns = dataframe.shape
+    # Rows of a ticker and a date (the ratings of several tickers) keep the most recent rows
+    # of every ticker: the last rows of the table would be the last ticker's only.
     from_end = _is_time_index(dataframe.index)
+    per_ticker = not from_end and _is_dated_per_ticker(dataframe.index)
+    tickers = dataframe.index.get_level_values(0).nunique() if per_ticker else 1
     # Periods as columns (a ratio per ticker and year) keep their most recent ones.
     latest_columns = has_period_columns(dataframe)
     # A value takes a few characters at the least, so rows and columns beyond what could
@@ -925,7 +938,10 @@ def _fit_to_size(
     text_characters: int | None = None
 
     def cut(part: pd.DataFrame) -> pd.DataFrame:
-        part = part.iloc[-kept_rows:] if from_end else part.iloc[:kept_rows]
+        if per_ticker and kept_rows < rows:
+            part = part.groupby(level=0, sort=False).tail(max(1, kept_rows // tickers))
+        else:
+            part = part.iloc[-kept_rows:] if from_end else part.iloc[:kept_rows]
 
         return (
             part.iloc[:, -kept_columns:]
@@ -983,11 +999,18 @@ def _fit_to_size(
         records = _df_to_records(part)
         size = len(json.dumps(records, default=str))
 
-    shown = (
-        f"the {'last' if from_end else 'first'} {kept_rows:,} of {rows:,} rows"
-        if kept_rows < rows
-        else "every row"
-    )
+    if per_ticker and kept_rows < rows:
+        shown = (
+            f"the last {max(1, kept_rows // tickers):,} rows of each "
+            f"{_describe_level(dataframe.index.get_level_values(0).unique())} "
+            f"({len(records):,} of {rows:,} rows)"
+        )
+    else:
+        shown = (
+            f"the {'last' if from_end else 'first'} {kept_rows:,} of {rows:,} rows"
+            if kept_rows < rows
+            else "every row"
+        )
 
     if text_characters is not None:
         shown += f", texts shortened to their first {text_characters:,} characters"

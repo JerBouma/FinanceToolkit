@@ -46,6 +46,7 @@ class FakeModule:
     _historical_data = {"daily": daily_prices()}
     _daily_historical_data = daily_prices()
     _period_end_dates = None
+    _filing_dates_source = None
     _profile_source = None
     _rounding = None
     _start_date = "2020-01-01"
@@ -54,6 +55,7 @@ class FakeModule:
 
 class FakeRatios(FakeModule):
     get_factor_analysis = Ratios.get_factor_analysis
+    _as_filed = Ratios._as_filed
 
     def __init__(self):
         self.calls = []

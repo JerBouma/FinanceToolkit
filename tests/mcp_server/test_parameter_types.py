@@ -26,10 +26,35 @@ def captured(monkeypatch):
     return calls
 
 
+def without_null(schema):
+    options = [
+        option for option in schema.get("anyOf", []) if option != {"type": "null"}
+    ]
+    if len(options) == 1:
+        return {**{k: v for k, v in schema.items() if k != "anyOf"}, **options[0]}
+    return {**schema, "anyOf": options} if options else schema
+
+
 @pytest.fixture(scope="module")
 def schemas():
+    """Per tool, the schema of each parameter: as the tool schema lists it, or for one that
+    only one indicator takes, which the tool schema leaves out, as the arguments are
+    validated."""
     tools = asyncio.run(mcp_controller.mcp.list_tools())
-    return {tool.name: tool.inputSchema["properties"] for tool in tools}
+    tool_manager = mcp_controller.mcp._tool_manager
+    return {
+        tool.name: {
+            **{
+                name: without_null(schema)
+                for name, schema in tool_manager.get_tool(tool.name)
+                .fn_metadata.arg_model.model_json_schema()
+                .get("properties", {})
+                .items()
+            },
+            **tool.inputSchema["properties"],
+        }
+        for tool in tools
+    }
 
 
 def types_of(schema):

@@ -414,7 +414,10 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
 # rank, rebase_to, sample, show_columns) and search_metrics with an indicator's name gives
 # the full description of each parameter it takes.
 _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
-    "indicator": "The indicator or a list of up to five; search_metrics names its parameters.",
+    "indicator": (
+        "The indicator or a list of up to five; search_metrics with its name lists the "
+        "parameters only it takes."
+    ),
     "tickers": "Tickers or ISINs, e.g. 'AAPL,MSFT'.",
     "start_date": "YYYY-MM-DD; empty for the default range (often five years).",
     "end_date": "YYYY-MM-DD; empty for today.",
@@ -1018,7 +1021,11 @@ def keep_unknown_arguments(
 
 
 def unknown_parameter_notes(
-    tool_name: str, unknown: list[str], parameters: list[str]
+    tool_name: str,
+    unknown: list[str],
+    parameters: list[str],
+    indicator: str = "",
+    indicator_parameters: list[str] | None = None,
 ) -> list[str]:
     """Name the arguments that are no parameter of a tool, with the parameter meant.
 
@@ -1026,17 +1033,30 @@ def unknown_parameter_notes(
         tool_name (str): The tool that was called.
         unknown (list[str]): The arguments that are no parameter of the tool.
         parameters (list[str]): The parameters of the tool.
+        indicator (str, optional): The indicator that was called. Defaults to "".
+        indicator_parameters (list[str] | None, optional): The parameters of the indicator
+            itself, named when no parameter is near enough, as the tool schema leaves out
+            those that only this indicator takes. Defaults to None.
 
     Returns:
         list[str]: A note per unknown argument, with the closest parameter when one is
-            near enough to be what was meant (`perid` for `period`).
+            near enough to be what was meant (`perid` for `period`), else the indicator's
+            own parameters.
     """
     notes = []
     for pname in unknown:
         near = difflib.get_close_matches(pname, parameters, n=1, cutoff=0.8)
+        if near:
+            hint = f"; did you mean `{near[0]}`?"
+        elif indicator_parameters:
+            hint = f"; `{indicator}` takes " + ", ".join(
+                f"`{name}`" for name in indicator_parameters
+            )
+            hint += " besides the parameters of the tool."
+        else:
+            hint = "."
         notes.append(
-            f"`{pname}` is not a parameter of `{tool_name}` and was ignored"
-            + (f"; did you mean `{near[0]}`?" if near else ".")
+            f"`{pname}` is not a parameter of `{tool_name}` and was ignored{hint}"
         )
 
     return notes
@@ -1132,6 +1152,40 @@ def _offer_indicator_list(mcp: Any, tool_name: str) -> None:
         reference,
         {"type": "array", "items": reference, "maxItems": MAX_INDICATORS},
     ]
+
+
+# The fewest indicators of a tool that take a parameter for its input schema to list it.
+MINIMUM_INDICATORS_IN_SCHEMA = 2
+
+
+def _list_shared_parameters(mcp: Any, tool_name: str, own_parameters: set[str]) -> None:
+    """Leave the parameters that only one indicator of a tool takes out of its input schema.
+
+    A client reads every tool's schema before its first call, while a parameter of one
+    indicator (window_1 of one oscillator) only matters once that indicator is chosen;
+    search_metrics with the indicator's name gives each of its parameters in full. The
+    tool still takes them: the arguments are validated with the model of the tool's
+    signature, which keeps every parameter with its type, and the schema allows
+    properties it does not list.
+
+    Args:
+        mcp (Any): The FastMCP server.
+        tool_name (str): The tool whose input schema to trim.
+        own_parameters (set[str]): The parameters that one indicator of the tool takes.
+    """
+    tool_manager = getattr(mcp, "_tool_manager", None)
+    tool = tool_manager.get_tool(tool_name) if tool_manager is not None else None
+    if tool is None:
+        return
+
+    properties = tool.parameters.get("properties", {})
+    for name in own_parameters:
+        properties.pop(name, None)
+    if "required" in tool.parameters:
+        tool.parameters["required"] = [
+            name for name in tool.parameters["required"] if name in properties
+        ]
+    tool.parameters["additionalProperties"] = True
 
 
 # The most characters of one tool in the tool listing (its name, description and input
@@ -3102,6 +3156,7 @@ class ToolRegistry:
             m: list(inspect.signature(getattr(owning_class(m), m)).parameters)
             for m in group_methods
         }
+        indicator_parameter_names = {p.name for p in extra_params}
         # The parameters each indicator takes as a number only, by the kind of number.
         number_kinds = {
             m: {
@@ -3887,8 +3942,17 @@ class ToolRegistry:
                             f"Invalid input for `{tool_name}` (`{method_name}`): {exc}"
                         )
 
+            own_parameters = [
+                pname
+                for pname in method_param_order[method_name]
+                if pname in indicator_parameter_names
+            ]
             unknown_notes = unknown_parameter_notes(
-                tool_name, unknown_arguments, tool_parameters
+                tool_name,
+                unknown_arguments,
+                tool_parameters,
+                method_name,
+                own_parameters,
             )
 
             # A period the toolkit does not know would surface as a confusing missing-item
@@ -5259,6 +5323,22 @@ class ToolRegistry:
             )
             _strip_schema_titles(self._mcp, spec.tool_name)
             _offer_indicator_list(self._mcp, spec.tool_name)
+            takers = Counter(
+                name
+                for method_name in group_methods
+                for name in self._inspector.get_method_param_names(
+                    (method_to_cls or {}).get(method_name) or cls, method_name
+                )
+            )
+            _list_shared_parameters(
+                self._mcp,
+                spec.tool_name,
+                {
+                    name
+                    for name in indicator_parameters
+                    if takers[name] < MINIMUM_INDICATORS_IN_SCHEMA
+                },
+            )
             _fit_tool_listing(
                 self._mcp,
                 spec.tool_name,

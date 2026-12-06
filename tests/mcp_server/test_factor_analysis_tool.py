@@ -31,14 +31,25 @@ def test_each_module_tool_offers_the_factor_analysis_with_metrics_and_detail():
     tools = {tool.name: tool for tool in asyncio.run(mcp_controller.mcp.list_tools())}
 
     for name in ("valuation", "momentum", "quality_models", "risk", "performance"):
-        properties = tools[name].inputSchema["properties"]
         assert (
             "get_factor_analysis"
             in tools[name].inputSchema["$defs"]["indicator"]["enum"]
         ), name
-        assert {"metrics", "detail", "horizons", "quantiles", "periods_apart"} <= set(
-            properties
-        ), name
+        # Parameters of the factor analysis alone, which search_metrics describes rather
+        # than the tool schema.
+        described = asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "search_metrics", {"query": "get_factor_analysis"}
+            )
+        )[0].text
+        for parameter in (
+            "metrics",
+            "detail",
+            "horizons",
+            "quantiles",
+            "periods_apart",
+        ):
+            assert f"- `{parameter}`:" in described, (name, parameter)
         assert "predictive power" in tools[name].description, name
 
     assert "factors" not in tools

@@ -822,7 +822,7 @@ class ToolkitProvider:
                 "the exchange rate of each day, financial statements at the closing rate "
                 "(balance sheet) and the fiscal-period average rate (income and cash flow), "
                 "quotes and profiles at the latest rate, analyst estimates at the rate of the "
-                "end date; rates and yields "
+                "end date; rates, yields and exchange rates (a currency pair such as EURUSD) "
                 "are not, nor the prices of a ticker another note names as left unconverted or "
                 "without an exchange rate."
             )

@@ -744,16 +744,16 @@ def get_variance(
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
-    Calculate the Variance of returns: how widely the returns spread around their mean, per
+    Calculate the variance of returns: how widely the returns spread around their mean, per
     week, month, quarter or year from the daily returns, or within every rolling window of
     returns of that period.
 
-    Without a window, the daily Variance is scaled to the given period by multiplying it with
+    Without a window, the daily variance is scaled to the given period by multiplying it with
     the number of daily returns within that period: 252 a year for a ticker that trades on
     weekdays (e.g. 252 / 52 for weekly) and 365 a year for one that also trades on
     weekends, such as a cryptocurrency (e.g. 365 / 52 for weekly), see
     `helpers.get_days_per_period`. With a window, the returns are already returns of the
-    given period, so their variance is the Variance per period and is not scaled any further.
+    given period, so their variance is the variance per period and is not scaled any further.
 
     The formula is as follows:
 
@@ -766,7 +766,7 @@ def get_variance(
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns, or with a
         window of returns of the given period.
-        period (str): The period to calculate the Variance for. Options are: "weekly", "monthly", "quarterly",
+        period (str): The period to calculate the variance for. Options are: "weekly", "monthly", "quarterly",
         "yearly". Without a window only used to look up the scaling multiplier when `groups` is
         not provided; with a window the period the returns are given in.
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels, one
@@ -775,7 +775,7 @@ def get_variance(
         DatetimeIndex/PeriodIndex (e.g. a plain Series of simulated outcomes). Only applies
         without a window. Defaults to None, which requires a DatetimeIndex/PeriodIndex on `returns`.
         window (int | None, optional): The number of observations of a rolling window, at least 2,
-            in periods. Defaults to None, which calculates the Variance per period from the daily
+            in periods. Defaults to None, which calculates the variance per period from the daily
             returns.
 
     Returns:
@@ -1862,8 +1862,8 @@ def get_excess_volatility(
     risk free rate, per week, month, quarter or year from the daily returns, or within every
     rolling window of returns of that period.
 
-    The Excess Volatility is the Volatility of the Excess Return, i.e. the return minus the
-    risk free rate, scaled to the given period in the same way as the Volatility (see
+    The Excess Volatility is the volatility of the excess return, i.e. the return minus the
+    risk free rate, scaled to the given period in the same way as the volatility (see
     get_volatility): without a window the daily excess returns are scaled to the period, with
     a window the excess returns of the period are not scaled any further.
 
@@ -1909,7 +1909,7 @@ def get_mean_absolute_deviation(
     returns: the average distance of a return from the mean return.
 
     MAD measures the average absolute distance of each return from the mean return. Unlike
-    Variance and Volatility, it does not square the deviations, making it less sensitive to
+    variance and volatility, it does not square the deviations, making it less sensitive to
     outliers.
 
     Referenced against:

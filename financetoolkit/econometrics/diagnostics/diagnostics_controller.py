@@ -2023,7 +2023,7 @@ class DiagnosticsEconometrics:
         Where z_t are the standardized residuals, and s and kappa the skewness and kurtosis (not excess) of the fitted
         innovation distribution. Each condition has expectation 0 under the null, with j = 1, ..., L for L lags. g_t
         holds the conditions of return t over the T returns after the first L. S is their covariance under the null of
-        independent innovations: S_{a,b} between the Mean, Variance, Skewness and Kurtosis conditions (powers a and
+        independent innovations: S_{a,b} between the mean, variance, skewness and kurtosis conditions (powers a and
         b), with m_k the moments of the fitted innovation distribution, E(a_t * c_t)^2 between the products of the
         centred powers a and c at the same lag, and 0 between different lags and between the moments and the products.
 
@@ -2069,7 +2069,7 @@ class DiagnosticsEconometrics:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The t-statistic and p-value of the Mean, Variance, Skewness and Kurtosis
+            pd.DataFrame: The t-statistic and p-value of the mean, variance, skewness and kurtosis
             conditions, the Q2, Q3, Q4 and Joint statistics with their p-values, the lags and the
             observations, per asset.
 
@@ -2090,10 +2090,10 @@ class DiagnosticsEconometrics:
           8). With a fitted Shape of 8 or less the covariance of the four moments is their sample covariance
           (taking only the missing entries from the sample would leave a matrix that is not positive
           semi-definite, with a negative joint statistic), and the tests reject too often.
-        - On the residuals of a fitted GARCH(1, 1) with normal innovations, the Variance condition is close to
-          zero by construction (the score of Omega is a weighted sum of zₜ² - 1), so its test, and the Kurtosis
+        - On the residuals of a fitted GARCH(1, 1) with normal innovations, the variance condition is close to
+          zero by construction (the score of Omega is a weighted sum of zₜ² - 1), so its test, and the kurtosis
           test that moves with it, hardly ever reject.
-        - A Student-t with a Shape of 4 or less has no kurtosis (3 or less: no skewness); its Kurtosis
+        - A Student-t with a Shape of 4 or less has no kurtosis (3 or less: no skewness); its kurtosis
           and Q4 (Skewness and Q3) conditions are then NaN and left out of the joint statistic.
         - The model is the chosen GARCH-family model (GARCH(1, 1) by default) with the chosen distribution and mean
           model, fitted to the returns of the period (see toolkit.risk.get_garch), and L is the number of lags (1 by

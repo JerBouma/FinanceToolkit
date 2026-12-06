@@ -301,7 +301,7 @@ class StatisticsEconometrics:
         are unrelated. A series can be correlated with the benchmark, another ticker or another price column of the
         same ticker, such as the high against the low.
 
-        The formula for the Correlation is as follows:
+        The formula for the correlation is as follows:
 
         - Correlation = Covariance(X, Y) / (StdDev(X) * StdDev(Y))
 

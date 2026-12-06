@@ -1684,7 +1684,7 @@ class LiquidityRisk:
         market, size, investment and return on equity factors of the q-factor model and epsilon_t the residual of day
         t. The regression runs on the daily returns within the period, n is the number of days and std the sample
         standard deviation (with n - 1 in the denominator) of the residuals: the bias-adjusted sample skewness (G1) of
-        the Skewness.
+        the skewness.
 
         For more information about the method, see the following sources:
 

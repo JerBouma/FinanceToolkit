@@ -195,7 +195,7 @@ class DistributionRisk:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the Skewness: how asymmetric the returns of an investment portfolio or asset are,
+        Calculate the skewness: how asymmetric the returns of an investment portfolio or asset are,
         negative when the large deviations from the mean are losses.
 
         Skewness measures the asymmetry of the distribution of returns: whether the returns are skewed towards the
@@ -204,7 +204,7 @@ class DistributionRisk:
         shape of the tails and the potential outliers, which helps in judging the risk and return characteristics of
         an investment.
 
-        The formula for the Skewness is as follows:
+        The formula for the skewness is as follows:
 
         - Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, ((Return_t - Mean) / Std)^3)
 
@@ -219,17 +219,17 @@ class DistributionRisk:
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "daily".
-            within_period (bool, optional): Whether to calculate the Skewness within the specified period or for the
-            entire period. Thus whether to look at the Skewness within a specific year (if period = 'yearly') or look
+            within_period (bool, optional): Whether to calculate the skewness within the specified period or for the
+            entire period. Thus whether to look at the skewness within a specific year (if period = 'yearly') or look
             at the entirety of all years. Defaults to False.
             Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
-            rolling (int, optional): The rolling window size to use for the calculation. If set, Skewness is
+            rolling (int, optional): The rolling window size to use for the calculation. If set, skewness is
             calculated over a rolling window of this many periods across the full return history instead of
             per `period`. At least 3. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
-            growth (bool, optional): Whether to calculate the growth of the Skewness values over time.
+            growth (bool, optional): Whether to calculate the growth of the skewness values over time.
             Defaults to False.
             lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -249,7 +249,7 @@ class DistributionRisk:
             pd.Series: Skewness values with time as the index.
 
         Notes:
-        - Returns that do not vary (a constant price, such as a suspended stock) have no Skewness and give NaN.
+        - Returns that do not vary (a constant price, such as a suspended stock) have no skewness and give NaN.
 
         As an example:
 
@@ -337,7 +337,7 @@ class DistributionRisk:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the Kurtosis: how heavy the tails of the returns of an investment portfolio or asset
+        Calculate the kurtosis: how heavy the tails of the returns of an investment portfolio or asset
         are, how likely extreme returns are compared with a normal distribution.
 
         Kurtosis measures the tailedness of the distribution of returns: whether the returns have fatter or thinner
@@ -347,7 +347,7 @@ class DistributionRisk:
         Pearson's kurtosis is 3 for a normal distribution. Fisher's definition subtracts the 3 and gives the excess
         kurtosis, which is 0 for a normal distribution.
 
-        The formula for the Kurtosis is as follows:
+        The formula for the kurtosis is as follows:
 
         - Kurtosis = Excess Kurtosis + 3
         - Excess Kurtosis = n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * sum(t=1..n, z_t^4) - 3 * (n - 1)^2 / ((n - 2)
@@ -368,19 +368,19 @@ class DistributionRisk:
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "daily".
-            within_period (bool, optional): Whether to calculate the Kurtosis within the specified period or for the
-            entire period. Thus whether to look at the Kurtosis within a specific year (if period = 'yearly') or look
+            within_period (bool, optional): Whether to calculate the kurtosis within the specified period or for the
+            entire period. Thus whether to look at the kurtosis within a specific year (if period = 'yearly') or look
             at the entirety of all years. Defaults to False.
             Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
             fisher (bool, optional): Whether to use Fisher's definition of kurtosis (kurtosis = 0.0
             for a normal distribution). Defaults to False.
-            rolling (int, optional): The rolling window size to use for the calculation. If set, Kurtosis is
+            rolling (int, optional): The rolling window size to use for the calculation. If set, kurtosis is
             calculated over a rolling window of this many periods across the full return history instead of
             per `period`. At least 4. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
-            growth (bool, optional): Whether to calculate the growth of the Kurtosis values over time.
+            growth (bool, optional): Whether to calculate the growth of the kurtosis values over time.
             Defaults to False.
             lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -400,7 +400,7 @@ class DistributionRisk:
             pd.Series: Kurtosis values with time as the index.
 
         Notes:
-        - Returns that do not vary (a constant price, such as a suspended stock) have no Kurtosis and give NaN.
+        - Returns that do not vary (a constant price, such as a suspended stock) have no kurtosis and give NaN.
         - By default the result is Pearson's kurtosis; Fisher's definition returns the Excess Kurtosis.
 
         As an example:
@@ -780,14 +780,14 @@ class DistributionRisk:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the Variance: how widely the daily returns of an investment portfolio or asset spread
+        Calculate the variance: how widely the daily returns of an investment portfolio or asset spread
         around their mean in each period.
 
-        Variance measures the spread or dispersion of returns around their mean. A higher Variance indicates more
-        variability in the returns, while a lower Variance suggests that the returns are closer to the mean. It is the
+        Variance measures the spread or dispersion of returns around their mean. A higher variance indicates more
+        variability in the returns, while a lower variance suggests that the returns are closer to the mean. It is the
         risk measure of Markowitz's portfolio theory.
 
-        The formula for the Variance is as follows:
+        The formula for the variance is as follows:
 
         - Variance = var(Daily Return) * Trading Days per Period
 
@@ -806,11 +806,11 @@ class DistributionRisk:
                 "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Variance is calculated over a rolling window of this many periods (e.g. period='monthly'
-            and rolling=6 gives the rolling 6-month Variance) instead of one value per `period`.
+            and rolling=6 gives the rolling 6-month variance) instead of one value per `period`.
             At least 2. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
-            growth (bool, optional): Whether to calculate the growth of the Variance values over time. Defaults to False.
+            growth (bool, optional): Whether to calculate the growth of the variance values over time. Defaults to False.
             lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
@@ -829,7 +829,7 @@ class DistributionRisk:
             pd.Series: Variance values with time as the index.
 
         Notes:
-        - The method retrieves the daily historical return data and calculates the Variance for
+        - The method retrieves the daily historical return data and calculates the variance for
         the specified `period` for each asset in the Toolkit instance.
         - The trading days per period are 252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly). A
         ticker with returns on weekends, such as a cryptocurrency, has a return on every calendar day and uses 365 days
@@ -908,7 +908,7 @@ class DistributionRisk:
         portfolio or asset lie from their mean on average in each period.
 
         The Mean Absolute Deviation (MAD) is the average absolute distance of the returns from their mean. Unlike the
-        Variance and Volatility, it does not square the deviations, which makes it less sensitive to outliers. Konno and
+        variance and volatility, it does not square the deviations, which makes it less sensitive to outliers. Konno and
         Yamazaki (1991) use it in place of the variance in their portfolio optimization model.
 
         The formula for the Mean Absolute Deviation is as follows:
@@ -2214,7 +2214,7 @@ class DistributionRisk:
         A central moment is the average deviation from the mean return raised to a power, the order. The
         second central moment is the (population) variance, the third measures the asymmetry of the return
         distribution in squared-and-cubed return units (negative when the large deviations are losses) and
-        the fourth the weight of the tails. Unlike the Skewness and Kurtosis, which divide by a power of the
+        the fourth the weight of the tails. Unlike the skewness and kurtosis, which divide by a power of the
         standard deviation, they keep the scale of the returns, so a volatile asset has larger moments, and
         they are the building blocks of the moment-based risk measures of portfolio optimization, such as
         the square-root kurtosis.
@@ -2273,7 +2273,7 @@ class DistributionRisk:
 
         Notes:
         - Order 3 and 4 agree with skfolio's third_central_moment and fourth_central_moment and
-        PerformanceAnalytics' centeredmoment. Riskfolio-Lib's Kurtosis is the square root of order 4 and
+        PerformanceAnalytics' centeredmoment. Riskfolio-Lib's kurtosis is the square root of order 4 and
         its EvenMoment of p the (order 2p) moment to the power 1 / p.
         - The moments of daily returns are small numbers (order 4 of a stock is about 1e-7), so use the
         rounding parameter to show them.
@@ -3195,7 +3195,7 @@ class DistributionRisk:
 
         - Skewness-Kurtosis Ratio = Skewness / Kurtosis
 
-        Where the Skewness and the Kurtosis are the bias-adjusted sample estimates, with Pearson's kurtosis (3 for a
+        Where the skewness and the kurtosis are the bias-adjusted sample estimates, with Pearson's kurtosis (3 for a
         normal distribution).
 
         For more information, see the following sources:

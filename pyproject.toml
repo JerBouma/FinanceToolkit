@@ -4,7 +4,7 @@ version = "2.4.3"
 description = "Transparent and Efficient Financial Analysis"
 license = {text = "MIT"}
 authors = [
-    { name = "Jeroen Bouma" }
+    { name = "Jeroen Bouma", email = "info@jeroenbouma.com" }
 ]
 readme = "README.md"
 classifiers = [

@@ -614,12 +614,11 @@ class ValuationModels:
         The formula for the Weighted Average Cost of Capital is as follows:
 
             - Market Value of Equity = Share Price * Total Shares Outstanding
-            - Market Value of Debt = Total Debt
-            - Total Market Value = Market Value of Equity + Market Value of Debt
+            - Total Market Value = Market Value of Equity + Total Debt
             - Cost of Equity = Risk Free Rate + Beta * Market Risk Premium
             - Cost of Debt = Interest Expense / Total Debt
             - WACC = (Market Value of Equity / Total Market Value) * Cost of Equity +
-              (Market Value of Debt / Total Market Value) * Cost of Debt * (1 - Corporate Tax Rate)
+              (Total Debt / Total Market Value) * Cost of Debt * (1 - Corporate Tax Rate)
 
         The cost of equity (Re) is the return required by the company's shareholders or equity investors, the
         cost of raising funds by selling equity (such as common stock). It is often estimated with methods like
@@ -4432,7 +4431,6 @@ class ValuationModels:
         The formula for the Cash Flow Return on Investment is as follows, solved for the CFROI:
 
             - Gross Cash Flow = Net Income + Depreciation and Amortization + Interest Expense
-            - Depreciating Assets = Gross PPE
             - Non Depreciating Assets = Total Current Assets - (Total Current Liabilities - Short
               Term Debt)
             - Gross Investment = Depreciating Assets + Non Depreciating Assets

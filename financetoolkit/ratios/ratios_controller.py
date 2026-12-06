@@ -5653,12 +5653,8 @@ class Ratios:
         The formula for the capital allocation takes each of the six uses of capital as a positive amount, and
         then each use's share of their sum:
 
-        - Capital Expenditure = abs(Capital Expenditure)
-        - Research and Development = Research and Development Expenses
         - Acquisitions = max(-Acquisitions, 0)
         - Working Capital = max(-Change in Working Capital, 0)
-        - Dividends = abs(Dividends Paid)
-        - Share Repurchases = abs(Common Stock Repurchased)
         - Share_i = Use_i / sum(j=1..6, Use_j)
 
         Where Use_i is one of the six uses and Share_i its share. The cash flow statement reports the outflows as

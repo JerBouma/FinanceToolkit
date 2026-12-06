@@ -108,12 +108,9 @@ class LoansFixedIncome:
         - First Payment Interest = L * r
         - Change = Payment / Payment_0 - 1
 
-        Where:
-
-        - Payment_0 = Payment on the first date
-        - L = Principal, the amount borrowed
-        - r = Rate / payments per year, the rate per payment
-        - n = years * payments per year, the number of payments
+        Where L is the principal, the amount borrowed, r the rate per payment (the rate divided by the payments per
+        year), n the number of payments (the years times the payments per year) and Payment_0 the Payment on the
+        first date, the base of the Change.
 
         Also known as: mortgage payment, monthly payment, annuity payment, mortgage calculator,
         loan calculator, cost of a mortgage.
@@ -225,12 +222,9 @@ class LoansFixedIncome:
         - Affordable Loan = P * n if r = 0
         - Change = Affordable Loan / Affordable Loan_0 - 1
 
-        Where:
-
-        - Affordable Loan_0 = Affordable Loan on the first date
-        - P = Payment per period
-        - r = Rate / payments per year, the rate per payment
-        - n = years * payments per year, the number of payments
+        Where P is the payment per period, r the rate per payment (the rate divided by the payments per year), n the
+        number of payments (the years times the payments per year) and Affordable Loan_0 the Affordable Loan on the
+        first date, the base of the Change.
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
         capacity, loan amount from payment.

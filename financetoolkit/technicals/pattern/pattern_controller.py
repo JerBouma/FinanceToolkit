@@ -1247,13 +1247,12 @@ class PatternTechnicals:
         The formula for the indicator summary is as follows:
 
         - Percentile = Count_t / N_t
-        - Rank = Count_t
         - Forward Return_n = Price(t+n) / Price - 1
 
-        Where Count_t is the number of values up to and including date t that are at most the value on t and N_t the
-        number of values up to t, so a Rank of 1 is the lowest value so far and N_t the highest. The Forward Return
-        runs from the close of the crossing to the close n trading periods later, on the dividend and split adjusted
-        close.
+        Where Count_t, the Rank, is the number of values up to and including date t that are at most the value on t and
+        N_t the number of values up to t, so a Rank of 1 is the lowest value so far and N_t the highest. The Forward
+        Return runs from the close of the crossing to the close n trading periods later, on the dividend and split
+        adjusted close.
 
         A crossing below the lower threshold is the period the indicator falls below the line, entering the zone,
         and a crossing above the upper threshold the period it rises above the line. The average forward return
